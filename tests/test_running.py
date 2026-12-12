@@ -121,8 +121,7 @@ def test_speed_runs_more_ticks_a_frame(ed):
     ed.update(0.016)
     assert ed.circuit.tick == t0 + 5 and ed.bar.run.text == "RUN 5x"
     press(ed, key.MINUS)
-    assert ed.bar.run.text == "RUN 5x" or True  # (shown next frame)
-    ed.update(0.016)
+    ed.update(0.016)  # (the bar shows it next frame)
     assert ed.bar.run.text == "RUN 2x"
 
 
