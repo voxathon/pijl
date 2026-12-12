@@ -14,9 +14,10 @@ Two shims are needed on top of `differential.case`, nothing more:
   is `{"d": 2}` and both sides are asked the *same* question: `d=2`. No comparison is
   relaxed for it: the two traces must be the same text.
 - `unsupported_case`: an unsupported part is a *documented* limit, not a bug: the docs
-  say its outputs are tied to `1'bx`. pijl, meanwhile, runs the part's own `eval`. So this
-  one asserts what the doc promises (the file compiles, the output net is tied to x) and
-  records pijl's trace, which is allowed to differ -- see the test docstring.
+  say the exporter cannot map it, so the emitted module has no driver for its output and
+  the port reads `1'bz` (z). pijl, meanwhile, runs the part's own `eval`. So this one
+  asserts what the doc promises (the file compiles, the output port reads a constant
+  unknown) and records pijl's trace, which is allowed to differ -- see the test docstring.
 
 Everything else (B4, B5, B6) goes through the ordinary differential path, unchanged.
 """
@@ -145,9 +146,12 @@ def unsupported_case(tmp_path: Path, name: str = "unsup") -> tuple[list[str], li
     a constant unknown really is assigned to the unsupported part's output net, the file
     compiles in iverilog, and the trace matches pijl's.
 
-    Note on the spelling: docs/sv-export.md and the exporter agree -- the tie is
-    `1'bx` (`_tied_nets`). The `1'bz` this fixture also sees is the *undriven-port
-    read* of an output no net drives, a different code path with the same meaning.
+    Note on the spelling: there is no x-tie. The exporter's catalog/snapshot cannot map
+    this project-local part, so the emitted module gives it no driver at all and the
+    `OUT` port is driven from an undriven net, which the exporter writes as
+    `assign <port> = 1'bz;` (that is the undriven-port read, z). pijl *does* run the
+    part script, so the two traces may differ for such a part -- a documented limit,
+    and this fixture only requires 0/1 to match, treating x and z as the same answer.
     """
     tool = toolchain.find()
     assert tool is not None, toolchain.why_not()
