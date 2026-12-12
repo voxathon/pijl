@@ -12,16 +12,34 @@ from __future__ import annotations
 
 from ..logic import ONE, ZERO, Logic
 from .contract import MAX_WIDTH, Look, PartType
-from .settings import Number
+from .settings import Action, Number
 
 
 WIDTH = Number(1, 1, MAX_WIDTH, hint="lanes: 2 or more is a bus")
+# A bus shows a cell per lane. Lane 0 (bit 0, the least significant) is at the top by
+# default, in pin order like a SPLIT's pins. The "msb" action flips that, so the cells
+# read like the number does written down: the most significant bit on top. It's kept
+# as props["msb"] = True only while it's on (an action, not a setting: a setting's
+# default would be written into every IN / OUT of every saved board).
+ACTIONS = {"msb": Action("Flip bit order (MSB / LSB on top)")}
+
+
+def _flip_msb(ctx) -> None:
+    for part in ctx.parts:
+        if part.props.pop("msb", False) is not True:
+            part.props["msb"] = True
 
 
 class Switch(PartType):
     kind = "IN"
     outs = ("out",)
     settings = {"width": WIDTH}
+    actions = ACTIONS
+    redraw = ("msb",)
+
+    def action(self, ctx, name) -> None:
+        if name == "msb":
+            _flip_msb(ctx)
     widths = {"out": "width"}
     port = "in"
     category = "I/O"
@@ -51,6 +69,12 @@ class Led(PartType):
     kind = "OUT"
     ins = ("in",)
     settings = {"width": WIDTH}
+    actions = ACTIONS
+    redraw = ("msb",)
+
+    def action(self, ctx, name) -> None:
+        if name == "msb":
+            _flip_msb(ctx)
     widths = {"in": "width"}
     port = "out"
     category = "I/O"

@@ -414,6 +414,8 @@ def _restore(
             for key in part.type.settings:
                 if was.get(key) != props.get(key):
                     edited.setdefault((part.type, key), []).append((part, was.get(key)))
+            if any(was.get(k) != props.get(k) for k in part.type.redraw):
+                view.redraw()  # (drawn from its props: bit order)
             if was.get("color") != props.get("color"):
                 Touched.part(uid)
             else:
