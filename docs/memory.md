@@ -53,6 +53,9 @@ open, selecting another memory part switches the panel to it.
   red, and the status line says what's wrong. While the board runs, the line that
   made the word being read is marked. A spell of typing is one undo step.
 
+Click a line number to put a breakpoint on that line (see
+[debugging.md](debugging.md)).
+
 A ROM with no program yet shows a starter in ASM: a small instruction set and a
 countdown loop. Typing in it makes it the ROM's program.
 

@@ -85,6 +85,7 @@ class StatusBar:
             )
 
         self.doc = label(T.PART_TEXT)
+        self.run = label(T.HELP_TEXT)  # RUN 1x / PAUSED (see set_run); a click toggles it
         self.stats = label(T.HELP_TEXT, anchor_x="right")
         self.fields: list[tuple[int, str]] = []  # (rank, text); see set_stats
         self.char_w = (
@@ -112,9 +113,10 @@ class StatusBar:
             t.position = (cx, cy)
         self.body.position = self.hole.position = (cx, cy)
         self.doc.position = (self.left + PAD, cy, 0)
+        self.run.position = (self.doc.x + self.doc.content_width + 3 * PAD, cy, 0)
         self.stats.position = (self.win_w - COG - PAD, cy, 0)
         # the numbers give way to the name, least important first, when there isn't room
-        room = self.stats.x - (self.doc.x + self.doc.content_width + 2 * PAD)
+        room = self.stats.x - (self.run.x + self.run.content_width + 2 * PAD)
         fields = self.fields
         while (
             fields and len(text := SEP.join(t for _, t in fields)) * self.char_w > room
@@ -131,6 +133,18 @@ class StatusBar:
         if text != self.doc.text:
             self.doc.text = text
             self._layout()
+
+    def set_run(self, text: str, color) -> None:
+        """Whether the simulation runs: 'RUN 1x', 'PAUSED', ... in `color`."""
+        if text != self.run.text:
+            self.run.text = text
+            self._layout()
+        if tuple(self.run.color) != tuple(color):
+            self.run.color = color
+
+    def run_hit(self, sx: float, sy: float) -> bool:
+        x = self.run.x
+        return x - PAD / 2 <= sx <= x + self.run.content_width + PAD / 2 and 0 <= sy < BAR_H
 
     def set_stats(self, fields: list[tuple[int, str]]) -> None:
         """The numbers, in display order, each with a rank: when they don't all fit,

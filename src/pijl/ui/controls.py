@@ -114,6 +114,16 @@ CONTROLS: list[tuple[str, list[tuple[str, str]]]] = [
         ],
     ),
     (
+        "Running",
+        [
+            ("Space", "pause / run (also: click RUN / PAUSED in the bar)"),
+            (".", "one tick (pauses first)"),
+            ("Shift+.", "to the next rising edge of the board's clocks (a clock cycle)"),
+            ("- / =", "slower / faster: ticks a frame, 1 up to as many as fit"),
+            ("BREAK part (DEBUG)", "wired to a signal: pauses when it rises, falls, changes..."),
+        ],
+    ),
+    (
         "View",
         [
             ("scroll", "zoom"),

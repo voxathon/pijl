@@ -33,6 +33,7 @@ def test_builtins_are_the_ports_plus_the_template_scripts():
     assert [t.kind for t in reg] == [
         "IN",
         "OUT",
+        "BREAK",
         "AND",
         "BUF",
         "NAND",
@@ -45,7 +46,7 @@ def test_builtins_are_the_ports_plus_the_template_scripts():
         "PULLDOWN",
         "SPLIT",
     ]  # ports, then by path
-    assert {t.category for t in reg} == {"I/O", "GATES", "WIRING"}
+    assert {t.category for t in reg} == {"I/O", "DEBUG", "GATES", "WIRING"}
     assert {t.api for t in reg} == {2}
 
 

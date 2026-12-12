@@ -177,6 +177,8 @@ def patch(Editor) -> None:
                     _close(self)
                 elif what and what.startswith("tab:"):
                     s.panel.set_mode(what[4:])
+                elif what == "gutter":
+                    toggle_break(self, s.panel.line_at(y) + 1)
                 elif what == "text" and s.panel.mode == "asm":
                     if not s.panel.focused:
                         s.panel.focus(True)
@@ -310,6 +312,41 @@ def _part(editor):
     return part
 
 
+def toggle_break(editor, line: int) -> None:
+    """Set or clear the breakpoint on source line `line` (1-based) of the panel's ROM:
+    the run stops when the ROM's address moves to that line's first word."""
+    s, part = editor._mem, _part(editor)
+    if part is None or part.type.kind != "ROM":
+        return
+    breaks = [list(b) for b in part.props.get("breaks") or []]
+    if any(n == line for n, _a in breaks):
+        breaks = [b for b in breaks if b[0] != line]
+        editor._notice(f"breakpoint on line {line} cleared")
+    else:
+        addr = _first_address(s.result, line) if s.result is not None else None
+        if addr is None:
+            editor._notice(f"line {line} makes no words: nothing to stop at")
+            return
+        breaks.append([line, addr])
+        editor._notice(f"breakpoint on line {line} (address {addr:#x})")
+    part.props["breaks"] = sorted(breaks)
+    _record(editor, part)
+
+
+def _first_address(res: asm.Result, line: int) -> int | None:
+    starts = [a for a, n, no in res.listing if no == line and n]
+    return min(starts) if starts else None
+
+
+def _rebreak(part, res: asm.Result) -> None:
+    """After a clean assembly: the breakpoints' addresses again (lines that make no
+    words any more keep their dot, with no address to stop at)."""
+    old = part.props.get("breaks") or []
+    new = [[n, a if (a := _first_address(res, n)) is not None else -1] for n, _ in old]
+    if new != [list(b) for b in old]:
+        part.props["breaks"] = new
+
+
 def _record(editor, part, amend: bool = False) -> None:
     from pijl.ui.views import Touched
 
@@ -374,6 +411,7 @@ def load_source(editor, parts, source: str) -> str:
         if not problems:
             part.props["data"] = memfile.encode(res.array(size_of(part.props)),
                                                 dbits_of(part.props))  # fmt: skip
+            _rebreak(part, res)
             note = f"assembled, {res.size} words"
         else:
             line, msg = problems[0]
@@ -513,6 +551,9 @@ def _update_source(editor, s: Session, part) -> None:
             data = memfile.encode(res.array(size_of(part.props)), dbits)
             changed = changed or part.props.get("data", "") != data
             part.props["data"] = data
+            before = part.props.get("breaks")
+            _rebreak(part, res)
+            changed = changed or part.props.get("breaks") is not before
         part.props["source"] = text
         if changed:
             _record(editor, part, amend=s.recorded)
@@ -544,6 +585,7 @@ def _asm_summary(s: Session, part, addr) -> None:
         rules = f", {res.rules} rule{'' if res.rules == 1 else 's'}"
         panel.set_summary(f"assembled: {res.size} of {size_of(part.props)} words{rules}")
     panel.set_line_marks(marks, reveal=pc_line - 1 if pc_line is not None else None)
+    panel.set_breaks({n - 1 for n, _a in part.props.get("breaks") or []})
 
 
 # ---- body text ------------------------------------------------------------------------------

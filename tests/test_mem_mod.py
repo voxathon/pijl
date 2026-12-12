@@ -498,3 +498,74 @@ def test_a_register_files_ports_follow_its_settings_in_the_editor(ed):
     ui.open_panel(ed, part)
     frames(ed)
     assert ed._mem.panel.mode == "hex" and "16 words" in ed._mem.panel.summary.text
+
+
+def test_one_bit_addresses_and_words(mem):
+    c = circuit()
+    rom = add(c, "ROM", abits=1, dbits=1, data=memfile.encode([0, 1], 1))
+    a = add(c, "IN")
+    c.connect(a.outputs[0], rom.inputs[0])
+    got = []
+    for level in (False, True):
+        a.outputs[0].state = level
+        c.run_until_stable(10)
+        got.append(bool(rom.outputs[0].state))
+    assert got == [False, True] and not c.faults
+
+
+def test_breakpoints_on_rom_lines_stop_the_run(ed):
+    ui = sys.modules["pijl_mods.mem.ui"]
+    fresh(ed)
+    rom, a = ed.add_parts([("ROM", 0, 0, None, "", None), ("IN", -240, 0, None, "", {"width": 8})])
+    ed.connect(a.part.outputs[0], rom.part.inputs[0])
+    ed._record()
+    src = "#ruledef {\n  op {v: u8} => v`8 @ 0x00\n}\nop 1\nop 2\nop 3"  # (two words a line)
+    ui.load_source(ed, [rom.part], src)
+    ui.open_panel(ed, rom.part)
+    frames(ed)
+    s = ed._mem
+    # a click on line 6's number (op 3, at address 4)
+    y = s.panel.line_top(5) - s.panel.line_h / 2
+    x = s.panel.x + 12
+    assert s.panel.hit(x, y) == "gutter"
+    ed.dispatch_event("on_mouse_press", x, y, 1, 0)
+    part = ed.circuit.part_by_uid[rom.part.uid]
+    assert part.props["breaks"] == [[6, 4]]
+    frames(ed)
+    assert s.panel.breaks == {5} and len(s.panel.dots) == 1
+    ed.running = True
+    a.part.outputs[0].state = 2  # (line 5: not a breakpoint)
+    frames(ed, 3)
+    assert ed.running
+    a.part.outputs[0].state = 4
+    frames(ed, 3)
+    assert not ed.running and "line 6, address 0x4" in ed.stopped_by
+    ui.toggle_break(ed, 6)  # (and off again: one undo step each)
+    assert ed.circuit.part_by_uid[rom.part.uid].props["breaks"] == []
+    ui.toggle_break(ed, 2)  # (a rule line: no words of its own, so no breakpoint)
+    assert ed.circuit.part_by_uid[rom.part.uid].props["breaks"] == []
+    ed.running = True
+
+
+def test_opening_the_panel_on_a_rom_with_a_program_shows_its_text(ed):
+    """(pyglet skips a hidden layout's updates: the source, set while the panel was
+    still in HEX, used to stay blank until the first keystroke.)"""
+    ui = sys.modules["pijl_mods.mem.ui"]
+    fresh(ed)
+    rom = ed.add_part("ROM", 0, 0)
+    ui.load_source(ed, [rom.part], "#ruledef {\n  op => 0x01\n}\nop\nop")
+    ui.open_panel(ed, rom.part)
+    frames(ed)
+    from pyglet import gl
+
+    panel = ed._mem.panel
+    assert panel.mode == "asm"
+    ed.switch_to()
+    ed.on_draw()
+    lay = panel.asm_layout
+    x, y, w, h = (int(v) for v in (lay.x, lay.y + lay.height - 40, 200, 40))  # (the top lines)
+    buf = (gl.GLubyte * (w * h * 4))()
+    gl.glReadBuffer(gl.GL_BACK)
+    gl.glReadPixels(x, y, w, h, gl.GL_RGBA, gl.GL_UNSIGNED_BYTE, buf)
+    brightest = max(bytes(buf)[i] for i in range(0, len(buf), 4))  # (red channel)
+    assert brightest > 150, "the ASM text didn't draw"

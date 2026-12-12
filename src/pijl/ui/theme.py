@@ -18,6 +18,9 @@ LED_ON = ((240, 70, 70), (155, 35, 35))
 # Marks on a part's face (Look.face: display segments), off / on
 FACE_OFF = (72, 48, 54)
 FACE_ON = (240, 70, 70)
+BREAK_BODY = ((178, 36, 44), (236, 226, 226))  # a stop sign: red, white edge
+BREAK_OFF = (104, 22, 28)  # its lamp: armed
+BREAK_ON = (255, 236, 140)  # ... it stopped the run
 PART_TEXT = (235, 235, 245, 255)
 LABEL_TEXT = (200, 200, 215, 255)  # user labels next to parts
 

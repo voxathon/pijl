@@ -28,7 +28,8 @@ import time
 import numpy as np
 
 from pijl import memfile
-from pijl.logic import Logic, X, ints, where
+from pijl.logic import Logic, X, codes, where
+from pijl.logic import ints as _ints_of
 from pijl.parts import Action, Look, Mark, Number, PartType, Toggle
 
 CATEGORY = "MEMORY"
@@ -44,6 +45,22 @@ class Mem:
 
 
 MEM = Mem()
+
+
+def ints(level) -> tuple[np.ndarray, np.ndarray]:
+    """(values, known) a part, for a pin of any width: a 1-lane pin's array is one
+    value a part, which logic.ints would read as one bus."""
+    c = codes(level)
+    return _ints_of(Logic.of_codes(c.reshape(c.shape[0], -1)))
+
+
+def word_out(words, known: np.ndarray, w: int) -> Logic:
+    """An output pin's value: a word a part, all X where `known` is False (a 1-lane
+    pin's array has no lanes axis)."""
+    data = Logic.of_ints(np.array(words, np.uint64), w)
+    if not known.all():
+        data = where(known[:, None], data, X)
+    return Logic.of_codes(codes(data)[:, 0]) if w == 1 else data
 
 
 def _rising(ctx, key: str, level) -> list[bool]:
@@ -80,6 +97,15 @@ def stored(part) -> np.ndarray:
     return words
 
 
+def _break_lines(part) -> dict[int, int]:
+    """A ROM's breakpoints: address -> source line (cached per props["breaks"] list)."""
+    breaks = part.props.get("breaks") or []
+    got = part.state.get("breaks")
+    if got is None or got[0] is not breaks:
+        got = part.state["breaks"] = (breaks, {int(a): int(n) for n, a in breaks if a >= 0})
+    return got[1]
+
+
 def _note(part, address: int, wrote: bool = False, key: str = "addr") -> None:
     """Remember an access (to `key`'s port), for the face and the readout."""
     st = part.state
@@ -111,14 +137,16 @@ LEGS = tuple(Mark((x, y - 2.5), (x, y + 2.5), radius=2.5)
 
 class Rom(PartType):
     """Read-only memory: data shows the word at addr. Its words are part of the board.
-    "Show contents" opens the memory panel, where it can be written in assembly."""
+    "Show contents" opens the memory panel, where it can be written in assembly, with
+    breakpoints on lines (props["breaks"]: [line, address] pairs; the run stops when
+    the address read moves to one of them)."""
 
     kind = "ROM"
     ins = ("addr",)
     outs = ("data",)
     widths = {"addr": "abits", "data": "dbits"}
     category = CATEGORY
-    props = {"data": "", "source": ""}
+    props = {"data": "", "source": "", "breaks": []}
     settings = _settings()
     actions = {
         "show": Action("Show contents / program..."),
@@ -147,12 +175,13 @@ class Rom(PartType):
                 words.append(0)
                 continue
             words.append(int(stored(part)[a]))
+            before = part.state.get("addr", -1)
             _note(part, a)
-        w = dbits_of(ctx.parts[0].props)
-        data = Logic.of_ints(np.array(words, np.uint64), w)
-        if known.all():
-            return data
-        return where(known[:, None], data, X)
+            if before != a and before is not None and before >= 0:
+                line = _break_lines(part).get(a)
+                if line is not None:
+                    part.stop(f"line {line}, address {a:#x}")
+        return word_out(words, known, dbits_of(ctx.parts[0].props))
 
     def face(self, ctx, addr):
         now = time.monotonic()
@@ -279,11 +308,7 @@ class Ram(PartType):
                 _note(part, a, key=_ADDR[k])
                 words.append(int(mem[a]))
                 oks.append(bool(known[a]))
-        results = []
-        for words, oks in out:
-            data = Logic.of_ints(np.array(words, np.uint64), w)
-            oks = np.array(oks, bool)
-            results.append(data if oks.all() else where(oks[:, None], data, X))
+        results = [word_out(words, np.array(oks, bool), w) for words, oks in out]
         return results[0] if len(results) == 1 else tuple(results)
 
     def changed(self, ctx, key, old) -> None:
@@ -467,11 +492,7 @@ class RegFile(Ram):
                     _note(part, a)
                 words.append(0 if zero and a == 0 else int(mem[a]))
                 oks.append(True if zero and a == 0 else bool(known[a]))
-        results = []
-        for words, oks in out:
-            data = Logic.of_ints(np.array(words, np.uint64), w)
-            oks = np.array(oks, bool)
-            results.append(data if oks.all() else where(oks[:, None], data, X))
+        results = [word_out(words, np.array(oks, bool), w) for words, oks in out]
         return results[0] if len(results) == 1 else tuple(results)
 
     def face(self, ctx, *ins):

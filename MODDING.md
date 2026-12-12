@@ -313,6 +313,11 @@ def _(m):
     m.Registry.load_folder = load_folder
 ```
 
+
+A part's hooks can pause the editor's run: `part.stop("why")` (the editor shows
+`label: why` and lights nothing by itself; see docs/debugging.md). Headless runs
+ignore it. And a part type with an `sv(props, ins, outs, name)` method writes its own
+SystemVerilog (see `pijl/parts/contract.py`).
 ## Pin layouts (buses, SPLIT)
 
 A part type's pins are plain data. `PartType.widths` is a dict (`{"d": 8}`, or

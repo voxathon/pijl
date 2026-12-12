@@ -412,7 +412,7 @@ class Part:
     (Circuit._rows ...), so a part costs a row, not an object -- the parts inside a
     macro mostly never get one (see Circuit._handle). One handle per slot, so `is`,
     dict keys and sets work as with objects. What part scripts see: kind, type, uid,
-    label, props, state, live, inputs / outputs (pins)."""
+    label, props, state, live, inputs / outputs (pins), stop()."""
 
     # Once a part has a handle, the handle holds its type, uid, kind, label and props
     # itself (the editor reads them all the time; the row's label and props are left
@@ -446,6 +446,11 @@ class Part:
     @state.setter
     def state(self, value: dict[str, Any]) -> None:
         self._state = value
+
+    def stop(self, why: str) -> None:
+        """Ask whatever runs the circuit to pause after this step, saying `why` (a
+        breakpoint). The editor pauses and shows it; headless runs don't stop."""
+        self._c.stop(f"{self.label or self.kind}: {why}")
 
     @property
     def live(self) -> bool:
@@ -662,6 +667,7 @@ class Circuit:
         self.tick = 0
         self.faults: dict[str, str] = {}  # kind -> why it's disabled (a hook raised)
         self.errors: list[str] = []  # new fault messages, for the UI to pick up
+        self.stops: list[str] = []  # asks to pause (Part.stop), for the UI to pick up
         self._kinds_dirty = True
         self._kinds: dict[PartType, list[Part]] = {}  # instances grouped by type
         self._batches_dirty = True
@@ -1891,6 +1897,12 @@ class Circuit:
         value, conflict = self._resolve()
         self.net_value, self.net_conflict = value, conflict
         self._pins.states[self._readers] = value[self._reader_net]
+
+    def stop(self, why: str) -> None:
+        """A part asks to pause (Part.stop): kept for the UI (only the first few, so a
+        circuit nobody watches doesn't pile them up)."""
+        if len(self.stops) < 8:
+            self.stops.append(why)
 
     def frame(self) -> None:
         """Once per frame (not per step): the frame hook of every live part that has one."""
