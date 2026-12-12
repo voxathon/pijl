@@ -477,3 +477,197 @@ if __name__ == "__main__":
 
     where = build(Path(sys.argv[1]) if len(sys.argv) > 1 else Path("sv-fixtures"))
     print(where)
+
+
+# ---- regression fixtures: the reviewer's confirmed exporter blockers ---------------
+#
+# Added after the four acceptance fixtures above: each one is a circuit `pijl run`
+# executes fine but the exporter used to get wrong (or refused outright). Kept at the end
+# so the original fixtures, their vectors and the pinned port-name contract are untouched.
+
+
+def bus() -> Snapshot:
+    """`bus` (blocker B1): IN d (2 lanes) -> OUT q (2 lanes), one lane per wire."""
+    b = Board()
+    d, q = b.switch("d", width=2), b.led("q", width=2)
+    b.wire(d, 0, q, 0)
+    return Snapshot(dict(b.parts), dict(b.wires), wire_widths=dict.fromkeys(b.wires, 2))
+
+
+def buswrap() -> Snapshot:
+    """`buswrap` (blocker B1): places `bus`, so the export must connect a *bus* port."""
+    b = Board()
+    d, q = b.switch("d", width=2), b.led("q", width=2)
+    sub = b.macro("bus")
+    b.wire(d, 0, sub, 0)
+    b.wire(sub, 0, q, 0)
+    return Snapshot(dict(b.parts), dict(b.wires), wire_widths=dict.fromkeys(b.wires, 2))
+
+
+def unsup() -> Snapshot:
+    """`unsup` (blocker B3): IN a -> CUSTOM -> OUT q. `CUSTOM` is a part script the
+    exporter has no mapping for (written by `write_custom_part`); pijl runs its eval."""
+    b = Board()
+    a, q = b.switch("a"), b.led("q")
+    custom = b._add("CUSTOM")
+    b.wire(a, 0, custom, 0)
+    b.wire(custom, 0, q, 0)
+    return b.snapshot()
+
+
+def buf_float() -> Snapshot:
+    """`buf float` (blocker B4): a BUF whose input pin is attached to nothing.
+
+    pijl reads a floating net as Z and a Z *gate input* as X, so `q=X` (BUF is `a & 1`).
+    The export must read the same: `assign q = buf_a & 1'b1;` with `buf_a` undriven is x
+    in a 4-state simulator. Deliberately *no* X == Z licence here: pre-fix the export was
+    a plain wire (`assign q = buf_a;`) and read `z`, which is the bug -- folding z into X
+    would hide it. The undriven net stays inside the module, so the comparison is exact.
+    """
+    b = Board()
+    a = b.switch("a")  # a top-level input the body never uses (it still has to be a port)
+    buf = b._add("BUF")
+    q = b.led("q")
+    b.wire(buf, 0, q, 0)
+    del a
+    return b.snapshot()
+
+
+def pullup() -> Snapshot:
+    """`pull` (blocker B5): IN a -> PULLUP -> OUT q.
+
+    A pull sits *inline*: `in` and `out` are one net and the pull drives it weakly, so a
+    strong switch beats it -- pijl reads q=a. `assign q = 1'b1` (the pre-fix export) reads
+    1 always.
+    """
+    b = Board()
+    a, q = b.switch("a"), b.led("q")
+    pull = b._add("PULLUP")
+    b.wire(a, 0, pull, 0)
+    b.wire(pull, 0, q, 0)
+    return b.snapshot()
+
+
+def collide() -> Snapshot:
+    """`collide` (blocker B6): an IN labelled `n1` next to the generated net names.
+
+    `n1` is also what the exporter calls its first anonymous net, so a flat net namespace
+    redeclares the port (`wire n1;` after `input logic n1`) and iverilog refuses the file.
+    """
+    b = Board()
+    n1 = b.switch("n1")
+    g, q = b.nand(), b.led("q")
+    b.wire(n1, 0, g, 0)
+    b.wire(n1, 0, g, 1)
+    b.wire(g, 0, q, 0)
+    return b.snapshot()
+
+
+def write_custom_part(root: Path | str, project: str = PROJECT) -> Path:
+    """Drop a project-local part script the exporter doesn't know into the built project.
+
+    Project.open gives the project its own copy of the shipped templates, so this is the
+    same place a user's own part would live; `tests/part_scripts/` is not touched.
+    """
+    path = Path(root) / "projects" / project / "parts" / "custom" / "through.py"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        '"""A user part the SV exporter has no mapping for (B3). In pijl: pass through."""\n'
+        "\n"
+        "from pijl.parts import part\n"
+        "\n"
+        "API = 1\n"
+        "\n"
+        "\n"
+        "def register(reg):\n"
+        '    reg.add(part("CUSTOM", ins=("a",), outs=("q",), eval=lambda a: a))\n'
+        "\n",
+        encoding="utf-8",
+    )
+    return path
+
+
+def clkmod() -> Snapshot:
+    """`clkmod` (blocker B2): a *sub-macro that contains a CLK part*.
+
+    `pijl`'s CLK is a function of the circuit's global tick (`ctx.tick % period`), so the
+    module that holds it needs one top-level `clk` input in the export, and a wrapper that
+    places this macro has to connect it (`.clk(clk)`) instead of leaving it floating.
+    """
+    b = Board()
+    clk = b._add("CLK", period=2)  # period 2: low on even ticks, high on odd ticks
+    q = b.led("q")
+    b.wire(clk, 0, q, 0)
+    return b.snapshot()
+
+
+def clkwrap() -> Snapshot:
+    """`clkwrap` (blocker B2): places `clkmod`, so the clock is one level down.
+
+    `a` is a plain input the wrapper passes nowhere: it exists so the line stream can
+    address one vector per line and the only thing that changes between lines is the
+    circuit's own tick count.
+    """
+    b = Board()
+    b.switch("a")
+    sub = b.macro("clkmod")
+    q = b.led("q")
+    b.wire(sub, 0, q, 0)
+    return b.snapshot()
+
+
+MACROS.update(
+    {
+        "bus": bus,
+        "buswrap": buswrap,
+        "unsup": unsup,
+        "buf float": buf_float,
+        "pull": pullup,
+        "collide": collide,
+        "clkmod": clkmod,
+        "clkwrap": clkwrap,
+    }
+)
+
+
+class BusFixture(Fixture):
+    """A fixture whose pins are buses: vectors carry one number per pin (lane 0 = bit 0).
+
+    `widths` is the contract the export's header must match (checked by
+    `tests/sv/regressions.py`): a 2-lane pin must come out as ``[1:0]``.
+    """
+
+    def __init__(self, name, top, vectors, widths, note=""):
+        super().__init__(name, top, vectors, note)
+        self.widths = widths
+
+
+FIXTURES.extend(
+    [
+        # B1: every vector of a 2-lane bus, lane 0 = bit 0 (pijl: `d=2`; SV: `2'b10`)
+        BusFixture(
+            "buswrap",
+            "buswrap",
+            [{"d": 0}, {"d": 1}, {"d": 2}, {"d": 3}],
+            {"d": 2, "q": 2},
+            "nested macro with a 2-lane bus pin",
+        ),
+        # B3: an unsupported part (structural assertion, see regressions.unsupported_case)
+        Fixture("unsup", "unsup", [{"a": 0}, {"a": 1}], "part script the exporter cannot map"),
+        # B4: a BUF with a floating input: pijl X, iverilog x/z (unknowns_equal)
+        Fixture("buf_float", "buf float", [{"a": 0}, {"a": 1}], "BUF with an undriven input"),
+        # B5: an inline PULLUP: one net straight through, strong switch wins
+        Fixture("pull", "pull", [{"a": 0}, {"a": 1}], "inline PULLUP in the middle of a path"),
+        # B6: a pin label that collides with a generated net name
+        Fixture("collide", "collide", [{"n1": 0}, {"n1": 1}], "pin label n1 vs generated net names"),
+        # B2: a sub-macro with a CLK part placed by a wrapper. One vector per tick; the
+        # bench drives the wrapper's `clk` port with the sequence pijl's CLK produces
+        # (period 2 -> low on even ticks). `a` exists only so each line is addressable.
+        Fixture(
+            "clkwrap",
+            "clkwrap",
+            [{"a": i % 2} for i in range(8)],
+            "nested macro containing a CLK part",
+        ),
+    ]
+)
