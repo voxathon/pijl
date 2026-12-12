@@ -128,6 +128,45 @@ class _Nets:
             self.parent[ra] = rb
 
 
+def _tied_nets(nets: "_Nets", shape: "_Shape", uid: int) -> list[tuple]:
+    """The nets to tie to x for part `uid`: one node per net, declared-driver nets first.
+
+    An unsupported part usually has no catalog type (a part script, a dynamic mod), so
+    `n_out(uid) == 0` and there are no output pins to iterate: the pins a *wire* attaches
+    to are then not the part's pins at all. Tie every net whose root touches this uid --
+    the output-side lanes (the part's `Layout` when it has one, else the lanes its wires
+    reach) -- so the output net is driven to x instead of floating at z.
+    """
+    nodes: list[tuple] = []
+    if uid in shape.layouts:  # a known layout: its output pins are the ones it drives
+        for i in range(shape.n_out(uid)):
+            for lane in range(shape.width(uid, False, i)):
+                nodes.append(_pin(uid, False, i, lane))
+    if not nodes:  # no layout: every lane a wire attaches to (out side first)
+        for node in sorted(nets.parent, key=_node_order):
+            if isinstance(node, tuple) and node[0] == "p" and node[1] == uid:
+                nodes.append(node)
+        if not nodes:  # not wired either: the uid's own out-lane 0
+            nodes = [_pin(uid, False, 0, 0)]
+    seen: set[Any] = set()
+    out: list[tuple] = []
+    nodes.sort(key=lambda n: (not n[2], _node_order(n)))
+    for node in nodes:
+        root = nets.find(node)
+        if root in seen:
+            continue
+        seen.add(root)
+        out.append(node)
+    return out
+
+
+def _node_order(node) -> tuple:
+    """A stable order for pin nodes: lane 0 first, inputs before outputs."""
+    if isinstance(node, tuple) and node[0] == "p" and len(node) >= 5:
+        return (0, node[1], node[4], node[2], node[3])
+    return (1,)
+
+
 def _pin(part: int, is_input: bool, index: int, lane: int) -> tuple:
     return ("p", part, is_input, index, lane)
 
@@ -455,10 +494,8 @@ def _module(engine: "Engine", macro: "MacroType", names: dict[str, str]) -> list
             sub = engine.catalog.get(kind)
             if sub_id not in names:
                 lines.append(f"  // unsupported macro {sub_id} u{uid}: outputs tied to x")
-                for i in range(shape.n_out(uid)):
-                    for lane in range(shape.width(uid, False, i)):
-                        net = name_net(_pin(uid, False, i, lane))
-                        lines.append(f"  assign {net} = 1'bx;")
+                for node in _tied_nets(nets, shape, uid):
+                    lines.append(f"  assign {name_net(node)} = 1'bx;")
                 continue
             sub_in, sub_out = _sub_ports(engine, sub)
             connects = []
@@ -481,10 +518,8 @@ def _module(engine: "Engine", macro: "MacroType", names: dict[str, str]) -> list
             lines.append(f"  {names[sub_id]} u{uid} ({', '.join(connects)});")
             continue
         lines.append(f"  // unsupported part {kind} u{uid}: outputs tied to x")
-        for i in range(shape.n_out(uid)):
-            for lane in range(shape.width(uid, False, i)):
-                net = name_net(_pin(uid, False, i, lane))
-                lines.append(f"  assign {net} = 1'bx;")
+        for node in _tied_nets(nets, shape, uid):
+            lines.append(f"  assign {name_net(node)} = 1'bx;")
 
     lines.append("endmodule")
     return lines
