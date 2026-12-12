@@ -302,14 +302,18 @@ def _module(engine: "Engine", macro: "MacroType", names: dict[str, str]) -> list
     in_of_uid = dict(zip(macro.in_ids, in_names))
     out_of_uid = dict(zip(macro.out_ids, out_names))
 
-    # every net a part drives gets a wire name (deterministic: parts by uid, pins in order)
+    # Every net a part drives gets a wire name (deterministic: parts by uid, pins in
+    # order). The names are drawn from the same registry as the ports so a pin labelled
+    # like a generated net cannot collide with it (`wire w1;` next to `input logic w1`).
     wires: dict[Any, str] = {}
+    net_names = _Names()
+    net_names.used = seen.used  # one namespace: ports and nets
 
     def name_net(node) -> str:
         root = nets.find(node)
         name = wires.get(root)
         if name is None:
-            name = wires[root] = f"n{len(wires) + 1}"
+            name = wires[root] = net_names.take(f"w{len(wires) + 1}")
         return name
 
     def expr(node) -> str:
@@ -398,7 +402,8 @@ def _module(engine: "Engine", macro: "MacroType", names: dict[str, str]) -> list
                 lines.append(f"  // unsupported macro {sub_id} u{uid}: outputs tied to x")
                 for i in range(shape.n_out(uid)):
                     for lane in range(shape.width(uid, False, i)):
-                        lines.append(f"  assign {expr(_pin(uid, False, i, lane))} = 1'bx;")
+                        net = name_net(_pin(uid, False, i, lane))
+                        lines.append(f"  assign {net} = 1'bx;")
                 continue
             sub_in, sub_out = _sub_ports(sub)
             connects = []
@@ -421,7 +426,8 @@ def _module(engine: "Engine", macro: "MacroType", names: dict[str, str]) -> list
         lines.append(f"  // unsupported part {kind} u{uid}: outputs tied to x")
         for i in range(shape.n_out(uid)):
             for lane in range(shape.width(uid, False, i)):
-                lines.append(f"  assign {expr(_pin(uid, False, i, lane))} = 1'bx;")
+                net = name_net(_pin(uid, False, i, lane))
+                lines.append(f"  assign {net} = 1'bx;")
 
     lines.append("endmodule")
     return lines
