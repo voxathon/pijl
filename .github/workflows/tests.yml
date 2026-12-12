@@ -39,9 +39,11 @@ jobs:
       # The job verdict stays exactly what pytest says: non-zero on failure, zero
       # on success. The tee + ::error:: wrapper exists only because job logs are
       # unreadable to us (403) while the annotations API is not, so a failure has
-      # to name itself. A collection error emits no "FAILED x" line and pytest's
-      # -rA report also echoes captured log lines starting with "ERROR    ", so
-      # the grep takes exactly one space after ERROR -- short-summary ids only.
+      # to name itself. A collection error emits no "FAILED x" line, and pytest's
+      # -rA report also echoes captured log lines that start with "ERROR" plus
+      # padding, so matching "(FAILED|ERROR) " is not enough: pytest's own
+      # short-summary ids have exactly one space then a non-space ("FAILED t/x.py",
+      # "ERROR t/x.py"), which is what the grep below requires.
       - name: Run test suite
         shell: bash
         run: |
@@ -54,7 +56,7 @@ jobs:
             else
               why="exit $status"
             fi
-            ids=$(grep -E '^(FAILED|ERROR) ' pytest.log | head -20 | tr '\n' '|' | tr -d '%\r')
+            ids=$(grep -E '^(FAILED|ERROR) [^ ]' pytest.log | head -20 | tr '\n' '|' | tr -d '%\r')
             echo "::error title=pytest-failures::pytest $why :: $ids"
           fi
           exit "$status"
