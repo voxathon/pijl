@@ -1,129 +1,126 @@
-"""Running one fixture's vectors through pijl and through the exported SystemVerilog.
+"""The pijl side of the differential test: `pijl run <macro> -`, one line per vector.
 
-Both sides get the *same* vectors, one per line / one per testbench step, and both
-sides answer one text line per vector. The comparison is on that text, after the
-normalisation described in `parse_outputs`: nothing else is allowed to differ.
+The protocol (see HEADLESS.md, "Streams: lines and raw"):
 
-The protocol (and why it is this one):
+- one input line = drive the named switches to these levels, then let the circuit run
+  until stable (the line stream settles by default -- that is pijl's *fixpoint*, the
+  matching notion of "quiescence" for the `#1` on the iverilog side);
+- pijl answers one line per input line: ``q=0 qn=1``, the macro's output pins in pin
+  order, a level the letter ``0``, ``1``, ``X`` or ``Z``.
 
-- one vector = the switches set to these values, then the circuit settles. On the pijl
-  side that is one line of `pijl run <macro> -` (a bare `name=0 name=1`, which drives
-  those inputs and settles); on the SV side it is `assign`-ing the inputs and waiting
-  `#1`, which is enough for a netlist of zero-delay continuous assignments.
-- only 0/1 are ever driven, so a difference can't be blamed on how X/Z were written
-  down. Outputs may still be X (`x` in iverilog), and then both sides must say so:
-  `X` in pijl, `x` in iverilog, normalised to `x`.
-- the vectors start by driving the circuit into a known state (see fixtures.py), so
-  power-on noise never has to be reproduced: both sides power on all-X and are then
-  driven identically. pijl runs with `--noise 0` for exactly that reason.
+The comparison is on that text, after exactly one normalisation (``normalise``):
+
+- whitespace runs collapse to one space and blank lines go;
+- the line is lowercased, because pijl prints ``X``/``Z`` and iverilog's ``%b`` prints
+  ``x``/``z``, and nothing else about a 4-state level's spelling matters.
+
+Nothing else is folded or tolerated: the pin names must match exactly, the pin order
+must match exactly, and a level that differs (0 vs X, say) fails. iverilog's ``%b``
+prints ``x`` for *any* unknown bit, so the two sides also agree on "some lane unknown"
+without either of them inventing a 0.
+
+Only 0/1 are ever *driven* (``fixtures.py``), so a mismatch can never be blamed on how
+a driven X was written down.
+
+`--noise 0`: no power-on noise, so a fresh gate loop is all X on the pijl side, exactly
+like a fresh structural netlist in a 4-state SV simulator. Every fixture walks its state
+into a known value with its first vectors instead of relying on noise.
 """
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import sys
-from dataclasses import dataclass
 from pathlib import Path
 
-_VECTOR_LINE = re.compile(r"^(?P<name>\"[^\"]*\"|\S+)=(?P<value>[01XZx z]+)$")
+REPO = Path(__file__).resolve().parents[2]
+
+#: one answer line: `name=level` words, a level one of 0 1 X Z. A pin name is quoted
+#: by `pijl run` when it holds a space or `=`, so allow that.
+_ANSWER = re.compile(r'^("(?:[^"]*)"|\S+)=([01XZ]+)(?: ("(?:[^"]*)"|\S+)=([01XZ]+))*$')
 
 
-def pijl_lines(vectors: list[dict[str, int]]) -> list[str]:
-    """One line-stream input line per vector, all on one line (`a=1 b=0`)."""
-    return [" ".join(f"{k}={v}" for k, v in vec.items()) for vec in vectors]
+def pijl_lines(vectors: list[dict[str, object]]) -> list[str]:
+    """One line-stream input line per vector.
 
-
-def parse_outputs(line: str) -> dict[str, str]:
-    """`q=0 qn=1` -> {"q": "0", "qn": "1"}; levels folded to lowercase.
-
-    The documented normalisation: a *value* is compared as its level letter, with pijl's
-    `X`/`Z` and iverilog's `x`/`z` the same thing (lowercased). Nothing else is folded:
-    a bus stays the lane string pijl prints (most significant lane first, see HEADLESS),
-    and pin names are compared exactly, as written by each side.
+    A vector is ``{"d": 1, "clk": 0}`` (only the switches named change; the rest keep
+    their level, which is 0 at power-on because that is what pijl's IN part powers on
+    at). A fixture with no inputs at all gets ``step 0``: a line the stream accepts,
+    runs nothing extra, and still answers. (A blank line would be skipped silently.)
     """
-    out: dict[str, str] = {}
-    for word in line.split():
-        name, _, value = word.rpartition("=")
-        if not name:
-            raise ValueError(f"not an output word: {word!r} (in {line!r})")
-        name = name.strip('"')
-        if any(c not in "01xz" for c in value.lower()):
-            raise ValueError(f"not a level: {value!r} (in {line!r})")
-        out[name] = value.lower()
+    out = []
+    for vec in vectors:
+        line = " ".join(f"{name}={value}" for name, value in vec.items())
+        out.append(line or "step 0")
     return out
 
 
+def normalise(lines: list[str]) -> list[str]:
+    """The one documented normalisation: whitespace and level-letter case."""
+    return [" ".join(line.split()).lower() for line in lines if line.strip()]
+
+
+def env_for(root: Path) -> dict[str, str]:
+    """The environment a pijl subprocess gets: headless, this tree's src, this data root."""
+    env = dict(os.environ)
+    env["PYGLET_HEADLESS"] = "1"
+    src = str(REPO / "src")
+    env["PYTHONPATH"] = src if not env.get("PYTHONPATH") else src + ":" + env["PYTHONPATH"]
+    env["PIJL_DATA"] = str(root)
+    return env
+
+
 def run_pijl(
-    project: Path, macro: str, vectors: list[dict[str, int]], env: dict[str, str]
-) -> list[dict[str, str]]:
-    """Drive `vectors` through `pijl run <macro> -` and return one dict per vector."""
+    project: Path,
+    macro: str,
+    vectors: list[dict[str, object]],
+    env: dict[str, str],
+    *extra: str,
+) -> tuple[list[str], str]:
+    """Drive the vectors through `pijl run <macro> -`; returns (raw answer lines, log).
+
+    The circuit is settled to its fixpoint (no ``--ticks``): a fixed tick count is a
+    hand-tuned constant and the whole point of the comparison is that both sides are
+    sampled where they have stopped changing.
+    """
     lines = pijl_lines(vectors)
+    cmd = [
+        sys.executable,
+        "-m",
+        "pijl",
+        "-p",
+        str(project),
+        "run",
+        macro,
+        "-",
+        "--noise",
+        "0",
+        *extra,
+    ]
     proc = subprocess.run(
-        [sys.executable, "-m", "pijl", "-p", str(project), "run", macro, "-", "--noise", "0"],
+        cmd,
         input="\n".join(lines) + "\n",
         capture_output=True,
         text=True,
         env=env,
-        timeout=120,
+        timeout=180,
     )
-    if proc.returncode not in (0, 3):
-        raise AssertionError(f"pijl run failed ({proc.returncode}):\n{proc.stderr}")
-    got = [parse_outputs(line) for line in proc.stdout.splitlines() if line.strip()]
-    assert len(got) == len(lines), (len(got), len(lines), proc.stderr)
-    return got
-
-
-def export_sv(
-    project: Path, macro: str, out: Path, env: dict[str, str], *extra: str
-) -> str:
-    """Write the macro's SystemVerilog to `out`; returns the exported text."""
-    proc = subprocess.run(
-        [sys.executable, "-m", "pijl", "-p", str(project), "export-sv", macro, "-o", str(out), *extra],
-        capture_output=True,
-        text=True,
-        env=env,
-        timeout=120,
+    log = f"--- pijl ({' '.join(cmd[3:])}) exit {proc.returncode} ---\n{proc.stdout}{proc.stderr}"
+    assert proc.returncode == 0, f"`pijl run` failed ({proc.returncode}), not a settled trace:\n{log}"
+    answers = [line for line in proc.stdout.splitlines() if line.strip()]
+    assert len(answers) == len(lines), (
+        f"`pijl run` answered {len(answers)} lines for {len(lines)} vectors:\n{log}"
     )
-    if proc.returncode != 0:
-        raise AssertionError(f"pijl export-sv failed ({proc.returncode}):\n{proc.stderr}")
-    return out.read_text(encoding="utf-8")
+    return answers, log
 
 
-@dataclass
-class Sim:
-    """Compile + run one testbench with the toolchain from `toolchain.find()`."""
-
-    tool: object
-    workdir: Path
-
-    def run(self, tb: str, sv: str) -> list[str]:
-        """$display lines from the testbench, stdout only."""
-        tb_path = self.workdir / "tb.sv"
-        sv_path = self.workdir / "dut.sv"
-        tb_path.write_text(tb, encoding="utf-8")
-        sv_path.write_text(sv, encoding="utf-8")
-        vvp = self.workdir / "sim.vvp"
-        cc = subprocess.run(
-            [
-                str(self.tool.iverilog),  # type: ignore[attr-defined]
-                *self.tool.flags,  # type: ignore[attr-defined]
-                "-g2012",
-                "-o",
-                str(vvp),
-                str(tb_path),
-                str(sv_path),
-            ],
-            capture_output=True,
-            text=True,
-            timeout=120,
+def check_shape(lines: list[str], expected_outputs: list[str], log: str) -> None:
+    """Every answer is the macro's output pins, in order, each exactly one level."""
+    for n, line in enumerate(lines):
+        assert _ANSWER.match(line), f"answer {n} is not `name=level` words: {line!r}\n{log}"
+        names = [word.rsplit("=", 1)[0].strip('"') for word in line.split()]
+        assert names == expected_outputs, (
+            f"answer {n} lists {names}, the macro's outputs are {expected_outputs}\n{log}"
         )
-        assert cc.returncode == 0, f"iverilog refused the export:\n{cc.stdout}\n{cc.stderr}\n{sv}"
-        run = subprocess.run(
-            [str(self.tool.vvp), str(vvp)],  # type: ignore[attr-defined]
-            capture_output=True,
-            text=True,
-            timeout=120,
-        )
-        assert run.returncode == 0, f"vvp failed:\n{run.stdout}\n{run.stderr}"
-        return [line for line in run.stdout.splitlines() if line.strip()]
