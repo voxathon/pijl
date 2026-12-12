@@ -53,7 +53,7 @@ import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
-from ..logic import CODE
+from ..logic import CODE, Logic
 from ..macros import MacroType
 
 if TYPE_CHECKING:
@@ -88,7 +88,7 @@ class CollapsedMacro(MacroType):
         row = ins[0].codes.astype(np.intp)
         for i, c in enumerate(ins[1:], 1):
             row = row + (c.codes.astype(np.intp) << (2 * i))
-        return [self.table[j][row] for j in range(len(self.outs))]
+        return tuple(Logic.of_codes(self.table[j][row]) for j in range(len(self.outs)))
 
     def __repr__(self) -> str:
         return f"<CollapsedMacro {self.kind}>"

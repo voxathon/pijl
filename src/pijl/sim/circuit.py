@@ -986,6 +986,8 @@ class Circuit:
         """One part of any type (a macro's body is built too); its slot. A macro type's
         first instance is built part by part and recorded (_Blueprint); the rest are
         stamped from that: the same rows, pins and wires, as arrays."""
+        if isinstance(t, MacroType):
+            t = self._uncollapsed(t)  # (with collapse=macros: one tabulated part, no body)
         body = getattr(t, "body", None)
         if body is not None:
             bp = self._blueprints.get(t)
@@ -999,6 +1001,8 @@ class Circuit:
         return slot
 
     def _make_one(self, t: PartType, uid: int, owner: int, props: dict | None = None) -> int:
+        if isinstance(t, MacroType):
+            t = self._uncollapsed(t)  # (with collapse=macros: one tabulated part, no body)
         slot = self._new_rows(1)[0]
         store = self._pins
         if props is None:
@@ -1024,7 +1028,7 @@ class Circuit:
         if joined:
             self._join(slot, t, sh, power_on)
         if getattr(t, "body", None) is not None:
-            self._expand(slot, self._uncollapsed(t))
+            self._expand(slot, t)
         self._kinds_dirty = self._batches_dirty = self._nets_dirty = True
         return slot
 
@@ -1074,6 +1078,8 @@ class Circuit:
         (sim/collapse.py), so this is its CollapsedMacro; anything else is t itself."""
         if self.config.collapse != "macros" or not isinstance(t, MacroType):
             return t
+        if getattr(t, "body", None) is None:
+            return t  # (a CollapsedMacro already, or something with no body to tabulate)
         kind = self._collapsed.get(t)
         if kind is None:
             kind = self._collapsed[t] = collapse.kind_of(
