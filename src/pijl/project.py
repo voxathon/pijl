@@ -103,7 +103,12 @@ def rename_project(old: str, new: str) -> str:
         raise ValueError(f"there's no project {old!r}")
     if new == old:
         return new
-    if new.casefold() != old.casefold() and dst.exists():
+    if new.casefold() != old.casefold() and (
+        dst.exists()  # (a folder by that name, project or not)
+        # case-insensitively, so a rename can't make two projects that differ only in
+        # case on a case-sensitive filesystem (on Windows dst.exists() catches it)
+        or any(name.casefold() == new.casefold() for name in project_names())
+    ):
         raise ValueError(f"there's already a project called {new!r}")
     was_last = last_project() == old
     # (via a temporary name, so changing only the case works on Windows too)
