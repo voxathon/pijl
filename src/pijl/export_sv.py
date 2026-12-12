@@ -353,7 +353,7 @@ def _module(engine: "Engine", macro: "MacroType", names: dict[str, str]) -> list
         "OR": lambda a, b: f"{a} | {b}",
         "XOR": lambda a, b: f"{a} ^ {b}",
         "NOT": lambda a: f"~{a}",
-        "BUF": lambda a: a,
+        "BUF": lambda a: f"{a} & 1'b1",
     }
 
     for uid in sorted(body.parts):
@@ -391,9 +391,12 @@ def _module(engine: "Engine", macro: "MacroType", names: dict[str, str]) -> list
             lines.append(f"  assign {expr(_pin(uid, False, 0, 0))} = {en} ? {a} : 1'bz;")
             continue
         if kind in ("PULLUP", "PULLDOWN"):
-            value = "1'b1" if kind == "PULLUP" else "1'b0"
+            # pijl's pull joins in and out into ONE net and drives it weakly (`weak`),
+            # so a strong driver on that net wins. SV keeps the net and the weak drive.
+            prim = "pullup" if kind == "PULLUP" else "pulldown"
             for lane in range(shape.width(uid, False, 0)):
-                lines.append(f"  assign {expr(_pin(uid, False, 0, lane))} = {value};  // strength lost")
+                net = name_net(_pin(uid, False, 0, lane))
+                lines.append(f"  {prim} ({net});  // weak: a strong driver wins, as in pijl")
             continue
         if kind.startswith(MACRO):
             sub_id = kind[len(MACRO) :]
