@@ -17,10 +17,14 @@ expect. The generated bench
 
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
 
 from .toolchain import Toolchain
+
+
+_NOISE = re.compile(r"^\S*\.sv:\d+:|^\$finish called|^VCD info|^\s*$")
 
 
 def _range(width: int) -> str:
@@ -56,6 +60,11 @@ def make_tb(
         lines.append(f"  wire {_range(width)}{name};")
     conns = ", ".join(f".{name}({name})" for name, _w in inputs + outputs)
     lines += [f"  {module} dut ({conns});", "  initial begin"]
+    # A fixture vector names only the switches it *changes*; every other switch keeps its
+    # level, and pijl's IN part powers on at 0. So the bench must start every input at 0
+    # too, or iverilog's default (x) would be compared against pijl's power-on 0.
+    if inputs:
+        lines.append("    " + " ".join(f"{name} = '0;" for name, _w in inputs))
     for vec in vectors:
         assigns = []
         for key, value in vec.items():
@@ -98,4 +107,6 @@ def run(
     log += f"\n--- vvp ---\n{done.stdout}{done.stderr}"
     if done.returncode != 0:
         raise AssertionError(f"vvp failed on the exported SystemVerilog:\n{log}\n--- export ---\n{sv_text}")
-    return [line for line in done.stdout.splitlines() if line.strip()], log
+    # vvp's own chatter (`...tb.sv:8: $finish called at 1 (1s)`) shares stdout with the
+    # bench's $display lines; the trace is only what the bench printed.
+    return [line for line in done.stdout.splitlines() if line.strip() and not _NOISE.search(line)], log

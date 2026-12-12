@@ -21,8 +21,25 @@ from . import exporter, fixtures, harness, testbench, toolchain
 REPO = harness.REPO
 
 
-def case(tmp_path: Path, name: str) -> list[str]:
-    """Run fixture `name` on both sides and assert the traces are identical. Returns pijl's."""
+def unknown(level: str) -> str:
+    """X and Z both mean "no stable level" here: pijl reports an undriven/fighting net as
+    Z, a 4-state SV simulator reports it as x, and the export has no way to keep pijl's
+    X/Z distinction (docs/sv-export.md: "loops stay loops, values may be x"). Only the
+    loop fixture compares with that one licence; everything else is exact."""
+    return "?" if level.lower() in ("x", "z") else level
+
+
+def _loosen(lines: list[str]) -> list[str]:
+    return [" ".join(f"{word.rsplit('=', 1)[0]}={unknown(word.rsplit('=', 1)[1])}" for word in line.split())
+            for line in lines]
+
+
+def case(tmp_path: Path, name: str, unknowns_equal: bool = False) -> list[str]:
+    """Run fixture `name` on both sides and assert the traces are identical. Returns pijl's.
+
+    `unknowns_equal`: treat X and Z as the same "no stable level" answer (combinational
+    loops only -- see `unknown`). 0/1 must still match exactly.
+    """
     tool = toolchain.find()
     assert tool is not None, toolchain.why_not()
 
@@ -65,6 +82,8 @@ def case(tmp_path: Path, name: str) -> list[str]:
 
     # ---- the acceptance comparison
     kept, sival = harness.normalise(answers), harness.normalise(sim_lines)
+    if unknowns_equal:
+        kept, sival = _loosen(kept), _loosen(sival)
     assert kept == sival, _report(fixture.top, fixture.vectors, kept, sival, piji_log, sim_log, tb_text)
     return kept
 
