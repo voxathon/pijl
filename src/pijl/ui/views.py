@@ -1103,7 +1103,7 @@ class PartView:
             self._name.move_to(*self.name_pos())
         faces = self.table.face_slots(self.row)
         if faces.size:
-            layout = _face_layout(self.part.layout, self.part.type.look)
+            layout = face_layout_of(self.part)
             buf = self.canvas.buffer(SEGMENT, self.layers.bodies)
             buf.f["a"][faces] = layout.a + (x, y)
             buf.f["b"][faces] = layout.b + (x, y)
@@ -1206,6 +1206,10 @@ class PartView:
         t.tints[row] = None if all(c is None for c in pins) else pins
         t.body_tint[row] = body
         self._recolor()
+
+    def redraw(self) -> None:
+        """Lay its face out again (a PartType.redraw setting changed: bit order)."""
+        self.move_to(self.x, self.y)
 
     def set_face_color(self, color: str | None) -> None:
         """Tint the face's marks with a palette color (props["color"]; None: as the
@@ -1924,7 +1928,7 @@ class _FaceLayout:
     (Look.cells) are marks too, after the look's own: one per lane of the cells pin,
     following just that lane (`lane`: -1 for the look's own marks)."""
 
-    def __init__(self, lay, look) -> None:
+    def __init__(self, lay, look, msb: bool = False) -> None:
         marks = look.face
         names = list(lay.ins) + list(lay.outs)
         a = [m.a for m in marks]
@@ -1937,8 +1941,8 @@ class _FaceLayout:
             k = names.index(look.cells)
             cx = (look.size[0] if look.size else T.IO_WIDTH if look.narrow else T.PART_WIDTH) / 2
             h = T.CELL_HALF
-            for i in range(n):  # (lane 0 at the top: in pin order, as a SPLIT's pins are)
-                y = (n - i) * T.PIN_SPACING
+            for i in range(n):  # (lane 0 at the top, in pin order as a SPLIT's pins are;
+                y = ((i + 1) if msb else (n - i)) * T.PIN_SPACING  # msb: lane 0 at the bottom)
                 a.append((cx - h, y))
                 b.append((cx + h, y))
                 radius.append(T.CELL_RADIUS)
@@ -1955,8 +1959,14 @@ class _FaceLayout:
 
 
 @lru_cache(maxsize=256)
-def _face_layout(lay, look) -> _FaceLayout:
-    return _FaceLayout(lay, look)
+def _face_layout(lay, look, msb: bool = False) -> _FaceLayout:
+    return _FaceLayout(lay, look, msb)
+
+
+def face_layout_of(part) -> _FaceLayout:
+    """A part's face marks, its bit cells in the order its props say (props["msb"])."""
+    look = part.type.look
+    return _face_layout(part.layout, look, bool(look.cells and part.props.get("msb")))
 
 
 def _cells(lay, look) -> int:
@@ -1977,7 +1987,7 @@ def cell_at(view, wx: float, wy: float) -> int | None:
     n = _cells(lay, look)
     if not n:
         return None
-    layout = _face_layout(lay, look)
+    layout = face_layout_of(view.part)
     first = layout.k - n
     for i in range(n):
         (ax, ay), (bx, _) = layout.a[first + i], layout.b[first + i]
@@ -2010,7 +2020,7 @@ def _make_faces(views: list[PartView], rows: np.ndarray, xs, ys, pin_slots, star
         if look.face or look.cells is not None:
             lay = v.part.layout
             if look.face or _cells(lay, look):
-                groups.setdefault(_face_layout(lay, look), []).append(i)
+                groups.setdefault(face_layout_of(v.part), []).append(i)
     if not groups:
         return
     t = views[0].table

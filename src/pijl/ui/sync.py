@@ -87,7 +87,7 @@ class ViewSync:
 
     def _face_groups(self, table) -> list[tuple]:
         """The views with face() marks, by part type: what changes only with edits."""
-        from .views import _face_layout
+        from .views import face_layout_of
         cached = self._faces.get(table)
         if cached is None or cached[0] != table.face_gen:
             groups: dict = {}
@@ -96,7 +96,7 @@ class ViewSync:
                 t = part.type
                 parts, marks = groups.setdefault(t, ([], []))
                 parts.append(part.slot)
-                marks.append(table.face_slots(row)[_face_layout(part.layout, t.look).hooked])
+                marks.append(table.face_slots(row)[face_layout_of(part).hooked])
             cached = self._faces[table] = (
                 table.face_gen,
                 [(t, np.array(p, np.intp), np.stack(m)) for t, (p, m) in groups.items()],

@@ -37,6 +37,7 @@ CONTROLS: list[tuple[str, list[tuple[str, str]]]] = [
             ("click a part", "select it; a plain click on an IN switch toggles it"),
             ("drag a part", "move it (a selected part moves the whole selection)"),
             ("right-click a part", "label, recolor, its settings and actions, delete"),
+            ("  a bus IN / OUT", "Flip bit order: the most significant bit on top, or bit 0"),
             (
                 "  ...in a selection",
                 "parts all of one kind: edit them all (Ctrl: just this one)",

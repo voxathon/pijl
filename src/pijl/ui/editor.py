@@ -2223,7 +2223,10 @@ class Editor(pyglet.window.Window):
         Touched.parts.update(
             v.part.uid for v in views
         )  # (settings don't change colors: no repaint)
-        self._reshape([v.part for v in views])
+        parts = self._reshape([v.part for v in views])
+        if parts and key in parts[0].type.redraw:
+            for p in parts:
+                self.part_views[p].redraw()
         return True
 
     def _reshape(self, parts: list[Part]) -> list[Part]:
@@ -2390,6 +2393,9 @@ class Editor(pyglet.window.Window):
         Touched.parts.update(
             v.part.uid for v, was in zip(views, before) if v.part.props != was
         )
+        for v, was in zip(views, before):  # (an action that changes how it's drawn)
+            if any(was.get(k) != v.part.props.get(k) for k in v.part.type.redraw):
+                v.redraw()
 
     @staticmethod
     def _set_part_color(view: PartView, color: str | None) -> None:

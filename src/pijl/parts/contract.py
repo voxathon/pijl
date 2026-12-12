@@ -155,6 +155,8 @@ class PartType:
         str, Action
     ] = {}  # context menu rows that call action(); name -> Action
     pure: bool = False  # outputs depend only on inputs: the engine may optimize it
+    redraw: tuple[str, ...] = ()  # settings that change how it's drawn, not its pins
+    # (the editor draws its view again when one of them changes, undo included)
     category: str = ""  # default collection in the part picker ("" = loose)
     look: Look = Look()
     port: str | None = None  # "in" / "out": macro ports. Engine-only, see ports.py
