@@ -73,6 +73,19 @@ def test_stops_dont_pile_up_headless():
     assert len(c.stops) == 8
 
 
+def test_a_new_clock_doesnt_settle():
+    """Settling noise (new parts take their outputs half the time, for a while) is for
+    parts in loops; a CLK has no inputs, and noise made it skip edges for 64 ticks."""
+    reg = registry.load(TEMPLATES)
+    c = Circuit(reg, settle_ticks=64)
+    clk = c.add_parts([reg.get("CLK")], [None], props=[{"period": 10}])[0]
+    trace = ""
+    for _ in range(40):
+        c.step()
+        trace += "1" if bool(clk.outputs[0].state) else "0"
+    assert trace == "0000011111" * 4
+
+
 # ---- the editor ---------------------------------------------------------------------
 
 
@@ -133,7 +146,7 @@ def test_shift_dot_steps_to_the_next_clock_edge(ed):
     assert bool(clk.part.outputs[0].state)  # (just rose)
     t = ed.circuit.tick
     press(ed, key.PERIOD, key.MOD_SHIFT)
-    assert 30 <= ed.circuit.tick - t <= 34 and bool(clk.part.outputs[0].state)  # (a period: 32)
+    assert ed.circuit.tick - t == 32 and bool(clk.part.outputs[0].state)  # (one period)
 
 
 def test_a_break_part_pauses_the_run_and_says_why(ed):

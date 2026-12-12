@@ -41,7 +41,9 @@ Model:
     it, a latch that appears all at once -- opened, pasted or placed inside a
     macro -- stays X forever (nothing ever tells it which way to fall), and a
     symmetric one started at 0s and 1s flips between both unstable states
-    forever. Real hardware settles on noise; this is the noise. Only the power-on
+    forever. Real hardware settles on noise; this is the noise. Parts with no
+    inputs (a CLK) never settle: they can't be in a loop, and noise on a clock
+    would only make it skip edges. Only the power-on
     value is random: an X with a real cause (a floating input, a fight) stays X
     and doesn't flicker. Seeded, so the same actions give the same results. Off
     (0) unless asked for.
@@ -1248,10 +1250,14 @@ class Circuit:
         live[at] = True
         self._batches_dirty = True
         types = self._types
-        if self.settle_ticks:
-            self._settle[at] = self.settle_ticks
-            self._settling += len(opening)
-            noisy = self._drives_of(at[[types[t].has("eval") for t in self._type_id[at].tolist()]])
+        # Settling is for parts with inputs (a latch's feedback has to pick a side): a
+        # part with none -- a CLK, a constant -- can't be in a loop, and its noise would
+        # only garble what it computes from the tick count (a clock skipping edges).
+        fed = at[[self._shapes[sid].n_in > 0 for sid in self._shape[at].tolist()]]
+        if self.settle_ticks and fed.size:
+            self._settle[fed] = self.settle_ticks
+            self._settling += len(fed)
+            noisy = self._drives_of(fed[[types[t].has("eval") for t in self._type_id[fed].tolist()]])
             if noisy.size:  # power-on noise
                 self._pins.states[noisy] = self.rng.integers(
                     ZERO, ONE + 1, len(noisy), dtype=CODE
