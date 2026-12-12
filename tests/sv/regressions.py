@@ -267,6 +267,58 @@ def _report_divergence(top: str, piji: list[str], sival: list[str], text: str, p
         print(line)
 
 
+
+# ---- B2: the gate rows are the doc's rows, spelled as the doc spells them -------------
+
+_GATE_ASSIGN = re.compile(r"^\s*assign\s+(\w+)\s*=\s*(.+?);\s*$", re.M)
+_OPERATOR = re.compile(r"[&|^~?]")
+
+
+def gate_rows(tmp_path: Path, name: str = "gates") -> list[str]:
+    """B2: the five emitted gate rows are docs/sv-export.md's rows, spelled as it spells them.
+
+    `test_gate_rows_and_tri` already runs the fixture differentially, and a wrong AND, OR,
+    XOR or TRI row fails there on its own lane. One row cannot be measured that way:
+    `NOT  ~a` -> `!a`. Bitwise `~` and logical `!` agree on every value pijl's engine can
+    hand a gate -- 0 and 1, and `x` (both stay `x`) -- and differ only on a `z` operand
+    (`~z` is `z`, `!z` is `x`). pijl maps a `z` input to `x` *before* any gate sees it, so
+    on a NOT lane fed by a released TRI pijl prints `x` while iverilog prints `z` for `~`
+    and `x` for `!`: neither spelling can be told apart from the pijl trace without
+    licensing an x/z mismatch, which this suite does not do (docs/sv-export.md, limits).
+
+    So the spelling itself is the contract, exactly as tests/sv/names.py asserts the
+    documented port names instead of importing the exporter's sanitizer: the doc's table
+    rows are `a & b`, `a | b`, `a ^ b`, `~a` and `en ? a : 1'bz`, and the fixture is built
+    with one part per row, in that order (`fixtures.gates`). Asserting the ordered list
+    (not a set) is what makes a swapped TRI (`a ? en : 1'bz`) and a wrong operator fail
+    even though the arithmetic would only be checked by the differential lane.
+    """
+    root = Path(tmp_path) / "data"
+    project = fixtures.build(root)
+    fixture = {f.name: f for f in fixtures.FIXTURES}[name]
+    env = harness.env_for(root)
+    exp = exporter.get(
+        project, fixture.top, Path(tmp_path) / f"{name}_rows.sv", root, env, REPO, prefer_cli=True
+    )
+    text = exp.text
+    ins = [n for n, _w, d in port_widths(text, exp.top) if d == "input"]
+    # the net each input port is wired to (`assign w1 = a;`) -- from the export, so the
+    # assertion never hardcodes a generated net name.
+    net = {rhs: lhs for lhs, rhs in _GATE_ASSIGN.findall(text) if rhs in ins}
+    missing = {"a", "b", "en"} - set(net)
+    assert not missing, f"the export does not wire its input ports to named nets: {net}\n{text}"
+
+    a, b, en = net["a"], net["b"], net["en"]
+    expected = [f"{a} & {b}", f"{a} | {b}", f"{a} ^ {b}", f"~{a}", f"{en} ? {a} : 1'bz"]
+    actual = [rhs for _lhs, rhs in _GATE_ASSIGN.findall(text) if _OPERATOR.search(rhs)]
+    assert actual == expected, (
+        "the exported gate rows are not the documented ones (AND, OR, XOR, NOT, TRI in "
+        f"fixture order; docs/sv-export.md part table):\n  expected: {expected}\n"
+        f"  actual  : {actual}\n--- export ---\n{text}"
+    )
+    return actual
+
+
 # ---- B2: a nested macro that contains a CLK part ------------------------------------
 
 _CLK_TICKS = 1

@@ -140,8 +140,17 @@ def test_gate_rows_and_tri(tmp_path):
     drives its own output pin, and the four (a, b) combinations are run with the TRI
     released and again with it enabled, so each mutation fails on its own lane. Exact
     comparison (pijl trace vs the SV trace, both from different code paths), no licence.
+
+    The four traces can tell AND, OR, XOR and TRI apart. They cannot tell `~a` from `!a`:
+    the two agree on 0, 1 and x and differ only on z, and pijl maps a z input to x before
+    the gate sees it (so on a released-TRI lane pijl says x, iverilog says z for `~` and
+    x for `!` -- the documented x/z spelling difference, never licensed here). That row is
+    therefore pinned as the doc spells it: `regressions.gate_rows` asserts the emitted gate
+    rows equal docs/sv-export.md's table rows, in fixture order.
     """
     differential.case(tmp_path, "gates")
+    rows = regressions.gate_rows(tmp_path)
+    assert len(rows) == 5, rows
 
 
 @needs_iverilog
