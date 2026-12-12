@@ -9,7 +9,7 @@ pijl -p myproj export-sv "d latch" -o latch.sv # the usual -p/--data/--engine/--
 
 The export is **purely structural**: every part becomes a zero-delay continuous
 `assign`, a placed macro becomes an instance of its own module, and nothing has a
-`#delay`, an `always` block or a clock. It is a picture of the netlist pijl's
+`#delay` or an `always` block. It is a picture of the netlist pijl's
 engine already runs, transcribed to SystemVerilog, not a synthesis-ready design.
 
 The first line of the file is exactly
@@ -35,14 +35,14 @@ the top uses them.
 | `OR` | `assign out = a \| b;` |
 | `XOR` | `assign out = a ^ b;` |
 | `NOT` | `assign out = ~a;` |
-| `BUF` | `assign out = a;` (a plain wire passes X through, as pijl's BUF does) |
+| `BUF` | `assign out = a & 1'b1;` (pijl's BUF is `a & 1`, and an undriven input reads X, so the `& 1'b1` is what keeps `x`/`z` out of a plain wire) |
 | `TRI` | `assign out = en ? a : 1'bz;` (an unknown `en` gives X in both) |
-| `PULLUP` | `assign out = 1'b1;` — **strength and priority are lost**, see below |
-| `PULLDOWN` | `assign out = 1'b0;` — ditto |
-| `CLK` | the module's `input logic clk` port (`clk2`, `clk3`, ... for more) |
+| `PULLUP` | `pullup (net);` — `in` and `out` are **one net** (pijl's `joins`), weakly driven |
+| `PULLDOWN` | `pulldown (net);` — ditto; `priority` is lost, see below |
+| `CLK` | the module's one `input logic clk` port (see the clock caveat) |
 | `SPLIT` | nothing: its bus and fan lanes are the same nets, wired straight through |
 | a wire / junction / branch | nothing: the joined pins share one net name |
-| a macro (`macro:<id>`) | `<submodule> u<uid> (.pin(net), ...);` |
+| a macro (`macro:<id>`) | `<submodule> u<uid> (.pin(net), ...);`, a multi-lane pin as one vector `.d({w2, w1})` (lane 0 last) |
 | anything else (`7SEG`, `HEX`, `BAR`, a part script the exporter doesn't know) | a comment, and its outputs tied to `1'bx` |
 
 A `SPLIT` narrows a wide pin to narrower *pins*, which an `assign` cannot express
@@ -55,8 +55,10 @@ net `d[k]`. (A whole vector moved between two bus pins, e.g. `IN` width 4 drivin
 
 All of it is `assign`, so it is four-state and zero-delay: `x` (unknown, a fight,
 an undriven input a gate reads) and `z` (undriven) flow exactly as pijl's engine
-flows them. Every net a part drives is declared as a `wire` (implicitly 1 bit)
-and lane *k* of a bus is net `nK[k]`.
+flows them. Every net a part drives is declared as a `wire` (implicitly 1 bit).
+
+`1'z` is never an lvalue: a pin nothing drives reads the literal `1'bz`, and an
+unsupported part's output net is declared and *then* tied with `assign wN = 1'bx;`.
 
 ## Ports, names and lanes
 
@@ -64,9 +66,8 @@ and lane *k* of a bus is net `nK[k]`.
   body — a top-level switch or LED is a port, and so is the `IN`/`OUT` inside a
   sub-macro (that is what makes it an instance with pins).
 - **Order**: the macro's input pins top to bottom (as `MacroType.ins` reports
-  them), then its output pins top to bottom. `CLK` parts come after the input pins
-  and before the output pins (they are inputs too). Directions are
-  `input logic` / `output logic`.
+  them), then `clk` if the module needs a clock, then its output pins top to
+  bottom. Directions are `input logic` / `output logic`.
 - **Widths**: a one-lane pin is a scalar (`input logic d`); an n-lane pin is
   `input logic [n-1:0] d` with **lane 0 = bit 0** (pijl's lanes count up from 0,
   and the command line prints a bus most significant lane first).
@@ -78,20 +79,31 @@ and lane *k* of a bus is net `nK[k]`.
   `m_` is prefixed if it doesn't start with a letter; a reserved SystemVerilog
   word gets a trailing `_`; collisions get `_2`, `_3`, .... The same input always
   gives the same names: macros are visited dependency first, then by id.
-- **Net names**: `n1`, `n2`, ... in a fixed order (parts by uid, pins top to
-  bottom, lane by lane), so two exports of one circuit are identical.
+- **Net names**: `w1`, `w2`, ... in a fixed order (parts by uid, pins top to
+  bottom, lane by lane), so two exports of one circuit are identical. Nets and
+  ports share **one namespace**: a generated net that would collide with a port
+  name (a pin labelled `w1`) is deduped to `w1_2` instead of redeclaring it.
 - An unconnected output, or a port nothing drives, simply has no driver: it is
-  `z` in both pijl and the export.
+  `z` in both pijl and the export (`1'bz` where it is read, nothing where it is
+  written).
 
 ## The clock caveat
 
 A `CLK` part is pijl's own oscillator: it counts engine **ticks**, and one tick is
-one gate delay, not a time. SystemVerilog has no such axis, so an exported `CLK`
-part becomes an ordinary **input port** (`clk`, `clk2`, `clk3`, ... in uid order)
-and whatever drives the design has to toggle it. A testbench therefore reproduces
-a pijl run only when it drives the same vector sequence the pijl side was given;
-the exporter never invents a `#period`, and an exported module is not
-self-clocking.
+one gate delay, not a time. Every `CLK` part in a pijl circuit reads the *same*
+circuit tick, so all clocks are in phase with each other. SystemVerilog has no
+such axis, so:
+
+- every module that contains `CLK` parts **directly or in a descendant** exposes
+  exactly **one** `input logic clk` port, and its own `CLK` parts are driven from
+  it (`assign wN = clk;`);
+- an instance of such a sub-macro gets `.clk(clk)` — the parent's own clock — so
+  one port at the top drives the whole hierarchy, like pijl's one tick;
+- a per-part `period` is not structural and is lost: the export has one clock.
+
+Whatever drives the design has to toggle that `clk`. A testbench reproduces a pijl
+run only when it drives the same vector sequence the pijl side was given; the
+exporter never invents a `#period`, and an exported module is not self-clocking.
 
 ## What the export cannot keep (limits)
 
@@ -108,12 +120,19 @@ self-clocking.
   values for a few ticks); Icarus starts every `wire` at `x`. A symmetric latch
   may settle one way in pijl (noise) and stay `x` in Icarus. Drive a deterministic
   sequence, or accept the `x`.
-- **Pull strengths are lost.** pijl's `PULLUP`/`PULLDOWN` are weak drivers with a
-  `priority` property: they only count when every strong driver leaves the net at
-  `z`, and only the highest-priority weak drivers on a net count. The export keeps
-  the *value* (`1` / `0`) but not the strength: a pull-up and a gate output on the
-  same net fight in the SV (`x`) wherever pijl would let the gate win. Circuits
-  with no weak/strong overlap compare exactly.
+- **Pull priority is lost (the model itself is kept).** pijl's `PULLUP`/`PULLDOWN`
+  sit inline: `in` and `out` are *one* net through the part (`joins`), and the part
+  drives that net weakly (`weak`), so any strong driver wins and the part only
+  supplies the value when the net would otherwise be `z`. The export reproduces
+  exactly that: one shared net plus `pullup (net);` / `pulldown (net);`, whose
+  weak strength loses to any strong driver in SV too. What is *not* modelled is
+  pijl's `priority` setting between competing weak drivers (SV has one weak
+  level) and pijl's rule that two equally-priority pulls disagreeing give `X`
+  (SV resolves two weak `0`/`1` drivers to `x` as well, but priority-based
+  arbitration is gone). A pull net that is also a module **output port** keeps
+  the usual `output logic` declaration (Icarus accepts a primitive driving a
+  `logic` output; strictly the LRM only allows a net there, so a stricter tool
+  would want `output wire`).
 - **A fight is `x` in both, but not by the same mechanism.** pijl resolves a net
   as the OR of its drivers (two drivers disagreeing -> `x`); the export relies on
   SV's own resolution, which also gives `x` for `0`/`1` overlap — unless strengths
@@ -127,9 +146,10 @@ self-clocking.
   widths and lane indices are all flattened into plain nets; SV sees `[n-1:0]`
   ports and per-lane wires. Two widths wired together is a save-file error in
   pijl anyway.
-- **X propagation through a gate is a bit pessimistic in one place**: pijl reads
-  an undriven net as `x` at a gate input, and so does Icarus. `BUF` is a plain
-  wire, which passes `x`/`z` through unchanged, matching pijl's `a & 1`.
+- **X propagation through a gate is pessimistic in one place**: pijl reads an
+  undriven (`z`) net as `x` at a gate input, and so does Icarus. `BUF` is exported
+  as `a & 1'b1` precisely so an undriven input gives `x` (a plain `assign out = a`
+  would give `z`).
 - **No timing, no initial values, no `initial` blocks.** One tick of pijl is one
   gate delay; the export has no delay at all. Anything that depended on a tick
   count (a clock's period, the noise settling) is gone: drive it from outside.

@@ -270,9 +270,33 @@ def _clock_uids(shape: _Shape) -> list[int]:
     return sorted(uid for uid, kind in shape.kinds.items() if kind == "CLK")
 
 
-def _clock_port(i: int, names: _Names) -> str:
-    """The i-th CLK part's port: clk, clk2, clk3, ... in uid order."""
-    return names.take("clk" if i == 0 else f"clk{i + 1}")
+def _needs_clock(engine: "Engine", macro: "MacroType", seen: set[str] | None = None) -> bool:
+    """True if `macro` has a CLK part itself, or a sub-macro that does.
+
+    Every CLK part in pijl ticks on one global circuit tick, so one `clk` port per
+    module that needs a clock is enough (and instances pass their own `clk` down).
+    """
+    seen = set() if seen is None else seen
+    if macro.name in seen:
+        return False
+    seen.add(macro.name)
+    for data in macro.body.parts.values():
+        kind = data[0]
+        if kind == "CLK":
+            return True
+        if kind.startswith(MACRO):
+            try:
+                sub = engine.catalog.get(kind)
+            except (KeyError, OSError, ValueError):
+                continue
+            if _needs_clock(engine, sub, seen):
+                return True
+    return False
+
+
+def _clk_port(names: _Names) -> str:
+    """The module's single clock port (`clk`, or `clk_2` if a pin is labelled `clk`)."""
+    return names.take("clk")
 
 
 def _decl(port: str, direction: str, width: int) -> str:
@@ -286,15 +310,14 @@ def _module(engine: "Engine", macro: "MacroType", names: dict[str, str]) -> list
     shape = _Shape(body, engine.catalog)
     nets = _build_nets(shape)
     clk_uids = _clock_uids(shape)
+    has_clk = _needs_clock(engine, macro)
 
-    # port names, in the pinned order: inputs top->bottom, clocks, then outputs
+    # port names, in the pinned order: inputs top->bottom, the clock, then outputs
     in_names: list[str] = []
     seen = _Names()
     for i, label in enumerate(macro.ins):
         in_names.append(_port_name(label, str(i + 1), "in", seen))
-    clk_names: dict[int, str] = {
-        uid: _clock_port(i, seen) for i, uid in enumerate(clk_uids)
-    }
+    clk_name = _clk_port(seen) if has_clk else ""
     out_names: list[str] = []
     for i, label in enumerate(macro.outs):
         out_names.append(_port_name(label, str(i + 1), "out", seen))
@@ -302,14 +325,18 @@ def _module(engine: "Engine", macro: "MacroType", names: dict[str, str]) -> list
     in_of_uid = dict(zip(macro.in_ids, in_names))
     out_of_uid = dict(zip(macro.out_ids, out_names))
 
-    # every net a part drives gets a wire name (deterministic: parts by uid, pins in order)
+    # Every net a part drives gets a wire name (deterministic: parts by uid, pins in
+    # order). The names are drawn from the same registry as the ports so a pin labelled
+    # like a generated net cannot collide with it (`wire w1;` next to `input logic w1`).
     wires: dict[Any, str] = {}
+    net_names = _Names()
+    net_names.used = seen.used  # one namespace: ports and nets
 
     def name_net(node) -> str:
         root = nets.find(node)
         name = wires.get(root)
         if name is None:
-            name = wires[root] = f"n{len(wires) + 1}"
+            name = wires[root] = net_names.take(f"w{len(wires) + 1}")
         return name
 
     def expr(node) -> str:
@@ -322,8 +349,6 @@ def _module(engine: "Engine", macro: "MacroType", names: dict[str, str]) -> list
             for lane in range(shape.width(uid, False, i)):
                 if kind == "SPLIT" or kind == "OUT":
                     continue
-                if kind not in SUPPORTED and not kind.startswith(MACRO):
-                    continue
                 drivers.append((uid, False, i, lane))
     for uid, _is_input, index, lane in drivers:
         name_net(_pin(uid, _is_input, index, lane))
@@ -333,8 +358,8 @@ def _module(engine: "Engine", macro: "MacroType", names: dict[str, str]) -> list
     ports: list[str] = []
     for i, label in enumerate(macro.ins):
         ports.append(_decl(in_of_uid[macro.in_ids[i]], "input", macro._widths[i]))
-    for i, uid in enumerate(clk_uids):
-        ports.append(_decl(clk_names[uid], "input", 1))
+    if has_clk:
+        ports.append(_decl(clk_name, "input", 1))
     for i, label in enumerate(macro.outs):
         ports.append(_decl(out_of_uid[macro.out_ids[i]], "output", macro._widths[len(macro.ins) + i]))
     lines.append(",\n".join(ports))
@@ -349,7 +374,7 @@ def _module(engine: "Engine", macro: "MacroType", names: dict[str, str]) -> list
         "OR": lambda a, b: f"{a} | {b}",
         "XOR": lambda a, b: f"{a} ^ {b}",
         "NOT": lambda a: f"~{a}",
-        "BUF": lambda a: a,
+        "BUF": lambda a: f"{a} & 1'b1",
     }
 
     for uid in sorted(body.parts):
@@ -372,8 +397,9 @@ def _module(engine: "Engine", macro: "MacroType", names: dict[str, str]) -> list
                 lines.append(f"  assign {net} = {expr(_pin(uid, True, 0, lane))};")
             continue
         if kind == "CLK":
+            # every CLK part ticks on the circuit's one global tick: one clk port.
             for lane in range(shape.width(uid, False, 0)):
-                lines.append(f"  assign {expr(_pin(uid, False, 0, lane))} = {clk_names[uid]};")
+                lines.append(f"  assign {expr(_pin(uid, False, 0, lane))} = {clk_name};")
             continue
         if kind == "SPLIT":
             continue
@@ -387,9 +413,12 @@ def _module(engine: "Engine", macro: "MacroType", names: dict[str, str]) -> list
             lines.append(f"  assign {expr(_pin(uid, False, 0, 0))} = {en} ? {a} : 1'bz;")
             continue
         if kind in ("PULLUP", "PULLDOWN"):
-            value = "1'b1" if kind == "PULLUP" else "1'b0"
+            # pijl's pull joins in and out into ONE net and drives it weakly (`weak`),
+            # so a strong driver on that net wins. SV keeps the net and the weak drive.
+            prim = "pullup" if kind == "PULLUP" else "pulldown"
             for lane in range(shape.width(uid, False, 0)):
-                lines.append(f"  assign {expr(_pin(uid, False, 0, lane))} = {value};  // strength lost")
+                net = name_net(_pin(uid, False, 0, lane))
+                lines.append(f"  {prim} ({net});  // weak: a strong driver wins, as in pijl")
             continue
         if kind.startswith(MACRO):
             sub_id = kind[len(MACRO) :]
@@ -398,42 +427,45 @@ def _module(engine: "Engine", macro: "MacroType", names: dict[str, str]) -> list
                 lines.append(f"  // unsupported macro {sub_id} u{uid}: outputs tied to x")
                 for i in range(shape.n_out(uid)):
                     for lane in range(shape.width(uid, False, i)):
-                        lines.append(f"  assign {expr(_pin(uid, False, i, lane))} = 1'bx;")
+                        net = name_net(_pin(uid, False, i, lane))
+                        lines.append(f"  assign {net} = 1'bx;")
                 continue
-            sub_in, sub_out = _sub_ports(sub)
+            sub_in, sub_out = _sub_ports(engine, sub)
             connects = []
+
+            def connect(pin: str, width: int, is_input: bool, index: int) -> None:
+                # A multi-lane pin is connected as ONE vector expression, lane 0 last
+                # (LSB): `.d({n2, n1})`. `.d[0](n1)` is not legal in a port list.
+                lanes = [expr(_pin(uid, is_input, index, lane)) for lane in range(width)]
+                if all(n == "1'bz" for n in lanes):
+                    return
+                text = lanes[0] if width <= 1 else "{" + ", ".join(reversed(lanes)) + "}"
+                connects.append(f".{pin}({text})")
+
             for i, pin in enumerate(sub_in):
-                width = shape.width(uid, True, i)
-                rng = [""] if width <= 1 else [f"[{lane}]" for lane in range(width)]
-                for suffix, lane in zip(rng, range(width)):
-                    net = expr(_pin(uid, True, i, lane))
-                    if net != "1'bz":
-                        connects.append(f".{pin}{suffix}({net})")
+                connect(pin, shape.width(uid, True, i), True, i)
             for i, pin in enumerate(sub_out):
-                width = shape.width(uid, False, i)
-                rng = [""] if width <= 1 else [f"[{lane}]" for lane in range(width)]
-                for suffix, lane in zip(rng, range(width)):
-                    net = expr(_pin(uid, False, i, lane))
-                    if net != "1'bz":
-                        connects.append(f".{pin}{suffix}({net})")
+                connect(pin, shape.width(uid, False, i), False, i)
+            if _needs_clock(engine, sub):
+                connects.append(f".clk({clk_name})")  # B2: clocks tick together
             lines.append(f"  {names[sub_id]} u{uid} ({', '.join(connects)});")
             continue
         lines.append(f"  // unsupported part {kind} u{uid}: outputs tied to x")
         for i in range(shape.n_out(uid)):
             for lane in range(shape.width(uid, False, i)):
-                lines.append(f"  assign {expr(_pin(uid, False, i, lane))} = 1'bx;")
+                net = name_net(_pin(uid, False, i, lane))
+                lines.append(f"  assign {net} = 1'bx;")
 
     lines.append("endmodule")
     return lines
 
 
-def _sub_ports(macro: "MacroType") -> tuple[list[str], list[str]]:
+def _sub_ports(engine: "Engine", macro: "MacroType") -> tuple[list[str], list[str]]:
     """A sub-module's port names (must match what _module emits)."""
     seen = _Names()
     ins = [_port_name(label, str(i + 1), "in", seen) for i, label in enumerate(macro.ins)]
-    clocks = sorted(uid for uid, d in macro.body.parts.items() if d[0] == "CLK")
-    for i in range(len(clocks)):
-        _clock_port(i, seen)
+    if _needs_clock(engine, macro):
+        _clk_port(seen)  # the module's single `clk`
     outs = [_port_name(label, str(i + 1), "out", seen) for i, label in enumerate(macro.outs)]
     return ins, outs
 
