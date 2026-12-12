@@ -22,6 +22,13 @@ default.
 preview on Ctrl+E) write a board as structural SystemVerilog. See
 [docs/sv-export.md](docs/sv-export.md).
 
+## Memory and assembly
+The bundled Memory mod adds `ROM` and `RAM` parts. Their words are saved in the
+board, and a memory panel watches them live. A ROM's program can be written in
+assembly for an instruction set you define in the source (customasm-style rules).
+It assembles as you type, and the line being run is marked. `pijl asm` does the
+same from the command line. See [docs/memory.md](docs/memory.md).
+
 ## Headless
 Macros run without the editor too: from Python, the command line, or as a
 co-process over a pipe. See [HEADLESS.md](HEADLESS.md).

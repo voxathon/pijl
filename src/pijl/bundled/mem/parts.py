@@ -1,0 +1,305 @@
+"""The Memory parts. No pyglet here, so headless pijl knows them too (ui.py is the
+editor's side: the text on their bodies, the memory panel, file prompts).
+
+    ROM   addr (abits) in, data (dbits) out. Reading is immediate: data follows addr on
+          the same step. An address with an X or Z lane reads all X. Its words are
+          props["data"] (memfile.encode); a ROM written in assembly also keeps its
+          source in props["source"] (the panel assembles it; see pijl.asm).
+    RAM   addr, din, we, clk in; dout out. On a rising edge of clk with we at 1 it
+          stores din at addr (before reading, so dout shows the new word at once);
+          dout always reads addr. Words written while din had X or Z lanes read back
+          as X, as does every word with "Start unknown" on. props["data"] are the
+          words it starts with (and goes back to on Reset); what it holds while
+          running is its own (part.state), not the board's, until "Keep contents".
+
+Both have their sizes as settings (address and data bits); changing them keeps the
+contents, cut or padded with zeros.
+
+The looks are meant to read from across the board: the ROM is a UV-erasable EPROM
+(ceramic body, gold edge, a quartz window whose die glows while idle and goes dark
+in a lit window while it's being read), the RAM a green memory stick whose eight
+chips light up for the eighth of memory being touched.
+"""
+
+from __future__ import annotations
+
+import time
+
+import numpy as np
+
+from pijl import memfile
+from pijl.logic import Logic, X, ints, where
+from pijl.parts import Action, Look, Mark, Number, PartType, Toggle
+
+CATEGORY = "MEMORY"
+GLOW = 0.15  # seconds a chip / window stays lit after an access
+
+
+class Mem:
+    """What the parts share with the editor: `ui(action, parts)` runs the actions that
+    need a window (show, import, export); headless there's none and they do nothing."""
+
+    def __init__(self) -> None:
+        self.ui = None
+
+
+MEM = Mem()
+
+
+def _rising(ctx, key: str, level) -> list[bool]:
+    """Per instance: did this 1-lane input go from not-1 to 1 since the last step? (A
+    line seen for the first time counts as already high: power-on noise is no edge.)"""
+    now = np.asarray(level.is1, bool).reshape(-1)
+    out = []
+    for part, high in zip(ctx.parts, now.tolist()):
+        out.append(high and not part.state.get(key, True))
+        part.state[key] = high
+    return out
+
+
+def size_of(props) -> int:
+    return 1 << int(props.get("abits", 8))
+
+
+def dbits_of(props) -> int:
+    return int(props.get("dbits", 8))
+
+
+def stored(part) -> np.ndarray:
+    """The words props["data"] says, decoded once per change (cached in part.state)."""
+    props = part.props
+    key = (props.get("data", ""), size_of(props), dbits_of(props))
+    got = part.state.get("decoded")
+    if got is not None and got[:3] == key:  # (the same string: an identity check, mostly)
+        return got[3]
+    try:
+        words = memfile.decode(key[0], key[1], key[2])
+    except ValueError:
+        words = np.zeros(key[1], np.uint64)
+    part.state["decoded"] = (*key, words)
+    return words
+
+
+def _note(part, address: int, wrote: bool = False) -> None:
+    """Remember an access, for the face and the readout."""
+    st = part.state
+    if wrote or st.get("addr") != address:
+        hot = st.setdefault("hot", [0.0] * 8)
+        hot[address * 8 // size_of(part.props)] = time.monotonic()
+        st["touched"] = time.monotonic()
+    st["addr"] = address
+    if wrote:
+        st["wrote"] = time.monotonic()
+
+
+def _settings(abits: int = 8, dbits: int = 8) -> dict:
+    return {
+        "abits": Number(abits, 1, 16, unit="bits", label="Address bits",
+                        hint="how many words: 2 to the power of this"),
+        "dbits": Number(dbits, 1, 64, unit="bits", label="Data bits", hint="bits in a word"),
+    }  # fmt: skip
+
+
+# ---- ROM ----------------------------------------------------------------------------------
+
+ROM_W, ROM_H = 160, 120
+WX, WY = ROM_W / 2, 60.0  # the window's middle
+# a DIP package's legs, along the top and bottom edges (drawn dark, never lit)
+LEGS = tuple(Mark((x, y - 2.5), (x, y + 2.5), radius=2.5)
+             for y in (7.0, ROM_H - 7.0) for x in range(22, ROM_W - 21, 13))  # fmt: skip
+
+
+class Rom(PartType):
+    """Read-only memory: data shows the word at addr. Its words are part of the board.
+    "Show contents" opens the memory panel, where it can be written in assembly."""
+
+    kind = "ROM"
+    ins = ("addr",)
+    outs = ("data",)
+    widths = {"addr": "abits", "data": "dbits"}
+    category = CATEGORY
+    props = {"data": "", "source": ""}
+    settings = _settings()
+    actions = {
+        "show": Action("Show contents / program..."),
+        "import": Action("Load from a file..."),
+        "export": Action("Save to a file..."),
+        "clear": Action("Erase", danger=True),
+    }
+    look = Look(
+        body="MEM_ROM_BODY",
+        swatch="MEM_ROM_BODY",
+        size=(ROM_W, ROM_H),
+        titled=False,
+        face=(
+            Mark((WX - 16, WY), (WX + 16, WY), radius=19.0),  # the quartz window
+            Mark((WX - 6, WY), (WX + 6, WY), radius=7.0),  # the die under it
+        ) + LEGS,
+        face_colors=("MEM_ROM_OFF", "MEM_ROM_ON"),
+    )
+
+    def eval(self, ctx, addr):
+        values, known = ints(addr)
+        words = []
+        for part, a, k in zip(ctx.parts, values.tolist(), known.tolist()):
+            if not k:
+                part.state["addr"] = None
+                words.append(0)
+                continue
+            words.append(int(stored(part)[a]))
+            _note(part, a)
+        w = dbits_of(ctx.parts[0].props)
+        data = Logic.of_ints(np.array(words, np.uint64), w)
+        if known.all():
+            return data
+        return where(known[:, None], data, X)
+
+    def face(self, ctx, addr):
+        now = time.monotonic()
+        busy = np.array([now - p.state.get("touched", 0.0) < GLOW for p in ctx.parts])
+        legs = (False,) * len(LEGS)
+        return (busy, ~busy) + legs  # (a lit window shows the die dark; idle, the die glows)
+
+    def action(self, ctx, name) -> None:
+        if name == "clear":
+            for part in ctx.parts:
+                part.props["data"] = ""
+                part.props["source"] = ""
+        elif MEM.ui is not None:
+            MEM.ui(name, list(ctx.parts))
+
+
+# ---- RAM ----------------------------------------------------------------------------------
+
+RAM_W, RAM_H = 200, 120
+CHIPS = tuple((40.0 + 40.0 * (i % 4), 76.0 - 28.0 * (i // 4)) for i in range(8))
+# a memory stick's contact fingers along the bottom, with the key notch in the middle
+FINGERS = tuple(Mark((x, 9.0), (x, 15.0), radius=3.0)
+                for x in range(26, RAM_W - 25, 11) if abs(x - RAM_W / 2) > 8)  # fmt: skip
+
+
+class Ram(PartType):
+    """Read / write memory: a rising edge of clk with we at 1 stores din at addr; dout
+    reads addr. It starts with the words it was given (props), and keeps what it's
+    written while it runs."""
+
+    kind = "RAM"
+    ins = ("addr", "din", "we", "clk")
+    outs = ("dout",)
+    widths = {"addr": "abits", "din": "dbits", "dout": "dbits"}
+    category = CATEGORY
+    props = {"data": ""}
+    settings = {
+        **_settings(),
+        "unknown": Toggle(False, label="Start unknown",
+                          hint="every word reads X until it's written"),
+    }  # fmt: skip
+    actions = {
+        "show": Action("Show contents..."),
+        "import": Action("Load starting contents from a file..."),
+        "export": Action("Save contents to a file..."),
+        "keep": Action("Keep these contents (start with them)"),
+        "reset": Action("Reset to its starting contents"),
+        "clear": Action("Clear", danger=True),
+    }
+    look = Look(
+        body="MEM_RAM_BODY",
+        swatch="MEM_RAM_BODY",
+        size=(RAM_W, RAM_H),
+        titled=False,
+        face=tuple(Mark((x - 7, y), (x + 7, y), radius=10.0) for x, y in CHIPS) + FINGERS,
+        face_colors=("MEM_RAM_OFF", "MEM_RAM_ON"),
+    )
+
+    def open(self, part) -> None:
+        self._reset(part)
+
+    @staticmethod
+    def _reset(part) -> None:
+        part.state["mem"] = stored(part).copy()
+        part.state["known"] = np.full(size_of(part.props), not part.props.get("unknown", False))
+        part.state["from"] = part.state["decoded"][:3]
+
+    @staticmethod
+    def _memory(part) -> tuple[np.ndarray, np.ndarray]:
+        """Its words now. Resized with its settings; started again if props["data"]
+        changed (an import, an undo)."""
+        st, props = part.state, part.props
+        n = size_of(props)
+        if "mem" not in st or st.get("from", (None,))[0] != props.get("data", ""):
+            Ram._reset(part)
+        elif len(st["mem"]) != n:
+            mem, known = np.zeros(n, np.uint64), np.ones(n, bool)
+            k = min(n, len(st["mem"]))
+            mem[:k], known[:k] = st["mem"][:k], st["known"][:k]
+            st["mem"], st["known"] = mem & memfile.mask(dbits_of(props)), known
+        return st["mem"], st["known"]
+
+    def eval(self, ctx, addr, din, we, clk):
+        edges = _rising(ctx, "clk_was", clk)
+        a_vals, a_known = ints(addr)
+        d_vals, d_known = ints(din)
+        writing = np.asarray(we.is1, bool).reshape(-1)
+        w = dbits_of(ctx.parts[0].props)
+        m = memfile.mask(w)
+        out, ok = [], []
+        for i, part in enumerate(ctx.parts):
+            mem, known = self._memory(part)
+            if not a_known[i]:
+                part.state["addr"] = None
+                out.append(0)
+                ok.append(False)
+                continue
+            a = int(a_vals[i])
+            if edges[i] and writing[i]:
+                mem[a] = d_vals[i] & m
+                known[a] = bool(d_known[i])
+                part.state["dirty"] = True
+                _note(part, a, wrote=True)
+            else:
+                _note(part, a)
+            out.append(int(mem[a]))
+            ok.append(bool(known[a]))
+        data = Logic.of_ints(np.array(out, np.uint64), w)
+        ok = np.array(ok, bool)
+        if ok.all():
+            return data
+        return where(ok[:, None], data, X)
+
+    def changed(self, ctx, key, old) -> None:
+        if key == "unknown":  # (as if it had just started)
+            for part in ctx.parts:
+                self._reset(part)
+
+    def face(self, ctx, addr, din, we, clk):
+        now = time.monotonic()
+        chips = [[now - t < GLOW for t in p.state.get("hot", (0.0,) * 8)] for p in ctx.parts]
+        return tuple(np.array(c, bool) for c in zip(*chips)) + (False,) * len(FINGERS)
+
+    def action(self, ctx, name) -> None:
+        if name == "reset":
+            for part in ctx.parts:
+                self._reset(part)
+        elif name == "keep":
+            for part in ctx.parts:
+                mem, _ = self._memory(part)
+                part.props["data"] = memfile.encode(mem, dbits_of(part.props))
+                self._reset(part)
+        elif name == "clear":
+            for part in ctx.parts:
+                part.props["data"] = ""
+                self._reset(part)
+                part.state["mem"][:] = 0
+        elif MEM.ui is not None:
+            MEM.ui(name, list(ctx.parts))
+
+
+def words_of(part) -> tuple[np.ndarray, np.ndarray | None]:
+    """What a memory part holds right now: (words, known or None)."""
+    if part.type.kind == "RAM":
+        mem, known = Ram._memory(part)
+        return mem, known
+    return stored(part), None
+
+
+PARTS: tuple[PartType, ...] = (Rom(), Ram())

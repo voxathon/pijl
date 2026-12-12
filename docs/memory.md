@@ -1,0 +1,160 @@
+# Memory and assembly
+
+The bundled **mem** mod ("Memory") adds `ROM` and `RAM` to the part picker, under
+MEMORY. Like the other bundled mods it starts out disabled; turn it on in the
+launcher. The assembler (`pijl.asm`) and the file formats (`pijl.memfile`) are part
+of pijl itself, so `pijl asm` works whether the mod is on or not.
+
+## The parts
+
+| part | pins | what it does |
+|---|---|---|
+| `ROM` | `addr` in, `data` out | `data` is the word at `addr`, on the same step. An address with an X or Z lane reads all X. |
+| `RAM` | `addr`, `din`, `we`, `clk` in, `dout` out | on a rising edge of `clk` with `we` at 1, stores `din` at `addr` (first, so `dout` shows the new word right away). `dout` always reads `addr`. |
+
+Both have **Address bits** (1 to 16: up to 64K words) and **Data bits** (1 to 64)
+in their right-click menu. Changing a size keeps the contents, cut or padded with
+zeros.
+
+- A ROM's words are **saved in the board**, so sharing a board shares its programs.
+  A ROM written in assembly keeps its source in the board too.
+- A RAM **starts with** the words saved in the board (none: all zeros) and keeps
+  what it's written while it runs. **Keep these contents** makes what it holds now
+  its starting contents. **Reset** goes back to them. **Start unknown** makes every
+  word read X until it's written, which catches reads of memory that was never
+  set. A word written while `din` had X or Z lanes reads back as X.
+
+They're drawn to be recognizable from across the board. The ROM is a UV-erasable
+EPROM: a ceramic body with a gold edge and DIP legs, and a quartz window. Its die
+glows while idle and goes dark in a lit window while the ROM is being read. The RAM
+is a green memory stick: its eight chips each stand for an eighth of the address
+space and light up while that part is touched. Both show their size and the
+address being read, with its word, on their body.
+
+## The memory panel
+
+**Show contents** in a memory part's right-click menu opens the memory panel along
+the right edge (it shares that spot with the SystemVerilog preview). While it's
+open, selecting another memory part switches the panel to it.
+
+- **HEX** shows the words, live. The word being read is marked, and the view
+  follows it as it moves unless you've just scrolled. A RAM's last write flashes
+  green, and words that are X show as `XX`.
+- **ASM** (ROMs only) is the ROM's program in assembly. Click in it to type: the
+  editor's shortcuts are off while you do (Ctrl+S still saves), and Esc or a click
+  on the board ends it. A moment after you stop typing, the program is assembled.
+  The source is always kept, but the words change only when it assembles without
+  errors, so a half-typed edit never stops a running board. Lines with errors are
+  red, and the status line says what's wrong. While the board runs, the line that
+  made the word being read is marked. A spell of typing is one undo step.
+
+A ROM with no program yet shows a starter in ASM: a small instruction set and a
+countdown loop. Typing in it makes it the ROM's program.
+
+## Files
+
+**Load from a file...** and **Save to a file...** are in the right-click menu. Names
+without a folder are in the project's folder.
+
+| format | reading | writing |
+|---|---|---|
+| plain hex (`$readmemh` style) | hex words separated by spaces or newlines; `@addr` moves to a word address; `//`, `;` and `#` start comments | any name but the ones below |
+| Intel HEX | lines starting with `:`; a byte stream, multi-byte words little-endian | |
+| Logisim | a `v2.0 raw` first line; `N*word` runs | |
+| raw binary | `.bin`, `.rom` or `.img`, or anything that isn't text; little-endian words | `.bin`, `.rom`, `.img` |
+| assembly (ROM) | `.asm`, `.s`, `.pasm`: becomes the ROM's program | its source |
+
+## The assembler
+
+The instruction set is yours. It's defined in the source with rules, and the same
+source then uses them. The ideas are borrowed from
+[customasm](https://github.com/hlorenzi/customasm), which does all of this far more
+thoroughly.
+
+```asm
+#ruledef {
+    nop                 => 0x00
+    lda #{value: u8}    => 0x10 @ value
+    lda {addr: u16}     => 0x11 @ addr
+    add {r: reg}        => 0b0010 @ 0b00 @ r
+    jmp {addr: u16}     => 0x40 @ addr
+    bne {to}            => 0x50 @ (to - $ - 2)`8   ; relative to the next one
+}
+#subruledef reg {
+    a => 0b00
+    b => 0b01
+}
+
+start:
+    lda #'A'
+    add b
+    jmp start
+msg:
+    #d "hi\n", 0
+```
+
+**Rules.** A rule is `pattern => output`. The pattern is the instruction as written,
+with `{name}` slots for operands, and the output is an expression for its bits.
+Matching ignores letter case and how much space sits around punctuation, but two
+words need a space between them (`ldab` doesn't match `lda {x}`). Rules are tried in
+order and the first that fits wins, so put short forms before long ones.
+
+**Slots.** A slot can have a type:
+
+- `{v: u8}` takes 0 to 255, `{v: s8}` takes -128 to 127, and `{v: i8}` takes either.
+  The value comes out as 8 bits. Any width from 1 to 64 works.
+- A slot typed with a `#subruledef`'s name matches one of its patterns, and its
+  value is that rule's output. This is handy for registers.
+- An untyped slot is any expression, unsized: give it a size where it's used.
+
+**Values have sizes.**
+
+- `0x1F` is 8 bits (4 per hex digit), `0b101` is 3 bits, and `'A'` is 8 bits.
+  Decimals, labels and arithmetic results are unsized.
+- `a @ b` joins sized values, with `a`'s bits on top.
+- `` x`8 `` sizes a value. It's an error if the value doesn't fit in 8 bits as
+  either signed or unsigned.
+- `x[7:4]` takes bits 7 down to 4. The result is sized, and it's never an error.
+- Arithmetic is `+ - * / % << >> & | ^ ~` with C's precedence. `@` binds loosest.
+
+**Words.** Each instruction's output must be a whole number of words. The word size
+comes from `#bits`, and defaults to the ROM's data width (8 for `pijl asm`). A
+multi-word instruction is stored high word first. Addresses count words, and `$` is
+the address the current line starts at.
+
+**Names.** `name:` is a label, and `.name:` is local to the label before it.
+`name = expr` is a constant. Comments start with `;` or `//`. A label used before
+it's defined is fine: the assembler runs again until every address stays put.
+
+**Directives.**
+
+| directive | does |
+|---|---|
+| `#bits n` | words of n bits from here on |
+| `#addr a` | continue at address a |
+| `#align n` | continue at the next multiple of n |
+| `#res n` | n zero words |
+| `#d a, b, ...` | sized values and `"strings"` (8 bits a character), joined |
+| `#d8` / `#d16` / `#d32` / `#d64 a, b, ...` | each item that many bits |
+
+Errors are collected, not raised. Each one names its line, and the panel colors the
+line.
+
+### From the command line
+
+```sh
+pijl asm cpu.asm prog.asm              # hex words on stdout
+pijl asm cpu.asm prog.asm -o prog.hex  # a hex file the ROM can load
+pijl asm prog.asm -o prog.bin --size 256   # raw binary, padded to 256 words
+pijl asm prog.asm --bits 16 --listing  # addresses and words beside the source
+```
+
+Several files are joined in order, so the instruction set can live in its own file.
+Errors name the file and line, and the exit status is 1 if there were any.
+
+## Not yet
+
+- SystemVerilog export doesn't know ROM and RAM yet: they come out as unmapped
+  parts.
+- No dual-port RAM or register file.
+- No `#include` and no macros in the assembler.

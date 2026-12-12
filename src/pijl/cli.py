@@ -6,6 +6,9 @@
     pijl list [--projects]        the project's macros and their pins (a bus: name:lanes)
     pijl bench bogobips           the shift register benchmark (see bogobips.py)
     pijl run MACRO [VALUES...]    run a macro headless (see below)
+    pijl export-sv MACRO          a macro as structural SystemVerilog (docs/sv-export.md)
+    pijl asm FILE...              assemble, the instruction set defined in the source
+                                  (see pijl/asm.py and docs/memory.md)
 
 Global: --project NAME|PATH (default: the one the editor had open last),
 --data DIR (the data root, like PIJL_DATA), --engine OPTIONS (the engine's code
@@ -13,7 +16,7 @@ paths, like PIJL_ENGINE: "dirty=off"; see pijl/sim/config.py) and --safe (no mod
 like PIJL_SAFE=1; see pijl/mods.py). The engine options come from --engine, else
 PIJL_ENGINE, else the preferences. Headless commands never import pyglet.
 
-Every command but launch and prefs loads the enabled mods first.
+Every command but launch, prefs and asm loads the enabled mods first.
 
 `pijl run` drives the macro's inputs from outside and prints its outputs:
 
@@ -56,7 +59,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("pijl.app")
 
-COMMANDS = ("launch", "gui", "prefs", "run", "list", "bench", "export-sv")
+COMMANDS = ("launch", "gui", "prefs", "run", "list", "bench", "export-sv", "asm")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -81,6 +84,8 @@ def main(argv: list[str] | None = None) -> int:
         )
     if args.command == "prefs":
         return _prefs(args)
+    if args.command == "asm":
+        return _asm(args)
     if args.command == "launch":
         start = _launch(args)
         if start is None:
@@ -285,6 +290,18 @@ def _parser() -> argparse.ArgumentParser:
     ex.add_argument("macro", help="the top macro: title or id")
     ex.add_argument("-o", "--output", help="the file to write (default: stdout)")
     ex.add_argument("--top-only", action="store_true", help="only the top macro's module (no submacros)")
+    am = sub.add_parser(
+        "asm",
+        parents=[common],
+        help="assemble a program (the instruction set defined in the source)",
+        description="Assemble source files (joined in order: rules first, if they're in their own"
+        " file) into memory words. The source defines its instruction set: see `pydoc pijl.asm`.",
+    )
+    am.add_argument("files", nargs="+", metavar="FILE", help="source files; - for stdin")
+    am.add_argument("-o", "--output", help="where to write: .bin raw binary, anything else hex (default: hex on stdout)")
+    am.add_argument("--bits", type=int, default=8, help="bits in a word, unless the source says #bits (default 8)")
+    am.add_argument("--size", type=int, help="words in the memory: pad to it, and fail if the program is bigger")
+    am.add_argument("--listing", action="store_true", help="print addresses and words beside the source instead")
     bench = sub.add_parser(
         "bench",
         parents=[common],
@@ -301,6 +318,57 @@ def _parser() -> argparse.ArgumentParser:
     bench.add_argument("--nest", action="store_true", help="build trees and adders from nested macros")
     bench.add_argument("--engines", default="", help='engine configs to compare, ";" between them, e.g. "dirty=off;dirty=adaptive" (default: the --engine one)')
     return p
+
+
+# ---- asm ---------------------------------------------------------------------------
+
+
+def _asm(args) -> int:
+    from pathlib import Path
+
+    from .asm import assemble, hex_text, listing_text
+
+    sources = []
+    for name in args.files:
+        try:
+            sources.append(sys.stdin.read() if name == "-" else Path(name).read_text())
+        except OSError as e:
+            return _fail(f"can't read {name}: {e}")
+    if not 1 <= args.bits <= 64:
+        return _fail("--bits is 1 to 64")
+    text = "\n".join(sources)
+    res = assemble(text, args.bits)
+    # (errors name lines of the joined text: say which file each is in)
+    starts, at = [], 1
+    for name, src in zip(args.files, sources):
+        starts.append((at, name))
+        at += src.count("\n") + 1
+    for line, msg in res.errors:
+        where = ""
+        if line:
+            first, name = max((s for s in starts if s[0] <= line), default=(1, args.files[0]))
+            where = f"{name}:{line - first + 1}: "
+        print(f"pijl asm: {where}{msg}", file=sys.stderr)
+    if not res.ok:
+        return 1
+    size = res.size if args.size is None else args.size
+    if res.size > size:
+        return _fail(f"the program is {res.size} words; --size is {size}")
+    if args.listing:
+        sys.stdout.write(listing_text(text, res))
+        return 0
+    words = res.array(size)
+    if args.output:
+        from .memfile import write_words
+
+        try:
+            fmt = write_words(args.output, words, res.bits, trim=args.size is None)
+        except OSError as e:
+            return _fail(f"can't write {args.output}: {e}")
+        print(f"pijl asm: {res.size} words of {res.bits} bits ({fmt}) to {args.output}", file=sys.stderr)
+        return 0
+    sys.stdout.write(hex_text(words, res.bits))
+    return 0
 
 
 # ---- list --------------------------------------------------------------------------
