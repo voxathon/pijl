@@ -18,6 +18,14 @@ Options:
                     part of those kinds is looked up at once (sim/lut.py); the rest
                     run as batches
           batches:  each kind's eval runs on arrays of its instances (sim/batches.py)
+  collapse
+          off:      a macro is always expanded into its body's parts (as it always was)
+          macros:   a macro whose expanded body is purely combinational (every kind in it
+                    pure, no feedback) becomes one tabulated unit: one lookup instead of
+                    one tick per gate. Answers a step sooner than an expanded macro would,
+                    so timing and glitches differ by design (sim/collapse.py). Macros with
+                    more than `collapse_inputs` input lanes (default 6: 4^6 rows) expand as
+                    before, as do latches, flip-flops and anything with a clock.
 """
 
 from __future__ import annotations
@@ -26,13 +34,22 @@ import os
 from dataclasses import dataclass, fields, replace
 
 OPTIONS: dict[str, tuple[str, ...]] = {
+    "collapse": ("off", "macros"),
     "dirty": ("adaptive", "off"),
     "eval": ("lut", "batches"),
 }
 
+# The most input lanes a collapsed macro may have: 4**k rows per output (see collapse.py).
+# Not an engine option (it doesn't change what's computed, only where the line is drawn
+# between collapsing and expanding), so it's a module setting, like sim/lut.KMAX. The
+# engine's own cap (sim/lut.KMAX = 4) is for single gates; these tables are built once per
+# macro type, so they can afford to be bigger.
+COLLAPSE_INPUTS = 6
+
 
 @dataclass(frozen=True)
 class EngineConfig:
+    collapse: str = OPTIONS["collapse"][0]
     dirty: str = OPTIONS["dirty"][0]
     eval: str = OPTIONS["eval"][0]
 

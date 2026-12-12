@@ -89,7 +89,9 @@ from scipy.sparse.csgraph import connected_components
 
 from ..logic import CODE, ONE, X, Z, ZERO, Level, Logic, codes, fights, resolve
 from ..parts import MAX_WIDTH, Ctx, Layout, PartType, Registry, builtin_registry, fresh_props, layout_of
+from ..macros import MacroType
 from ..parts.registry import copy_props, flat, layout_props
+from . import collapse
 from .config import EngineConfig
 from .config import default as default_config
 
@@ -611,13 +613,19 @@ class Circuit:
         settle_ticks: int = 0,
         seed: int = 0,
         config: EngineConfig | None = None,
+        collapse_inputs: int | None = None,
     ) -> None:
         """`registry`: anything with get(kind) / `kind in` -- a Registry, or a
         macros.Catalog to have macros too. `config`: the engine's code paths (see
-        sim/config.py; default: config.default(), as decided at startup)."""
+        sim/config.py; default: config.default(), as decided at startup).
+        `collapse_inputs`: at most how many input pins a macro may have to be collapsed
+        (with collapse=macros: 4^k table rows each; default sim/config.COLLAPSE_INPUTS).
+        """
         self.config = config or default_config()
         self._bind()
         self.registry = registry or builtin_registry()
+        self.collapse_inputs = collapse_inputs
+        self._collapsed: dict[PartType, PartType] = {}  # macro type -> what it's made as
         self._parts: dict[
             Part, None
         ] = {}  # what's on the board (macro insides are hidden_parts)
@@ -978,6 +986,8 @@ class Circuit:
         """One part of any type (a macro's body is built too); its slot. A macro type's
         first instance is built part by part and recorded (_Blueprint); the rest are
         stamped from that: the same rows, pins and wires, as arrays."""
+        if isinstance(t, MacroType):
+            t = self._uncollapsed(t)  # (with collapse=macros: one tabulated part, no body)
         body = getattr(t, "body", None)
         if body is not None:
             bp = self._blueprints.get(t)
@@ -985,11 +995,14 @@ class Circuit:
                 return self._stamp(bp, t, uid, owner, props)
             marks = (self._n_part_slots, self._pins.n, len(self._wire_slots.wires))
         slot = self._make_one(t, uid, owner, props)
+        body = getattr(t, "body", None)
         if body is not None:
             self._blueprints[t] = _Blueprint(self, *marks)
         return slot
 
     def _make_one(self, t: PartType, uid: int, owner: int, props: dict | None = None) -> int:
+        if isinstance(t, MacroType):
+            t = self._uncollapsed(t)  # (with collapse=macros: one tabulated part, no body)
         slot = self._new_rows(1)[0]
         store = self._pins
         if props is None:
@@ -1058,6 +1071,21 @@ class Circuit:
             self._drives[r0 + rel] = [d + p0 for d in drives]
         self._kinds_dirty = self._batches_dirty = self._nets_dirty = True
         return r0
+
+    def _uncollapsed(self, t: PartType) -> PartType:
+        """The macro type an instance of t is really made as: with collapse=macros, a
+        macro whose body is purely combinational is made as one tabulated part instead
+        (sim/collapse.py), so this is its CollapsedMacro; anything else is t itself."""
+        if self.config.collapse != "macros" or not isinstance(t, MacroType):
+            return t
+        if getattr(t, "body", None) is None:
+            return t  # (a CollapsedMacro already, or something with no body to tabulate)
+        kind = self._collapsed.get(t)
+        if kind is None:
+            kind = self._collapsed[t] = collapse.kind_of(
+                t, self.registry, self.collapse_inputs
+            )
+        return kind
 
     def _expand(self, inst: int, t: PartType) -> None:
         """Build a macro instance's body as hidden parts + wires, and join its pins

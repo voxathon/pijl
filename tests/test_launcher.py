@@ -89,9 +89,9 @@ def test_typed_values():
 
 def test_engine_env_beats_prefs(monkeypatch):
     values = prefs.defaults() | {"engine.dirty": "off", "engine.eval": "batches"}
-    assert str(prefs.engine_config(values)) == "dirty=off,eval=batches"
+    assert str(prefs.engine_config(values)) == "collapse=off,dirty=off,eval=batches"
     monkeypatch.setenv("PIJL_ENGINE", "eval=lut")
-    assert str(prefs.engine_config(values)) == "dirty=off,eval=lut"
+    assert str(prefs.engine_config(values)) == "collapse=off,dirty=off,eval=lut"
 
 
 # ---- renaming projects -------------------------------------------------------------
@@ -176,10 +176,12 @@ def test_terminal_new_load_and_rename():
 
 
 def test_terminal_settings():
-    start, out = tui("s", "1", "1.5", "4", "batches", "3", "nonsense", "", "q")
+    # Rows: 1 UI scale, 2 power-on noise, 3 macro collapsing, 4 dirty-set, 5 evaluator.
+    start, out = tui("s", "1", "1.5", "3", "macros", "4", "nonsense", "5", "batches", "", "q")
     assert start is None
     values, _ = prefs.load()
     assert values["ui.scale"] == 1.5 and values["engine.eval"] == "batches"
+    assert values["engine.collapse"] == "macros"  # (one row per engine option)
     assert "can't" in out  # the bad dirty value
     assert values["engine.dirty"] == "adaptive"
 
@@ -205,9 +207,9 @@ def test_engine_prefs_reach_headless_commands():
     Project.open()
     prefs.save(prefs.defaults() | {"engine.eval": "batches"})
     assert main(["list"]) == 0
-    assert str(config.default()) == "dirty=adaptive,eval=batches"
+    assert str(config.default()) == "collapse=off,dirty=adaptive,eval=batches"
     assert main(["list", "--engine", "dirty=off"]) == 0
-    assert str(config.default()) == "dirty=off,eval=batches"
+    assert str(config.default()) == "collapse=off,dirty=off,eval=batches"
 
 
 def test_tui_launch_runs_what_was_picked(monkeypatch, capsys):
