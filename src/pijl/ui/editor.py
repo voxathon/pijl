@@ -2046,7 +2046,8 @@ class Editor(pyglet.window.Window):
         if self.mode is Mode.RENAMING:
             return self.picker.rename_target()
         if self.mode is Mode.PROMPT:
-            return self.prompt.target()
+            target = getattr(self.prompt, "target", None)  # (a sheet with no field has none)
+            return target() if target is not None else None
         if self.mode is Mode.POPOVER:
             return self.popover.target()
         if self.mode is Mode.EDITING_LABEL:
