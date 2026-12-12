@@ -27,7 +27,9 @@ DIM = 0.62  # the readout, a little dimmer than the name
 TITLE_SIZE, INFO_SIZE = 11.0, 8.5  # pt at zoom 1
 ASSEMBLE_WAIT = 0.35  # seconds after the last keystroke
 SOURCE_SUFFIXES = (".asm", ".s", ".pasm")
-KINDS = ("ROM", "RAM", "DPRAM")
+KINDS = ("ROM", "RAM", "DPRAM", "REGFILE")
+RF_TEXT = (255, 226, 190, 255)  # cream on burgundy
+CELL_SIZE = 8.0
 
 TEMPLATE = """\
 ; This ROM's program, in assembly. The instruction set is yours: each rule
@@ -126,7 +128,7 @@ def patch(Editor) -> None:
         return s is not None and s.panel.focused and self.mode is not Mode.PROMPT
 
     def __init__(self, *a, **k):
-        self._mem_labels = {}  # part -> (title text, info text, [SDFLabel, SDFLabel])
+        self._mem_labels = {}  # part -> (its texts, [SDFLabel, ...])
         self._mem: Session | None = None
         init(self, *a, **k)
         MEM.ui = lambda name, parts: _action(self, name, parts)
@@ -547,45 +549,67 @@ def _asm_summary(s: Session, part, addr) -> None:
 # ---- body text ------------------------------------------------------------------------------
 
 
+def _label_specs(part, view) -> list[tuple]:
+    """The text on a memory part's body: (text, x, y, size, color, align), x and y
+    from the body's bottom left."""
+    kind = part.type.kind
+    title = f"{kind} {capacity(part.props)}"
+    w, h = view.w, view.h
+    if kind == "ROM":  # (centered: the name over the window, the readout under it)
+        return [(title, w / 2, h - 25, TITLE_SIZE, ROM_TEXT, "center"),
+                (readout(part), w / 2, 25, INFO_SIZE, _dim(ROM_TEXT), "center")]  # fmt: skip
+    if kind == "REGFILE":
+        from .parts import RF_CELLS, rf_ports
+
+        reads, writes = rf_ports(part.props)
+        n = size_of(part.props)
+        title = f"REGS {n}x{dbits_of(part.props)}" + (" r0=0" if part.props.get("zero") else "")
+        out = [(title, 20, h - 19, TITLE_SIZE, RF_TEXT, "left"),
+               (f"{reads}R {writes}W", w - 20, h - 19, INFO_SIZE, _dim(RF_TEXT), "right")]  # fmt: skip
+        words, known = words_of(part)
+        digits = max(1, -(-dbits_of(part.props) // 4))
+        size = min(CELL_SIZE, 30.0 / (0.62 * digits))
+        for i, (cx, cy) in enumerate(RF_CELLS[:n]):
+            zero = part.props.get("zero") and i == 0
+            text = "0" * digits if zero else (f"{int(words[i]):0{digits}X}" if known is None or known[i]
+                                               else "X" * digits)  # fmt: skip
+            out.append((text, cx, cy, size, RF_TEXT, "center"))
+            out.append((f"r{i}", cx - 17, cy + 15, 6.0, _dim(RF_TEXT), "left"))
+        if n > len(RF_CELLS):
+            out.append((f"+{n - len(RF_CELLS)} more", w / 2, 18, INFO_SIZE, _dim(RF_TEXT), "center"))
+        return out
+    return [(title, 20, h - 19, TITLE_SIZE, RAM_TEXT, "left"),  # (the fingers have the bottom)
+            (readout(part), w - 20, h - 19, INFO_SIZE, _dim(RAM_TEXT), "right")]  # fmt: skip
+
+
+def _dim(color) -> tuple:
+    return tuple(round(c * DIM) for c in color[:3]) + (255,)
+
+
 def _draw_labels(editor) -> None:
-    """Each memory part's name, capacity and readout, in world-space text (zooms with
-    the board). Remade when the text changes, moved with the body every frame: two
-    labels a part."""
+    """Each memory part's name, capacity and readout (a REGFILE's registers too), in
+    world-space text (zooms with the board). Remade when the text changes, moved with
+    the body every frame."""
     labels = editor._mem_labels
     live = {p: v for p, v in editor.part_views.items() if p.type.kind in KINDS
             and p.type.look.titled is False and p.live}  # fmt: skip
     for part in list(labels):
         if part not in live:
-            for label in labels.pop(part)[2]:
+            for label in labels.pop(part)[1]:
                 label.delete()
     text = editor.text
     for part, view in live.items():
-        kind = part.type.kind
-        title = f"{kind} {capacity(part.props)}"
-        info = readout(part)
+        specs = _label_specs(part, view)
+        key = tuple(spec[0] for spec in specs)
         old = labels.get(part)
-        color = ROM_TEXT if kind == "ROM" else RAM_TEXT
-        if old is None or old[0] != title or old[1] != info:
+        if old is None or old[0] != key:
             if old is not None:
-                for label in old[2]:
+                for label in old[1]:
                     label.delete()
-            dim = tuple(round(c * DIM) for c in color[:3]) + (255,)
-            if kind == "ROM":  # (centered: the name over the window, the readout under it)
-                made = [text.label(title, 0.0, 0.0, TITLE_SIZE, color, "center"),
-                        text.label(info, 0.0, 0.0, INFO_SIZE, dim, "center")]  # fmt: skip
-            else:  # (both along the top: the fingers have the bottom edge)
-                made = [text.label(title, 0.0, 0.0, TITLE_SIZE, color, "left"),
-                        text.label(info, 0.0, 0.0, INFO_SIZE, dim, "right")]  # fmt: skip
-            labels[part] = old = (title, info, made)
-        first, second = old[2]
-        if kind == "ROM":
-            cx = view.x + view.w / 2
-            first.move_to(cx, view.y + view.h - 25)
-            second.move_to(cx, view.y + 25)
-        else:
-            y = view.y + view.h - 19
-            first.move_to(view.x + 20, y)
-            second.move_to(view.x + view.w - 20, y)
-        for label in old[2]:
+            made = [text.label(t, 0.0, 0.0, size, color, align)
+                    for t, _x, _y, size, color, align in specs]  # fmt: skip
+            labels[part] = old = (key, made)
+        for label, (_t, x, y, *_rest) in zip(old[1], specs):
+            label.move_to(view.x + x, view.y + y)
             if label.lifted != view.lifted:
                 label.lifted = view.lifted

@@ -56,7 +56,7 @@ the top uses them.
 | `SPLIT` | nothing: its bus and fan lanes are the same nets, wired straight through |
 | a wire / junction / branch | nothing: the joined pins share one net name |
 | a macro (`macro:<id>`) | `<submodule> u<uid> (.pin(net), ...);`, a multi-lane pin as one vector `.d({w2, w1})` (lane 0 last) |
-| a part type with an `sv(props, ins, outs, name)` method (the Memory mod's `ROM`, `RAM`, `DPRAM`; see `pijl/parts/contract.py`) | **whatever it writes**: each pin is handed over as one vector expression (`{msb, ..., lsb}`), with a name of its own for declarations; memories become `logic` arrays with an `initial` block and an `always_ff` on their `clk` pin (docs/memory.md) |
+| a part type with an `sv(props, ins, outs, name)` method (the Memory mod's `ROM`, `RAM`, `DPRAM`, `REGFILE`; see `pijl/parts/contract.py`) | **whatever it writes**: each pin is handed over as one vector expression (`{msb, ..., lsb}`), with a name of its own for declarations; memories become `logic` arrays with an `initial` block and an `always_ff` on their `clk` pin (docs/memory.md) |
 | anything else (`7SEG`, `HEX`, `BAR`, a part script the exporter doesn't know) | **nothing but a comment**, `// unmapped part <kind> u<uid>: no driver, its output nets read z`: the part gets no driver, so its output nets are undriven and read `z` (see the unsupported-part limit) |
 
 A `SPLIT` narrows a wide pin to narrower *pins*, which an `assign` cannot express

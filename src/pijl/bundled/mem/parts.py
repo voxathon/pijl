@@ -360,6 +360,151 @@ class DualRam(Ram):
 _ADDR = ("addr", "addr_b")  # (part.state keys: the address each port reads)
 
 
+# ---- register file ------------------------------------------------------------------------
+
+RF_W, RF_H = 220, 240  # (room for the most pins: 2 write ports, 4 reads and clk)
+RF_COLS, RF_ROWS = 4, 4
+RF_CELLS = tuple((50.0 + 40.0 * (i % RF_COLS), 166.0 - 40.0 * (i // RF_COLS))
+                 for i in range(RF_COLS * RF_ROWS))  # fmt: skip
+
+
+def rf_ports(props) -> tuple[int, int]:
+    """(read ports, write ports)."""
+    return int(props.get("reads", 2)), int(props.get("writes", 1))
+
+
+def rf_pins(reads: int, writes: int) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    w = [("wa", "wd", "we")] if writes == 1 else [(f"wa{k}", f"wd{k}", f"we{k}") for k in range(writes)]
+    ins = tuple(n for port in w for n in port) + tuple(f"ra{k}" for k in range(reads)) + ("clk",)
+    return ins, tuple(f"rd{k}" for k in range(reads))
+
+
+class RegFile(Ram):
+    """A CPU's registers: up to 4 read ports that read at once (rdN shows register
+    raN, on the same step) and 1 or 2 write ports that write on a rising edge of clk
+    (wd into register wa while we is 1; with two, the second wins a clash). With
+    "r0 is always 0" on, register 0 reads 0 and writes to it are dropped (RISC-V's
+    x0, MIPS's $zero). Its body shows the first 16 registers' values."""
+
+    kind = "REGFILE"
+    ins, outs = rf_pins(2, 1)
+    widths = {}
+    props = {"data": ""}
+    settings = {
+        "abits": Number(4, 1, 6, unit="bits", label="Register bits",
+                        hint="how many registers: 2 to the power of this"),
+        "dbits": Number(8, 1, 64, unit="bits", label="Data bits", hint="bits in a register"),
+        "reads": Number(2, 1, 4, label="Read ports"),
+        "writes": Number(1, 1, 2, label="Write ports"),
+        "zero": Toggle(False, label="r0 is always 0"),
+    }  # fmt: skip
+    actions = {
+        "show": Action("Show contents..."),
+        "import": Action("Load starting contents from a file..."),
+        "export": Action("Save contents to a file..."),
+        "keep": Action("Keep these contents (start with them)"),
+        "reset": Action("Reset to its starting contents"),
+        "clear": Action("Clear", danger=True),
+    }
+    look = Look(
+        body="MEM_RF_BODY",
+        swatch="MEM_RF_BODY",
+        size=(RF_W, RF_H),
+        titled=False,
+        face=tuple(Mark((x - 5, y), (x + 5, y), radius=12.0) for x, y in RF_CELLS),
+        face_colors=("MEM_RF_OFF", "MEM_RF_ON"),
+    )
+
+    def layout(self, props):
+        ins, outs = rf_pins(*rf_ports(props))
+        ab, db = int(props.get("abits", 4)), int(props.get("dbits", 8))
+        widths = {n: (ab if n[:2] in ("wa", "ra") else db if n[:2] in ("wd", "rd") else 1)
+                  for n in ins + outs}  # fmt: skip
+        return {"ins": ins, "outs": outs, "widths": widths}
+
+    @staticmethod
+    def _reset(part) -> None:
+        Ram._reset(part)
+        if part.props.get("zero"):
+            part.state["mem"][0] = 0
+
+    def changed(self, ctx, key, old) -> None:
+        if key == "zero":
+            for part in ctx.parts:
+                self._reset(part)
+
+    def eval(self, ctx, *ins):
+        props = ctx.parts[0].props
+        reads, writes = rf_ports(props)
+        edges = _rising(ctx, "clk_was", ins[-1])
+        wports = []
+        for k in range(writes):
+            wa, wd, we = ins[3 * k : 3 * k + 3]
+            wports.append((*ints(wa), *ints(wd), np.asarray(we.is1, bool).reshape(-1)))
+        raddrs = [ints(a) for a in ins[3 * writes : 3 * writes + reads]]
+        w = dbits_of(props)
+        m = memfile.mask(w)
+        out = [([], []) for _ in range(reads)]
+        for i, part in enumerate(ctx.parts):
+            mem, known = Ram._memory(part)
+            zero = bool(part.props.get("zero"))
+            hot = part.state.setdefault("cells", [0.0] * len(RF_CELLS))
+            if edges[i]:
+                for av, ak, dv, dk, writing in wports:
+                    if writing[i] and ak[i] and not (zero and av[i] == 0):
+                        a = int(av[i])
+                        mem[a], known[a] = dv[i] & m, bool(dk[i])
+                        _note(part, a, wrote=True)
+                        hot[a % len(hot)] = time.monotonic()
+            for k, (av, ak) in enumerate(raddrs):
+                words, oks = out[k]
+                if not ak[i]:
+                    words.append(0)
+                    oks.append(False)
+                    continue
+                a = int(av[i])
+                if k == 0:
+                    _note(part, a)
+                words.append(0 if zero and a == 0 else int(mem[a]))
+                oks.append(True if zero and a == 0 else bool(known[a]))
+        results = []
+        for words, oks in out:
+            data = Logic.of_ints(np.array(words, np.uint64), w)
+            oks = np.array(oks, bool)
+            results.append(data if oks.all() else where(oks[:, None], data, X))
+        return results[0] if len(results) == 1 else tuple(results)
+
+    def face(self, ctx, *ins):
+        now = time.monotonic()
+        cells = [[now - t < GLOW for t in p.state.get("cells", (0.0,) * len(RF_CELLS))]
+                 for p in ctx.parts]  # fmt: skip
+        return tuple(np.array(c, bool) for c in zip(*cells))
+
+    def sv(self, props, ins, outs, name) -> list[str]:
+        n, w = size_of(props), dbits_of(props)
+        reads, writes = rf_ports(props)
+        zero = bool(props.get("zero"))
+        words = _decoded(props)
+        if zero:
+            words[0] = 0
+        lines = [f"logic [{w - 1}:0] {name} [0:{n - 1}];" + ("  // r0 stays 0" if zero else ""),
+                 *_sv_init(name, words, w)]  # fmt: skip
+        clk = ins[-1]
+        if clk == "1'bz":
+            lines.append("// clk isn't connected: it's never written")
+        else:
+            lines.append(f"always_ff @(posedge {clk}) begin"
+                         + ("  // the second port wins a clash" if writes > 1 else ""))  # fmt: skip
+            for k in range(writes):
+                wa, wd, we = ins[3 * k : 3 * k + 3]
+                cond = f"{we} && {wa} != 0" if zero else we
+                lines.append(f"  if ({cond}) {name}[{wa}] <= {wd};")
+            lines.append("end")
+        for k in range(reads):
+            lines.append(f"assign {outs[k]} = {name}[{ins[3 * writes + k]}];")
+        return lines
+
+
 def _decoded(props) -> np.ndarray:
     try:
         return memfile.decode(props.get("data", ""), size_of(props), dbits_of(props))
@@ -383,4 +528,4 @@ def words_of(part) -> tuple[np.ndarray, np.ndarray | None]:
     return stored(part), None
 
 
-PARTS: tuple[PartType, ...] = (Rom(), Ram(), DualRam())
+PARTS: tuple[PartType, ...] = (Rom(), Ram(), DualRam(), RegFile())

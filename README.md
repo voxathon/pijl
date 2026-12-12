@@ -23,7 +23,7 @@ preview on Ctrl+E) write a board as structural SystemVerilog. See
 [docs/sv-export.md](docs/sv-export.md).
 
 ## Memory and assembly
-The bundled Memory mod adds `ROM`, `RAM` and dual-port `DPRAM` parts, which also export to SystemVerilog. Their words are saved in the
+The bundled Memory mod adds `ROM`, `RAM`, dual-port `DPRAM` and multi-port `REGFILE` parts, which also export to SystemVerilog. Their words are saved in the
 board, and a memory panel watches them live. A ROM's program can be written in
 assembly for an instruction set you define in the source (customasm-style rules).
 It assembles as you type, and the line being run is marked. `pijl asm` does the

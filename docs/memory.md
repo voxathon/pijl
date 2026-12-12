@@ -1,6 +1,6 @@
 # Memory and assembly
 
-The bundled **mem** mod ("Memory") adds `ROM`, `RAM` and `DPRAM` to the part picker, under
+The bundled **mem** mod ("Memory") adds `ROM`, `RAM`, `DPRAM` and `REGFILE` to the part picker, under
 MEMORY. Like the other bundled mods it starts out disabled; turn it on in the
 launcher. The assembler (`pijl.asm`) and the file formats (`pijl.memfile`) are part
 of pijl itself, so `pijl asm` works whether the mod is on or not.
@@ -11,7 +11,8 @@ of pijl itself, so `pijl asm` works whether the mod is on or not.
 |---|---|---|
 | `ROM` | `addr` in, `data` out | `data` is the word at `addr`, on the same step. An address with an X or Z lane reads all X. |
 | `RAM` | `addr`, `din`, `we`, `clk` in, `dout` out | on a rising edge of `clk` with `we` at 1, stores `din` at `addr` (first, so `dout` shows the new word right away). `dout` always reads `addr`. |
-| `DPRAM` | `addr_a`, `din_a`, `we_a`, `addr_b`, `din_b`, `we_b`, `clk` in, `dout_a`, `dout_b` out | two RAM ports on one memory and one clock. Both can read and write on the same edge; if they write the same address, port b's word is kept. Good for register files, video memory a display reads while a CPU writes, and FIFOs. |
+| `DPRAM` | `addr_a`, `din_a`, `we_a`, `addr_b`, `din_b`, `we_b`, `clk` in, `dout_a`, `dout_b` out | two RAM ports on one memory and one clock. Both can read and write on the same edge; if they write the same address, port b's word is kept. Good for video memory a display reads while a CPU writes, and FIFOs. |
+| `REGFILE` | per write port: `wa`, `wd`, `we`; then `ra0`..`ra3` and `clk` in; `rd0`..`rd3` out | a CPU's registers. 1 to 4 **read ports**, each showing register `raN` on the same step, and 1 or 2 **write ports** (with two, the pins are `wa0`/`wd0`/`we0`, `wa1`/... and the second port wins a clash). With **r0 is always 0**, register 0 reads 0 and writes to it are dropped, like RISC-V's `x0`. Register bits are 1 to 6 (up to 64 registers). |
 
 Both have **Address bits** (1 to 16: up to 64K words) and **Data bits** (1 to 64)
 in their right-click menu. Changing a size keeps the contents, cut or padded with
@@ -30,7 +31,9 @@ EPROM: a ceramic body with a gold edge and DIP legs, and a quartz window. Its di
 glows while idle and goes dark in a lit window while the ROM is being read. The RAM
 is a green memory stick: its eight chips each stand for an eighth of the address
 space and light up while that part is touched. The DPRAM is the same stick on a
-blue board, like old video memory. Both show their size and the
+blue board, like old video memory. The REGFILE is a burgundy CPU-core tile that
+shows the first 16 registers' values in their cells, live. A cell flashes amber
+when its register is written. Both show their size and the
 address being read, with its word, on their body.
 
 ## The memory panel
@@ -215,8 +218,10 @@ assign w42 = ram_u17[{w6, w5, w4}];
 - Writes happen in an `always_ff` on the RAM's own `clk` pin.
 - A DPRAM has one `always_ff` with both ports' writes, port b last, so port b
   still wins a clash.
+- A REGFILE is the same, with one `assign` for each read port. A zero r0 is a
+  `wa != 0` in the write condition.
 
-`tests/test_mem_mod.py` runs a board with all three through iverilog and pijl with
+`tests/test_mem_mod.py` runs a board with all four through iverilog and pijl with
 the same inputs, and requires the same outputs.
 
 Parts from other mods can do the same: a part type with an
@@ -225,4 +230,4 @@ Parts from other mods can do the same: a part type with an
 
 ## Not yet
 
-- No register file with more read ports than a DPRAM's two.
+- A sample CPU board.

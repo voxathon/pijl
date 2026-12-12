@@ -224,9 +224,9 @@ def test_memory_parts_say_what_they_are_on_their_bodies(ed):
     rom = ed.add_part("ROM", 0, 0)
     ram = ed.add_part("RAM", 300, 0)
     frames(ed)
-    title, info, labels = ed._mem_labels[rom.part]
+    (title, info), labels = ed._mem_labels[rom.part]
     assert title == "ROM 256x8" and info == "@?"
-    assert ed._mem_labels[ram.part][0] == "RAM 256x8"
+    assert ed._mem_labels[ram.part][0][0] == "RAM 256x8"
     x0 = labels[0].x
     rom.move_to(100, 100)
     frames(ed, 1)
@@ -359,8 +359,8 @@ def test_rom_ram_and_dpram_export_to_sv_that_simulates_the_same(ed, tmp_path):
     fresh(ed)
     prog = assemble("#ruledef {\n op {v: u8} => v`8\n}\nop 0x11\nop 0x22\n#addr 9\nop 0xAB")
     ins = {"ra": 4, "a": 3, "d": 8, "we": 1, "clk": 1, "aa": 3, "ab": 3, "da": 8, "db": 8,
-           "wea": 1, "web": 1}  # fmt: skip
-    outs = {"rq": 8, "q": 8, "qa": 8, "qb": 8}
+           "wea": 1, "web": 1, "fwa": 2, "fwd": 4, "fwe": 1, "fra0": 2, "fra1": 2}  # fmt: skip
+    outs = {"rq": 8, "q": 8, "qa": 8, "qb": 8, "frd0": 4, "frd1": 4}
     specs = [("IN", -400, 300 - 60 * i, None, n, {"width": w}) for i, (n, w) in enumerate(ins.items())]
     specs += [("OUT", 500, 300 - 80 * i, None, n, {"width": w}) for i, (n, w) in enumerate(outs.items())]
 
@@ -372,6 +372,8 @@ def test_rom_ram_and_dpram_export_to_sv_that_simulates_the_same(ed, tmp_path):
         ("RAM", 0, 100, None, "", mem_props("RAM", abits=3,
                                            data=memfile.encode([7, 0, 0, 0, 0, 0, 0, 5], 8))),
         ("DPRAM", 0, -150, None, "", mem_props("DPRAM", abits=3)),
+        ("REGFILE", 0, -450, None, "", mem_props("REGFILE", abits=2, dbits=4, zero=True,
+                                                 data=memfile.encode([9, 0, 0, 6], 4))),
     ]
     views = ed.add_parts(specs)
     by = {v.part.label or v.part.type.kind: v.part for v in views}
@@ -379,6 +381,8 @@ def test_rom_ram_and_dpram_export_to_sv_that_simulates_the_same(ed, tmp_path):
     wire += [(n, "RAM", i) for i, n in enumerate(("a", "d", "we", "clk"))] + [("RAM", "q", 0)]
     wire += [(n, "DPRAM", i) for i, n in enumerate(("aa", "da", "wea", "ab", "db", "web", "clk"))]
     wire += [("DPRAM", "qa", 0), ("DPRAM", "qb", 1)]
+    wire += [(n, "REGFILE", i) for i, n in enumerate(("fwa", "fwd", "fwe", "fra0", "fra1", "clk"))]
+    wire += [("REGFILE", "frd0", 0), ("REGFILE", "frd1", 1)]
     for src, dst, i in wire:
         if src in outs or dst in outs:  # (a memory's output to an OUT)
             assert ed.connect(by[src].outputs[i], by[dst].inputs[0]) is not None, (src, dst, i)
@@ -394,6 +398,9 @@ def test_rom_ram_and_dpram_export_to_sv_that_simulates_the_same(ed, tmp_path):
         {"clk": 0, "wea": 0, "web": 0}, {"aa": 2, "ab": 1},
         {"aa": 4, "da": 1, "ab": 4, "db": 2, "wea": 1, "web": 1}, {"clk": 1},  # (b wins a clash)
         {"clk": 0, "wea": 0, "web": 0},
+        {"fra0": 0, "fra1": 3},  # (r0 is 0 whatever it started with; r3 started 6)
+        {"fwa": 1, "fwd": 0xC, "fwe": 1}, {"clk": 1}, {"clk": 0, "fwe": 0, "fra0": 1},
+        {"fwa": 0, "fwd": 0xF, "fwe": 1}, {"clk": 1}, {"clk": 0, "fwe": 0, "fra1": 0},  # (dropped)
     ]
     ex = live(ed.catalog, ed.history.current, None)
     assert "unmapped" not in ex.text and "always_ff" in ex.text
@@ -409,7 +416,8 @@ def test_rom_ram_and_dpram_export_to_sv_that_simulates_the_same(ed, tmp_path):
     tb = regressions._bus_tb(ex.top, ports, vectors)
     got, log = testbench.run(tool, tmp_path / "build", tb, ex.text, stem="mem")
     assert got == pijl, "\n".join(f"{a}   |   {b}" for a, b in zip(pijl, got)) + "\n" + ex.text
-    assert "rq=10101011" in pijl[2] and "qb=00000010" in pijl[-1]  # (not a trivial pass)
+    assert "rq=10101011" in pijl[2] and "qb=00000010" in pijl[17]  # (not a trivial pass)
+    assert "frd0=0000 frd1=0110" in pijl[18] and "frd0=1100" in pijl[21] and "frd1=0000" in pijl[-1]
 
 
 def test_a_dpram_has_two_ports_and_b_wins_a_clash(mem):
@@ -446,3 +454,47 @@ def test_a_roms_source_includes_files_from_the_project_folder_only(ed, tmp_path)
         assert "only files in the project's folder" in note
     finally:
         isa.unlink()
+
+
+def test_a_register_file_reads_at_once_and_writes_on_the_edge(mem):
+    c = circuit()
+    rf = add(c, "REGFILE", reads=3, writes=2, zero=True, data=memfile.encode([5, 6, 7], 8))
+    assert rf.layout.ins == ("wa0", "wd0", "we0", "wa1", "wd1", "we1", "ra0", "ra1", "ra2", "clk")
+    assert rf.layout.outs == ("rd0", "rd1", "rd2")
+    srcs = [bus(c, 4), bus(c, 8), add(c, "IN"), bus(c, 4), bus(c, 8), add(c, "IN"),
+            bus(c, 4), bus(c, 4), bus(c, 4), add(c, "IN")]  # fmt: skip
+    for s, pin in zip(srcs, rf.inputs):
+        c.connect(s.outputs[0], pin)
+    wa0, wd0, we0, wa1, wd1, we1, ra0, ra1, ra2, clk = (s.outputs[0] for s in srcs)
+    ra0.state, ra1.state, ra2.state = 0, 1, 2
+    c.run_until_stable(10)
+    assert [value(p) for p in rf.outputs] == [0, 6, 7]  # (r0 is 0, whatever it was given)
+    wa0.state, wd0.state, we0.state, wa1.state, wd1.state, we1.state = 2, 0x10, True, 2, 0x20, True
+    pulse(c, clk)
+    assert value(rf.outputs[2]) == 0x20  # (the second write port wins)
+    wa0.state, wa1.state, we1.state = 0, 3, False
+    pulse(c, clk)
+    ra2.state = 3
+    c.run_until_stable(10)
+    assert value(rf.outputs[0]) == 0 and value(rf.outputs[2]) == 0  # (r0 dropped it)
+    from pijl.parts.contract import layout_of
+
+    one = layout_of(rf.type, rf.props | {"reads": 1, "writes": 1})
+    assert one.ins == ("wa", "wd", "we", "ra0", "clk") and one.outs == ("rd0",)
+
+
+def test_a_register_files_ports_follow_its_settings_in_the_editor(ed):
+    ui = sys.modules["pijl_mods.mem.ui"]
+    fresh(ed)
+    rf = ed.add_part("REGFILE", 0, 0)
+    ed._record()
+    assert ed._set_setting([rf], "reads", 4)
+    ed._set_setting([view_of(ed, rf.part)], "writes", 2)
+    frames(ed)
+    part = view_of(ed, rf.part).part
+    assert len(part.layout.ins) == 11 and len(part.layout.outs) == 4
+    texts = ed._mem_labels[part][0]
+    assert texts[0] == "REGS 16x8" and texts[1] == "4R 2W" and texts[2] == "00"
+    ui.open_panel(ed, part)
+    frames(ed)
+    assert ed._mem.panel.mode == "hex" and "16 words" in ed._mem.panel.summary.text
