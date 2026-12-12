@@ -14,10 +14,11 @@ Two shims are needed on top of `differential.case`, nothing more:
   is `{"d": 2}` and both sides are asked the *same* question: `d=2`. No comparison is
   relaxed for it: the two traces must be the same text.
 - `unsupported_case`: an unsupported part is a *documented* limit, not a bug: the docs
-  say the exporter cannot map it, so the emitted module has no driver for its output and
-  the port reads `1'bz` (z). pijl, meanwhile, runs the part's own `eval`. So this one
-  asserts what the doc promises (the file compiles, the output port reads a constant
-  unknown) and records pijl's trace, which is allowed to differ -- see the test docstring.
+  say the exporter cannot map it, so the emitted module has no driver for its output, and
+  its output port reads an undriven net (z). pijl, meanwhile, runs the part's own `eval`.
+  So this one asserts what the doc promises (one `// unmapped part` comment, no driver,
+  the file compiles, the output reads z) *and* asserts that pijl's trace differs from it,
+  instead of pretending the two agree -- see the function docstring.
 
 Everything else (B4, B5, B6) goes through the ordinary differential path, unchanged.
 """
@@ -123,92 +124,147 @@ def bus_case(tmp_path: Path, name: str) -> list[str]:
 
 #: a continuous assignment whose *left* side is a literal is a syntax error, not a tie
 _BAD_LVALUE = re.compile(r"assign\s+\d*'[bBhHdDoO]")
-#: the documented tie for an unsupported part's output: a constant "no stable level"
-_X_TIE = re.compile(r"assign\s+\w+\s*=\s*1'b[xXzZ]\s*;")
+#: the exporter's own record that it could not map a part
+_UNMAPPED = re.compile(r"//\s*unmapped (?:part|macro) (\w+) u(\d+)\b")
+#: the driver of one port, `assign <port> = <expr>;`
+_PORT_DRIVER = re.compile(r"assign\s+(\w+)\s*=\s*([^;]+);")
+
+
+def port_driver(text: str, port: str) -> str:
+    """The right-hand side of `assign <port> = ...;` (the port's only driver)."""
+    match = re.search(rf"assign\s+{re.escape(port)}\s*=\s*([^;]+);", text)
+    assert match is not None, f"output port {port!r} has no driver line:\n{text}"
+    return match.group(1).strip()
 
 
 def unsupported_case(tmp_path: Path, name: str = "unsup") -> tuple[list[str], list[str], str]:
-    """B3: a project part script the exporter cannot map -> a comment and an x/z tie.
+    """B3: `IN a -> CUSTOM -> OUT q`, where `CUSTOM` is a project-local part script.
 
-    Measured, not assumed (the previous version of this fixture got both wrong):
+    Four facts, all *measured* here rather than assumed (the previous version of this
+    fixture got the first one wrong by writing the script two directories too deep, so the
+    circuit had no unsupported part in it at all and the test silently exercised the plain
+    `IN -> OUT` undriven-port path instead of the unmapped-part path):
 
-    - the part script has to be written into the built project, or pijl has no driver for
-      the `CUSTOM` part at all and reads `Z` for the *other* reason. `write_custom_part`
-      puts it where a user's own part lives; even then pijl reads `q=Z` for both vectors
-      (it has no mapping for the part either), and the export reads `q=z`.
-    - so the two traces *agree* (`z` vs pijl's `Z`, the same "no stable level" answer the
-      ring fixture licenses) and this is a plain differential fixture after all. The old
-      text claimed the traces were expected to differ, which would have masked the tie
-      never being emitted.
+    1. the script is really loaded, so `pijl run` executes `CUSTOM`'s `eval` (the
+       identity) and its trace is the passthrough: ``q=0`` then ``q=1``;
+    2. the exporter cannot map it (no such part type in its catalog/snapshot), so the
+       module carries one ``// unmapped part CUSTOM u<uid>: ...`` comment and no driver
+       for it;
+    3. the CUSTOM output is a *named* net (``wire w2;``) that nothing assigns to, so the
+       OUT port is driven from that undriven net (``assign q = w2;``) and iverilog reads
+       ``z`` for both vectors. Note there is **no** ``1'bz`` literal in this export: the
+       literal appears only when the undriven net is unnamed (``assign q = 1'bz;``) -- the
+       shape a bare ``IN -> OUT`` macro produces (probe: `unsup` without the script);
+    4. the two traces therefore **diverge**: ``q=0``/``q=1`` on the pijl side,
+       ``q=z``/``q=z`` on the SV side. That is the documented limit, not a bug: "pijl run
+       *does* execute such a part ... while the export cannot, so the two traces **may
+       differ** for a circuit that uses one" (docs/sv-export.md, "Unsupported parts have
+       no driver, so they read `z`, not `x`"). Asserted exactly, with no x/z licence: a
+       licence here would also hide an export that drove the port from the wrong net.
 
-    What B3 actually broke: a continuous assignment with a literal on the left
-    (`assign 1'bz = 1'bx;`), which is a syntax error. Asserted here: no literal lvalue,
-    a constant unknown really is assigned to the unsupported part's output net, the file
-    compiles in iverilog, and the trace matches pijl's.
-
-    Note on the spelling: there is no x-tie. The exporter's catalog/snapshot cannot map
-    this project-local part, so the emitted module gives it no driver at all and the
-    `OUT` port is driven from an undriven net, which the exporter writes as
-    `assign <port> = 1'bz;` (that is the undriven-port read, z). pijl *does* run the
-    part script, so the two traces may differ for such a part -- a documented limit,
-    and this fixture only requires 0/1 to match, treating x and z as the same answer.
+    The bug this regresses: a continuous assignment with a literal on the left
+    (``assign 1'bz = 1'bx;``), which is a syntax error, so the file must really compile.
     """
     tool = toolchain.find()
     assert tool is not None, toolchain.why_not()
     root = Path(tmp_path) / "data"
     project = fixtures.build(root)
-    fixtures.write_custom_part(root / "projects" / fixtures.PROJECT)
+    # `write_custom_part` takes a DATA root and appends projects/<project>/parts/custom/:
+    # pass `root`, never `root / "projects" / ...` (that put the script two levels deep
+    # and the project never loaded it).
+    script = fixtures.write_custom_part(root)
+    where = project / "parts" / "custom" / "through.py"
+    assert script == where and script.is_file(), (
+        f"the project-local part script landed at {script}, not {where}: the circuit would "
+        "contain no unsupported part at all"
+    )
+    assert not (project / "projects").exists(), (
+        "the part script was written under a doubled projects/ path again: "
+        f"{sorted(p.name for p in (project / 'projects').iterdir())}"
+    )
     fixture = {f.name: f for f in fixtures.FIXTURES}[name]
     env = harness.env_for(root)
 
+    # (1) pijl runs the part: the trace is the passthrough
     answers, piji_log = harness.run_pijl(project, fixture.top, fixture.vectors, env)
+    piji_trace = harness.normalise(answers)
+    assert piji_trace == ["q=0", "q=1"], (
+        "pijl did not execute the project-local CUSTOM part (a passthrough), so the "
+        f"fixture has no unsupported part in it: {piji_trace}\n{piji_log}"
+    )
+
     exp = exporter.get(project, fixture.top, Path(tmp_path) / f"{name}.sv", root, env, REPO, prefer_cli=True)
+    text = exp.text
 
-    assert not _BAD_LVALUE.search(exp.text), (
-        "the export assigns to a literal (a syntax error, not an unknown tie):\n" + exp.text
+    assert not _BAD_LVALUE.search(text), (
+        "the export assigns to a literal (a syntax error, not an unknown tie):\n" + text
     )
-    ties = _X_TIE.findall(exp.text)
-    assert ties, (
-        "the export ties no net to a constant unknown for the unsupported part "
-        "(no `assign <net> = 1'bz;` / `1'bx;`):\n" + exp.text
+
+    # (2) the exporter says so, in its own words, for this very part
+    unmapped = _UNMAPPED.findall(text)
+    assert [kind for kind, _uid in unmapped] == ["CUSTOM"], (
+        "the export has no `// unmapped part CUSTOM u<uid>` comment, so it did not treat "
+        f"the project-local part as unmappable: {unmapped}\n{text}"
     )
-    outs = [n for n, _w, d in port_widths(exp.text, exp.top) if d == "output"]
-    assert outs, f"the export has no output port:\n{exp.text}"
+    uid = unmapped[0][1]
+    assert re.search(rf"//\s*unmapped part CUSTOM u{uid}\b", text), text
+
+    # (3) its output net is undriven, and the OUT port reads that net -- not a literal
+    outs = [n for n, _w, d in port_widths(text, exp.top) if d == "output"]
+    assert outs, f"the export has no output port:\n{text}"
     for out in outs:
-        body = re.search(rf"assign\s+{re.escape(out)}\s*=\s*([^;]+);", exp.text)
-        assert body is not None, f"output {out} has no driver:\n{exp.text}"
-        # either tied directly, or driven from a net that is tied
-        tie_nets = {m[0] for m in re.findall(r"assign\s+(\w+)\s*=\s*1'b[xXzZ]\s*;", exp.text)}
-        target = body.group(1).strip()
-        assert re.fullmatch(r"1'b[xXzZ]", target) or target in tie_nets, (
-            f"output {out} is driven from {target!r}, which is not tied to an unknown "
-            f"(ties: {sorted(tie_nets)}):\n{exp.text}"
+        target = port_driver(text, out)
+        assert re.fullmatch(r"[A-Za-z_]\w*", target), (
+            f"output {out} is driven from {target!r}, but the unmapped part's output is a "
+            f"named net that should be read as-is:\n{text}"
         )
+        assert re.search(rf"\bwire\s+{re.escape(target)}\s*;", text), (
+            f"output {out} reads {target!r}, which is not a declared wire:\n{text}"
+        )
+        drivers = [t for t in _PORT_DRIVER.findall(text) if t[0] == target]
+        assert not drivers, (
+            f"{target!r} is driven by {drivers}, but an unmapped part must have no driver "
+            f"at all:\n{text}"
+        )
+    # no constant-unknown tie of either spelling in this shape: the net is named
+    assert "1'bz" not in text and "1'bx" not in text, (
+        "the export ties a constant unknown for a *named* undriven net; measured, the "
+        f"literal only appears for an unnamed net (docs/sv-export.md):\n{text}"
+    )
 
-    # and the file really compiles (the bug was "Syntax error in left side of continuous
+    # ...and the file really compiles (the bug was "Syntax error in left side of continuous
     # assignment", so an export that only *looks* right is not enough)
-    ports = port_widths(exp.text, exp.top)
+    ports = port_widths(text, exp.top)
     out_names = [n for n, _w, d in ports if d == "output"]
     tb_text, _ = testbench.make_tb(exp.top, ports, fixture.vectors, out_names)
-    sim_lines, sim_log = testbench.run(tool, Path(tmp_path) / "build", tb_text, exp.text, stem=name)
+    sim_lines, sim_log = testbench.run(tool, Path(tmp_path) / "build", tb_text, text, stem=name)
 
     kept, sival = harness.normalise(answers), harness.normalise(sim_lines)
-    assert kept, f"the simulation printed nothing:\n{sim_log}\n{exp.text}"
-    # X and Z are the same "no stable level" answer here, and only here: the unsupported
-    # part is undriven on both sides (see the docstring). 0/1 would still have to match.
-    def _same(line: str) -> str:
-        return " ".join(
-            f"{w.rsplit('=', 1)[0]}={'?' if w.rsplit('=', 1)[1] in 'xz' else w.rsplit('=', 1)[1]}"
-            for w in line.split()
-        )
-
-    kept, sival = [_same(line) for line in kept], [_same(line) for line in sival]
-    assert kept == sival, (
-        f"pijl and the exported SystemVerilog disagree on macro {fixture.top!r} (unsupported part)\n"
-        + "\n".join(f"vec {n:>2} | {a:<12} | {b}" for n, (a, b) in enumerate(zip(kept, sival)))
-        + f"\n--- export ---\n{exp.text}\n{piji_log}\n{sim_log}"
+    assert sival, f"the simulation printed nothing:\n{sim_log}\n{text}"
+    # (4) the export reads z (an undriven net) where pijl reads the part's real output.
+    assert sival == ["q=z", "q=z"], (
+        f"the export did not read z for the unmapped part's output: {sival}\n{text}"
     )
-    return answers, sim_lines, exp.text
+    assert kept != sival, (
+        "pijl and the export agree on the unsupported part, which means the part was not "
+        f"loaded, or the export grew a driver for it: pijl {kept}, sv {sival}\n{text}\n{piji_log}"
+    )
+    _report_divergence(fixture.top, kept, sival, text, piji_log, sim_log)
+    return answers, sim_lines, text
+
+
+def _report_divergence(top: str, piji: list[str], sival: list[str], text: str, piji_log: str, sim_log: str) -> None:
+    """Record both traces in the test log (pytest -q shows them only on failure, so the
+    acceptance test also asserts them; this keeps a passing run self-describing)."""
+    lines = [
+        f"macro {top!r}: unsupported part -- documented divergence",
+        f"  pijl  : {piji}",
+        f"  sv    : {sival}",
+        "  (docs/sv-export.md, 'Unsupported parts have no driver': pijl runs the part, "
+        "the export cannot)",
+    ]
+    for line in lines:
+        print(line)
 
 
 # ---- B2: a nested macro that contains a CLK part ------------------------------------

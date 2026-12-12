@@ -89,12 +89,21 @@ def test_nested_bus_macro(tmp_path):
 @needs_iverilog
 def test_unsupported_part(tmp_path):
     """B3: a project part script the exporter cannot map. Pre-fix it emitted
-    `assign 1'bz = 1'bx;`, a syntax error. After the fix: no literal lvalue, a constant
-    unknown tie on the output, the file compiles, and pijl and the export trace the same
-    (both read "no driver", z vs Z). Measured -- see `regressions.unsupported_case`."""
+    `assign 1'bz = 1'bx;`, a syntax error.
+
+    The two traces DIVERGE here, and the test says so: the script is loaded, so `pijl run`
+    executes the part and reads its passthrough (`q=0`, `q=1`), while the export has no
+    model for it -- one `// unmapped part CUSTOM u<uid>` comment, no driver, the OUT port
+    reads an undriven named net (`assign q = w2;`), which is `z` in both vectors. That is
+    the documented limit (docs/sv-export.md, "Unsupported parts have no driver, so they
+    read `z`, not `x`": pijl runs the part, the export cannot, the traces may differ), not
+    an equality. Measured -- see `regressions.unsupported_case`."""
     answers, sim_lines, text = regressions.unsupported_case(tmp_path)
     assert "pijl export-sv top=unsup" in text, text
-    assert [line.strip().lower() for line in answers] == ["q=z", "q=z"], answers
+    # pijl executes the project-local part; the export cannot drive it, so it reads z.
+    assert [line.strip().lower() for line in answers] == ["q=0", "q=1"], answers
+    assert [line.strip().lower() for line in sim_lines] == ["q=z", "q=z"], sim_lines
+    assert [line.strip().lower() for line in answers] != [line.strip().lower() for line in sim_lines]
 
 
 @needs_iverilog
