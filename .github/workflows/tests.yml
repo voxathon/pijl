@@ -48,7 +48,7 @@ jobs:
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
             if [ "$status" -eq 2 ]; then
-              why="exit 2: collection/interrupted, not a failed assumption"
+              why="exit 2: collection/interrupted, not a failed test"
             else
               why="exit $status"
             fi
