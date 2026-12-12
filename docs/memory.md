@@ -128,6 +128,42 @@ the address the current line starts at.
 `name = expr` is a constant. Comments start with `;` or `//`. A label used before
 it's defined is fine: the assembler runs again until every address stays put.
 
+**Macros.** `#macro pattern` ... `#endmacro` defines a macro. A line that matches
+the pattern is replaced by the macro's body. The pattern uses the same `{slot}`
+syntax as rules, but without types.
+
+- In the body, each `{slot}` is replaced by the text it matched.
+- `{@}` becomes a number unique to each use, which keeps a macro's labels apart
+  (`.loop{@}:`).
+- Macros are tried before rules, can use other macros, and must be defined before
+  they're used.
+- A macro's words count as the line that used it, for errors and for the panel's
+  run-line marker. Messages say where inside the macro the problem is
+  (`in macro push, line 2: ...`).
+
+```asm
+#macro wait {n}
+    lda #{n}
+.w{@}:
+    dec
+    jnz .w{@}
+#endmacro
+
+    wait 10
+```
+
+**Includes.** `#include "file"` reads another file in its place, relative to the
+including file. The usual use is one file with the instruction set (rules and
+macros) that every program includes. Messages from an included file name it:
+`isa.asm:12: ...`.
+
+- In the editor, a ROM's source can include only files inside the project's
+  folder: no absolute paths and no `..`. That way, a board shared with you can't
+  make your editor read files elsewhere.
+- The ROM keeps its assembled words, so the board runs anywhere. Re-assembling
+  (any edit in the ASM view) needs the included files, and an edit to an included
+  file takes effect the next time the ROM's source is edited or loaded.
+
 **Directives.**
 
 | directive | does |
@@ -151,8 +187,10 @@ pijl asm prog.asm -o prog.bin --size 256   # raw binary, padded to 256 words
 pijl asm prog.asm --bits 16 --listing  # addresses and words beside the source
 ```
 
-Several files are joined in order, so the instruction set can live in its own file.
-Errors name the file and line, and the exit status is 1 if there were any.
+The last file is the program. Any files before it are read first, as if included,
+which is another way to keep the instruction set in its own file. Includes are
+relative to the including file. Errors name the file and line, and the exit status
+is 1 if there were any.
 
 ## SystemVerilog
 
@@ -187,5 +225,4 @@ Parts from other mods can do the same: a part type with an
 
 ## Not yet
 
-- No `#include` and no macros in the assembler.
 - No register file with more read ports than a DPRAM's two.

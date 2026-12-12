@@ -182,3 +182,54 @@ def test_the_command_line(tmp_path):
     out = subprocess.run(run + ["isa.asm", "prog.asm", "--size", "2"], cwd=tmp_path,
                          capture_output=True, text=True, check=False)  # fmt: skip
     assert out.returncode == 1 and "5 words" in out.stderr
+
+
+def test_macros_expand_with_their_arguments_and_unique_labels():
+    src = ISA + """
+#macro twice {v}
+    lda #{v}
+    lda #{v} + 1
+#endmacro
+#macro spin {n}
+    twice {n}
+.s{@}:
+    bne .s{@}
+#endmacro
+top:
+    spin 7
+    spin 9
+"""
+    res = assemble(src)
+    assert res.ok, res.errors
+    assert res.array() == [0x10, 7, 0x10, 8, 0x50, 0xFE, 0x10, 9, 0x10, 10, 0x50, 0xFE]
+    use = src.split("\n").index("    spin 7") + 1
+    assert res.line_at(0) == res.line_at(5) == use  # (the words count as the line that used it)
+    assert "top.s1" in res.labels and "top.s3" in res.labels  # ({@}: one per use)
+    bad = assemble(ISA + "#macro put {v}\n  lda #{v}\n#endmacro\nput 999")
+    assert bad.errors[0][1].startswith("in macro put, line 1: 999 doesn't fit")
+    assert "no #endmacro" in assemble("#macro x\n nop").errors[0][1]
+    assert "expands too deep" in assemble("#macro loop\n loop\n#endmacro\nloop").errors[0][1]
+
+
+def test_includes_are_relative_to_the_including_file(tmp_path):
+    from pijl.asm import file_includes
+
+    (tmp_path / "lib").mkdir()
+    (tmp_path / "lib" / "isa.asm").write_text(ISA + '#include "more.asm"\n')
+    (tmp_path / "lib" / "more.asm").write_text("#macro two\n nop\n nop\n#endmacro\n")
+    (tmp_path / "loop.asm").write_text('#include "loop.asm"\n')
+    src = '#include "lib/isa.asm"\ntwo\nfrob'
+    res = assemble(src, include=file_includes(), file=str(tmp_path / "main.asm"))
+    assert res.array() == [0, 0] and res.errors == [(3, "no rule matches 'frob'")]
+    assert "#include isn't available here" in assemble(src).errors[0][1]
+    inc = file_includes(str(tmp_path))  # (the editor's: only inside that folder)
+    assert assemble(src.replace("\nfrob", ""), include=inc).ok
+    for name in ("../x.asm", "/etc/passwd"):
+        assert "only files in the project's folder" in assemble(f'#include "{name}"', include=inc).errors[0][1]
+    assert "includes itself" in assemble('#include "loop.asm"', include=inc).errors[0][1]
+    err = assemble('#include "lib/isa.asm"\n', include=inc)
+    assert err.ok
+    (tmp_path / "lib" / "more.asm").write_text("#macro two\n frob\n#endmacro\ntwo\n")
+    err = assemble('#include "lib/isa.asm"\n', include=inc)
+    at = ISA.count("\n") + 1  # (the #include line in isa.asm)
+    assert err.errors == [(1, f"lib/isa.asm:{at}: more.asm:4: in macro two, line 1: no rule matches 'frob'")]

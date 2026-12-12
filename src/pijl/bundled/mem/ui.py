@@ -366,7 +366,7 @@ def load_source(editor, parts, source: str) -> str:
     """Load assembly into ROMs: kept as their source, and their words if it assembles."""
     note = ""
     for part in parts:
-        res = asm.assemble(source, dbits_of(part.props))
+        res = _assemble(editor, source, dbits_of(part.props))
         problems = _problems(res, part)
         part.props["source"] = source
         if not problems:
@@ -428,6 +428,11 @@ def save_to(part, path: Path) -> str:
         return "assembly"
     words, _ = words_of(part)
     return memfile.write_words(path, words, dbits_of(part.props))
+
+
+def _assemble(editor, text: str, bits: int) -> asm.Result:
+    """Assemble a ROM's source; #include reads files in the project's folder only."""
+    return asm.assemble(text, bits, include=asm.file_includes(str(editor.project.path)))
 
 
 # ---- the panel, every frame -----------------------------------------------------------------
@@ -498,7 +503,7 @@ def _update_source(editor, s: Session, part) -> None:
     dbits = dbits_of(part.props)
     if s.due and time.monotonic() >= s.due:
         s.due = 0.0
-        res = asm.assemble(text, dbits)
+        res = _assemble(editor, text, dbits)
         s.result, s.result_for = res, (text, dbits)
         problems = _problems(res, part)
         changed = part.props.get("source", "") != text
@@ -511,7 +516,7 @@ def _update_source(editor, s: Session, part) -> None:
             _record(editor, part, amend=s.recorded)
             s.recorded = True
     if s.result_for != (text, dbits) and s.due == 0.0:
-        s.result = asm.assemble(text, dbits)
+        s.result = _assemble(editor, text, dbits)
         s.result_for = (text, dbits)
 
 

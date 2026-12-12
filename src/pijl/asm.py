@@ -45,6 +45,13 @@ The ideas (borrowed from customasm, which does this far more thoroughly):
   - Directives: #bits n, #addr a (go to address a), #align n, #res n (n zero
     words), #d a, b, ... (sized values and "strings", 8 bits a character, joined),
     #d8 / #d16 / #d32 / #d64 a, b, ... (each item that many bits).
+  - #include "file" reads another file in its place (relative to the including
+    file; see assemble's `include`).
+  - #macro pattern ... #endmacro defines a macro: a line matching the pattern (the
+    same {slot} patterns as rules, untyped) is replaced by the body, with each
+    {slot} in it replaced by what it matched and {@} by a number unique to this
+    use (for labels: .loop{@}:). Macros are tried before rules, may use other
+    macros, and are defined before they're used.
 
 Labels used before they're defined are found by assembling again until every
 address stays put. Nothing here raises on a bad source: assemble() returns the
@@ -413,6 +420,7 @@ class Line:
     kind: str = ""  # "", "inst", "dir", "const"
     text: str = ""  # the instruction / directive arguments
     name: str = ""  # directive or constant name
+    where: str = ""  # before its messages, if it came from an include or a macro
 
 
 @dataclass
@@ -474,76 +482,181 @@ _CONST = re.compile(r"\s*(\.?[A-Za-z_][A-Za-z0-9_]*)\s*=(?!>)(.*)$")
 _DIRECTIVE = re.compile(r"\s*#([A-Za-z_][A-Za-z0-9_]*)\s*(.*)$")
 
 
+MAX_DEPTH = 16  # includes and macro expansions inside each other
+
+
+@dataclass
+class Macro:
+    name: str  # (its first word, for messages)
+    regex: re.Pattern
+    slots: list[tuple[str, str | None]]
+    body: list[str]
+
+
 class Assembler:
-    def __init__(self, bits: int = 8) -> None:
+    def __init__(self, bits: int = 8, include=None, file: str | None = None) -> None:
         self.default_bits = bits
+        self.include = include  # see assemble()
+        self.file = file
         self.top: list[Rule] = []
         self.sub: dict[str, list[Rule]] = {}
+        self.macros: list[Macro] = []
         self.errors: list[tuple[int, str]] = []
         self.lines: list[Line] = []
+        self.expansions = 0
 
     # ---- reading ---------------------------------------------------------------------
 
-    def read(self, text: str) -> None:
-        """Split the source into rule blocks and program lines."""
-        block: tuple[str | None, list[Rule], int] | None = None
-        for no, raw in enumerate(text.split("\n"), 1):
+    def read(self, text: str, preludes: tuple[str, ...] = ()) -> None:
+        """Split the source into rule blocks, macros and program lines, following
+        #include and expanding macros as it goes. `preludes`: files to include first
+        (their lines count as line 0 of the source)."""
+        for name in preludes:
+            self._include(name, 0, "", (), 0)
+        self._feed(text.split("\n"), lambda k: k, lambda k: "", (self.file,) if self.file else (), 0)
+
+    def _feed(self, raws, top_of, where_of, stack: tuple, depth: int) -> None:
+        """Read lines. top_of(k) is the line (of the source assemble() was given) that
+        local line k counts as; where_of(k) what goes before its messages (for lines
+        from an include or a macro: "isa.asm:3: ", "in macro push, line 2: ")."""
+        block = None  # (name or None, rules, top, where)
+        macro = None  # (pattern, body, top, where)
+        for k, raw in enumerate(raws, 1):
+            top, where = top_of(k), where_of(k)
             s = _strip_comment(raw).strip()
+            if macro is not None:
+                if re.fullmatch(r"#endmacro", s, re.IGNORECASE):
+                    self._define_macro(*macro)
+                    macro = None
+                else:
+                    macro[1].append(raw)
+                continue
             if block is not None:
                 closing = s.endswith("}")
                 body = s[:-1].strip() if closing else s
                 if body:
-                    try:
-                        block[1].append(parse_rule(body, no))
-                    except AsmError as e:
-                        self.errors.append((no, str(e)))
+                    self._rule(block[1], body, top, where)
                 if closing:
-                    name, rules, _ = block
-                    if name is None:
-                        self.top.extend(rules)
-                    else:
-                        self.sub.setdefault(name.lower(), []).extend(rules)
+                    self._close_block(block)
                     block = None
                 continue
             if not s:
                 continue
             m = _DIRECTIVE.match(s)
-            if m and m.group(1).lower() in ("ruledef", "subruledef"):
+            name = m.group(1).lower() if m else ""
+            if name in ("ruledef", "subruledef"):
                 rest = m.group(2).strip()
-                sub = m.group(1).lower() == "subruledef"
-                name, _, after = rest.partition("{")
-                name = name.strip() or None
-                if sub and name is None:
-                    self.errors.append((no, "#subruledef needs a name: #subruledef reg {"))
-                    name = "?"
+                sub = name == "subruledef"
+                bname, _, after = rest.partition("{")
+                bname = bname.strip() or None
                 if "{" not in rest:
-                    self.errors.append((no, f"#{m.group(1).lower()} is followed by {{"))
+                    self.errors.append((top, where + f"#{name} is followed by {{"))
                     continue
-                if name is not None and _TYPED.match(name.lower()):
-                    self.errors.append((no, f"{name!r} looks like a type (u8...): pick another name"))
-                block = (name if sub else None, [], no)
+                if sub and bname is None:
+                    self.errors.append((top, where + "#subruledef needs a name: #subruledef reg {"))
+                    bname = "?"
+                if bname is not None and _TYPED.match(bname.lower()):
+                    self.errors.append((top, where + f"{bname!r} looks like a type (u8...): pick another name"))
+                block = (bname if sub else None, [], top, where)
                 after = after.strip()
-                if after.endswith("}"):  # (all on one line: #subruledef r { a => 0`1 })
-                    body = after[:-1].strip()
-                    if body:
-                        try:
-                            block[1].append(parse_rule(body, no))
-                        except AsmError as e:
-                            self.errors.append((no, str(e)))
-                    if block[0] is None:
-                        self.top.extend(block[1])
-                    else:
-                        self.sub.setdefault(block[0].lower(), []).extend(block[1])
+                closing = after.endswith("}")  # (all on one line: #subruledef r { a => 0`1 })
+                body = after[:-1].strip() if closing else after
+                if body:
+                    self._rule(block[1], body, top, where)
+                if closing:
+                    self._close_block(block)
                     block = None
-                elif after:
-                    try:
-                        block[1].append(parse_rule(after, no))
-                    except AsmError as e:
-                        self.errors.append((no, str(e)))
                 continue
-            self.lines.append(self._read_line(no, s))
+            if name == "include":
+                target = m.group(2).strip()
+                if len(target) < 2 or target[0] != '"' or target[-1] != '"':
+                    self.errors.append((top, where + '#include takes a file name in quotes: #include "isa.asm"'))
+                    continue
+                self._include(target[1:-1], top, where, stack, depth)
+                continue
+            if name == "macro":
+                pattern = m.group(2).strip()
+                if not pattern:
+                    self.errors.append((top, where + "#macro needs a pattern: #macro push {r}"))
+                    pattern = "?"
+                macro = (pattern, [], top, where)
+                continue
+            if name == "endmacro":
+                self.errors.append((top, where + "#endmacro without a #macro"))
+                continue
+            line = self._read_line(top, s)
+            line.where = where
+            if line.kind == "inst" and self._expand(line, stack, depth):
+                continue
+            self.lines.append(line)
         if block is not None:
-            self.errors.append((block[2], "this rule block has no closing }"))
+            self.errors.append((block[2], block[3] + "this rule block has no closing }"))
+        if macro is not None:
+            self.errors.append((macro[2], macro[3] + "this #macro has no #endmacro"))
+
+    def _rule(self, rules: list, text: str, top: int, where: str) -> None:
+        try:
+            rules.append(parse_rule(text, top))
+        except AsmError as e:
+            self.errors.append((top, where + str(e)))
+
+    def _close_block(self, block) -> None:
+        name, rules = block[0], block[1]
+        if name is None:
+            self.top.extend(rules)
+        else:
+            self.sub.setdefault(name.lower(), []).extend(rules)
+
+    def _include(self, name: str, top: int, where: str, stack: tuple, depth: int) -> None:
+        if self.include is None:
+            self.errors.append((top, where + "#include isn't available here"))
+            return
+        if depth >= MAX_DEPTH:
+            self.errors.append((top, where + f"#include {name!r}: includes nest too deep"))
+            return
+        try:
+            text, ident = self.include(name, stack[-1] if stack else None)
+        except (OSError, ValueError) as e:
+            self.errors.append((top, where + f"#include {name!r}: {e}"))
+            return
+        if ident in stack:
+            self.errors.append((top, where + f"#include {name!r} includes itself"))
+            return
+        self._feed(text.split("\n"), lambda k: top, lambda k: f"{where}{name}:{k}: ",
+                   (*stack, ident), depth + 1)  # fmt: skip
+
+    def _define_macro(self, pattern: str, body: list[str], top: int, where: str) -> None:
+        try:
+            regex, slots = compile_pattern(pattern)
+        except AsmError as e:
+            self.errors.append((top, where + str(e)))
+            return
+        for name, typ in slots:
+            if typ is not None:
+                self.errors.append((top, where + f"a macro's slots have no types ({{{name}: {typ}}})"))
+        self.macros.append(Macro(pattern.split()[0].split("{")[0] or pattern, regex, slots, body))
+
+    def _expand(self, line: Line, stack: tuple, depth: int) -> bool:
+        """If a macro matches the line, read its body in the line's place."""
+        for mac in self.macros:
+            m = mac.regex.fullmatch(line.text)
+            if not m:
+                continue
+            if depth >= MAX_DEPTH:
+                self.errors.append((line.no, line.where + f"macro {mac.name!r}: expands too deep"))
+                return True
+            if line.label is not None:
+                self.lines.append(Line(line.no, label=line.label, where=line.where))
+            self.expansions += 1
+            args = {name: got.strip() for (name, _), got in zip(mac.slots, m.groups())}
+            args["@"] = str(self.expansions)
+            body = [re.sub(r"\{\s*(@|[A-Za-z_]\w*)\s*\}", lambda t: args.get(t.group(1), t.group(0)), r)
+                    for r in mac.body]  # fmt: skip
+            top, where = line.no, line.where
+            self._feed(body, lambda k: top, lambda k: f"{where}in macro {mac.name}, line {k}: ",
+                       stack, depth + 1)  # fmt: skip
+            return True
+        return False
 
     def _read_line(self, no: int, s: str) -> Line:
         line = Line(no)
@@ -692,7 +805,7 @@ class Assembler:
                     res.bits = bits
             except AsmError as e:
                 if final or not isinstance(e, Unknown):
-                    errors.append((line.no, str(e)))
+                    errors.append((line.no, line.where + str(e)))
         res.size = max(res.words) + 1 if res.words else 0
         return res, new
 
@@ -789,12 +902,49 @@ def _split_args(text: str) -> list[str]:
     return out if any(s.strip() for s in out) else []
 
 
-def assemble(text: str, bits: int = 8) -> Result:
+def assemble(text: str, bits: int = 8, include=None, file: str | None = None,
+             preludes: tuple[str, ...] = ()) -> Result:
     """Assemble `text` into words of `bits` (unless it says #bits). Never raises for a
-    bad source: Result.errors lists (line, message), and Result.ok says if it's clean."""
-    a = Assembler(bits)
-    a.read(text)
+    bad source: Result.errors lists (line, message), and Result.ok says if it's clean.
+
+    `include(name, from)` reads an #include: `from` is the id of the file it's in
+    (`file` for the source itself, else what include returned for it); it returns
+    (text, id) or raises OSError / ValueError with the reason. Without it, #include
+    is an error. `preludes` are included before the source (as if on line 0).
+
+    Lines from an include or a macro count as the line that included or used them
+    (for errors, the listing and line_at); their messages say where they really are."""
+    a = Assembler(bits, include, file)
+    a.read(text, preludes)
     return a.run()
+
+
+def file_includes(root: str | None = None):
+    """An include() for files on disk: names are relative to the including file's
+    folder (the current folder for the source itself). With `root`, only relative
+    names inside that folder are allowed (the editor: a shared board can't read files
+    elsewhere)."""
+    from pathlib import Path
+
+    base = Path(root).resolve() if root is not None else None
+
+    def include(name: str, origin: str | None) -> tuple[str, str]:
+        p = Path(name)
+        if base is not None:
+            if p.is_absolute() or ".." in p.parts:
+                raise ValueError("only files in the project's folder")
+            folder = Path(origin).parent if origin else base
+            path = (folder / p).resolve()
+            if base not in path.parents and path != base:
+                raise ValueError("only files in the project's folder")
+        else:
+            folder = Path(origin).parent if origin else Path.cwd()
+            path = (folder / p).resolve()
+        if not path.is_file():
+            raise ValueError("no such file")
+        return path.read_text(), str(path)
+
+    return include
 
 
 # ---- output formats ---------------------------------------------------------------------
@@ -819,10 +969,11 @@ def listing_text(source: str, res: Result) -> str:
     out = []
     for no, raw in enumerate(source.split("\n"), 1):
         spans = by_line.get(no)
-        if spans:
-            a, n = spans[0]
-            ws = [res.words.get(a + k, 0) for k in range(min(n, 4))]
-            data = " ".join(f"{w:0{digits}x}" for w in ws) + (" ..." if n > 4 else "")
+        if spans:  # (a macro or an include: several spans, shown as one)
+            a = spans[0][0]
+            ws = [res.words.get(b + k, 0) for b, n in spans for k in range(n)]
+            n = len(ws)
+            data = " ".join(f"{w:0{digits}x}" for w in ws[:4]) + (" ..." if n > 4 else "")
             out.append(f"{a:0{width}x}: {data:<{4 * (digits + 1) + 3}} {raw}")
         else:
             out.append(f"{'':{width + 1}} {'':<{4 * (digits + 1) + 3}} {raw}")

@@ -428,3 +428,21 @@ def test_a_dpram_has_two_ports_and_b_wins_a_clash(mem):
     aa.state, ab.state, da.state, db.state = 5, 5, 1, 2
     pulse(c, clk)
     assert (value(dp.outputs[0]), value(dp.outputs[1])) == (2, 2)
+
+
+def test_a_roms_source_includes_files_from_the_project_folder_only(ed, tmp_path):
+    ui = sys.modules["pijl_mods.mem.ui"]
+    fresh(ed)
+    rom = ed.add_part("ROM", 0, 0)
+    isa = Path(ed.project.path) / "test_isa.asm"
+    isa.write_text("#ruledef {\n  put {v: u8} => 0xA0 @ v\n}\n#macro pair {v}\n put {v}\n put {v}\n#endmacro\n")
+    try:
+        note = ui.load_source(ed, [rom.part], '#include "test_isa.asm"\npair 3')
+        assert note == "assembled, 4 words"
+        assert memfile.decode(rom.part.props["data"], 4, 8).tolist() == [0xA0, 3, 0xA0, 3]
+        outside = tmp_path / "x.asm"
+        outside.write_text("#d8 1")
+        note = ui.load_source(ed, [rom.part], f'#include "{outside}"')
+        assert "only files in the project's folder" in note
+    finally:
+        isa.unlink()

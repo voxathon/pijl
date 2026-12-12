@@ -294,10 +294,12 @@ def _parser() -> argparse.ArgumentParser:
         "asm",
         parents=[common],
         help="assemble a program (the instruction set defined in the source)",
-        description="Assemble source files (joined in order: rules first, if they're in their own"
-        " file) into memory words. The source defines its instruction set: see `pydoc pijl.asm`.",
+        description="Assemble a program into memory words. The source defines its instruction"
+        " set, and can #include other files (relative to itself): see `pydoc pijl.asm`.",
     )
-    am.add_argument("files", nargs="+", metavar="FILE", help="source files; - for stdin")
+    am.add_argument("files", nargs="+", metavar="FILE",
+                    help="the program, last; files before it are read first (an instruction set"
+                    " in its own file, say); - for stdin")  # fmt: skip
     am.add_argument("-o", "--output", help="where to write: .bin raw binary, anything else hex (default: hex on stdout)")
     am.add_argument("--bits", type=int, default=8, help="bits in a word, unless the source says #bits (default 8)")
     am.add_argument("--size", type=int, help="words in the memory: pad to it, and fail if the program is bigger")
@@ -326,29 +328,27 @@ def _parser() -> argparse.ArgumentParser:
 def _asm(args) -> int:
     from pathlib import Path
 
-    from .asm import assemble, hex_text, listing_text
+    from .asm import assemble, file_includes, hex_text, listing_text
 
-    sources = []
-    for name in args.files:
-        try:
-            sources.append(sys.stdin.read() if name == "-" else Path(name).read_text())
-        except OSError as e:
-            return _fail(f"can't read {name}: {e}")
     if not 1 <= args.bits <= 64:
         return _fail("--bits is 1 to 64")
-    text = "\n".join(sources)
-    res = assemble(text, args.bits)
-    # (errors name lines of the joined text: say which file each is in)
-    starts, at = [], 1
-    for name, src in zip(args.files, sources):
-        starts.append((at, name))
-        at += src.count("\n") + 1
+    stdin = sys.stdin.read() if "-" in args.files else None
+    disk = file_includes()
+
+    def include(name: str, origin: str | None) -> tuple[str, str]:
+        if name == "-" and origin is None:
+            return stdin, "<stdin>"
+        return disk(name, origin)
+
+    *preludes, main = args.files  # (the last file is the program, the others go first)
+    try:
+        text = stdin if main == "-" else Path(main).read_text()
+    except OSError as e:
+        return _fail(f"can't read {main}: {e}")
+    res = assemble(text, args.bits, include=include, file=None if main == "-" else main,
+                   preludes=tuple(preludes))  # fmt: skip
     for line, msg in res.errors:
-        where = ""
-        if line:
-            first, name = max((s for s in starts if s[0] <= line), default=(1, args.files[0]))
-            where = f"{name}:{line - first + 1}: "
-        print(f"pijl asm: {where}{msg}", file=sys.stderr)
+        print(f"pijl asm: {f'{main}:{line}: ' if line else ''}{msg}", file=sys.stderr)
     if not res.ok:
         return 1
     size = res.size if args.size is None else args.size
