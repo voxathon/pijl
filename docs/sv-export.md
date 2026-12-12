@@ -1,0 +1,138 @@
+# SystemVerilog export (`pijl export-sv`)
+
+```bash
+pijl export-sv "d latch" -o latch.sv          # one module per macro, top last
+pijl export-sv "dl top"                        # no -o: the SV goes to stdout
+pijl export-sv "d latch" --top-only            # only the top module (for peeking)
+pijl -p myproj export-sv "d latch" -o latch.sv # the usual -p/--data/--engine/--safe
+```
+
+The export is **purely structural**: every part becomes a zero-delay continuous
+`assign`, a placed macro becomes an instance of its own module, and nothing has a
+`#delay`, an `always` block or a clock. It is a picture of the netlist pijl's
+engine already runs, transcribed to SystemVerilog, not a synthesis-ready design.
+
+The first line of the file is exactly
+
+```
+// pijl export-sv top=<module_name>
+```
+
+so a harness can find the top module without guessing (a fallback: it is the
+last `module` in the file). The comment block under it lists the macro -> module
+mapping. Modules come dependency first; the macro named on the command line is
+the **top** and its module is emitted **last**. Sub-macros are only emitted when
+the top uses them.
+
+## Part -> SystemVerilog
+
+| pijl part | SystemVerilog |
+|---|---|
+| `IN` (top or any module) | the module's `input logic` port |
+| `OUT` | the module's `output logic` port |
+| `AND` | `assign out = a & b;` |
+| `NAND` | `assign out = ~(a & b);` |
+| `OR` | `assign out = a \| b;` |
+| `XOR` | `assign out = a ^ b;` |
+| `NOT` | `assign out = ~a;` |
+| `BUF` | `assign out = a;` (a plain wire passes X through, as pijl's BUF does) |
+| `TRI` | `assign out = en ? a : 1'bz;` (an unknown `en` gives X in both) |
+| `PULLUP` | `assign out = 1'b1;` — **strength and priority are lost**, see below |
+| `PULLDOWN` | `assign out = 1'b0;` — ditto |
+| `CLK` | the module's `input logic clk` port (`clk2`, `clk3`, ... for more) |
+| `SPLIT` | nothing: its bus and fan lanes are the same nets, wired straight through |
+| a wire / junction / branch | nothing: the joined pins share one net name |
+| a macro (`macro:<id>`) | `<submodule> u<uid> (.pin(net), ...);` |
+| anything else (`7SEG`, `HEX`, `BAR`, a part script the exporter doesn't know) | a comment, and its outputs tied to `1'bx` |
+
+A `SPLIT` narrows a wide pin to narrower *pins*, which an `assign` cannot express
+(a part instance is fine, but every SPLIT model needs a model to instantiate).
+So the exporter treats each lane as its own net and names them: a bus pin `d`
+(2 lanes) becomes ports `d` with lane 0 on net `d[0]`; a SPLIT's fan pins on lanes
+`0-3` of a 4-lane bus carry nets `d[0..3]`, and a fan of one lane is the plain
+net `d[k]`. (A whole vector moved between two bus pins, e.g. `IN` width 4 driving an
+`ADD`-like wide pin, is the one place this is still a plain `assign` of a vector.)
+
+All of it is `assign`, so it is four-state and zero-delay: `x` (unknown, a fight,
+an undriven input a gate reads) and `z` (undriven) flow exactly as pijl's engine
+flows them. Every net a part drives is declared as a `wire` (implicitly 1 bit)
+and lane *k* of a bus is net `nK[k]`.
+
+## Ports, names and lanes
+
+- **Which pins are ports**: a macro's ports are the `IN` / `OUT` parts of its own
+  body — a top-level switch or LED is a port, and so is the `IN`/`OUT` inside a
+  sub-macro (that is what makes it an instance with pins).
+- **Order**: the macro's input pins top to bottom (as `MacroType.ins` reports
+  them), then its output pins top to bottom. `CLK` parts come after the input pins
+  and before the output pins (they are inputs too). Directions are
+  `input logic` / `output logic`.
+- **Widths**: a one-lane pin is a scalar (`input logic d`); an n-lane pin is
+  `input logic [n-1:0] d` with **lane 0 = bit 0** (pijl's lanes count up from 0,
+  and the command line prints a bus most significant lane first).
+- **Port names**: the sanitized pin label. An empty (or numeric) label falls back
+  to the numbered pin name, `in1`, `in2`, ... for inputs and `out1`, `out2`, ...
+  for outputs, numbered per side in pin order. A collision gets `_2`, `_3`, ....
+- **Module names**: the macro's title (its id if it has no title), lowercased,
+  every character outside `[A-Za-z0-9_]` turned into `_`, runs of `_` collapsed;
+  `m_` is prefixed if it doesn't start with a letter; a reserved SystemVerilog
+  word gets a trailing `_`; collisions get `_2`, `_3`, .... The same input always
+  gives the same names: macros are visited dependency first, then by id.
+- **Net names**: `n1`, `n2`, ... in a fixed order (parts by uid, pins top to
+  bottom, lane by lane), so two exports of one circuit are identical.
+- An unconnected output, or a port nothing drives, simply has no driver: it is
+  `z` in both pijl and the export.
+
+## The clock caveat
+
+A `CLK` part is pijl's own oscillator: it counts engine **ticks**, and one tick is
+one gate delay, not a time. SystemVerilog has no such axis, so an exported `CLK`
+part becomes an ordinary **input port** (`clk`, `clk2`, `clk3`, ... in uid order)
+and whatever drives the design has to toggle it. A testbench therefore reproduces
+a pijl run only when it drives the same vector sequence the pijl side was given;
+the exporter never invents a `#period`, and an exported module is not
+self-clocking.
+
+## What the export cannot keep (limits)
+
+- **Combinational loops stay loops.** Feedback is exported as written: an
+  inverter ring becomes an `assign` ring. Real hardware and Icarus will oscillate
+  (or, with zero delays, sit at one state), and in pijl it never settles either
+  (the engine gives up after its tick limit). No loop is broken, no register is
+  inferred. A latch made of cross-coupled NANDs is such a loop, and the difference
+  is real: pijl takes one tick per gate, so it needs a few ticks to reach a
+  stable state after an input changes, while Icarus reaches it in delta cycles
+  within the same instant. Compare the two only at quiescence (pijl settled, SV
+  after `#1`).
+- **Power-on state.** pijl's outputs start at `x` (or, with `--noise`, at random
+  values for a few ticks); Icarus starts every `wire` at `x`. A symmetric latch
+  may settle one way in pijl (noise) and stay `x` in Icarus. Drive a deterministic
+  sequence, or accept the `x`.
+- **Pull strengths are lost.** pijl's `PULLUP`/`PULLDOWN` are weak drivers with a
+  `priority` property: they only count when every strong driver leaves the net at
+  `z`, and only the highest-priority weak drivers on a net count. The export keeps
+  the *value* (`1` / `0`) but not the strength: a pull-up and a gate output on the
+  same net fight in the SV (`x`) wherever pijl would let the gate win. Circuits
+  with no weak/strong overlap compare exactly.
+- **A fight is `x` in both, but not by the same mechanism.** pijl resolves a net
+  as the OR of its drivers (two drivers disagreeing -> `x`); the export relies on
+  SV's own resolution, which also gives `x` for `0`/`1` overlap — unless strengths
+  differ (above).
+- **Unsupported parts.** A part the exporter doesn't map (a display: `7SEG`,
+  `HEX`, `BAR`; a part script with an `eval` the exporter can't express) is
+  written as a comment and its outputs are tied to `1'bx`. It never changes the
+  part, the save file or the engine — but a circuit that *uses* that output won't
+  match.
+- **Buses are vectors and nothing more.** SPLIT's lane groups, wires of different
+  widths and lane indices are all flattened into plain nets; SV sees `[n-1:0]`
+  ports and per-lane wires. Two widths wired together is a save-file error in
+  pijl anyway.
+- **X propagation through a gate is a bit pessimistic in one place**: pijl reads
+  an undriven net as `x` at a gate input, and so does Icarus. `BUF` is a plain
+  wire, which passes `x`/`z` through unchanged, matching pijl's `a & 1`.
+- **No timing, no initial values, no `initial` blocks.** One tick of pijl is one
+  gate delay; the export has no delay at all. Anything that depended on a tick
+  count (a clock's period, the noise settling) is gone: drive it from outside.
+
+See also `HEADLESS.md` for `pijl run`'s own stream contract, which is what a
+differential test drives on the pijl side.
