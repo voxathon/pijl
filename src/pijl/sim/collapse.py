@@ -47,6 +47,7 @@ this runs, and the engine is exactly as it was, tick for tick.
 from __future__ import annotations
 
 import weakref
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -73,7 +74,7 @@ class CollapsedMacro(MacroType):
 
     def __init__(self, macro: MacroType, table: np.ndarray) -> None:
         self.name, self.kind, self.title = macro.name, macro.kind, macro.title
-        self.look = macro.look
+        self.look = replace(macro.look, body="COLLAPSED_BODY")  # (so it shows: see theme)
         self.in_ids, self.out_ids = macro.in_ids, macro.out_ids
         self.ins, self.outs = macro.ins, macro.outs
         self._widths = macro._widths

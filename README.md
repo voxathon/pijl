@@ -6,6 +6,22 @@ package circuits into reusable macros.
 ## Performance
 See [BENCH.md](BENCH.md). More benchmarks coming.
 
+## Macro collapsing
+With **Macro collapsing** on (gear menu in the editor, the launcher's settings, or
+`pijl prefs engine.collapse=macros`), every placed macro that is purely combinational
+-- no feedback, no state, no clock, at most 6 inputs -- runs as one lookup table built
+from its gates, instead of tick by tick through them. Collapsed macros are drawn teal
+and counted in the status bar. They give the same settled outputs, X and Z included,
+but they answer in one step, so **timing and glitches differ by design**: use it for
+speed, turn it off to watch signals ripple through. A collapsed macro has no live
+insides to look at; latches, flip-flops and counters always run their gates. Off by
+default.
+
+## SystemVerilog
+`pijl export-sv` and the editor (gear menu, a macro's right-click menu, and a live
+preview on Ctrl+E) write a board as structural SystemVerilog. See
+[docs/sv-export.md](docs/sv-export.md).
+
 ## Headless
 Macros run without the editor too: from Python, the command line, or as a
 co-process over a pipe. See [HEADLESS.md](HEADLESS.md).

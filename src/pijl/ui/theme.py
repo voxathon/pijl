@@ -10,6 +10,7 @@ UI_SCALE = 1.2
 PART_BODY = ((62, 84, 150), (34, 47, 92))
 MACRO_SWATCH = ((128, 84, 160), (74, 46, 98))  # saved macros in the part picker
 MACRO_BODY = ((92, 66, 138), (52, 36, 82))  # placed macros
+COLLAPSED_BODY = ((50, 104, 122), (28, 60, 72))  # placed macros running as one lookup table
 SWITCH_OFF = ((70, 40, 40), (112, 62, 62))
 SWITCH_ON = ((220, 60, 60), (140, 30, 30))
 LED_OFF = ((45, 45, 52), (86, 86, 98))
