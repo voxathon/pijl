@@ -10,10 +10,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install iverilog
+      - name: Install iverilog and headless GL
         run: |
           sudo apt-get update
-          sudo apt-get install -y iverilog
+          # libegl1 + mesa: pyglet's headless mode (PYGLET_HEADLESS=1) loads libEGL even when
+          # nothing is drawn, and the UI test modules import pyglet.graphics
+          sudo apt-get install -y iverilog libegl1 libgl1 libegl-mesa0 libgl1-mesa-dri
           iverilog -V
 
       - name: Install Python 3.12
