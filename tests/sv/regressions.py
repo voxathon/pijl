@@ -145,10 +145,9 @@ def unsupported_case(tmp_path: Path, name: str = "unsup") -> tuple[list[str], li
     a constant unknown really is assigned to the unsupported part's output net, the file
     compiles in iverilog, and the trace matches pijl's.
 
-    KNOWN DOC/CODE DISCREPANCY (reported in #sv, not papered over here): docs/sv-export.md
-    says an unsupported part's outputs are tied to `1'bx`; the exporter emits `1'bz`. Both
-    are "no stable level", so the comparison below accepts either spelling -- but the
-    sentence in the doc describes text the exporter does not produce.
+    Note on the spelling: docs/sv-export.md and the exporter agree -- the tie is
+    `1'bx` (`_tied_nets`). The `1'bz` this fixture also sees is the *undriven-port
+    read* of an output no net drives, a different code path with the same meaning.
     """
     tool = toolchain.find()
     assert tool is not None, toolchain.why_not()
