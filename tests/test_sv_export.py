@@ -19,7 +19,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from sv import differential, names, regressions, toolchain  # noqa: E402
+from sv import differential, fixtures, names, regressions, toolchain  # noqa: E402
 
 TOOL = toolchain.find()
 needs_iverilog = pytest.mark.skipif(TOOL is None, reason=toolchain.why_not())
@@ -39,8 +39,14 @@ def test_dff(tmp_path):
 
 @needs_iverilog
 def test_4bit_counter(tmp_path):
-    """A synchronous 4-bit counter: four nested macros plus a pile of gates."""
-    differential.case(tmp_path, "counter4")
+    """A synchronous 4-bit counter: four nested macros plus a pile of gates.
+
+    Plus an anti-trivial guard on *pijl's* trace (`fixtures.check_counter_carries`): the
+    sequence has to carry into bits 1-3 and reach 15, or the export's carry network is
+    not being measured at all.
+    """
+    trace = differential.case(tmp_path, "counter4")
+    fixtures.check_counter_carries(trace)
 
 
 @needs_iverilog

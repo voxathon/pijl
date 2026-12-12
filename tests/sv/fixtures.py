@@ -155,10 +155,12 @@ def counter4() -> Snapshot:
     """`counter 4`: a 4-bit synchronous binary counter out of `dff`s and NANDs.
 
     Inputs `rst`, `clk`; outputs `q0`..`q3` (q0 the least significant). Every bit is
-    clocked by `clk`; bit i's input is `q_i ^ (q_0 & ... & q_{i-1})`, so the register
-    counts up. While `rst` is high every bit's input is 0, so one clock with `rst` high
-    sets the counter to 0 from an all-X power-on: that is how the trace starts
-    deterministically without power-on noise.
+    clocked by `clk`; bit i's next value is `q_i ^ (q_0 & ... & q_{i-1})` (bit 0: `~q0`),
+    and while `rst` is high every bit's input is 0, so clocks with `rst` high walk the
+    register from an all-X power-on to 0 deterministically (no power-on noise needed).
+    With `rst` low it counts 0,1,2,...,15,0: `_counter_vectors` clocks it far enough for
+    q1, q2 *and* q3 to reach 1 and come back to 0, so the carry chain is measured, and
+    `counter_carries` fails the fixture loudly if pijl itself never gets there.
     """
     b = Board()
     clk, rst = b.switch("clk"), b.switch("rst")
@@ -181,11 +183,14 @@ def counter4() -> Snapshot:
         if carries[i] is None:  # bit 0 toggles: d = ~q
             d = b.not_(q, 0)
         else:
-            nq = b.not_(q, 1)  # ~q, from the dff's qn
             nc = b.not_(carries[i], 0)  # type: ignore[arg-type]
             g1, g2 = b.nand(), b.nand()  # ~(c & ~q), ~(~c & q)
             b.wire(carries[i], 0, g1, 0)  # type: ignore[arg-type]
-            b.wire(nq, 0, g1, 1)
+            # ~q straight from the dff's qn pin. (This used to go through a NOT built
+            # as NAND(qn, qn) -- which is q, not ~q -- so bit i's input was the *XNOR*
+            # of the carry and q: q0 toggled and bits 1-3 never left 0, i.e. the
+            # "4-bit counter" was 1 bit deep and its carry network was unmeasured.)
+            b.wire(q, 1, g1, 1)
             b.wire(nc, 0, g2, 0)
             b.wire(q, 0, g2, 1)
             d = b.nand()  # c ^ q
@@ -331,9 +336,13 @@ MACROS: dict[str, object] = {
 # ---- the input sequences ------------------------------------------------------------
 
 
-def _counter_vectors(pulses: int = 9, reset_pulses: int = 6) -> list[dict[str, int]]:
+def _counter_vectors(pulses: int = 17, reset_pulses: int = 6) -> list[dict[str, int]]:
     """`reset_pulses` clock pulses with rst high (walking the counter to 0 from all-X),
-    then rst low and `pulses` counted pulses. One vector per half period."""
+    then rst low and `pulses` counted pulses. One vector per half period.
+
+    17 counted pulses take q0..q3 through 1,2,4,8,15 and back to 0, so every bit reaches
+    1 and every bit is also seen at 0 again: the full carry chain is exercised (see
+    `counter_carries`, which fails the fixture if pijl does not get that far)."""
     out = [{"rst": 1, "clk": 0}]
     for _ in range(reset_pulses):
         out += [{"rst": 1, "clk": 1}, {"rst": 1, "clk": 0}]
@@ -341,6 +350,36 @@ def _counter_vectors(pulses: int = 9, reset_pulses: int = 6) -> list[dict[str, i
     for _ in range(pulses):
         out += [{"rst": 0, "clk": 0}, {"rst": 0, "clk": 1}]
     return out
+
+
+def check_counter_carries(trace: list[str]) -> None:
+    """Anti-trivial guard for the `counter 4` fixture (in the spirit of `clock_case`'s
+    `levels == {"0","1"}`): *pijl's own* trace must reach q1=q2=q3=1, and all four bits 1
+    at once, before the export is allowed to be called a 4-bit counter.
+
+    Without this the fixture is green by accident: a carry fault that pins bits 1-3 low
+    is invisible if the circuit never carries (which is exactly what a NOT built as
+    NAND(qn, qn) -- i.e. q, not ~q -- used to do: only q0 ever toggled).
+    """
+    seen: dict[str, set[str]] = {f"q{i}": set() for i in range(4)}
+    fifteen = False
+    for line in trace:
+        state = dict(word.rsplit("=", 1) for word in line.split())
+        for bit, levels in seen.items():
+            level = state.get(bit)
+            if level is not None:
+                levels.add(level)
+        if all(state.get(f"q{i}") == "1" for i in range(4)):
+            fifteen = True
+    for bit, levels in seen.items():
+        assert {"0", "1"} <= levels, (
+            f"the `counter 4` fixture does not exercise {bit}: pijl's trace only ever "
+            f"reports {sorted(levels) or 'nothing'} for it.\n" + "\n".join(trace)
+        )
+    assert fifteen, (
+        "the `counter 4` fixture never has q0..q3 all 1 at the same time (the counter "
+        "has to reach 15), so the full carry chain is unmeasured:\n" + "\n".join(trace)
+    )
 
 
 class Fixture:
@@ -392,7 +431,7 @@ FIXTURES: list[Fixture] = [
         "positive-edge D flip-flop",
     ),
     # (c) the counter: same clock protocol, nine pulses
-    Fixture("counter4", "counter 4", _counter_vectors(9), "4-bit binary counter, q0 lowest, synchronous reset"),
+    Fixture("counter4", "counter 4", _counter_vectors(17), "4-bit binary counter, q0 lowest, synchronous reset"),
     # (d) the adder: pure combinational, so every vector stands alone
     Fixture(
         "adder4",
