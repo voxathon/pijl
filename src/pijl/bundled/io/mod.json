@@ -1,0 +1,7 @@
+{
+    "name": "Host I/O",
+    "version": "1.0",
+    "description": "Parts that reach out of the circuit: a keyboard, a console, held keys, a real-time clock, a wall clock and real randomness.",
+    "author": "pijl",
+    "pijl": ">=0.4.1"
+}
