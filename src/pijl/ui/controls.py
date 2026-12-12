@@ -317,8 +317,12 @@ class ControlsSheet:
     def type_text(self, text: str) -> None:
         pass
 
-    def motion(self, motion: int) -> None:
+    def motion(self, motion: int, select: bool = False) -> None:
         pass
+
+    def target(self) -> None:
+        """No text field (the editor asks every prompt for one; see text_field.py)."""
+        return None
 
     def tick(self, dt: float) -> None:
         pass
