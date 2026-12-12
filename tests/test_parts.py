@@ -34,6 +34,7 @@ def test_builtins_are_the_ports_plus_the_template_scripts():
         "IN",
         "OUT",
         "BREAK",
+        "PROBE",
         "AND",
         "BUF",
         "NAND",

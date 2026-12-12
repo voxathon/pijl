@@ -21,6 +21,9 @@ FACE_ON = (240, 70, 70)
 BREAK_BODY = ((178, 36, 44), (236, 226, 226))  # a stop sign: red, white edge
 BREAK_OFF = (104, 22, 28)  # its lamp: armed
 BREAK_ON = (255, 236, 140)  # ... it stopped the run
+PROBE_BODY = ((30, 40, 34), (90, 170, 110))  # a scope probe: dark screen, green edge
+PROBE_OFF = (40, 86, 56)  # its little square wave: low
+PROBE_ON = (110, 240, 140)  # ... the signal is 1
 PART_TEXT = (235, 235, 245, 255)
 LABEL_TEXT = (200, 200, 215, 255)  # user labels next to parts
 

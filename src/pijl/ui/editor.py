@@ -189,6 +189,9 @@ from .sdf_text import SDFText
 from .selection import Selection
 from .spatial import SpatialIndex, ordered
 from .status_bar import BAR_H, StatusBar
+from ..vcd import Row as WaveRow
+from ..vcd import vcd_text
+from .waves import WavePanel, wave_color
 from . import sv_export
 from .. import prefs as user_prefs
 from ..sim import config as engine_config
@@ -501,6 +504,8 @@ class Editor(pyglet.window.Window):
         # selection
         self.selection = Selection()
         self.sv_panel: SVPanel | None = None  # the SystemVerilog preview (Ctrl+E)
+        self.waves: WavePanel | None = None  # the waveform panel (Ctrl+T)
+        self._wave_drag = False
         self.running = True  # the simulation steps every frame (Space pauses it)
         self.speed = SPEEDS.index(SIM_STEPS_PER_FRAME)  # into SPEEDS
         self.stopped_by = ""  # the breakpoint the run is paused on ("": paused by hand)
@@ -1100,6 +1105,9 @@ class Editor(pyglet.window.Window):
             if button == mouse.LEFT:
                 self._sv_click(y)
             return  # (on the preview: not the board under it)
+        if self.mode is Mode.IDLE and self.waves is not None and self.waves.contains(x, y):
+            self._wave_press(x, y, button)
+            return  # (on the waveforms: not the board under it)
         wx, wy = self.camera.screen_to_world(x, y)
         in_picker = self.picker.hit(x, y)  # None unless the cursor is over the picker
         tool = (
@@ -1627,6 +1635,10 @@ class Editor(pyglet.window.Window):
 
     def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
         self.mouse = (x, y)
+        if self._wave_drag and self.waves is not None:
+            self.waves.pan_by(dx)
+            self.waves.hover(x)
+            return
         if self.text_mouse.dragging:
             if (target := self._text_target()) is not None:
                 self.text_mouse.drag(target, x, y)  # selecting text in a field
@@ -1672,6 +1684,8 @@ class Editor(pyglet.window.Window):
 
     def on_mouse_motion(self, x, y, dx, dy):
         self.mouse, self.mouse_in = (x, y), True
+        if self.waves is not None:
+            self.waves.hover(x if self.waves.contains(x, y) else None)
         self.bar.set_hover(self.mode is Mode.IDLE and self.bar.cog_hit(x, y))
         if self.mode is Mode.PROMPT:
             self.prompt.hover(x, y)
@@ -1712,6 +1726,9 @@ class Editor(pyglet.window.Window):
         self.mouse_in = False
 
     def on_mouse_release(self, x, y, button, modifiers):
+        if self._wave_drag:
+            self._wave_drag = False
+            return
         if button == mouse.LEFT and self.text_mouse.dragging:
             self.text_mouse.release()
             return
@@ -1793,6 +1810,12 @@ class Editor(pyglet.window.Window):
 
     def on_mouse_scroll(self, x, y, scroll_x, scroll_y):
         self.mouse = (x, y)
+        if self.waves is not None and self.mode is not Mode.PROMPT and self.waves.contains(x, y):
+            if scroll_y and self.waves.hit(x, y) == "names":
+                self.waves.scroll_rows(scroll_y)
+            elif scroll_y:
+                self.waves.zoom_at(x, scroll_y)
+            return
         if self.sv_panel is not None and self.mode is not Mode.PROMPT and self.sv_panel.contains(x, y):
             if scroll_y:
                 self.sv_panel.scroll_by(scroll_y)
@@ -1909,6 +1932,9 @@ class Editor(pyglet.window.Window):
                     self._start_placing(part)
             elif symbol == key.ESCAPE:
                 self._stop_search(clear=True)
+            return
+        if symbol == key.T and modifiers & key.MOD_CTRL and self.mode in (Mode.IDLE, Mode.MENU):
+            self._toggle_waves()
             return
         if symbol == key.E and modifiers & key.MOD_CTRL:
             self._toggle_sv_panel()
@@ -3797,11 +3823,94 @@ class Editor(pyglet.window.Window):
         if self.inside and not self.inside[0].inst.live:
             self._leave_inside(everything=True)  # (its instance is gone)
         self.view_sync(self.circuit, self.world, self.part_table)
+        self._update_waves()
         self._update_bus_readout()
         self.probe.update(
             self.hover_view if self.pin_label_mode != PIN_LABELS_HIDDEN else None
         )
         self._tally(dt, sim, time.perf_counter() - t_start - sim)
+
+    # ---- waveforms (Ctrl+T) ---------------------------------------------------------
+
+    def _toggle_waves(self) -> None:
+        if self.waves is not None:
+            self.waves.delete()
+            self.waves = None
+            return
+        self.waves = WavePanel(self.hud, self.picker.width, self._board_right(), BAR_H,
+                               self.height, self._pixel_ratio())  # fmt: skip
+        self._update_waves()
+
+    def _wave_rows(self) -> list[WaveRow]:
+        """The board's probes as rows, top to bottom (then left to right) as placed."""
+        probes = [(v, p) for p, v in self.part_views.items() if p.kind == "PROBE" and p.live]
+        probes.sort(key=lambda vp: (-vp[0].y, vp[0].x))
+        rows = []
+        for v, p in probes:
+            st = p.state
+            name = p.label or f"probe u{p.uid}"
+            rows.append(WaveRow(name, p.layout.widths[0], st.get("ticks", []), st.get("values", []),
+                            wave_color(p.props)))  # fmt: skip
+        return rows
+
+    def _update_waves(self) -> None:
+        if self.waves is None:
+            return
+        self.waves.place(self.picker.width, self._board_right(), BAR_H, self.height)
+        self.waves.update(self._wave_rows(), self.circuit.tick)
+
+    def _wave_press(self, x, y, button) -> None:
+        what = self.waves.hit(x, y)
+        if button != mouse.LEFT:
+            return
+        if what == "close":
+            self._toggle_waves()
+        elif what == "live":
+            self.waves.go_live()
+        elif what == "clear":
+            for p in self.part_views:
+                if p.kind == "PROBE":
+                    p.state["ticks"], p.state["values"] = [], []
+            self._notice("waveforms cleared: recording from now")
+        elif what == "vcd":
+            self._save_vcd_dialog()
+        elif what == "wave":
+            self._wave_drag = True
+
+    def _save_vcd_dialog(self) -> None:
+        rows = [r for r in self._wave_rows() if r.ticks]
+        if not rows:
+            self._notice("no waveforms to save: put a PROBE (DEBUG) on a signal first")
+            return
+        board = self.doc_title or "untitled"
+        p = Prompt(
+            self.hud, self.width, self.height, "Save waveforms as VCD",
+            text="waves.vcd", max_len=300,
+            message=f"{len(rows)} signal{'s' if len(rows) != 1 else ''}, one tick = 1 ns\n"
+                    f"into {self.project.name}/ (or type a full path)",
+            hint="Enter: save   Esc: cancel",
+        )  # fmt: skip
+
+        def enter(p: Prompt) -> None:
+            from pathlib import Path
+
+            name = p.text.strip()
+            if not name:
+                p.set_hint("type a file name", danger=True)
+                return
+            path = Path(name).expanduser()
+            if not path.is_absolute():
+                path = Path(self.project.path) / path
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(vcd_text(rows, scope=str(board)))
+            except OSError as e:
+                p.set_hint(str(e), danger=True)
+                return
+            self._close_prompt()
+            self._notice(f"saved {len(rows)} waveform{'s' if len(rows) != 1 else ''} to {path.name}")
+
+        self._open_prompt(p, enter)
 
     # ---- running: pause, step, speed, breakpoints ---------------------------------
 
@@ -3929,6 +4038,8 @@ class Editor(pyglet.window.Window):
         self.picker.resize(height, self._pixel_ratio())
         if self.sv_panel is not None:
             self.sv_panel.resize(width, height, BAR_H)
+        if self.waves is not None:
+            self.waves.place(self.picker.width, self._board_right(), BAR_H, height)
 
     def on_draw(self):
         t0 = time.perf_counter()
@@ -4477,6 +4588,8 @@ class Editor(pyglet.window.Window):
                     self._toggle_sv_panel,
                     checked=self.sv_panel is not None,
                 ),
+                MenuItem("Waveforms (Ctrl+T)", self._toggle_waves, checked=self.waves is not None),
+                MenuItem("Save waveforms as VCD...", self._save_vcd_dialog),
                 MenuItem(
                     "Macro collapsing",
                     lambda: self._set_collapse(self.circuit.config.collapse == "off"),
