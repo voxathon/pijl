@@ -188,6 +188,7 @@ from .sdf_text import SDFText
 from .selection import Selection
 from .spatial import SpatialIndex, ordered
 from .status_bar import BAR_H, StatusBar
+from . import sv_export
 from .sync import ViewSync
 from .text_field import SELECTION_ALPHA, TextMouse, TextTarget, shortcut
 from .views import (
@@ -1485,6 +1486,7 @@ class Editor(pyglet.window.Window):
             MenuItem(
                 "Open definition", lambda: self._request_open(view.part.type.name)
             ),
+            *self._sv_items(view.part.type.name),
         ]
 
     def _view_inside(self, view: PartView) -> None:
@@ -2525,6 +2527,7 @@ class Editor(pyglet.window.Window):
                         "Rename...",
                         lambda: self._rename_macro_dialog(p.removeprefix(MACRO)),
                     ),
+                    *self._sv_items(p.removeprefix(MACRO)),
                 ]
             if hit.collection is not None:
                 items.append(MenuItem("Remove from collection", lambda: move(p, None)))
@@ -2776,6 +2779,94 @@ class Editor(pyglet.window.Window):
             self._rename_macro(id, title)
 
         self._open_prompt(p, enter)
+
+    # ---- SystemVerilog export (see sv_export.py, export_sv.py) -------------------------
+
+    def _sv_items(self, id: str) -> list[MenuItem]:
+        """Menu rows for exporting macro `id` to SystemVerilog."""
+        return [
+            MenuItem("Export SystemVerilog...", lambda: self._export_sv_dialog(id)),
+            MenuItem("Copy SystemVerilog", lambda: self._copy_sv(id)),
+        ]
+
+    def _sv_saved(self, id: str | None, then) -> None:
+        """Call then(id) with a macro that's on disk as it is on screen: the open
+        board's unsaved changes are saved (or discarded) first, an untitled board is
+        named and saved. The export reads the saved file, like `pijl export-sv`."""
+        if id is None or (self.doc is not None and id.casefold() == self.doc.casefold()):
+            if self.doc is None and not self.dirty:
+                self._notice("nothing to export yet: build something and save it (Ctrl+S)")
+                return
+
+            def go() -> None:
+                if self.doc is None:
+                    self._notice("export cancelled: the board was never saved")
+                    return
+                then(self.doc)
+
+            self._unsaved_then(go)
+            return
+        then(id)
+
+    def _make_sv(self, id: str) -> sv_export.Export | None:
+        try:
+            return sv_export.make(self.project.path, id)
+        except Exception as e:  # a broken macro file, a part the engine can't load...
+            log_ui.exception("export-sv %s", id)
+            self._report(f"can't export {self._title(id)}: {type(e).__name__}: {e}")
+            return None
+
+    def _export_sv_dialog(self, id: str | None = None) -> None:
+        """Ask where to write macro `id` (default: the open board) as SystemVerilog."""
+        self._sv_saved(id, self._export_sv_prompt)
+
+    def _export_sv_prompt(self, id: str) -> None:
+        ex = self._make_sv(id)
+        if ex is None:
+            return
+        where = f"{self.project.name}/{sv_export.EXPORTS}/"
+        message = f"{ex.summary}\ninto {where} (or type a full path)"
+        p = Prompt(
+            self.hud,
+            self.width,
+            self.height,
+            f"Export {self._title(id)} to SystemVerilog",
+            text=sv_export.default_name(ex),
+            max_len=200,
+            message=message,
+            warning=ex.warning,
+            hint="Enter: export   Esc: cancel",
+        )
+
+        def enter(p: Prompt) -> None:
+            try:
+                path = sv_export.target(self.project.path, p.text)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                from ..export_sv import write_sv
+
+                write_sv(path, ex.text)
+            except (OSError, ValueError) as e:
+                p.set_hint(str(e), danger=True)
+                return
+            self._close_prompt()
+            self._notice(
+                f"exported {self._title(id)} to {sv_export.shown(self.project.path, path)}"
+                f" ({ex.summary.split(',')[0]})"
+            )
+
+        self._open_prompt(p, enter)
+
+    def _copy_sv(self, id: str | None = None) -> None:
+        """Put macro `id`'s SystemVerilog on the clipboard."""
+
+        def copy(id: str) -> None:
+            ex = self._make_sv(id)
+            if ex is None:
+                return
+            self.set_clipboard_text(ex.text)
+            self._notice(f"copied {self._title(id)} as SystemVerilog ({ex.summary.split(',')[0]})")
+
+        self._sv_saved(id, copy)
 
     def _title_taken(self, p: Prompt, id: str, title: str) -> bool:
         """Is `title` another macro's than `id`'s? (Says so in the prompt if it is.)"""
@@ -4123,6 +4214,7 @@ class Editor(pyglet.window.Window):
             [
                 MenuItem("Controls", self._show_controls),
                 MenuItem("Open macro...", self._open_dialog),
+                MenuItem("Export SystemVerilog...", lambda: self._export_sv_dialog()),
                 MenuItem("Projects", submenu=projects),
                 MenuItem("Back to launcher", self._back_to_launcher),
             ],

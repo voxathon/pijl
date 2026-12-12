@@ -199,5 +199,7 @@ def test_right_click_menus(ed, board, monkeypatch):
     on_board["View"].action()
     assert len(ed.inside) == 1
     inner = by_label(ed, "inner")
-    assert set(menu_on(inner)) == {"View", "Open definition"}  # read-only in here
+    assert set(menu_on(inner)) == {
+        "View", "Open definition", "Export SystemVerilog...", "Copy SystemVerilog",
+    }  # read-only in here (exporting changes nothing)
     assert menu_on(by_label(ed, "a")) == {}  # nothing to do with a plain part
