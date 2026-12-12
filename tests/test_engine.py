@@ -292,3 +292,26 @@ def test_raw_addresses_and_chunk_edges(capsys):
     assert C._raw(h, h.settle, Dribble(b"01?@1=1;?@2=0;?@12=1;"), out) == 2
     assert out.getvalue() == b"101001"  # 10 10 01
     assert "12" in capsys.readouterr().err
+
+
+def test_cli_run_writes_a_vcd_of_every_pin(capsys, monkeypatch, tmp_path):
+    path = tmp_path / "latch.vcd"
+    lines = "s=0 r=1\ns=1 r=1\nr=0\n"
+    status, out, _ = cli(capsys, monkeypatch, "run", "latch", "-", "--vcd", str(path), stdin=lines)
+    assert status == 0 and len(out.splitlines()) == 3
+    text = path.read_text()
+    for name in ("s", "r", "q", "nq"):
+        assert f" {name} $end" in text  # (a wire per pin: inputs, then outputs)
+    body = text.split("$enddefinitions $end\n")[1]
+    assert body.startswith("#0\n$dumpvars\n") and body.count("#") >= 3  # (changes over time)
+    status, _, err = cli(capsys, monkeypatch, "run", "latch", "--bin", "--vcd", str(path))
+    assert status == 2 and "--bin" in err
+
+
+def test_vcd_headless_never_imports_pyglet(project, tmp_path):
+    out = tmp_path / "ha.vcd"
+    code = (f"import sys; from pijl.cli import main; main(['-p', 'bench', 'run', 'ha', '11', '--vcd', {str(out)!r}]);"
+            " assert 'pyglet' not in sys.modules")  # fmt: skip
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=False)
+    assert r.returncode == 0, r.stderr
+    assert "$var wire 1" in out.read_text()

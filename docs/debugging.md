@@ -51,6 +51,37 @@ when it's assembled again, but they stay on their line *numbers*: a line typed
 above one moves the code, not the dot. A line that makes no words (a label, a
 comment, a rule) can't have one.
 
+## Waveforms
+
+A `PROBE` (in the picker, under DEBUG) records the signal it's wired to: every
+change, from when it was placed or the board was opened, up to the last 200,000.
+**Ctrl+T** (or cogwheel → **Waveforms**) shows them all as a timing diagram along
+the bottom of the board. There's one row per probe, top to bottom as they sit on
+the board, named by its label and drawn in its color (right-click it → Recolor).
+
+- A one-lane signal is a line, high or low. A bus is a band with its value (in hex)
+  written in where it fits.
+- X is red. Z is a yellow line through the middle.
+- **Scroll** zooms around the cursor. **Drag** pans back in time, which stops
+  following the run. **LIVE** follows it again.
+- **Hover** for a cursor: the tick it's at, and every row's value there, in the
+  names column.
+- Scroll over the names to scroll through the rows when there are more than fit.
+- **clear** throws away what's been recorded and starts over from now.
+- **save .vcd** (or cogwheel → **Save waveforms as VCD...**) writes a Value Change
+  Dump that GTKWave, Surfer and every HDL simulator open. One tick is 1 ns there.
+
+Pausing and stepping work with it: pause with Space, then `.` one tick at a time
+and watch the rows move.
+
+Headless, `pijl run MACRO ... --vcd FILE` writes the same kind of file with every
+pin of the macro, tick by tick, settling included:
+
+```sh
+pijl run counter - --vcd counter.vcd < inputs.txt
+gtkwave counter.vcd
+```
+
 ## For part scripts
 
 A part's hook can stop the run itself: `part.stop("why")` (see `Part.stop` in

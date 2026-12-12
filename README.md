@@ -22,11 +22,13 @@ default.
 preview on Ctrl+E) write a board as structural SystemVerilog. See
 [docs/sv-export.md](docs/sv-export.md).
 
-## Running and breakpoints
+## Running, breakpoints and waveforms
 Space pauses and resumes the simulation, `.` steps one tick, Shift+`.` steps one
 clock cycle, and `-` / `=` set how many ticks run a frame. A `BREAK` part wired to
 any signal pauses the run when the signal rises, falls, changes or reaches a value.
-A ROM's program can have breakpoints on its lines. See
+A ROM's program can have breakpoints on its lines. `PROBE` parts record signals
+for a waveform panel (Ctrl+T) with zoom, pan and a cursor. They save as VCD for
+GTKWave, and `pijl run --vcd` writes one headless. See
 [docs/debugging.md](docs/debugging.md).
 
 ## Memory and assembly

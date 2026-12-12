@@ -121,6 +121,8 @@ CONTROLS: list[tuple[str, list[tuple[str, str]]]] = [
             ("Shift+.", "to the next rising edge of the board's clocks (a clock cycle)"),
             ("- / =", "slower / faster: ticks a frame, 1 up to as many as fit"),
             ("BREAK part (DEBUG)", "wired to a signal: pauses when it rises, falls, changes..."),
+            ("PROBE part (DEBUG)", "wired to a signal: records it for the waveforms"),
+            ("Ctrl+T", "waveforms: scroll zooms, drag pans, LIVE follows the run again"),
         ],
     ),
     (

@@ -277,6 +277,7 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--json", action="store_true", help="answer in JSON lines")
     run.add_argument("--ticks", type=int, help="run exactly this many ticks per input (default: until stable)")
     run.add_argument("--max-ticks", type=int, default=10_000, help="give up settling after this many (default 10000)")
+    run.add_argument("--vcd", metavar="FILE", help="write every pin's changes, tick by tick, to a VCD file (GTKWave, Surfer...)")
     run.add_argument("--noise", type=int, default=64, help="power-on settling ticks, 0 for none (default 64, as the editor)")
     run.add_argument("--seed", type=int, default=0, help="seed for the power-on noise")
     run.add_argument("--raw", action="store_true", help="a raw stream on stdin: vectors of level characters, ? to read (see pydoc pijl.cli)")
@@ -413,6 +414,47 @@ def _run(engine, args) -> int:
     engine.problems.clear()
     unsettled = False
     reported: set[str] = set()
+    if args.vcd:
+        if args.bin:
+            return _fail("--vcd doesn't go with --bin (it makes a harness per frame)", 2)
+        traced = _trace_pins(engine, h)
+        try:
+            return _run_body(engine, h, args, {"unsettled": False, "reported": reported})
+        finally:
+            _write_vcd(args.vcd, traced, h.macro.title)
+    return _run_body(engine, h, args, {"unsettled": False, "reported": reported})
+
+
+def _trace_pins(engine, h) -> list[tuple[str, int, object]]:
+    """A PROBE on each of the harness's pins (inputs, then outputs): they record every
+    tick, settling included."""
+    t = engine.catalog.get("PROBE")
+    c = h.circuit
+    drivers = [(n, sw.outputs[0]) for n, sw in zip(h.inputs, h._ins)]
+    drivers += [(n, pin) for n, pin in zip(h.outputs, h.part.outputs)]
+    out = []
+    for name, pin in drivers:
+        probe = c.add_parts([t], [None], props=[{"width": pin.width}])[0]
+        c.connect(pin, probe.inputs[0])
+        out.append((name, pin.width, probe))
+    return out
+
+
+def _write_vcd(path: str, traced, title: str) -> None:
+    from pathlib import Path
+
+    from .vcd import Row, vcd_text
+
+    rows = [Row(name, w, p.state.get("ticks", []), p.state.get("values", [])) for name, w, p in traced]
+    try:
+        Path(path).write_text(vcd_text(rows, scope=title or "pijl"))
+    except OSError as e:
+        print(f"pijl: can't write {path}: {e}", file=sys.stderr)
+
+
+def _run_body(engine, h, args, run_state) -> int:
+    reported = run_state["reported"]
+    unsettled = False
 
     def run() -> None:
         nonlocal unsettled

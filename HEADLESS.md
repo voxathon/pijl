@@ -85,7 +85,9 @@ Global options, before or after the command: `-p/--project NAME|PATH`,
 
 `run` options: `--json` (answers as JSON), `--ticks N` (exactly N ticks per input
 instead of until stable), `--max-ticks N` (give up settling after N, default
-10000), `--noise N` (power-on noise ticks, default 64), `--seed N`.
+10000), `--noise N` (power-on noise ticks, default 64), `--seed N`, `--vcd FILE`
+(every pin's changes, tick by tick, as a VCD file for GTKWave and friends; see
+docs/debugging.md; not with `--bin`).
 
 Exit status: 0 fine, 1 couldn't run, 2 bad arguments or input, 3 something
 didn't settle (the outputs are printed anyway).
