@@ -10,11 +10,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install iverilog
+      # GL/EGL runtime libs are for pyglet, not iverilog: ~20 test modules
+      # import pijl.ui at module level, which imports pyglet.gl, which needs a
+      # native libGL/libEGL at import time. Missing them = a *collection* error,
+      # i.e. pytest exit 2 with no failing assertion (that is what the first CI
+      # run looked like: "Process completed with exit code 2" after ~4 s).
+      # Hypothesis, not a confirmed runner fact -- the ldconfig echo below is
+      # what makes the next run decisive either way.
+      - name: Install iverilog and GL/EGL runtime libs
         run: |
           sudo apt-get update
-          sudo apt-get install -y iverilog
+          sudo apt-get install -y iverilog libgl1 libegl1 libgl1-mesa-dri libglx-mesa0
           iverilog -V
+          ldconfig -p | grep -E 'libGL|libEGL' || echo "no GL/EGL"
 
       - name: Install Python 3.12
         uses: actions/setup-python@v5
@@ -27,5 +35,23 @@ jobs:
       - name: Install dependencies
         run: uv sync --all-extras --all-groups
 
+      # The job verdict must stay exactly what pytest says: non-zero on failure,
+      # zero on success. The tee + ::error:: wrapper only exists because job logs
+      # are unreadable to us (403) while the annotations API is not, so a failure
+      # has to name its own FAILED/ERROR ids (a collection error emits no
+      # "FAILED x" line, hence ERROR too, and the explicit exit-2 note).
       - name: Run test suite
-        run: PYGLET_HEADLESS=1 PYTHONPATH=src uv run --no-sync python -m pytest -q
+        shell: bash
+        run: |
+          set -o pipefail
+          PYGLET_HEADLESS=1 PYTHONPATH=src uv run --no-sync python -m pytest -q -rA 2>&1 | tee pytest.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            if [ "$status" -eq 2 ]; then
+              why="exit 2: collection/interrupted, not a failed assumption"
+            else
+              why="exit $status"
+            fi
+            echo "::error title=pytest-failures::pytest $why :: $(grep -E '^(FAILED|ERROR)' pytest.log | head -20 | tr '\n' '|' | tr -d '%\r')"
+          fi
+          exit "$status"
