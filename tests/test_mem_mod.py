@@ -1,0 +1,500 @@
+"""The Memory bundled mod (bundled/mem): ROM and RAM behave, keep their words in the
+board, and the editor's memory panel shows them and assembles a ROM's program as you
+type. The editor half needs GL (a hidden window, see hidden_editor.py) and is skipped
+where there's none."""
+
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import pytest
+from hidden_editor import hidden_editor
+
+from pijl import memfile, mods
+from pijl.logic import X, ints
+from pijl.parts import TEMPLATES, fresh_props, registry
+from pijl.sim import Circuit
+
+SHIPPED = Path(mods.__file__).parent / "bundled"
+
+
+PATCHED = ("__init__", "update", "on_key_press", "on_text", "on_text_motion", "on_mouse_press",
+           "on_mouse_drag", "on_mouse_release", "on_mouse_scroll", "_move_keys",
+           "_board_right", "on_resize", "_toggle_sv_panel")  # fmt: skip
+
+
+@pytest.fixture(scope="module")
+def mem(tmp_path_factory):
+    """The mod, enabled and loaded; its registry and editor patches are taken back."""
+    try:
+        import pijl.ui.editor as editor_mod  # (before loading: the editor patch lands now)
+    except Exception:  # noqa: BLE001 (no GL here: the editor half is skipped, the rest runs)
+        editor_mod = None
+    saved = {n: getattr(editor_mod.Editor, n) for n in PATCHED} if editor_mod else {}
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(mods, "BUNDLED", SHIPPED)
+        mp.setenv("PIJL_DATA", str(tmp_path_factory.mktemp("data")))
+        mp.setenv("PIJL_MODS", "")
+        mp.setenv("PIJL_SAFE", "")
+        mp.setattr(registry.Registry, "load_folder", registry.Registry.load_folder)
+        before = mods._report  # (load() runs once per process: an earlier test's report
+        mods._report = None  # would stand in for ours)
+        mods.plan()
+        mods.enable("mem")
+        rep = mods.load()
+        assert [m.name for m in rep.loaded] == ["mem"] and not rep.problems, rep.problems
+        module = sys.modules["pijl_mods.mem"]
+        if editor_mod:
+            assert sys.modules["pijl_mods.mem.ui"].PATCHED == PATCHED
+        yield module
+        for n, f in saved.items():
+            setattr(editor_mod.Editor, n, f)
+        module.MEM.ui = None
+        mods._report = before
+        mods._hooks.clear()
+        mods._tracebacks.clear()
+        for name in [n for n in sys.modules if n == mods.PACKAGE or n.startswith(mods.PACKAGE + ".")]:
+            del sys.modules[name]
+
+
+def circuit():
+    return Circuit(registry.load(TEMPLATES))
+
+
+def add(c, kind, **props):
+    t = c.registry.get(kind)
+    return c.add_parts([t], [None], props=[fresh_props(t) | props])[0]
+
+
+def bus(c, width):
+    return add(c, "IN", width=width)
+
+
+def value(pin):
+    v, known = ints(pin.state)
+    return int(v) if known else None
+
+
+def test_rom_and_ram_reach_every_registry(mem):
+    reg = registry.load(TEMPLATES)
+    assert reg.get("ROM").category == reg.get("RAM").category == "MEMORY"
+
+
+def test_a_rom_reads_its_words_and_x_for_an_unknown_address(mem):
+    c = circuit()
+    rom = add(c, "ROM", data=memfile.encode(np.arange(256)[::-1], 8))
+    a = bus(c, 8)
+    c.connect(a.outputs[0], rom.inputs[0])
+    for addr in (0, 7, 255):
+        a.outputs[0].state = addr
+        c.run_until_stable(10)
+        assert value(rom.outputs[0]) == 255 - addr
+    assert rom.state["addr"] == 255
+    a.outputs[0].state = X
+    c.run_until_stable(10)
+    assert set(rom.outputs[0].state.codes.tolist()) == {int(X)}
+
+
+def test_a_roms_size_settings_reshape_it_and_keep_its_words(mem):
+    c = circuit()
+    rom = add(c, "ROM", data=memfile.encode([0x1234, 0xBEEF], 16), abits=4, dbits=16)
+    assert [p.width for p in rom.pins] == [4, 16]
+    a = bus(c, 4)
+    c.connect(a.outputs[0], rom.inputs[0])
+    a.outputs[0].state = 1
+    c.run_until_stable(10)
+    assert value(rom.outputs[0]) == 0xBEEF
+
+
+def ram_board():
+    c = circuit()
+    ram = add(c, "RAM")
+    a, d, we, clk = bus(c, 8), bus(c, 8), add(c, "IN"), add(c, "IN")
+    for src, dst in zip((a, d, we, clk), ram.inputs):
+        c.connect(src.outputs[0], dst)
+    return c, ram, a.outputs[0], d.outputs[0], we.outputs[0], clk.outputs[0]
+
+
+def pulse(c, clk):
+    for level in (False, True, False):
+        clk.state = level
+        c.run_until_stable(10)
+
+
+def test_a_ram_writes_on_a_rising_clock_edge_with_we_high(mem):
+    c, ram, a, d, we, clk = ram_board()
+    a.state, d.state, we.state = 3, 42, False
+    pulse(c, clk)
+    assert value(ram.outputs[0]) == 0  # (we low: nothing written)
+    we.state = True
+    c.run_until_stable(10)
+    assert value(ram.outputs[0]) == 0  # (no edge yet)
+    pulse(c, clk)
+    assert value(ram.outputs[0]) == 42
+    a.state = 4
+    c.run_until_stable(10)
+    assert value(ram.outputs[0]) == 0
+    d.state = X
+    pulse(c, clk)
+    assert value(ram.outputs[0]) is None  # (an unknown din reads back unknown)
+    a.state = 3
+    c.run_until_stable(10)
+    assert value(ram.outputs[0]) == 42
+
+
+def test_ram_actions_keep_reset_and_clear(mem):
+    c, ram, a, d, we, clk = ram_board()
+    a.state, d.state, we.state = 9, 7, True
+    pulse(c, clk)
+    c.run_action([ram], "keep")
+    assert memfile.decode(ram.props["data"], 256, 8)[9] == 7
+    d.state = 1
+    pulse(c, clk)
+    assert value(ram.outputs[0]) == 1
+    c.run_action([ram], "reset")
+    c.run_until_stable(10)
+    assert value(ram.outputs[0]) == 7  # (back to what it was kept with)
+    c.run_action([ram], "clear")
+    c.run_until_stable(10)
+    assert value(ram.outputs[0]) == 0 and ram.props["data"] == ""
+
+
+def test_a_ram_can_start_unknown(mem):
+    c, ram, a, *_ = ram_board()
+    c.set_setting([ram], "unknown", True)
+    a.state = 5
+    c.run_until_stable(10)
+    assert value(ram.outputs[0]) is None
+
+
+def test_an_assembled_program_in_a_rom(mem):
+    from pijl.asm import assemble
+
+    res = assemble("""
+#ruledef {
+    ld {v: u8} => 0x1 @ v[3:0]
+    halt => 0xF0
+}
+ld 5
+ld 0xA
+halt
+""")
+    assert res.ok, res.errors
+    c = circuit()
+    rom = add(c, "ROM", data=memfile.encode(res.array(256), 8))
+    a = bus(c, 8)
+    c.connect(a.outputs[0], rom.inputs[0])
+    got = []
+    for addr in range(3):
+        a.outputs[0].state = addr
+        c.run_until_stable(10)
+        got.append(value(rom.outputs[0]))
+    assert got == [0x15, 0x1A, 0xF0]
+
+
+# ---- the editor ---------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def ed(mem, tmp_path_factory):
+    editor = hidden_editor(tmp_path_factory)
+    yield editor
+    editor.close()
+
+
+def fresh(ed):
+    ed._clear_board()
+    ed._reset_history(None)
+    if ed._mem is not None:
+        sys.modules["pijl_mods.mem.ui"]._close(ed)
+
+
+def frames(ed, n=3):
+    for _ in range(n):
+        ed.update(0.016)
+
+
+def view_of(ed, part):
+    return next(v for p, v in ed.part_views.items() if p.uid == part.uid)
+
+
+def test_memory_parts_say_what_they_are_on_their_bodies(ed):
+    fresh(ed)
+    rom = ed.add_part("ROM", 0, 0)
+    ram = ed.add_part("RAM", 300, 0)
+    frames(ed)
+    (title, info), labels = ed._mem_labels[rom.part]
+    assert title == "ROM 256x8" and info == "@?"
+    assert ed._mem_labels[ram.part][0][0] == "RAM 256x8"
+    x0 = labels[0].x
+    rom.move_to(100, 100)
+    frames(ed, 1)
+    assert labels[0].x != x0  # (the text moves with the body)
+    ed._clear_board()
+    frames(ed, 1)
+    assert rom.part not in ed._mem_labels
+
+
+def test_the_panel_assembles_as_you_type_in_one_undo_step(ed):
+    from pyglet.window import key
+
+    ui = sys.modules["pijl_mods.mem.ui"]
+    fresh(ed)
+    rom = ed.add_part("ROM", 0, 0)
+    ed._record()
+    ed._run_action([rom], "show")
+    s = ed._mem
+    assert s is not None and s.panel.mode == "asm" and s.template  # (a starter program)
+    assert ed._board_right() == s.panel.x
+    # click in the editor: it has the keyboard now
+    x, y = s.panel.x + 120, s.panel.body_top - 30
+    ed.dispatch_event("on_mouse_press", x, y, 1, 0)
+    ed.dispatch_event("on_mouse_release", x, y, 1, 0)
+    assert s.panel.focused
+    s.panel.caret.select_all()
+    cam = (ed.camera.x, ed.camera.y)
+    src = "#ruledef {\n  put {v: u8} => 0xA0 @ v\n}\nput 1\nput 2"
+    ed.dispatch_event("on_text", src)
+    ed.dispatch_event("on_key_press", key.DELETE, 0)  # (not the editor's Delete)
+    ed._move_keys(0.5)  # (nor WASD panning)
+    assert (ed.camera.x, ed.camera.y) == cam and rom.part.live
+    frames(ed, 1)  # (the edit is seen)
+    s.due = time.monotonic() - 1  # (as if the typing stopped a while ago)
+    frames(ed, 2)
+    assert rom.part.props["source"] == src
+    assert memfile.decode(rom.part.props["data"], 4, 8).tolist() == [0xA0, 1, 0xA0, 2]
+    ed.dispatch_event("on_text", "\nput 300")  # (a broken edit keeps the old words)
+    frames(ed, 1)
+    s.due = time.monotonic() - 1
+    frames(ed, 2)
+    assert "doesn't fit" in s.panel.summary.text
+    assert memfile.decode(rom.part.props["data"], 6, 8).tolist() == [0xA0, 1, 0xA0, 2, 0, 0]
+    ed.dispatch_event("on_key_press", key.ESCAPE, 0)
+    assert not s.panel.focused
+    ed._undo() if hasattr(ed, "_undo") else ed.dispatch_event("on_key_press", key.Z, key.MOD_CTRL)
+    frames(ed, 2)
+    part = ed.circuit.part_by_uid[rom.part.uid]
+    assert part.props.get("source", "") == "" and part.props.get("data", "") == ""  # (one step)
+    assert ui.TEMPLATE.startswith(s.panel.source[:20])  # (and the panel follows)
+
+
+def test_the_panel_marks_the_line_being_run(ed):
+    ui = sys.modules["pijl_mods.mem.ui"]
+    fresh(ed)
+    rom, a = ed.add_parts([("ROM", 0, 0, None, "", None), ("IN", -240, 0, None, "", {"width": 8})])
+    ed.connect(a.part.outputs[0], rom.part.inputs[0])
+    ed._record()
+    ui.load_source(ed, [rom.part], "#ruledef {\n  op {v: u8} => v`8\n}\nop 1\nop 2\nop 3")
+    ui.open_panel(ed, rom.part)
+    frames(ed)
+    a.part.outputs[0].state = 2
+    frames(ed, 3)
+    s = ed._mem
+    assert s.panel.asm_marks == {5: ui.C_PC}  # (line 6, 0-based: op 3)
+    assert "assembled: 3 of 256 words" in s.panel.summary.text
+    s.panel.set_mode("hex")
+    frames(ed)
+    assert s.panel.cursor[0] == 2 and "@02 03" in s.panel.summary.text
+
+
+def test_loading_and_saving_files(ed, tmp_path):
+    ui = sys.modules["pijl_mods.mem.ui"]
+    fresh(ed)
+    ram = ed.add_part("RAM", 0, 0)
+    (tmp_path / "in.hex").write_text("de ad be ef\n")
+    note = ui.load_words(ed, [ram.part], tmp_path / "in.hex")
+    assert note == "4 words (hex)"
+    frames(ed)
+    assert ram.part.state["mem"][:4].tolist() == [0xDE, 0xAD, 0xBE, 0xEF]
+    assert ui.save_to(ram.part, tmp_path / "out.bin") == "binary"
+    assert (tmp_path / "out.bin").read_bytes() == bytes([0xDE, 0xAD, 0xBE, 0xEF])
+    with pytest.raises(ValueError, match="no source"):
+        ui.save_to(ram.part, tmp_path / "out.asm")
+
+
+def test_the_panel_follows_the_selection_and_closes_with_its_part(ed):
+    ui = sys.modules["pijl_mods.mem.ui"]
+    fresh(ed)
+    rom = ed.add_part("ROM", 0, 0)
+    ram = ed.add_part("RAM", 300, 0)
+    ui.open_panel(ed, rom.part)
+    ed.selection.set(parts=[ram])
+    frames(ed)
+    assert ed._mem.uid == ram.part.uid and ed._mem.panel.mode == "hex"
+    assert not ed._mem.panel.can_asm
+    ed._clear_board()
+    frames(ed)
+    assert ed._mem is None
+
+
+# ---- SystemVerilog ------------------------------------------------------------------
+
+
+def _sv_tools():
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from sv import regressions, testbench, toolchain
+
+    return regressions, testbench, toolchain
+
+
+def _levels(pin) -> str:
+    """A pin's lanes as `pijl run` and $display("%b") print them: MSB first, x unknown."""
+    st = pin.state
+    ones = np.asarray(st.is1, bool).reshape(-1)
+    known = np.asarray(st.known, bool).reshape(-1)
+    return "".join("1" if o else "0" if k else "x" for o, k in zip(ones, known))[::-1]
+
+
+def test_rom_ram_and_dpram_export_to_sv_that_simulates_the_same(ed, tmp_path):
+    """Differential, like tests/test_sv_export.py: one board with all three memories,
+    driven through the same vectors in pijl and (exported) in iverilog."""
+    from pijl.asm import assemble
+    from pijl.ui.sv_export import live
+
+    regressions, testbench, toolchain = _sv_tools()
+    tool = toolchain.find()
+    if tool is None:
+        pytest.skip(toolchain.why_not())
+    fresh(ed)
+    prog = assemble("#ruledef {\n op {v: u8} => v`8\n}\nop 0x11\nop 0x22\n#addr 9\nop 0xAB")
+    ins = {"ra": 4, "a": 3, "d": 8, "we": 1, "clk": 1, "aa": 3, "ab": 3, "da": 8, "db": 8,
+           "wea": 1, "web": 1, "fwa": 2, "fwd": 4, "fwe": 1, "fra0": 2, "fra1": 2}  # fmt: skip
+    outs = {"rq": 8, "q": 8, "qa": 8, "qb": 8, "frd0": 4, "frd1": 4}
+    specs = [("IN", -400, 300 - 60 * i, None, n, {"width": w}) for i, (n, w) in enumerate(ins.items())]
+    specs += [("OUT", 500, 300 - 80 * i, None, n, {"width": w}) for i, (n, w) in enumerate(outs.items())]
+
+    def mem_props(kind, **kw):
+        return fresh_props(ed.catalog.get(kind)) | kw
+
+    specs += [
+        ("ROM", 0, 300, None, "", mem_props("ROM", abits=4, data=memfile.encode(prog.array(16), 8))),
+        ("RAM", 0, 100, None, "", mem_props("RAM", abits=3,
+                                           data=memfile.encode([7, 0, 0, 0, 0, 0, 0, 5], 8))),
+        ("DPRAM", 0, -150, None, "", mem_props("DPRAM", abits=3)),
+        ("REGFILE", 0, -450, None, "", mem_props("REGFILE", abits=2, dbits=4, zero=True,
+                                                 data=memfile.encode([9, 0, 0, 6], 4))),
+    ]
+    views = ed.add_parts(specs)
+    by = {v.part.label or v.part.type.kind: v.part for v in views}
+    wire = [("ra", "ROM", 0), ("ROM", "rq", 0)]
+    wire += [(n, "RAM", i) for i, n in enumerate(("a", "d", "we", "clk"))] + [("RAM", "q", 0)]
+    wire += [(n, "DPRAM", i) for i, n in enumerate(("aa", "da", "wea", "ab", "db", "web", "clk"))]
+    wire += [("DPRAM", "qa", 0), ("DPRAM", "qb", 1)]
+    wire += [(n, "REGFILE", i) for i, n in enumerate(("fwa", "fwd", "fwe", "fra0", "fra1", "clk"))]
+    wire += [("REGFILE", "frd0", 0), ("REGFILE", "frd1", 1)]
+    for src, dst, i in wire:
+        if src in outs or dst in outs:  # (a memory's output to an OUT)
+            assert ed.connect(by[src].outputs[i], by[dst].inputs[0]) is not None, (src, dst, i)
+        else:
+            assert ed.connect(by[src].outputs[0], by[dst].inputs[i]) is not None, (src, dst, i)
+    ed._record()
+    by = {k: ed.circuit.part_by_uid[p.uid] for k, p in by.items()}
+    vectors = [
+        {"ra": 0}, {"ra": 1}, {"ra": 9}, {"ra": 2},
+        {"a": 7}, {"a": 0},  # (the RAM's starting words)
+        {"a": 3, "d": 0x5A, "we": 1}, {"clk": 1}, {"clk": 0, "we": 0, "d": 0}, {"a": 0}, {"a": 3},
+        {"aa": 1, "da": 0x0F, "wea": 1, "ab": 2, "db": 0xF0, "web": 1}, {"clk": 1},
+        {"clk": 0, "wea": 0, "web": 0}, {"aa": 2, "ab": 1},
+        {"aa": 4, "da": 1, "ab": 4, "db": 2, "wea": 1, "web": 1}, {"clk": 1},  # (b wins a clash)
+        {"clk": 0, "wea": 0, "web": 0},
+        {"fra0": 0, "fra1": 3},  # (r0 is 0 whatever it started with; r3 started 6)
+        {"fwa": 1, "fwd": 0xC, "fwe": 1}, {"clk": 1}, {"clk": 0, "fwe": 0, "fra0": 1},
+        {"fwa": 0, "fwd": 0xF, "fwe": 1}, {"clk": 1}, {"clk": 0, "fwe": 0, "fra1": 0},  # (dropped)
+    ]
+    ex = live(ed.catalog, ed.history.current, None)
+    assert "unmapped" not in ex.text and "always_ff" in ex.text
+    ports = regressions.port_widths(ex.text, ex.top)
+    names = {n for n, _w, _d in ports}
+    assert names == set(ins) | set(outs), ports
+    pijl = []
+    for vec in vectors:
+        for name, v in vec.items():
+            by[name].outputs[0].state = v
+        ed.circuit.run_until_stable(50)
+        pijl.append(" ".join(f"{n}={_levels(by[n].inputs[0])}" for n, _w, d in ports if d == "output"))
+    tb = regressions._bus_tb(ex.top, ports, vectors)
+    got, log = testbench.run(tool, tmp_path / "build", tb, ex.text, stem="mem")
+    assert got == pijl, "\n".join(f"{a}   |   {b}" for a, b in zip(pijl, got)) + "\n" + ex.text
+    assert "rq=10101011" in pijl[2] and "qb=00000010" in pijl[17]  # (not a trivial pass)
+    assert "frd0=0000 frd1=0110" in pijl[18] and "frd0=1100" in pijl[21] and "frd1=0000" in pijl[-1]
+
+
+def test_a_dpram_has_two_ports_and_b_wins_a_clash(mem):
+    c = circuit()
+    dp = add(c, "DPRAM", abits=4)
+    srcs = [bus(c, 4), bus(c, 8), add(c, "IN"), bus(c, 4), bus(c, 8), add(c, "IN"), add(c, "IN")]
+    for s, pin in zip(srcs, dp.inputs):
+        c.connect(s.outputs[0], pin)
+    aa, da, wea, ab, db, web, clk = (s.outputs[0] for s in srcs)
+    aa.state, da.state, wea.state, ab.state, db.state, web.state = 1, 10, True, 2, 20, True
+    pulse(c, clk)
+    assert (value(dp.outputs[0]), value(dp.outputs[1])) == (10, 20)
+    aa.state, ab.state = 2, 1
+    c.run_until_stable(10)
+    assert (value(dp.outputs[0]), value(dp.outputs[1])) == (20, 10)
+    aa.state, ab.state, da.state, db.state = 5, 5, 1, 2
+    pulse(c, clk)
+    assert (value(dp.outputs[0]), value(dp.outputs[1])) == (2, 2)
+
+
+def test_a_roms_source_includes_files_from_the_project_folder_only(ed, tmp_path):
+    ui = sys.modules["pijl_mods.mem.ui"]
+    fresh(ed)
+    rom = ed.add_part("ROM", 0, 0)
+    isa = Path(ed.project.path) / "test_isa.asm"
+    isa.write_text("#ruledef {\n  put {v: u8} => 0xA0 @ v\n}\n#macro pair {v}\n put {v}\n put {v}\n#endmacro\n")
+    try:
+        note = ui.load_source(ed, [rom.part], '#include "test_isa.asm"\npair 3')
+        assert note == "assembled, 4 words"
+        assert memfile.decode(rom.part.props["data"], 4, 8).tolist() == [0xA0, 3, 0xA0, 3]
+        outside = tmp_path / "x.asm"
+        outside.write_text("#d8 1")
+        note = ui.load_source(ed, [rom.part], f'#include "{outside}"')
+        assert "only files in the project's folder" in note
+    finally:
+        isa.unlink()
+
+
+def test_a_register_file_reads_at_once_and_writes_on_the_edge(mem):
+    c = circuit()
+    rf = add(c, "REGFILE", reads=3, writes=2, zero=True, data=memfile.encode([5, 6, 7], 8))
+    assert rf.layout.ins == ("wa0", "wd0", "we0", "wa1", "wd1", "we1", "ra0", "ra1", "ra2", "clk")
+    assert rf.layout.outs == ("rd0", "rd1", "rd2")
+    srcs = [bus(c, 4), bus(c, 8), add(c, "IN"), bus(c, 4), bus(c, 8), add(c, "IN"),
+            bus(c, 4), bus(c, 4), bus(c, 4), add(c, "IN")]  # fmt: skip
+    for s, pin in zip(srcs, rf.inputs):
+        c.connect(s.outputs[0], pin)
+    wa0, wd0, we0, wa1, wd1, we1, ra0, ra1, ra2, clk = (s.outputs[0] for s in srcs)
+    ra0.state, ra1.state, ra2.state = 0, 1, 2
+    c.run_until_stable(10)
+    assert [value(p) for p in rf.outputs] == [0, 6, 7]  # (r0 is 0, whatever it was given)
+    wa0.state, wd0.state, we0.state, wa1.state, wd1.state, we1.state = 2, 0x10, True, 2, 0x20, True
+    pulse(c, clk)
+    assert value(rf.outputs[2]) == 0x20  # (the second write port wins)
+    wa0.state, wa1.state, we1.state = 0, 3, False
+    pulse(c, clk)
+    ra2.state = 3
+    c.run_until_stable(10)
+    assert value(rf.outputs[0]) == 0 and value(rf.outputs[2]) == 0  # (r0 dropped it)
+    from pijl.parts.contract import layout_of
+
+    one = layout_of(rf.type, rf.props | {"reads": 1, "writes": 1})
+    assert one.ins == ("wa", "wd", "we", "ra0", "clk") and one.outs == ("rd0",)
+
+
+def test_a_register_files_ports_follow_its_settings_in_the_editor(ed):
+    ui = sys.modules["pijl_mods.mem.ui"]
+    fresh(ed)
+    rf = ed.add_part("REGFILE", 0, 0)
+    ed._record()
+    assert ed._set_setting([rf], "reads", 4)
+    ed._set_setting([view_of(ed, rf.part)], "writes", 2)
+    frames(ed)
+    part = view_of(ed, rf.part).part
+    assert len(part.layout.ins) == 11 and len(part.layout.outs) == 4
+    texts = ed._mem_labels[part][0]
+    assert texts[0] == "REGS 16x8" and texts[1] == "4R 2W" and texts[2] == "00"
+    ui.open_panel(ed, part)
+    frames(ed)
+    assert ed._mem.panel.mode == "hex" and "16 words" in ed._mem.panel.summary.text

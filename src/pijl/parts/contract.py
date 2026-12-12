@@ -204,6 +204,13 @@ class PartType:
         """The user clicked cell `lane` of a placed instance (see Look.cells). A click on
         the body anywhere else goes to click(), if the type has it."""
 
+    # Optional, so not defined here: sv(self, props, ins, outs, name) -> list[str].
+    # SystemVerilog export (export_sv.py) calls it for each placed instance of a type
+    # that has it, instead of writing "// unmapped part". `ins` / `outs` are each pin
+    # as one SV expression (a net, or a {msb, ..., lsb} concatenation); read the ins
+    # and drive the outs with `assign`. `name` is free for the instance's own
+    # declarations (prefix them with it). Return the lines, without indentation.
+
     def layout(self, props: dict[str, Any]) -> dict[str, Any]:
         """The pins of an instance with these props, as plain data: "ins" and "outs"
         (names), "widths" (name -> lanes; or one width per pin, ins then outs) and

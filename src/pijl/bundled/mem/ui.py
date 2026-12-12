@@ -1,0 +1,615 @@
+"""The editor's side of Memory: the text on ROM and RAM bodies (what they are, how
+big, and what's being read), the memory panel (panel.py) and the file prompts.
+
+The panel follows one memory part, by uid (an undo may rebuild the part). While
+its ASM editor has the keyboard (click in it; Esc or a click on the board gives it
+back), keys type there instead of being the editor's shortcuts (Ctrl+S still
+saves). A moment after the typing stops the source is assembled; the source is
+always kept in the ROM's props, the words only when it assembled cleanly, so a
+broken edit never stops a running board. One spell of typing is one undo step.
+
+Patched in by __init__.py once pijl.ui.editor is imported.
+"""
+
+from __future__ import annotations
+
+import time
+from pathlib import Path
+
+from pijl import asm, memfile
+
+from .panel import C_ERROR, C_PC, MemPanel
+from .parts import MEM, dbits_of, size_of, words_of
+
+ROM_TEXT = (226, 196, 128, 255)  # gold lettering on the ceramic
+RAM_TEXT = (214, 240, 222, 255)  # silkscreen white on the board
+DIM = 0.62  # the readout, a little dimmer than the name
+TITLE_SIZE, INFO_SIZE = 11.0, 8.5  # pt at zoom 1
+ASSEMBLE_WAIT = 0.35  # seconds after the last keystroke
+SOURCE_SUFFIXES = (".asm", ".s", ".pasm")
+KINDS = ("ROM", "RAM", "DPRAM", "REGFILE")
+RF_TEXT = (255, 226, 190, 255)  # cream on burgundy
+CELL_SIZE = 8.0
+
+TEMPLATE = """\
+; This ROM's program, in assembly. The instruction set is yours: each rule
+; below is `pattern => bits`. Change them to match your CPU (pydoc pijl.asm).
+; It assembles as you type; the line being run is marked while the board runs.
+
+#ruledef {
+    nop             => 0x00
+    lda #{v: u8}    => 0x10 @ v      ; A = v
+    lda {a: u8}     => 0x11 @ a      ; A = memory[a]
+    sta {a: u8}     => 0x12 @ a      ; memory[a] = A
+    add #{v: u8}    => 0x20 @ v
+    sub #{v: u8}    => 0x21 @ v
+    out             => 0x30          ; A to the output
+    jmp {a: u8}     => 0x40 @ a
+    jz {a: u8}      => 0x41 @ a      ; jump if A is 0
+    hlt             => 0xFF
+}
+
+start:
+    lda #10
+loop:
+    out
+    sub #1
+    jz done
+    jmp loop
+done:
+    hlt
+"""
+
+
+def capacity(props) -> str:
+    """'256x8', '4Kx16', '64Kx8'."""
+    n, w = size_of(props), dbits_of(props)
+    words = f"{n >> 10}K" if n >= 1024 else str(n)
+    return f"{words}x{w}"
+
+
+def readout(part) -> str:
+    """'@1F 7E' for the address being read and its word; '@?' while it's unknown. A
+    DPRAM: both ports' addresses, 'a@1F b@20'."""
+    if part.type.kind == "DPRAM":
+        ad = max(1, -(-int(part.props.get("abits", 8)) // 4))
+        both = [part.state.get(k) for k in ("addr", "addr_b")]
+        return " ".join(f"{p}@{'?' if a is None else f'{a:0{ad}X}'}" for p, a in zip("ab", both))
+    a = part.state.get("addr")
+    if a is None:
+        return "@?"
+    words, known = words_of(part)
+    ad = max(1, -(-int(part.props.get("abits", 8)) // 4))
+    dd = max(1, -(-dbits_of(part.props) // 4))
+    if a >= len(words):
+        return "@?"
+    if known is not None and not known[a]:
+        return f"@{a:0{ad}X} {'X' * dd}"
+    return f"@{a:0{ad}X} {int(words[a]):0{dd}X}"
+
+
+def resolve(project_path, text: str) -> Path:
+    """A typed path: relative ones are in the project's folder."""
+    if not text.strip():
+        raise ValueError("type a file name")
+    p = Path(text.strip()).expanduser()
+    return p if p.is_absolute() else Path(project_path) / p
+
+
+class Session:
+    """The panel's state that isn't drawing: which part, the last assembly."""
+
+    def __init__(self, panel: MemPanel, uid: int) -> None:
+        self.panel = panel
+        self.uid = uid
+        self.seen = None  # the editor text as of the last frame
+        self.due = 0.0  # when to assemble (0: nothing pending)
+        self.recorded = False  # this spell of typing has its undo step already
+        self.template = False  # the editor shows the starter text, untouched
+        self.result: asm.Result | None = None
+        self.result_for = None  # (source, dbits) the result is for
+        self.dragging = False
+
+
+def patch(Editor) -> None:
+    from pyglet.window import key, mouse
+
+    import pijl.ui.editor as E
+
+    Mode = E.Mode
+    init, update = Editor.__init__, Editor.update
+    press, on_text, on_motion = Editor.on_key_press, Editor.on_text, Editor.on_text_motion
+    m_press, m_drag, m_release = Editor.on_mouse_press, Editor.on_mouse_drag, Editor.on_mouse_release
+    m_scroll, move_keys, resize = Editor.on_mouse_scroll, Editor._move_keys, Editor.on_resize
+    board_right, toggle_sv = Editor._board_right, Editor._toggle_sv_panel
+
+    def typing(self) -> bool:
+        s = self._mem
+        return s is not None and s.panel.focused and self.mode is not Mode.PROMPT
+
+    def __init__(self, *a, **k):
+        self._mem_labels = {}  # part -> (its texts, [SDFLabel, ...])
+        self._mem: Session | None = None
+        init(self, *a, **k)
+        MEM.ui = lambda name, parts: _action(self, name, parts)
+
+    def update_(self, dt):
+        update(self, dt)
+        _draw_labels(self)
+        _update_panel(self)
+
+    def on_key_press(self, symbol, modifiers):
+        if typing(self):
+            panel = self._mem.panel
+            ctrl = modifiers & (key.MOD_CTRL | key.MOD_COMMAND)
+            if symbol == key.ESCAPE:
+                panel.focus(False)
+            elif symbol == key.TAB:
+                panel.caret.on_text("    ")
+                panel.after_edit()
+            elif ctrl and symbol == key.A:
+                panel.caret.select_all()
+            elif ctrl and symbol == key.S:
+                return press(self, symbol, modifiers)
+            return True  # (not a shortcut while the editor has the keyboard)
+        return press(self, symbol, modifiers)
+
+    def on_text_(self, text):
+        if typing(self):
+            self._mem.panel.caret.on_text(text)
+            self._mem.panel.after_edit()
+            return
+        return on_text(self, text)
+
+    def on_text_motion(self, motion, select=False):
+        if typing(self):
+            self._mem.panel.caret.on_text_motion(motion, select)
+            self._mem.panel.after_edit()
+            return
+        return on_motion(self, motion, select)
+
+    def on_mouse_press(self, x, y, button, modifiers):
+        s = self._mem
+        if s is not None and self.mode is Mode.IDLE and s.panel.contains(x, y):
+            what = s.panel.hit(x, y)
+            if button == mouse.LEFT:
+                if what == "close":
+                    _close(self)
+                elif what and what.startswith("tab:"):
+                    s.panel.set_mode(what[4:])
+                elif what == "text" and s.panel.mode == "asm":
+                    if not s.panel.focused:
+                        s.panel.focus(True)
+                        s.recorded = False
+                    s.panel.caret.on_mouse_press(x, y, button, modifiers)
+                    s.dragging = True
+                    s.panel.after_edit()
+            return
+        if s is not None and s.panel.focused:
+            s.panel.focus(False)
+        return m_press(self, x, y, button, modifiers)
+
+    def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
+        s = self._mem
+        if s is not None and s.dragging:
+            s.panel.caret.on_mouse_drag(x, y, dx, dy, buttons, modifiers)
+            s.panel.after_edit()
+            return
+        return m_drag(self, x, y, dx, dy, buttons, modifiers)
+
+    def on_mouse_release(self, x, y, button, modifiers):
+        s = self._mem
+        if s is not None and s.dragging:
+            s.dragging = False
+            return
+        return m_release(self, x, y, button, modifiers)
+
+    def on_mouse_scroll(self, x, y, scroll_x, scroll_y):
+        s = self._mem
+        if s is not None and self.mode is not Mode.PROMPT and s.panel.contains(x, y):
+            if scroll_y:
+                s.panel.scroll_by(scroll_y)
+            return
+        return m_scroll(self, x, y, scroll_x, scroll_y)
+
+    def _move_keys(self, dt):
+        if typing(self):
+            return  # (WASD are letters now)
+        return move_keys(self, dt)
+
+    def _board_right(self):
+        right = board_right(self)
+        return min(right, self._mem.panel.x) if self._mem is not None else right
+
+    def on_resize(self, width, height):
+        resize(self, width, height)
+        if self._mem is not None:
+            self._mem.panel.resize(width, height, E.BAR_H)
+
+    def _toggle_sv_panel(self):
+        if self.sv_panel is None and self._mem is not None:
+            _close(self)  # (one panel on the right at a time)
+        return toggle_sv(self)
+
+    Editor.__init__ = __init__
+    Editor.update = update_
+    Editor.on_key_press = on_key_press
+    Editor.on_text = on_text_
+    Editor.on_text_motion = on_text_motion
+    Editor.on_mouse_press = on_mouse_press
+    Editor.on_mouse_drag = on_mouse_drag
+    Editor.on_mouse_release = on_mouse_release
+    Editor.on_mouse_scroll = on_mouse_scroll
+    Editor._move_keys = _move_keys
+    Editor._board_right = _board_right
+    Editor.on_resize = on_resize
+    Editor._toggle_sv_panel = _toggle_sv_panel
+
+
+PATCHED = ("__init__", "update", "on_key_press", "on_text", "on_text_motion", "on_mouse_press",
+           "on_mouse_drag", "on_mouse_release", "on_mouse_scroll", "_move_keys",
+           "_board_right", "on_resize", "_toggle_sv_panel")  # fmt: skip
+
+
+# ---- actions ------------------------------------------------------------------------------
+
+
+def _action(editor, name: str, parts: list) -> None:
+    if not parts:
+        return
+    if name == "show":
+        open_panel(editor, parts[0])
+    elif name == "import":
+        _import_prompt(editor, parts)
+    elif name == "export":
+        _export_prompt(editor, parts[0])
+
+
+def _label_of(part) -> str:
+    return getattr(part, "label", "") or ""
+
+
+def open_panel(editor, part) -> None:
+    import pijl.ui.editor as E
+
+    if editor.sv_panel is not None:
+        editor._toggle_sv_panel()
+    if editor._mem is None:
+        panel = MemPanel(editor.hud, editor, editor.width, editor.height, E.BAR_H,
+                         editor._pixel_ratio())  # fmt: skip
+        editor._mem = Session(panel, part.uid)
+    s = editor._mem
+    s.uid = part.uid
+    s.result, s.result_for, s.due = None, None, 0.0
+    s.panel.focus(False)
+    rom = part.type.kind == "ROM"
+    s.panel.set_title(_title(part), can_asm=rom)
+    source = part.props.get("source", "") if rom else ""
+    s.template = rom and not source
+    s.panel.set_source(source or (TEMPLATE if rom else ""))
+    s.seen = s.panel.source
+    s.panel.set_mode("asm" if rom and (source or not part.props.get("data")) else "hex")
+
+
+def _close(editor) -> None:
+    if editor._mem is not None:
+        editor._mem.panel.delete()
+        editor._mem = None
+
+
+def _title(part) -> str:
+    label = _label_of(part)
+    return f"{part.type.kind} {capacity(part.props)}" + (f"  {label}" if label else "")
+
+
+def _part(editor):
+    s = editor._mem
+    part = editor.circuit.part_by_uid.get(s.uid) if s is not None else None
+    if part is None or not part.live or part.type.kind not in KINDS:
+        return None
+    return part
+
+
+def _record(editor, part, amend: bool = False) -> None:
+    from pijl.ui.views import Touched
+
+    Touched.part(part.uid)
+    editor._record(amend=amend)
+
+
+def _import_prompt(editor, parts: list) -> None:
+    from pijl.ui.prompt import Prompt
+
+    part = parts[0]
+    rom = part.type.kind == "ROM"
+    kinds = "hex, Intel HEX, Logisim or raw binary" + (", or assembly (.asm)" if rom else "")
+    p = Prompt(
+        editor.hud, editor.width, editor.height,
+        f"Load {_title(part)} from a file",
+        text="", max_len=300,
+        message=f"{kinds}\nfrom {editor.project.name}/ (or type a full path)",
+        hint="Enter: load   Esc: cancel",
+    )  # fmt: skip
+
+    def enter(p) -> None:
+        try:
+            path = resolve(editor.project.path, p.text)
+            if rom and path.suffix.lower() in SOURCE_SUFFIXES:
+                note = load_source(editor, parts, path.read_text())
+            else:
+                note = load_words(editor, parts, path)
+        except (OSError, ValueError) as e:
+            p.set_hint(str(e), danger=True)
+            return
+        editor._close_prompt()
+        editor._notice(f"loaded {path.name}: {note}")
+
+    editor._open_prompt(p, enter)
+
+
+def load_words(editor, parts, path) -> str:
+    """Load a words file into memory parts (one undo step each)."""
+    notes = set()
+    for part in parts:
+        bits, size = dbits_of(part.props), size_of(part.props)
+        words, fmt = memfile.read_words(path, bits)
+        cut = len(words) > size
+        part.props["data"] = memfile.encode(words[:size], bits)
+        if part.type.kind == "ROM":
+            part.props["source"] = ""  # (the source doesn't say these words any more)
+        notes.add(f"{min(len(words), size)} words ({fmt})"
+                  + (f", {len(words) - size} past the end left out" if cut else ""))  # fmt: skip
+        _record(editor, part)
+    _reopen(editor, parts)
+    return "; ".join(sorted(notes))
+
+
+def load_source(editor, parts, source: str) -> str:
+    """Load assembly into ROMs: kept as their source, and their words if it assembles."""
+    note = ""
+    for part in parts:
+        res = _assemble(editor, source, dbits_of(part.props))
+        problems = _problems(res, part)
+        part.props["source"] = source
+        if not problems:
+            part.props["data"] = memfile.encode(res.array(size_of(part.props)),
+                                                dbits_of(part.props))  # fmt: skip
+            note = f"assembled, {res.size} words"
+        else:
+            line, msg = problems[0]
+            note = f"kept the source; it doesn't assemble yet (line {line}: {msg})"
+        _record(editor, part)
+    _reopen(editor, parts)
+    return note
+
+
+def _reopen(editor, parts) -> None:
+    s = editor._mem
+    if s is not None and s.uid in {p.uid for p in parts}:
+        part = _part(editor)
+        if part is not None:
+            open_panel(editor, part)
+
+
+def _export_prompt(editor, part) -> None:
+    from pijl.ui.prompt import Prompt
+
+    rom = part.type.kind == "ROM"
+    source = part.props.get("source", "") if rom else ""
+    base = (_label_of(part) or part.type.kind.lower()).replace(" ", "_")
+    p = Prompt(
+        editor.hud, editor.width, editor.height,
+        f"Save {_title(part)} to a file",
+        text=f"{base}.hex", max_len=300,
+        message=(".hex: plain hex   .bin: raw binary" + ("   .asm: its source" if source else "")
+                 + f"\ninto {editor.project.name}/ (or type a full path)"),
+        hint="Enter: save   Esc: cancel",
+    )  # fmt: skip
+
+    def enter(p) -> None:
+        try:
+            path = resolve(editor.project.path, p.text)
+            fmt = save_to(part, path)
+        except (OSError, ValueError) as e:
+            p.set_hint(str(e), danger=True)
+            return
+        editor._close_prompt()
+        editor._notice(f"saved {_title(part)} to {path.name} ({fmt})")
+
+    editor._open_prompt(p, enter)
+
+
+def save_to(part, path: Path) -> str:
+    """Write a memory part's words (or a ROM's source, for .asm) to `path`."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.suffix.lower() in SOURCE_SUFFIXES:
+        source = part.props.get("source", "")
+        if not source:
+            raise ValueError("this memory has no source: save .hex or .bin")
+        path.write_text(source)
+        return "assembly"
+    words, _ = words_of(part)
+    return memfile.write_words(path, words, dbits_of(part.props))
+
+
+def _assemble(editor, text: str, bits: int) -> asm.Result:
+    """Assemble a ROM's source; #include reads files in the project's folder only."""
+    return asm.assemble(text, bits, include=asm.file_includes(str(editor.project.path)))
+
+
+# ---- the panel, every frame -----------------------------------------------------------------
+
+
+def _problems(res: asm.Result, part) -> list[tuple[int, str]]:
+    out = list(res.errors)
+    size = size_of(part.props)
+    if res.ok and res.size > size:
+        out.append((0, f"the program is {res.size} words; this ROM holds {size}"))
+    return out
+
+
+def _update_panel(editor) -> None:
+    s = editor._mem
+    if s is None:
+        return
+    part = _part(editor)
+    if part is None:
+        _close(editor)
+        return
+    panel = s.panel
+    # (a lone selected memory part, while not typing: the panel follows it)
+    sel = list(editor.selection.parts)
+    if len(sel) == 1 and not panel.focused and sel[0].part.type.kind in KINDS \
+            and sel[0].part.uid != s.uid:  # fmt: skip
+        open_panel(editor, sel[0].part)
+        part = sel[0].part
+    rom = part.type.kind == "ROM"
+    panel.set_title(_title(part), can_asm=rom)
+    words, known = words_of(part)
+    addr = part.state.get("addr")
+    if addr is not None and addr >= len(words):
+        addr = None
+    if rom:
+        _update_source(editor, s, part)
+    if panel.mode == "hex":
+        wrote_t = part.state.get("wrote", 0.0)
+        wrote = addr if time.monotonic() - wrote_t < 0.5 else None
+        panel.show_words(words, known, int(part.props.get("abits", 8)), dbits_of(part.props),
+                         addr, wrote)  # fmt: skip
+        if addr is None:
+            panel.set_summary(f"{len(words)} words of {dbits_of(part.props)} bits"
+                              "   (no address being read)")  # fmt: skip
+        else:
+            panel.set_summary(f"{readout(part)}   ({int(words[addr])})   of {len(words)} words")
+    else:
+        _asm_summary(s, part, addr)
+
+
+def _update_source(editor, s: Session, part) -> None:
+    panel = s.panel
+    text = panel.source
+    stored_source = part.props.get("source", "")
+    if not panel.focused and text != stored_source and not s.template and s.due == 0.0:
+        panel.set_source(stored_source)  # (an undo, a load: the board's source wins)
+        if not stored_source:
+            panel.set_source(TEMPLATE)
+            s.template = True
+        text = panel.source
+        s.seen = text
+        s.result_for = None
+    if text != s.seen:
+        s.seen = text
+        s.template = False
+        s.due = time.monotonic() + ASSEMBLE_WAIT
+        panel.color_source()
+    dbits = dbits_of(part.props)
+    if s.due and time.monotonic() >= s.due:
+        s.due = 0.0
+        res = _assemble(editor, text, dbits)
+        s.result, s.result_for = res, (text, dbits)
+        problems = _problems(res, part)
+        changed = part.props.get("source", "") != text
+        if not problems:
+            data = memfile.encode(res.array(size_of(part.props)), dbits)
+            changed = changed or part.props.get("data", "") != data
+            part.props["data"] = data
+        part.props["source"] = text
+        if changed:
+            _record(editor, part, amend=s.recorded)
+            s.recorded = True
+    if s.result_for != (text, dbits) and s.due == 0.0:
+        s.result = _assemble(editor, text, dbits)
+        s.result_for = (text, dbits)
+
+
+def _asm_summary(s: Session, part, addr) -> None:
+    panel, res = s.panel, s.result
+    if res is None:
+        panel.set_summary("")
+        panel.set_line_marks({})
+        return
+    problems = _problems(res, part)
+    marks = {line - 1: C_ERROR for line, _ in problems if line > 0}
+    live = not s.template and not s.due and not problems
+    pc_line = res.line_at(addr) if addr is not None and live else None
+    if pc_line is not None:
+        marks[pc_line - 1] = C_PC
+    if s.template:
+        panel.set_summary("a starter: type in it to make it this ROM's program")
+    elif problems:
+        line, msg = problems[0]
+        more = f"  (+{len(problems) - 1} more)" if len(problems) > 1 else ""
+        panel.set_summary((f"line {line}: " if line else "") + msg + more, bad=True)
+    else:
+        rules = f", {res.rules} rule{'' if res.rules == 1 else 's'}"
+        panel.set_summary(f"assembled: {res.size} of {size_of(part.props)} words{rules}")
+    panel.set_line_marks(marks, reveal=pc_line - 1 if pc_line is not None else None)
+
+
+# ---- body text ------------------------------------------------------------------------------
+
+
+def _label_specs(part, view) -> list[tuple]:
+    """The text on a memory part's body: (text, x, y, size, color, align), x and y
+    from the body's bottom left."""
+    kind = part.type.kind
+    title = f"{kind} {capacity(part.props)}"
+    w, h = view.w, view.h
+    if kind == "ROM":  # (centered: the name over the window, the readout under it)
+        return [(title, w / 2, h - 25, TITLE_SIZE, ROM_TEXT, "center"),
+                (readout(part), w / 2, 25, INFO_SIZE, _dim(ROM_TEXT), "center")]  # fmt: skip
+    if kind == "REGFILE":
+        from .parts import RF_CELLS, rf_ports
+
+        reads, writes = rf_ports(part.props)
+        n = size_of(part.props)
+        title = f"REGS {n}x{dbits_of(part.props)}" + (" r0=0" if part.props.get("zero") else "")
+        out = [(title, 20, h - 19, TITLE_SIZE, RF_TEXT, "left"),
+               (f"{reads}R {writes}W", w - 20, h - 19, INFO_SIZE, _dim(RF_TEXT), "right")]  # fmt: skip
+        words, known = words_of(part)
+        digits = max(1, -(-dbits_of(part.props) // 4))
+        size = min(CELL_SIZE, 30.0 / (0.62 * digits))
+        for i, (cx, cy) in enumerate(RF_CELLS[:n]):
+            zero = part.props.get("zero") and i == 0
+            text = "0" * digits if zero else (f"{int(words[i]):0{digits}X}" if known is None or known[i]
+                                               else "X" * digits)  # fmt: skip
+            out.append((text, cx, cy, size, RF_TEXT, "center"))
+            out.append((f"r{i}", cx - 17, cy + 15, 6.0, _dim(RF_TEXT), "left"))
+        if n > len(RF_CELLS):
+            out.append((f"+{n - len(RF_CELLS)} more", w / 2, 18, INFO_SIZE, _dim(RF_TEXT), "center"))
+        return out
+    return [(title, 20, h - 19, TITLE_SIZE, RAM_TEXT, "left"),  # (the fingers have the bottom)
+            (readout(part), w - 20, h - 19, INFO_SIZE, _dim(RAM_TEXT), "right")]  # fmt: skip
+
+
+def _dim(color) -> tuple:
+    return tuple(round(c * DIM) for c in color[:3]) + (255,)
+
+
+def _draw_labels(editor) -> None:
+    """Each memory part's name, capacity and readout (a REGFILE's registers too), in
+    world-space text (zooms with the board). Remade when the text changes, moved with
+    the body every frame."""
+    labels = editor._mem_labels
+    live = {p: v for p, v in editor.part_views.items() if p.type.kind in KINDS
+            and p.type.look.titled is False and p.live}  # fmt: skip
+    for part in list(labels):
+        if part not in live:
+            for label in labels.pop(part)[1]:
+                label.delete()
+    text = editor.text
+    for part, view in live.items():
+        specs = _label_specs(part, view)
+        key = tuple(spec[0] for spec in specs)
+        old = labels.get(part)
+        if old is None or old[0] != key:
+            if old is not None:
+                for label in old[1]:
+                    label.delete()
+            made = [text.label(t, 0.0, 0.0, size, color, align)
+                    for t, _x, _y, size, color, align in specs]  # fmt: skip
+            labels[part] = old = (key, made)
+        for label, (_t, x, y, *_rest) in zip(old[1], specs):
+            label.move_to(view.x + x, view.y + y)
+            if label.lifted != view.lifted:
+                label.lifted = view.lifted
