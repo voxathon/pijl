@@ -103,7 +103,11 @@ def rename_project(old: str, new: str) -> str:
         raise ValueError(f"there's no project {old!r}")
     if new == old:
         return new
-    if new.casefold() != old.casefold() and dst.exists():
+    # case-insensitively, so the answer is the same on Linux as on Windows / macOS: "B" is
+    # taken if "b" exists, even where the file system would happily make both
+    if any(n.casefold() == new.casefold() and n != old for n in project_names()) or (
+        new.casefold() != old.casefold() and dst.exists()
+    ):
         raise ValueError(f"there's already a project called {new!r}")
     was_last = last_project() == old
     # (via a temporary name, so changing only the case works on Windows too)

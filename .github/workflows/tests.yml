@@ -1,0 +1,33 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install iverilog and headless GL
+        run: |
+          sudo apt-get update
+          # libegl1 + mesa: pyglet's headless mode (PYGLET_HEADLESS=1) loads libEGL even when
+          # nothing is drawn, and the UI test modules import pyglet.graphics
+          sudo apt-get install -y iverilog libegl1 libgl1 libegl-mesa0 libgl1-mesa-dri
+          iverilog -V
+
+      - name: Install Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Install dependencies
+        run: uv sync --all-extras --all-groups
+
+      - name: Run test suite
+        run: PYGLET_HEADLESS=1 PYTHONPATH=src uv run --no-sync python -m pytest -q

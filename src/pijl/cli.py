@@ -56,7 +56,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("pijl.app")
 
-COMMANDS = ("launch", "gui", "prefs", "run", "list", "bench")
+COMMANDS = ("launch", "gui", "prefs", "run", "list", "bench", "export-sv")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -129,6 +129,25 @@ def main(argv: list[str] | None = None) -> int:
         print(f"pijl: warning: {problem}", file=sys.stderr)
     if args.command == "list":
         return _list(engine, args)
+    if args.command == "export-sv":
+        from .export_sv import export_sv, write_sv
+
+        try:
+            macro = engine.macro(args.macro)
+        except (OSError, ValueError, KeyError) as e:
+            return _fail(f"can't load {args.macro!r}: {e}")
+        try:
+            text = export_sv(engine, macro, top_only=args.top_only)
+        except (OSError, ValueError, KeyError) as e:
+            return _fail(f"can't export {args.macro!r}: {e}")
+        if args.output:
+            try:
+                write_sv(args.output, text)
+            except OSError as e:
+                return _fail(f"can't write {args.output}: {e}")
+        else:
+            sys.stdout.write(text)
+        return 0
     return _run(engine, args)
 
 
@@ -257,6 +276,15 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--seed", type=int, default=0, help="seed for the power-on noise")
     run.add_argument("--raw", action="store_true", help="a raw stream on stdin: vectors of level characters, ? to read (see pydoc pijl.cli)")
     run.add_argument("--bin", action="store_true", help="the binary pipe on stdin / stdout: framed, packed, batched (see pydoc pijl.pipe)")
+    ex = sub.add_parser(
+        "export-sv",
+        parents=[common],
+        help="export a macro as structural SystemVerilog",
+        description="One SV module per macro, zero-delay continuous assigns. See docs/sv-export.md.",
+    )
+    ex.add_argument("macro", help="the top macro: title or id")
+    ex.add_argument("-o", "--output", help="the file to write (default: stdout)")
+    ex.add_argument("--top-only", action="store_true", help="only the top macro's module (no submacros)")
     bench = sub.add_parser(
         "bench",
         parents=[common],
