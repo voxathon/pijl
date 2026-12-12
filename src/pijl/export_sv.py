@@ -15,6 +15,7 @@ never settle), is written down in docs/sv-export.md.
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from .parts.contract import layout_of
@@ -265,20 +266,13 @@ def _split_through(nets: _Nets, uid: int, bus_in: bool, fans: int, shape: _Shape
 # --- one module -----------------------------------------------------------------
 
 
-def _port_list(macro: "MacroType", clocks: list[int]) -> tuple[list[str], list[str], list[int]]:
-    """(input names, output names, widths) in port order; clocks are extra inputs."""
-    ins = _Names()
-    in_names = [
-        _port_name(label, str(i + 1), "in", ins) for i, label in enumerate(macro.ins)
-    ]
-    for _ in clocks:
-        in_names.append(ins.take("clk") if not clocks else ins.take("clk"))
-    out_names = [_port_name(label, str(i + 1), "out", ins) for i, label in enumerate(macro.outs)]
-    return in_names, out_names
-
-
 def _clock_uids(shape: _Shape) -> list[int]:
     return sorted(uid for uid, kind in shape.kinds.items() if kind == "CLK")
+
+
+def _clock_port(i: int, names: _Names) -> str:
+    """The i-th CLK part's port: clk, clk2, clk3, ... in uid order."""
+    return names.take("clk" if i == 0 else f"clk{i + 1}")
 
 
 def _decl(port: str, direction: str, width: int) -> str:
@@ -298,9 +292,9 @@ def _module(engine: "Engine", macro: "MacroType", names: dict[str, str]) -> list
     seen = _Names()
     for i, label in enumerate(macro.ins):
         in_names.append(_port_name(label, str(i + 1), "in", seen))
-    clk_names: dict[int, str] = {}
-    for i, uid in enumerate(clk_uids):
-        clk_names[uid] = seen.take("clk" if not clk_names else "clk") if i == 0 else seen.take("clk")
+    clk_names: dict[int, str] = {
+        uid: _clock_port(i, seen) for i, uid in enumerate(clk_uids)
+    }
     out_names: list[str] = []
     for i, label in enumerate(macro.outs):
         out_names.append(_port_name(label, str(i + 1), "out", seen))
@@ -437,10 +431,9 @@ def _sub_ports(macro: "MacroType") -> tuple[list[str], list[str]]:
     """A sub-module's port names (must match what _module emits)."""
     seen = _Names()
     ins = [_port_name(label, str(i + 1), "in", seen) for i, label in enumerate(macro.ins)]
-    for uid in sorted(
-        uid for uid, d in macro.body.parts.items() if d[0] == "CLK"
-    ):
-        seen.take("clk")
+    clocks = sorted(uid for uid, d in macro.body.parts.items() if d[0] == "CLK")
+    for i in range(len(clocks)):
+        _clock_port(i, seen)
     outs = [_port_name(label, str(i + 1), "out", seen) for i, label in enumerate(macro.outs)]
     return ins, outs
 
@@ -478,7 +471,7 @@ def export_sv(project: Any, macro: str, top_only: bool = False) -> str:
     from .engine import Engine
 
     engine = project if isinstance(project, Engine) else Engine(project)
-    top = engine.macro(macro)
+    top = macro if hasattr(macro, "body") else engine.macro(macro)
     macros = _order(engine, top)
 
     names: dict[str, str] = {}
@@ -500,3 +493,8 @@ def export_sv(project: Any, macro: str, top_only: bool = False) -> str:
         lines.extend(_module(engine, m, names))
         lines.append("")
     return "\n".join(lines).rstrip("\n") + "\n"
+
+
+def write_sv(path: str | Path, text: str) -> None:
+    """Write an export to `path` (UTF-8, newline at the end)."""
+    Path(path).write_text(text, encoding="utf-8", newline="\n")
