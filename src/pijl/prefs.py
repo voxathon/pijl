@@ -24,8 +24,14 @@ from .sim.config import OPTIONS, EngineConfig
 # Under this key in settings.json (the file also remembers the last project).
 KEY = "prefs"
 
-_ENGINE_LABELS = {"dirty": "Dirty-set stepping", "eval": "Evaluator"}
+_ENGINE_LABELS = {
+    "collapse": "Macro collapsing",
+    "dirty": "Dirty-set stepping",
+    "eval": "Evaluator",
+}
 _ENGINE_HINTS = {
+    "collapse": "macros: a body that is purely combinational becomes one lookup table, "
+    "a step sooner than its gates (timing and glitches differ). off: expand every macro",
     "dirty": "adaptive: only run what changed, when that's cheaper. off: run everything",
     "eval": "lut: small gates become lookup tables. batches: each kind runs as arrays",
 }
