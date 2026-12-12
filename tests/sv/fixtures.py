@@ -280,6 +280,42 @@ def ring() -> Snapshot:
     return b.snapshot()
 
 
+def sanitize() -> Snapshot:
+    """`9 weird Names!`: pin labels an SV module header cannot print as they are.
+
+    Every output is driven by its own gate, so the only thing this circuit tests is the
+    port list and its names: an ugly label (`my d!`), reserved words (`wire`, `logic`), an
+    empty label and a numeric one (both fall back to the numbered pin name `in3`/`in4`),
+    and a 2-lane bus (a vector port with lane 0 = bit 0). The macro title is ugly too, so
+    the module name is sanitized as well. The bodies are simple NANDs so that the same
+    vectors can be run on both sides (`test_weird_names`).
+    """
+    b = Board()
+    a = b.switch("my d!")
+    r = b.switch("wire")
+    e = b.switch("", width=1)
+    num = b.switch("9")
+    bus = b.switch("bus", width=2)
+    out_a, out_r = b.led("q out"), b.led("logic")
+    out_e, out_n = b.led("", width=1), b.led("~5")  # lanes: ``out1``, ``out2``
+    out_bus = b.led("out y", width=2)  # a 2-lane port: `output logic [1:0] out_y`
+
+    def both(src, dst, invert=False):
+        g = b.nand()
+        b.wire(src, 0, g, 0)
+        b.wire(src, 0, g, 1) if invert else b.wire(r, 0, g, 1)
+        b.wire(g, 0, dst, 0)
+
+    both(a, out_a)  # ~(my d! & wire)
+    both(a, out_r, invert=True)  # ~my d!  (a NAND with both inputs on one pin)
+    both(e, out_e)
+    both(num, out_n)
+    # `out y` is deliberately undriven: the export must still declare it as a 2-lane
+    # output port (and tie it to z, like pijl's undriven net).
+    del out_bus
+    return b.snapshot()
+
+
 # title -> builder. Order matters: a macro must be built after the ones it places.
 MACROS: dict[str, object] = {
     "d latch": d_latch,
@@ -289,6 +325,7 @@ MACROS: dict[str, object] = {
     "full adder": full_adder,
     "adder 4": adder4,
     "ring": ring,
+    "9 weird Names!": sanitize,
 }
 
 # ---- the input sequences ------------------------------------------------------------
@@ -386,6 +423,10 @@ FIXTURES: list[Fixture] = [
     ),
     # (e) feedback: a combinational loop that the engine reports as X
     Fixture("ring", "ring", [{}], "two inverters in a loop: X, and no oscillation"),
+    # (f) names: driven from the SV side only (`test_weird_names`); pijl's own names for
+    # these pins (`my d!`, `3`, ...) are not what the export prints, so it must not go
+    # through the differential path, which drives both sides with the same keys.
+    Fixture("weird_names", "9 weird Names!", [], "ugly/reserved/empty/numeric labels + a 2-lane bus"),
 ]
 
 
