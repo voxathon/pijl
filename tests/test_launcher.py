@@ -176,11 +176,12 @@ def test_terminal_new_load_and_rename():
 
 
 def test_terminal_settings():
-    start, out = tui("s", "1", "1.5", "off", "batches", "3", "nonsense", "", "q")
+    # Rows: 1 UI scale, 2 power-on noise, 3 macro collapsing, 4 dirty-set, 5 evaluator.
+    start, out = tui("s", "1", "1.5", "3", "macros", "4", "nonsense", "5", "batches", "", "q")
     assert start is None
     values, _ = prefs.load()
     assert values["ui.scale"] == 1.5 and values["engine.eval"] == "batches"
-    assert values["engine.collapse"] == "off"  # (the engine rows ask one per option)
+    assert values["engine.collapse"] == "macros"  # (one row per engine option)
     assert "can't" in out  # the bad dirty value
     assert values["engine.dirty"] == "adaptive"
 
