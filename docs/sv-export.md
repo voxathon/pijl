@@ -43,7 +43,7 @@ the top uses them.
 | `SPLIT` | nothing: its bus and fan lanes are the same nets, wired straight through |
 | a wire / junction / branch | nothing: the joined pins share one net name |
 | a macro (`macro:<id>`) | `<submodule> u<uid> (.pin(net), ...);`, a multi-lane pin as one vector `.d({w2, w1})` (lane 0 last) |
-| anything else (`7SEG`, `HEX`, `BAR`, a part script the exporter doesn't know) | **nothing but a comment**: the part has no driver, so its output nets are undriven and read `z` (see the unsupported-part limit) |
+| anything else (`7SEG`, `HEX`, `BAR`, a part script the exporter doesn't know) | **nothing but a comment**, `// unmapped part <kind> u<uid>: no driver, its output nets read z`: the part gets no driver, so its output nets are undriven and read `z` (see the unsupported-part limit) |
 
 A `SPLIT` narrows a wide pin to narrower *pins*, which an `assign` cannot express
 (a part instance is fine, but every SPLIT model needs a model to instantiate).
@@ -57,10 +57,13 @@ All of it is `assign`, so it is four-state and zero-delay: `x` (unknown, a fight
 an undriven input a gate reads) and `z` (undriven) flow exactly as pijl's engine
 flows them. Every net a part drives is declared as a `wire` (implicitly 1 bit).
 
-`1'z` is never an lvalue: a pin nothing drives reads the literal `1'bz`. A part the
-exporter cannot map gets no driver at all, so it emits only a comment: the net it
-*would* drive is undriven (nothing is assigned to it), and a port that reads it gets
-`assign <port> = 1'bz;` — there is no `1'bx` tie.
+`1'z` is never an lvalue. A part the exporter cannot map gets no driver at all, so it
+emits only a comment: the net it *would* drive is declared and left undriven (nothing is
+assigned to it), and a port that reads it is emitted as a plain read of that net —
+`wire w2;` plus `assign q = w2;`, which reads `z`. The literal spelling
+`assign <port> = 1'bz;` appears only when there is no named net to read, i.e. when the
+port's driver is a pin no wire was named for (a bare `IN -> OUT` macro, measured). There
+is no `1'bx` tie either way.
 
 ## Ports, names and lanes
 
@@ -142,16 +145,21 @@ exporter never invents a `#period`, and an exported module is not self-clocking.
 - **Unsupported parts have no driver, so they read `z`, not `x`.** A part the
   exporter cannot map (a display: `7SEG`, `HEX`, `BAR`; a part script with an `eval`
   the exporter can't express; a `macro:<id>` whose module is not in the export) is
-  written as a single comment, and nothing else. The exporter has no model for it, so
-  the net its output would drive is **undriven**: no `assign` targets it, it keeps
-  `z`, and a module output port that reads it is emitted as `assign <port> = 1'bz;`.
-  There is **no x-tie** and no placeholder driver of any kind.
+  written as a single comment, `// unmapped part <kind> u<uid>: no driver, its output
+  nets read z`, and nothing else. The exporter has no model for it, so the net its
+  output would drive is **undriven**: it is declared (`wire w2;`), no `assign` targets
+  it, and a module output port that reads it is emitted as a plain read of that net
+  (`assign q = w2;`), which is `z`. The literal `1'bz` only shows up when the port has
+  no named net to read (a bare `IN -> OUT` macro: `assign q = 1'bz;`); both spellings
+  read `z`. There is **no x-tie** and no placeholder driver of any kind.
   The honest consequence: `pijl run` *does* execute such a part (a project-local part
   script runs its own `eval` in pijl's engine), while the export cannot, so the two
-  traces **may differ** for a circuit that uses one. That is a documented limit, not
-  silent breakage, and it is why the differential test for such a part only requires
-  `0`/`1` to agree (`x` and `z` are the same "no stable level" answer there). The
-  export never changes the part, the save file or the engine.
+  traces **do differ** for a circuit that uses one — measured for such a fixture: pijl
+  reads the part's passthrough (`q=0`, `q=1`) while the export reads `q=z` for both
+  vectors (`tests/sv/regressions.py`, `unsupported_case`, which asserts exactly that
+  divergence rather than an equality). That is a documented limit, not silent breakage,
+  and it is why that test cannot be a plain differential case. The export never changes
+  the part, the save file or the engine.
 - **Buses are vectors and nothing more.** SPLIT's lane groups, wires of different
   widths and lane indices are all flattened into plain nets; SV sees `[n-1:0]`
   ports and per-lane wires. Two widths wired together is a save-file error in
