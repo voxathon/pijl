@@ -44,8 +44,10 @@ class Prompt:
         empty: str = "nothing here yet",
         message: str = "",
         danger: bool = False,
+        warning: str = "",
     ) -> None:
-        """`message`: a few lines under the title (wrapped); `danger` draws it red.
+        """`message`: a few lines under the title (wrapped; a newline starts a new
+        line); `danger` draws it red. `warning`: more lines after it, always red.
         A prefilled `text` starts selected: typing replaces it, an arrow keeps it."""
         self.batch = batch
         self.edit = LineEdit(text, max_len) if text is not None else None
@@ -69,17 +71,26 @@ class Prompt:
             pyglet.text.Label("M" * 10, font_name=FONT, font_size=SMALL).content_width
             / 10
         )
+        width = int((W - 2 * PAD) / char_w)
+
+        def wrapped(text: str) -> list[str]:
+            return [line for para in text.split("\n") for line in textwrap.wrap(para, width)]
+
         self.message = [
             pyglet.text.Label(
                 line,
                 font_name=FONT,
                 font_size=SMALL,
-                color=T.MENU_DANGER if danger else T.PART_TEXT,
+                color=color,
                 anchor_y="center",
                 batch=batch,
                 group=text_g,
             )
-            for line in textwrap.wrap(message, int((W - 2 * PAD) / char_w))
+            for text, color in (
+                (message, T.MENU_DANGER if danger else T.PART_TEXT),
+                (warning, T.MENU_DANGER),
+            )
+            for line in wrapped(text)
         ]
         self.message_h = len(self.message) * MESSAGE_H + PAD / 2 if self.message else 0
         self._wrap = int((W - 2 * PAD) / char_w)  # (hint lines, in characters)

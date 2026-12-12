@@ -188,6 +188,8 @@ from .sdf_text import SDFText
 from .selection import Selection
 from .spatial import SpatialIndex, ordered
 from .status_bar import BAR_H, StatusBar
+from . import sv_export
+from .sv_panel import SVPanel
 from .sync import ViewSync
 from .text_field import SELECTION_ALPHA, TextMouse, TextTarget, shortcut
 from .views import (
@@ -220,6 +222,7 @@ PIN_LABEL_MODES = ("hidden", "on hover", "always shown")
 SETTLE_TICKS = 64  # settling noise for new parts, see sim/circuit.py
 MACROS = "MACROS"  # the picker collection new macros land in
 NOTICE_SECONDS = 4.0
+SV_PREVIEW_WAIT = 0.15  # s: the SystemVerilog preview re-exports this long after the last edit
 DOUBLE_CLICK = 0.4  # s: a second click on the same picker row within this is treated as mouse bounce
 FIT_MARGIN, FIT_MARGIN_SHARE = (
     60,
@@ -488,6 +491,10 @@ class Editor(pyglet.window.Window):
         )
         # selection
         self.selection = Selection()
+        self.sv_panel: SVPanel | None = None  # the SystemVerilog preview (Ctrl+E)
+        self._sv_board = None  # which board / undo step the preview shows
+        self._sv_due = 0.0  # when to re-export it (a short wait after the last change)
+        self._sv_export: sv_export.Export | None = None
         # Moving a group (dragging, or carrying new parts / a paste): see _begin_move
         self.drag_group: list[PartView] = []  # parts moving
         self.drag_wires: list[WireView] = []  # wires inside the group
@@ -1077,6 +1084,10 @@ class Editor(pyglet.window.Window):
             return
         if self.mode is Mode.IDLE and self.console.contains(x, y):
             return  # (on the console: not the board under it)
+        if self.mode is Mode.IDLE and self.sv_panel is not None and self.sv_panel.contains(x, y):
+            if button == mouse.LEFT:
+                self._sv_click(y)
+            return  # (on the preview: not the board under it)
         wx, wy = self.camera.screen_to_world(x, y)
         in_picker = self.picker.hit(x, y)  # None unless the cursor is over the picker
         tool = (
@@ -1485,6 +1496,7 @@ class Editor(pyglet.window.Window):
             MenuItem(
                 "Open definition", lambda: self._request_open(view.part.type.name)
             ),
+            *self._sv_items(view.part.type.name),
         ]
 
     def _view_inside(self, view: PartView) -> None:
@@ -1748,6 +1760,10 @@ class Editor(pyglet.window.Window):
 
     def on_mouse_scroll(self, x, y, scroll_x, scroll_y):
         self.mouse = (x, y)
+        if self.sv_panel is not None and self.mode is not Mode.PROMPT and self.sv_panel.contains(x, y):
+            if scroll_y:
+                self.sv_panel.scroll_by(scroll_y)
+            return
         if self.mode is Mode.IDLE and self.console.contains(x, y):
             if scroll_y:
                 self.console.page(1 if scroll_y > 0 else -1)
@@ -1860,6 +1876,9 @@ class Editor(pyglet.window.Window):
                     self._start_placing(part)
             elif symbol == key.ESCAPE:
                 self._stop_search(clear=True)
+            return
+        if symbol == key.E and modifiers & key.MOD_CTRL:
+            self._toggle_sv_panel()
             return
         if symbol == key.F and modifiers & key.MOD_CTRL:
             if self.inside:
@@ -2525,6 +2544,7 @@ class Editor(pyglet.window.Window):
                         "Rename...",
                         lambda: self._rename_macro_dialog(p.removeprefix(MACRO)),
                     ),
+                    *self._sv_items(p.removeprefix(MACRO)),
                 ]
             if hit.collection is not None:
                 items.append(MenuItem("Remove from collection", lambda: move(p, None)))
@@ -2776,6 +2796,150 @@ class Editor(pyglet.window.Window):
             self._rename_macro(id, title)
 
         self._open_prompt(p, enter)
+
+    # ---- SystemVerilog export (see sv_export.py, export_sv.py) -------------------------
+
+    def _sv_items(self, id: str) -> list[MenuItem]:
+        """Menu rows for exporting macro `id` to SystemVerilog."""
+        return [
+            MenuItem("Export SystemVerilog...", lambda: self._export_sv_dialog(id)),
+            MenuItem("Copy SystemVerilog", lambda: self._copy_sv(id)),
+        ]
+
+    def _sv_saved(self, id: str | None, then) -> None:
+        """Call then(id) with a macro that's on disk as it is on screen: the open
+        board's unsaved changes are saved (or discarded) first, an untitled board is
+        named and saved. The export reads the saved file, like `pijl export-sv`."""
+        if id is None or (self.doc is not None and id.casefold() == self.doc.casefold()):
+            if self.doc is None and not self.dirty:
+                self._notice("nothing to export yet: build something and save it (Ctrl+S)")
+                return
+
+            def go() -> None:
+                if self.doc is None:
+                    self._notice("export cancelled: the board was never saved")
+                    return
+                then(self.doc)
+
+            self._unsaved_then(go)
+            return
+        then(id)
+
+    def _make_sv(self, id: str) -> sv_export.Export | None:
+        try:
+            return sv_export.make(self.project.path, id)
+        except Exception as e:  # a broken macro file, a part the engine can't load...
+            log_ui.exception("export-sv %s", id)
+            self._report(f"can't export {self._title(id)}: {type(e).__name__}: {e}")
+            return None
+
+    def _export_sv_dialog(self, id: str | None = None) -> None:
+        """Ask where to write macro `id` (default: the open board) as SystemVerilog."""
+        self._sv_saved(id, self._export_sv_prompt)
+
+    def _export_sv_prompt(self, id: str) -> None:
+        ex = self._make_sv(id)
+        if ex is None:
+            return
+        where = f"{self.project.name}/{sv_export.EXPORTS}/"
+        message = f"{ex.summary}\ninto {where} (or type a full path)"
+        p = Prompt(
+            self.hud,
+            self.width,
+            self.height,
+            f"Export {self._title(id)} to SystemVerilog",
+            text=sv_export.default_name(ex),
+            max_len=200,
+            message=message,
+            warning=ex.warning,
+            hint="Enter: export   Esc: cancel",
+        )
+
+        def enter(p: Prompt) -> None:
+            try:
+                path = sv_export.target(self.project.path, p.text)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                from ..export_sv import write_sv
+
+                write_sv(path, ex.text)
+            except (OSError, ValueError) as e:
+                p.set_hint(str(e), danger=True)
+                return
+            self._close_prompt()
+            self._notice(
+                f"exported {self._title(id)} to {sv_export.shown(self.project.path, path)}"
+                f" ({ex.summary.split(',')[0]})"
+            )
+
+        self._open_prompt(p, enter)
+
+    # ---- the SystemVerilog preview (see sv_panel.py) -----------------------------------
+
+    def _toggle_sv_panel(self) -> None:
+        if self.sv_panel is not None:
+            self.sv_panel.delete()
+            self.sv_panel = self._sv_board = self._sv_export = None
+            return
+        self.sv_panel = SVPanel(self.hud, self.width, self.height, BAR_H, self._pixel_ratio())
+        self._sv_board, self._sv_due = None, 0.0  # (export right away)
+
+    def _update_sv_panel(self) -> None:
+        """Once a frame: re-export the board a moment after it last changed (each edit
+        makes a new history.current), and highlight the selected parts' lines."""
+        panel = self.sv_panel
+        if panel is None or self.history is None:
+            return
+        # (history.current is updated in place: a step is told by the history's state)
+        board = (id(self.history), self.history.state, self.doc)
+        now = time.perf_counter()
+        if board != self._sv_board:
+            if self._sv_board is not None and self._sv_due == 0.0:
+                self._sv_due = now + SV_PREVIEW_WAIT  # (wait for the edits to settle)
+            if now >= self._sv_due:
+                self._sv_board, self._sv_due = board, 0.0
+                self._sv_refresh(self.history.current)
+        if self._sv_export is not None:
+            name = self.doc or "untitled"
+            sel = {v.part.uid for v in self.selection.parts}
+            panel.highlight({i for i, (m, uid) in self._sv_export.origins.items()
+                             if m == name and uid in sel})
+
+    def _sv_refresh(self, board) -> None:
+        try:
+            ex = sv_export.live(self.catalog, board, self.doc, self.doc_title)
+        except Exception as e:  # (a part whose kind is gone, a broken macro...)
+            log_ui.debug("sv preview", exc_info=True)
+            self._sv_export = None
+            self.sv_panel.set_text(f"{type(e).__name__}: {e}", "can't export this board", bad=True)
+            return
+        self._sv_export = ex
+        summary = ex.summary + (f"  ({len(ex.unmapped)} unmapped)" if ex.unmapped else "")
+        self.sv_panel.set_text(ex.text, summary, bad=False)
+
+    def _sv_click(self, sy: float) -> None:
+        """A click on a line of the preview selects the part it came from."""
+        line = self.sv_panel.line_at(sy)
+        ex = self._sv_export
+        if line is None or ex is None or line not in ex.origins:
+            return
+        name, uid = ex.origins[line]
+        if name != (self.doc or "untitled"):
+            return  # (a sub-macro's module: its parts aren't on this board)
+        view = next((v for p, v in self.part_views.items() if p.uid == uid), None)
+        if view is not None:
+            self.selection.set(parts=[view])
+
+    def _copy_sv(self, id: str | None = None) -> None:
+        """Put macro `id`'s SystemVerilog on the clipboard."""
+
+        def copy(id: str) -> None:
+            ex = self._make_sv(id)
+            if ex is None:
+                return
+            self.set_clipboard_text(ex.text)
+            self._notice(f"copied {self._title(id)} as SystemVerilog ({ex.summary.split(',')[0]})")
+
+        self._sv_saved(id, copy)
 
     def _title_taken(self, p: Prompt, id: str, title: str) -> bool:
         """Is `title` another macro's than `id`'s? (Says so in the prompt if it is.)"""
@@ -3539,6 +3703,7 @@ class Editor(pyglet.window.Window):
         self.status.x = self.picker.width + 8  # follows the panel sliding in / out
         self.bar.place(self.picker.width, self.width)
         self._update_console(dt)
+        self._update_sv_panel()
         self._move_keys(dt)
         self._update_zoom_floor(self._board_bounds())
         t0 = time.perf_counter()
@@ -3600,6 +3765,8 @@ class Editor(pyglet.window.Window):
         if self.popover is not None:
             self.popover.layout(width, height)
         self.picker.resize(height, self._pixel_ratio())
+        if self.sv_panel is not None:
+            self.sv_panel.resize(width, height, BAR_H)
 
     def on_draw(self):
         t0 = time.perf_counter()
@@ -3622,7 +3789,11 @@ class Editor(pyglet.window.Window):
 
     def _board_center(self) -> tuple[float, float]:
         """The middle of the visible board (right of the picker, above the bar), screen px."""
-        return (self.picker.width + self.width) / 2, (BAR_H + self.height) / 2
+        return (self.picker.width + self._board_right()) / 2, (BAR_H + self.height) / 2
+
+    def _board_right(self) -> float:
+        """The right edge of the visible board: the window's, or the preview's left."""
+        return self.sv_panel.x if self.sv_panel is not None else self.width
 
     def _board_bounds(self) -> tuple[float, float, float, float] | None:
         """The box around every part and wire, or None for an empty board."""
@@ -3643,7 +3814,7 @@ class Editor(pyglet.window.Window):
         m = max(FIT_MARGIN, FIT_MARGIN_SHARE * max(x1 - x0, y1 - y0))
         x0, y0, x1, y1 = x0 - m, y0 - m, x1 + m, y1 + m
         level = Camera.fit_level(
-            x1 - x0, y1 - y0, self.width - self.picker.width, self.height - BAR_H
+            x1 - x0, y1 - y0, self._board_right() - self.picker.width, self.height - BAR_H
         )
         return (x0, y0, x1, y1), level
 
@@ -4123,6 +4294,12 @@ class Editor(pyglet.window.Window):
             [
                 MenuItem("Controls", self._show_controls),
                 MenuItem("Open macro...", self._open_dialog),
+                MenuItem("Export SystemVerilog...", lambda: self._export_sv_dialog()),
+                MenuItem(
+                    "SystemVerilog preview",
+                    self._toggle_sv_panel,
+                    checked=self.sv_panel is not None,
+                ),
                 MenuItem("Projects", submenu=projects),
                 MenuItem("Back to launcher", self._back_to_launcher),
             ],
