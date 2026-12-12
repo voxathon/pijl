@@ -488,6 +488,23 @@ def _module(engine: "Engine", macro: "MacroType", names: dict[str, str],
                 connects.append(f".clk({clk_name})")  # B2: clocks tick together
             lines.append(f"  {names[sub_id]} u{uid} ({', '.join(connects)});")
             continue
+        t = shape.type_of(uid)
+        hook = getattr(t, "sv", None) if t is not None else None
+        if callable(hook) and uid in shape.layouts:
+            # A part type that writes its own SV (see sv_vector and docs/sv-export.md):
+            # it gets each pin as one vector expression, lane 0 last (LSB), inputs to
+            # read and outputs to drive with continuous assigns, and a name of its own.
+            def vec(is_input: bool, index: int) -> str:
+                width = shape.width(uid, is_input, index)
+                lanes = [expr(_pin(uid, is_input, index, lane)) for lane in range(width)]
+                return lanes[0] if width <= 1 else "{" + ", ".join(reversed(lanes)) + "}"
+
+            ins = [vec(True, i) for i in range(shape.n_in(uid))]
+            outs = [vec(False, i) for i in range(shape.n_out(uid))]
+            own = net_names.take(sanitize(f"{kind}_u{uid}", "p_"))
+            lines.append(where + (f" ({label})" if label and kind not in ("IN", "OUT") else ""))
+            lines.extend(f"  {line}" for line in hook(body.parts[uid][4] or {}, ins, outs, own))
+            continue
         # Unmapped part (a display, a part script the exporter does not know): no driver,
         # so its output nets float at z. See the doc's unsupported-part limit.
         lines.append(f"  // unmapped part {kind} u{uid}: no driver, its output nets read z")

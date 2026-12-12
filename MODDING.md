@@ -76,6 +76,18 @@ files are copied over the old ones, and anything else in its folder stays.
   you click a `KEYBOARD` or a `KEY` (Esc gives them back). Headless,
   `PIJL_IO=stdio` connects `KEYBOARD` to standard input and copies `CONSOLE` to
   standard error. Boards that use them need the mod to open with them in place.
+- **mem** ("Memory") adds a MEMORY collection: `ROM` (`addr` in, `data` out, read
+  on the same step), `RAM` (`addr`, `din`, `we`, `clk` in, `dout` out; it writes on
+  a rising edge of `clk` with `we` high) and `DPRAM` (two such ports on one
+  memory) and `REGFILE` (up to 4 read and 2 write ports, optionally with r0 fixed
+  at 0). They export to SystemVerilog through the part contract's optional `sv()`
+  method. Their sizes are settings, and their words
+  are saved in the board (`props["data"]`, see `pijl/memfile.py`). **Show contents**
+  opens a memory panel on the right with a live hex view and, for a ROM, its program
+  in assembly, assembled as you type with `pijl.asm`. The instruction set is defined
+  by `#ruledef` rules in the source. Files load and save as hex, Intel HEX, Logisim,
+  raw binary or `.asm`. The parts are drawn through the part contract (`Look.face`
+  and `face()`), plus world-space text from `ui.py`. See [docs/memory.md](docs/memory.md).
 - **netlist** ("Netlists") wires up a box from text. Type it in the console (`):
   a line that isn't a command is a netlist line, for the console's box. `run NAME`
   and a box can keep a whole script on itself: `edit` opens it in your text editor
