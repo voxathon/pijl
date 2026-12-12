@@ -1,0 +1,438 @@
+"""Example circuits for the SystemVerilog export, and the input sequences driven through them.
+
+These are the *acceptance* fixtures: each one is built with pijl's own project/save API
+(never by hand-writing JSON), saved into a throwaway data root, and then driven twice --
+once through `pijl run <macro> -` (the line stream) and once through the exported
+SystemVerilog under iverilog -- with the same vectors. The two traces must be identical.
+
+Nothing here is written into `tests/part_scripts/good`: these fixtures use the project's
+own copy of the shipped part scripts (Project.open copies the templates in), so the
+existing part-script tests can't see them.
+
+    uv run python tests/sv/build_fixtures.py out/        # a project to poke at by hand
+
+Conventions that make the differential comparison meaningful:
+
+- **A clock is a switch, not a CLK part.** A `CLK` part's output is a function of the
+  engine's tick count (see parts/templates/io/clock.py), which a zero-delay structural
+  netlist cannot express. Every fixture here exposes its clock as an `IN` pin (a
+  top-level port) and the sequence toggles it. A `CLK` part is therefore a documented
+  limit of the export, not something these tests paper over.
+- **Power-on noise is off** (`--noise 0` / `Engine.harness(..., settle_ticks=0)`). With no
+  noise a fresh gate loop is all `X`, exactly like gate-level SV at time 0, so the two
+  sides start in the same state. Every fixture that has state drives it to a known value
+  with its first vectors before the interesting part of the trace.
+- **Each vector is one line**: drive these switches, then let the circuit settle (pijl) /
+  `#1` to let the nets settle (iverilog). No `step N` lines, so no tick counts appear in
+  the protocol.
+- Only 0/1 are ever driven. Outputs *may* still be `X` (a closed latch nobody has opened
+  yet, or the two-inverter ring below); the trace comparison treats `X` literally, so a
+  side that guesses `0` where the other says `X` fails. Nothing about 0/1 output depends
+  on pijl's tick count, so the comparison stays strict.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+from pathlib import Path
+
+from pijl.project import Project
+from pijl.snapshot import MACRO, Snapshot
+from pijl.storage import MacroStore
+
+PROJECT = "sv-fixtures"
+
+# ---- boards -------------------------------------------------------------------------
+
+
+def pin(uid: int, index: int, is_input: bool):
+    return ("p", uid, is_input, index)
+
+
+def w(src: int, src_pin: int, dst: int, dst_pin: int):
+    """A wire from an output pin to an input pin (of a part or of a placed macro)."""
+    return (pin(src, src_pin, False), pin(dst, dst_pin, True), (), None, None)
+
+
+class Board:
+    """A tiny builder: place parts by hand, wire pins by hand. Positions are cosmetic
+    (the loader wants them; nothing in the export or the engine reads them)."""
+
+    def __init__(self) -> None:
+        self.parts: dict[int, tuple] = {}
+        self.wires: dict[int, tuple] = {}
+        self._next = 1
+
+    def _add(self, kind: str, label: str = "", **props) -> int:
+        uid = self._next
+        self._next += 1
+        self.parts[uid] = (kind, label, 100.0 * (uid % 8), 60.0 * (uid // 8), props)
+        return uid
+
+    # ports
+    def switch(self, label: str, width: int = 1) -> int:
+        return self._add("IN", label, **({"width": width} if width > 1 else {}))
+
+    def led(self, label: str, width: int = 1) -> int:
+        return self._add("OUT", label, **({"width": width} if width > 1 else {}))
+
+    def macro(self, title: str) -> int:
+        return self._add(MACRO + _slug(title))
+
+    # gates (all of them are NAND: every other gate can be built from it, and keeping to
+    # one primitive keeps the fixtures readable and the export's assign set small)
+    def nand(self) -> int:
+        return self._add("NAND")
+
+    def not_(self, src: int, src_pin: int = 0) -> int:
+        """A NAND with both inputs tied together."""
+        g = self.nand()
+        for i in (0, 1):
+            self.wire(src, src_pin, g, i)
+        return g
+
+    def wire(self, src: int, src_pin: int, dst: int, dst_pin: int) -> None:
+        uid = max(self.wires, default=0) + 1
+        self.wires[uid] = w(src, src_pin, dst, dst_pin)
+
+    def bus(self, src: int, src_pin: int, dst: int, dst_pins: list[int]) -> None:
+        for pin_index in dst_pins:
+            self.wire(src, src_pin, dst, pin_index)
+
+    def snapshot(self) -> Snapshot:
+        return Snapshot(dict(self.parts), dict(self.wires))
+
+
+# ---- the macros ---------------------------------------------------------------------
+
+
+def d_latch() -> Snapshot:
+    """`d latch`: a gated D latch from four NANDs (plus one to invert d).
+
+    Inputs `d`, `en`; outputs `q`, `qn`. `en` high: q follows d; `en` low: q holds.
+    """
+    b = Board()
+    d, en = b.switch("d"), b.switch("en")
+    nd = b.not_(d)  # ~d
+    s_bar = b.nand()  # NAND(d, en)   (set, active low)
+    r_bar = b.nand()  # NAND(~d, en)  (reset, active low)
+    q, qn = b.nand(), b.nand()  # the cross-coupled pair
+    out_q, out_qn = b.led("q"), b.led("qn")
+    b.wire(d, 0, s_bar, 0)
+    b.wire(en, 0, s_bar, 1)
+    b.wire(nd, 0, r_bar, 0)
+    b.wire(en, 0, r_bar, 1)
+    b.wire(s_bar, 0, q, 0)
+    b.wire(qn, 0, q, 1)
+    b.wire(r_bar, 0, qn, 0)
+    b.wire(q, 0, qn, 1)
+    b.wire(q, 0, out_q, 0)
+    b.wire(qn, 0, out_qn, 0)
+    return b.snapshot()
+
+
+def dff() -> Snapshot:
+    """`dff`: a positive-edge D flip-flop, two `d latch` macros back to back.
+
+    Inputs `d`, `clk`; outputs `q`, `qn`. The master is transparent while `clk` is low.
+    """
+    b = Board()
+    d, clk = b.switch("d"), b.switch("clk")
+    nclk = b.not_(clk)
+    master, slave = b.macro("d latch"), b.macro("d latch")
+    out_q, out_qn = b.led("q"), b.led("qn")
+    b.wire(d, 0, master, 0)  # master.d <- d
+    b.wire(nclk, 0, master, 1)  # master.en <- ~clk
+    b.wire(master, 0, slave, 0)  # slave.d <- master.q
+    b.wire(clk, 0, slave, 1)  # slave.en <- clk
+    b.wire(slave, 0, out_q, 0)
+    b.wire(slave, 1, out_qn, 0)
+    return b.snapshot()
+
+
+def counter4() -> Snapshot:
+    """`counter 4`: a 4-bit synchronous binary counter out of `dff`s and NANDs.
+
+    Inputs `rst`, `clk`; outputs `q0`..`q3` (q0 the least significant). Every bit is
+    clocked by `clk`; bit i's input is `q_i ^ (q_0 & ... & q_{i-1})`, so the register
+    counts up. While `rst` is high every bit's input is 0, so one clock with `rst` high
+    sets the counter to 0 from an all-X power-on: that is how the trace starts
+    deterministically without power-on noise.
+    """
+    b = Board()
+    clk, rst = b.switch("clk"), b.switch("rst")
+    nrst = b.not_(rst)
+    stages = [b.macro("dff") for _ in range(4)]
+    outs = [b.led(f"q{i}") for i in range(4)]
+
+    def and_of(gates: list[int]) -> int:  # noqa: D401 - a NAND-and-invert
+        acc = gates[0]
+        for g in gates[1:]:
+            n = b.nand()
+            b.wire(acc, 0, n, 0)
+            b.wire(g, 0, n, 1)
+            acc = b.not_(n, 0)
+        return acc
+
+    carries: list[int | None] = [None, None, None, None]  # q0 & ... & q_{i-1}, None: tied high
+    for i in range(4):
+        q = stages[i]
+        if carries[i] is None:  # bit 0 toggles: d = ~q
+            d = b.not_(q, 0)
+        else:
+            nq = b.not_(q, 1)  # ~q, from the dff's qn
+            nc = b.not_(carries[i], 0)  # type: ignore[arg-type]
+            g1, g2 = b.nand(), b.nand()  # ~(c & ~q), ~(~c & q)
+            b.wire(carries[i], 0, g1, 0)  # type: ignore[arg-type]
+            b.wire(nq, 0, g1, 1)
+            b.wire(nc, 0, g2, 0)
+            b.wire(q, 0, g2, 1)
+            d = b.nand()  # c ^ q
+            b.wire(g1, 0, d, 0)
+            b.wire(g2, 0, d, 1)
+        held = b.nand()  # d & ~rst
+        b.wire(d, 0, held, 0)
+        b.wire(nrst, 0, held, 1)
+        final = b.not_(held, 0)
+        b.wire(final, 0, stages[i], 0)  # dff.d
+        b.wire(clk, 0, stages[i], 1)  # dff.clk
+        b.wire(q, 0, outs[i], 0)
+        if i < 3:
+            carries[i + 1] = q if carries[i] is None else and_of([q, carries[i]])
+    return b.snapshot()
+
+
+def half_adder() -> Snapshot:
+    """`half adder`: sum = a ^ b, carry = a & b, out of NANDs only."""
+    b = Board()
+    a, c = b.switch("a"), b.switch("b")
+    n1 = b.nand()  # ~(a&b)
+    n2, n3 = b.nand(), b.nand()  # ~(a&n1), ~(b&n1)
+    s, co = b.nand(), b.nand()
+    out_s, out_c = b.led("sum"), b.led("carry")
+    b.wire(a, 0, n1, 0)
+    b.wire(c, 0, n1, 1)
+    b.wire(a, 0, n2, 0)
+    b.wire(n1, 0, n2, 1)
+    b.wire(c, 0, n3, 0)
+    b.wire(n1, 0, n3, 1)
+    b.wire(n2, 0, s, 0)
+    b.wire(n3, 0, s, 1)
+    b.wire(n1, 0, co, 0)
+    b.wire(n1, 0, co, 1)
+    b.wire(s, 0, out_s, 0)
+    b.wire(co, 0, out_c, 0)
+    return b.snapshot()
+
+
+def full_adder() -> Snapshot:
+    """`full adder`: two half adders and an OR (a NAND of inverted inputs)."""
+    b = Board()
+    a, c, cin = b.switch("a"), b.switch("b"), b.switch("cin")
+    ha1, ha2 = b.macro("half adder"), b.macro("half adder")
+    out_s, out_co = b.led("sum"), b.led("cout")
+    b.wire(a, 0, ha1, 0)
+    b.wire(c, 0, ha1, 1)
+    b.wire(ha1, 0, ha2, 0)  # sum of a,b into the second half adder
+    b.wire(cin, 0, ha2, 1)
+    b.wire(ha2, 0, out_s, 0)
+    # cout = carry(a,b) | carry(a^b, cin):  nand(nand(x,x), nand(y,y))
+    nx, ny = b.not_(ha1, 1), b.not_(ha2, 1)
+    or_gate = b.nand()
+    b.wire(nx, 0, or_gate, 0)
+    b.wire(ny, 0, or_gate, 1)
+    b.wire(or_gate, 0, out_co, 0)
+    return b.snapshot()
+
+
+def adder4() -> Snapshot:
+    """`adder 4`: a pure-combinational 4-bit ripple-carry adder (no state at all)."""
+    b = Board()
+    ins = {f"a{i}": b.switch(f"a{i}") for i in range(4)}
+    ins |= {f"b{i}": b.switch(f"b{i}") for i in range(4)}
+    cin = b.switch("cin")
+    stages = [b.macro("full adder") for _ in range(4)]
+    outs = [b.led(f"s{i}") for i in range(4)]
+    cout = b.led("cout")
+    carry = cin
+    for i in range(4):
+        b.wire(ins[f"a{i}"], 0, stages[i], 0)
+        b.wire(ins[f"b{i}"], 0, stages[i], 1)
+        b.wire(carry, 0, stages[i], 2)
+        b.wire(stages[i], 0, outs[i], 0)
+        carry = stages[i]  # the carry out of this stage feeds the next
+    b.wire(carry, 0, cout, 0)
+    return b.snapshot()
+
+
+def ring() -> Snapshot:
+    """`ring`: two NOTs in a loop, no input. A combinational loop with one stable answer:
+    both sides must report `y` as X (undriven / fighting), not pick a value."""
+    b = Board()
+    n1, n2 = b.nand(), b.nand()
+    out = b.led("y")
+    b.wire(n1, 0, n2, 0)
+    b.wire(n1, 0, n2, 1)
+    b.wire(n2, 0, n1, 0)
+    b.wire(n2, 0, n1, 1)
+    b.wire(n2, 0, out, 0)
+    return b.snapshot()
+
+
+# title -> builder. Order matters: a macro must be built after the ones it places.
+MACROS: dict[str, object] = {
+    "d latch": d_latch,
+    "dff": dff,
+    "counter 4": counter4,
+    "half adder": half_adder,
+    "full adder": full_adder,
+    "adder 4": adder4,
+    "ring": ring,
+}
+
+# ---- the input sequences ------------------------------------------------------------
+
+
+def _counter_vectors(pulses: int = 9, reset_pulses: int = 6) -> list[dict[str, int]]:
+    """`reset_pulses` clock pulses with rst high (walking the counter to 0 from all-X),
+    then rst low and `pulses` counted pulses. One vector per half period."""
+    out = [{"rst": 1, "clk": 0}]
+    for _ in range(reset_pulses):
+        out += [{"rst": 1, "clk": 1}, {"rst": 1, "clk": 0}]
+    out += [{"rst": 0, "clk": 0}, {"rst": 0, "clk": 1}]
+    for _ in range(pulses):
+        out += [{"rst": 0, "clk": 0}, {"rst": 0, "clk": 1}]
+    return out
+
+
+class Fixture:
+    """A top macro, its vectors, and (optionally) output lanes that may be X."""
+
+    def __init__(self, name: str, top: str, vectors: list[dict[str, int]], note: str = ""):
+        self.name = name
+        self.top = top
+        self.vectors = vectors
+        self.note = note
+
+    def __repr__(self) -> str:
+        return f"Fixture({self.name!r}, top={self.top!r}, {len(self.vectors)} vectors)"
+
+
+FIXTURES: list[Fixture] = [
+    # (a) the D latch: stateful, and the first vectors pin its state down
+    Fixture(
+        "d_latch",
+        "d latch",
+        [
+            {"en": 1, "d": 1},  # set: q=1 (from an all-X power-on, in both simulators)
+            {"en": 0, "d": 0},  # closed: holds
+            {"en": 1, "d": 0},  # reset
+            {"en": 0, "d": 1},  # closed: holds 0
+            {"en": 1, "d": 1},
+            {"en": 0, "d": 0},
+            {"en": 1, "d": 0},
+            {"en": 1, "d": 1},
+        ],
+        "gated D latch: transparent, then opaque",
+    ),
+    # (b) the D flip-flop: two latches, so the clock has to be pulsed half a cycle at a time
+    Fixture(
+        "dff",
+        "dff",
+        [
+            {"clk": 0, "d": 1},  # master transparent, slave still X
+            {"clk": 1},  # rising edge: q=1
+            {"clk": 0},  # holds
+            {"d": 0},  # master takes 0, slave holds 1
+            {"clk": 1},  # rising edge: q=0
+            {"clk": 0},
+            {"clk": 1},  # no change on d=0
+            {"clk": 0, "d": 1},
+            {"clk": 1},  # q=1 again
+            {"clk": 0},
+        ],
+        "positive-edge D flip-flop",
+    ),
+    # (c) the counter: same clock protocol, nine pulses
+    Fixture("counter4", "counter 4", _counter_vectors(9), "4-bit binary counter, q0 lowest, synchronous reset"),
+    # (d) the adder: pure combinational, so every vector stands alone
+    Fixture(
+        "adder4",
+        "adder 4",
+        [
+            {"a%i" % 0: 0, "b%i" % 0: 0, "cin": 0},
+            *[
+                {
+                    **{f"a{i}": (a >> i) & 1 for i in range(4)},
+                    **{f"b{i}": (b >> i) & 1 for i in range(4)},
+                    "cin": cin,
+                }
+                for a, b, cin in [
+                    (0, 0, 1),
+                    (1, 0, 0),
+                    (15, 1, 0),
+                    (15, 15, 0),
+                    (15, 15, 1),
+                    (7, 8, 0),
+                    (8, 7, 0),
+                    (10, 5, 1),
+                    (0, 15, 0),
+                    (2, 3, 1),
+                ]
+            ],
+        ],
+        "4-bit ripple-carry adder, all 9 inputs swept",
+    ),
+    # (e) feedback: a combinational loop that the engine reports as X
+    Fixture("ring", "ring", [{}], "two inverters in a loop: X, and no oscillation"),
+]
+
+
+# ---- building the project -----------------------------------------------------------
+
+
+def _slug(title: str) -> str:
+    return title.lower().replace(" ", "-")
+
+
+def build(dest: Path | str, project: str = PROJECT) -> Path:
+    """Write every macro into a fresh project at `dest` and return the project's path.
+
+    `dest` becomes a data root (`dest/projects/<project>`), the same layout
+    `PIJL_DATA` makes, so `pijl -p <returned path> run ...` works and the engine's
+    catalog resolves the placed macros.
+    """
+    root = Path(dest)
+    if root.exists():
+        shutil.rmtree(root)
+    root.mkdir(parents=True)
+    old = os.environ.get("PIJL_DATA")
+    os.environ["PIJL_DATA"] = str(root)
+    try:
+        proj = Project.open(project)
+        store = MacroStore(proj.macros_dir)
+        for title, make in MACROS.items():
+            # save() needs the catalog to know a placed macro's pins; build one afresh
+            # for each macro so it sees the macros saved before it.
+            from pijl.engine import Engine
+
+            store.save(
+                _slug(title),
+                make(),  # type: ignore[operator]
+                Engine(project).catalog,
+                title=title,
+            )
+    finally:
+        if old is None:
+            del os.environ["PIJL_DATA"]
+        else:
+            os.environ["PIJL_DATA"] = old
+    return proj.path
+
+
+if __name__ == "__main__":
+    import sys
+
+    where = build(Path(sys.argv[1]) if len(sys.argv) > 1 else Path("sv-fixtures"))
+    print(where)
