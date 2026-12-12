@@ -118,6 +118,7 @@ import sys
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass
+from dataclasses import replace as _replace
 from enum import Enum, auto
 from pathlib import Path
 
@@ -189,6 +190,9 @@ from .selection import Selection
 from .spatial import SpatialIndex, ordered
 from .status_bar import BAR_H, StatusBar
 from . import sv_export
+from .. import prefs as user_prefs
+from ..sim import config as engine_config
+from ..sim.collapse import CollapsedMacro
 from .sv_panel import SVPanel
 from .sync import ViewSync
 from .text_field import SELECTION_ALPHA, TextMouse, TextTarget, shortcut
@@ -1492,16 +1496,31 @@ class Editor(pyglet.window.Window):
     def _macro_items(self, view: PartView) -> list[MenuItem]:
         """Menu rows for a placed macro: look inside this one, or open its definition."""
         return [
-            MenuItem("View", lambda: self._view_inside(view)),
+            MenuItem(
+                "View (collapsed)" if self._collapsed(view) else "View",
+                lambda: self._view_inside(view),
+            ),
             MenuItem(
                 "Open definition", lambda: self._request_open(view.part.type.name)
             ),
             *self._sv_items(view.part.type.name),
         ]
 
+    @staticmethod
+    def _collapsed(view: PartView) -> bool:
+        """Is this placed macro running as one lookup table (collapse=macros)?"""
+        return isinstance(view.part.type, CollapsedMacro)
+
     def _view_inside(self, view: PartView) -> None:
         """Show a placed macro's insides, live and read-only, in place of what's on
         screen (Esc / Backspace comes back out)."""
+        if self._collapsed(view):
+            # (no parts inside to show: its body was never built, a table answers for it)
+            self._notice(
+                f"{view.part.type.title} is collapsed into one lookup table: nothing inside"
+                " to show (gear menu: Macro collapsing turns it off)"
+            )
+            return
         self._cancel()
         self._forget_hover()
         cam = self.camera
@@ -2875,6 +2894,49 @@ class Editor(pyglet.window.Window):
 
     # ---- the SystemVerilog preview (see sv_panel.py) -----------------------------------
 
+    # ---- macro collapsing (see sim/collapse.py) ----------------------------------------
+
+    def _set_collapse(self, on: bool) -> None:
+        """Turn Macro collapsing on or off: kept in the preferences (the same setting as
+        the launcher's settings page) and applied now, by building the board again in a
+        circuit that does it. (PIJL_ENGINE, if set, still wins at the next start.)"""
+        value = "macros" if on else "off"
+        engine_config.set_default(_replace(self.circuit.config, collapse=value))
+        try:
+            values, _ = user_prefs.load()
+            values["engine.collapse"] = value
+            user_prefs.save(values)
+        except OSError as e:
+            self._report(f"couldn't save the setting: {e}")
+        self._rebuild_circuit()
+        if not on:
+            self._notice("macro collapsing off: every macro runs its own gates")
+            return
+        n = sum(1 for p in self.circuit.parts if isinstance(p.type, CollapsedMacro))
+        self._notice(
+            f"macro collapsing on: {n} macro{'' if n == 1 else 's'} on this board run as one"
+            " lookup table each (the rest have state, a clock or too many inputs)"
+        )
+
+    def _rebuild_circuit(self) -> None:
+        """Build what's on the board again in a fresh circuit with the current engine
+        settings. The board (the snapshot), its undo history and the view stay."""
+        snap = capture(self)
+        self._cancel()
+        self._leave_inside(everything=True)
+        self.selection.clear()
+        self.tiling = None
+        restore(self, EMPTY)
+        self.circuit = Circuit(self.catalog, settle_ticks=self.settle_ticks)
+        self.wire_index.clear()
+        self.part_index.clear()
+        self.wire_table = WireTable(self.world, self.layers, self.wire_index)
+        self.part_table = PartTable(self.world, self.layers, self.text, self.part_index)
+        self.hover_view = None
+        restore(self, snap)
+        Touched.take()  # (nothing changed: the same board, built again)
+        paint(self)
+
     def _toggle_sv_panel(self) -> None:
         if self.sv_panel is not None:
             self.sv_panel.delete()
@@ -3854,6 +3916,11 @@ class Editor(pyglet.window.Window):
             return
         n, c = st["frames"], self.circuit
         hidden = c.hidden_count
+        collapsed = sum(1 for p in c.parts if isinstance(p.type, CollapsedMacro))
+        inside = ", ".join(
+            s for s in (f"+{hidden} in macros" if hidden else "",
+                        f"{collapsed} collapsed" if collapsed else "") if s
+        )
         self.bar.set_stats(
             [  # (rank, text): the bar leaves out the highest ranks first when short on room
                 (0, f"{n / st['time']:.0f} fps"),
@@ -3863,8 +3930,7 @@ class Editor(pyglet.window.Window):
                 (7, f"tick {c.tick}"),
                 (
                     4,
-                    f"{len(c.parts)} parts"
-                    + (f" (+{hidden} in macros)" if hidden else ""),
+                    f"{len(c.parts)} parts" + (f" ({inside})" if inside else ""),
                 ),
                 (5, f"{len(c.wires)} wires"),
                 (8, f"{len(c.net_value)} nets"),
@@ -4299,6 +4365,11 @@ class Editor(pyglet.window.Window):
                     "SystemVerilog preview",
                     self._toggle_sv_panel,
                     checked=self.sv_panel is not None,
+                ),
+                MenuItem(
+                    "Macro collapsing",
+                    lambda: self._set_collapse(self.circuit.config.collapse == "off"),
+                    checked=self.circuit.config.collapse == "macros",
                 ),
                 MenuItem("Projects", submenu=projects),
                 MenuItem("Back to launcher", self._back_to_launcher),
