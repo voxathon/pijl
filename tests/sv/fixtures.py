@@ -626,6 +626,43 @@ def write_custom_part(root: Path | str, project: str = PROJECT) -> Path:
     return path
 
 
+def gates() -> Snapshot:
+    """`gates` (B2): one independent lane per gate row, plus a TRI.
+
+    The original fixtures build every gate out of NAND (see `Board.nand`), so the AND, OR,
+    XOR and NOT rows of the exporter's mapping and its TRI enable ternary were live but
+    unmeasured: mutating any of them left the whole suite green. Here each row drives its
+    own LED, so a wrong row is visible on that lane:
+
+        a, b --AND--> q_and
+        a, b --OR --> q_or
+        a, b --XOR--> q_xor
+        a    --NOT--> q_not
+        a, en--TRI--> q_tri      (en=1 drives a, en=0 is Z)
+
+    Only 0/1 are driven (no floating enable), so the comparison is exact -- pijl reads Z
+    for a released TRI and Icarus reads z, and `harness.normalise` lowercases both.
+    """
+    b = Board()
+    a, b_in, en = b.switch("a"), b.switch("b"), b.switch("en")
+    for kind, label in (("AND", "q_and"), ("OR", "q_or"), ("XOR", "q_xor")):
+        g = b._add(kind)
+        b.wire(a, 0, g, 0)
+        b.wire(b_in, 0, g, 1)
+        q = b.led(label)
+        b.wire(g, 0, q, 0)
+    inv = b._add("NOT")
+    b.wire(a, 0, inv, 0)
+    q_not = b.led("q_not")
+    b.wire(inv, 0, q_not, 0)
+    tri = b._add("TRI")
+    b.wire(a, 0, tri, 0)  # pin 0 = a
+    b.wire(en, 0, tri, 1)  # pin 1 = en
+    q_tri = b.led("q_tri")
+    b.wire(tri, 0, q_tri, 0)
+    return b.snapshot()
+
+
 def clkmod() -> Snapshot:
     """`clkmod` (blocker B2): a *sub-macro that contains a CLK part*.
 
@@ -665,6 +702,7 @@ MACROS.update(
         "collide": collide,
         "clkmod": clkmod,
         "clkwrap": clkwrap,
+        "gates": gates,
     }
 )
 
@@ -699,6 +737,18 @@ FIXTURES.extend(
         Fixture("pull", "pull", [{"a": 0}, {"a": 1}], "inline PULLUP in the middle of a path"),
         # B6: a pin label that collides with a generated net name
         Fixture("collide", "collide", [{"n1": 0}, {"n1": 1}], "pin label n1 vs generated net names"),
+        # B2: every gate row and the TRI enable, one independent lane each. All 4
+        # combinations of (a, b) with the TRI released, then with it enabled -- so a wrong
+        # AND / OR / XOR / NOT row or a swapped TRI enable fails on its own lane.
+        Fixture(
+            "gates",
+            "gates",
+            [
+                *[{"a": a, "b": b, "en": 0} for a in (0, 1) for b in (0, 1)],
+                *[{"a": a, "b": b, "en": 1} for a in (0, 1) for b in (0, 1)],
+            ],
+            "AND/OR/XOR/NOT lanes and a TRI enable",
+        ),
         # B2: a sub-macro with a CLK part placed by a wrapper. One vector per tick; the
         # bench drives the wrapper's `clk` port with the sequence pijl's CLK produces
         # (period 2 -> low on even ticks). `a` exists only so each line is addressable.

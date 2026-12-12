@@ -130,6 +130,21 @@ def test_pin_label_collides_with_net_names(tmp_path):
 
 
 @needs_iverilog
+def test_gate_rows_and_tri(tmp_path):
+    """B2: one lane per exporter gate row -- AND, OR, XOR, NOT -- plus a TRI.
+
+    Every other fixture builds its gates out of NAND (`fixtures.Board.nand`), so the AND,
+    OR, XOR and NOT rows of the mapping and the TRI enable ternary were live but
+    unmeasured: mutating `a & b` to `a | b`, `~a` to `!a`, `a | b` to `a & b`, `a ^ b` to
+    `a | b`, or the TRI condition to `a ? en : 1'bz`, left the suite green. Here each row
+    drives its own output pin, and the four (a, b) combinations are run with the TRI
+    released and again with it enabled, so each mutation fails on its own lane. Exact
+    comparison (pijl trace vs the SV trace, both from different code paths), no licence.
+    """
+    differential.case(tmp_path, "gates")
+
+
+@needs_iverilog
 def test_nested_clock(tmp_path):
     """B2: a sub-macro that contains a CLK part. The wrapper must expose exactly one `clk`
     input, drive it into the sub-instance (`.clk(clk)`), and -- with the bench stepping
