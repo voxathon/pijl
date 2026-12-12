@@ -12,11 +12,12 @@ jobs:
 
       # GL/EGL runtime libs are for pyglet, not iverilog: ~20 test modules
       # import pijl.ui at module level, which imports pyglet.gl, which needs a
-      # native libGL/libEGL at import time. Missing them = a *collection* error,
-      # i.e. pytest exit 2 with no failing assertion (that is what the first CI
-      # run looked like: "Process completed with exit code 2" after ~4 s).
-      # Hypothesis, not a confirmed runner fact -- the ldconfig echo below is
-      # what makes the next run decisive either way.
+      # native libGL/libEGL at import time. Missing them is a *collection*
+      # error, i.e. pytest exit 2 with no failing assertion -- which is what the
+      # first CI run looked like ("Process completed with exit code 2" after ~4 s
+      # of a 20 s job). This is a hypothesis, not a confirmed runner fact (the
+      # job log is auth-gated); the ldconfig echo below is what makes the next
+      # run decisive either way.
       - name: Install iverilog and GL/EGL runtime libs
         run: |
           sudo apt-get update
@@ -35,11 +36,12 @@ jobs:
       - name: Install dependencies
         run: uv sync --all-extras --all-groups
 
-      # The job verdict must stay exactly what pytest says: non-zero on failure,
-      # zero on success. The tee + ::error:: wrapper only exists because job logs
-      # are unreadable to us (403) while the annotations API is not, so a failure
-      # has to name its own FAILED/ERROR ids (a collection error emits no
-      # "FAILED x" line, hence ERROR too, and the explicit exit-2 note).
+      # The job verdict stays exactly what pytest says: non-zero on failure, zero
+      # on success. The tee + ::error:: wrapper exists only because job logs are
+      # unreadable to us (403) while the annotations API is not, so a failure has
+      # to name itself. A collection error emits no "FAILED x" line and pytest's
+      # -rA report also echoes captured log lines starting with "ERROR    ", so
+      # the grep takes exactly one space after ERROR -- short-summary ids only.
       - name: Run test suite
         shell: bash
         run: |
@@ -52,6 +54,7 @@ jobs:
             else
               why="exit $status"
             fi
-            echo "::error title=pytest-failures::pytest $why :: $(grep -E '^(FAILED|ERROR)' pytest.log | head -20 | tr '\n' '|' | tr -d '%\r')"
+            ids=$(grep -E '^(FAILED|ERROR) ' pytest.log | head -20 | tr '\n' '|' | tr -d '%\r')
+            echo "::error title=pytest-failures::pytest $why :: $ids"
           fi
           exit "$status"
