@@ -63,6 +63,19 @@ files are copied over the old ones, and anything else in its folder stays.
   place. The mod draws nothing itself: its parts use `Look.size`, `Look.face` and
   the `face()` hook from the part contract (`pijl/parts/contract.py`), which part
   scripts can use too.
+- **io** ("Host I/O") adds a HOST I/O collection of parts that reach out of the
+  circuit. `KEYBOARD` gives typed characters one at a time (`char`, 8 bits, and
+  `ready` out; a rising edge on `ack` takes one, and `ready` drops while `ack` is
+  high, so `ready` fed back to `ack` through a BUF and on to a CONSOLE's `write`
+  echoes every key). `CONSOLE` is a 32x8 text screen drawn on its body (a rising
+  edge on `write` shows `char`; 10 new line, 8 backspace, 12 clear, 9 tab). `KEY` is
+  1 while a chosen key is held, `WALLCLOCK` a clock in real Hz instead of ticks,
+  `RTC` the time of day (h, m, s buses), and `RNG` draws fresh random bits from the
+  operating system on each rising edge of `next`. The data parts use handshakes, so
+  a circuit works at any simulation speed. Keys stay the editor's shortcuts until
+  you click a `KEYBOARD` or a `KEY` (Esc gives them back). Headless,
+  `PIJL_IO=stdio` connects `KEYBOARD` to standard input and copies `CONSOLE` to
+  standard error. Boards that use them need the mod to open with them in place.
 - **netlist** ("Netlists") wires up a box from text. Type it in the console (`):
   a line that isn't a command is a netlist line, for the console's box. `run NAME`
   and a box can keep a whole script on itself: `edit` opens it in your text editor
