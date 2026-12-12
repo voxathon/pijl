@@ -69,7 +69,7 @@ def sanitize(name: str, prefix: str = "m_") -> str:
     s = re.sub(r"_+", "_", s).strip("_")
     if not s:
         s = "unnamed"
-    if not s[0].isalpha():
+    if not s[0].isalpha() or s[0] == "_":
         s = prefix + s
     if s in RESERVED:
         s += "_"
