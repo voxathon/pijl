@@ -19,7 +19,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from sv import differential, names, toolchain  # noqa: E402
+from sv import differential, names, regressions, toolchain  # noqa: E402
 
 TOOL = toolchain.find()
 needs_iverilog = pytest.mark.skipif(TOOL is None, reason=toolchain.why_not())
@@ -64,3 +64,51 @@ def test_sanitization(tmp_path):
     never imported from the exporter's sanitizer."""
     text = names.check(tmp_path)
     names.compiles(TOOL, tmp_path / "build", text)
+
+
+# ---- the reviewer's confirmed blockers (B1, B3, B4, B5, B6) --------------------------
+#
+# tests/sv/regressions.py holds the fixtures and the two shims a bus pin and an
+# unsupported part need; the assertions below are the acceptance test.
+
+
+@needs_iverilog
+def test_nested_bus_macro(tmp_path):
+    """B1: a placed sub-macro with a 2-lane bus pin. Pre-fix the export connected it as
+    `.d[0](n1)`, which iverilog refuses ("Syntax error in instance port expression(s)");
+    after the fix the traces for d=0,1,2,3 must match pijl's byte for byte."""
+    regressions.bus_case(tmp_path, "buswrap")
+
+
+@needs_iverilog
+def test_unsupported_part(tmp_path):
+    """B3: a project part script the exporter cannot map. The doc's rule is a comment and
+    the output tied to `1'bx` -- pre-fix it emitted `assign 1'bz = 1'bx;`, a syntax error.
+    pijl runs the part, so the *traces* may differ; that is the documented limit."""
+    answers, text = regressions.unsupported_case(tmp_path)
+    assert "pijl export-sv top=unsup" in text, text
+    # recorded, not asserted: pijl's answer for a pass-through part (q=a). The SV side is
+    # x by contract, so the two sides are *expected* to disagree here.
+    assert [line.strip().lower() for line in answers] == ["q=0", "q=1"], answers
+
+
+@needs_iverilog
+def test_buf_floating_input(tmp_path):
+    """B4: a BUF whose input pin is attached to nothing. pijl reads a Z gate input as X,
+    so q=X; the export must read x too (`a & 1'b1`), not z. X == Z is the ring fixture's
+    one licence, used here because the floating wire itself is z in iverilog."""
+    differential.case(tmp_path, "buf_float", unknowns_equal=True)
+
+
+@needs_iverilog
+def test_inline_pullup(tmp_path):
+    """B5: IN a -> PULLUP -> OUT q. A pull is inline and weak: a strong switch wins, so
+    pijl reads q=a. Pre-fix the export drove q strongly to 1 (q=1 for both vectors)."""
+    differential.case(tmp_path, "pull")
+
+
+@needs_iverilog
+def test_pin_label_collides_with_net_names(tmp_path):
+    """B6: an IN labelled `n1`, which is also the exporter's first generated net name.
+    Pre-fix the export redeclared the port (`wire n1;`) and iverilog refused it."""
+    differential.case(tmp_path, "collide")
