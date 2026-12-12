@@ -587,6 +587,35 @@ def write_custom_part(root: Path | str, project: str = PROJECT) -> Path:
     return path
 
 
+def clkmod() -> Snapshot:
+    """`clkmod` (blocker B2): a *sub-macro that contains a CLK part*.
+
+    `pijl`'s CLK is a function of the circuit's global tick (`ctx.tick % period`), so the
+    module that holds it needs one top-level `clk` input in the export, and a wrapper that
+    places this macro has to connect it (`.clk(clk)`) instead of leaving it floating.
+    """
+    b = Board()
+    clk = b._add("CLK", period=2)  # period 2: low on even ticks, high on odd ticks
+    q = b.led("q")
+    b.wire(clk, 0, q, 0)
+    return b.snapshot()
+
+
+def clkwrap() -> Snapshot:
+    """`clkwrap` (blocker B2): places `clkmod`, so the clock is one level down.
+
+    `a` is a plain input the wrapper passes nowhere: it exists so the line stream can
+    address one vector per line and the only thing that changes between lines is the
+    circuit's own tick count.
+    """
+    b = Board()
+    b.switch("a")
+    sub = b.macro("clkmod")
+    q = b.led("q")
+    b.wire(sub, 0, q, 0)
+    return b.snapshot()
+
+
 MACROS.update(
     {
         "bus": bus,
@@ -595,6 +624,8 @@ MACROS.update(
         "buf float": buf_float,
         "pull": pullup,
         "collide": collide,
+        "clkmod": clkmod,
+        "clkwrap": clkwrap,
     }
 )
 
@@ -629,5 +660,14 @@ FIXTURES.extend(
         Fixture("pull", "pull", [{"a": 0}, {"a": 1}], "inline PULLUP in the middle of a path"),
         # B6: a pin label that collides with a generated net name
         Fixture("collide", "collide", [{"n1": 0}, {"n1": 1}], "pin label n1 vs generated net names"),
+        # B2: a sub-macro with a CLK part placed by a wrapper. One vector per tick; the
+        # bench drives the wrapper's `clk` port with the sequence pijl's CLK produces
+        # (period 2 -> low on even ticks). `a` exists only so each line is addressable.
+        Fixture(
+            "clkwrap",
+            "clkwrap",
+            [{"a": i % 2} for i in range(8)],
+            "nested macro containing a CLK part",
+        ),
     ]
 )

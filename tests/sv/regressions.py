@@ -171,3 +171,96 @@ def unsupported_case(tmp_path: Path, name: str = "unsup") -> tuple[list[str], st
     sim_lines, sim_log = testbench.run(tool, Path(tmp_path) / "build", tb_text, exp.text, stem=name)
     assert harness.normalise(sim_lines), f"the simulation printed nothing:\n{sim_log}\n{exp.text}"
     return answers, exp.text
+
+
+# ---- B2: a nested macro that contains a CLK part ------------------------------------
+
+_CLK_TICKS = 1
+
+
+def _one_clk_input(text: str, module: str) -> None:
+    """A module that needs a clock exposes exactly one `clk` input port (B2 rule)."""
+    from . import differential  # noqa: F401  (kept out of the import cycle at module load)
+
+    ports = port_widths(text, module)
+    clks = [p for p in ports if p[0] == "clk"]
+    assert len(clks) == 1, (
+        f"module {module} must expose exactly one `clk` input port, has {clks or 'none'}: "
+        f"{ports}\n--- export ---\n{text}"
+    )
+    assert clks[0][2] == "input", f"module {module}'s clk is {clks[0][2]}, not an input:\n{text}"
+
+
+def clock_case(tmp_path: Path, name: str = "clkwrap", sub: str = "clkmod") -> list[str]:
+    """B2: a sub-macro holding a CLK part, placed by a wrapper.
+
+    The contract of record (sv-fixer's `[fix] ... clk` post, docs/sv-export.md): every
+    module that contains CLK parts directly or in a descendant exposes exactly ONE `clk`
+    input port, its own CLK parts are driven from it, and instances of clock-needing
+    sub-macros connect `.clk(clk)`. Per-part periods are *not* modelled -- one global clk.
+
+    Why the vectors look like this (all measured, not assumed):
+
+    - pijl's CLK is `ctx.tick % period >= (period+1)//2`, so a clock is a function of the
+      circuit's tick count and a free-running clock never reaches a fixpoint: `pijl run
+      clkwrap -` without `--ticks` exits 3 with "not stable after 10000 ticks". The line
+      stream therefore advances the circuit by an exact number of ticks per line.
+    - `clkmod` is deliberately *one gate deep* (`CLK -> q`), and a line advances exactly
+      one tick. That is not a tuned constant: one tick per line is the only rate at which
+      pijl's sampling instant and the export's zero-delay `#1` sampling instant coincide
+      (pijl reads a value `depth` ticks old, the export reads it in the same delta). A
+      deeper body would need a clock pipeline the export does not model -- that is the
+      documented limit, and `fixtures.clkmod`'s docstring says so.
+    - with `period=2` the clock is low on even ticks and high on odd ones, so the bench
+      drives the wrapper's `clk` port with `i % 2` on vector `i`, and pijl's own CLK part
+      produces the same sequence from the tick counter. The two traces are still produced
+      by different code paths (engine vs. iverilog) and compared as text.
+    """
+    tool = toolchain.find()
+    assert tool is not None, toolchain.why_not()
+    root = Path(tmp_path) / "data"
+    project = fixtures.build(root)
+    fixture = {f.name: f for f in fixtures.FIXTURES}[name]
+    env = harness.env_for(root)
+
+    # pijl has no `clk` switch on the wrapper: its clock is the CLK part one level down.
+    answers, piji_log = harness.run_pijl(
+        project, fixture.top, fixture.vectors, env, "--ticks", str(_CLK_TICKS)
+    )
+    exp = exporter.get(project, fixture.top, Path(tmp_path) / f"{name}.sv", root, env, REPO, prefer_cli=True)
+
+    # ---- the structural contract: one `clk` input on both modules, and the instance
+    # connect (pre-fix the export emitted `clkmod u2 (.q(n2));` -- a silent wrong netlist)
+    _one_clk_input(exp.text, exp.top)
+    _one_clk_input(exp.text, sub)
+    instances = re.findall(rf"^\s*{re.escape(sub)}\s+\w+\s*\(([^;]*)\)\s*;", exp.text, re.M)
+    assert instances, f"the export places no {sub!r} instance:\n{exp.text}"
+    for conns in instances:
+        assert re.search(r"\.clk\s*\(\s*clk\s*\)", conns), (
+            f"the {sub} instance does not connect its clock (`.clk(clk)`), got "
+            f"{' '.join(conns.split())}:\n--- export ---\n{exp.text}"
+        )
+
+    # ---- the trace: pijl's clock from the tick counter, the export's from the `clk` port
+    ports = port_widths(exp.text, exp.top)
+    out_names = [n for n, _w, d in ports if d == "output"]
+    driven = [
+        {**vec, "clk": i % 2} for i, vec in enumerate(fixture.vectors)
+    ]  # period 2: low on even ticks, high on odd ticks
+    tb_text, _ = testbench.make_tb(exp.top, ports, driven, out_names)
+    sim_lines, sim_log = testbench.run(tool, Path(tmp_path) / "build", tb_text, exp.text, stem=name)
+
+    kept, sival = harness.normalise(answers), harness.normalise(sim_lines)
+    assert kept == sival, (
+        f"pijl and the exported SystemVerilog disagree on macro {fixture.top!r} (nested clock)\n"
+        + "\n".join(
+            f"vec {n:>2} | {kept[n] if n < len(kept) else '<missing>':<10} | "
+            f"{sival[n] if n < len(sival) else '<missing>'}"
+            for n in range(max(len(kept), len(sival)))
+        )
+        + f"\n--- testbench ---\n{tb_text}\n{piji_log}\n{sim_log}"
+    )
+    # the trace is not allowed to be trivially constant: the clock has to toggle
+    levels = {word.rsplit("=", 1)[1] for line in kept for word in line.split()}
+    assert levels == {"0", "1"}, f"pijl's nested-clock trace does not toggle: {kept}"
+    return kept

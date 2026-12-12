@@ -113,3 +113,12 @@ def test_pin_label_collides_with_net_names(tmp_path):
     """B6: an IN labelled `n1`, which is also the exporter's first generated net name.
     Pre-fix the export redeclared the port (`wire n1;`) and iverilog refused it."""
     differential.case(tmp_path, "collide")
+
+
+@needs_iverilog
+def test_nested_clock(tmp_path):
+    """B2: a sub-macro that contains a CLK part. The wrapper must expose exactly one `clk`
+    input, drive it into the sub-instance (`.clk(clk)`), and -- with the bench stepping
+    that port at pijl's own tick rate -- trace identically. Pre-fix the export emitted
+    `clkmod u2 (.q(n2));`: no clock port at all, a silently wrong netlist."""
+    regressions.clock_case(tmp_path)
