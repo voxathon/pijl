@@ -1,6 +1,6 @@
 [project]
 name = "pijl"
-version = "0.4.0"
+version = "0.4.1"
 description = "A visual logic circuit editor and simulator"
 readme = "README.md"
 authors = [
