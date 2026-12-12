@@ -2,6 +2,7 @@
 
     ROM   addr in, data out; its words are saved in the board
     RAM   addr, din, we, clk in; dout out; writes on clk's rising edge
+    DPRAM two such ports (a and b) on one memory and one clock
 
 They're in the part picker under MEMORY; parts.py says exactly how each behaves.
 "Show contents" (right-click) opens the memory panel along the right edge: a live
@@ -30,6 +31,8 @@ COLORS = {
     "MEM_RAM_BODY": ((24, 92, 58), (186, 150, 72)),  # a circuit board, gold edge
     "MEM_RAM_OFF": (20, 24, 26),  # its chips
     "MEM_RAM_ON": (100, 236, 150),  # ... the ones being touched
+    "MEM_DPRAM_BODY": ((28, 62, 124), (186, 150, 72)),  # a blue board (video memory)
+    "MEM_DPRAM_ON": (110, 200, 255),
 }
 
 

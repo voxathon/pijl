@@ -27,7 +27,7 @@ DIM = 0.62  # the readout, a little dimmer than the name
 TITLE_SIZE, INFO_SIZE = 11.0, 8.5  # pt at zoom 1
 ASSEMBLE_WAIT = 0.35  # seconds after the last keystroke
 SOURCE_SUFFIXES = (".asm", ".s", ".pasm")
-KINDS = ("ROM", "RAM")
+KINDS = ("ROM", "RAM", "DPRAM")
 
 TEMPLATE = """\
 ; This ROM's program, in assembly. The instruction set is yours: each rule
@@ -67,7 +67,12 @@ def capacity(props) -> str:
 
 
 def readout(part) -> str:
-    """'@1F 7E' for the address being read and its word; '@?' while it's unknown."""
+    """'@1F 7E' for the address being read and its word; '@?' while it's unknown. A
+    DPRAM: both ports' addresses, 'a@1F b@20'."""
+    if part.type.kind == "DPRAM":
+        ad = max(1, -(-int(part.props.get("abits", 8)) // 4))
+        both = [part.state.get(k) for k in ("addr", "addr_b")]
+        return " ".join(f"{p}@{'?' if a is None else f'{a:0{ad}X}'}" for p, a in zip("ab", both))
     a = part.state.get("addr")
     if a is None:
         return "@?"

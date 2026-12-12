@@ -1,6 +1,6 @@
 # Memory and assembly
 
-The bundled **mem** mod ("Memory") adds `ROM` and `RAM` to the part picker, under
+The bundled **mem** mod ("Memory") adds `ROM`, `RAM` and `DPRAM` to the part picker, under
 MEMORY. Like the other bundled mods it starts out disabled; turn it on in the
 launcher. The assembler (`pijl.asm`) and the file formats (`pijl.memfile`) are part
 of pijl itself, so `pijl asm` works whether the mod is on or not.
@@ -11,6 +11,7 @@ of pijl itself, so `pijl asm` works whether the mod is on or not.
 |---|---|---|
 | `ROM` | `addr` in, `data` out | `data` is the word at `addr`, on the same step. An address with an X or Z lane reads all X. |
 | `RAM` | `addr`, `din`, `we`, `clk` in, `dout` out | on a rising edge of `clk` with `we` at 1, stores `din` at `addr` (first, so `dout` shows the new word right away). `dout` always reads `addr`. |
+| `DPRAM` | `addr_a`, `din_a`, `we_a`, `addr_b`, `din_b`, `we_b`, `clk` in, `dout_a`, `dout_b` out | two RAM ports on one memory and one clock. Both can read and write on the same edge; if they write the same address, port b's word is kept. Good for register files, video memory a display reads while a CPU writes, and FIFOs. |
 
 Both have **Address bits** (1 to 16: up to 64K words) and **Data bits** (1 to 64)
 in their right-click menu. Changing a size keeps the contents, cut or padded with
@@ -18,7 +19,7 @@ zeros.
 
 - A ROM's words are **saved in the board**, so sharing a board shares its programs.
   A ROM written in assembly keeps its source in the board too.
-- A RAM **starts with** the words saved in the board (none: all zeros) and keeps
+- A RAM or DPRAM **starts with** the words saved in the board (none: all zeros) and keeps
   what it's written while it runs. **Keep these contents** makes what it holds now
   its starting contents. **Reset** goes back to them. **Start unknown** makes every
   word read X until it's written, which catches reads of memory that was never
@@ -28,7 +29,8 @@ They're drawn to be recognizable from across the board. The ROM is a UV-erasable
 EPROM: a ceramic body with a gold edge and DIP legs, and a quartz window. Its die
 glows while idle and goes dark in a lit window while the ROM is being read. The RAM
 is a green memory stick: its eight chips each stand for an eighth of the address
-space and light up while that part is touched. Both show their size and the
+space and light up while that part is touched. The DPRAM is the same stick on a
+blue board, like old video memory. Both show their size and the
 address being read, with its word, on their body.
 
 ## The memory panel
@@ -152,9 +154,38 @@ pijl asm prog.asm --bits 16 --listing  # addresses and words beside the source
 Several files are joined in order, so the instruction set can live in its own file.
 Errors name the file and line, and the exit status is 1 if there were any.
 
+## SystemVerilog
+
+`pijl export-sv` and the editor's SV preview write each memory as an array:
+
+```systemverilog
+// RAM u17
+logic [7:0] ram_u17 [0:255];
+initial begin
+  for (int i = 0; i < 256; i++) ram_u17[i] = '0;
+  ram_u17[7] = 8'h5;
+end
+always_ff @(posedge w16) begin
+  if (w15) ram_u17[{w6, w5, w4}] <= {w14, w13, w12, w11, w10, w9, w8, w7};
+end
+assign w42 = ram_u17[{w6, w5, w4}];
+```
+
+- A ROM gets its words in the `initial` block.
+- A RAM gets its starting words there, or none with **Start unknown**, so the
+  words read `x` the way they read X in pijl.
+- Writes happen in an `always_ff` on the RAM's own `clk` pin.
+- A DPRAM has one `always_ff` with both ports' writes, port b last, so port b
+  still wins a clash.
+
+`tests/test_mem_mod.py` runs a board with all three through iverilog and pijl with
+the same inputs, and requires the same outputs.
+
+Parts from other mods can do the same: a part type with an
+`sv(props, ins, outs, name)` method writes its own SystemVerilog (see
+`pijl/parts/contract.py`).
+
 ## Not yet
 
-- SystemVerilog export doesn't know ROM and RAM yet: they come out as unmapped
-  parts.
-- No dual-port RAM or register file.
 - No `#include` and no macros in the assembler.
+- No register file with more read ports than a DPRAM's two.

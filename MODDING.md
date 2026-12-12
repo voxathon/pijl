@@ -77,8 +77,10 @@ files are copied over the old ones, and anything else in its folder stays.
   `PIJL_IO=stdio` connects `KEYBOARD` to standard input and copies `CONSOLE` to
   standard error. Boards that use them need the mod to open with them in place.
 - **mem** ("Memory") adds a MEMORY collection: `ROM` (`addr` in, `data` out, read
-  on the same step) and `RAM` (`addr`, `din`, `we`, `clk` in, `dout` out; it writes on
-  a rising edge of `clk` with `we` high). Their sizes are settings, and their words
+  on the same step), `RAM` (`addr`, `din`, `we`, `clk` in, `dout` out; it writes on
+  a rising edge of `clk` with `we` high) and `DPRAM` (two such ports on one
+  memory). They export to SystemVerilog through the part contract's optional `sv()`
+  method. Their sizes are settings, and their words
   are saved in the board (`props["data"]`, see `pijl/memfile.py`). **Show contents**
   opens a memory panel on the right with a live hex view and, for a ROM, its program
   in assembly, assembled as you type with `pijl.asm`. The instruction set is defined

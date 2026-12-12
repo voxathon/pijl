@@ -80,14 +80,14 @@ def stored(part) -> np.ndarray:
     return words
 
 
-def _note(part, address: int, wrote: bool = False) -> None:
-    """Remember an access, for the face and the readout."""
+def _note(part, address: int, wrote: bool = False, key: str = "addr") -> None:
+    """Remember an access (to `key`'s port), for the face and the readout."""
     st = part.state
-    if wrote or st.get("addr") != address:
+    if wrote or st.get(key) != address:
         hot = st.setdefault("hot", [0.0] * 8)
         hot[address * 8 // size_of(part.props)] = time.monotonic()
         st["touched"] = time.monotonic()
-    st["addr"] = address
+    st[key] = address
     if wrote:
         st["wrote"] = time.monotonic()
 
@@ -168,11 +168,25 @@ class Rom(PartType):
         elif MEM.ui is not None:
             MEM.ui(name, list(ctx.parts))
 
+    def sv(self, props, ins, outs, name) -> list[str]:
+        n, w = size_of(props), dbits_of(props)
+        return [f"logic [{w - 1}:0] {name} [0:{n - 1}];",
+                *_sv_init(name, _decoded(props), w),
+                f"assign {outs[0]} = {name}[{ins[0]}];"]  # fmt: skip
+
 
 # ---- RAM ----------------------------------------------------------------------------------
 
 RAM_W, RAM_H = 200, 120
-CHIPS = tuple((40.0 + 40.0 * (i % 4), 76.0 - 28.0 * (i // 4)) for i in range(8))
+DP_H = 160  # (a DPRAM: seven inputs down its left side)
+
+
+def _chips(height: float, rows: tuple[float, float], radius: float) -> tuple:
+    """A memory stick's eight chips, 4 by 2, each an eighth of the address space."""
+    return tuple(Mark((x - 7, y), (x + 7, y), radius=radius)
+                 for y in rows for x in (40.0, 80.0, 120.0, 160.0))  # fmt: skip
+
+
 # a memory stick's contact fingers along the bottom, with the key notch in the middle
 FINGERS = tuple(Mark((x, 9.0), (x, 15.0), radius=3.0)
                 for x in range(26, RAM_W - 25, 11) if abs(x - RAM_W / 2) > 8)  # fmt: skip
@@ -184,6 +198,7 @@ class Ram(PartType):
     written while it runs."""
 
     kind = "RAM"
+    ports = 1  # read / write ports: addr, din, we each (then clk); a dout each
     ins = ("addr", "din", "we", "clk")
     outs = ("dout",)
     widths = {"addr": "abits", "din": "dbits", "dout": "dbits"}
@@ -207,7 +222,7 @@ class Ram(PartType):
         swatch="MEM_RAM_BODY",
         size=(RAM_W, RAM_H),
         titled=False,
-        face=tuple(Mark((x - 7, y), (x + 7, y), radius=10.0) for x, y in CHIPS) + FINGERS,
+        face=_chips(RAM_H, (76.0, 48.0), 10.0) + FINGERS,
         face_colors=("MEM_RAM_OFF", "MEM_RAM_ON"),
     )
 
@@ -235,43 +250,48 @@ class Ram(PartType):
             st["mem"], st["known"] = mem & memfile.mask(dbits_of(props)), known
         return st["mem"], st["known"]
 
-    def eval(self, ctx, addr, din, we, clk):
-        edges = _rising(ctx, "clk_was", clk)
-        a_vals, a_known = ints(addr)
-        d_vals, d_known = ints(din)
-        writing = np.asarray(we.is1, bool).reshape(-1)
+    def eval(self, ctx, *ins):
+        edges = _rising(ctx, "clk_was", ins[-1])
+        ports = []
+        for k in range(self.ports):
+            addr, din, we = ins[3 * k : 3 * k + 3]
+            ports.append((*ints(addr), *ints(din), np.asarray(we.is1, bool).reshape(-1)))
         w = dbits_of(ctx.parts[0].props)
         m = memfile.mask(w)
-        out, ok = [], []
+        out = [([], []) for _ in range(self.ports)]
         for i, part in enumerate(ctx.parts):
             mem, known = self._memory(part)
-            if not a_known[i]:
-                part.state["addr"] = None
-                out.append(0)
-                ok.append(False)
-                continue
-            a = int(a_vals[i])
-            if edges[i] and writing[i]:
-                mem[a] = d_vals[i] & m
-                known[a] = bool(d_known[i])
-                part.state["dirty"] = True
-                _note(part, a, wrote=True)
-            else:
-                _note(part, a)
-            out.append(int(mem[a]))
-            ok.append(bool(known[a]))
-        data = Logic.of_ints(np.array(out, np.uint64), w)
-        ok = np.array(ok, bool)
-        if ok.all():
-            return data
-        return where(ok[:, None], data, X)
+            if edges[i]:  # (writes first, in port order: the last port wins a clash)
+                for k, (av, ak, dv, dk, writing) in enumerate(ports):
+                    if writing[i] and ak[i]:
+                        a = int(av[i])
+                        mem[a] = dv[i] & m
+                        known[a] = bool(dk[i])
+                        _note(part, a, wrote=True, key=_ADDR[k])
+            for k, (av, ak, _dv, _dk, _w) in enumerate(ports):
+                words, oks = out[k]
+                if not ak[i]:
+                    part.state[_ADDR[k]] = None
+                    words.append(0)
+                    oks.append(False)
+                    continue
+                a = int(av[i])
+                _note(part, a, key=_ADDR[k])
+                words.append(int(mem[a]))
+                oks.append(bool(known[a]))
+        results = []
+        for words, oks in out:
+            data = Logic.of_ints(np.array(words, np.uint64), w)
+            oks = np.array(oks, bool)
+            results.append(data if oks.all() else where(oks[:, None], data, X))
+        return results[0] if len(results) == 1 else tuple(results)
 
     def changed(self, ctx, key, old) -> None:
         if key == "unknown":  # (as if it had just started)
             for part in ctx.parts:
                 self._reset(part)
 
-    def face(self, ctx, addr, din, we, clk):
+    def face(self, ctx, *ins):
         now = time.monotonic()
         chips = [[now - t < GLOW for t in p.state.get("hot", (0.0,) * 8)] for p in ctx.parts]
         return tuple(np.array(c, bool) for c in zip(*chips)) + (False,) * len(FINGERS)
@@ -293,13 +313,74 @@ class Ram(PartType):
         elif MEM.ui is not None:
             MEM.ui(name, list(ctx.parts))
 
+    def sv(self, props, ins, outs, name) -> list[str]:
+        n, w = size_of(props), dbits_of(props)
+        lines = [f"logic [{w - 1}:0] {name} [0:{n - 1}];"]
+        if props.get("unknown"):
+            lines[0] += "  // starts unknown: every word x until it's written"
+        else:
+            lines += _sv_init(name, _decoded(props), w)
+        clk = ins[-1]
+        if clk == "1'bz":
+            lines.append("// clk isn't connected: it's never written")
+        else:
+            lines.append(f"always_ff @(posedge {clk}) begin" + ("  // the last port wins a clash"
+                                                                if self.ports > 1 else ""))  # fmt: skip
+            for k in range(self.ports):
+                addr, din, we = ins[3 * k : 3 * k + 3]
+                lines.append(f"  if ({we}) {name}[{addr}] <= {din};")
+            lines.append("end")
+        for k in range(self.ports):
+            lines.append(f"assign {outs[k]} = {name}[{ins[3 * k]}];")
+        return lines
+
+
+class DualRam(Ram):
+    """Dual-port memory, one clock: ports a and b each have their own addr, din, we
+    and dout, and both can read and write on the same edge (if they write the same
+    address, b's word is the one kept). Two readers of one memory: a register file,
+    video memory a display reads while a CPU writes, a FIFO."""
+
+    kind = "DPRAM"
+    ports = 2
+    ins = ("addr_a", "din_a", "we_a", "addr_b", "din_b", "we_b", "clk")
+    outs = ("dout_a", "dout_b")
+    widths = {"addr_a": "abits", "din_a": "dbits", "dout_a": "dbits",
+              "addr_b": "abits", "din_b": "dbits", "dout_b": "dbits"}  # fmt: skip
+    look = Look(
+        body="MEM_DPRAM_BODY",
+        swatch="MEM_DPRAM_BODY",
+        size=(RAM_W, DP_H),
+        titled=False,
+        face=_chips(DP_H, (94.0, 56.0), 13.0) + FINGERS,
+        face_colors=("MEM_RAM_OFF", "MEM_DPRAM_ON"),
+    )
+
+
+_ADDR = ("addr", "addr_b")  # (part.state keys: the address each port reads)
+
+
+def _decoded(props) -> np.ndarray:
+    try:
+        return memfile.decode(props.get("data", ""), size_of(props), dbits_of(props))
+    except ValueError:
+        return np.zeros(size_of(props), np.uint64)
+
+
+def _sv_init(name: str, words: np.ndarray, w: int) -> list[str]:
+    """An initial block giving a memory its words (zeros, then the ones that aren't)."""
+    lines = ["initial begin", f"  for (int i = 0; i < {len(words)}; i++) {name}[i] = '0;"]
+    lines += [f"  {name}[{a}] = {w}'h{int(words[a]):x};" for a in np.flatnonzero(words).tolist()]
+    lines.append("end")
+    return lines
+
 
 def words_of(part) -> tuple[np.ndarray, np.ndarray | None]:
     """What a memory part holds right now: (words, known or None)."""
-    if part.type.kind == "RAM":
+    if isinstance(part.type, Ram):
         mem, known = Ram._memory(part)
         return mem, known
     return stored(part), None
 
 
-PARTS: tuple[PartType, ...] = (Rom(), Ram())
+PARTS: tuple[PartType, ...] = (Rom(), Ram(), DualRam())

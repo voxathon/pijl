@@ -326,3 +326,105 @@ def test_the_panel_follows_the_selection_and_closes_with_its_part(ed):
     ed._clear_board()
     frames(ed)
     assert ed._mem is None
+
+
+# ---- SystemVerilog ------------------------------------------------------------------
+
+
+def _sv_tools():
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from sv import regressions, testbench, toolchain
+
+    return regressions, testbench, toolchain
+
+
+def _levels(pin) -> str:
+    """A pin's lanes as `pijl run` and $display("%b") print them: MSB first, x unknown."""
+    st = pin.state
+    ones = np.asarray(st.is1, bool).reshape(-1)
+    known = np.asarray(st.known, bool).reshape(-1)
+    return "".join("1" if o else "0" if k else "x" for o, k in zip(ones, known))[::-1]
+
+
+def test_rom_ram_and_dpram_export_to_sv_that_simulates_the_same(ed, tmp_path):
+    """Differential, like tests/test_sv_export.py: one board with all three memories,
+    driven through the same vectors in pijl and (exported) in iverilog."""
+    from pijl.asm import assemble
+    from pijl.ui.sv_export import live
+
+    regressions, testbench, toolchain = _sv_tools()
+    tool = toolchain.find()
+    if tool is None:
+        pytest.skip(toolchain.why_not())
+    fresh(ed)
+    prog = assemble("#ruledef {\n op {v: u8} => v`8\n}\nop 0x11\nop 0x22\n#addr 9\nop 0xAB")
+    ins = {"ra": 4, "a": 3, "d": 8, "we": 1, "clk": 1, "aa": 3, "ab": 3, "da": 8, "db": 8,
+           "wea": 1, "web": 1}  # fmt: skip
+    outs = {"rq": 8, "q": 8, "qa": 8, "qb": 8}
+    specs = [("IN", -400, 300 - 60 * i, None, n, {"width": w}) for i, (n, w) in enumerate(ins.items())]
+    specs += [("OUT", 500, 300 - 80 * i, None, n, {"width": w}) for i, (n, w) in enumerate(outs.items())]
+
+    def mem_props(kind, **kw):
+        return fresh_props(ed.catalog.get(kind)) | kw
+
+    specs += [
+        ("ROM", 0, 300, None, "", mem_props("ROM", abits=4, data=memfile.encode(prog.array(16), 8))),
+        ("RAM", 0, 100, None, "", mem_props("RAM", abits=3,
+                                           data=memfile.encode([7, 0, 0, 0, 0, 0, 0, 5], 8))),
+        ("DPRAM", 0, -150, None, "", mem_props("DPRAM", abits=3)),
+    ]
+    views = ed.add_parts(specs)
+    by = {v.part.label or v.part.type.kind: v.part for v in views}
+    wire = [("ra", "ROM", 0), ("ROM", "rq", 0)]
+    wire += [(n, "RAM", i) for i, n in enumerate(("a", "d", "we", "clk"))] + [("RAM", "q", 0)]
+    wire += [(n, "DPRAM", i) for i, n in enumerate(("aa", "da", "wea", "ab", "db", "web", "clk"))]
+    wire += [("DPRAM", "qa", 0), ("DPRAM", "qb", 1)]
+    for src, dst, i in wire:
+        if src in outs or dst in outs:  # (a memory's output to an OUT)
+            assert ed.connect(by[src].outputs[i], by[dst].inputs[0]) is not None, (src, dst, i)
+        else:
+            assert ed.connect(by[src].outputs[0], by[dst].inputs[i]) is not None, (src, dst, i)
+    ed._record()
+    by = {k: ed.circuit.part_by_uid[p.uid] for k, p in by.items()}
+    vectors = [
+        {"ra": 0}, {"ra": 1}, {"ra": 9}, {"ra": 2},
+        {"a": 7}, {"a": 0},  # (the RAM's starting words)
+        {"a": 3, "d": 0x5A, "we": 1}, {"clk": 1}, {"clk": 0, "we": 0, "d": 0}, {"a": 0}, {"a": 3},
+        {"aa": 1, "da": 0x0F, "wea": 1, "ab": 2, "db": 0xF0, "web": 1}, {"clk": 1},
+        {"clk": 0, "wea": 0, "web": 0}, {"aa": 2, "ab": 1},
+        {"aa": 4, "da": 1, "ab": 4, "db": 2, "wea": 1, "web": 1}, {"clk": 1},  # (b wins a clash)
+        {"clk": 0, "wea": 0, "web": 0},
+    ]
+    ex = live(ed.catalog, ed.history.current, None)
+    assert "unmapped" not in ex.text and "always_ff" in ex.text
+    ports = regressions.port_widths(ex.text, ex.top)
+    names = {n for n, _w, _d in ports}
+    assert names == set(ins) | set(outs), ports
+    pijl = []
+    for vec in vectors:
+        for name, v in vec.items():
+            by[name].outputs[0].state = v
+        ed.circuit.run_until_stable(50)
+        pijl.append(" ".join(f"{n}={_levels(by[n].inputs[0])}" for n, _w, d in ports if d == "output"))
+    tb = regressions._bus_tb(ex.top, ports, vectors)
+    got, log = testbench.run(tool, tmp_path / "build", tb, ex.text, stem="mem")
+    assert got == pijl, "\n".join(f"{a}   |   {b}" for a, b in zip(pijl, got)) + "\n" + ex.text
+    assert "rq=10101011" in pijl[2] and "qb=00000010" in pijl[-1]  # (not a trivial pass)
+
+
+def test_a_dpram_has_two_ports_and_b_wins_a_clash(mem):
+    c = circuit()
+    dp = add(c, "DPRAM", abits=4)
+    srcs = [bus(c, 4), bus(c, 8), add(c, "IN"), bus(c, 4), bus(c, 8), add(c, "IN"), add(c, "IN")]
+    for s, pin in zip(srcs, dp.inputs):
+        c.connect(s.outputs[0], pin)
+    aa, da, wea, ab, db, web, clk = (s.outputs[0] for s in srcs)
+    aa.state, da.state, wea.state, ab.state, db.state, web.state = 1, 10, True, 2, 20, True
+    pulse(c, clk)
+    assert (value(dp.outputs[0]), value(dp.outputs[1])) == (10, 20)
+    aa.state, ab.state = 2, 1
+    c.run_until_stable(10)
+    assert (value(dp.outputs[0]), value(dp.outputs[1])) == (20, 10)
+    aa.state, ab.state, da.state, db.state = 5, 5, 1, 2
+    pulse(c, clk)
+    assert (value(dp.outputs[0]), value(dp.outputs[1])) == (2, 2)
