@@ -15,6 +15,11 @@ SystemVerilog for. A bare name is written to the project's `exports/` folder; ty
 full path to put it anywhere. Like the command, it exports what's saved, so unsaved
 changes are saved (or discarded) first.
 
+**Ctrl+E** (or ⚙ → SystemVerilog preview) opens a live preview along the right
+edge: the board on screen as SystemVerilog, unsaved changes included, redone a
+moment after each edit. Selecting a part highlights the lines it became; clicking
+a line selects the part it came from.
+
 The export is **purely structural**: every part becomes a zero-delay continuous
 `assign`, a placed macro becomes an instance of its own module, and nothing has a
 `#delay` or an `always` block. It is a picture of the netlist pijl's

@@ -173,3 +173,91 @@ def test_the_menus_offer_it(ed):
     assert {"Export SystemVerilog...", "Copy SystemVerilog"} <= set(opened[1])
     labels = [i.text for i in ed._sv_items(id)]
     assert labels == ["Export SystemVerilog...", "Copy SystemVerilog"]
+
+
+# ---- the live preview (Ctrl+E, see sv_panel.py) ---------------------------------------
+
+
+def test_origins_point_at_each_parts_lines(ed):
+    from pijl.engine import Engine
+    from pijl.export_sv import export_sv
+
+    id = saved_board(ed, "inv six")
+    engine = Engine(ed.project.path)
+    origins: dict = {}
+    text = export_sv(engine, engine.macro(id), origins=origins)
+    assert text == export_sv(engine, engine.macro(id))  # asking for them changes nothing
+    lines = text.split("\n")
+    kinds = {p.uid: p.type.kind for p in ed.part_views}
+    by_kind = {kinds[uid]: lines[i].strip() for i, (m, uid) in origins.items()}
+    assert by_kind["NOT"].startswith("assign ") and "~" in by_kind["NOT"]
+    assert all(m == id for m, _ in origins.values())
+
+
+def test_the_live_export_of_a_saved_board_is_the_saved_export(ed):
+    id = saved_board(ed, "inv seven")
+    ex = sv_export.live(ed.catalog, ed.history.current, ed.doc, ed.doc_title)
+    assert ex.text == cli_text(ed, id)
+
+
+_n = [0]
+
+
+@pytest.fixture
+def panel(ed, monkeypatch):
+    from pyglet.window import key
+
+    import pijl.ui.editor as editor_mod
+
+    monkeypatch.setattr(editor_mod, "SV_PREVIEW_WAIT", 0.0)
+    _n[0] += 1
+    saved_board(ed, f"preview {_n[0]}")
+    ed.dispatch_event("on_key_press", key.E, key.MOD_CTRL)
+    assert ed.sv_panel is not None
+    ed._update_sv_panel()
+    yield ed.sv_panel
+    if ed.sv_panel is not None:
+        ed.dispatch_event("on_key_press", key.E, key.MOD_CTRL)
+    assert ed.sv_panel is None
+
+
+def test_the_preview_follows_edits(ed, panel):
+    before = len(panel.text_lines)
+    assert f"module preview_{_n[0]} (" in panel.text_lines
+    ed.add_part("NOT", 200, 200)
+    ed._record()
+    ed._update_sv_panel()  # (a step: it waits SV_PREVIEW_WAIT, 0 here)
+    ed._update_sv_panel()
+    assert len(panel.text_lines) > before and "2 assigns" not in panel.summary.text
+
+
+def test_selecting_a_part_highlights_its_lines_and_clicking_a_line_selects(ed, panel):
+    not_view = next(v for p, v in ed.part_views.items() if p.type.kind == "NOT")
+    ed.selection.set(parts=[not_view])
+    ed._update_sv_panel()
+    assert panel.highlit and all("~" in panel.text_lines[i] for i in panel.highlit)
+    in_view = next(v for p, v in ed.part_views.items() if p.type.kind == "IN")
+    ed.selection.set(parts=[in_view])
+    ed._update_sv_panel()
+    line = min(panel.highlit)
+
+    ed.selection.set()
+    sy = panel.body_top - 5 - (line - panel.scroll + 0.5) * panel.line_h
+    ed._sv_click(sy)
+    assert ed.selection.parts == {in_view}
+
+
+def test_the_wheel_over_the_preview_scrolls_it_not_the_board(ed, panel):
+    panel.set_text("\n".join(f"// line {i}" for i in range(400)), "long")
+    cam = (ed.camera.x, ed.camera.y, ed.camera.level)
+    ed.dispatch_event("on_mouse_scroll", panel.x + 20, ed.height / 2, 0, -2)
+    assert panel.scroll > 0 and (ed.camera.x, ed.camera.y, ed.camera.level) == cam
+
+
+def test_a_board_that_cant_export_says_why(ed, panel, monkeypatch):
+    def broken(*a, **k):
+        raise KeyError("GONE")
+
+    monkeypatch.setattr(sv_export, "live", broken)
+    ed._sv_refresh(ed.history.current)
+    assert "can't export" in panel.summary.text and "GONE" in panel.text_lines[0]

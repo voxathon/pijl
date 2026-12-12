@@ -334,8 +334,10 @@ def _decl(port: str, direction: str, width: int) -> str:
     return f"  {direction} logic{rng} {port}"
 
 
-def _module(engine: "Engine", macro: "MacroType", names: dict[str, str]) -> list[str]:
-    """The SV lines for one macro's module."""
+def _module(engine: "Engine", macro: "MacroType", names: dict[str, str],
+            origins: dict[int, int] | None = None) -> list[str]:
+    """The SV lines for one macro's module. `origins`, if given, gets {index in the
+    returned list: part uid} for the entries each part becomes."""
     body = macro.body
     shape = _Shape(body, engine.catalog)
     nets = _build_nets(shape)
@@ -407,7 +409,13 @@ def _module(engine: "Engine", macro: "MacroType", names: dict[str, str]) -> list
         "BUF": lambda a: f"{a} & 1'b1",
     }
 
+    _mark, _uid = -1, -1  # where the part before this one started, and which it was
     for uid in sorted(body.parts):
+        if origins is not None and _mark >= 0:
+            # (the lines the previous part made: everything since it started)
+            for k in range(_mark, len(lines)):
+                origins[k] = _uid
+        _mark, _uid = len(lines), uid
         kind = shape.kinds[uid]
         label = body.parts[uid][1]
         where = f"  // {kind} u{uid}" + (f" ({label})" if label and kind in ("IN", "OUT") else "")
@@ -484,6 +492,9 @@ def _module(engine: "Engine", macro: "MacroType", names: dict[str, str]) -> list
         # so its output nets float at z. See the doc's unsupported-part limit.
         lines.append(f"  // unmapped part {kind} u{uid}: no driver, its output nets read z")
 
+    if origins is not None and _mark >= 0:
+        for k in range(_mark, len(lines)):
+            origins[k] = _uid
     lines.append("endmodule")
     return lines
 
@@ -521,16 +532,21 @@ def _order(engine: "Engine", top: "MacroType") -> list["MacroType"]:
     return out
 
 
-def export_sv(project: Any, macro: str, top_only: bool = False) -> str:
-    """The SystemVerilog for `macro` in `project` (an Engine, a project name or path).
+def export_sv(project: Any, macro: str, top_only: bool = False,
+              origins: dict[int, tuple[str, int]] | None = None) -> str:
+    """The SystemVerilog for `macro` in `project` (an Engine, a project name or path,
+    or anything with an Engine's `catalog`, like the editor's).
 
-    The named macro is the top: its module comes last. With `top_only`, only the
-    top module is written (sub-macro modules are left out; the instances stay, so
-    it is meant for peeking, not for compiling on its own).
+    The named macro is the top: its module comes last; `macro` may also be a
+    MacroType (the editor's board, unsaved). With `top_only`, only the top module
+    is written (sub-macro modules are left out; the instances stay, so it is meant
+    for peeking, not for compiling on its own). `origins`, if given, gets
+    {line number in the text, from 0: (macro name, part uid)} for every line a part
+    becomes (the editor highlights a selected part's lines with it).
     """
     from .engine import Engine
 
-    engine = project if isinstance(project, Engine) else Engine(project)
+    engine = project if isinstance(project, Engine) or hasattr(project, "catalog") else Engine(project)
     top = macro if hasattr(macro, "body") else engine.macro(macro)
     macros = _order(engine, top)
 
@@ -550,7 +566,17 @@ def export_sv(project: Any, macro: str, top_only: bool = False) -> str:
     for m in macros:
         if top_only and m is not top:
             continue
-        lines.extend(_module(engine, m, names))
+        local: dict[int, int] | None = {} if origins is not None else None
+        mod = _module(engine, m, names, local)
+        if origins is not None:
+            # an entry of `mod` can hold several text lines (the port list): count them
+            at = sum(1 + e.count("\n") for e in lines)
+            for k, entry in enumerate(mod):
+                if k in local:
+                    for j in range(1 + entry.count("\n")):
+                        origins[at + j] = (m.name, local[k])
+                at += 1 + entry.count("\n")
+        lines.extend(mod)
         lines.append("")
     return "\n".join(lines).rstrip("\n") + "\n"
 

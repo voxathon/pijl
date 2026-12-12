@@ -7,8 +7,9 @@ Editor._export_sv_dialog.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+from types import SimpleNamespace
 
 EXPORTS = "exports"  # the folder in the project an export goes to by default
 _TOP = re.compile(r"^// pijl export-sv top=(\w+)")
@@ -23,6 +24,8 @@ class Export:
     modules: int
     assigns: int
     unmapped: list[str]  # the parts the export has no SystemVerilog for, as it says them
+    # {line number, from 0: (macro id, part uid)}: which part each line came from
+    origins: dict[int, tuple[str, int]] = field(default_factory=dict)
 
     @property
     def summary(self) -> str:
@@ -48,6 +51,22 @@ def make(project_path: Path, macro_id: str) -> Export:
 
     engine = Engine(Path(project_path))
     return parse(export_sv(engine, engine.macro(macro_id)))
+
+
+def live(catalog, board, id: str | None, title: str | None = None) -> Export:
+    """Export the board on screen as it is now, unsaved: `board` is its Snapshot (the
+    editor's history.current), `catalog` the editor's, `id` its macro id (None for an
+    untitled board). Raises what MacroType does for a board it can't build (a part
+    of a kind that's gone: KeyError)."""
+    from ..export_sv import export_sv
+    from ..macros import MacroType
+
+    name = id or "untitled"
+    top = MacroType(name, board, catalog, title or name)
+    origins: dict[int, tuple[str, int]] = {}
+    text = export_sv(SimpleNamespace(catalog=catalog), top, origins=origins)
+    ex = parse(text)
+    return Export(ex.text, ex.top, ex.modules, ex.assigns, ex.unmapped, origins)
 
 
 def parse(text: str) -> Export:
