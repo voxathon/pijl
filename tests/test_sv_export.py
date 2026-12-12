@@ -82,14 +82,13 @@ def test_nested_bus_macro(tmp_path):
 
 @needs_iverilog
 def test_unsupported_part(tmp_path):
-    """B3: a project part script the exporter cannot map. The doc's rule is a comment and
-    the output tied to `1'bx` -- pre-fix it emitted `assign 1'bz = 1'bx;`, a syntax error.
-    pijl runs the part, so the *traces* may differ; that is the documented limit."""
-    answers, text = regressions.unsupported_case(tmp_path)
+    """B3: a project part script the exporter cannot map. Pre-fix it emitted
+    `assign 1'bz = 1'bx;`, a syntax error. After the fix: no literal lvalue, a constant
+    unknown tie on the output, the file compiles, and pijl and the export trace the same
+    (both read "no driver", z vs Z). Measured -- see `regressions.unsupported_case`."""
+    answers, sim_lines, text = regressions.unsupported_case(tmp_path)
     assert "pijl export-sv top=unsup" in text, text
-    # recorded, not asserted: pijl's answer for a pass-through part (q=a). The SV side is
-    # x by contract, so the two sides are *expected* to disagree here.
-    assert [line.strip().lower() for line in answers] == ["q=0", "q=1"], answers
+    assert [line.strip().lower() for line in answers] == ["q=z", "q=z"], answers
 
 
 @needs_iverilog

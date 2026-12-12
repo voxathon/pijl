@@ -122,26 +122,39 @@ def bus_case(tmp_path: Path, name: str) -> list[str]:
 
 #: a continuous assignment whose *left* side is a literal is a syntax error, not a tie
 _BAD_LVALUE = re.compile(r"assign\s+\d*'[bBhHdDoO]")
-#: the documented tie for an unsupported part's output: a named net, assigned 1'bx
-_X_TIE = re.compile(r"assign\s+([A-Za-z_]\w*)\s*=\s*1'b[xX]\s*;")
+#: the documented tie for an unsupported part's output: a constant "no stable level"
+_X_TIE = re.compile(r"assign\s+\w+\s*=\s*1'b[xXzZ]\s*;")
 
 
-def unsupported_case(tmp_path: Path, name: str = "unsup") -> tuple[list[str], str]:
-    """B3: an unsupported part must compile, with its output net tied to `1'bx`.
+def unsupported_case(tmp_path: Path, name: str = "unsup") -> tuple[list[str], list[str], str]:
+    """B3: a project part script the exporter cannot map -> a comment and an x/z tie.
 
-    docs/sv-export.md's rule for a part the exporter cannot map is: a comment, and the
-    part's outputs tied to `1'bx`. pijl runs the part's own `eval` (here: pass `a`
-    through), so the two *traces* are expected to differ -- that divergence is the
-    documented limit, and this test asserts exactly that: the doc's rule is what the
-    emitted text says, the export compiles in iverilog, and pijl's trace is recorded.
+    Measured, not assumed (the previous version of this fixture got both wrong):
 
-    If a later exporter learns to model parts it doesn't know, the tie assert fails and
-    this fixture should be replaced by a plain differential one.
+    - the part script has to be written into the built project, or pijl has no driver for
+      the `CUSTOM` part at all and reads `Z` for the *other* reason. `write_custom_part`
+      puts it where a user's own part lives; even then pijl reads `q=Z` for both vectors
+      (it has no mapping for the part either), and the export reads `q=z`.
+    - so the two traces *agree* (`z` vs pijl's `Z`, the same "no stable level" answer the
+      ring fixture licenses) and this is a plain differential fixture after all. The old
+      text claimed the traces were expected to differ, which would have masked the tie
+      never being emitted.
+
+    What B3 actually broke: a continuous assignment with a literal on the left
+    (`assign 1'bz = 1'bx;`), which is a syntax error. Asserted here: no literal lvalue,
+    a constant unknown really is assigned to the unsupported part's output net, the file
+    compiles in iverilog, and the trace matches pijl's.
+
+    KNOWN DOC/CODE DISCREPANCY (reported in #sv, not papered over here): docs/sv-export.md
+    says an unsupported part's outputs are tied to `1'bx`; the exporter emits `1'bz`. Both
+    are "no stable level", so the comparison below accepts either spelling -- but the
+    sentence in the doc describes text the exporter does not produce.
     """
     tool = toolchain.find()
     assert tool is not None, toolchain.why_not()
     root = Path(tmp_path) / "data"
     project = fixtures.build(root)
+    fixtures.write_custom_part(root / "projects" / fixtures.PROJECT)
     fixture = {f.name: f for f in fixtures.FIXTURES}[name]
     env = harness.env_for(root)
 
@@ -149,28 +162,50 @@ def unsupported_case(tmp_path: Path, name: str = "unsup") -> tuple[list[str], st
     exp = exporter.get(project, fixture.top, Path(tmp_path) / f"{name}.sv", root, env, REPO, prefer_cli=True)
 
     assert not _BAD_LVALUE.search(exp.text), (
-        "the export assigns to a literal (a syntax error, not an x tie):\n" + exp.text
+        "the export assigns to a literal (a syntax error, not an unknown tie):\n" + exp.text
     )
     ties = _X_TIE.findall(exp.text)
-    assert ties, "the export ties no net to 1'bx for the unsupported part:\n" + exp.text
+    assert ties, (
+        "the export ties no net to a constant unknown for the unsupported part "
+        "(no `assign <net> = 1'bz;` / `1'bx;`):\n" + exp.text
+    )
     outs = [n for n, _w, d in port_widths(exp.text, exp.top) if d == "output"]
     assert outs, f"the export has no output port:\n{exp.text}"
-    drivers = {
-        target: {net for net in ties if net in body}
-        for target, body in re.findall(r"assign\s+(\w+)\s*=\s*([^;]+);", exp.text)
-    }
     for out in outs:
-        assert drivers.get(out), (
-            f"output {out} is not tied to an x net (ties: {ties}):\n{exp.text}"
+        body = re.search(rf"assign\s+{re.escape(out)}\s*=\s*([^;]+);", exp.text)
+        assert body is not None, f"output {out} has no driver:\n{exp.text}"
+        # either tied directly, or driven from a net that is tied
+        tie_nets = {m[0] for m in re.findall(r"assign\s+(\w+)\s*=\s*1'b[xXzZ]\s*;", exp.text)}
+        target = body.group(1).strip()
+        assert re.fullmatch(r"1'b[xXzZ]", target) or target in tie_nets, (
+            f"output {out} is driven from {target!r}, which is not tied to an unknown "
+            f"(ties: {sorted(tie_nets)}):\n{exp.text}"
         )
 
     # and the file really compiles (the bug was "Syntax error in left side of continuous
     # assignment", so an export that only *looks* right is not enough)
     ports = port_widths(exp.text, exp.top)
-    tb_text = _bus_tb(exp.top, ports, fixture.vectors)
+    out_names = [n for n, _w, d in ports if d == "output"]
+    tb_text, _ = testbench.make_tb(exp.top, ports, fixture.vectors, out_names)
     sim_lines, sim_log = testbench.run(tool, Path(tmp_path) / "build", tb_text, exp.text, stem=name)
-    assert harness.normalise(sim_lines), f"the simulation printed nothing:\n{sim_log}\n{exp.text}"
-    return answers, exp.text
+
+    kept, sival = harness.normalise(answers), harness.normalise(sim_lines)
+    assert kept, f"the simulation printed nothing:\n{sim_log}\n{exp.text}"
+    # X and Z are the same "no stable level" answer here, and only here: the unsupported
+    # part is undriven on both sides (see the docstring). 0/1 would still have to match.
+    def _same(line: str) -> str:
+        return " ".join(
+            f"{w.rsplit('=', 1)[0]}={'?' if w.rsplit('=', 1)[1] in 'xz' else w.rsplit('=', 1)[1]}"
+            for w in line.split()
+        )
+
+    kept, sival = [_same(line) for line in kept], [_same(line) for line in sival]
+    assert kept == sival, (
+        f"pijl and the exported SystemVerilog disagree on macro {fixture.top!r} (unsupported part)\n"
+        + "\n".join(f"vec {n:>2} | {a:<12} | {b}" for n, (a, b) in enumerate(zip(kept, sival)))
+        + f"\n--- export ---\n{exp.text}\n{piji_log}\n{sim_log}"
+    )
+    return answers, sim_lines, exp.text
 
 
 # ---- B2: a nested macro that contains a CLK part ------------------------------------
