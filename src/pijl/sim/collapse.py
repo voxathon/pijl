@@ -145,7 +145,33 @@ def eligible(macro: MacroType, catalog, cap: int | None = None, depth: int = 0) 
         return False  # (a kind it needs is gone: let the engine fault it, as it does now)
     if not all(_combinational(t, catalog, cap, depth) for t in parts):
         return False
-    return _acyclic(macro)
+    return _loop_of(macro) is None
+
+
+def _purely_combinational(macro: MacroType, catalog, depth: int = 0) -> bool:
+    """Is every kind in this macro's body (nested ones followed in) pure and free of
+    feedback? This is eligibility without the input cap and without building anything: a
+    macro this holds for can be expanded into gates that settle in one pass."""
+    if depth > DEPTH or _loop_of(macro) is not None:
+        return False
+    try:
+        parts = [catalog.get(d[0]) for d in macro.body.parts.values()]
+    except (KeyError, ValueError):
+        return False
+    for t in parts:
+        if t.port is not None:
+            continue
+        if isinstance(t, MacroType):
+            if not _purely_combinational(t, catalog, depth + 1):
+                return False
+        elif not _gate(t):
+            return False
+    return True
+
+
+def _gate(t: PartType) -> bool:
+    """A kind the engine may tabulate: pure, with an eval, outputs, and no joined nets."""
+    return bool(t.pure) and t.has("eval") and bool(t.outs) and not t.joins
 
 
 def _combinational(t: PartType, catalog, cap: int, depth: int) -> bool:
@@ -155,19 +181,22 @@ def _combinational(t: PartType, catalog, cap: int, depth: int) -> bool:
     if t.port is not None:
         return True  # (the body's own IN and OUT: they're what the macro's pins are)
     if isinstance(t, MacroType):
-        # A nested macro is as combinational as its own body is (and this works out and
-        # keeps its table too: the same macro is usually placed somewhere itself).
-        return eligible(t, catalog, cap, depth + 1) and _table(t, catalog) is not None
-    return bool(t.pure) and t.has("eval") and bool(t.outs) and not t.joins
+        # A nested macro is as combinational as its own body is -- whether or not it is
+        # itself tabulated (it may have more inputs than the cap, and still be made of
+        # gates: the outer table is built from expanded bodies either way).
+        return _purely_combinational(t, catalog, depth + 1)
+    return _gate(t)
 
 
-def _acyclic(macro: MacroType) -> bool:
-    """Does the body's wiring have no feedback loop? Each body part is a node and each
-    wire from a part's output to another part's input an edge; a body where two parts can
-    reach each other's inputs (a latch's cross-coupled NANDs) has a loop, and a body whose
-    loop runs through its own ports has one too (the outside can wire the macro back into
-    itself, and then collapsing it would hide a latch inside a "pure" part). So: no loop
-    anywhere in the body's pin graph."""
+def _loop_of(macro: MacroType) -> int | None:
+    """A body part that can reach itself in the body's wiring, or None if there is no
+    feedback loop. Each body part is a node and each wire from a part's output to another
+    part's input an edge; a body where two parts can reach each other's inputs (a latch's
+    cross-coupled NANDs) has a loop, and a body whose loop runs through its own ports has
+    one too (the outside can wire the macro back into itself, and then collapsing it
+    would hide a latch inside a "pure" part). So: no loop anywhere in the body's pin
+    graph. (scipy's strongly connected components: a loop is a component of more than
+    one part -- or one part wired round to itself.)"""
     body = macro.body
     uids = list(body.parts)
     index = {uid: i for i, uid in enumerate(uids)}
@@ -184,12 +213,16 @@ def _acyclic(macro: MacroType) -> bool:
         src, dst = (v, u) if u_in else (u, v)  # from the output end to the input end
         edges.add((index[src], index[dst]))
     if not edges:
-        return True
+        return None
     a, b = (np.array(x, np.intp) for x in zip(*edges))
     n = len(uids)
     graph = coo_matrix((np.ones(len(a), bool), (a, b)), shape=(n, n))
     _, label = connected_components(graph, directed=True, connection="strong")
-    return bool((np.bincount(label, minlength=n) <= 1).all())
+    sizes = np.bincount(label, minlength=n)
+    looped = np.flatnonzero(sizes[label] > 1)
+    if not looped.size:
+        return None
+    return uids[int(looped[0])]
 
 
 # ---- the tables ------------------------------------------------------------------------
@@ -208,48 +241,67 @@ def _table(macro: MacroType, catalog) -> np.ndarray | None:
 
 
 def _build(macro: MacroType, catalog) -> np.ndarray | None:
-    """Settle the expanded body over every row of inputs, and record its outputs."""
+    """Settle the expanded body over every row of inputs, and record its outputs.
+
+    One scratch board holds BLOCK copies of the macro, each with its own input pins; a
+    block of rows is one round of (drive every copy to its row, settle, read). Rows go in
+    blocks because the engine's evals run a kind at a time as array ops: a board with a
+    thousand copies of the body settles a thousand rows for barely more than one row
+    costs. Answers carry over from block to block, so a body one gate deep settles in a
+    step and a deep one in as many steps as it has gates. A block that doesn't settle --
+    an output nothing drives, a fight that never resolves -- makes the macro ineligible: a
+    guessed row would be a wrong answer, so it expands instead."""
     from .circuit import Circuit
     from .config import EngineConfig
 
     k = len(macro.ins)
     rows = 4**k
-    outs = np.zeros((len(macro.outs), rows), CODE)
-    # The reference engine (no collapsing, dirty=off, eval=batches) with settle_ticks=0:
-    # the body settles exactly as an expanded macro's does, and nothing random or
-    # power-on flavoured gets into the table. (Tables are always built from *expanded*
-    # bodies: a collapsed one's timing is exactly what must not be recorded.)
+    limit = 4 * len(macro.body.parts) + 8
+    # The reference engine (dirty=off, eval=batches) with collapse=off and settle_ticks=0:
+    # the body settles as an expanded macro's does, and nothing random or power-on
+    # flavoured gets into the table. (Tables are always built from *expanded* bodies: a
+    # collapsed one's timing is exactly what must not be recorded.)
     c = Circuit(
         catalog,
         settle_ticks=0,
         config=EngineConfig(collapse="off", dirty="off", eval="batches"),
     )
+    block = min(BLOCK, rows)
     try:
-        inst = c.add_part(macro.kind)
-        if inst.type is not macro or len(inst.inputs) != k or len(inst.outputs) != len(macro.outs):
+        insts = [c.add_part(macro.kind) for _ in range(block)]
+        if any(inst.type is not macro for inst in insts):
             return None  # (not the macro it says it is: don't build a table from it)
-        feeds = [c.add_part("IN") for _ in range(k)]
-        leds = [c.add_part("OUT") for _ in macro.outs]
-        for feed, pin in zip(feeds, inst.inputs):
-            c.connect(feed.outputs[0], pin)
-        for pin, led in zip(inst.outputs, leds):
-            c.connect(pin, led.inputs[0])
+        if len(insts[0].inputs) != k or len(insts[0].outputs) != len(macro.outs):
+            return None  # (a shape a table of this shape can't stand in for)
+        feeds = [
+            [c.add_part("IN", live=False) for _ in range(k)] for _ in range(block)
+        ]
+        leds = [
+            [c.add_part("OUT", live=False) for _ in range(len(macro.outs))]
+            for _ in range(block)
+        ]
+        for inst, fs, ls in zip(insts, feeds, leds):
+            for feed, pin in zip(fs, inst.inputs):
+                c.connect(feed.outputs[0], pin)
+            for pin, led in zip(inst.outputs, ls):
+                c.connect(pin, led.inputs[0])
+        states = c._pins.states
+        in_slots = np.array([[feed.outputs[0].slot for feed in fs] for fs in feeds], np.intp)
+        out_slots = np.array([[led.inputs[0].slot for led in ls] for ls in leds], np.intp)
+        outs = np.zeros((len(macro.outs), rows), CODE)
+        codes = (np.arange(rows)[:, None] >> (2 * np.arange(k))[None, :]) & 3
+        for start in range(0, rows, block):
+            stop = min(start + block, rows)
+            states[in_slots[: stop - start]] = codes[start:stop]
+            if c.run_until_stable(limit) is None:
+                return None
+            got = states[out_slots[: stop - start]]
+            if (got > 3).any():
+                return None
+            outs[:, start:stop] = got.T
     except Exception:  # (a body that can't be built here: expand it, as before)
         return None
-    states = c._pins.states
-    feed_slots = [feed.outputs[0].slot for feed in feeds]
-    out_slots = [led.inputs[0].slot for led in leds]
-    # Every row, one at a time: drive the inputs, let it settle, read the outputs. The
-    # previous row's answer is still in there, so settling takes a few steps (as many as
-    # the body is deep); the limit only has to bound a body that never settles at all.
-    limit = 4 * len(macro.body.parts) + 8
-    for n in range(rows):
-        for i, slot in enumerate(feed_slots):
-            states[slot] = (n >> (2 * i)) & 3
-        if c.run_until_stable(limit) is None:
-            return None  # (a body that doesn't settle: never bake a guess in)
-        got = states[out_slots]
-        if (got > 3).any():
-            return None
-        outs[:, n] = got
     return outs
+
+
+BLOCK = 1024  # rows settled at a time: one scratch board with this many copies of the body
