@@ -142,6 +142,7 @@ class _Shape:
     def __init__(self, body, catalog) -> None:
         self.body = body
         self.types: dict[int, Any] = {}
+        self.layouts: dict[int, Any] = {}  # uid -> the Layout the engine reads pins from
         self.widths: dict[int, tuple[int, ...]] = {}  # uid -> (ins widths + outs widths)
         self.kinds: dict[int, str] = {}
         for uid, data in body.parts.items():
@@ -158,12 +159,16 @@ class _Shape:
                 lay = None
             if lay is None:
                 continue
+            self.layouts[uid] = lay
             self.widths[uid] = tuple(lay.widths)
 
     def type_of(self, uid: int):
         return self.types.get(uid)
 
     def n_in(self, uid: int) -> int:
+        lay = self.layouts.get(uid)
+        if lay is not None:
+            return len(lay.ins)
         t = self.types.get(uid)
         return len(t.ins) if t is not None else 0
 
@@ -208,6 +213,12 @@ def _build_nets(shape: _Shape) -> _Nets:
         elif n_out == 1 and n_in >= 1:  # fans in, bus out (flipped)
             _split_through(nets, uid, False, n_in, shape)
 
+    # joins: pins a part joins are ONE net straight through it (PartType.joins), never a
+    # gate. An inline PULLUP/PULLDOWN joins `in` and `out`, so its weak drive and a strong
+    # driver land on the same net -- exactly as the engine resolves it.
+    for uid in sorted(shape.layouts):
+        _join_pins(nets, shape, uid)
+
     for uid, data in body.wires.items():
         src, dst = data[0], data[1]
         width = body.wire_widths.get(uid, 1) or 1
@@ -243,6 +254,25 @@ def _join_end(nets: _Nets, shape: _Shape, uid: int, lane: int, ref) -> None:
         return
     width = shape.width(part, is_input, index)
     nets.union(_wire(uid, lane), _pin(part, is_input, index, min(lane, width - 1)))
+
+
+def _pin_at(shape: _Shape, uid: int, k: int, lane: int) -> tuple:
+    """The pin node for pin `k` (ins, then outs) of `uid`, lane `lane`."""
+    is_input = k < shape.n_in(uid)
+    return _pin(uid, is_input, k if is_input else k - shape.n_in(uid), lane)
+
+
+def _join_pins(nets: _Nets, shape: _Shape, uid: int) -> None:
+    """Union the lanes of every joined pin group of `uid` (one net, no gate)."""
+    for group in shape.layouts[uid].joins:
+        k0, first0, _ = group[0]
+        for k, first, lanes in group[1:]:
+            for i in range(lanes):
+                a = _pin_at(shape, uid, k0, first0 + i)
+                b = _pin_at(shape, uid, k, first + i)
+                nets.add(a)
+                nets.add(b)
+                nets.union(a, b)
 
 
 def _split_through(nets: _Nets, uid: int, bus_in: bool, fans: int, shape: _Shape) -> None:
