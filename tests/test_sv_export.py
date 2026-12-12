@@ -19,7 +19,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from sv import differential, toolchain  # noqa: E402
+from sv import differential, names, toolchain  # noqa: E402
 
 TOOL = toolchain.find()
 needs_iverilog = pytest.mark.skipif(TOOL is None, reason=toolchain.why_not())
@@ -55,3 +55,12 @@ def test_combinational_loop(tmp_path):
     # A combinational loop is exported as the same gate loop; both sides report "no
     # stable level", but pijl says Z where iverilog says x, so X == Z here.
     differential.case(tmp_path, "ring", unknowns_equal=True)
+
+
+@needs_iverilog
+def test_sanitization(tmp_path):
+    """Port names come from the pin labels, sanitized: ugly, reserved, empty, numeric, and
+    a 2-lane bus. The expected names are hardcoded in tests/sv/names.py from the contract,
+    never imported from the exporter's sanitizer."""
+    text = names.check(tmp_path)
+    names.compiles(TOOL, tmp_path / "build", text)
