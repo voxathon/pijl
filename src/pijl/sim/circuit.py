@@ -41,7 +41,9 @@ Model:
     it, a latch that appears all at once -- opened, pasted or placed inside a
     macro -- stays X forever (nothing ever tells it which way to fall), and a
     symmetric one started at 0s and 1s flips between both unstable states
-    forever. Real hardware settles on noise; this is the noise. Only the power-on
+    forever. Real hardware settles on noise; this is the noise. Parts with no
+    inputs (a CLK) never settle: they can't be in a loop, and noise on a clock
+    would only make it skip edges. Only the power-on
     value is random: an X with a real cause (a floating input, a fight) stays X
     and doesn't flicker. Seeded, so the same actions give the same results. Off
     (0) unless asked for.
@@ -412,7 +414,7 @@ class Part:
     (Circuit._rows ...), so a part costs a row, not an object -- the parts inside a
     macro mostly never get one (see Circuit._handle). One handle per slot, so `is`,
     dict keys and sets work as with objects. What part scripts see: kind, type, uid,
-    label, props, state, live, inputs / outputs (pins)."""
+    label, props, state, live, inputs / outputs (pins), stop()."""
 
     # Once a part has a handle, the handle holds its type, uid, kind, label and props
     # itself (the editor reads them all the time; the row's label and props are left
@@ -446,6 +448,11 @@ class Part:
     @state.setter
     def state(self, value: dict[str, Any]) -> None:
         self._state = value
+
+    def stop(self, why: str) -> None:
+        """Ask whatever runs the circuit to pause after this step, saying `why` (a
+        breakpoint). The editor pauses and shows it; headless runs don't stop."""
+        self._c.stop(f"{self.label or self.kind}: {why}")
 
     @property
     def live(self) -> bool:
@@ -662,6 +669,7 @@ class Circuit:
         self.tick = 0
         self.faults: dict[str, str] = {}  # kind -> why it's disabled (a hook raised)
         self.errors: list[str] = []  # new fault messages, for the UI to pick up
+        self.stops: list[str] = []  # asks to pause (Part.stop), for the UI to pick up
         self._kinds_dirty = True
         self._kinds: dict[PartType, list[Part]] = {}  # instances grouped by type
         self._batches_dirty = True
@@ -1242,10 +1250,14 @@ class Circuit:
         live[at] = True
         self._batches_dirty = True
         types = self._types
-        if self.settle_ticks:
-            self._settle[at] = self.settle_ticks
-            self._settling += len(opening)
-            noisy = self._drives_of(at[[types[t].has("eval") for t in self._type_id[at].tolist()]])
+        # Settling is for parts with inputs (a latch's feedback has to pick a side): a
+        # part with none -- a CLK, a constant -- can't be in a loop, and its noise would
+        # only garble what it computes from the tick count (a clock skipping edges).
+        fed = at[[self._shapes[sid].n_in > 0 for sid in self._shape[at].tolist()]]
+        if self.settle_ticks and fed.size:
+            self._settle[fed] = self.settle_ticks
+            self._settling += len(fed)
+            noisy = self._drives_of(fed[[types[t].has("eval") for t in self._type_id[fed].tolist()]])
             if noisy.size:  # power-on noise
                 self._pins.states[noisy] = self.rng.integers(
                     ZERO, ONE + 1, len(noisy), dtype=CODE
@@ -1891,6 +1903,12 @@ class Circuit:
         value, conflict = self._resolve()
         self.net_value, self.net_conflict = value, conflict
         self._pins.states[self._readers] = value[self._reader_net]
+
+    def stop(self, why: str) -> None:
+        """A part asks to pause (Part.stop): kept for the UI (only the first few, so a
+        circuit nobody watches doesn't pile them up)."""
+        if len(self.stops) < 8:
+            self.stops.append(why)
 
     def frame(self) -> None:
         """Once per frame (not per step): the frame hook of every live part that has one."""

@@ -22,6 +22,13 @@ default.
 preview on Ctrl+E) write a board as structural SystemVerilog. See
 [docs/sv-export.md](docs/sv-export.md).
 
+## Running and breakpoints
+Space pauses and resumes the simulation, `.` steps one tick, Shift+`.` steps one
+clock cycle, and `-` / `=` set how many ticks run a frame. A `BREAK` part wired to
+any signal pauses the run when the signal rises, falls, changes or reaches a value.
+A ROM's program can have breakpoints on its lines. See
+[docs/debugging.md](docs/debugging.md).
+
 ## Memory and assembly
 The bundled Memory mod adds `ROM`, `RAM`, dual-port `DPRAM` and multi-port `REGFILE` parts, which also export to SystemVerilog. Their words are saved in the
 board, and a memory panel watches them live. A ROM's program can be written in

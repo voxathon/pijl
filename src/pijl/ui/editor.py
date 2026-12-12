@@ -218,7 +218,12 @@ from .views import (
 )
 from .wire_edit import WireEditSession
 
-SIM_STEPS_PER_FRAME = 1
+SIM_STEPS_PER_FRAME = 1  # (the starting speed)
+# ticks a frame, slowest to fastest (- / =); None: as many as fit in MAX_SIM_MS
+SPEEDS: tuple[int | None, ...] = (1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, None)
+MAX_SIM_MS = 12.0
+CYCLE_LIMIT = 1_000_001  # ticks Shift+. waits for a clock edge, at most
+RUN_COLORS = {"run": (120, 200, 140, 255), "paused": (240, 190, 90, 255), "break": (240, 100, 100, 255)}
 HOME = (400, 300)
 LABEL_MAX = 32
 PIN_LABELS_HIDDEN, PIN_LABELS_HOVER, PIN_LABELS_ALWAYS = 0, 1, 2
@@ -496,6 +501,9 @@ class Editor(pyglet.window.Window):
         # selection
         self.selection = Selection()
         self.sv_panel: SVPanel | None = None  # the SystemVerilog preview (Ctrl+E)
+        self.running = True  # the simulation steps every frame (Space pauses it)
+        self.speed = SPEEDS.index(SIM_STEPS_PER_FRAME)  # into SPEEDS
+        self.stopped_by = ""  # the breakpoint the run is paused on ("": paused by hand)
         self._sv_board = None  # which board / undo step the preview shows
         self._sv_due = 0.0  # when to re-export it (a short wait after the last change)
         self._sv_export: sv_export.Export | None = None
@@ -1159,6 +1167,8 @@ class Editor(pyglet.window.Window):
                 and self.mode is Mode.IDLE
             ):
                 self._cog_menu()
+            elif button == mouse.LEFT and self.bar.run_hit(x, y) and self.mode is Mode.IDLE:
+                self._toggle_run()
             return  # the bar isn't board: no placing, bends or selecting under it
         if self.mode is Mode.EDITING_WIRE and in_picker:
             self._finish_wire_edit(commit=True)  # like any click away from the wire
@@ -1572,6 +1582,8 @@ class Editor(pyglet.window.Window):
         if self.bar.contains(x, y):
             if button == mouse.LEFT and self.bar.cog_hit(x, y):
                 self._cog_menu()
+            elif button == mouse.LEFT and self.bar.run_hit(x, y):
+                self._toggle_run()
             return
         if in_picker:
             self._leave_inside(everything=True)
@@ -1600,6 +1612,8 @@ class Editor(pyglet.window.Window):
             self._notice(f"pin names: {PIN_LABEL_MODES[self.pin_label_mode]}")
         elif symbol == key.HOME:
             self._home(fit=bool(ctrl))
+        elif self._run_key(symbol, modifiers):
+            pass
         elif ctrl and symbol == key.S:
             self._save_as()
         elif ctrl and symbol == key.O:
@@ -1975,6 +1989,8 @@ class Editor(pyglet.window.Window):
             self._notice(f"pin names: {PIN_LABEL_MODES[self.pin_label_mode]}")
         elif symbol == key.HOME:
             self._home(fit=bool(modifiers & key.MOD_CTRL))
+        elif self.mode is Mode.IDLE:
+            self._run_key(symbol, modifiers)
 
     def on_key_release(self, symbol, modifiers):
         if symbol in (key.LCTRL, key.RCTRL, key.LSHIFT, key.RSHIFT):
@@ -3769,9 +3785,10 @@ class Editor(pyglet.window.Window):
         self._move_keys(dt)
         self._update_zoom_floor(self._board_bounds())
         t0 = time.perf_counter()
-        self.circuit.frame()
-        for _ in range(SIM_STEPS_PER_FRAME):
-            self.circuit.step()
+        if self.running:
+            self.circuit.frame()
+            self._run_ticks(SPEEDS[self.speed])
+        self._show_run_state()
         sim = time.perf_counter() - t0
         while self.circuit.errors:
             self._report(self.circuit.errors.pop(0))
@@ -3785,6 +3802,89 @@ class Editor(pyglet.window.Window):
             self.hover_view if self.pin_label_mode != PIN_LABELS_HIDDEN else None
         )
         self._tally(dt, sim, time.perf_counter() - t_start - sim)
+
+    # ---- running: pause, step, speed, breakpoints ---------------------------------
+
+    def _run_ticks(self, n: int | None) -> int:
+        """Step the circuit n ticks (None: as many as fit in MAX_SIM_MS), stopping at a
+        breakpoint (Part.stop). Returns how many ran."""
+        c = self.circuit
+        deadline = time.perf_counter() + MAX_SIM_MS / 1000 if n is None else None
+        done = 0
+        while n is None or done < n:
+            c.step()
+            done += 1
+            if c.stops:
+                self._stop_at(c.stops)
+                break
+            if deadline is not None and time.perf_counter() > deadline:
+                break
+        return done
+
+    def _stop_at(self, stops: list[str]) -> None:
+        why = "; ".join(dict.fromkeys(stops))  # (each reason once)
+        stops.clear()
+        self.running = False
+        self.stopped_by = why
+        self._notice(f"stopped at tick {self.circuit.tick}: {why}   (Space: run   .: step)")
+
+    def _toggle_run(self) -> None:
+        self.running = not self.running
+        self.stopped_by = ""
+        self.circuit.stops.clear()
+
+    def _step(self, cycle: bool = False) -> None:
+        """Pause, then one tick, or (cycle) up to the next rising edge of a CLK."""
+        self.running = False
+        self.stopped_by = ""
+        c = self.circuit
+        if not cycle:
+            self._run_ticks(1)
+            return
+        clocks = [p for p in c.parts if p.kind == "CLK" and p.live]
+        if not clocks:
+            self._run_ticks(1)
+            self._notice("no CLK on the board: stepped one tick")
+            return
+        before = [bool(p.outputs[0].state) for p in clocks]
+        for _ in range(CYCLE_LIMIT):
+            if self._run_ticks(1) == 1 and not self.running and self.stopped_by:
+                return  # (a breakpoint came first)
+            now = [bool(p.outputs[0].state) for p in clocks]
+            if any(n and not b for b, n in zip(before, now)):
+                return
+            before = now
+
+    def _set_speed(self, delta: int) -> None:
+        self.speed = max(0, min(len(SPEEDS) - 1, self.speed + delta))
+        n = SPEEDS[self.speed]
+        self._notice("speed: as many ticks a frame as fit" if n is None
+                     else f"speed: {n} tick{'s' if n != 1 else ''} a frame")  # fmt: skip
+
+    def _show_run_state(self) -> None:
+        if self.running:
+            n = SPEEDS[self.speed]
+            self.bar.set_run(f"RUN {'max' if n is None else f'{n}x'}", RUN_COLORS["run"])
+        elif self.stopped_by:
+            self.bar.set_run("BREAK", RUN_COLORS["break"])
+        else:
+            self.bar.set_run("PAUSED", RUN_COLORS["paused"])
+
+    def _run_key(self, symbol, modifiers) -> bool:
+        """Space / . / Shift+. / - / = (see controls.py). True if it was one of them."""
+        if modifiers & (key.MOD_CTRL | key.MOD_ALT):
+            return False
+        if symbol == key.SPACE:
+            self._toggle_run()
+        elif symbol == key.PERIOD:
+            self._step(cycle=bool(modifiers & key.MOD_SHIFT))
+        elif symbol == key.MINUS:
+            self._set_speed(-1)
+        elif symbol == key.EQUAL:
+            self._set_speed(1)
+        else:
+            return False
+        return True
 
     def _update_bus_readout(self) -> None:
         """The bus under the cursor (a wire, a pin, or an IN / OUT showing bit cells):
@@ -4359,6 +4459,17 @@ class Editor(pyglet.window.Window):
             *self.bar.cog_anchor,
             [
                 MenuItem("Controls", self._show_controls),
+                MenuItem(
+                    "Run",
+                    submenu=[
+                        MenuItem("Running (Space)", self._toggle_run, checked=self.running),
+                        MenuItem("Step a tick (.)", self._step),
+                        MenuItem("Step a clock cycle (Shift+.)", lambda: self._step(cycle=True)),
+                        *(MenuItem("max ticks a frame" if n is None else f"{n} tick{'s' if n != 1 else ''} a frame",
+                                   lambda i=i: self._set_speed(i - self.speed), checked=i == self.speed)
+                          for i, n in enumerate(SPEEDS)),
+                    ],
+                ),
                 MenuItem("Open macro...", self._open_dialog),
                 MenuItem("Export SystemVerilog...", lambda: self._export_sv_dialog()),
                 MenuItem(

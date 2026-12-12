@@ -52,6 +52,7 @@ C_WRITE = (100, 236, 150, 120)  # ... a RAM's last write
 C_PC = (90, 170, 255, 46)  # ASM: the line being run
 C_ERROR = (240, 90, 90, 52)  # ... lines with errors
 C_TAB_ON = (58, 58, 72)
+C_BREAK = (235, 70, 70)  # a breakpoint's dot in the line numbers
 C_FOCUS = (90, 170, 255)
 
 _ASM_TOKEN = re.compile(
@@ -92,6 +93,7 @@ class MemPanel:
         self.clip = ClipGroup(order=12)
         self.hl_group = pyglet.graphics.Group(order=0, parent=self.clip)
         text_g = pyglet.graphics.Group(order=1, parent=self.clip)
+        self.dot_group = pyglet.graphics.Group(order=2, parent=self.clip)
         head_g = pyglet.graphics.Group(order=13)
         head_text = pyglet.graphics.Group(order=14)
         self.panel = shapes.Rectangle(0, 0, 1, 1, color=T.PICKER_BG, batch=batch, group=bg)
@@ -128,6 +130,8 @@ class MemPanel:
         )
         self.gutter_lines = 0
         self.asm_marks: dict[int, tuple] = {}  # line (0-based) -> color
+        self.breaks: set[int] = set()  # lines (0-based) with a breakpoint
+        self.dots: list[shapes.Circle] = []
         self.line_h = self._measure_line_h()
         self.char_w = self._measure_char_w()
         self.resize(win_w, win_h)
@@ -222,6 +226,11 @@ class MemPanel:
         self.tab_asm.color = T.PICKER_DIM_TEXT if hexing else T.PART_TEXT
         if hexing:
             self.focus(False)
+            self.hex_key = None  # (lay its rows out again: see below)
+        else:
+            # pyglet skips a hidden layout's updates: the text set while HEX showed
+            # would stay unlaid (blank) until the next edit. Lay it out now.
+            self.color_source()
         self._place_tab_bg()
         self._place_marks()
 
@@ -375,10 +384,23 @@ class MemPanel:
 
     # ---- marks ------------------------------------------------------------------------
 
+    def set_breaks(self, lines: set[int]) -> None:
+        """The lines (0-based) to show a breakpoint dot on."""
+        if lines != self.breaks:
+            self.breaks = set(lines)
+            self._place_marks()
+
+    def line_at(self, sy: float) -> int:
+        """ASM: the source line (0-based) at a screen y."""
+        top = self.asm_layout.y + self.asm_layout.height - self.asm_layout.view_y
+        return int((top - sy) // self.line_h)
+
     def _place_marks(self) -> None:
         for m in self.marks:
             m.delete()
-        self.marks = []
+        for d in self.dots:
+            d.delete()
+        self.marks, self.dots = [], []
         x0 = self.x + max(1, round(S))
 
         def rect(x, y, w, h, color):
@@ -408,6 +430,14 @@ class MemPanel:
             if top < self.bottom or top - self.line_h > self.body_top:
                 continue
             rect(x0, top - self.line_h, self.w, self.line_h, color)
+        if self.mode == "asm":
+            for i in sorted(self.breaks):
+                top = self.line_top(i)
+                if top - self.line_h < self.bottom or top > self.body_top:
+                    continue
+                self.dots.append(shapes.Circle(self.x + PAD + 0.6 * self.char_w, top - self.line_h / 2,
+                                               min(4.5 * S, self.line_h * 0.32), color=C_BREAK,
+                                               batch=self.batch, group=self.dot_group))  # fmt: skip
         if self.focused:
             rect(self.x, self.bottom, max(2, round(2 * S)), self.body_top - self.bottom, C_FOCUS)
 
@@ -417,7 +447,8 @@ class MemPanel:
         return sx >= self.x and sy >= self.bottom
 
     def hit(self, sx: float, sy: float) -> str | None:
-        """What's under a screen point: "close", "tab:hex", "tab:asm", "text" or None."""
+        """What's under a screen point: "close", "tab:hex", "tab:asm", "gutter" (ASM's
+        line numbers), "text" or None."""
         if not self.contains(sx, sy):
             return None
         if sy >= self.win_h - HEADER_H:
@@ -429,6 +460,8 @@ class MemPanel:
                         return f"tab:{name}"
             return None
         if sy <= self.body_top:
+            if self.mode == "asm" and sx < self.asm_layout.x - self.char_w / 2:
+                return "gutter"
             return "text"
         return None
 
@@ -456,7 +489,7 @@ class MemPanel:
         self._place_marks()
 
     def delete(self) -> None:
-        for m in self.marks:
+        for m in self.marks + self.dots:
             m.delete()
         self.caret.delete()
         for thing in (self.panel, self.edge, self.header, self.tab_bg, self.title, self.tab_hex,
