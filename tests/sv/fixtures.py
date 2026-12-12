@@ -519,8 +519,10 @@ def buf_float() -> Snapshot:
     """`buf float` (blocker B4): a BUF whose input pin is attached to nothing.
 
     pijl reads a floating net as Z and a Z *gate input* as X, so `q=X` (BUF is `a & 1`).
-    iverilog says `z` for the floating wire and, with the fix (`a & 1'b1`), x for q, so
-    the trace is compared with X == Z -- like the ring fixture, and for the same reason.
+    The export must read the same: `assign q = buf_a & 1'b1;` with `buf_a` undriven is x
+    in a 4-state simulator. Deliberately *no* X == Z licence here: pre-fix the export was
+    a plain wire (`assign q = buf_a;`) and read `z`, which is the bug -- folding z into X
+    would hide it. The undriven net stays inside the module, so the comparison is exact.
     """
     b = Board()
     a = b.switch("a")  # a top-level input the body never uses (it still has to be a port)

@@ -95,9 +95,10 @@ def test_unsupported_part(tmp_path):
 @needs_iverilog
 def test_buf_floating_input(tmp_path):
     """B4: a BUF whose input pin is attached to nothing. pijl reads a Z gate input as X,
-    so q=X; the export must read x too (`a & 1'b1`), not z. X == Z is the ring fixture's
-    one licence, used here because the floating wire itself is z in iverilog."""
-    differential.case(tmp_path, "buf_float", unknowns_equal=True)
+    so q=X; the export must read x too (`a & 1'b1`), not z. Exact comparison, no X == Z
+    licence: the pre-fix export read `z` (a plain wire), and only an exact comparison can
+    tell that apart from the `x` pijl reports."""
+    differential.case(tmp_path, "buf_float")
 
 
 @needs_iverilog
