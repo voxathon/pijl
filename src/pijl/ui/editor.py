@@ -95,6 +95,7 @@ Controls
                            (opening, new and closing the window ask first if there are unsaved changes)
   cogwheel (bottom right)  Controls (the short version of this list, see controls.py: keep them in
                            step), Open macro..., Projects: switch to another project or make a new one,
+                           Open project folder (in the file manager),
                            Back to launcher (closes the editor; settings live in the launcher)
   Ctrl+Z / Ctrl+Y          undo / redo (also Ctrl+Shift+Z). During an action, Ctrl+Z cancels it.
                            Every finished edit is recorded automatically; see document.py.
@@ -137,6 +138,7 @@ from ..project import (
     Project,
     data_root,
     last_project,
+    open_folder,
     project_names,
     remember_project,
     write_atomic,
@@ -4603,9 +4605,19 @@ class Editor(pyglet.window.Window):
                     checked=self.circuit.config.collapse == "macros",
                 ),
                 MenuItem("Projects", submenu=projects),
+                MenuItem("Open project folder", self._open_project_folder),
                 MenuItem("Back to launcher", self._back_to_launcher),
             ],
         )
+
+    def _open_project_folder(self) -> None:
+        """Show the open project's folder (macros/, parts/, ...) in the file manager."""
+        try:
+            open_folder(self.project.path)
+        except OSError as e:
+            self._report(f"couldn't open the project folder: {e}")
+        else:
+            self._notice(f"opened {self.project.path}")
 
     def _back_to_launcher(self) -> None:
         """Close the editor; run() then says to start a fresh pijl with the launcher

@@ -25,6 +25,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -221,6 +222,23 @@ class Project:
                 ignore=shutil.ignore_patterns("__pycache__"),
             )
         return project
+
+
+def open_folder(path: Path) -> None:
+    """Show a folder in the system's file manager (Explorer, Finder, or whatever
+    xdg-open picks). Doesn't wait for it. OSError if there's nothing to open it with."""
+    path = Path(path)
+    if not path.is_dir():
+        raise OSError(f"no such folder: {path}")
+    if sys.platform == "win32":
+        os.startfile(path)  # type: ignore[attr-defined]
+    else:
+        subprocess.Popen(
+            ["open" if sys.platform == "darwin" else "xdg-open", str(path)],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
 
 
 def write_atomic(path: Path, text: str) -> None:
