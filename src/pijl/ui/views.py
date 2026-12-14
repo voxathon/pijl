@@ -1855,17 +1855,17 @@ def _make_part_shapes(views: list[PartView], pin_labels: bool) -> None:
     first = np.cumsum(per_spec) - per_spec  # where each spec's glyphs start in `glyphs`
     titles, tag_specs = [], []  # spec indices
     i = 0
-    for v, k in zip(views, counts.tolist()):
+    for v, n_pins in zip(views, counts.tolist()):
         titles.append(i)
         i += 1
         if v.part.label:
-            k = first[i]
-            t.name[v.row] = text.wrap(specs[i], glyphs[k : k + per_spec[i]])
+            g = first[i]  # (its label's first glyph: not n_pins, which the tags count by)
+            t.name[v.row] = text.wrap(specs[i], glyphs[g : g + per_spec[i]])
             i += 1
         if pin_labels and v.look.pin_labels:
             tagged.append(v)
-            tag_specs += range(i, i + k)
-            i += k
+            tag_specs += range(i, i + n_pins)
+            i += n_pins
     t._set_runs(rows, *_pick(glyphs, first, per_spec, titles), t.glyph0, t.nglyph, t.glyphs)
     if tagged:
         _store_tags(tagged, [specs[i] for i in tag_specs], *_pick(glyphs, first, per_spec, tag_specs))
