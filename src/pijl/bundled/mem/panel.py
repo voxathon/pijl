@@ -114,8 +114,13 @@ class MemPanel:
         self.n_words = 0
         self.edit_bg = shapes.Rectangle(0, 0, 1, 1, color=C_EDIT, batch=batch, group=edit_g)
         self.edit_bg.visible = False
-        self.edit_label = pyglet.text.Label("", font_name=FONT, font_size=SIZE, color=(255, 255, 255, 255),
-                                            batch=batch, group=edit_text, anchor_y="bottom")  # fmt: skip
+        # (laid out as the HEX rows are, anchored at its row's top: on their baseline)
+        self.edit_doc = pyglet.text.document.FormattedDocument(" ")
+        self.edit_label = pyglet.text.layout.TextLayout(
+            self.edit_doc, width=400, height=None, multiline=True, wrap_lines=False,
+            batch=batch, group=edit_text,
+        )
+        self.edit_label.anchor_y = "top"
         self.edit_label.visible = False
         head_g = pyglet.graphics.Group(order=13)
         head_text = pyglet.graphics.Group(order=14)
@@ -482,8 +487,14 @@ class MemPanel:
         cx = self.x + PAD + (ad + 2 + (a % self.per_row) * (self.digits + 1)) * self.char_w
         self.edit_bg.position = (cx - self.char_w * 0.25, y)
         self.edit_bg.width, self.edit_bg.height = (self.digits + 0.5) * self.char_w, self.line_h
-        self.edit_label.text = (text + "_")[: self.digits] if len(text) < self.digits else text
-        self.edit_label.position = (cx, y + self.line_h * 0.18, 0)
+        shown = (text + "_")[: self.digits] if len(text) < self.digits else text
+        if self.edit_doc.text != shown:
+            self.edit_label.begin_update()
+            self.edit_doc.text = shown
+            self.edit_doc.set_style(0, len(shown), {"font_name": FONT, "font_size": SIZE,
+                                                    "color": (255, 255, 255, 255)})
+            self.edit_label.end_update()
+        self.edit_label.position = (cx, y + self.line_h, 0)
         self.edit_bg.visible = self.edit_label.visible = True
 
     def word_at(self, sx: float, sy: float) -> int | None:
