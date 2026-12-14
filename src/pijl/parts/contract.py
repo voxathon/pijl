@@ -217,7 +217,9 @@ class PartType:
         """The pins of an instance with these props, as plain data: "ins" and "outs"
         (names), "widths" (name -> lanes; or one width per pin, ins then outs) and
         "joins" (groups of pins, or lane ranges of pins, that are one net straight
-        through the part). Keys left out: the class attributes. By default it's the
+        through the part) and "pull" ("up" / "down": every joined net is pulled, as by
+        a PULLUP / PULLDOWN of priority 0 -- for a part without an eval, like SPLIT;
+        left out or None: no pull). Keys left out: the class attributes. By default it's the
         class attributes, a width naming a prop read from `props`."""
         widths = {
             name: props.get(w, 1) if isinstance(w, str) else w for name, w in self.widths.items()
@@ -241,6 +243,7 @@ class Layout:
     widths: tuple[int, ...]  # per pin, ins then outs
     # groups of lane ranges that are one net: (pin index (ins, then outs), first lane, lanes)
     joins: tuple[tuple[tuple[int, int, int], ...], ...] = ()
+    pull: str | None = None  # "up" / "down": the joined nets are pulled (see layout)
 
     @property
     def n_in(self) -> int:
@@ -309,7 +312,15 @@ def layout_of(t: PartType, props: dict[str, Any]) -> Layout:
             raise ValueError(f"{t.kind}: joined pins must be equally wide ({group!r})")
         if len(members) > 1:
             joins.append(tuple(members))
-    return Layout(ins, outs, tuple(widths), tuple(joins))
+    pull = raw.get("pull")
+    if pull is not None:
+        if pull not in ("up", "down"):
+            raise ValueError(f"{t.kind}: pull is 'up', 'down' or None, not {pull!r}")
+        if t.has("eval"):
+            raise ValueError(f"{t.kind}: only a part without an eval can pull (a pull part drives weakly instead)")
+        if not joins:
+            raise ValueError(f"{t.kind}: pull pulls its joined nets, and it has none")
+    return Layout(ins, outs, tuple(widths), tuple(joins), pull)
 
 
 def _lanes(ref: str) -> tuple[str, int, int | None]:

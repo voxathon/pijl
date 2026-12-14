@@ -1191,6 +1191,11 @@ class Circuit:
                     name = sh.layout.outs[i]
                     drives[i] = store.new(slot, i, False, power_on, name in t.weak, sh.widths[k])
                     lanes.append(list(range(drives[i], drives[i] + sh.widths[k])))
+            if sh.layout.pull is not None:  # (a weak pin, never evaluated: it stays put)
+                n = group[0][2]
+                level = ONE if sh.layout.pull == "up" else ZERO
+                pulled = store.new(slot, -1, False, level, True, n)
+                lanes.append(list(range(pulled, pulled + n)))
             links += [(a, b) for other in lanes[1:] for a, b in zip(lanes[0], other)]
         if evals:
             self._drives[slot] = drives

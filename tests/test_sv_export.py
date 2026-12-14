@@ -176,3 +176,11 @@ def test_wide_pulls(tmp_path):
     on lanes 0-3: the same per lane in pijl and in iverilog."""
     trace = regressions.bus_case(tmp_path, "wide_pulls")
     assert trace == ["q0=00000000 q1=11110000", "q0=00000000 q1=11111010", "q0=00000000 q1=11110101"], trace
+
+
+@needs_iverilog
+def test_split_pulls(tmp_path):
+    """A merging SPLIT pulled down pads with 0s, pulled up with 1s: per lane, the same
+    in pijl and in iverilog."""
+    trace = regressions.bus_case(tmp_path, "split_pulls")
+    assert trace == ["q0=00000000 q1=11110000", "q0=00001010 q1=11111010", "q0=00000101 q1=11110101"], trace

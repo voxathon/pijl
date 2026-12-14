@@ -1271,11 +1271,13 @@ def _fill_part_rows(views: list[PartView], placed: list[tuple]) -> None:
         lay = part.layout  # (its own pins: see PartType.layout)
         ins, outs = lay.ins, lay.outs
         cells = _cells(lay, t_.look)
-        key = (id(t_), t_.kind, len(ins), len(outs), cells)
+        key = (id(t_), t_.kind, len(ins), len(outs), cells, lay.pull)
         made = by_type.get(key)
         if made is None:
             look = part.type.look
             title = (part.type.title or part.kind) if look.titled and not cells else ""
+            if title and lay.pull is not None:  # (it pulls its nets: say so, "SPLIT=0")
+                title += "=1" if lay.pull == "up" else "=0"
             if look.size:  # (the registry checked it's on the grid)
                 w, h = look.size
             else:

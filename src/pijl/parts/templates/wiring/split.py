@@ -8,10 +8,13 @@ than the bus stops at its last lane. The pins are named by their lanes ("0-3").
 
 It's wiring, not a gate: each lane is one net straight through the part, either
 way, with no delay. Flip: the bus is the output (a merger) instead of the input.
-Right-click it to set the width, the pattern or the flip.
+Pull up / down: every lane is pulled, like a PULLUP / PULLDOWN of priority 0 on it,
+so a lane nothing drives reads 1 / 0 instead of Z (a merger with its top pins left
+empty pads with 0s); its title says so (SPLIT=1, SPLIT=0).
+Right-click it to set the width, the pattern, the flip or the pull.
 """
 
-from pijl.parts import MAX_WIDTH, Number, PartType, Text, Toggle
+from pijl.parts import MAX_WIDTH, Choice, Number, PartType, Text, Toggle
 
 API = 2
 
@@ -59,6 +62,12 @@ class Split(PartType):
             "", max_len=48, hint="pin sizes from lane 0: 4,4  3,5  1x8 (blank: one per lane)"
         ),
         "flip": Toggle(label="Flip (bus out: a merger)"),
+        "pull": Choice(
+            ("none", "up", "down"),
+            "none",
+            labels=("none", "up (floating lanes read 1)", "down (floating lanes read 0)"),
+            hint="lanes nothing drives read the pull, not Z",
+        ),
     }
 
     def layout(self, props):
@@ -72,7 +81,11 @@ class Split(PartType):
             lane += size
         bus, fans = ("bus",), tuple(fans)
         ins, outs = (fans, bus) if props.get("flip") else (bus, fans)
-        return {"ins": ins, "outs": outs, "widths": widths, "joins": tuple(joins)}
+        pull = props.get("pull", "none")
+        return {
+            "ins": ins, "outs": outs, "widths": widths, "joins": tuple(joins),
+            "pull": None if pull == "none" else pull,
+        }  # fmt: skip
 
 
 # (the class attributes: an instance with the default settings, for the part picker)
