@@ -1,6 +1,6 @@
 {
     "name": "Junk Drawer",
-    "version": "1.2",
+    "version": "1.3",
     "description": "Standard cells for when you can't be bothered: MUX, DECODER, REG, COUNTER, ADD, CMP, EXTEND and bus-wide gates. Every one exports to SystemVerilog.",
     "author": "pijl",
     "pijl": ">=0.5.4"
