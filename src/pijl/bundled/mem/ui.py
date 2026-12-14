@@ -8,6 +8,12 @@ saves). A moment after the typing stops the source is assembled; the source is
 always kept in the ROM's props, the words only when it assembled cleanly, so a
 broken edit never stops a running board. One spell of typing is one undo step.
 
+In HEX, click a word to type a new one (hex digits; it's written when the word is
+full, or on Enter / Tab / an arrow key, which also move on; Esc drops it). A ROM's
+words go into its props: one spell of editing is one undo step. A ROM written in
+assembly isn't edited here (its words come from the program). A RAM's running
+contents change, as a write would: "Keep contents" makes them its starting ones.
+
 Patched in by __init__.py once pijl.ui.editor is imported.
 """
 
@@ -19,7 +25,7 @@ from pathlib import Path
 from pijl import asm, memfile
 
 from .panel import C_ERROR, C_PC, MemPanel
-from .parts import MEM, dbits_of, size_of, words_of
+from .parts import MEM, Ram, dbits_of, size_of, stored, words_of
 
 ROM_TEXT = (226, 196, 128, 255)  # gold lettering on the ceramic
 RAM_TEXT = (214, 240, 222, 255)  # silkscreen white on the board
@@ -109,6 +115,7 @@ class Session:
         self.result: asm.Result | None = None
         self.result_for = None  # (source, dbits) the result is for
         self.dragging = False
+        self.hex_recorded = False  # this spell of HEX editing has its undo step already
 
 
 def patch(Editor) -> None:
@@ -127,6 +134,10 @@ def patch(Editor) -> None:
         s = self._mem
         return s is not None and s.panel.focused and self.mode is not Mode.PROMPT
 
+    def hex_typing(self) -> bool:
+        s = self._mem
+        return s is not None and s.panel.edit is not None and self.mode is not Mode.PROMPT
+
     def __init__(self, *a, **k):
         self._mem_labels = {}  # part -> (its texts, [SDFLabel, ...])
         self._mem: Session | None = None
@@ -139,6 +150,27 @@ def patch(Editor) -> None:
         _update_panel(self)
 
     def on_key_press(self, symbol, modifiers):
+        if hex_typing(self):
+            panel = self._mem.panel
+            ctrl = modifiers & (key.MOD_CTRL | key.MOD_COMMAND)
+            step = {key.RETURN: 1, key.ENTER: 1, key.NUM_ENTER: 1, key.RIGHT: 1, key.LEFT: -1,
+                    key.DOWN: panel.per_row, key.UP: -panel.per_row}.get(symbol)  # fmt: skip
+            if symbol == key.TAB:
+                step = -1 if modifiers & key.MOD_SHIFT else 1
+            if symbol == key.ESCAPE:
+                end_edit(self, write=False)
+            elif step is not None:
+                move_edit(self, step)
+            elif symbol == key.BACKSPACE:
+                a, text = panel.edit
+                panel.edit = (a, text[:-1])
+            elif symbol == key.DELETE:
+                panel.edit = (panel.edit[0], "")
+            elif ctrl and symbol == key.S:
+                end_edit(self)
+                return press(self, symbol, modifiers)
+            panel._place_marks()
+            return True  # (not a shortcut while a word is being typed in)
         if typing(self):
             panel = self._mem.panel
             ctrl = modifiers & (key.MOD_CTRL | key.MOD_COMMAND)
@@ -155,6 +187,10 @@ def patch(Editor) -> None:
         return press(self, symbol, modifiers)
 
     def on_text_(self, text):
+        if hex_typing(self):
+            for ch in text:
+                type_digit(self, ch)
+            return
         if typing(self):
             self._mem.panel.caret.on_text(text)
             self._mem.panel.after_edit()
@@ -162,6 +198,8 @@ def patch(Editor) -> None:
         return on_text(self, text)
 
     def on_text_motion(self, motion, select=False):
+        if hex_typing(self):
+            return  # (on_key_press moved it)
         if typing(self):
             self._mem.panel.caret.on_text_motion(motion, select)
             self._mem.panel.after_edit()
@@ -176,9 +214,16 @@ def patch(Editor) -> None:
                 if what == "close":
                     _close(self)
                 elif what and what.startswith("tab:"):
+                    end_edit(self)
                     s.panel.set_mode(what[4:])
                 elif what == "gutter":
                     toggle_break(self, s.panel.line_at(y) + 1)
+                elif what == "text" and s.panel.mode == "hex":
+                    a = s.panel.word_at(x, y)
+                    if a is None:
+                        end_edit(self)
+                    else:
+                        start_edit(self, a)
                 elif what == "text" and s.panel.mode == "asm":
                     if not s.panel.focused:
                         s.panel.focus(True)
@@ -189,6 +234,8 @@ def patch(Editor) -> None:
             return
         if s is not None and s.panel.focused:
             s.panel.focus(False)
+        if s is not None and s.panel.edit is not None:
+            end_edit(self)  # (a click on the board: what was typed is written)
         return m_press(self, x, y, button, modifiers)
 
     def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
@@ -215,7 +262,7 @@ def patch(Editor) -> None:
         return m_scroll(self, x, y, scroll_x, scroll_y)
 
     def _move_keys(self, dt):
-        if typing(self):
+        if typing(self) or hex_typing(self):
             return  # (WASD are letters now)
         return move_keys(self, dt)
 
@@ -283,6 +330,7 @@ def open_panel(editor, part) -> None:
     s = editor._mem
     s.uid = part.uid
     s.result, s.result_for, s.due = None, None, 0.0
+    s.panel.edit = None
     s.panel.focus(False)
     rom = part.type.kind == "ROM"
     s.panel.set_title(_title(part), can_asm=rom)
@@ -331,6 +379,101 @@ def toggle_break(editor, line: int) -> None:
         editor._notice(f"breakpoint on line {line} (address {addr:#x})")
     part.props["breaks"] = sorted(breaks)
     _record(editor, part)
+
+
+# ---- HEX editing ------------------------------------------------------------------------
+
+
+def hex_editable(part) -> str | None:
+    """Why this part's words can't be typed in HEX (None: they can)."""
+    if part.type.kind == "ROM" and part.props.get("source", ""):
+        return "this ROM's words come from its program: change them in ASM"
+    return None
+
+
+def start_edit(editor, a: int) -> None:
+    """Start typing word `a` (the word typed so far is written first)."""
+    s, part = editor._mem, _part(editor)
+    if part is None:
+        return
+    why = hex_editable(part)
+    if why:
+        editor._notice(why)
+        return
+    if s.panel.edit is not None:
+        if not end_edit(editor):
+            return
+    else:
+        s.hex_recorded = False  # (a new spell of editing: a new undo step)
+    s.panel.edit = (a, "")
+    s.panel.reveal(a)
+    s.panel._place_marks()
+
+
+def type_digit(editor, ch: str) -> None:
+    """One typed character: a hex digit goes in; a full word is written, on to the next."""
+    panel = editor._mem.panel
+    if ch not in "0123456789abcdefABCDEF" or panel.edit is None:
+        return
+    a, text = panel.edit
+    if len(text) < panel.digits:
+        panel.edit = (a, text + ch.upper())
+    if len(panel.edit[1]) >= panel.digits:
+        move_edit(editor, 1)
+    panel._place_marks()
+
+
+def move_edit(editor, step: int) -> None:
+    """Write the word being typed (if any digits were) and type the one `step` away."""
+    panel = editor._mem.panel
+    a = panel.edit[0]
+    if not end_edit(editor):
+        return
+    b = a + step
+    if 0 <= b < panel.n_words:
+        panel.edit = (b, "")
+        panel.reveal(b)
+    else:
+        panel.edit = (a, "")  # (at an end: stay on it)
+    panel._place_marks()
+
+
+def end_edit(editor, write: bool = True) -> bool:
+    """Stop typing in HEX, writing the digits typed (unless `write` is off). False, and
+    still typing, if they don't fit the word."""
+    s = editor._mem
+    if s is None or s.panel.edit is None:
+        return True
+    a, text = s.panel.edit
+    part = _part(editor)
+    if write and text and part is not None:
+        bits, v = dbits_of(part.props), int(text, 16)
+        if v >> bits:
+            editor._report(f"{text} doesn't fit in {bits} bits")
+            return False
+        write_word(editor, part, a, v)
+    s.panel.edit = None
+    s.panel._place_marks()
+    return True
+
+
+def write_word(editor, part, a: int, v: int) -> None:
+    """Word `a` of a memory part is `v` now: a ROM's in its props (one undo step a spell
+    of editing), a RAM's while it runs (as if written)."""
+    s = editor._mem
+    if isinstance(part.type, Ram):
+        mem, known = Ram._memory(part)
+        mem[a], known[a] = v, True
+        return
+    words = stored(part).copy()
+    if int(words[a]) == v:
+        return
+    words[a] = v
+    part.props["data"] = memfile.encode(words, dbits_of(part.props))
+    part.props["source"] = ""
+    _record(editor, part, amend=s is not None and s.hex_recorded)
+    if s is not None:
+        s.hex_recorded = True
 
 
 def _first_address(res: asm.Result, line: int) -> int | None:
@@ -514,7 +657,12 @@ def _update_panel(editor) -> None:
         wrote = addr if time.monotonic() - wrote_t < 0.5 else None
         panel.show_words(words, known, int(part.props.get("abits", 8)), dbits_of(part.props),
                          addr, wrote)  # fmt: skip
-        if addr is None:
+        if panel.edit is not None:
+            ad = max(1, -(-int(part.props.get("abits", 8)) // 4))
+            what = "running contents: Keep contents to start with them" if isinstance(part.type, Ram) \
+                else "Enter / Tab: write, next   Esc: cancel"  # fmt: skip
+            panel.set_summary(f"@{panel.edit[0]:0{ad}X}: type hex   {what}")
+        elif addr is None:
             panel.set_summary(f"{len(words)} words of {dbits_of(part.props)} bits"
                               "   (no address being read)")  # fmt: skip
         else:

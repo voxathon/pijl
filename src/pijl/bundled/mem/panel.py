@@ -1,7 +1,9 @@
 """The memory panel: along the right edge, for one ROM or RAM on the board.
 
     HEX  the words, live: the address being read is marked (and followed as it moves,
-         unless you've just scrolled), and a RAM's last write flashes.
+         unless you've just scrolled), and a RAM's last write flashes. Click a word to
+         type a new one in (ui.py decides where it goes); `edit` is that word and the
+         digits typed so far, drawn over it.
     ASM  a ROM's program: an editor with line numbers. The editor (ui.py) assembles a
          moment after you stop typing; the line that made the word being read is
          marked, and lines with errors are red.
@@ -54,6 +56,7 @@ C_ERROR = (240, 90, 90, 52)  # ... lines with errors
 C_TAB_ON = (58, 58, 72)
 C_BREAK = (235, 70, 70)  # a breakpoint's dot in the line numbers
 C_FOCUS = (90, 170, 255)
+C_EDIT = (52, 98, 170, 255)  # HEX: the word being typed in
 
 _ASM_TOKEN = re.compile(
     r"(?P<comment>;.*$|//.*$)|(?P<string>\"(?:\\.|[^\"\\])*\"?|'(?:\\.|[^'\\])')"
@@ -105,6 +108,15 @@ class MemPanel:
         self.hl_group = pyglet.graphics.Group(order=0, parent=self.clip)
         text_g = pyglet.graphics.Group(order=1, parent=self.clip)
         self.dot_group = pyglet.graphics.Group(order=2, parent=self.clip)
+        edit_g = pyglet.graphics.Group(order=3, parent=self.clip)  # (over the words)
+        edit_text = pyglet.graphics.Group(order=4, parent=self.clip)
+        self.edit: tuple[int, str] | None = None  # HEX: (address, digits typed so far)
+        self.n_words = 0
+        self.edit_bg = shapes.Rectangle(0, 0, 1, 1, color=C_EDIT, batch=batch, group=edit_g)
+        self.edit_bg.visible = False
+        self.edit_label = pyglet.text.Label("", font_name=FONT, font_size=SIZE, color=(255, 255, 255, 255),
+                                            batch=batch, group=edit_text, anchor_y="bottom")  # fmt: skip
+        self.edit_label.visible = False
         head_g = pyglet.graphics.Group(order=13)
         head_text = pyglet.graphics.Group(order=14)
         self.panel = shapes.Rectangle(0, 0, 1, 1, color=T.PICKER_BG, batch=batch, group=bg)
@@ -230,6 +242,8 @@ class MemPanel:
             mode = "hex"
         self.mode = mode
         hexing = mode == "hex"
+        if not hexing:
+            self.edit = None
         self.hex_layout.visible = hexing
         _show(self.asm_layout, not hexing)
         self.gutter.visible = not hexing
@@ -273,7 +287,9 @@ class MemPanel:
         total_rows = -(-n // per)
         self.total_rows = total_rows
         ad = max(1, -(-abits // 4))
-        if addr is not None and time.monotonic() - self.scrolled_at > FOLLOW_PAUSE:
+        self.n_words = n
+        following = self.edit is None  # (not while a word is being typed in)
+        if following and addr is not None and time.monotonic() - self.scrolled_at > FOLLOW_PAUSE:
             row = addr // per
             if not self.scroll <= row < self.scroll + self.visible_rows - 1:
                 self.scroll = max(0, min(row - self.visible_rows // 3, self.max_scroll))
@@ -413,6 +429,7 @@ class MemPanel:
             d.delete()
         self.marks, self.dots = [], []
         x0 = self.x + max(1, round(S))
+        self.edit_bg.visible = self.edit_label.visible = False
 
         def rect(x, y, w, h, color):
             self.marks.append(shapes.Rectangle(x, y, w, h, color=color, batch=self.batch,
@@ -435,6 +452,7 @@ class MemPanel:
                     rect(x0, y, self.w, self.line_h, C_ROW)
                 cx = self.x + PAD + (ad + 2 + (a % self.per_row) * (self.digits + 1)) * self.char_w
                 rect(cx - self.char_w * 0.25, y, (self.digits + 0.5) * self.char_w, self.line_h, color)
+            self._place_edit(ad)
             return
         for i, color in sorted(self.asm_marks.items()):
             top = self.line_top(i)
@@ -451,6 +469,46 @@ class MemPanel:
                                                batch=self.batch, group=self.dot_group))  # fmt: skip
         if self.focused:
             rect(self.x, self.bottom, max(2, round(2 * S)), self.body_top - self.bottom, C_FOCUS)
+
+    def _place_edit(self, ad: int) -> None:
+        """The word being typed in: a box over it, the digits so far and a _ for the next."""
+        if self.edit is None:
+            return
+        a, text = self.edit
+        row = a // self.per_row - self.scroll
+        if not 0 <= row < self.visible_rows:
+            return
+        y = self.body_top - PAD / 2 - (row + 1) * self.line_h
+        cx = self.x + PAD + (ad + 2 + (a % self.per_row) * (self.digits + 1)) * self.char_w
+        self.edit_bg.position = (cx - self.char_w * 0.25, y)
+        self.edit_bg.width, self.edit_bg.height = (self.digits + 0.5) * self.char_w, self.line_h
+        self.edit_label.text = (text + "_")[: self.digits] if len(text) < self.digits else text
+        self.edit_label.position = (cx, y + self.line_h * 0.18, 0)
+        self.edit_bg.visible = self.edit_label.visible = True
+
+    def word_at(self, sx: float, sy: float) -> int | None:
+        """HEX: the address of the word under a screen point (None: no word there)."""
+        if self.mode != "hex" or self.hex_key is None or sy > self.body_top - PAD / 2:
+            return None
+        row = int((self.body_top - PAD / 2 - sy) // self.line_h)
+        if not 0 <= row < self.visible_rows:
+            return None
+        ad = self.hex_key[4]
+        col = (sx - self.x - PAD) / self.char_w - (ad + 2)
+        if col < -0.25:
+            return None
+        k, within = divmod(col + 0.25, self.digits + 1)
+        if k >= self.per_row or within > self.digits + 0.5:
+            return None
+        a = (self.scroll + row) * self.per_row + int(k)
+        return a if a < self.n_words else None
+
+    def reveal(self, a: int) -> None:
+        """HEX: scroll word `a` into view (and hold off following the address a while)."""
+        row = a // self.per_row
+        if not self.scroll <= row < self.scroll + self.visible_rows - 1:
+            self.scroll = max(0, min(row - self.visible_rows // 3, self.max_scroll))
+        self.scrolled_at = time.monotonic()
 
     # ---- input ------------------------------------------------------------------------
 
@@ -505,5 +563,5 @@ class MemPanel:
         self.caret.delete()
         for thing in (self.panel, self.edge, self.header, self.tab_bg, self.title, self.tab_hex,
                       self.tab_asm, self.close_x, self.summary, self.hex_layout, self.asm_layout,
-                      self.gutter):
+                      self.gutter, self.edit_bg, self.edit_label):
             thing.delete()
