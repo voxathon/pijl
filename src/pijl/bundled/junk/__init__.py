@@ -21,10 +21,19 @@ from pijl.mods import after_import
 from .parts import PARTS
 
 
+# (fill, edge) for bodies, single colors for face marks; theme.py style
+COLORS = {
+    "JUNK_BODY": ((96, 84, 72), (58, 50, 42)),  # a worn wooden drawer
+    "JUNK_CELL_OFF": (70, 60, 50),  # a REG / COUNTER / DECODER's bits, off
+    "JUNK_CELL_ON": (255, 196, 110),  # ... on: a warm lamp
+}
+
+
 @after_import("pijl.ui.theme")
 def _(theme):
-    if not hasattr(theme, "JUNK_BODY"):
-        theme.JUNK_BODY = ((96, 84, 72), (58, 50, 42))  # (fill, edge): a worn wooden drawer
+    for name, value in COLORS.items():
+        if not hasattr(theme, name):
+            setattr(theme, name, value)
 
 
 @after_import("pijl.parts.registry")

@@ -27,7 +27,7 @@ from __future__ import annotations
 import numpy as np
 
 from pijl.logic import Logic, codes, where
-from pijl.parts import MAX_WIDTH, Choice, Look, Number, PartType, Toggle
+from pijl.parts import MAX_WIDTH, Action, Choice, Look, Number, PartType, Toggle
 
 CATEGORY = "JUNK DRAWER"
 
@@ -97,6 +97,21 @@ def _sv_vec(expr: str, w: int, name: str, what: str, lines: list[str]) -> str:
 
 def _look(**kw) -> Look:
     return Look(body="JUNK_BODY", swatch="JUNK_BODY", **kw)
+
+
+class _Cells(PartType):
+    """A part whose output bus shows on its body as a column of lit cells (Look.cells),
+    lane 0 on top; Flip bit order puts the most significant bit there instead, as on
+    IN / OUT. (A one-lane output has no cells: the body shows the title.)"""
+
+    actions = {"msb": Action("Flip bit order (MSB / LSB on top)")}
+    redraw = ("msb",)
+
+    def action(self, ctx, name) -> None:
+        if name == "msb":  # (kept only while it's on, like IN / OUT's)
+            for part in ctx.parts:
+                if part.props.pop("msb", False) is not True:
+                    part.props["msb"] = True
 
 
 class Bitwise(PartType):
@@ -242,12 +257,12 @@ class Mux(PartType):
     outs = ("out",)
 
 
-class Decoder(PartType):
+class Decoder(_Cells):
     kind = "DECODER"
     settings = {"bits": Number(2, 1, 6, unit="bits", hint="sel bits: 2^bits outputs")}
     category = CATEGORY
     pure = True
-    look = _look()
+    look = _look(cells="out", face_colors=("JUNK_CELL_OFF", "JUNK_CELL_ON"))
     ins = ("sel",)
     outs = ("out",)
 
@@ -270,12 +285,12 @@ class Decoder(PartType):
         return [f"assign {outs[0]} = {w}'b1 << {ins[0]};"]
 
 
-class _Clocked(PartType):
+class _Clocked(_Cells):
     """REG and COUNTER: state that changes on a rising edge of clk. Optional pins come
     from Toggle settings; the value is part.state["q"] (codes), 0 at the start."""
 
     category = CATEGORY
-    look = _look()
+    look = _look(cells="q", face_colors=("JUNK_CELL_OFF", "JUNK_CELL_ON"))
 
     def open(self, part) -> None:
         part.state["q"] = np.full(part.props.get("width", 8), ZERO_, np.uint8)
