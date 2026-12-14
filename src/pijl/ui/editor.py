@@ -1084,6 +1084,21 @@ class Editor(pyglet.window.Window):
                 return False
         return True
 
+    @staticmethod
+    def width_clash(a, b) -> str | None:
+        """Why a wire can't join `a` and `b`, if it's their widths (else None): wires
+        are as wide as both their ends, so a 1-lane pin and an 8-lane one don't mix."""
+        if a is FREE or b is FREE or a is None or b is None or a.width == b.width:
+            return None
+
+        def lanes(n: int) -> str:
+            return f"{n} lane" if n == 1 else f"{n} lanes"
+
+        return (
+            f"can't wire {lanes(a.width)} to {lanes(b.width)}: both ends must be as "
+            "wide (right-click a part to set its width)"
+        )
+
     def can_wire_to(self, end: Pin | Wire | None) -> bool:
         return (
             end is not None
@@ -1260,7 +1275,9 @@ class Editor(pyglet.window.Window):
                     else:
                         self.wire_bends.append(p)
                         self._update_preview()
-                # clicking an invalid target (in->in pin, same part, ...) does nothing
+                elif why := self.width_clash(self.wire_start, end):
+                    self._notice(why)  # (silently doing nothing reads as a broken click)
+                # clicking any other invalid target (in->in pin, same part, ...) does nothing
             elif button == mouse.RIGHT:
                 self._pop_bend_or_cancel()
             return
@@ -3693,9 +3710,15 @@ class Editor(pyglet.window.Window):
         """Put the carried end down: plugged into what it's over, else free right there."""
         (view, side), target = self.end_drag, self.end_target
         moved = self.end_moved
+        other = view.wire.dst if side == "src" else view.wire.src
+        under = self.wire_target(*self.camera.screen_to_world(*self.mouse), self.end_skip)
         self._stop_carrying()
         if target is not None:
             rewire(self, view, side, *target)
+        elif under is not None and other is not view.wire and (
+            why := self.width_clash(other, under[0])
+        ):
+            self._notice(why)  # (it's left free there: say why it didn't plug in)
         elif not moved:
             self.selection.set(wires=[view])  # just a click on it
 
