@@ -364,6 +364,8 @@ class Reg(_Clocked):
 
 class Counter(_Clocked):
     kind = "COUNTER"
+    look = Look(body="JUNK_COUNTER_BODY", swatch="JUNK_COUNTER_BODY", cells="q",
+                face_colors=("JUNK_CELL_OFF", "JUNK_CELL_ON"))  # fmt: skip
     settings = {
         "width": WIDTH,
         "down": Toggle(False, label="Count down"),
