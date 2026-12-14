@@ -1,0 +1,30 @@
+{
+  "displays": {
+    "version": "1.0",
+    "files": "e1533404b543d4a965debb97b5e94c3d026c5cd807d0b8ac270c7b1e5b9ac040"
+  },
+  "io": {
+    "version": "1.0",
+    "files": "5d274c233d46d285debd9870cf116715535e8cb92d061397cd4027e54594c611"
+  },
+  "junk": {
+    "version": "1.2",
+    "files": "1b6813b54813d712635ee7b0625533c10f3d42675a73f7d47db92f184f960a2a"
+  },
+  "manuscript": {
+    "version": "1.0",
+    "files": "ef1f4c42f9d82c7de46058b49d31c0ca826eefb70a07eaad3e4a641143320684"
+  },
+  "mem": {
+    "version": "1.0",
+    "files": "f777dc270d3ecb8d9b548225e1e2910a9246bdab2801d215863c715bbecd2fbf"
+  },
+  "netlist": {
+    "version": "1.6",
+    "files": "fc59870bf0b618e8b994fc577294ec7fe00db1259b605d2567613a94d1003264"
+  },
+  "snake": {
+    "version": "1.0",
+    "files": "201748e0b8db3da1002d13c1538d1991904378b307a7491c3e75129818767f36"
+  }
+}
