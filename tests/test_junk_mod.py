@@ -349,3 +349,48 @@ def test_every_part_exports_to_sv_that_simulates_the_same(ed, tmp_path):
     assert after[8]["q"] == "00000101" and after[8]["dn"] == "1111"
     assert after[11]["qr"] == "00000101" and after[13]["cnt"] == "0010"
     assert after[16]["cnt"] == "1011" and after[18]["cnt"] == "1100" and after[-1]["cnt"] == "0000"
+
+
+# ---- faces --------------------------------------------------------------------------
+
+
+def _shown(junk, lanes_codes):
+    """The readout's digits as text, from _readout_values: 0-F, " " for a dark digit, X."""
+    p = junk.parts
+    marks = [np.asarray(m.codes).reshape(-1)[0] for m in p._readout_values([np.array(lanes_codes, np.uint8)])]
+    out = ""
+    for k in range(p.DIGITS):
+        seg = marks[7 * k : 7 * k + 7]
+        if all(c == 3 for c in seg):
+            out += "X"
+        elif not any(c == 2 for c in seg):
+            out += " "
+        else:
+            lit = tuple(c == 2 for c in seg)
+            out += "0123456789ABCDEF"[[tuple(r) for r in p.SEGMENTS.tolist()].index(lit)]
+    return out, marks[-1]
+
+
+def test_the_readout_shows_hex_and_the_more_dot(junk):
+    def lanes(v, w):
+        return [2 if v >> i & 1 else 1 for i in range(w)]
+
+    assert _shown(junk, lanes(0x5A, 8)) == ("  5A", 1)  # (digits past the width: dark)
+    assert _shown(junk, lanes(0xBEEF, 16)) == ("BEEF", 1)
+    assert _shown(junk, lanes(0x1_0042, 20)) == ("0042", 2)  # (the dot: there's more)
+    assert _shown(junk, [3] + lanes(0, 7)) == ("  0X", 1)
+
+
+def test_the_decoder_fan_points_where_sel_does(junk):
+    c = circuit()
+    d = add(c, "DECODER", bits=2)
+    (sel,) = feed(c, d, 2)
+    t = d.type
+    from pijl.parts import Ctx
+
+    for v, line in ((0, 0), (1, 2), (2, 5), (3, 7)):
+        sel.state = v
+        settle(c)
+        marks = t.face(Ctx([d]), d.inputs[0].state)
+        lit = [k for k, m in enumerate(marks[:-1]) if np.asarray(m.codes).reshape(-1)[0] == 2]
+        assert lit == [line], (v, lit)

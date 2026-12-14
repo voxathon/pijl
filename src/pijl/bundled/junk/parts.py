@@ -24,10 +24,12 @@ that's X or Z counts as off, as SV's `if` does.
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 from pijl.logic import Logic, codes, where
-from pijl.parts import MAX_WIDTH, Action, Choice, Look, Number, PartType, Toggle
+from pijl.parts import MAX_WIDTH, Choice, Look, Mark, Number, PartType, Toggle
 
 CATEGORY = "JUNK DRAWER"
 
@@ -99,19 +101,103 @@ def _look(**kw) -> Look:
     return Look(body="JUNK_BODY", swatch="JUNK_BODY", **kw)
 
 
-class _Cells(PartType):
-    """A part whose output bus shows on its body as a column of lit cells (Look.cells),
-    lane 0 on top; Flip bit order puts the most significant bit there instead, as on
-    IN / OUT. (A one-lane output has no cells: the body shows the title.)"""
+# ---- faces: the instrument panel -----------------------------------------------------
+# Marks are capsules and dots in world units from the body's bottom left, y up (see
+# pijl.parts.Mark). A mark with a pin follows it; one without is lit by face().
 
-    actions = {"msb": Action("Flip bit order (MSB / LSB on top)")}
-    redraw = ("msb",)
+LAMPS = ("JUNK_LAMP_OFF", "JUNK_LAMP_ON")
 
-    def action(self, ctx, name) -> None:
-        if name == "msb":  # (kept only while it's on, like IN / OUT's)
-            for part in ctx.parts:
-                if part.props.pop("msb", False) is not True:
-                    part.props["msb"] = True
+# Hex digits 0..F as segments a..g lit (Displays & Stuff's HEX uses the same table)
+GLYPHS = (
+    "abcdef", "bc", "abdeg", "abcdg", "bcfg", "acdfg", "acdefg", "abc",
+    "abcdefg", "abcdfg", "abcefg", "cdefg", "adef", "bcdeg", "adefg", "aefg",
+)  # fmt: skip
+SEGMENTS = np.array([[seg in g for seg in "abcdefg"] for g in GLYPHS])
+
+
+def _digit(x0: float, y0: float, w: float, h: float, r: float = 2.2) -> tuple[Mark, ...]:
+    """Segments a..g of a small upright digit in the box (x0, y0, w, h)."""
+    x1, y1, ym, gap = x0 + w, y0 + h, y0 + h / 2, r + 1.0
+
+    def seg(p, q):
+        (ax, ay), (bx, by) = p, q
+        d = math.hypot(bx - ax, by - ay)
+        ux, uy = (bx - ax) / d, (by - ay) / d
+        return Mark((ax + ux * gap, ay + uy * gap), (bx - ux * gap, by - uy * gap), r)
+
+    return (
+        seg((x0, y1), (x1, y1)),  # a
+        seg((x1, y1), (x1, ym)),  # b
+        seg((x1, ym), (x1, y0)),  # c
+        seg((x0, y0), (x1, y0)),  # d
+        seg((x0, ym), (x0, y0)),  # e
+        seg((x0, y1), (x0, ym)),  # f
+        seg((x0, ym), (x1, ym)),  # g
+    )
+
+
+DIGITS = 4  # a readout shows the low 16 bits ...
+MORE = 1  # ... and a dot that's lit while the bits above them aren't all 0
+
+
+def _readout(x0: float, y0: float) -> tuple[Mark, ...]:
+    """DIGITS hex digits from (x0, y0), most significant first, then the MORE dot to
+    their left."""
+    dw, dh, step = 14.0, 26.0, 21.0
+    marks = ()
+    for k in range(DIGITS):
+        marks += _digit(x0 + k * step, y0, dw, dh)
+    return marks + (Mark((x0 - 9.0, y0 + dh), radius=2.5),)
+
+
+def _readout_values(q: list[np.ndarray]) -> list[np.ndarray]:
+    """The readout's marks lit, for each instance's value (lane codes, lane 0 first):
+    one array (an entry per instance) per mark. A digit past the value's width is dark;
+    one with an unknown lane shows X on every segment, as Displays & Stuff's HEX does."""
+    n = len(q)
+    lit = np.zeros((n, DIGITS * 7 + MORE), np.uint8)
+    for i, lanes_ in enumerate(q):
+        for k in range(DIGITS):
+            nib = lanes_[4 * (DIGITS - 1 - k) : 4 * (DIGITS - k)]
+            if not len(nib):
+                lit[i, 7 * k : 7 * k + 7] = ZERO_
+                continue
+            v = number(nib)
+            lit[i, 7 * k : 7 * k + 7] = X_ if v is None else np.where(SEGMENTS[v], ONE_, ZERO_)
+        rest = lanes_[4 * DIGITS :]
+        unknown = not ((rest == ZERO_) | (rest == ONE_)).all()
+        lit[i, -1] = X_ if unknown else ONE_ if (rest == ONE_).any() else ZERO_
+    return [Logic.of_codes(lit[:, j]) for j in range(lit.shape[1])]
+
+
+def _ring(cx: float, cy: float, rad: float, n: int) -> tuple[Mark, ...]:
+    """n dots on a circle, the first at the top, then clockwise."""
+    return tuple(
+        Mark((cx + rad * math.sin(2 * math.pi * k / n), cy + rad * math.cos(2 * math.pi * k / n)), radius=3.2)
+        for k in range(n)
+    )
+
+
+def _fan(hx: float, hy: float, length: float, n: int, spread: float = 1.05) -> tuple[Mark, ...]:
+    """n lines from a hub at (hx, hy), fanned out to the right over `spread` radians
+    each side, the first at the top."""
+    marks = []
+    for k in range(n):
+        ang = spread - 2 * spread * k / (n - 1)
+        marks.append(Mark((hx + 6.0 * math.cos(ang), hy + 6.0 * math.sin(ang)),
+                          (hx + length * math.cos(ang), hy + length * math.sin(ang)), 2.2))  # fmt: skip
+    return tuple(marks) + (Mark((hx, hy), radius=4.5),)
+
+
+def _lit(n: int, which: list[int | None], count: int) -> list[Logic]:
+    """`count` marks per instance, only mark which[i] lit (None: all X)."""
+    c = np.full((n, count), ZERO_, np.uint8)
+    for i, k in enumerate(which):
+        if k is None:
+            c[i] = X_
+        else:
+            c[i, k] = ONE_
+    return [Logic.of_codes(c[:, j]) for j in range(count)]
 
 
 class Bitwise(PartType):
@@ -165,6 +251,21 @@ class Add(PartType):
         return [f"assign {{{outs[1]}, {outs[0]}}} = {ins[0]} + {ins[1]} + {ins[2]};"]
 
 
+def _cmp_face() -> tuple[Mark, ...]:
+    """=, < and > beside the eq, lt and gt pins (20 apart, centered on an 80-tall
+    body), each lit while its pin is 1."""
+    x, r = 58.0, 2.2
+    eq, lt, gt = 60.0, 40.0, 20.0
+    return (
+        Mark((x, eq + 3.5), (x + 12, eq + 3.5), r, "eq"),
+        Mark((x, eq - 3.5), (x + 12, eq - 3.5), r, "eq"),
+        Mark((x + 12, lt + 6), (x, lt), r, "lt"),
+        Mark((x, lt), (x + 12, lt - 6), r, "lt"),
+        Mark((x, gt + 6), (x + 12, gt), r, "gt"),
+        Mark((x + 12, gt), (x, gt - 6), r, "gt"),
+    )
+
+
 class Cmp(PartType):
     kind = "CMP"
     ins = ("a", "b")
@@ -173,7 +274,7 @@ class Cmp(PartType):
     settings = {"width": WIDTH, "signed": Toggle(False, hint="two's complement: 0xFF < 0")}
     category = CATEGORY
     pure = False  # (its answer depends on the `signed` prop, which a pure eval mustn't read)
-    look = _look()
+    look = _look(size=(80, 80), titled=False, face=_cmp_face(), face_colors=LAMPS)
 
     def eval(self, ctx, a, b):
         n, w = ctx.n, width(ctx)
@@ -257,12 +358,27 @@ class Mux(PartType):
     outs = ("out",)
 
 
-class Decoder(_Cells):
+FAN = 8  # lines in a DECODER's fan
+
+
+class Decoder(PartType):
+    """Its face is a fan of lines out of a hub: the lit one points where sel does, out
+    of its range (exactly, up to 3 sel bits; with more, the nearest line)."""
+
     kind = "DECODER"
     settings = {"bits": Number(2, 1, 6, unit="bits", hint="sel bits: 2^bits outputs")}
     category = CATEGORY
     pure = True
-    look = _look(cells="out", face_colors=("JUNK_CELL_OFF", "JUNK_CELL_ON"))
+    look = _look(size=(80, 60), titled=False, face=_fan(20.0, 30.0, 40.0, FAN, 0.6), face_colors=LAMPS)
+
+    def face(self, ctx, sel):
+        s = rows(sel, ctx.n)
+        top = (1 << s.shape[1]) - 1
+        which = []
+        for i in range(ctx.n):
+            v = number(s[i])
+            which.append(None if v is None else round(v * (FAN - 1) / top))
+        return tuple(_lit(ctx.n, which, FAN)) + (True,)  # (the hub: always lit)
     ins = ("sel",)
     outs = ("out",)
 
@@ -285,12 +401,11 @@ class Decoder(_Cells):
         return [f"assign {outs[0]} = {w}'b1 << {ins[0]};"]
 
 
-class _Clocked(_Cells):
+class _Clocked(PartType):
     """REG and COUNTER: state that changes on a rising edge of clk. Optional pins come
     from Toggle settings; the value is part.state["q"] (codes), 0 at the start."""
 
     category = CATEGORY
-    look = _look(cells="q", face_colors=("JUNK_CELL_OFF", "JUNK_CELL_ON"))
 
     def open(self, part) -> None:
         part.state["q"] = np.full(part.props.get("width", 8), ZERO_, np.uint8)
@@ -301,6 +416,9 @@ class _Clocked(_Cells):
         if q is None or len(q) != w:  # (not opened yet, or resized: start over)
             q = part.state["q"] = np.full(w, ZERO_, np.uint8)
         return q
+
+    def _values(self, ctx) -> list[np.ndarray]:
+        return [self._q(part, part.props.get("width", 8)) for part in ctx.parts]
 
     def pins(self, ctx, ins) -> dict:
         return dict(zip(ctx.parts[0].layout.ins, ins))
@@ -318,7 +436,14 @@ class _Clocked(_Cells):
 
 
 class Reg(_Clocked):
+    """Its face is a hex readout of what it holds (the low 16 bits, and a dot that's
+    lit while the bits above them aren't all 0)."""
+
     kind = "REG"
+    look = _look(size=(120, 100), titled=False, face=_readout(26.0, 37.0), face_colors=LAMPS)
+
+    def face(self, ctx, *ins):
+        return tuple(_readout_values(self._values(ctx)))
     settings = {
         "width": WIDTH,
         "en": Toggle(False, label="Enable pin", hint="en: loads only while it's 1"),
@@ -362,10 +487,27 @@ class Reg(_Clocked):
     outs = ("q",)
 
 
+RING = 8  # dots in a COUNTER's ring
+
+
 class Counter(_Clocked):
+    """Its face is a hex readout, like a REG's, and a ring of dots that steps round by
+    one each count (the lit dot is the value mod 8), so you see it tick."""
+
     kind = "COUNTER"
-    look = Look(body="JUNK_COUNTER_BODY", swatch="JUNK_COUNTER_BODY", cells="q",
-                face_colors=("JUNK_CELL_OFF", "JUNK_CELL_ON"))  # fmt: skip
+    look = Look(
+        body="JUNK_COUNTER_BODY",
+        swatch="JUNK_COUNTER_BODY",
+        size=(160, 120),
+        titled=False,
+        face=_ring(32.0, 60.0, 15.0, RING) + _readout(62.0, 47.0),
+        face_colors=LAMPS,
+    )
+
+    def face(self, ctx, *ins):
+        values = self._values(ctx)
+        ring = _lit(ctx.n, [None if (v := number(q)) is None else v % RING for q in values], RING)
+        return tuple(ring + _readout_values(values))
     settings = {
         "width": WIDTH,
         "down": Toggle(False, label="Count down"),
