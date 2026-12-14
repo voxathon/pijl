@@ -627,7 +627,7 @@ def test_splits_round_trip_through_files():
     snap = Snapshot(
         {
             1: ("IN", "", 0, 0, {"width": 16}),
-            2: ("SPLIT", "", 100, 0, {"width": 16, "pattern": "4x4", "flip": False}),
+            2: ("SPLIT", "", 100, 0, {"width": 16, "pattern": "4x4", "flip": False, "pull": "none"}),
             3: ("OUT", "", 200, 0, {"width": 4}),
         },
         {
@@ -637,7 +637,7 @@ def test_splits_round_trip_through_files():
         wire_widths={1: 16, 2: 4},
     )
     data = encode(snap, reg)
-    assert data["parts"][1]["props"] == {"width": 16, "pattern": "4x4"}  # (flip: default)
+    assert data["parts"][1]["props"] == {"width": 16, "pattern": "4x4"}  # (flip, pull: defaults)
     back = decode(json.loads(dumps(data)), reg)
     assert back.snapshot == snap and not back.warnings
     data["parts"][1]["props"]["pattern"] = "8,8"  # (its pin 3 is gone now)

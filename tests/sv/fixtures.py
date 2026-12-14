@@ -706,8 +706,46 @@ def consts() -> Snapshot:
     return Snapshot(dict(b.parts), dict(b.wires), wire_widths=widths)
 
 
+def wide_pulls() -> Snapshot:
+    """`wide_pulls`: an 8-lane PULLDOWN on a bus nothing drives (all 0), and an 8-lane
+    PULLUP on a bus whose lanes 0-3 come from a 4-lane switch `a` through a merging
+    SPLIT (lanes 4-7 float: the pull shows there, `a` on 0-3)."""
+    b = Board()
+    a = b.switch("a", 4)
+    widths = {}
+    down, q0 = b._add("PULLDOWN", width=8), b.led("q0", 8)
+    b.wire(down, 0, q0, 0)
+    widths[max(b.wires)] = 8
+    merge = b._add("SPLIT", width=8, pattern="4", flip=True)
+    up, q1 = b._add("PULLUP", width=8), b.led("q1", 8)
+    b.wire(a, 0, merge, 0)
+    widths[max(b.wires)] = 4
+    for src, dst in ((merge, up), (up, q1)):
+        b.wire(src, 0, dst, 0)
+        widths[max(b.wires)] = 8
+    return Snapshot(dict(b.parts), dict(b.wires), wire_widths=widths)
+
+
+def split_pulls() -> Snapshot:
+    """`split_pulls`: a 4-lane switch `a` into two merging 8-lane SPLITs, their top pins
+    left empty, one pulled down (q0: zero extension) and one up (q1)."""
+    b = Board()
+    a = b.switch("a", 4)
+    widths = {}
+    for pull, label in (("down", "q0"), ("up", "q1")):
+        s = b._add("SPLIT", width=8, pattern="4", flip=True, pull=pull)
+        q = b.led(label, 8)
+        b.wire(a, 0, s, 0)
+        widths[max(b.wires)] = 4
+        b.wire(s, 0, q, 0)
+        widths[max(b.wires)] = 8
+    return Snapshot(dict(b.parts), dict(b.wires), wire_widths=widths)
+
+
 MACROS.update(
     {
+        "wide_pulls": wide_pulls,
+        "split_pulls": split_pulls,
         "consts": consts,
         "bus": bus,
         "buswrap": buswrap,
@@ -744,6 +782,10 @@ FIXTURES.extend(
             {"d": 2, "q": 2},
             "nested macro with a 2-lane bus pin",
         ),
+        # PULLUP / PULLDOWN with a width: a floating bus, and one driven on half its lanes
+        BusFixture("wide_pulls", "wide_pulls", [{"a": 0}, {"a": 0b1010}, {"a": 0b0101}], {"q0": 8, "q1": 8}, "8-lane pulls"),
+        # SPLIT with a pull: a merger's empty pins read 0 / 1
+        BusFixture("split_pulls", "split_pulls", [{"a": 0}, {"a": 0b1010}, {"a": 0b0101}], {"q0": 8, "q1": 8}, "pulled SPLITs"),
         # CONST: a byte, one lane and a negative value, each driven straight to an LED
         BusFixture("consts", "consts", [{"a": 0}, {"a": 1}], {"q8": 8, "q1": 1, "q4": 4}, "CONST parts"),
         # B3: an unsupported part (structural assertion, see regressions.unsupported_case)

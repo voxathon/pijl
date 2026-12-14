@@ -439,6 +439,15 @@ def _module(engine: "Engine", macro: "MacroType", names: dict[str, str],
             for lane in range(shape.width(uid, False, 0)):
                 lines.append(f"  assign {expr(_pin(uid, False, 0, lane))} = {clk_name};")
             continue
+        lay = shape.layouts.get(uid)
+        if lay is not None and lay.pull is not None:
+            # a part that pulls its joined nets (a SPLIT's Pull): one weak pull per net
+            prim = "pullup" if lay.pull == "up" else "pulldown"
+            for group in lay.joins:
+                k, first, lanes = group[0]
+                for i in range(lanes):
+                    net = name_net(_pin_at(shape, uid, k, first + i))
+                    lines.append(f"  {prim} ({net});  // weak: a strong driver wins, as in pijl")
         if kind == "SPLIT":
             continue
         if kind in gate_ops:
