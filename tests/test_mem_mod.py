@@ -569,3 +569,141 @@ def test_opening_the_panel_on_a_rom_with_a_program_shows_its_text(ed):
     gl.glReadPixels(x, y, w, h, gl.GL_RGBA, gl.GL_UNSIGNED_BYTE, buf)
     brightest = max(bytes(buf)[i] for i in range(0, len(buf), 4))  # (red channel)
     assert brightest > 150, "the ASM text didn't draw"
+
+
+def _drawn(layout) -> int:
+    """How many of an IncrementalTextLayout's glyph vertex lists are drawn (visible)."""
+    n = 0
+    for line in layout.lines:
+        for box in line.boxes:
+            for vl in getattr(box, "vertex_lists", ()):
+                n += bool(np.asarray(vl.visible[:]).any())
+    return n
+
+
+def test_hex_hides_the_asm_editor(ed):
+    """pyglet's IncrementalTextLayout ignores `visible = False` for glyphs it has
+    already laid out (it never lists them in _boxes), so HEX was drawn over the ASM
+    text. Switching tabs hides and shows them for real."""
+    fresh(ed)
+    rom = ed.add_part("ROM", 0, 0)
+    ed._record()
+    ed._run_action([rom], "show")
+    s = ed._mem
+    frames(ed, 2)
+    assert s.panel.mode == "asm" and _drawn(s.panel.asm_layout) > 0
+    s.panel.set_mode("hex")
+    frames(ed, 2)
+    assert _drawn(s.panel.asm_layout) == 0
+    s.panel.set_mode("asm")
+    frames(ed, 2)
+    assert _drawn(s.panel.asm_layout) > 0
+    s.panel.set_mode("hex")
+    s.panel.set_source(s.panel.source + "\nnop")  # (a change while HEX shows: still hidden)
+    frames(ed, 2)
+    assert _drawn(s.panel.asm_layout) == 0
+
+
+# ---- typing words in HEX ---------------------------------------------------------------
+
+
+def _click_word(ed, a):
+    """Click word `a` in the panel's HEX view, as a person would (it must be on screen)."""
+    p = ed._mem.panel
+    ad = p.hex_key[4]
+    row = a // p.per_row - p.scroll
+    P = sys.modules["pijl_mods.mem.panel"]
+
+    x = p.x + P.PAD + (ad + 2 + (a % p.per_row) * (p.digits + 1) + 0.5) * p.char_w
+    y = p.body_top - P.PAD / 2 - (row + 0.5) * p.line_h
+    assert p.word_at(x, y) == a
+    ed.dispatch_event("on_mouse_press", x, y, 1, 0)
+    ed.dispatch_event("on_mouse_release", x, y, 1, 0)
+
+
+def _rom_in_hex(ed, **props):
+    fresh(ed)
+    dbits = props.get("dbits", 8)
+    rom, a, led = ed.add_parts([("ROM", 0, 0, None, "", props or None), ("IN", -240, 0, None, "", {"width": 8}),
+                                ("OUT", 240, 0, None, "", {"width": dbits})])  # fmt: skip
+    ed.connect(a.part.outputs[0], rom.part.inputs[0])
+    ed.connect(rom.part.outputs[0], led.part.inputs[0])
+    ed._record()
+    ed._run_action([rom], "show")
+    ed._mem.panel.set_mode("hex")
+    frames(ed, 2)
+    return rom.part, a.part, led.part
+
+
+def test_typing_words_into_a_rom_in_hex_is_one_undo_step(ed):
+    from pyglet.window import key
+
+    rom, a, led = _rom_in_hex(ed)
+    s = ed._mem
+    cam = (ed.camera.x, ed.camera.y)
+    _click_word(ed, 0x10)
+    assert s.panel.edit == (0x10, "")
+    ed.dispatch_event("on_text", "4")
+    ed.dispatch_event("on_text", "a")  # (a full word: written, on to the next)
+    assert s.panel.edit == (0x11, "")
+    ed.dispatch_event("on_text", "7")
+    ed.dispatch_event("on_key_press", key.RETURN, 0)  # (written as typed: 07)
+    ed.dispatch_event("on_text", "sw")  # (not hex: ignored, and no panning)
+    ed._move_keys(0.5)
+    assert (ed.camera.x, ed.camera.y) == cam
+    ed.dispatch_event("on_key_press", key.ESCAPE, 0)
+    assert s.panel.edit is None
+    words = memfile.decode(rom.props["data"], 256, 8)
+    assert (int(words[0x10]), int(words[0x11]), int(words[0x12])) == (0x4A, 0x07, 0)
+    ed.circuit.part_by_uid[a.uid].outputs[0].state = 0x10  # (the ROM reads the new word)
+    ed.circuit.run_until_stable(200)  # (past the new parts' power-on settling: SETTLE_TICKS)
+    assert int(ints(ed.circuit.part_by_uid[led.uid].inputs[0].state)[0]) == 0x4A
+    ed._undo()
+    frames(ed, 1)
+    part = ed.circuit.part_by_uid[rom.uid]
+    assert part.props.get("data", "") == ""  # (both words: one step)
+
+
+def test_a_word_that_doesnt_fit_is_refused(ed):
+    rom, _a, _led = _rom_in_hex(ed, dbits=5)
+    s = ed._mem
+    _click_word(ed, 3)
+    ed.dispatch_event("on_text", "3F")  # (63: 5 bits hold up to 1F)
+    assert s.panel.edit == (3, "3F") and "doesn't fit in 5 bits" in ed.status.text
+    from pyglet.window import key
+
+    ed.dispatch_event("on_key_press", key.BACKSPACE, 0)
+    ed.dispatch_event("on_key_press", key.BACKSPACE, 0)
+    ed.dispatch_event("on_text", "1F")
+    assert s.panel.edit == (4, "")
+    assert int(memfile.decode(rom.props["data"], 256, 5)[3]) == 0x1F
+
+
+def test_a_rom_written_in_assembly_isnt_edited_in_hex(ed):
+    ui = sys.modules["pijl_mods.mem.ui"]
+    fresh(ed)
+    rom = ed.add_part("ROM", 0, 0)
+    ed._record()
+    ui.load_source(ed, [rom.part], "#ruledef {\n  op {v: u8} => v`8\n}\nop 1\nop 2")
+    ui.open_panel(ed, rom.part)
+    ed._mem.panel.set_mode("hex")
+    frames(ed, 2)
+    data = rom.part.props["data"]
+    _click_word(ed, 0)
+    assert ed._mem.panel.edit is None and "change them in ASM" in ed.status.text
+    assert rom.part.props["data"] == data
+
+
+def test_typing_into_a_ram_changes_what_it_holds_now(ed):
+    ui = sys.modules["pijl_mods.mem.ui"]
+    fresh(ed)
+    ram = ed.add_part("RAM", 0, 0)
+    ed._record()
+    ui.open_panel(ed, ram.part)
+    frames(ed, 2)
+    assert ed._mem.panel.mode == "hex"
+    _click_word(ed, 5)
+    ed.dispatch_event("on_text", "C3")
+    words, known = ui.words_of(ram.part)
+    assert int(words[5]) == 0xC3 and known[5]
+    assert ram.part.props.get("data", "") == ""  # (its starting contents: untouched)
