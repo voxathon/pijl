@@ -77,6 +77,17 @@ def _label(text, size, color, batch, group, **kw):
                              anchor_y="center", batch=batch, group=group, **kw)  # fmt: skip
 
 
+def _show(layout, on: bool) -> None:
+    """layout.visible = on, for an IncrementalTextLayout too. pyglet (2.1) hides a
+    layout's glyphs through its _boxes, which an IncrementalTextLayout never fills:
+    the lines it has laid out stay drawn. So hide (or show) those lines' boxes here;
+    `visible` still decides for the ones it lays out later (they're placed with it)."""
+    layout.visible = on
+    for line in getattr(layout, "lines", ()):
+        for box in line.boxes:
+            box.update_visibility(on)
+
+
 class MemPanel:
     def __init__(self, batch: pyglet.graphics.Batch, window, win_w: int, win_h: int,
                  bottom: float, pixel_ratio: float = 1.0) -> None:
@@ -220,7 +231,7 @@ class MemPanel:
         self.mode = mode
         hexing = mode == "hex"
         self.hex_layout.visible = hexing
-        self.asm_layout.visible = not hexing
+        _show(self.asm_layout, not hexing)
         self.gutter.visible = not hexing
         self.tab_hex.color = T.PART_TEXT if hexing else T.PICKER_DIM_TEXT
         self.tab_asm.color = T.PICKER_DIM_TEXT if hexing else T.PART_TEXT

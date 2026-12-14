@@ -569,3 +569,36 @@ def test_opening_the_panel_on_a_rom_with_a_program_shows_its_text(ed):
     gl.glReadPixels(x, y, w, h, gl.GL_RGBA, gl.GL_UNSIGNED_BYTE, buf)
     brightest = max(bytes(buf)[i] for i in range(0, len(buf), 4))  # (red channel)
     assert brightest > 150, "the ASM text didn't draw"
+
+
+def _drawn(layout) -> int:
+    """How many of an IncrementalTextLayout's glyph vertex lists are drawn (visible)."""
+    n = 0
+    for line in layout.lines:
+        for box in line.boxes:
+            for vl in getattr(box, "vertex_lists", ()):
+                n += bool(np.asarray(vl.visible[:]).any())
+    return n
+
+
+def test_hex_hides_the_asm_editor(ed):
+    """pyglet's IncrementalTextLayout ignores `visible = False` for glyphs it has
+    already laid out (it never lists them in _boxes), so HEX was drawn over the ASM
+    text. Switching tabs hides and shows them for real."""
+    fresh(ed)
+    rom = ed.add_part("ROM", 0, 0)
+    ed._record()
+    ed._run_action([rom], "show")
+    s = ed._mem
+    frames(ed, 2)
+    assert s.panel.mode == "asm" and _drawn(s.panel.asm_layout) > 0
+    s.panel.set_mode("hex")
+    frames(ed, 2)
+    assert _drawn(s.panel.asm_layout) == 0
+    s.panel.set_mode("asm")
+    frames(ed, 2)
+    assert _drawn(s.panel.asm_layout) > 0
+    s.panel.set_mode("hex")
+    s.panel.set_source(s.panel.source + "\nnop")  # (a change while HEX shows: still hidden)
+    frames(ed, 2)
+    assert _drawn(s.panel.asm_layout) == 0

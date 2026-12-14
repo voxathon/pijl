@@ -1,6 +1,6 @@
 {
     "name": "Memory",
-    "version": "1.0",
+    "version": "1.1",
     "description": "ROM and RAM parts with their contents saved in the board, a memory panel to watch them, and an assembler for an instruction set you define.",
     "author": "pijl",
     "pijl": ">=0.4.1"
