@@ -112,7 +112,7 @@ def test_bnot(junk):
 @pytest.mark.parametrize("x, y, cin, s, cout", [(200, 100, 0, 44, 1), (1, 2, 1, 4, 0), (255, 0, 1, 0, 1)])
 def test_add(junk, x, y, cin, s, cout):
     c = circuit()
-    g = add(c, "ADD", width=8)
+    g = add(c, "ADD", width=8, cin=True)
     a, b, ci = feed(c, g, 8, 8, 1)
     a.state, b.state, ci.state = x, y, bool(cin)
     settle(c)
@@ -121,7 +121,7 @@ def test_add(junk, x, y, cin, s, cout):
 
 def test_add_with_an_unknown_input_is_all_x(junk):
     c = circuit()
-    g = add(c, "ADD", width=4)
+    g = add(c, "ADD", width=4, cin=True)
     a, b = feed(c, g, 4, 4)  # (cin left floating: Z)
     a.state, b.state = 1, 2
     settle(c)
@@ -272,7 +272,7 @@ def test_every_part_exports_to_sv_that_simulates_the_same(ed, tmp_path):
     ed._clear_board()
     ed._reset_history(None)
     ins = {"a": 8, "b": 8, "cin": 1, "sel": 2, "clk": 1, "en": 1, "rst": 1, "load": 1}
-    outs = {"band": 8, "bor": 8, "bxor": 8, "bnot": 8, "sum": 8, "cout": 1, "eq": 1, "lt": 1,
+    outs = {"band": 8, "bor": 8, "bxor": 8, "bnot": 8, "sum": 8, "cout": 1, "sum2": 8, "cout2": 1, "eq": 1, "lt": 1,
             "gt": 1, "slt": 1, "mux": 8, "dec": 4, "q": 8, "qr": 8, "cnt": 4, "dn": 4,
             "ez": 12, "es": 12, "et": 4}  # fmt: skip
 
@@ -283,7 +283,7 @@ def test_every_part_exports_to_sv_that_simulates_the_same(ed, tmp_path):
     specs += [("OUT", 600, 600 - 60 * i, None, n, {"width": w}) for i, (n, w) in enumerate(outs.items())]
     parts = {
         "BAND": props("BAND", width=8), "BOR": props("BOR", width=8), "BXOR": props("BXOR", width=8),
-        "BNOT": props("BNOT", width=8), "ADD": props("ADD", width=8), "CMP": props("CMP", width=8),
+        "BNOT": props("BNOT", width=8), "ADD": props("ADD", width=8, cin=True), "ADD2": props("ADD", width=8), "CMP": props("CMP", width=8),
         "SCMP": props("CMP", width=8, signed=True), "MUX": props("MUX", width=8, ways=4),
         "DECODER": props("DECODER", bits=2),
         "REG": props("REG", width=8), "REGR": props("REG", width=8, en=True, rst=True),
@@ -293,14 +293,15 @@ def test_every_part_exports_to_sv_that_simulates_the_same(ed, tmp_path):
         "SEXT": props("EXTEND", **{"in": 8, "out": 12, "signed": True}),
         "TRUNC": props("EXTEND", **{"in": 8, "out": 4}),
     }  # fmt: skip
-    kind_of = {"SCMP": "CMP", "REGR": "REG", "DOWN": "COUNTER", "SEXT": "EXTEND", "TRUNC": "EXTEND"}
+    kind_of = {"ADD2": "ADD", "SCMP": "CMP", "REGR": "REG", "DOWN": "COUNTER", "SEXT": "EXTEND", "TRUNC": "EXTEND"}
     specs += [(kind_of.get(k, k), 0, 600 - 120 * i, None, k, p) for i, (k, p) in enumerate(parts.items())]
     views = ed.add_parts(specs)
     by = {v.part.label: v.part for v in views}
     # (source, its output, sink, its input)
     wires = [("a", 0, "BAND", 0), ("b", 0, "BAND", 1), ("a", 0, "BOR", 0), ("b", 0, "BOR", 1),
              ("a", 0, "BXOR", 0), ("b", 0, "BXOR", 1), ("a", 0, "BNOT", 0),
-             ("a", 0, "ADD", 0), ("b", 0, "ADD", 1), ("cin", 0, "ADD", 2),
+             ("a", 0, "ADD", 0), ("b", 0, "ADD", 1), ("cin", 0, "ADD", 2), ("a", 0, "ADD2", 0), ("b", 0, "ADD2", 1),
+             ("ADD2", 0, "sum2", 0), ("ADD2", 1, "cout2", 0),
              ("a", 0, "CMP", 0), ("b", 0, "CMP", 1), ("a", 0, "SCMP", 0), ("b", 0, "SCMP", 1),
              ("a", 0, "MUX", 0), ("b", 0, "MUX", 1), ("BAND", 0, "MUX", 2), ("ADD", 0, "MUX", 3),
              ("sel", 0, "MUX", 4), ("sel", 0, "DECODER", 0),
@@ -349,6 +350,7 @@ def test_every_part_exports_to_sv_that_simulates_the_same(ed, tmp_path):
     # (not a trivial pass: the values are what the parts are meant to give)
     first = dict(kv.split("=") for kv in pijl[0].split())
     assert first["band"] == "10000010" and first["sum"] == "01110000" and first["cout"] == "1"
+    assert (first["sum2"], first["cout2"]) == ("01110000", "1")  # (0xCA + 0xA6, no cin)
     assert first["mux"] == "11001010" and first["dec"] == "0001"
     assert (first["ez"], first["es"], first["et"]) == ("000011001010", "111111001010", "1010")
     assert dict(kv.split("=") for kv in pijl[3].split())["mux"] == format(0xCA + 0xA6 & 0xFF, "08b")
@@ -432,3 +434,16 @@ def test_extend_passes_unknowns_lane_by_lane(junk):
     e = add(c, "EXTEND", **{"in": 2, "out": 4, "signed": True})
     settle(c)  # (a floating: both lanes Z, and the copies of the top one too)
     assert np.asarray(e.outputs[0].state.codes).tolist() == [0, 0, 0, 0]
+
+
+def test_add_has_no_carry_in_pin_unless_asked(junk):
+    """A fresh ADD is a, b -> sum, cout: no cin to leave floating (a Z there would make
+    the whole sum X). Its carry out still works."""
+    c = circuit()
+    g = add(c, "ADD", width=8)
+    assert g.layout.ins == ("a", "b")
+    a, b = feed(c, g, 8, 8)
+    a.state, b.state = 200, 100
+    settle(c)
+    assert (value(g.outputs[0]), value(g.outputs[1])) == (44, 1)
+    assert add(c, "ADD", cin=True).layout.ins == ("a", "b", "cin")

@@ -7,7 +7,7 @@ unknowns follow SystemVerilog's, so a board exports to SV that simulates the sam
     BNOT            a -> out: ~ lane by lane
     EXTEND  a -> out: `in` lanes to `out` lanes; the new top lanes are 0, or (Signed)
             copies of a's top lane. Fewer lanes out: the top ones are cut off
-    ADD     a, b, cin -> sum, cout. Any X or Z lane in: everything out is X
+    ADD     a, b (and cin, from its settings) -> sum, cout. Any X or Z lane in: all X
     CMP     a, b -> eq, lt, gt (Signed: two's complement). eq is 0 if a known lane
             differs, else X if any lane is unknown; lt and gt are X if any lane is
     MUX     d0..dN-1, sel -> out (2, 4 or 8 ways). An unknown sel bit gives the lanes
@@ -228,29 +228,45 @@ class Bitwise(PartType):
 
 
 class Add(PartType):
+    """a + b (+ cin) -> sum, cout. The carry-in pin is a setting, off by default: a
+    floating cin would be Z, and any unknown in makes the whole sum X (as in SV), which
+    poisons whatever it feeds. Turn it on to chain adders."""
+
     kind = "ADD"
-    ins = ("a", "b", "cin")
+    ins = ("a", "b")
     outs = ("sum", "cout")
     widths = {"a": "width", "b": "width", "sum": "width"}
-    settings = {"width": WIDTH}
+    settings = {
+        "width": WIDTH,
+        "cin": Toggle(False, label="Carry-in pin", hint="cin: adds 1 more while it's 1 (for chaining adders)"),
+    }
     category = CATEGORY
-    pure = True
+    pure = True  # (the cin setting only changes its pins: a batch is one layout)
     look = _look()
 
-    def eval(self, ctx, a, b, cin):
+    def layout(self, props):
+        w = props.get("width", 1)
+        ins = ("a", "b", "cin") if props.get("cin") else ("a", "b")
+        return {"ins": ins, "outs": ("sum", "cout"), "widths": {"a": w, "b": w, "sum": w}}
+
+    def eval(self, ctx, a, b, cin=None):
         n = ctx.n
-        ra, rb, rc = rows(a, n), rows(b, n), rows(cin, n)
+        ra, rb = rows(a, n), rows(b, n)
+        rc = rows(cin, n) if cin is not None else None
         w = ra.shape[1]  # (a pure eval reads its inputs only: no props)
         s, co = np.empty((n, w), np.uint8), np.empty((n, 1), np.uint8)
         for i in range(n):
-            x, y, c = number(ra[i]), number(rb[i]), number(rc[i])
+            x, y = number(ra[i]), number(rb[i])
+            c = 0 if rc is None else number(rc[i])
             total = None if None in (x, y, c) else x + y + c
             s[i] = lanes(total, w)
             co[i] = lanes(None if total is None else total >> w, 1)
         return out(s, w), out(co, 1)
 
     def sv(self, props, ins, outs, name) -> list[str]:
-        return [f"assign {{{outs[1]}, {outs[0]}}} = {ins[0]} + {ins[1]} + {ins[2]};"]
+        # ({cout, sum} is one lane wider than a and b, so SV adds at that width: the
+        # carry out of a + b is kept, cin or not)
+        return [f"assign {{{outs[1]}, {outs[0]}}} = {' + '.join(ins)};"]
 
 
 def _cmp_face() -> tuple[Mark, ...]:
