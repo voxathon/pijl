@@ -35,7 +35,7 @@ CATEGORY = "JUNK DRAWER"
 
 Z_, ZERO_, ONE_, X_ = 0, 1, 2, 3  # (the engine's codes: see pijl.logic)
 
-WIDTH = Number(8, 1, MAX_WIDTH, unit="lanes", hint="lanes in the data pins")
+WIDTH = Number(1, 1, MAX_WIDTH, unit="lanes", hint="lanes in the data pins: 1, like IN / OUT / CONST, so fresh parts wire together")
 
 
 # ---- lanes <-> numbers ----------------------------------------------------------------
@@ -71,7 +71,7 @@ def signed(v: int, w: int) -> int:
 
 
 def width(ctx) -> int:
-    return ctx.parts[0].props.get("width", 8)  # (one batch is one layout: one width)
+    return ctx.parts[0].props.get("width", 1)  # (one batch is one layout: one width)
 
 
 def is_on(level, n: int) -> np.ndarray:
@@ -314,7 +314,7 @@ class Mux(PartType):
     look = _look()
 
     def layout(self, props):
-        ways, w = props.get("ways", 2), props.get("width", 8)
+        ways, w = props.get("ways", 2), props.get("width", 1)
         sbits = ways.bit_length() - 1
         ins = tuple(f"d{k}" for k in range(ways)) + ("sel",)
         return {"ins": ins, "outs": ("out",),
@@ -408,7 +408,7 @@ class _Clocked(PartType):
     category = CATEGORY
 
     def open(self, part) -> None:
-        part.state["q"] = np.full(part.props.get("width", 8), ZERO_, np.uint8)
+        part.state["q"] = np.full(part.props.get("width", 1), ZERO_, np.uint8)
 
     @staticmethod
     def _q(part, w: int) -> np.ndarray:
@@ -418,7 +418,7 @@ class _Clocked(PartType):
         return q
 
     def _values(self, ctx) -> list[np.ndarray]:
-        return [self._q(part, part.props.get("width", 8)) for part in ctx.parts]
+        return [self._q(part, part.props.get("width", 1)) for part in ctx.parts]
 
     def pins(self, ctx, ins) -> dict:
         return dict(zip(ctx.parts[0].layout.ins, ins))
@@ -451,7 +451,7 @@ class Reg(_Clocked):
     }
 
     def layout(self, props):
-        w = props.get("width", 8)
+        w = props.get("width", 1)
         ins = ("d",) + (("en",) if props.get("en") else ()) + (("rst",) if props.get("rst") else ())
         return {"ins": ins + ("clk",), "outs": ("q",), "widths": {"d": w, "q": w}}
 
@@ -474,7 +474,7 @@ class Reg(_Clocked):
         return out(q, w)
 
     def sv(self, props, ins, outs, name) -> list[str]:
-        w = props.get("width", 8)
+        w = props.get("width", 1)
         names = self.layout(props)["ins"]
         pin = dict(zip(names, ins))
         take = f"{name}_q <= {pin['d']};"
@@ -517,7 +517,7 @@ class Counter(_Clocked):
     }
 
     def layout(self, props):
-        w = props.get("width", 8)
+        w = props.get("width", 1)
         ins = (("d", "load") if props.get("load") else ())
         ins += (("en",) if props.get("en") else ()) + (("rst",) if props.get("rst") else ())
         widths = {"q": w} | ({"d": w} if props.get("load") else {})
@@ -547,7 +547,7 @@ class Counter(_Clocked):
         return out(q, w)
 
     def sv(self, props, ins, outs, name) -> list[str]:
-        w = props.get("width", 8)
+        w = props.get("width", 1)
         pin = dict(zip(self.layout(props)["ins"], ins))
         count = f"{name}_q <= {name}_q {'-' if props.get('down') else '+'} 1'b1;"
         if "en" in pin:
