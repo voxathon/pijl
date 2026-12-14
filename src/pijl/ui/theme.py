@@ -24,6 +24,10 @@ BREAK_ON = (255, 236, 140)  # ... it stopped the run
 PROBE_BODY = ((30, 40, 34), (90, 170, 110))  # a scope probe: dark screen, green edge
 PROBE_OFF = (40, 86, 56)  # its little square wave: low
 PROBE_ON = (110, 240, 140)  # ... the signal is 1
+CONST_OFF = ((74, 60, 30), (120, 100, 56))  # a CONST: amber, so it isn't mistaken for a switch
+CONST_ON = ((236, 178, 52), (150, 108, 26))
+CONST_FACE_OFF = (78, 64, 38)  # a bus CONST's cells
+CONST_FACE_ON = (240, 186, 64)
 PART_TEXT = (235, 235, 245, 255)
 LABEL_TEXT = (200, 200, 215, 255)  # user labels next to parts
 

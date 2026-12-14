@@ -692,8 +692,23 @@ def clkwrap() -> Snapshot:
     return b.snapshot()
 
 
+def consts() -> Snapshot:
+    """`consts`: three CONSTs straight into LEDs -- a byte (0x5A), one lane (1), and a
+    negative value cut to 4 lanes (-1: all ones). `a` only addresses the lines."""
+    b = Board()
+    b.switch("a")
+    widths = {}
+    for label, width, value in (("q8", 8, "0x5A"), ("q1", 1, "1"), ("q4", 4, "-1")):
+        c = b._add("CONST", width=width, value=value)
+        q = b.led(label, width)
+        b.wire(c, 0, q, 0)
+        widths[max(b.wires)] = width
+    return Snapshot(dict(b.parts), dict(b.wires), wire_widths=widths)
+
+
 MACROS.update(
     {
+        "consts": consts,
         "bus": bus,
         "buswrap": buswrap,
         "unsup": unsup,
@@ -729,6 +744,8 @@ FIXTURES.extend(
             {"d": 2, "q": 2},
             "nested macro with a 2-lane bus pin",
         ),
+        # CONST: a byte, one lane and a negative value, each driven straight to an LED
+        BusFixture("consts", "consts", [{"a": 0}, {"a": 1}], {"q8": 8, "q1": 1, "q4": 4}, "CONST parts"),
         # B3: an unsupported part (structural assertion, see regressions.unsupported_case)
         Fixture("unsup", "unsup", [{"a": 0}, {"a": 1}], "part script the exporter cannot map"),
         # B4: a BUF with a floating input: pijl X, iverilog x/z (unknowns_equal)
