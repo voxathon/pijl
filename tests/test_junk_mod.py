@@ -281,10 +281,11 @@ def test_every_part_exports_to_sv_that_simulates_the_same(ed, tmp_path):
     specs = [("IN", -600, 600 - 60 * i, None, n, {"width": w}) for i, (n, w) in enumerate(ins.items())]
     specs += [("OUT", 600, 600 - 60 * i, None, n, {"width": w}) for i, (n, w) in enumerate(outs.items())]
     parts = {
-        "BAND": props("BAND"), "BOR": props("BOR"), "BXOR": props("BXOR"), "BNOT": props("BNOT"),
-        "ADD": props("ADD"), "CMP": props("CMP"), "SCMP": props("CMP", signed=True),
-        "MUX": props("MUX", ways=4), "DECODER": props("DECODER", bits=2),
-        "REG": props("REG"), "REGR": props("REG", en=True, rst=True),
+        "BAND": props("BAND", width=8), "BOR": props("BOR", width=8), "BXOR": props("BXOR", width=8),
+        "BNOT": props("BNOT", width=8), "ADD": props("ADD", width=8), "CMP": props("CMP", width=8),
+        "SCMP": props("CMP", width=8, signed=True), "MUX": props("MUX", width=8, ways=4),
+        "DECODER": props("DECODER", bits=2),
+        "REG": props("REG", width=8), "REGR": props("REG", width=8, en=True, rst=True),
         "COUNTER": props("COUNTER", width=4, en=True, rst=True, load=True),
         "DOWN": props("COUNTER", width=4, down=True),
     }  # fmt: skip
@@ -394,3 +395,12 @@ def test_the_decoder_fan_points_where_sel_does(junk):
         marks = t.face(Ctx([d]), d.inputs[0].state)
         lit = [k for k, m in enumerate(marks[:-1]) if np.asarray(m.codes).reshape(-1)[0] == 2]
         assert lit == [line], (v, lit)
+
+
+def test_fresh_parts_are_one_lane_like_in_out_and_const(junk):
+    """So a part fresh from the picker wires straight to a fresh IN / OUT / CONST."""
+    reg = registry.load(TEMPLATES)
+    for kind in KINDS:
+        t = reg.get(kind)
+        if "width" in t.settings:
+            assert fresh_props(t)["width"] == 1, kind
