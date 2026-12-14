@@ -76,6 +76,19 @@ files are copied over the old ones, and anything else in its folder stays.
   you click a `KEYBOARD` or a `KEY` (Esc gives them back). Headless,
   `PIJL_IO=stdio` connects `KEYBOARD` to standard input and copies `CONSOLE` to
   standard error. Boards that use them need the mod to open with them in place.
+- **junk** ("Junk Drawer") adds a JUNK DRAWER collection of standard cells, for when
+  you can't be bothered to build them from NANDs: `MUX` (2, 4 or 8 ways), `DECODER`
+  (sel to one-hot), `ADD` (with carry in and out), `CMP` (`eq`, `lt`, `gt`; signed
+  or not), `BAND` / `BOR` / `BXOR` / `BNOT` (a gate on every lane of a bus), and
+  `REG` and `COUNTER`, which change on a rising edge of `clk` and start at 0; their
+  `en`, `rst` and `load` pins are settings. Data widths are settings too. The
+  stateful and selecting parts draw what they're doing: REG and COUNTER have a hex
+  readout of their value (COUNTER also a ring of dots that steps round as it
+  counts), DECODER a fan of lines with the selected one lit, CMP a lit `=`, `<` or
+  `>`. Every part
+  has an `sv()` method, and its X / Z follow SystemVerilog's, so a board using them
+  exports to SV that simulates the same (`tests/test_junk_mod.py` checks it in
+  iverilog). See `bundled/junk/parts.py` for exactly how each behaves.
 - **mem** ("Memory") adds a MEMORY collection: `ROM` (`addr` in, `data` out, read
   on the same step), `RAM` (`addr`, `din`, `we`, `clk` in, `dout` out; it writes on
   a rising edge of `clk` with `we` high) and `DPRAM` (two such ports on one
