@@ -5,6 +5,8 @@ unknowns follow SystemVerilog's, so a board exports to SV that simulates the sam
 
     BAND BOR BXOR   a, b -> out: & | ^ lane by lane (a 1-lane one is a plain gate)
     BNOT            a -> out: ~ lane by lane
+    EXTEND  a -> out: `in` lanes to `out` lanes; the new top lanes are 0, or (Signed)
+            copies of a's top lane. Fewer lanes out: the top ones are cut off
     ADD     a, b, cin -> sum, cout. Any X or Z lane in: everything out is X
     CMP     a, b -> eq, lt, gt (Signed: two's complement). eq is 0 if a known lane
             differs, else X if any lane is unknown; lt and gt are X if any lane is
@@ -401,6 +403,55 @@ class Decoder(PartType):
         return [f"assign {outs[0]} = {w}'b1 << {ins[0]};"]
 
 
+class Extend(PartType):
+    """A bus resized: `in` lanes in, `out` lanes out. Lanes 0.. go straight through;
+    the extra lanes are 0, or (Signed) copies of the input's top lane, so a negative
+    number stays negative. Narrower out: the top lanes are cut off. Like SPLIT, it
+    passes Z and X through lane by lane."""
+
+    kind = "EXTEND"
+    ins = ("a",)
+    outs = ("out",)
+    settings = {
+        "in": Number(1, 1, MAX_WIDTH, unit="lanes", hint="lanes coming in"),
+        "out": Number(8, 1, MAX_WIDTH, unit="lanes", hint="lanes going out (fewer: the top ones are cut off)"),
+        "signed": Toggle(False, label="Signed", hint="fill with the top lane, not 0: -1 stays -1"),
+    }
+    category = CATEGORY
+    pure = False  # (its output depends on the `signed` prop, which a pure eval mustn't read)
+    look = _look()
+
+    def layout(self, props):
+        return {"ins": ("a",), "outs": ("out",),
+                "widths": {"a": props.get("in", 1), "out": props.get("out", 8)}}  # fmt: skip
+
+    def eval(self, ctx, a):
+        n = ctx.n
+        r = rows(a, n)
+        w_in, w_out = r.shape[1], ctx.parts[0].props.get("out", 8)
+        o = np.full((n, w_out), ZERO_, np.uint8)
+        keep = min(w_in, w_out)
+        o[:, :keep] = r[:, :keep]
+        if w_out > w_in:
+            for i, props in enumerate(ctx.props):
+                if props.get("signed"):
+                    o[i, w_in:] = r[i, w_in - 1]
+        return out(o, w_out)
+
+    def sv(self, props, ins, outs, name) -> list[str]:
+        w_in, w_out = props.get("in", 1), props.get("out", 8)
+        if w_out == w_in:
+            return [f"assign {outs[0]} = {ins[0]};"]
+        lines: list[str] = []
+        a = _sv_vec(ins[0], w_in, name, "a", lines)
+        if w_out < w_in:
+            lines.append(f"assign {outs[0]} = {a}[{w_out - 1}:0];")
+        else:
+            fill = f"{a}[{w_in - 1}]" if props.get("signed") else "1'b0"
+            lines.append(f"assign {outs[0]} = {{{{{w_out - w_in}{{{fill}}}}}, {a}}};")
+        return lines
+
+
 class _Clocked(PartType):
     """REG and COUNTER: state that changes on a rising edge of clk. Optional pins come
     from Toggle settings; the value is part.state["q"] (codes), 0 at the start."""
@@ -577,6 +628,7 @@ PARTS: tuple[PartType, ...] = (
     Bitwise("BOR", "|"),
     Bitwise("BXOR", "^"),
     Bitwise("BNOT", "~"),
+    Extend(),
     Reg(),
     Counter(),
 )
