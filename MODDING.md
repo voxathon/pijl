@@ -79,7 +79,8 @@ files are copied over the old ones, and anything else in its folder stays.
 - **junk** ("Junk Drawer") adds a JUNK DRAWER collection of standard cells, for when
   you can't be bothered to build them from NANDs: `MUX` (2, 4 or 8 ways), `DECODER`
   (sel to one-hot), `ADD` (with carry in and out), `CMP` (`eq`, `lt`, `gt`; signed
-  or not), `BAND` / `BOR` / `BXOR` / `BNOT` (a gate on every lane of a bus), and
+  or not), `BAND` / `BOR` / `BXOR` / `BNOT` (a gate on every lane of a bus), `EXTEND`
+  (a bus made wider with 0s, or Signed with copies of its top lane; or narrower), and
   `REG` and `COUNTER`, which change on a rising edge of `clk` and start at 0; their
   `en`, `rst` and `load` pins are settings. Data widths are settings too. The
   stateful and selecting parts draw what they're doing: REG and COUNTER have a hex

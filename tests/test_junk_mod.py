@@ -15,7 +15,7 @@ from pijl.parts import TEMPLATES, fresh_props, registry
 from pijl.sim import Circuit
 
 SHIPPED = Path(mods.__file__).parent / "bundled"
-KINDS = ("MUX", "DECODER", "ADD", "CMP", "BAND", "BOR", "BXOR", "BNOT", "REG", "COUNTER")
+KINDS = ("MUX", "DECODER", "ADD", "CMP", "BAND", "BOR", "BXOR", "BNOT", "EXTEND", "REG", "COUNTER")
 
 
 @pytest.fixture(scope="module")
@@ -273,7 +273,8 @@ def test_every_part_exports_to_sv_that_simulates_the_same(ed, tmp_path):
     ed._reset_history(None)
     ins = {"a": 8, "b": 8, "cin": 1, "sel": 2, "clk": 1, "en": 1, "rst": 1, "load": 1}
     outs = {"band": 8, "bor": 8, "bxor": 8, "bnot": 8, "sum": 8, "cout": 1, "eq": 1, "lt": 1,
-            "gt": 1, "slt": 1, "mux": 8, "dec": 4, "q": 8, "qr": 8, "cnt": 4, "dn": 4}  # fmt: skip
+            "gt": 1, "slt": 1, "mux": 8, "dec": 4, "q": 8, "qr": 8, "cnt": 4, "dn": 4,
+            "ez": 12, "es": 12, "et": 4}  # fmt: skip
 
     def props(kind, **kw):
         return fresh_props(ed.catalog.get(kind)) | kw
@@ -288,8 +289,11 @@ def test_every_part_exports_to_sv_that_simulates_the_same(ed, tmp_path):
         "REG": props("REG", width=8), "REGR": props("REG", width=8, en=True, rst=True),
         "COUNTER": props("COUNTER", width=4, en=True, rst=True, load=True),
         "DOWN": props("COUNTER", width=4, down=True),
+        "EXTEND": props("EXTEND", **{"in": 8, "out": 12}),
+        "SEXT": props("EXTEND", **{"in": 8, "out": 12, "signed": True}),
+        "TRUNC": props("EXTEND", **{"in": 8, "out": 4}),
     }  # fmt: skip
-    kind_of = {"SCMP": "CMP", "REGR": "REG", "DOWN": "COUNTER"}
+    kind_of = {"SCMP": "CMP", "REGR": "REG", "DOWN": "COUNTER", "SEXT": "EXTEND", "TRUNC": "EXTEND"}
     specs += [(kind_of.get(k, k), 0, 600 - 120 * i, None, k, p) for i, (k, p) in enumerate(parts.items())]
     views = ed.add_parts(specs)
     by = {v.part.label: v.part for v in views}
@@ -307,7 +311,9 @@ def test_every_part_exports_to_sv_that_simulates_the_same(ed, tmp_path):
              ("BAND", 0, "band", 0), ("BOR", 0, "bor", 0), ("BXOR", 0, "bxor", 0), ("BNOT", 0, "bnot", 0),
              ("ADD", 0, "sum", 0), ("ADD", 1, "cout", 0), ("CMP", 0, "eq", 0), ("CMP", 1, "lt", 0),
              ("CMP", 2, "gt", 0), ("SCMP", 1, "slt", 0), ("MUX", 0, "mux", 0), ("DECODER", 0, "dec", 0),
-             ("REG", 0, "q", 0), ("REGR", 0, "qr", 0), ("COUNTER", 0, "cnt", 0), ("DOWN", 0, "dn", 0)]  # fmt: skip
+             ("REG", 0, "q", 0), ("REGR", 0, "qr", 0), ("COUNTER", 0, "cnt", 0), ("DOWN", 0, "dn", 0),
+             ("a", 0, "EXTEND", 0), ("a", 0, "SEXT", 0), ("a", 0, "TRUNC", 0),
+             ("EXTEND", 0, "ez", 0), ("SEXT", 0, "es", 0), ("TRUNC", 0, "et", 0)]  # fmt: skip
     for s, i, d, j in wires:
         assert ed.connect(by[s].outputs[i], by[d].inputs[j]) is not None, (s, i, d, j)
     # the counter's d: lanes 0..3 of `a`, through a SPLIT
@@ -344,6 +350,7 @@ def test_every_part_exports_to_sv_that_simulates_the_same(ed, tmp_path):
     first = dict(kv.split("=") for kv in pijl[0].split())
     assert first["band"] == "10000010" and first["sum"] == "01110000" and first["cout"] == "1"
     assert first["mux"] == "11001010" and first["dec"] == "0001"
+    assert (first["ez"], first["es"], first["et"]) == ("000011001010", "111111001010", "1010")
     assert dict(kv.split("=") for kv in pijl[3].split())["mux"] == format(0xCA + 0xA6 & 0xFF, "08b")
     assert dict(kv.split("=") for kv in pijl[5].split())["slt"] == "1"
     after = [dict(kv.split("=") for kv in line.split()) for line in pijl]
@@ -404,3 +411,24 @@ def test_fresh_parts_are_one_lane_like_in_out_and_const(junk):
         t = reg.get(kind)
         if "width" in t.settings:
             assert fresh_props(t)["width"] == 1, kind
+
+
+@pytest.mark.parametrize(
+    "w_in, w_out, is_signed, x, want",
+    [(4, 16, False, 0b1010, 0b1010), (4, 16, True, 0b1010, 0xFFFA), (4, 16, True, 0b0101, 0b0101),
+     (16, 4, False, 0xBEEF, 0xF), (8, 8, True, 0x80, 0x80)],
+)  # fmt: skip
+def test_extend(junk, w_in, w_out, is_signed, x, want):
+    c = circuit()
+    e = add(c, "EXTEND", **{"in": w_in, "out": w_out, "signed": is_signed})
+    (a,) = feed(c, e, w_in)
+    a.state = x
+    settle(c)
+    assert value(e.outputs[0]) == want
+
+
+def test_extend_passes_unknowns_lane_by_lane(junk):
+    c = circuit()
+    e = add(c, "EXTEND", **{"in": 2, "out": 4, "signed": True})
+    settle(c)  # (a floating: both lanes Z, and the copies of the top one too)
+    assert np.asarray(e.outputs[0].state.codes).tolist() == [0, 0, 0, 0]
