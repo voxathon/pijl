@@ -295,7 +295,7 @@ def test_pulls_only_count_when_nobody_drives(circuit):
 
 def test_pull_priority(circuit):
     seen, trunk, (up, down) = bus(circuit, "PULLUP", "PULLDOWN")
-    assert up.props == down.props == {"priority": 0}
+    assert up.props == down.props == {"width": 1, "priority": 0}
     settle(circuit, 3)
     assert seen.state is X and circuit.wire_state(trunk) == (
         X,
