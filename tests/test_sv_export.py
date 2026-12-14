@@ -160,3 +160,11 @@ def test_nested_clock(tmp_path):
     that port at pijl's own tick rate -- trace identically. Pre-fix the export emitted
     `clkmod u2 (.q(n2));`: no clock port at all, a silently wrong netlist."""
     regressions.clock_case(tmp_path)
+
+
+@needs_iverilog
+def test_const(tmp_path):
+    """CONST exports as `assign out = W'hV;`: a byte, one lane, and -1 cut to 4 lanes,
+    the same on both sides (0x5a, 1, 0xf)."""
+    trace = regressions.bus_case(tmp_path, "consts")
+    assert trace == ["q8=01011010 q1=1 q4=1111"] * 2, trace  # (the bus lanes msb first)

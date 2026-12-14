@@ -52,6 +52,7 @@ the top uses them.
 | `TRI` | `assign out = en ? a : 1'bz;` (an unknown `en` gives X in both) |
 | `PULLUP` | `pullup (net);` — `in` and `out` are **one net** (pijl's `joins`), weakly driven |
 | `PULLDOWN` | `pulldown (net);` — ditto; `priority` is lost, see below |
+| `CONST` | `assign out = 8'h5a;` (its value cut to its width; -1 is all ones) |
 | `CLK` | the module's one `input logic clk` port (see the clock caveat) |
 | `SPLIT` | nothing: its bus and fan lanes are the same nets, wired straight through |
 | a wire / junction / branch | nothing: the joined pins share one net name |

@@ -43,6 +43,7 @@ def test_builtins_are_the_ports_plus_the_template_scripts():
         "TRI",
         "XOR",
         "CLK",
+        "CONST",
         "PULLUP",
         "PULLDOWN",
         "SPLIT",
