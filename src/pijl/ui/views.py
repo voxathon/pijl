@@ -693,6 +693,9 @@ class PartTable:
         self.nface = np.zeros(cap, np.int32)
         self.faces = np.full(cap, None, object)
         self.face_color = np.full(cap, None, object)
+        # a compact bus IN / OUT / CONST (props["compact"]): the hex digits its one block
+        # was drawn for, 0 for none (see compact_digits); the editor writes them on it
+        self.compact = np.zeros(cap, np.int16)
         # the rows whose face has marks the face() hook lights (see sync.py); face_gen
         # moves whenever that changes
         self.hooked: dict[int, None] = {}
@@ -701,7 +704,7 @@ class PartTable:
     _COLS = (
         "xy", "ints", "wh", "body", "flags", "opacity", "seq", "pin0", "npin",
         "glyph0", "nglyph", "view", "title", "name", "tints", "body_tint",
-        "pinslots", "glyphs", "face0", "nface", "faces", "face_color",
+        "pinslots", "glyphs", "face0", "nface", "faces", "face_color", "compact",
     )  # fmt: skip
     _PIN_COLS = (
         "pin_row", "pin_out", "pin_dy", "pin_dot", "tag_bg", "tag_g0", "tag_ng", "tag_glyphs",
@@ -1265,17 +1268,18 @@ def _fill_part_rows(views: list[PartView], placed: list[tuple]) -> None:
     ).reshape(n, 2)
     t.ints[rows] = [(type(x) is int) | (type(y) is int) << 1 for _, x, y in placed]
     by_type: dict[tuple, tuple] = {}  # (type, pins a side) -> (w, h, title)
-    wh, titles = [], []
+    wh, titles, compact = [], [], []
     for part, _, _ in placed:
         t_ = part.type
         lay = part.layout  # (its own pins: see PartType.layout)
         ins, outs = lay.ins, lay.outs
-        cells = _cells(lay, t_.look)
-        key = (id(t_), t_.kind, len(ins), len(outs), cells, lay.pull)
+        digits = compact_digits(part)
+        cells = 0 if digits else _cells(lay, t_.look)
+        key = (id(t_), t_.kind, len(ins), len(outs), cells, lay.pull, digits)
         made = by_type.get(key)
         if made is None:
             look = part.type.look
-            title = (part.type.title or part.kind) if look.titled and not cells else ""
+            title = (part.type.title or part.kind) if look.titled and not cells and not digits else ""
             if title and lay.pull is not None:  # (it pulls its nets: say so, "SPLIT=0")
                 title += "=1" if lay.pull == "up" else "=0"
             if look.size:  # (the registry checked it's on the grid)
@@ -1285,12 +1289,17 @@ def _fill_part_rows(views: list[PartView], placed: list[tuple]) -> None:
                 if not look.narrow and title:  # long titles (macro names) widen the body
                     need = text.measure(title, T.TITLE_SIZE) + 2 * T.TITLE_PAD
                     w = max(w, math.ceil(need / (2 * T.GRID)) * 2 * T.GRID)  # (grid steps)
+                if digits:  # (one block: as wide as its hex digits need)
+                    need = text.measure("0" * digits, T.COMPACT_SIZE) + 2 * T.COMPACT_PAD
+                    w = max(w, math.ceil(need / (2 * T.GRID)) * 2 * T.GRID)
                 h = (max(len(ins), len(outs), cells, 1) + 1) * T.PIN_SPACING  # (see theme.py)
             made = by_type[key] = (w, h, title)
         wh.append(made[:2])
         titles.append(made[2])
+        compact.append(digits)
     t.wh[rows] = wh
     t.title[rows] = titles
+    t.compact[rows] = compact
     # pins: a run of slots each, as plain parts' are made (pin0, npin); else listed
     # (macros' pins can be made apart)
     slots, counts = placed[0][0].circuit.pin_slots_of([part for part, _, _ in placed])
@@ -1875,6 +1884,7 @@ def _make_part_shapes(views: list[PartView], pin_labels: bool) -> None:
     first_pin = np.full(n, -1, np.intp)
     # (one showing bit cells doesn't: they say it all, and a lit body would hide them)
     celled = np.fromiter((_cells(v.part.layout, v.part.type.look) > 0 for v in views), bool, n)
+    # (nor does a compact one: its first pin is one lane of the number it shows)
     shows = lit & has_pins & ~celled
     on[shows] = SHOW_BY_CODE[codes[starts[shows]]]
     first_pin[shows] = pin_slots[starts[shows]]
@@ -1930,7 +1940,7 @@ class _FaceLayout:
     (Look.cells) are marks too, after the look's own: one per lane of the cells pin,
     following just that lane (`lane`: -1 for the look's own marks)."""
 
-    def __init__(self, lay, look, msb: bool = False) -> None:
+    def __init__(self, lay, look, msb: bool = False, compact: bool = False) -> None:
         marks = look.face
         names = list(lay.ins) + list(lay.outs)
         a = [m.a for m in marks]
@@ -1938,7 +1948,7 @@ class _FaceLayout:
         radius = [m.radius for m in marks]
         pin = [-1 if m.pin is None else names.index(m.pin) for m in marks]
         lane = [-1] * len(marks)
-        n = _cells(lay, look)
+        n = 0 if compact else _cells(lay, look)
         if n:
             k = names.index(look.cells)
             cx = (look.size[0] if look.size else T.IO_WIDTH if look.narrow else T.PART_WIDTH) / 2
@@ -1961,14 +1971,30 @@ class _FaceLayout:
 
 
 @lru_cache(maxsize=256)
-def _face_layout(lay, look, msb: bool = False) -> _FaceLayout:
-    return _FaceLayout(lay, look, msb)
+def _face_layout(lay, look, msb: bool = False, compact: bool = False) -> _FaceLayout:
+    return _FaceLayout(lay, look, msb, compact)
 
 
 def face_layout_of(part) -> _FaceLayout:
-    """A part's face marks, its bit cells in the order its props say (props["msb"])."""
+    """A part's face marks, its bit cells in the order its props say (props["msb"]);
+    none for a compact one (props["compact"])."""
     look = part.type.look
-    return _face_layout(part.layout, look, bool(look.cells and part.props.get("msb")))
+    return _face_layout(part.layout, look, bool(look.cells and part.props.get("msb")),
+                        compact_digits(part) > 0)  # fmt: skip
+
+
+def compact_digits(part, props: dict | None = None) -> int:
+    """How many hex digits a bus part with bit cells (Look.cells: IN, OUT, CONST) shows
+    as one block instead, with props["compact"] on (`props`: these instead of its
+    own); 0 if it shows its cells (or is one lane, or has none)."""
+    if not (part.props if props is None else props).get("compact"):
+        return 0
+    return (_cells(part.layout, part.type.look) + 3) // 4
+
+
+def cells_of(part) -> int:
+    """How many bit cells this part shows now (none while compact)."""
+    return 0 if compact_digits(part) else _cells(part.layout, part.type.look)
 
 
 def _cells(lay, look) -> int:
@@ -1985,8 +2011,7 @@ def _cells(lay, look) -> int:
 
 def cell_at(view, wx: float, wy: float) -> int | None:
     """The bit cell (its lane) of a part view at world point (wx, wy), if any."""
-    lay, look = view.part.layout, view.part.type.look
-    n = _cells(lay, look)
+    n = cells_of(view.part)  # (a compact one has none: it isn't clicked lane by lane)
     if not n:
         return None
     layout = face_layout_of(view.part)
@@ -2019,10 +2044,8 @@ def _make_faces(views: list[PartView], rows: np.ndarray, xs, ys, pin_slots, star
     groups: dict[_FaceLayout, list[int]] = {}
     for i, v in enumerate(views):
         look = v.part.type.look
-        if look.face or look.cells is not None:
-            lay = v.part.layout
-            if look.face or _cells(lay, look):
-                groups.setdefault(face_layout_of(v.part), []).append(i)
+        if look.face or (look.cells is not None and cells_of(v.part)):
+            groups.setdefault(face_layout_of(v.part), []).append(i)
     if not groups:
         return
     t = views[0].table

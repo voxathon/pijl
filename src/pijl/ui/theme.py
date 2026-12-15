@@ -153,6 +153,9 @@ PIN_TAG_PAD = (4, 3)  # tag padding around the text (x, y), world units
 PIN_TAG_GAP = 4  # between the pin dot's edge and its tag
 TITLE_PAD = 12  # a part's title keeps this much room on each side
 TITLE_SIZE, IO_TITLE_SIZE = 12, 10
+# a compact bus IN / OUT / CONST (props["compact"]): its number in hex on one block
+COMPACT_SIZE, COMPACT_PAD = 11, 8
+COMPACT_TEXT = (245, 245, 250, 255)
 
 # Screen-space sizes
 HIT_SLOP_PX = 4  # how forgiving pin/wire clicks are, in screen pixels

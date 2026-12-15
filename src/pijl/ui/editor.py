@@ -171,6 +171,7 @@ from .document import (
     instantiate_boxes,
     instantiate_keyed,
     internal_wires,
+    redrawn,
     reshape,
     restore,
     rewire,
@@ -411,6 +412,7 @@ class Editor(pyglet.window.Window):
         # most layouts: a dead key sends none, so only text that quick is dropped)
         self._eat_text = 0.0
         # the width and value of the bus under the cursor (see _update_bus_readout)
+        self._compact_labels: dict = {}  # compact bus part view -> (its text, SDFLabel)
         self.bus_readout = pyglet.text.Label(
             "",
             font_name="Consolas",
@@ -2256,6 +2258,12 @@ class Editor(pyglet.window.Window):
         redo = [p for p in parts if c.reshaped(p, p.props)]
         if not redo:
             return parts
+        return self._rebuild(parts, redo)
+
+    def _rebuild(self, parts: list[Part], redo: list[Part]) -> list[Part]:
+        """Rebuild `redo` (some of `parts`) as their props say now, keeping the
+        selection. Returns `parts` as they are now (rebuilt ones are new handles)."""
+        c = self.circuit
         selected = {v.part.uid for v in self.selection.parts}
         self.selection.clear()
         views = reshape(self, redo)
@@ -2415,6 +2423,10 @@ class Editor(pyglet.window.Window):
         for v, was in zip(views, before):  # (an action that changes how it's drawn)
             if any(was.get(k) != v.part.props.get(k) for k in v.part.type.redraw):
                 v.redraw()
+        # (one that changes its body, compact or back: a new body, same pins and wires)
+        redo = [v.part for v in views if v.part.live and redrawn(v, v.part.props)]
+        if redo:
+            self._rebuild(redo, redo)
 
     @staticmethod
     def _set_part_color(view: PartView, color: str | None) -> None:
@@ -3857,6 +3869,7 @@ class Editor(pyglet.window.Window):
         self.view_sync(self.circuit, self.world, self.part_table)
         self._update_waves()
         self._update_bus_readout()
+        self._draw_compact()
         self.probe.update(
             self.hover_view if self.pin_label_mode != PIN_LABELS_HIDDEN else None
         )
@@ -4026,6 +4039,34 @@ class Editor(pyglet.window.Window):
         else:
             return False
         return True
+
+    def _draw_compact(self) -> None:
+        """Each compact bus IN / OUT / CONST's number, in hex on its one block: world
+        text, remade when the number changes, moved with the body every frame."""
+        t = self.part_table
+        rows = np.flatnonzero(t.compact[: t.n])
+        labels = self._compact_labels
+        live = {}
+        for row in rows.tolist():
+            view = t.view[row]
+            if view is not None and view.part.live:
+                live[view] = row
+        for view in [v for v in labels if v not in live]:
+            labels.pop(view)[1].delete()
+        for view, row in live.items():
+            lay = view.part.layout
+            k = (lay.ins + lay.outs).index(view.part.type.look.cells)
+            text = compact_text(view.part.pins[k].state, int(t.compact[row]))
+            old = labels.get(view)
+            if old is None or old[0] != text:
+                if old is not None:
+                    old[1].delete()
+                old = labels[view] = (text, self.text.label(text, 0.0, 0.0, T.COMPACT_SIZE, T.COMPACT_TEXT))
+            label = old[1]
+            label.move_to(view.x + view.w / 2, view.y + view.h / 2)
+            lifted = view.lifted
+            if label.lifted != lifted:
+                label.lifted = lifted
 
     def _update_bus_readout(self) -> None:
         """The bus under the cursor (a wire, a pin, or an IN / OUT showing bit cells):
@@ -4858,6 +4899,20 @@ def _crumb(part: Part) -> str:
     """An instance in the breadcrumb: its title, and its label if it has one."""
     name = part.type.title
     return f"{name} ({part.label})" if part.label else name
+
+
+def compact_text(value, digits: int) -> str:
+    """A bus's lanes as `digits` hex digits, most significant first: a nibble with an
+    unknown lane is x (z if all four float)."""
+    lanes = np.asarray(value.codes).reshape(-1).tolist()
+    out = []
+    for d in range(digits - 1, -1, -1):
+        nib = lanes[4 * d : 4 * d + 4]
+        if all(c in (1, 2) for c in nib):  # (ZERO, ONE: see pijl.logic)
+            out.append("0123456789ABCDEF"[sum(1 << i for i, c in enumerate(nib) if c == 2)])
+        else:
+            out.append("z" if all(c == 0 for c in nib) else "x")
+    return "".join(out)
 
 
 def _bus_text(value) -> str:

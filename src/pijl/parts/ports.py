@@ -21,13 +21,19 @@ WIDTH = Number(1, 1, MAX_WIDTH, hint="lanes: 2 or more is a bus")
 # read like the number does written down: the most significant bit on top. It's kept
 # as props["msb"] = True only while it's on (an action, not a setting: a setting's
 # default would be written into every IN / OUT of every saved board).
-ACTIONS = {"msb": Action("Flip bit order (MSB / LSB on top)")}
+# "compact" (the same way: kept only while on) shows a bus as one block with its
+# number in hex instead, its cells gone: shorter, and not clicked lane by lane.
+ACTIONS = {
+    "msb": Action("Flip bit order (MSB / LSB on top)"),
+    "compact": Action("Compact: one hex block / a cell per lane"),
+}
 
 
-def _flip_msb(ctx) -> None:
+def flip(ctx, key: str) -> None:
+    """Turn props[key] on where it's off and off where it's on (kept only while on)."""
     for part in ctx.parts:
-        if part.props.pop("msb", False) is not True:
-            part.props["msb"] = True
+        if part.props.pop(key, False) is not True:
+            part.props[key] = True
 
 
 class Switch(PartType):
@@ -38,8 +44,8 @@ class Switch(PartType):
     redraw = ("msb",)
 
     def action(self, ctx, name) -> None:
-        if name == "msb":
-            _flip_msb(ctx)
+        if name in ACTIONS:
+            flip(ctx, name)
     widths = {"out": "width"}
     port = "in"
     category = "I/O"
@@ -73,8 +79,8 @@ class Led(PartType):
     redraw = ("msb",)
 
     def action(self, ctx, name) -> None:
-        if name == "msb":
-            _flip_msb(ctx)
+        if name in ACTIONS:
+            flip(ctx, name)
     widths = {"in": "width"}
     port = "out"
     category = "I/O"
