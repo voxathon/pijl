@@ -248,7 +248,9 @@ def decode(data: Any, types: Registry) -> Loaded:
                 warn(f"part {uid} ({kind}): {why}")
             out.snapshot.parts[uid] = (kind, label, x, y, props)
             kinds[uid] = t
-            if not static(t):
+            if not static(t) or any(w != 1 for w in t.widths.values()):
+                # (a static type with a fixed wide pin, like CONSOLE's 8-lane char, needs
+                # its layout too: _end_width takes a part with none for all 1-lane pins)
                 lay = layouts[uid] = layout_cached(t, props, shapes)
                 if lay is None or lay.wide:
                     maybe_wide = True
