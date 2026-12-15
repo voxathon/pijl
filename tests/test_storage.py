@@ -294,3 +294,34 @@ def test_put_back_refuses_a_title_thats_taken_now(tmp_path):
     store.save("other", Snapshot({}, {}), title="SUM")
     with pytest.raises(FileExistsError):
         store.put_back("adder", trashed)
+
+
+def test_a_wide_wire_into_a_fixed_wide_pin_loads():
+    """A type whose pins are wide by its class (widths = {"a": 8}, no props: static,
+    like the io mod's CONSOLE) still has its widths checked against the wires', so an
+    8-lane wire into it loads, and a 1-lane one doesn't."""
+    from pijl.parts import PartType
+
+    class Wide(PartType):
+        kind = "WIDE8"
+        ins = ("a",)
+        outs = ("y",)
+        widths = {"a": 8}
+
+    reg = builtin_registry()
+    reg.add(Wide())
+
+    def load(width):
+        wire = {"uid": 3, "from": {"part": 1, "out": 0}, "to": {"part": 2, "in": 0}}
+        if width != 1:
+            wire["width"] = width
+        data = {"pijl": FORMAT, "parts": [
+            {"uid": 1, "kind": "IN", "pos": [0, 0], "props": {"width": width}},
+            {"uid": 2, "kind": "WIDE8", "pos": [200, 0]},
+        ], "wires": [wire]}  # fmt: skip
+        return decode(data, reg)
+
+    got = load(8)
+    assert got.warnings == [] and 3 in got.snapshot.wires
+    got = load(1)
+    assert 3 not in got.snapshot.wires and any("on an end that isn't" in w for w in got.warnings)
