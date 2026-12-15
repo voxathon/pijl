@@ -32,7 +32,7 @@ GTKWave, and `pijl run --vcd` writes one headless. See
 [docs/debugging.md](docs/debugging.md).
 
 ## Memory and assembly
-The bundled Memory mod adds `ROM`, `RAM`, dual-port `DPRAM` and multi-port `REGFILE` parts, which also export to SystemVerilog. Their words are saved in the
+The bundled Memory mod adds `ROM`, `RAM`, dual-port `DPRAM`, multi-port `REGFILE` and `PLA` (an espresso-table decoder) parts, which also export to SystemVerilog. Their words are saved in the
 board, and a memory panel watches them live. A ROM's program can be written in
 assembly for an instruction set you define in the source (customasm-style rules).
 It assembles as you type, and the line being run is marked. `pijl asm` does the

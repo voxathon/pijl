@@ -4,6 +4,7 @@
     RAM   addr, din, we, clk in; dout out; writes on clk's rising edge
     DPRAM two such ports (a and b) on one memory and one clock
     REGFILE  registers: up to 4 read ports, 1 or 2 write ports, optional zero r0
+    PLA   in, out: a programmable logic array, its product terms an espresso table
 
 They're in the part picker under MEMORY; parts.py says exactly how each behaves.
 "Show contents" (right-click) opens the memory panel along the right edge: a live
@@ -37,6 +38,9 @@ COLORS = {
     "MEM_RF_BODY": ((92, 30, 44), (186, 150, 72)),  # a CPU core: burgundy, gold edge
     "MEM_RF_OFF": (40, 18, 24),  # its register cells
     "MEM_RF_ON": (255, 176, 80),  # ... just written
+    "MEM_PLA_BODY": ((30, 30, 34), (186, 150, 72)),  # black plastic, like a PAL
+    "MEM_PLA_OFF": (58, 40, 52),  # its term lamps
+    "MEM_PLA_ON": (255, 112, 160),  # ... the terms that are 1
 }
 
 

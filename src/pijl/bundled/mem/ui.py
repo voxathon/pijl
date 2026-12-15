@@ -24,8 +24,9 @@ from pathlib import Path
 
 from pijl import asm, memfile
 
+from . import pla
 from .panel import C_ERROR, C_PC, MemPanel
-from .parts import MEM, Ram, dbits_of, size_of, stored, words_of
+from .parts import MEM, Ram, dbits_of, planes_of, size_of, stored, words_of
 
 ROM_TEXT = (226, 196, 128, 255)  # gold lettering on the ceramic
 RAM_TEXT = (214, 240, 222, 255)  # silkscreen white on the board
@@ -33,7 +34,9 @@ DIM = 0.62  # the readout, a little dimmer than the name
 TITLE_SIZE, INFO_SIZE = 11.0, 8.5  # pt at zoom 1
 ASSEMBLE_WAIT = 0.35  # seconds after the last keystroke
 SOURCE_SUFFIXES = (".asm", ".s", ".pasm")
-KINDS = ("ROM", "RAM", "DPRAM", "REGFILE")
+KINDS = ("ROM", "RAM", "DPRAM", "REGFILE", "PLA")
+PLA_SUFFIXES = (".pla", ".txt")
+PLA_TEXT = (232, 226, 214, 255)  # a PAL's white print
 RF_TEXT = (255, 226, 190, 255)  # cream on burgundy
 CELL_SIZE = 8.0
 
@@ -65,6 +68,32 @@ loop:
 done:
     hlt
 """
+
+
+def pla_template(ibits: int, obits: int) -> str:
+    """A PLA's starter text: how a row reads, for its own sizes."""
+    example = "1" + "-" * (ibits - 1) + " " + "1" + "0" * (obits - 1)
+    return (f"# This PLA's table: {ibits} input bits, {obits} output bits.\n"
+            "# One product term a line: the inputs, then the outputs it drives.\n"
+            "#   inputs (msb first): 1 / 0 the term needs that bit, - don't care\n"
+            "#   outputs (msb first): 1 the term drives it, 0 it doesn't\n"
+            "# An output is 1 when any of its terms is. For example, uncomment:\n"
+            f"# {example}\n")  # fmt: skip
+
+
+def pla_sizes(props) -> tuple[int, int]:
+    return int(props.get("ibits", 8)), int(props.get("obits", 8))
+
+
+def pla_readout(part) -> str:
+    """'t0 t3' for the terms that are 1 ('-': none); 'table X' if it doesn't read."""
+    if not planes_of(part).ok:
+        return "table X"
+    fired = part.state.get("fired", ())
+    if not fired:
+        return "-"
+    shown = " ".join(f"t{t}" for t in fired[:4])
+    return shown + (f" +{len(fired) - 4}" if len(fired) > 4 else "")
 
 
 def capacity(props) -> str:
@@ -112,7 +141,7 @@ class Session:
         self.due = 0.0  # when to assemble (0: nothing pending)
         self.recorded = False  # this spell of typing has its undo step already
         self.template = False  # the editor shows the starter text, untouched
-        self.result: asm.Result | None = None
+        self.result: asm.Result | pla.Planes | None = None
         self.result_for = None  # (source, dbits) the result is for
         self.dragging = False
         self.hex_recorded = False  # this spell of HEX editing has its undo step already
@@ -309,9 +338,9 @@ def _action(editor, name: str, parts: list) -> None:
     if name == "show":
         open_panel(editor, parts[0])
     elif name == "import":
-        _import_prompt(editor, parts)
+        (_pla_import_prompt if parts[0].type.kind == "PLA" else _import_prompt)(editor, parts)
     elif name == "export":
-        _export_prompt(editor, parts[0])
+        (_pla_export_prompt if parts[0].type.kind == "PLA" else _export_prompt)(editor, parts[0])
 
 
 def _label_of(part) -> str:
@@ -332,6 +361,13 @@ def open_panel(editor, part) -> None:
     s.result, s.result_for, s.due = None, None, 0.0
     s.panel.edit = None
     s.panel.focus(False)
+    if part.type.kind == "PLA":
+        s.panel.set_title(_title(part), can_asm=True, text_only=True)
+        source = _pla_source(part)
+        s.template = not source
+        s.panel.set_source(source or pla_template(*pla_sizes(part.props)))
+        s.seen = s.panel.source
+        return
     rom = part.type.kind == "ROM"
     s.panel.set_title(_title(part), can_asm=rom)
     source = part.props.get("source", "") if rom else ""
@@ -349,6 +385,9 @@ def _close(editor) -> None:
 
 def _title(part) -> str:
     label = _label_of(part)
+    if part.type.kind == "PLA":
+        i, o = pla_sizes(part.props)
+        return f"PLA {i} in, {o} out" + (f"  {label}" if label else "")
     return f"{part.type.kind} {capacity(part.props)}" + (f"  {label}" if label else "")
 
 
@@ -613,6 +652,100 @@ def save_to(part, path: Path) -> str:
     return memfile.write_words(path, words, dbits_of(part.props))
 
 
+def _pla_import_prompt(editor, parts: list) -> None:
+    from pijl.ui.prompt import Prompt
+
+    p = Prompt(
+        editor.hud, editor.width, editor.height,
+        f"Load {_title(parts[0])} from a file",
+        text="", max_len=300,
+        message=f"an espresso .pla table\nfrom {editor.project.name}/ (or type a full path)",
+        hint="Enter: load   Esc: cancel",
+    )  # fmt: skip
+
+    def enter(p) -> None:
+        try:
+            path = resolve(editor.project.path, p.text)
+            note = load_table(editor, parts, path.read_text())
+        except (OSError, ValueError, UnicodeDecodeError) as e:
+            p.set_hint(str(e), danger=True)
+            return
+        editor._close_prompt()
+        editor._notice(f"loaded {path.name}: {note}")
+
+    editor._open_prompt(p, enter)
+
+
+def load_table(editor, parts, text: str) -> str:
+    """Load a table into PLAs (one undo step): a .i / .o it declares sets their sizes."""
+    if "\0" in text:
+        raise ValueError("that's not a text file")
+    want = dict(zip(("ibits", "obits"), pla.declared(text)))
+    uids = [p.uid for p in parts]
+    for key, n in want.items():
+        if n is None:
+            continue
+        top = parts[0].type.settings[key].max
+        if not 1 <= n <= top:
+            what = "input" if key == "ibits" else "output"
+            raise ValueError(f"the table has {n} {what} bits: a PLA has 1 to {top}")
+        views = [editor.part_views[p] for p in parts if p.props.get(key) != n and p in editor.part_views]
+        if views and not editor._set_setting(views, key, n):
+            raise ValueError(f"couldn't make it {n} {key}")
+        parts = [editor.circuit.part_by_uid[u] for u in uids]
+    note = ""
+    for part in parts:
+        res = pla.parse(text, *pla_sizes(part.props))
+        part.props["source"] = text
+        if res.ok:
+            part.props["planes"] = text
+            note = f"{res.terms} term{'' if res.terms == 1 else 's'}"
+        else:
+            line, msg = res.errors[0]
+            note = f"kept the text; it doesn't read yet ({f'line {line}: ' if line else ''}{msg})"
+        _record(editor, part)
+    _reopen(editor, parts)
+    return note
+
+
+def _pla_export_prompt(editor, part) -> None:
+    from pijl.ui.prompt import Prompt
+
+    base = (_label_of(part) or "pla").replace(" ", "_")
+    p = Prompt(
+        editor.hud, editor.width, editor.height,
+        f"Save {_title(part)} to a file",
+        text=f"{base}.pla", max_len=300,
+        message=f"an espresso .pla table\ninto {editor.project.name}/ (or type a full path)",
+        hint="Enter: save   Esc: cancel",
+    )  # fmt: skip
+
+    def enter(p) -> None:
+        try:
+            path = resolve(editor.project.path, p.text)
+            save_table(part, path)
+        except (OSError, ValueError) as e:
+            p.set_hint(str(e), danger=True)
+            return
+        editor._close_prompt()
+        editor._notice(f"saved {_title(part)} to {path.name}")
+
+    editor._open_prompt(p, enter)
+
+
+def save_table(part, path: Path) -> None:
+    """Write a PLA's table to `path`: its text as written (comments kept), with .i / .o
+    put first if it doesn't say them, so espresso (and a load here) reads it."""
+    text = part.props.get("planes", "")
+    if not planes_of(part).ok:
+        raise ValueError("this PLA's table doesn't read: fix it first")
+    i, o = pla_sizes(part.props)
+    said = pla.declared(text)
+    head = ("" if said[0] is not None else f".i {i}\n") + ("" if said[1] is not None else f".o {o}\n")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(head + text + ("" if text.endswith("\n") or not text else "\n"))
+
+
 def _assemble(editor, text: str, bits: int) -> asm.Result:
     """Assemble a ROM's source; #include reads files in the project's folder only."""
     return asm.assemble(text, bits, include=asm.file_includes(str(editor.project.path)))
@@ -644,6 +777,11 @@ def _update_panel(editor) -> None:
             and sel[0].part.uid != s.uid:  # fmt: skip
         open_panel(editor, sel[0].part)
         part = sel[0].part
+    if part.type.kind == "PLA":
+        panel.set_title(_title(part), can_asm=True, text_only=True)
+        _update_table(editor, s, part)
+        _table_summary(s, part)
+        return
     rom = part.type.kind == "ROM"
     panel.set_title(_title(part), can_asm=rom)
     words, known = words_of(part)
@@ -711,6 +849,74 @@ def _update_source(editor, s: Session, part) -> None:
         s.result_for = (text, dbits)
 
 
+def _pla_source(part) -> str:
+    """The table text a PLA shows: as typed, or (loaded without it) its planes."""
+    return part.props.get("source", "") or part.props.get("planes", "")
+
+
+def _update_table(editor, s: Session, part) -> None:
+    """A PLA's table, as ROM source is: read a moment after the typing stops; the text
+    is always kept (props["source"]), the planes only when it reads cleanly."""
+    panel = s.panel
+    text = panel.source
+    stored_source = _pla_source(part)
+    sizes = pla_sizes(part.props)
+    starter = s.template and not stored_source
+    if not panel.focused and text != stored_source and not starter and s.due == 0.0:
+        panel.set_source(stored_source or pla_template(*sizes))  # (an undo, a load)
+        s.template = not stored_source
+        text = panel.source
+        s.seen = text
+        s.result_for = None
+    if s.template and not panel.focused and text != pla_template(*sizes):
+        panel.set_source(pla_template(*sizes))  # (its sizes changed)
+        text = s.seen = panel.source
+    if text != s.seen:
+        s.seen = text
+        s.template = False
+        s.due = time.monotonic() + ASSEMBLE_WAIT
+        panel.color_source()
+    if s.due and time.monotonic() >= s.due:
+        s.due = 0.0
+        res = pla.parse(text, *sizes)
+        s.result, s.result_for = res, (text, sizes)
+        changed = part.props.get("source", "") != text
+        if res.ok:
+            changed = changed or part.props.get("planes", "") != text
+            part.props["planes"] = text
+        part.props["source"] = text
+        if changed:
+            _record(editor, part, amend=s.recorded)
+            s.recorded = True
+    if s.result_for != (text, sizes) and s.due == 0.0:
+        s.result, s.result_for = pla.parse(text, *sizes), (text, sizes)
+
+
+def _table_summary(s: Session, part) -> None:
+    panel, res = s.panel, s.result
+    if not isinstance(res, pla.Planes):
+        panel.set_summary("")
+        panel.set_line_marks({})
+        return
+    marks = {line - 1: C_ERROR for line, _ in res.errors if line > 0}
+    live = not s.template and not s.due and res.ok and part.props.get("planes", "") == s.seen
+    fired = [res.lines[t] for t in part.state.get("fired", ()) if t < res.terms] if live else []
+    for line in fired:
+        marks[line - 1] = C_PC
+    if s.template:
+        panel.set_summary("a starter: type rows in it to make this PLA's table")
+    elif res.errors:
+        line, msg = res.errors[0]
+        more = f"  (+{len(res.errors) - 1} more)" if len(res.errors) > 1 else ""
+        panel.set_summary((f"line {line}: " if line else "") + msg + more, bad=True)
+    else:
+        lit = f"   1 now: line{'s' if len(fired) > 1 else ''} {', '.join(map(str, fired))}" \
+            if fired else "   none 1 now"  # fmt: skip
+        panel.set_summary(f"{res.terms} term{'' if res.terms == 1 else 's'}{lit}")
+    panel.set_line_marks(marks, reveal=fired[0] - 1 if fired else None)
+    panel.set_breaks(set())
+
+
 def _asm_summary(s: Session, part, addr) -> None:
     panel, res = s.panel, s.result
     if res is None:
@@ -748,6 +954,12 @@ def _label_specs(part, view) -> list[tuple]:
     if kind == "ROM":  # (centered: the name over the window, the readout under it)
         return [(title, w / 2, h - 25, TITLE_SIZE, ROM_TEXT, "center"),
                 (readout(part), w / 2, 25, INFO_SIZE, _dim(ROM_TEXT), "center")]  # fmt: skip
+    if kind == "PLA":
+        i, o = pla_sizes(part.props)
+        terms = planes_of(part).terms
+        return [(f"PLA {i}:{o}", w / 2, h - 25, TITLE_SIZE, PLA_TEXT, "center"),
+                (f"{terms} term{'' if terms == 1 else 's'}  {pla_readout(part)}", w / 2, 25,
+                 INFO_SIZE, _dim(PLA_TEXT), "center")]  # fmt: skip
     if kind == "REGFILE":
         from .parts import RF_CELLS, rf_ports
 

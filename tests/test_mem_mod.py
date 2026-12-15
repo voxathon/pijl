@@ -707,3 +707,187 @@ def test_typing_into_a_ram_changes_what_it_holds_now(ed):
     words, known = ui.words_of(ram.part)
     assert int(words[5]) == 0xC3 and known[5]
     assert ram.part.props.get("data", "") == ""  # (its starting contents: untouched)
+
+
+# ---- PLA ----------------------------------------------------------------------------
+
+
+def _pla():
+    return sys.modules["pijl_mods.mem.pla"]
+
+
+def test_a_pla_table_reads_msb_first_with_dont_cares_and_comments(mem):
+    pla = _pla()
+    p = pla.parse(".i 4\n.o 2\n# a comment\n1-0_1  10 // R\n--11 01\n.e\nnot a row", 4, 2)
+    assert p.ok and p.terms == 2 and p.lines == [4, 5]
+    assert (p.care, p.want, p.drive) == ([0b1011, 0b0011], [0b1001, 0b0011], [0b10, 0b01])
+    assert p.out(0b1001) == 0b10 and p.out(0b1011) == 0b01 and p.out(0b0000) == 0
+    assert p.fired(0b1111) == [1]
+    again = pla.parse(pla.espresso(p), 4, 2)
+    assert (again.care, again.want, again.drive) == (p.care, p.want, p.drive)
+    assert pla.declared(".i 9\n.o 12\n") == (9, 12) and pla.declared("01 1") == (None, None)
+
+
+def test_a_pla_table_says_what_doesnt_read(mem):
+    pla = _pla()
+    p = pla.parse(".i 3\n10 1\n1z 1\n10 2\n.type fr\n.bogus\n101 1", 2, 1)
+    assert [n for n, _ in p.errors] == [0, 3, 4, 5, 6, 7] and p.terms == 1
+    msgs = [m for _, m in p.errors]
+    assert "says 3 input bits; this PLA has 2" in msgs[0] and "input 'z'" in msgs[1]
+    assert "output '2'" in msgs[2] and "4 characters; a row here is 2 in + 1 out" in msgs[5]
+
+
+def _pla_board(planes, ibits, obits):
+    c = circuit()
+    i = bus(c, ibits)
+    p = add(c, "PLA", ibits=ibits, obits=obits, planes=planes)
+    o = add(c, "OUT", width=obits)
+    c.connect(i.outputs[0], p.inputs[0])
+    c.connect(p.outputs[0], o.inputs[0])
+    return c, i, p, o
+
+
+def test_a_pla_drives_an_output_when_any_of_its_terms_is_1(mem):
+    c, i, p, o = _pla_board("1-- 10\n-11 01\n", 3, 2)
+    got = []
+    for v in range(8):
+        i.outputs[0].state = v
+        c.run_until_stable(20)
+        got.append((value(o.inputs[0]), p.state["fired"]))
+    assert got == [(0, ()), (0, ()), (0, ()), (1, (1,)), (2, (0,)), (2, (0,)), (2, (0,)), (3, (0, 1))]
+
+
+def test_a_plas_unknowns_follow_sv(mem):
+    from pijl.logic import Logic
+
+    c, i, p, o = _pla_board("1-0 100\n-11 010\n0-- 001\n--- 000\n11- 100\n", 3, 3)
+    one, zero, x = 2, 1, 3  # (the engine's codes, lane 0 first)
+
+    def run(lanes):
+        i.outputs[0].state = Logic.of_codes(np.array(lanes, np.uint8))
+        c.run_until_stable(20)
+        return _levels(o.inputs[0])
+
+    assert run([zero, x, one]) == "100"  # (term 0 is 1: term 4's X doesn't matter)
+    assert run([x, one, one]) == "1x0"  # (terms 0, 1 X; term 4 is 1, so out[2] is anyway)
+    assert run([zero, one, x]) == "x0x"  # (lane 2 decides terms 0, 2, 4; term 1 misses)
+    p.props["planes"] = "1-0 1\n"  # (a table that doesn't read: all X)
+    assert run([zero, zero, zero]) == "xxx"
+
+
+def test_a_pla_decodes_rv32e_opcodes(mem):
+    """What it's for: opcode[6:2] in, control lines out, one row an instruction."""
+    table = """\
+.i 5
+.o 6
+# opcode[6:2]  reg_wr mem_rd mem_wr branch jump imm
+01100          100000   # R-type
+00100          100001   # OP-IMM
+00000          110001   # LOAD
+01000          001001   # STORE
+11000          000100   # BRANCH
+11-11          100011   # JAL, JALR (11011, 11001: one row, a don't-care)
+11001          100011
+"""
+    c, i, _p, o = _pla_board(table, 5, 6)
+    for opcode, want in ((0b0110011, 0b100000), (0b0000011, 0b110001),
+                         (0b0100011, 0b001001), (0b1101111, 0b100011), (0b0010111, 0)):
+        i.outputs[0].state = opcode >> 2
+        c.run_until_stable(20)
+        assert value(o.inputs[0]) == want, bin(opcode)
+
+
+def test_the_panel_edits_a_plas_table_and_marks_the_terms_that_are_1(ed):
+    ui = sys.modules["pijl_mods.mem.ui"]
+    fresh(ed)
+    pla_v, a = ed.add_parts([("PLA", 0, 0, None, "", {"ibits": 3, "obits": 2}),
+                             ("IN", -240, 0, None, "", {"width": 3})])  # fmt: skip
+    ed.connect(a.part.outputs[0], pla_v.part.inputs[0])
+    ed._record()
+    ed._run_action([pla_v], "show")
+    s = ed._mem
+    assert s.panel.text_only and s.panel.mode == "asm" and s.template
+    assert not s.panel.tab_hex.visible and "3 input bits, 2 output bits" in s.panel.source
+    s.panel.focus(True)
+    s.panel.caret.select_all()
+    ed.dispatch_event("on_text", "1-- 10\n-11 01\n")
+    frames(ed, 1)
+    s.due = time.monotonic() - 1
+    frames(ed, 2)
+    part = pla_v.part
+    assert part.props["planes"] == part.props["source"] == "1-- 10\n-11 01\n"
+    ed.dispatch_event("on_text", "1z")  # (a broken edit keeps the old planes)
+    frames(ed, 1)
+    s.due = time.monotonic() - 1
+    frames(ed, 2)
+    assert s.panel.summary.text.startswith("line 3:") and part.props["planes"] == "1-- 10\n-11 01\n"
+    assert s.panel.asm_marks == {2: ui.C_ERROR}
+    s.panel.focus(False)
+    ed._undo() if hasattr(ed, "_undo") else ed.dispatch_event("on_key_press", 122, 2)
+    frames(ed, 3)
+    part = ed.circuit.part_by_uid[part.uid]
+    assert part.props.get("planes", "") == "" and s.template  # (one undo step, back to the starter)
+    part.props["planes"] = part.props["source"] = "1-- 10\n-11 01\n"
+    a = ed.circuit.part_by_uid[a.part.uid]
+    a.outputs[0].state = 0b111
+    frames(ed, 4)
+    assert s.panel.asm_marks == {0: ui.C_PC, 1: ui.C_PC} and "1 now: lines 1, 2" in s.panel.summary.text
+    (title, info), _labels = ed._mem_labels[part]
+    assert title == "PLA 3:2" and info == "2 terms  t0 t1"
+
+
+def test_loading_a_pla_table_sets_its_sizes_and_saving_keeps_comments(ed, tmp_path):
+    ui = sys.modules["pijl_mods.mem.ui"]
+    fresh(ed)
+    v = ed.add_part("PLA", 0, 0)
+    ed._record()
+    note = ui.load_table(ed, [v.part], ".i 5\n.o 3\n# jal\n11011 101\n")
+    assert note == "1 term"
+    part = ed.circuit.part_by_uid[v.part.uid]
+    assert (part.props["ibits"], part.props["obits"]) == (5, 3)
+    assert part.inputs[0].width == 5 and part.outputs[0].width == 3
+    ui.save_table(part, tmp_path / "t.pla")
+    assert (tmp_path / "t.pla").read_text() == ".i 5\n.o 3\n# jal\n11011 101\n"
+    part.props["planes"] = part.props["source"] = "1---- 001"
+    ui.save_table(part, tmp_path / "u.pla")
+    assert (tmp_path / "u.pla").read_text() == ".i 5\n.o 3\n1---- 001\n"
+    with pytest.raises(ValueError, match="1 to 32"):
+        ui.load_table(ed, [part], ".i 40\n")
+
+
+def test_a_pla_exports_to_sv_that_simulates_the_same(ed, tmp_path):
+    """Differential, as for the memories: every input value through both planes."""
+    from pijl.ui.sv_export import live
+
+    regressions, testbench, toolchain = _sv_tools()
+    tool = toolchain.find()
+    if tool is None:
+        pytest.skip(toolchain.why_not())
+    fresh(ed)
+    table = "1-0 100\n-11 010\n0-- 001\n--- 000\n11- 110\n"
+    specs = [("IN", -300, 0, None, "i", {"width": 3}), ("OUT", 300, 0, None, "o", {"width": 3}),
+             ("IN", -300, -200, None, "j", {"width": 2}), ("OUT", 300, -200, None, "k", {"width": 2}),
+             ("PLA", 0, 0, None, "", fresh_props(ed.catalog.get("PLA")) | {"ibits": 3, "obits": 3, "planes": table}),
+             ("PLA", 0, -200, None, "e", fresh_props(ed.catalog.get("PLA")) | {"ibits": 2, "obits": 2})]  # fmt: skip
+    views = ed.add_parts(specs)
+    by = {v.part.label or v.part.type.kind: v.part for v in views}
+    assert ed.connect(by["i"].outputs[0], by["PLA"].inputs[0]) is not None
+    assert ed.connect(by["PLA"].outputs[0], by["o"].inputs[0]) is not None
+    assert ed.connect(by["j"].outputs[0], by["e"].inputs[0]) is not None  # (no terms: 0)
+    assert ed.connect(by["e"].outputs[0], by["k"].inputs[0]) is not None
+    ed._record()
+    by = {k: ed.circuit.part_by_uid[p.uid] for k, p in by.items()}
+    vectors = [{"i": v, "j": v & 3} for v in range(8)]
+    ex = live(ed.catalog, ed.history.current, None)
+    assert "unmapped" not in ex.text and "_t[4]" in ex.text
+    ports = regressions.port_widths(ex.text, ex.top)
+    pijl = []
+    for vec in vectors:
+        for name, v in vec.items():
+            by[name].outputs[0].state = v
+        ed.circuit.run_until_stable(50)
+        pijl.append(" ".join(f"{n}={_levels(by[n].inputs[0])}" for n, _w, d in ports if d == "output"))
+    tb = regressions._bus_tb(ex.top, ports, vectors)
+    got, _log = testbench.run(tool, tmp_path / "build", tb, ex.text, stem="pla")
+    assert got == pijl, "\n".join(f"{a}   |   {b}" for a, b in zip(pijl, got)) + "\n" + ex.text
+    assert "o=110" in pijl[6] and "o=001" in pijl[0] and all("k=00" in line for line in pijl)  # (not a trivial pass)
