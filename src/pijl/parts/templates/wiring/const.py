@@ -6,7 +6,8 @@ Right-click it to set the width and the value. The value is typed like a Python
 number: 42, 0x2A, 0b101010, 0o52, with _ allowed between digits (0xDEAD_BEEF). A
 negative value is two's complement (-1 is all ones), and bits past the width are
 dropped. A bus shows its value as a column of cells, lane 0 on top (Flip bit order
-puts the most significant bit there instead); a one-lane CONST is lit while it's 1.
+puts the most significant bit there instead; Compact shows it as one block, in hex);
+a one-lane CONST is lit while it's 1.
 
 Unlike a PULLUP / PULLDOWN it drives strongly: another strong driver on its net is a
 fight (X), not a quiet override. In SystemVerilog it's `assign out = 8'h2a;`.
@@ -57,7 +58,10 @@ class Const(PartType):
             "0", max_len=24, hint="42, 0x2A, 0b101010, -1 (all ones); bits past the width are dropped"
         ),
     }
-    actions = {"msb": Action("Flip bit order (MSB / LSB on top)")}
+    actions = {
+        "msb": Action("Flip bit order (MSB / LSB on top)"),
+        "compact": Action("Compact: one hex block / a cell per lane"),
+    }
     redraw = ("msb",)
     category = "WIRING"
     look = Look(
@@ -79,10 +83,10 @@ class Const(PartType):
         return Logic.of_ints(values, width)
 
     def action(self, ctx, name) -> None:
-        if name == "msb":  # (kept only while it's on, like IN / OUT's)
+        if name in self.actions:  # (kept only while it's on, like IN / OUT's)
             for part in ctx.parts:
-                if part.props.pop("msb", False) is not True:
-                    part.props["msb"] = True
+                if part.props.pop(name, False) is not True:
+                    part.props[name] = True
 
     def sv(self, props, ins, outs, name) -> list[str]:
         width = lanes(props)

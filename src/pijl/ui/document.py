@@ -31,7 +31,7 @@ import numpy as np
 
 from ..sim import FREE, Pin, Wire
 from ..snapshot import EMPTY, EndRef, PartData, Snapshot, WireData
-from .views import PartView, Touched, WireView, paused_gc
+from .views import PartView, Touched, WireView, compact_digits, paused_gc
 
 if TYPE_CHECKING:
     from .boxes import BoxView
@@ -240,9 +240,15 @@ def rewire(editor: Editor, view: WireView, side: str, target, at) -> Wire:
     return new
 
 
+def redrawn(view: PartView, props: dict) -> bool:
+    """Would `view` be drawn with another body with these props, its pins the same? (A
+    bus IN / OUT / CONST going compact or back: see views.compact_digits.)"""
+    return compact_digits(view.part, props) != int(view.table.compact[view.row])
+
+
 def reshape(editor: Editor, parts: list) -> list:
-    """Rebuild these parts with the pins their props give them now (a settings edit
-    changed their layout: see PartType.layout), keeping the wires on them that still
+    """Rebuild these parts with the pins (and body: see redrawn) their props give them
+    now (a settings edit changed their layout: see PartType.layout), keeping the wires on them that still
     fit -- same pin, same width -- and dropping the rest, with whatever hangs off
     those. Returns the new views (the parts are new too: same uids). Undo puts the
     old pins and wires back (restore() rebuilds a part whose pins differ)."""
@@ -372,7 +378,10 @@ def _restore(
     ]
     for uid in part_uids & target.parts.keys():
         view = view_of(uid)
-        if view is not None and c.reshaped(view.part, target.parts[uid][4]):
+        if view is not None and (
+            c.reshaped(view.part, target.parts[uid][4])
+            or redrawn(view, target.parts[uid][4])
+        ):
             doomed.append(view)
             wire_uids.update(w.uid for w in wires_on(c, view.part))
     wire_uids.update(w.uid for w in editor.remove_parts(doomed))
