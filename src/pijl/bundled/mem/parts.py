@@ -32,6 +32,8 @@ from pijl.logic import Logic, X, codes, where
 from pijl.logic import ints as _ints_of
 from pijl.parts import Action, Look, Mark, Number, PartType, Toggle
 
+from . import pla
+
 CATEGORY = "MEMORY"
 GLOW = 0.15  # seconds a chip / window stays lit after an access
 
@@ -526,6 +528,123 @@ class RegFile(Ram):
         return lines
 
 
+# ---- PLA ----------------------------------------------------------------------------------
+
+PLA_W, PLA_H = 160, 120
+PLA_LAMPS = tuple((26.0 + 15.4 * (i % 8), 68.0 - 16.0 * (i // 8)) for i in range(16))
+ZERO_C, ONE_C, X_C = 1, 2, 3  # (the engine's codes: see pijl.logic)
+
+
+def planes_of(part) -> pla.Planes:
+    """A PLA's planes, from props["planes"] (cached in part.state per text and size)."""
+    props = part.props
+    key = (props.get("planes", ""), int(props.get("ibits", 8)), int(props.get("obits", 8)))
+    got = part.state.get("planes")
+    if got is None or got[0] != key:
+        p = pla.parse(*key)
+        arrays = _plane_arrays(p)
+        got = part.state["planes"] = (key, p, arrays)
+    return got[1]
+
+
+def _plane_arrays(p: pla.Planes) -> tuple[np.ndarray, ...]:
+    """(care, want, drive) as bool arrays, (terms, lanes): lane b is bit b."""
+    def bits(masks, n):
+        return np.array([[m >> b & 1 for b in range(n)] for m in masks], bool).reshape(-1, n)
+
+    return bits(p.care, p.ibits), bits(p.want, p.ibits), bits(p.drive, p.obits)
+
+
+def pla_terms(part, c: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """For one instance's input lane codes: (terms at 1, terms at X), bool a term."""
+    planes_of(part)
+    care, want, _drive = part.state["planes"][2]
+    is1, is0 = c == ONE_C, c == ZERO_C
+    unknown = ~(is1 | is0)
+    miss = (care & ((want & is0) | (~want & is1))).any(axis=1)
+    vague = (care & unknown).any(axis=1)
+    return ~miss & ~vague, ~miss & vague
+
+
+class Pla(PartType):
+    """Programmable logic array: in, out; out follows in on the same step. Its table
+    (props["planes"], espresso .pla text, see pla.py) is product terms over in (the
+    AND plane), each driving some outputs (the OR plane): an output is 1 when any of
+    its terms is. A table that doesn't read drives every output X. "Show table" edits
+    it in the memory panel, with the terms that are 1 marked."""
+
+    kind = "PLA"
+    ins = ("in",)
+    outs = ("out",)
+    widths = {"in": "ibits", "out": "obits"}
+    category = CATEGORY
+    props = {"planes": "", "source": ""}
+    settings = {
+        "ibits": Number(8, 1, 32, unit="bits", label="Input bits"),
+        "obits": Number(8, 1, 64, unit="bits", label="Output bits"),
+    }  # fmt: skip
+    actions = {
+        "show": Action("Show table..."),
+        "import": Action("Load from a .pla file..."),
+        "export": Action("Save to a .pla file..."),
+        "clear": Action("Erase", danger=True),
+    }
+    look = Look(
+        body="MEM_PLA_BODY",
+        swatch="MEM_PLA_BODY",
+        size=(PLA_W, PLA_H),
+        titled=False,
+        face=tuple(Mark((x, y), (x, y), radius=4.5) for x, y in PLA_LAMPS) + LEGS,
+        face_colors=("MEM_PLA_OFF", "MEM_PLA_ON"),
+    )
+
+    def eval(self, ctx, din):
+        n = len(ctx.parts)
+        obits = int(ctx.parts[0].props.get("obits", 8))
+        c = np.asarray(codes(din)).reshape(n, -1)
+        out = np.full((n, obits), ZERO_C, np.uint8)
+        for i, part in enumerate(ctx.parts):
+            p = planes_of(part)
+            if not p.ok:
+                out[i] = X_C
+                part.state["fired"] = ()
+                continue
+            on, vague = pla_terms(part, c[i])
+            drive = part.state["planes"][2][2]
+            o1, ox = drive[on].any(axis=0), drive[vague].any(axis=0)
+            out[i] = np.where(o1, ONE_C, np.where(ox, X_C, ZERO_C))
+            fired = tuple(np.flatnonzero(on).tolist())
+            if fired != part.state.get("fired"):
+                part.state["fired"] = fired
+                if fired:
+                    part.state["touched"] = time.monotonic()
+        return Logic.of_codes(out if obits > 1 else out[:, 0])
+
+    def face(self, ctx, din):
+        n = len(ctx.parts)
+        lamps = np.zeros((n, len(PLA_LAMPS)), bool)
+        for i, part in enumerate(ctx.parts):
+            for t in part.state.get("fired", ()):
+                lamps[i, t % len(PLA_LAMPS)] = True
+        return tuple(lamps.T) + (False,) * len(LEGS)
+
+    def action(self, ctx, name) -> None:
+        if name == "clear":
+            for part in ctx.parts:
+                part.props["planes"] = ""
+                part.props["source"] = ""
+        elif MEM.ui is not None:
+            MEM.ui(name, list(ctx.parts))
+
+    def sv(self, props, ins, outs, name) -> list[str]:
+        p = pla.parse(props.get("planes", ""), int(props.get("ibits", 8)), int(props.get("obits", 8)))
+        if not p.ok:
+            line, msg = p.errors[0]
+            return [f"// this PLA's table doesn't read ({f'line {line}: ' if line else ''}{msg})",
+                    f"assign {outs[0]} = 'x;"]  # fmt: skip
+        return pla.sv(p, ins[0], outs[0], name)
+
+
 def _decoded(props) -> np.ndarray:
     try:
         return memfile.decode(props.get("data", ""), size_of(props), dbits_of(props))
@@ -549,4 +668,4 @@ def words_of(part) -> tuple[np.ndarray, np.ndarray | None]:
     return stored(part), None
 
 
-PARTS: tuple[PartType, ...] = (Rom(), Ram(), DualRam(), RegFile())
+PARTS: tuple[PartType, ...] = (Rom(), Ram(), DualRam(), RegFile(), Pla())

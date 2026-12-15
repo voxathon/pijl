@@ -1,6 +1,6 @@
 # Memory and assembly
 
-The bundled **mem** mod ("Memory") adds `ROM`, `RAM`, `DPRAM` and `REGFILE` to the part picker, under
+The bundled **mem** mod ("Memory") adds `ROM`, `RAM`, `DPRAM`, `REGFILE` and `PLA` to the part picker, under
 MEMORY. Like the other bundled mods it starts out disabled; turn it on in the
 launcher. The assembler (`pijl.asm`) and the file formats (`pijl.memfile`) are part
 of pijl itself, so `pijl asm` works whether the mod is on or not.
@@ -13,8 +13,9 @@ of pijl itself, so `pijl asm` works whether the mod is on or not.
 | `RAM` | `addr`, `din`, `we`, `clk` in, `dout` out | on a rising edge of `clk` with `we` at 1, stores `din` at `addr` (first, so `dout` shows the new word right away). `dout` always reads `addr`. |
 | `DPRAM` | `addr_a`, `din_a`, `we_a`, `addr_b`, `din_b`, `we_b`, `clk` in, `dout_a`, `dout_b` out | two RAM ports on one memory and one clock. Both can read and write on the same edge; if they write the same address, port b's word is kept. Good for video memory a display reads while a CPU writes, and FIFOs. |
 | `REGFILE` | per write port: `wa`, `wd`, `we`; then `ra0`..`ra3` and `clk` in; `rd0`..`rd3` out | a CPU's registers. 1 to 4 **read ports**, each showing register `raN` on the same step, and 1 or 2 **write ports** (with two, the pins are `wa0`/`wd0`/`we0`, `wa1`/... and the second port wins a clash). With **r0 is always 0**, register 0 reads 0 and writes to it are dropped, like RISC-V's `x0`. Register bits are 1 to 6 (up to 64 registers). |
+| `PLA` | `in` in, `out` out | a programmable logic array: `out` follows `in` on the same step, through a table of product terms (see [PLA tables](#pla-tables)). |
 
-Both have **Address bits** (1 to 16: up to 64K words) and **Data bits** (1 to 64)
+The memories have **Address bits** (1 to 16: up to 64K words) and **Data bits** (1 to 64)
 in their right-click menu. Changing a size keeps the contents, cut or padded with
 zeros.
 
@@ -35,6 +36,48 @@ blue board, like old video memory. The REGFILE is a burgundy CPU-core tile that
 shows the first 16 registers' values in their cells, live. A cell flashes amber
 when its register is written. Both show their size and the
 address being read, with its word, on their body.
+
+## PLA tables
+
+A PLA is combinational logic written as a table instead of gates: each row is one
+product term (an AND of some input bits, the **AND plane**) and the outputs it drives
+(the **OR plane**). An output is 1 when any of its terms is. It's what an
+instruction decoder is: `opcode` in, control lines out, one row an instruction.
+**Input bits** (1 to 32) and **Output bits** (1 to 64) are its settings.
+
+The table is Berkeley espresso's `.pla` format:
+
+```
+.i 5               # (optional) must match Input bits
+.o 6               # (optional) must match Output bits
+# opcode[6:2]  reg_wr mem_rd mem_wr branch jump imm
+01100          100000   # R-type
+00000          110001   # LOAD
+11-11          100011   # JAL and JALR (11011, 11001) in one row
+.e                 # (optional) the end
+```
+
+- Inputs: `1` / `0` is a bit the term needs, `-` (or `x`) a bit it doesn't care
+  about. Outputs: `1` means the term drives that output; `0`, `-` and `~` mean it
+  doesn't.
+- Both are written **most significant bit first**, like binary numbers: the
+  leftmost input is `in[ibits-1]`.
+- Spaces and `_` are only for reading. `#` and `//` start comments. `.p`, `.ilb`,
+  `.ob` and `.type f` are accepted (other `.type`s aren't: a table here is an ON-set).
+- Unknowns are SystemVerilog's: a term is 0 if a known input bit it needs differs,
+  X if one it needs is X or Z, else 1; an output is 1 if any of its terms is, X if
+  any is X, else 0. A table that doesn't read drives every output X.
+
+**Show table** opens it in the memory panel as a text editor (no HEX). It's read a
+moment after you stop typing, and kept in the board as you typed it. The rows of the
+terms that are 1 right now are marked, and lines that don't read are red (the PLA
+keeps its last table that did). On the board, a black PAL-like package lights one
+of 16 lamps per term that is 1 (term k on lamp k mod 16) and lists them, `t0 t3`.
+
+**Load from a .pla file** reads an espresso file; a `.i` / `.o` in it sets the
+PLA's sizes. **Save to a .pla file** writes the table as you wrote it (comments
+included), with `.i` / `.o` first if it doesn't have them, so espresso can minimize
+it and give it back.
 
 ## The memory panel
 
@@ -223,8 +266,10 @@ assign w42 = ram_u17[{w6, w5, w4}];
   still wins a clash.
 - A REGFILE is the same, with one `assign` for each read port. A zero r0 is a
   `wa != 0` in the write condition.
+- A PLA is a wire for each term, `(in & care) == want`, and each output the `|` of
+  its terms' wires: the same X behavior as in pijl.
 
-`tests/test_mem_mod.py` runs a board with all four through iverilog and pijl with
+`tests/test_mem_mod.py` runs boards with all five through iverilog and pijl with
 the same inputs, and requires the same outputs.
 
 Parts from other mods can do the same: a part type with an

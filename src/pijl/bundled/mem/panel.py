@@ -8,6 +8,9 @@
          moment after you stop typing; the line that made the word being read is
          marked, and lines with errors are red.
 
+A PLA's panel is the same text editor alone (text_only: no tabs), on its table: the
+rows of the terms that are 1 are marked, and lines that don't read are red.
+
 Screen space (the HUD batch). This module only lays out, draws, scrolls and
 hit-tests; ui.py decides what to show and when (and owns the keyboard focus).
 """
@@ -75,6 +78,21 @@ def asm_spans(line: str) -> list[tuple[int, int, tuple]]:
     return out
 
 
+_PLA_TOKEN = re.compile(
+    r"(?P<comment>#.*$|//.*$)|(?P<directive>^\s*\..*$)|(?P<one>1+)|(?P<loose>[-xX~]+)"
+)
+
+
+def pla_spans(line: str) -> list[tuple[int, int, tuple]]:
+    """A PLA table's colors: 1s bright, don't-cares dim, directives and comments."""
+    out = []
+    for m in _PLA_TOKEN.finditer(line):
+        color = {"comment": C_COMMENT, "directive": C_DIRECTIVE, "one": C_NUMBER,
+                 "loose": C_DIM}[m.lastgroup]  # fmt: skip
+        out.append((m.start(), m.end(), color))
+    return out
+
+
 def _label(text, size, color, batch, group, **kw):
     return pyglet.text.Label(text, font_name=FONT, font_size=size, color=color,
                              anchor_y="center", batch=batch, group=group, **kw)  # fmt: skip
@@ -97,6 +115,8 @@ class MemPanel:
         self.batch, self.window, self.ratio, self.bottom = batch, window, pixel_ratio, bottom
         self.mode = "hex"
         self.can_asm = False
+        self.text_only = False  # a PLA: its table, no HEX
+        self.spans = asm_spans  # (the text's colors)
         self.focused = False
         self.rows: list[str] = []
         self.scroll = 0  # HEX: first row shown
@@ -238,13 +258,16 @@ class MemPanel:
         tx, tw = self.tabs[self.mode]
         self.tab_bg.position = (tx, self.win_h - HEADER_H + 6 * S)
         self.tab_bg.width, self.tab_bg.height = tw, HEADER_H - 12 * S
-        self.tab_bg.visible = self.can_asm
-        self.tab_asm.visible = self.can_asm
-        self.tab_hex.visible = self.can_asm
+        tabs = self.can_asm and not self.text_only
+        self.tab_bg.visible = tabs
+        self.tab_asm.visible = tabs
+        self.tab_hex.visible = tabs
 
     def set_mode(self, mode: str) -> None:
         if mode == "asm" and not self.can_asm:
             mode = "hex"
+        if self.text_only:
+            mode = "asm"
         self.mode = mode
         hexing = mode == "hex"
         if not hexing:
@@ -264,8 +287,15 @@ class MemPanel:
         self._place_tab_bg()
         self._place_marks()
 
-    def set_title(self, text: str, can_asm: bool) -> None:
+    def set_title(self, text: str, can_asm: bool, text_only: bool = False) -> None:
+        """`can_asm`: an ASM tab; `text_only`: only the text editor (a PLA's table),
+        colored as a table, no tabs."""
         self.title.text = text
+        if text_only != self.text_only:
+            self.text_only = text_only
+            self.spans = pla_spans if text_only else asm_spans
+            self.color_source()
+            self.set_mode("asm" if text_only else "hex")
         if can_asm != self.can_asm:
             self.can_asm = can_asm
             if not can_asm:
@@ -384,7 +414,7 @@ class MemPanel:
         doc.set_style(0, len(text), {"font_name": FONT, "font_size": SIZE, "color": C_TEXT})
         at = 0
         for line in text.split("\n"):
-            for a, b, color in asm_spans(line):
+            for a, b, color in self.spans(line):
                 doc.set_style(at + a, at + b, {"color": color})
             at += len(line) + 1
         self.asm_layout.end_update()
