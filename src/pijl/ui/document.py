@@ -287,8 +287,45 @@ def reshape(editor: Editor, parts: list) -> list:
     target = Snapshot(
         {p.uid: part_data(editor.part_views[p]) for p in parts}, wires, colors, widths
     )
+    anchors = {p.uid: _anchor(editor.part_views[p]) for p in parts}
     restore(editor, target, only=([p.uid for p in parts], mine))
-    return [editor.part_views[c.part_by_uid[p.uid]] for p in parts]
+    views = [editor.part_views[c.part_by_uid[p.uid]] for p in parts]
+    moved = {v.part for v in views if _keep_anchor(v, anchors[v.part.uid])}
+    if moved:
+        editor.refresh_wires_touching(moved)
+    return views
+
+
+def _anchor(view: PartView) -> tuple | None:
+    """Where a part's first pin is (its first input; with none, its first output), to
+    keep there when the part is rebuilt: (is input, x, y). None: no pins."""
+    part = view.part
+    pins = part.inputs or part.outputs
+    if not pins:
+        return None
+    return (pins[0].is_input, *view.pin_pos(pins[0]))
+
+
+def _keep_anchor(view: PartView, anchor: tuple | None) -> bool:
+    """Move a rebuilt part so its first pin is where it was before (a body that grew
+    or shrank, a width or compact change, would otherwise move it: its position is the
+    body's corner). True if it moved."""
+    if anchor is None:
+        return False
+    side = view.part.inputs if anchor[0] else view.part.outputs
+    if not side:
+        return False
+    x, y = view.pin_pos(side[0])
+    dx, dy = anchor[1] - x, anchor[2] - y
+    if not (dx or dy):
+        return False
+
+    def plus(v, d):  # (an int position stays an int: the grid is whole)
+        w = v + float(d)
+        return int(w) if type(v) is int and w.is_integer() else w
+
+    view.move_to(plus(view.x, dx), plus(view.y, dy))
+    return True
 
 
 def set_wire_width(editor: Editor, wires: list, width: int) -> list:

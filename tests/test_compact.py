@@ -106,3 +106,39 @@ def test_a_width_change_keeps_it_compact(ed):
     frames(ed)
     v = view(ed, sw.part.uid)
     assert v.part.props["compact"] and v.w > w8 and shown(ed, v.part.uid) == "00000000"
+
+
+def pin_xy(ed, uid):
+    v = view(ed, uid)
+    p = v.part.inputs[0] if v.part.inputs else v.part.outputs[0]
+    return tuple(round(c, 6) for c in v.pin_pos(p))
+
+
+def wire_end(ed):
+    (wv,) = ed.wire_views.values()
+    return tuple(round(c, 6) for c in wv.src), tuple(round(c, 6) for c in wv.dst)
+
+
+@pytest.mark.parametrize("change", ["compact", "width"])
+def test_compact_and_width_changes_keep_the_pin_where_it_was(ed, change):
+    fresh(ed)
+    sw, led = ed.add_parts([("IN", 0, 0, None, "", {"width": 8}),
+                            ("OUT", 300, 0, None, "", {"width": 8})])  # fmt: skip
+    assert ed.connect(sw.part.outputs[0], led.part.inputs[0]) is not None
+    ed._record()
+    uid, lid = sw.part.uid, led.part.uid
+    before = pin_xy(ed, uid), pin_xy(ed, lid)
+    ends = wire_end(ed)  # (a width change drops the wire: it doesn't fit any more)
+    for u in (uid, lid):
+        if change == "compact":
+            ed._run_action([view(ed, u)], "compact")
+        else:
+            assert ed._set_setting([view(ed, u)], "width", 32)
+    ed._record()
+    assert view(ed, uid).h != 180  # (the body did change: 8 cells was (8 + 1) * 20)
+    assert (pin_xy(ed, uid), pin_xy(ed, lid)) == before
+    assert wire_end(ed) == ends if change == "compact" else not ed.wire_views
+    assert isinstance(view(ed, uid).x, int)  # (still on the grid, as placed)
+    ed._undo()
+    assert (pin_xy(ed, uid), pin_xy(ed, lid)) == before and view(ed, uid).h == 180
+    assert (view(ed, uid).x, view(ed, uid).y) == (0, 0)
