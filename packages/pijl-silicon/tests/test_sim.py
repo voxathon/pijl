@@ -255,3 +255,39 @@ def test_sky130_latch_hold_mismatch_is_preserved():
     liberty_reference = [None, True, True, False]
     assert observed == ["X", "1", "0", "0"]
     assert observed[1:] != ["1" if value else "0" for value in liberty_reference[1:]]
+
+
+@pytest.mark.slow
+def test_sequential_liberty_check_preserves_latch_hold_mismatch():
+    from pijl_silicon.sim.libcheck import check_sequential_cell
+
+    report = check_sequential_cell(
+        "sky130", "sky130_fd_sc_hd__dlxtp_1",
+        [{"D": 1, "GATE": 1}, {"D": 0, "GATE": 0}, {"D": 0, "GATE": 1}],
+        initial_state={"IQ": 0, "IQ_N": 1}, pdk_root="/opt/pdks",
+    )
+    assert report["vector_count"] == 3
+    assert [row["expected"]["Q"] for row in report["vectors"]] == ["1", "1", "0"]
+    assert [row["observed"]["Q"] for row in report["vectors"]] == ["1", "0", "0"]
+    assert [row["state_after"]["IQ"] for row in report["vectors"]] == [True, True, False]
+    assert report["errors"] == [{
+        "kind": "output-mismatch", "event": 1, "inputs": {"D": 0, "GATE": 0},
+        "pin": "Q", "expected": "1", "observed": "0",
+    }]
+    assert report["ok"] is False
+
+
+@pytest.mark.slow
+def test_sequential_liberty_check_requires_defined_state_and_binary_events():
+    from pijl_silicon.sim.libcheck import check_sequential_cell
+
+    with pytest.raises(ValueError, match="initial_state"):
+        check_sequential_cell(
+            "sky130", "sky130_fd_sc_hd__dlxtp_1", [{"D": 1, "GATE": 1}],
+            initial_state={"IQ": 0}, pdk_root="/opt/pdks",
+        )
+    with pytest.raises(ValueError, match="binary inputs"):
+        check_sequential_cell(
+            "sky130", "sky130_fd_sc_hd__dlxtp_1", [{"D": "X", "GATE": 1}],
+            initial_state={"IQ": 0, "IQ_N": 1}, pdk_root="/opt/pdks",
+        )

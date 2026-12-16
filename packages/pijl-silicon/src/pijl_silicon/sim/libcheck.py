@@ -8,16 +8,108 @@ order, and every mismatch/unknown/nonconvergence remains in the report.
 from __future__ import annotations
 
 from itertools import product
-from typing import Any
+from typing import Any, Mapping, Sequence
 
 from ..cells.boolean import parse_expression
 from ..cells.lef import read_macros
 from ..cells.liberty import load as load_liberty
 from ..cells.model import build_parts
+from ..cells.sequential import SequentialBehavior
 from ..pdk import load as load_pdk
 from .engine import simulate_events
 from .netlist import Netlist, flatten
 
+
+
+def _load_part(family: str, cell: str, pdk_root: str | None):
+    pdk = load_pdk(family, root=pdk_root)
+    library, cells = load_liberty(pdk.cell_lib_path)
+    part = next((p for p in build_parts(library.name, cells, read_macros(pdk.cell_lef_path))
+                 if any(v.cell == cell for v in p.variants)), None)
+    if part is None:
+        raise ValueError(f"{family}/{cell}: no generated Liberty part")
+    return pdk, library, part
+
+
+def check_sequential_cell(
+    family: str,
+    cell: str,
+    events: Sequence[Mapping[str, bool | int]],
+    *,
+    initial_state: Mapping[str, bool | int],
+    previous_inputs: Mapping[str, bool | int] | None = None,
+    pdk_root: str | None = None,
+) -> dict[str, Any]:
+    """Compare explicit transistor events with Liberty sequential behavior.
+
+    ``initial_state`` is mandatory: this checker never guesses a reset state.
+    Flip-flops also need ``previous_inputs`` so the first event has a defined
+    clock edge.  Events contain binary signal inputs only; power supplies and
+    transistor strengths are not Liberty state.  No mismatch is converted to
+    a skip, and the candidate is not initialized from the reference model.
+    """
+    pdk, library, part = _load_part(family, cell, pdk_root)
+    if not part.sequential:
+        raise ValueError(f"{family}/{cell}: not a sequential Liberty part")
+    behavior = SequentialBehavior(part)
+    state_names = set(behavior.state_names)
+    if set(initial_state) != state_names or any(value not in (0, 1, False, True) for value in initial_state.values()):
+        raise ValueError(f"{family}/{cell}: initial_state must be binary and exactly match {sorted(state_names)}")
+    state = {name: bool(initial_state[name]) for name in behavior.state_names}
+    graph = flatten(Netlist.load(family, root=pdk_root), cell)
+    inputs = list(part.inputs)
+    errors: list[Any] = []
+    if tuple(inputs) != tuple(graph.inputs):
+        return {"ok": False, "pdk": family, "cell": cell, "library": library.name,
+                "errors": [{"kind": "input-order", "liberty": inputs,
+                            "transistor": list(graph.inputs)}], "vectors": [],
+                "initial_state": dict(initial_state)}
+    normalized: list[dict[str, bool | int]] = []
+    for index, event in enumerate(events):
+        if set(event) != set(inputs) or any(value not in (0, 1, False, True) for value in event.values()):
+            raise ValueError(f"{family}/{cell}: event {index} must contain binary inputs exactly {inputs}")
+        normalized.append(dict(event))
+    previous = None if previous_inputs is None else dict(previous_inputs)
+    if part.memory is not None and part.memory.kind == "ff":
+        if previous is None or set(previous) != set(inputs) or any(value not in (0, 1, False, True) for value in previous.values()):
+            raise ValueError(f"{family}/{cell}: binary previous_inputs exactly matching {inputs} are required")
+    result = simulate_events(graph, normalized)
+    errors.extend(result.diagnostics["errors"])
+    rows = []
+    for index, (event, snapshot) in enumerate(zip(normalized, result.events)):
+        row_errors: list[Any] = []
+        try:
+            next_state = behavior.step(event, state, previous)
+            expected = behavior.outputs(next_state)
+        except (KeyError, ValueError) as error:
+            next_state = dict(state)
+            expected = {}
+            row_errors.append({"kind": "liberty-state", "message": str(error)})
+        mismatches = []
+        for name, value in expected.items():
+            expected_text = "1" if value else "0"
+            observed = snapshot.outputs.get(name)
+            if observed != expected_text:
+                mismatches.append({"pin": name, "expected": expected_text, "observed": observed})
+        if not snapshot.converged:
+            row_errors.append({"kind": "nonconvergence", "message": snapshot.error})
+        errors.extend({"event": index, **entry} for entry in row_errors)
+        errors.extend({"kind": "output-mismatch", "event": index, "inputs": event, **entry}
+                      for entry in mismatches)
+        row = {"event": index, "inputs": event, "state_before": state,
+               "state_after": next_state, "expected": {name: "1" if value else "0" for name, value in expected.items()},
+               "observed": dict(snapshot.outputs), "converged": snapshot.converged,
+               "mismatches": mismatches, "errors": row_errors}
+        if snapshot.error:
+            row["error"] = snapshot.error
+        rows.append(row)
+        state = next_state
+        previous = event
+    return {"ok": not errors, "pdk": family, "cell": cell, "library": library.name,
+            "kind": part.kind, "inputs": inputs, "state_names": list(behavior.state_names),
+            "initial_state": {name: bool(value) for name, value in initial_state.items()},
+            "previous_inputs": previous_inputs, "vectors": rows, "errors": errors,
+            "vector_count": len(rows)}
 
 def check_cell(family: str, cell: str, *, pdk_root: str | None = None) -> dict[str, Any]:
     pdk = load_pdk(family, root=pdk_root)
