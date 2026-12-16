@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 import re
+from functools import lru_cache
 from typing import Any, Iterable, Mapping
 
 
@@ -64,6 +65,13 @@ class Netlist:
             return self.subcircuits[name.lower()]
         except KeyError as exc:
             raise KeyError(f"unknown SPICE subcircuit {name!r}") from exc
+
+    @classmethod
+    @lru_cache(maxsize=12)
+    def load(cls, pdk: str, *, root: str | Path | None = None) -> "Netlist":
+        """Read the shipped standard-cell SPICE source through the pinned PDK."""
+        from ..pdk import load
+        return read_spice(load(pdk, root=root).oracle["cell_spice"])
 
     def cell(self, name: str) -> "CellGraph":
         return CellGraph.from_subcircuit(self.subcircuit(name))
@@ -166,7 +174,12 @@ class CellGraph:
 
     @property
     def nets(self) -> tuple[str, ...]:
-        return self.nodes
+        names = list(dict.fromkeys(self.pins))
+        for device in self.transistors:
+            for net in (device.drain, device.gate, device.source, device.bulk):
+                if net not in names:
+                    names.append(net)
+        return tuple(names)
 
     @property
     def power_nets(self) -> tuple[str, ...]:
@@ -180,10 +193,11 @@ class CellGraph:
 
     @property
     def outputs(self) -> tuple[str, ...]:
-        gates = {d.gate for d in self.transistors}
         channels = {d.drain for d in self.transistors} | {d.source for d in self.transistors}
-        return tuple(pin for pin in self.nodes
-                     if pin not in self.power_nets and (pin not in gates or pin in channels))
+        gates = {d.gate for d in self.transistors}
+        gates = {d.gate for d in self.transistors}
+        return tuple(pin for pin in self.pins if pin not in self.power_nets and pin in channels
+                     and pin not in gates)
 
     def to_dict(self) -> dict[str, Any]:
         return {"name": self.name, "pins": list(self.pins), "nodes": list(self.nodes),
@@ -332,9 +346,39 @@ Transistor.conductance = property(_device_conductance)
 
 
 def flatten(netlist: Netlist, cell: str) -> CellGraph:
-    """Return the direct transistor graph; hierarchy is rejected explicitly."""
-    graph = netlist.cell(cell)
-    hierarchical = [i for i in graph.unsupported if i.model.lower() in netlist.subcircuits]
-    if hierarchical:
-        raise NetlistError(f"{cell}: hierarchical instances are not flattened yet: {hierarchical[0].name}")
-    return graph
+    """Flatten shipped cell hierarchy into one deterministic transistor graph.
+
+    Internal nets are instance-qualified; port connections and transistor
+    source order are retained. Non-MOS devices remain explicit errors.
+    """
+    top = netlist.subcircuit(cell)
+    devices: list[Transistor] = []
+    unsupported: list[Instance] = []
+
+    def visit(circuit: Subcircuit, mapping: Mapping[str, str], prefix: str,
+              stack: tuple[str, ...]) -> None:
+        if circuit.name.lower() in stack:
+            raise NetlistError(f"recursive SPICE hierarchy at {circuit.name}")
+        for item in circuit.instances:
+            if item.model.lower() in netlist.subcircuits:
+                child = netlist.subcircuit(item.model)
+                if len(item.nodes) != len(child.pins):
+                    raise NetlistError(f"{item.name}: expected {len(child.pins)} pins, got {len(item.nodes)}")
+                child_map = {pin: mapping.get(node, prefix + node)
+                             for pin, node in zip(child.pins, item.nodes)}
+                visit(child, child_map, prefix + item.name + "/", stack + (circuit.name.lower(),))
+                continue
+            if item.kind == "unsupported" or len(item.nodes) != 4:
+                unsupported.append(item)
+                continue
+            drain, gate, source, bulk = (mapping.get(n, prefix + n) for n in item.nodes)
+            devices.append(Transistor(
+                name=prefix + item.name, kind=item.kind.upper(), gate=gate,
+                source=source, drain=drain, bulk=bulk, model=item.model,
+                width_m=number(item.parameters.get("w"), optional=True),
+                length_m=number(item.parameters.get("l"), optional=True),
+                parameters=item.parameters))
+
+    mapping = {pin: pin for pin in top.pins}
+    visit(top, mapping, "", ())
+    return CellGraph(top.name, top.pins, tuple(devices), tuple(unsupported))

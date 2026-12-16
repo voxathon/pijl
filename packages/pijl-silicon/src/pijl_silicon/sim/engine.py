@@ -94,9 +94,10 @@ class SwitchSimulator:
         self._conductance = np.array([d.conductance for d in graph.devices], dtype=np.float64)
         self._is_nmos = np.array([d.kind == "NMOS" for d in graph.devices], dtype=bool)
         self._is_pmos = ~self._is_nmos
+        self._gates = {d.gate for d in graph.devices}
         self._outputs = tuple(name for name in graph.outputs if name in self._index)
         if not self._outputs:
-            raise ValueError(f"{graph.name}: graph has no outputs")
+            self._outputs = tuple(name for name in graph.nets if name not in graph.power_nets)
         self._power = dict(power or {})
         self._supply = {}
         for name in graph.power_nets:
@@ -116,6 +117,8 @@ class SwitchSimulator:
         supplied = set(self._supply)
         self._inputs = tuple(name for name in graph.inputs if name not in supplied and name not in self._outputs)
         self._last: np.ndarray | None = None
+        self._stored: np.ndarray | None = None
+        self._charge: np.ndarray | None = None
 
     @property
     def inputs(self) -> tuple[str, ...]:
@@ -127,6 +130,8 @@ class SwitchSimulator:
 
     def reset(self) -> None:
         self._last = None
+        self._stored = None
+        self._charge = None
 
     def _on(self, gates: np.ndarray) -> np.ndarray:
         return ((self._is_nmos & (gates == 1)) |
@@ -173,11 +178,12 @@ class SwitchSimulator:
         return values, strength, sources.astype(np.int8)
 
     def settle(self, drive: Mapping[str, bool | int | str]) -> Snapshot:
-        unknown = set(drive) - set(self._inputs)
+        unknown = set(drive) - set(self._index)
         missing = set(self._inputs) - set(drive)
         if unknown or missing:
             raise ValueError(f"{self.graph.name}: input mismatch; missing={sorted(missing)}, unknown={sorted(unknown)}")
-        values = np.full(len(self._index), 3, dtype=np.int8)  # 0, 1, X=2, Z=3
+        values = (self._stored.copy() if self._stored is not None
+                  else np.full(len(self._index), 3, dtype=np.int8))  # 0, 1, X=2, Z=3
         sources = np.zeros(len(values), dtype=bool)
         normalized = {name: logic(value) for name, value in drive.items()}
         constants = dict(self._supply) | normalized
@@ -198,7 +204,13 @@ class SwitchSimulator:
             history[key] = iterations
             self._last = values.copy()
             new_values, strength, _ = self._propagate(values.copy(), sources)
+            if self._charge is not None:
+                for i in range(len(values)):
+                    if strength[i] == 0 and self._charge[i] > 0:
+                        new_values[i] = values[i]
+                        strength[i] = self._charge[i]
             if np.array_equal(new_values, values):
+                values = new_values
                 break
             values = new_values
         else:
@@ -215,12 +227,20 @@ class SwitchSimulator:
             # Recompute strengths at the settled state for diagnostics. Values
             # are retained exactly; source kind identifies input vs network.
             settled, strengths, _ = self._propagate(values.copy(), sources)
+            if self._charge is not None:
+                for i in range(len(values)):
+                    if strengths[i] == 0 and self._charge[i] > 0:
+                        settled[i] = values[i]
+                        strengths[i] = self._charge[i]
             assert np.array_equal(settled, values)
             for name, i in self._index.items():
                 if not sources[i]:
                     value = "01XZ"[int(values[i])]
                     kind = "driven" if strengths[i] > 0 else "floating"
                     nodes[name] = NodeState(value, float(strengths[i]), kind)
+        if converged:
+            self._stored = values.copy()
+            self._charge = strengths.copy()
         outputs = {name: nodes[name].value for name in self._outputs}
         return Snapshot(0, dict(normalized), outputs, nodes, iterations, converged, error)
 
@@ -306,13 +326,24 @@ def simulate(graph: CellGraph, inputs: Mapping[str, bool | int | str], *,
 def simulate_events(graph: CellGraph, vectors: Iterable[Mapping[str, bool | int | str]], *,
                     supplies: Mapping[str, bool | int | str] | None = None,
                     reset: bool = False, max_iterations: int = 1000) -> SimulationResult:
-    """Run deterministic events; reset=True removes stored charge between events."""
+    """Run ordered events, retaining charge unless reset is requested."""
+    supply = dict(supplies or {})
+    names = {name.upper(): name for name in graph.nets}
+    canonical_supply = {names.get(name.upper(), name): value for name, value in supply.items()}
+    engine = SwitchSimulator(graph, power=canonical_supply, max_iterations=max_iterations)
     events = []
     for vector in vectors:
-        # Independent events are the current vertical-slice contract. Sequential
-        # stored-charge stepping is added with explicit event semantics later.
-        result = simulate(graph, vector, supplies=supplies, max_iterations=max_iterations)
-        events.extend(result.events)
+        if reset:
+            engine.reset()
+        drive = {}
+        for name, value in vector.items():
+            canonical = names.get(name.upper(), name)
+            if canonical in graph.power_nets:
+                if canonical in engine._supply and engine._supply[canonical] != logic(value):
+                    raise NetlistError(f"{graph.name}: supply {canonical} changed during event stream")
+            else:
+                drive[canonical] = value
+        events.extend(engine.run([drive]))
     for index, event in enumerate(events):
         events[index] = Snapshot(index, event.inputs, event.outputs, event.nodes,
                                  event.iterations, event.converged, event.error)
