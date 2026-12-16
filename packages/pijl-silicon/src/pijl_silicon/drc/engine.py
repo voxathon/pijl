@@ -953,23 +953,23 @@ def check_directional_surround(inner: np.ndarray, outer: np.ndarray, distance: i
     for comp in _components(inner):
         box = _shape_geometry(comp)["bbox"]
         x0, y0, x1, y1 = map(int, box)
-        # Touching raw rectangles are one Magic tile-connected paint region;
-        # coverage of a long side may be split among several rectangles.
+        # Magic's directional surround is evaluated on tile edges, not on a
+        # whole component's complete perimeter.  A qualifying side segment is
+        # sufficient for that side; touching rectangles may provide separate
+        # qualifying segments.  Requiring the entire long side would invent
+        # violations for segmented metal straps.
         def side_covered(side: str, amount: int) -> bool:
-            spans = []
             for ox0, oy0, ox1, oy1 in parse_rects(outer):
                 ox0, oy0, ox1, oy1 = map(int, (ox0, oy0, ox1, oy1))
                 if side == "left" and ox0 <= x0 - amount and ox1 >= x0 and oy1 > y0 and oy0 < y1:
-                    spans.append((max(y0, oy0), min(y1, oy1)))
+                    return True
                 if side == "right" and ox1 >= x1 + amount and ox0 <= x1 and oy1 > y0 and oy0 < y1:
-                    spans.append((max(y0, oy0), min(y1, oy1)))
+                    return True
                 if side == "bottom" and oy0 <= y0 - amount and oy1 >= y0 and ox1 > x0 and ox0 < x1:
-                    spans.append((max(x0, ox0), min(x1, ox1)))
+                    return True
                 if side == "top" and oy1 >= y1 + amount and oy0 <= y1 and ox1 > x0 and ox0 < x1:
-                    spans.append((max(x0, ox0), min(x1, ox1)))
-            merged = _merge_spans(spans)
-            target = (y0, y1) if side in {"left", "right"} else (x0, x1)
-            return len(merged) == 1 and merged[0][0] <= target[0] and merged[0][1] >= target[1]
+                    return True
+            return False
         horizontal = side_covered("left", distance) and side_covered("right", distance)
         vertical = side_covered("bottom", second) and side_covered("top", second)
         if not (horizontal or vertical):
