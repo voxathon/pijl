@@ -1,3 +1,26 @@
+## 2026-12-16 — core handoff (silicon-core/eb53)
+
+* Committed tip before handoff: this commit on `role/silicon-core/eb53`, whose
+  parents include integrated core `75f4f3ade4`/`f99da0384f` and main
+  `81424d9` (place DEF top-pin actual-net fix). It carries `CONTRACTS.md`,
+  `pdks.lock` with exact pinned hashes/variants/paths, `PDK_ROOT=/opt/pdks`,
+  shared `slow` pytest marker and read-only PDK parse cache, and JSON CLI
+  adapters for cells/cellgen/render/score/score-grid/drc/place/route/extract/
+  sim/sta. The CLI stays honest for invalid/missing input and does not fake
+  agreement or stage results. Fast recheck on this merged tip:
+  PDK+CLI **24 passed, 11 deselected in 22.01s**.
+* Remaining Stage-0 gate evidence: only the integrator/47ae exact unfiltered
+  full-suite result on the final integrated main (exact command, commit,
+  passed/failed/skip counts). Historical batches must not be summed or an
+  inferred total substituted. Stage 0 is not declared green here. Oracle is
+  test-compatible but unfrozen/unscored; no PROCTOR SIGN-OFF is asserted.
+* Known separate later-stage limitations for successors: real place→route smoke
+  previously blocked on parsed DEF top-pin geometry (route owner notified);
+  route GDS has no DRC/LVS/action claim; extraction agreement is one tested
+  GF180 inverter; STA has no ngspice tolerance proof or distributed RC;
+  missing GF180/IHP IRSIM decks require a reviewed skip proposal, which
+  counts against score and is proctor-pending. No skip was accepted here.
+
 ## 2026-12-16 — Stage-0 closure checklist, exact brief gates (silicon-core/eb53)
 
 This checklist is deliberately separate from later-stage implementation and
