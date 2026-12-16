@@ -4,6 +4,23 @@ Newest entries first. This is the hand-off for a tired human: what works, what
 does not, and what still needs an independent check. Only the outside proctor
 may write `PROCTOR SIGN-OFF` entries.
 
+## Core integration 2026-12-16 04:44 local — real flatten and corrected IO
+
+* Core `c16cf68b2a` plus the merge of corrected IO `1ccd757cfa` has real
+  flatten/nanometre tests on all three pinned libraries: GF180 nor4_4 71 shapes,
+  sky130 or4bb_4 106 shapes, IHP a21o_1 66 shapes. `test_pdk.py`: 14 passed in
+  192.23s; after the IO correction, PDK+CLI: 24 passed in 267.15s. An earlier
+  full current merged suite was 91 passed in 530.34s, before these latest merges.
+* Full vendor decks are *not* ready for CLI DRC: GF180 has unresolved `comp_mv`;
+  sky130/IHP contain many derived `*...` selectors. Tests explicitly assert
+  adaptation failure. A selected real cell being converted is not a DRC pass.
+* Orchestrator has asked owners to stop expanding. Remaining for successor:
+  integrate the completed designs tip `9b7409f719` (11 designs/1820 checks),
+  run the final full 33-row null score grid and complete unfiltered regression.
+  DRC needs source-backed resolution of derived selectors or an explicitly
+  scoped sub-deck; never alias them or present a partial deck as full PDK DRC.
+  Oracle remains under active development; no proctor review is requested.
+
 ## Core integration 2026-12-16 04:14 local — branch `role/silicon-core/2f78`
 
 * Current committed increments: `d01e8d8f5b` deterministic `score-grid`,
