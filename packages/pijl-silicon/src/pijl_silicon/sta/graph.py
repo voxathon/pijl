@@ -406,21 +406,14 @@ class _Engine:
                                        "output_transition": transition, "delay_s": delay,
                                        "cell": None, "timing_type": "lumped_elmore_wire",
                                        "conditional": False, "extrapolated": []}
+                        if value.predecessor:
+                            predecessor["previous"] = value.predecessor
                     values[transition] = Transition(value.arrival + delay, value.slew,
                                                     predecessor or value.predecessor, value.cartoon)
                 existing = self.states.get(load, PinState())
                 for transition, value in values.items():
                     previous = existing.get(transition)
                     if previous is None or value.arrival >= previous.arrival:
-                        # A net's wire segment must remain in the path even when
-                        # zero-delay cartoon cells surround it.
-                        if delay and value.predecessor and value.predecessor.get("timing_type") != "lumped_elmore_wire":
-                            wire_arc = {"from": driver, "to": load, "input_transition": transition,
-                                        "output_transition": transition, "delay_s": delay, "cell": None,
-                                        "timing_type": "lumped_elmore_wire", "conditional": False, "extrapolated": []}
-                            if previous and previous.predecessor:
-                                wire_arc["previous"] = previous.predecessor
-                            value.predecessor = wire_arc
                         existing.set(transition, value)
                 self.states[load] = existing
             for output in self.netlist.outputs:

@@ -2,8 +2,8 @@
 
 Implementation is split into the pure-Liberty model and deterministic graph.
 """
-from .sta.graph import Netlist, analyze, analyze_file
+from .sta.graph import Netlist, analyze, analyze_file, dumps
 from .sta.model import TimingError, TimingLibrary, interpolate, read_timing_library
 
 __all__ = ["Netlist", "TimingError", "TimingLibrary", "analyze", "analyze_file",
-           "interpolate", "read_timing_library"]
+           "interpolate", "read_timing_library", "dumps"]
