@@ -598,3 +598,199 @@ def test_real_ngspice_logical_reference_all_pdk_cells(family, kind, tmp_path):
     assert all(row["output"] in ("0", "1") for row in result["vectors"])
     assert (tmp_path / f"{family}-{kind}.cir").is_file()
     assert (tmp_path / f"{family}-{kind}.ngspice.txt").is_file()
+class ArbitraryLayoutOracleTests(unittest.TestCase):
+    def test_lvs_predicate_requires_comparison_log_and_completion(self):
+        module = load("layout_verification")
+        good = module.lvs_predicate(
+            "Result: Circuits match uniquely.\nLVS Done.\n",
+            "Netlists match uniquely.\n", 0)
+        self.assertTrue(good["valid"])
+        self.assertFalse(good["mismatch_valid"])
+        # A process exit of zero and match text alone are insufficient.
+        self.assertFalse(module.lvs_predicate(
+            "Result: Circuits match uniquely.\nLVS Done.\n", "", 0)["valid"])
+        self.assertFalse(module.lvs_predicate(
+            "Result: Circuits match uniquely.\n", "Netlists match uniquely.\n", 0)["valid"])
+        bad = module.lvs_predicate(
+            "Result: Netlists do not match.\nLVS Done.\n",
+            "Netlists do not match.\n", 0)
+        self.assertFalse(bad["valid"])
+        self.assertTrue(bad["mismatch_valid"])
+
+    def test_lvs_predicate_preserves_pin_mismatch_and_no_false_pin_success(self):
+        module = load("layout_verification")
+        text = ("Port pin A mismatch.\nResult: Circuits match uniquely.\n"
+                "Netlists match uniquely.\nLVS Done.\n")
+        parsed = module.lvs_predicate(text, "Netlists match uniquely.\n")
+        self.assertFalse(parsed["valid"])
+        self.assertTrue(parsed["pin_mismatch_reported"])
+        self.assertFalse(parsed["pin_lists_equivalent_reported"])
+
+    def test_explicit_cell_is_copied_byte_for_byte_not_reconstructed(self):
+        module = load("layout_verification")
+        with tempfile.TemporaryDirectory() as temporary:
+            work = Path(temporary)
+            source = module.paths(Path("/opt/pdks"), "gf180mcu")["reference"]
+            copied = module.reference_cell("gf180mcu", work, pdk_root=Path("/opt/pdks"))
+            self.assertEqual(copied.read_bytes(), source.read_bytes())
+            self.assertNotEqual(copied.resolve(), source.resolve())
+
+    def test_default_cells_map_to_installed_inverters(self):
+        module = load("layout_verification")
+        self.assertEqual(module.DEFAULT_CELLS, {
+            "gf180mcu": "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+            "sky130": "sky130_fd_sc_hd__inv_1",
+            "ihp-sg13g2": "sg13g2_inv_1",
+        })
+
+
+class LayoutContractDiagnosticTests(unittest.TestCase):
+    """Small synthetic records test diagnostics, never fabricated LVS evidence."""
+
+    @staticmethod
+    def rec(kind, dtype, payload=b""):
+        import struct
+        return struct.pack(">HBB", len(payload) + 4, kind, dtype) + payload
+
+    def gds(self, path, texts):
+        import struct
+        body = self.rec(0x05, 0x02, b"\0" * 24) + self.rec(0x06, 0x06, b"inverter")
+        for layer, dtype, name in texts:
+            body += self.rec(0x0C, 0x00) + self.rec(0x0D, 0x02, struct.pack(">h", layer))
+            body += self.rec(0x16, 0x02, struct.pack(">h", dtype))
+            body += self.rec(0x10, 0x03, struct.pack(">2i", 0, 0))
+            body += self.rec(0x19, 0x06, name.encode("ascii") + (b"\0" if len(name) % 2 else b""))
+            body += self.rec(0x11, 0x00)
+        body += self.rec(0x07, 0x00) + self.rec(0x04, 0x00)
+        path.write_bytes(body)
+
+    def test_no_text_is_not_a_port(self):
+        module = load("layout_diagnostics")
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "empty.gds"
+            self.gds(path, [])
+            report = module.gds_report(path, "gf180mcu", "inverter", ["a", "y"])
+        self.assertEqual(report["top_text_count"], 0)
+        self.assertEqual(report["missing_ports"], ["a", "y"])
+        self.assertFalse(report["port_contract_met"])
+
+    def test_gf_drawing_text_is_not_importable_pin_text(self):
+        module = load("layout_diagnostics")
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "drawing.gds"
+            self.gds(path, [(34, 0, "a")])
+            report = module.gds_report(path, "gf180mcu", "inverter", ["a"])
+        self.assertEqual(report["missing_ports"], ["a"])
+        self.assertEqual(report["non_importable_top_texts"][0]["texttype"], 0)
+
+    def test_gf_pin_text_and_duplicate_detection(self):
+        module = load("layout_diagnostics")
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "pin.gds"
+            self.gds(path, [(34, 10, "a"), (34, 10, "a")])
+            report = module.gds_report(path, "gf180mcu", "inverter", ["a"])
+        self.assertEqual(report["missing_ports"], [])
+        self.assertEqual(report["importable_top_texts"][0]["accepted_layer_name"], "m1")
+        self.assertEqual(report["duplicate_importable_ports"], ["a"])
+        self.assertFalse(report["port_contract_met"])
+
+    def test_reference_wrapper_exposes_child_terminals(self):
+        module = load("layout_diagnostics")
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "reference.cdl"
+            path.write_text(".subckt inverter a y VDD VSS VNW VPW\n"
+                            "X0 a y VDD VNW VPW VSS child\n.ends\n"
+                            ".subckt child I ZN VDD VNW VPW VSS\n.ends\n")
+            report = module.spice_report(path, "inverter", ["a", "y", "VDD", "VSS", "VNW", "VPW"])
+        self.assertTrue(report["top_found"])
+        self.assertEqual(report["missing_ports"], [])
+        self.assertEqual(report["instance_nets_not_top_ports"], [])
+        self.assertEqual(report["unresolved_instance_subcircuits"], [])
+
+    def test_missing_top_and_local_child_net_remain_visible(self):
+        module = load("layout_diagnostics")
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "reference.cdl"
+            path.write_text(".subckt inverter a\nX0 a local missing\n.ends\n")
+            report = module.spice_report(path, "inverter", ["a", "y"])
+        self.assertEqual(report["missing_ports"], ["y"])
+        self.assertEqual(report["unresolved_instance_subcircuits"], ["missing"])
+        # An unresolved child must not be guessed to have connected local nets.
+        self.assertEqual(report["instance_nets_not_top_ports"], [])
+
+    def test_missing_gds_top_is_an_error_not_an_empty_match(self):
+        module = load("layout_diagnostics")
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "empty.gds"
+            self.gds(path, [])
+            with self.assertRaisesRegex(ValueError, "no structure"):
+                module.scan_gds(path, "other")
+
+    def test_box_does_not_hide_structure_and_later_sref_is_retained(self):
+        module = load("layout_diagnostics")
+        import struct
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "box.gds"
+            body = self.rec(0x05, 0x02, b"\0" * 24) + self.rec(0x06, 0x06, b"inverter")
+            body += self.rec(0x2D, 0x02) + self.rec(0x11, 0x00)
+            body += self.rec(0x0A, 0x00) + self.rec(0x12, 0x06, b"child\0")
+            body += self.rec(0x10, 0x03, struct.pack(">2i", 0, 0)) + self.rec(0x11, 0x00)
+            body += self.rec(0x07, 0x00) + self.rec(0x04, 0x00)
+            path.write_bytes(body)
+            report = module.scan_gds(path, "inverter")
+        self.assertEqual(report["structures"], ["inverter"])
+        self.assertEqual(report["references"], [{"structure": "inverter", "reference": "child"}])
+
+    @pytest.mark.skipif(not Path("/opt/pdks").is_dir(), reason="PDKs not installed")
+    def test_reads_real_gf_library_and_pin_text(self):
+        module = load("layout_diagnostics")
+        import os
+        root = Path(os.environ.get("PDK_ROOT", "/opt/pdks"))
+        versions = list((root / "ciel" / "gf180mcu" / "versions").glob("*/gf180mcuD"))
+        if not versions:
+            self.skipTest("GF180 PDK not installed")
+        path = versions[0] / "libs.ref/gf180mcu_fd_sc_mcu7t5v0/gds/gf180mcu_fd_sc_mcu7t5v0.gds"
+        report = module.gds_report(path, "gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__inv_1", ["I", "ZN", "VDD", "VSS", "VNW", "VPW"])
+        self.assertTrue(report["port_contract_met"])
+        self.assertEqual(report["missing_ports"], [])
+        self.assertGreater(len(report["structures"]), 10)
+
+
+class RoutedNetgenPredicateRegressionTests(unittest.TestCase):
+    def test_unique_devices_with_missing_pins_is_not_lvs_match(self):
+        module = load("layout_verification")
+        raw = "Result: Circuits match uniquely.\nLVS Done.\n"
+        log = """Netlists match uniquely.
+Subcircuit pins:
+a | (no matching pin)
+VSS | (no pins) **Mismatch**
+Cell pin lists for inverter and inverter altered to match.
+Circuits match uniquely.
+"""
+        result = module.lvs_predicate(raw, log, 0)
+        self.assertTrue(result["circuits_match_uniquely"])
+        self.assertTrue(result["netlists_match_uniquely"])
+        self.assertTrue(result["pin_mismatch_reported"])
+        self.assertTrue(result["missing_pin_reported"])
+        self.assertFalse(result["valid"])
+
+    def test_lvs_done_but_not_checked_is_not_valid(self):
+        module = load("layout_verification")
+        result = module.lvs_predicate(
+            "Result: Verify: cell x has no elements and/or nodes. Not checked.\nLVS Done.\n",
+            "Circuit x contains no devices.\nNot checked.\n", 0)
+        self.assertTrue(result["lvs_done"])
+        self.assertTrue(result["not_checked_reported"])
+        self.assertFalse(result["valid"])
+        self.assertFalse(result["mismatch_valid"])
+
+
+def test_sta_ngspice_controls_and_waveform_validity():
+    import sta_ngspice
+
+    # Real negative controls for source identity, numeric comparison and an
+    # unavailable external oracle. This is not a real-PDK agreement test.
+    sta_ngspice.self_test()
+    rows = [(0.0, 0.0, 1.8), (1e-12, 0.0, 0.9), (2e-12, 0.0, 0.0)]
+    assert sta_ngspice.crossings(rows, 1, 0.0) == []
+    assert sta_ngspice.crossings(rows, 2, 0.45) == [1.5e-12]

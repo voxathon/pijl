@@ -115,4 +115,18 @@ def pin_access(rects: Sequence[tuple[int, tuple[int, int, int, int]]],
             else:
                 point = point_type(layer_index, (box[0] + box[2]) // 2, value)
             out.append(PinAccess(point, box))
+        if first > last:
+            # Some real sky130 li1 signal-pin rectangles deliberately lie
+            # between preferred-direction tracks.  Retain their exact centre
+            # as an electrical entry point, not as a via site.  The A* graph
+            # includes this coordinate and can escape along the pin to an
+            # actual track; via_clear independently requires both layers to
+            # be on-grid, so the off-grid centre can never acquire a via.
+            if axis == 0:
+                point = point_type(layer_index, (box[0] + box[2]) // 2,
+                                   (box[1] + box[3]) // 2)
+            else:
+                point = point_type(layer_index, (box[0] + box[2]) // 2,
+                                   (box[1] + box[3]) // 2)
+            out.append(PinAccess(point, box))
     return tuple(sorted(out, key=lambda a: a.point))

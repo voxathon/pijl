@@ -1,0 +1,151 @@
+{
+  "cells": [
+    {
+      "cell": "sg13g2_xor2_1",
+      "id": "half_adder/5",
+      "kind": "sg13g2_xor2_1",
+      "physical": {
+        "drive": 1,
+        "family": "xor2",
+        "pin_map": {
+          "a": "A",
+          "b": "B",
+          "out": "X"
+        }
+      },
+      "pins": {
+        "ins": [
+          "A",
+          "B"
+        ],
+        "outs": [
+          "X"
+        ]
+      },
+      "source_generic_kind": "XOR"
+    },
+    {
+      "cell": "sg13g2_and2_1",
+      "id": "half_adder/8",
+      "kind": "sg13g2_and2_1",
+      "physical": {
+        "drive": 1,
+        "family": "and2",
+        "pin_map": {
+          "a": "A",
+          "b": "B",
+          "out": "X"
+        }
+      },
+      "pins": {
+        "ins": [
+          "A",
+          "B"
+        ],
+        "outs": [
+          "X"
+        ]
+      },
+      "source_generic_kind": "AND"
+    }
+  ],
+  "format": "pijl-silicon-cell-netlist",
+  "inputs": [
+    {
+      "name": "a",
+      "width": 1
+    },
+    {
+      "name": "b",
+      "width": 1
+    }
+  ],
+  "mapping_version": 2,
+  "name": "half_adder",
+  "nets": [
+    {
+      "drivers": [
+        {
+          "pin": "a"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "half_adder/5",
+          "lane": 0,
+          "pin": "A"
+        },
+        {
+          "cell": "half_adder/8",
+          "lane": 0,
+          "pin": "A"
+        }
+      ],
+      "name": "__port/half_adder/1/0"
+    },
+    {
+      "drivers": [
+        {
+          "pin": "b"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "half_adder/5",
+          "lane": 0,
+          "pin": "B"
+        },
+        {
+          "cell": "half_adder/8",
+          "lane": 0,
+          "pin": "B"
+        }
+      ],
+      "name": "__port/half_adder/2/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "half_adder/5",
+          "lane": 0,
+          "pin": "X"
+        }
+      ],
+      "loads": [
+        {
+          "pin": "sum"
+        }
+      ],
+      "name": "__port/half_adder/3/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "half_adder/8",
+          "lane": 0,
+          "pin": "X"
+        }
+      ],
+      "loads": [
+        {
+          "pin": "carry"
+        }
+      ],
+      "name": "__port/half_adder/4/0"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "sum",
+      "width": 1
+    },
+    {
+      "name": "carry",
+      "width": 1
+    }
+  ],
+  "pdk": "ihp-sg13g2",
+  "source": "macro.json",
+  "source_version": 1,
+  "version": 1
+}

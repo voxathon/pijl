@@ -56,7 +56,31 @@ def _gf180() -> Process:
     )
 
 
-PROCESSES = {"gf180mcu": _gf180}
+def _sky130() -> Process:
+    raw = {"li1": (67, 20), "met1": (68, 20), "via": (68, 44),
+           "met2": (69, 20), "via1": (69, 44), "met3": (70, 20)}
+    return Process(
+        "sky130", raw, {"met1": (0,)}, (), "met1", "poly", "licon", None,
+        {"li1": 12.8, "m1": 0.125, "m2": 0.125, "m3": 0.047},
+        {"li1": 36.888, "m1": 26.009, "m2": 18.430, "m3": 13.292},
+        {"li1": 35.149, "m1": 36.253, "m2": 32.926, "m3": 36.470},
+        "sky130A-extract.tech variants () nominal",
+    )
+
+
+def _ihp() -> Process:
+    raw = {"metal1": (8, 0), "metal2": (10, 0), "metal3": (30, 0),
+           "metal4": (50, 0), "metal5": (67, 0)}
+    return Process(
+        "ihp-sg13g2", raw, {"metal1": (0,)}, (), "metal1", "gatpoly", "cont", None,
+        {"m1": 0.110, "m2": 0.088, "m3": 0.088, "m4": 0.088, "m5": 0.088},
+        {"m1": 35.015, "m2": 18.180, "m3": 11.994, "m4": 8.948, "m5": 7.136},
+        {"m1": 39.585, "m2": 34.798, "m3": 31.352, "m4": 29.083, "m5": 27.527},
+        "ihp-sg13g2-extract.tech variants () nominal",
+    )
+
+
+PROCESSES = {"gf180mcu": _gf180, "sky130": _sky130, "ihp-sg13g2": _ihp}
 
 
 def process(family: str) -> Process:

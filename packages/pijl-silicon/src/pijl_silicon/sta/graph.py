@@ -57,6 +57,7 @@ class Netlist:
     # net -> (driver node or None, sorted load nodes)
     nets: dict[str, tuple[str | None, tuple[str, ...]]]
     cartoons: frozenset[str]
+    port_widths: dict[str, int] = field(default_factory=dict)
 
     @classmethod
     def from_dict(cls, data: dict[str, Any], library: TimingLibrary | None = None) -> "Netlist":
@@ -87,7 +88,15 @@ class Netlist:
                 cell = library.cell(kind)
                 pins[name] = (tuple(pin for pin, group in cell.pins.items() if group.get("direction") == "input"),
                               tuple(pin for pin, group in cell.pins.items() if group.get("direction") == "output"))
-        inputs, outputs = _ports(data.get("inputs", ())), _ports(data.get("outputs", ()))
+        input_items, output_items = data.get("inputs", ()), data.get("outputs", ())
+        inputs, outputs = _ports(input_items), _ports(output_items)
+        port_widths = {}
+        for item in (*input_items, *output_items):
+            if isinstance(item, dict):
+                width = item.get("width", 1)
+                if isinstance(width, bool) or not isinstance(width, int) or width < 1:
+                    raise TimingError(f"{item.get('name')}: port width must be a positive integer")
+                port_widths[item["name"]] = width
         nets: dict[str, tuple[str | None, tuple[str, ...]]] = {}
         for item in data.get("nets", ()):
             name = item.get("name")
@@ -99,7 +108,7 @@ class Netlist:
                 raise TimingError(f"{name}: multiple drivers require a resolved driver model")
             nets[name] = (drivers[0] if drivers else None, loads)
         return cls(str(data.get("name") or "design"), cells, pins, inputs, outputs,
-                   nets, frozenset(cartoons))
+                   nets, frozenset(cartoons), port_widths)
 
     @classmethod
     def read(cls, path: str | Path, library: TimingLibrary | None = None) -> "Netlist":
@@ -325,9 +334,23 @@ class _Engine:
                                 cell=arc.cell, output=arc.output, related_pin=arc.related_pin)
 
     def initialize(self) -> None:
+        driven_nodes = {driver for driver, _ in self.netlist.nets.values()
+                        if driver is not None}
         for port in self.netlist.inputs:
-            self.states[port] = PinState(Transition(0.0, self.input_slew.get(port, self.input_slew.get("*", 0.0))),
-                                         Transition(0.0, self.input_slew.get(port, self.input_slew.get("*", 0.0))))
+            slew = self.input_slew.get(port, self.input_slew.get("*", 0.0))
+            # Mapped designs retain a logical vector port name but use one
+            # physical driver per lane (a[0], a[1], ...).  Discover the lanes
+            # from actual net drivers, not from an optional width annotation.
+            # Keep the bare node as well for scalar ports and direct aliases.
+            nodes = {port} if port in driven_nodes else set()
+            prefix = port + "["
+            nodes.update(node for node in driven_nodes if node.startswith(prefix) and node.endswith("]"))
+            if not nodes:
+                self.diagnostic("undriven_primary_input",
+                                f"{port}: primary input has no driven net", port=port)
+            for node in sorted(nodes):
+                self.states[node] = PinState(Transition(0.0, slew),
+                                             Transition(0.0, slew))
         for cell, kind in sorted(self.netlist.cells.items()):
             if not self._sequential(cell):
                 continue
@@ -405,11 +428,15 @@ class _Engine:
             for load in loads:
                 delay = self.wire_delays.get((net, load), 0.0)
                 if delay:
-                    self.arcs.append({"from": driver, "to": load,
-                                      "input_transition": "rise", "output_transition": "rise",
-                                      "delay_s": delay, "slew_s": None, "arrival_s": 0.0,
-                                      "timing_type": ("distributed_elmore_wire" if net in self.distributed_parasitics
-                                                      else "lumped_elmore_wire")})
+                    for wire_transition in ("rise", "fall"):
+                        source_value = source.get(wire_transition)
+                        if source_value is not None:
+                            self.arcs.append({"from": driver, "to": load,
+                                              "input_transition": wire_transition, "output_transition": wire_transition,
+                                              "delay_s": delay, "slew_s": source_value.slew,
+                                              "arrival_s": source_value.arrival + delay,
+                                              "timing_type": ("distributed_elmore_wire" if net in self.distributed_parasitics
+                                                              else "lumped_elmore_wire")})
                 values = {}
                 for transition in ("rise", "fall"):
                     value = source.get(transition)
@@ -508,9 +535,40 @@ class _Engine:
                 path = self._path(state.get(transition), node, transition)
                 if path is not None:
                     candidates.append(path)
-        output_candidates = [path for path in candidates if path["endpoint"] in self.netlist.outputs]
-        candidates = output_candidates or candidates
+        output_nodes = {}
+        for port in self.netlist.outputs:
+            width = self.netlist.port_widths.get(port, 1)
+            output_nodes[port] = ([port] if width == 1 else
+                                  [f"{port}[{lane}]" for lane in range(width)])
+        output_candidates = [path for path in candidates
+                             if any(path["endpoint"] in nodes for nodes in output_nodes.values())]
+        # A primary input timed back to itself is not a design critical path.
+        # Keep direct input-to-output connections (a legitimate zero-delay
+        # connection), but never use unconsumed input states as a fallback
+        # when no output or sequential endpoint was reached.
+        timed_candidates = [path for path in candidates
+                            if path["arcs"] or path["contains_cartoon"]]
+        candidates = output_candidates or timed_candidates
         candidates.sort(key=lambda path: (-path["arrival_s"], path["endpoint"], path["transition"]))
+        reachable_nodes = {path["endpoint"] for path in output_candidates}
+        reachable_outputs = sorted(port for port, nodes in output_nodes.items()
+                                   if all(node in reachable_nodes for node in nodes))
+        partially_reachable_outputs = sorted(
+            port for port, nodes in output_nodes.items()
+            if any(node in reachable_nodes for node in nodes)
+            and not all(node in reachable_nodes for node in nodes))
+        unreachable_outputs = [name for name, nodes in output_nodes.items()
+                               if not any(node in reachable_nodes for node in nodes)]
+        for output in unreachable_outputs:
+            self.diagnostic("unreachable_output",
+                            f"{output}: no timing path reaches this output; missing paths are not zero delay",
+                            output=output)
+        if self.netlist.outputs and (unreachable_outputs or partially_reachable_outputs):
+            self.diagnostic("incomplete_path_coverage",
+                            "Some primary outputs have no timing path; critical delay/frequency coverage is incomplete",
+                            reachable_outputs=reachable_outputs,
+                            unreachable_outputs=unreachable_outputs,
+                            partially_reachable_outputs=partially_reachable_outputs)
         sequential_paths = []
         for cell, kind in sorted(self.netlist.cells.items()):
             if not self._sequential(cell):
@@ -539,6 +597,16 @@ class _Engine:
                     setup, arc, extrapolated = max(setup_values, key=lambda item: item[0])
                     latch = self._latch(cell)
                     required_period = None if latch else path["arrival_s"] + setup
+                    self.arcs.append({"cell": kind, "from": f"{cell}.{arc.related_pin}",
+                                      "to": node, "input_transition": transition,
+                                      "output_transition": transition, "delay_s": setup,
+                                      "slew_s": self.clock_slew, "arrival_s": path["arrival_s"] + setup,
+                                      "timing_type": arc.timing_type, "conditional": arc.conditional,
+                                      "extrapolated": list(extrapolated), "constraint": True})
+                    if extrapolated:
+                        self.diagnostic("table_extrapolation", "Liberty setup lookup extrapolated beyond its characterized axes",
+                                        cell=kind, output=data_pin, related_pin=arc.related_pin,
+                                        axes=list(extrapolated))
                     path.update(setup_s=setup, required_period_s=required_period,
                                 slack_s=None if clock_period is None or latch else clock_period - path["arrival_s"] - setup,
                                 setup_extrapolated=list(extrapolated), setup_conditional=arc.conditional,
@@ -549,6 +617,14 @@ class _Engine:
         bounded_sequential_paths.sort(key=lambda path: (-path["required_period_s"], path["endpoint"], path["transition"]))
         critical = bounded_sequential_paths[0] if bounded_sequential_paths else (candidates[0] if candidates else None)
         required = bounded_sequential_paths[0]["required_period_s"] if bounded_sequential_paths else None
+        if critical is None and (self.netlist.cells or self.netlist.outputs):
+            self.diagnostic("no_critical_path",
+                            "No timed output, sequential endpoint, or flagged cartoon path is available; critical delay is unknown")
+        for cell, kind in sorted(self.netlist.cells.items()):
+            if self._latch(cell):
+                self.diagnostic("latch_time_borrowing_unsupported",
+                                f"{cell}: transparent-latch time borrowing and window constraints are not implemented",
+                                cell=cell)
         unique_arcs = {}
         for arc in self.arcs:
             key = (arc.get("from"), arc.get("to"), arc.get("input_transition"), arc.get("output_transition"), arc.get("timing_type"))
@@ -575,6 +651,20 @@ class _Engine:
             "max_clock_hz": None if not required or required <= 0 else 1.0 / required,
             "critical_path": critical, "sequential_paths": sequential_paths,
             "paths": sequential_paths, "timing_corner": self.library.name.split("__")[-1],
+            "path_coverage": {
+                "status": ("incomplete" if unreachable_outputs or partially_reachable_outputs else "complete"),
+                "scope": "primary_outputs_with_at_least_one_rise_or_fall_path",
+                "outputs_total": len(self.netlist.outputs),
+                "outputs_reachable": reachable_outputs,
+                "outputs_unreachable": unreachable_outputs,
+                "outputs_partially_reachable": partially_reachable_outputs,
+                "output_nodes_total": sum(len(nodes) for nodes in output_nodes.values()),
+                "output_nodes_reachable": sum(node in reachable_nodes for nodes in output_nodes.values() for node in nodes),
+                "sequential_endpoints_timed": len({path["endpoint"] for path in sequential_paths}),
+                "note": ("Incomplete output coverage: critical_path is only a lower bound on reached endpoints, never a whole-design maximum."
+                         if unreachable_outputs or partially_reachable_outputs else
+                         "Every declared primary output has at least one path; this is not a proof of arc-condition or side-input completeness."),
+            },
             "longest_paths": candidates[:20], "pins": pin_report,
             "net_loads_f": {key: self.net_loads[key] for key in sorted(self.net_loads)},
             "combinational_loops": [{"cells": component, "real_delay": not any(cell in self.netlist.cartoons for cell in component)} for component in loops],
@@ -582,7 +672,7 @@ class _Engine:
             "cartoon_paths": [path for path in candidates if path["contains_cartoon"]],
             "diagnostics": [unique_diagnostics[key] for key in sorted(unique_diagnostics)],
             "arcs": sorted(unique_arcs.values(), key=lambda item: json.dumps(item, sort_keys=True)),
-            "arc_delays": [{key: value for key, value in arc.items() if key in {"cell", "from", "to", "input_transition", "output_transition", "delay_s", "timing_type"}} | {"output_slew_s": arc["slew_s"]} for arc in sorted(unique_arcs.values(), key=lambda item: json.dumps(item, sort_keys=True))],
+            "arc_delays": [{key: value for key, value in arc.items() if key in {"cell", "from", "to", "input_transition", "output_transition", "delay_s", "timing_type", "extrapolated", "conditional", "constraint"}} | {"output_slew_s": arc["slew_s"]} for arc in sorted(unique_arcs.values(), key=lambda item: json.dumps(item, sort_keys=True))],
         }
 
 

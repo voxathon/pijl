@@ -114,6 +114,9 @@ def extract(source, pdk, top: str | None = None) -> ExtractionResult:
     geometry are errors, not empty successful netlists.  Magic agreement is
     deliberately unset until independently measured.
     """
+    if pdk.name in ("sky130", "ihp-sg13g2"):
+        from .multipdk import extract_cmos
+        return extract_cmos(source, pdk, top)
     if pdk.name != "gf180mcu":
         raise ExtractionError(f"{pdk.name}: extraction process model not implemented yet")
     process = process_model(pdk.name)
