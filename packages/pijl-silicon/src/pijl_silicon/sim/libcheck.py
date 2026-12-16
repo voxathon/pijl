@@ -17,6 +17,7 @@ from ..cells.model import build_parts
 from ..cells.sequential import SequentialBehavior
 from ..pdk import load as load_pdk
 from .engine import simulate_events
+from .event_order import sequential_event_order
 from .netlist import Netlist, flatten
 
 
@@ -70,10 +71,17 @@ def check_sequential_cell(
             raise ValueError(f"{family}/{cell}: event {index} must contain binary inputs exactly {inputs}")
         normalized.append(dict(event))
     previous = None if previous_inputs is None else dict(previous_inputs)
+    reference_preroll: list[dict[str, bool | int]] = []
     if part.memory is not None and part.memory.kind == "ff":
         if previous is None or set(previous) != set(inputs) or any(value not in (0, 1, False, True) for value in previous.values()):
             raise ValueError(f"{family}/{cell}: binary previous_inputs exactly matching {inputs} are required")
-    result = simulate_events(graph, normalized)
+        # The explicit state belongs immediately before previous_inputs.  Apply
+        # that prior history, then any event-0 clock edge, to the reference;
+        # never initialize the transistor engine from this behavioral state.
+        state = behavior.step(previous, state, previous)
+        if normalized:
+            state = behavior.step(normalized[0], state, previous)
+    result = simulate_events(graph, normalized, event_order=sequential_event_order(part))
     errors.extend(result.diagnostics["errors"])
     rows = []
     for index, (event, snapshot) in enumerate(zip(normalized, result.events)):

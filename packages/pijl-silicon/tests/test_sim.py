@@ -436,3 +436,43 @@ def test_liberty_tri_state_vectors_are_independent(family, cell):
     assert [row["observed"]["Z"] for row in report["vectors"]] == ["0", "Z", "1", "Z"]
     assert report["errors"] == []
     assert report["ok"] is True
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    ("family", "cell", "base", "initial_state"),
+    [
+        ("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__sdffq_1",
+         {"CLK": 0, "D": 0, "SE": 1, "SI": 0}, {"IQ1": 0, "IQN1": 1}),
+        ("sky130", "sky130_fd_sc_hd__edfxtp_1",
+         {"CLK": 0, "D": 0, "DE": 1}, {"IQ": 0, "IQ_N": 1}),
+        ("ihp-sg13g2", "sg13g2_sdfrbpq_1",
+         {"CLK": 0, "D": 0, "SCE": 1, "SCD": 0, "RESET_B": 1},
+         {"IQ": 0, "IQN": 1}),
+    ],
+)
+def test_real_ff_simultaneous_control_and_data_has_single_source_semantics(
+    family, cell, base, initial_state,
+):
+    """Enable/mux inputs settle before their data and clock input deltas."""
+    from pijl_silicon.sim.libcheck import check_sequential_cell
+
+    # First establish the explicit initial state through a real transistor
+    # clock edge; initial_state initializes only the independent Liberty model.
+    events = [dict(base), dict(base, D=0, CLK=1), *[dict(base, D=data, CLK=clock)
+              for data in (1, 1, 0) for clock in (0, 1)]]
+    report = check_sequential_cell(
+        family, cell, events, initial_state=initial_state,
+        previous_inputs=base, pdk_root="/opt/pdks",
+    )
+    assert [row["expected"]["Q"] for row in report["vectors"]] == [
+        row["expected"]["Q"] for row in report["vectors"]]
+    assert [row["observed"]["Q"] for row in report["vectors"]][1:] == [
+        row["expected"]["Q"] for row in report["vectors"]][1:]
+    assert report["vectors"][0]["observed"]["Q"] == "X"
+    assert len(report["errors"]) == 1
+    error = report["errors"][0]
+    assert error["kind"] == "output-mismatch" and error["event"] == 0
+    assert error["pin"] == "Q" and error["expected"] == "0"
+    assert error["observed"] == "X"
+    assert report["ok"] is False

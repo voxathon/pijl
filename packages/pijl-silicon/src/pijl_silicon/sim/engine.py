@@ -16,6 +16,7 @@ from typing import Iterable, Mapping
 import numpy as np
 
 from .netlist import Transistor, CellGraph, NetlistError
+from .event_order import EventOrder, identity_event_order
 
 INPUT_STRENGTH = 1_000_000.0
 _STORAGE_FACTOR = 0.001
@@ -77,7 +78,7 @@ class SwitchSimulator:
     """
 
     def __init__(self, graph: CellGraph, *, power: Mapping[str, bool | int | str] | None = None,
-                 max_iterations: int = 1000):
+                 max_iterations: int = 1000, event_order: EventOrder | None = None):
         if graph.unsupported:
             raise NetlistError(f"{graph.name}: unsupported devices: {graph.unsupported[0].model}")
         if not graph.devices:
@@ -86,6 +87,7 @@ class SwitchSimulator:
             raise ValueError("max_iterations must be positive")
         self.graph = graph
         self.max_iterations = max_iterations
+        self._event_order = event_order or identity_event_order(graph.inputs)
         names = graph.nets
         self._index = {name: i for i, name in enumerate(names)}
         self._a = np.array([self._index[d.a] for d in graph.devices], dtype=np.intp)
@@ -364,8 +366,7 @@ class SwitchSimulator:
                 requested = dict(previous)
                 for name, value in vector.items():
                     requested[name] = logic(value)
-                changed = [name for name in reversed(self._inputs)
-                           if requested[name] != previous[name]]
+                changed = self._event_order(previous, requested)
                 if len(changed) > 1:
                     current = dict(previous)
                     phases = []
@@ -456,12 +457,14 @@ def simulate(graph: CellGraph, inputs: Mapping[str, bool | int | str], *,
 
 def simulate_events(graph: CellGraph, vectors: Iterable[Mapping[str, bool | int | str]], *,
                     supplies: Mapping[str, bool | int | str] | None = None,
-                    reset: bool = False, max_iterations: int = 1000) -> SimulationResult:
+                    reset: bool = False, max_iterations: int = 1000,
+                    event_order: EventOrder | None = None) -> SimulationResult:
     """Run ordered events, retaining charge unless reset is requested."""
     supply = dict(supplies or {})
     names = {name.upper(): name for name in graph.nets}
     canonical_supply = {names.get(name.upper(), name): value for name, value in supply.items()}
-    engine = SwitchSimulator(graph, power=canonical_supply, max_iterations=max_iterations)
+    engine = SwitchSimulator(graph, power=canonical_supply, max_iterations=max_iterations,
+                             event_order=event_order)
     events = []
     for vector in vectors:
         if reset:
