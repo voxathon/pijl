@@ -230,3 +230,10 @@ def test_real_routing_layer_spacing_is_not_zero(family, layer, spacing):
     from pijl_silicon.route import _layer_models
     model = next(x for x in _layer_models(pdk.load(family)) if x.name == layer)
     assert model.spacing == spacing
+
+
+def test_rectangle_overlap_uses_both_y_intervals():
+    from pijl_silicon.route.grid import overlap
+    assert not overlap((-230, 3690, 1420, 4150), (-460, 6780, 4940, 8900))
+    assert overlap((10, 20, 30, 40), (0, 0, 100, 100))
+    assert not overlap((0, 0, 10, 10), (10, 0, 20, 10))
