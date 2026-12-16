@@ -257,6 +257,29 @@ def mux_tree():
     return b
 
 
+def decoder_truth(case):
+    selected = case["a0"] + 2 * case["a1"] + 4 * case["a2"]
+    return {f"y{i}": int(i == selected) for i in range(8)}
+
+
+@design(
+    "decoder", "3-to-8 decoder",
+    "Eight one-hot minterms over three scalar address inputs, using generic NOT/AND gates.",
+    truth=decoder_truth,
+)
+def decoder():
+    b = Board()
+    address = [b.input(f"a{i}") for i in range(3)]
+    outputs = [b.output(f"y{i}") for i in range(8)]
+    inverted = [b.gate("NOT", (a, 0)) for a in address]
+    for i, out in enumerate(outputs):
+        terms = [inverted[bit] if not (i >> bit) & 1 else address[bit] for bit in range(3)]
+        first = b.gate("AND", (terms[0], 0), (terms[1], 0))
+        minterm = b.gate("AND", (first, 0), (terms[2], 0))
+        b.wire(minterm, 0, out, 0)
+    return b
+
+
 # ---- pijl export: a real JSON load and macro pin resolution -----------------------
 
 

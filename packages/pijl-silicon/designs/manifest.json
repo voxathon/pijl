@@ -224,6 +224,41 @@
         "vectors_kind": "exhaustive_binary"
       },
       "version": 1
+    },
+    {
+      "artifacts": {
+        "generic_netlist": "decoder/v1/generic.json",
+        "macro": "decoder/v1/macro.json"
+      },
+      "generic_netlist_sha256": "1464d987e8b4da4467cc1765202fe240d85f2f3441fec164caa086fb044c9bd6",
+      "inputs": [
+        "a0",
+        "a1",
+        "a2"
+      ],
+      "ladder_step": 6,
+      "macro_sha256": "55c7980b00d169424cac22b67aeb31e65b897f8c02673834d08ee8b27845ea17",
+      "name": "decoder",
+      "outputs": [
+        "y0",
+        "y1",
+        "y2",
+        "y3",
+        "y4",
+        "y5",
+        "y6",
+        "y7"
+      ],
+      "pdk_exports": [],
+      "status": "active",
+      "validation": {
+        "engine": "pijl.engine",
+        "independent_evaluator": "designs/tools/build_ladder.py:eval_netlist",
+        "truth_table": "designs/tools/build_ladder.py:decoder_truth",
+        "vectors": 8,
+        "vectors_kind": "exhaustive_binary"
+      },
+      "version": 1
     }
   ],
   "format": "pijl-silicon-design-manifest",
