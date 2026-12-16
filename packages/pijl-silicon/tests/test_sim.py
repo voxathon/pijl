@@ -54,8 +54,8 @@ def test_unknown_gate_and_unconverged_are_not_false(gf180_cells):
     inv = flatten(gf180_cells, "gf180mcu_fd_sc_mcu7t5v0__inv_1")
     unknown = simulate(inv, {"I": "X", "VDD": 1, "VSS": 0})
     assert unknown.value("ZN") == Logic.UNKNOWN
-    # A feed-forward loop of opposite-gate controls has no stable switch
-    # assignment.  Non-convergence is explicit, never silently clamped.
+    # Two always-on channels between otherwise undriven nodes retain X.
+    # Unknown-gate contention must not manufacture a digital assignment.
     netlist = parse_spice("""
     .subckt loop vdd vss
     x0 a b vdd vdd pfet_05v0 w=1u l=0.5u
@@ -64,8 +64,9 @@ def test_unknown_gate_and_unconverged_are_not_false(gf180_cells):
     """)
     loop = flatten(netlist, "loop")
     result = simulate(loop, {"VDD": 1, "VSS": 0}, max_iterations=20)
-    assert not result.converged
-    assert result.diagnostics["code"] == "unconverged"
+    assert result.converged
+    assert result.value("a") is Logic.UNKNOWN
+    assert result.value("b") is Logic.UNKNOWN
 
 
 def test_missing_supply_and_unsupported_devices_are_errors():
@@ -138,3 +139,31 @@ def test_hierarchy_flattening_and_sequential_state_reset():
     assert result.value("q") == Logic.HIGH
     cleared = simulate_events(graph, [{"d": 0, "en": 0}], reset=True)
     assert cleared.value("q") == Logic.HIGH_IMPEDANCE
+
+
+def test_convergence_failure_is_explicit(monkeypatch):
+    graph = flatten(parse_spice("""
+    .subckt inv i o vdd vss
+    x0 o i vdd vdd pfet_05v0 w=1u l=0.5u
+    x1 o i vss vss nfet_05v0 w=1u l=0.5u
+    .ends
+    """), "inv")
+    import numpy as np
+    from pijl_silicon.sim.engine import SwitchSimulator
+    original = SwitchSimulator._propagate
+    calls = {"count": 0}
+
+    def alternating(self, values, sources):
+        result = original(self, values, sources)
+        if calls["count"] % 2:
+            result[0][self._index["o"]] = 0
+        else:
+            result[0][self._index["o"]] = 1
+        calls["count"] += 1
+        return result
+
+    monkeypatch.setattr(SwitchSimulator, "_propagate", alternating)
+    result = simulate(graph, {"I": 0}, max_iterations=4)
+    assert not result.converged
+    assert result.diagnostics["errors"]
+    assert "did not converge" in result.events[0].error
