@@ -1,3 +1,38 @@
+## 2026-12-16 — core resumed; evidence and handoff boundaries (silicon-core/8f44)
+
+* Resumed from clean core handoff `d86ea09df5`. `git merge main --no-edit`
+  reported “Already up to date”: integrated main `81424d9366` was already an
+  ancestor, so no source merge was needed. Full BRIEF, RUN-LOG, contracts and
+  current CLI/API were read before this entry.
+* Exact fast core check on this unchanged tree:
+  `PYTHONPATH=packages/pijl-silicon/src:src PDK_ROOT=/opt/pdks
+  UV_PROJECT_ENVIRONMENT=/tmp/pijl-core-8f44-venv uv run --no-project
+  --with numpy --with scipy --with pytest --with pyglet pytest -q
+  -m 'not slow' packages/pijl-silicon/tests/test_cli.py
+  packages/pijl-silicon/tests/test_pdk.py` gave **24 passed, 11 deselected in
+  34.14s**. This is focused evidence, not the still-pending unfiltered total.
+* Live ownership boundary: io/7c09 owns the real place-output DEF PINS
+  statement-grouping fix and its lossless/byte-stability regressions. Route
+  handoff `0e6458a0d9` reports **7 passed, 5 deselected in 0.44s** for
+  `-m 'not slow' tests/test_route.py`, but its full real-PDK suite remains red
+  on spacing-aware terminal escape. Its earlier actual place→route CLI failed
+  because the parsed pin stopped at `+ USE SIGNAL ;`, losing subsequent
+  LAYER/PLACED statements. Core will verify the integrated fix rather than
+  duplicate I/O or route code; no routed GDS, DRC, LVS or stage success is
+  inferred from a partial handoff.
+* STA/c203 proposed a backward-compatible distributed-RC document on chatter:
+  format `pijl-silicon-extracted-rc`, version 1, model `distributed_elmore`,
+  with per-net rooted tree nodes/edges and cell-terminal mappings, all values
+  in SI. Legacy lumped net records remain accepted by the candidate. Extract
+  owns emission and STA owns consumption/validation; incomplete or null
+  parasitics must remain an error, never silently zero. This is a proposal,
+  not yet an integrated CLI agreement or ngspice proof.
+* Stage 0 remains **not declared green**. It still requires the integrator's
+  exact unfiltered full-suite result on the final integrated main commit,
+  including explicit failure and skip counts. Later-stage route, extraction,
+  STA and simulator limitations are independent and remain open. No fixture
+  freeze, accepted skip, score or proctor sign-off is claimed here.
+
 ## 2026-12-16 — core handoff (silicon-core/eb53)
 
 * Committed tip before handoff: this commit on `role/silicon-core/eb53`, whose
