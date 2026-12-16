@@ -16,6 +16,8 @@ import sys
 import tempfile
 import unittest
 
+import pytest
+
 ORACLE = Path(__file__).resolve().parents[1] / "oracle"
 sys.path.insert(0, str(ORACLE))
 
@@ -54,6 +56,7 @@ class EnvironmentTests(unittest.TestCase):
 
 
 class NetgenProbeTests(unittest.TestCase):
+    @pytest.mark.slow
     def test_real_gf180mcu_setup_self_lvs(self):
         executable = shutil.which("netgen-lvs")
         if not executable:
@@ -124,6 +127,7 @@ class NgspiceProbeTests(unittest.TestCase):
             self.assertFalse(result["passed"])
             self.assertIn("missing required", result["failure"])
 
+    @pytest.mark.slow
     def test_ihp_requires_control_osdi_before_operating_point(self):
         self.assertEqual(self.module.SPECS["ihp-sg13g2"]["vdd"], 1.2)
         deck = self.module.make_deck(Path("/opt/pdks"), "ihp-sg13g2")
@@ -135,6 +139,7 @@ class NgspiceProbeTests(unittest.TestCase):
             self.assertIn(directive, deck)
             self.assertTrue(control < deck.index(directive) < first_op)
 
+    @pytest.mark.slow
     def test_real_ngspice_probes_include_ihp_osdi(self):
         if not shutil.which("ngspice"):
             self.skipTest("external ngspice not installed")
@@ -173,6 +178,7 @@ class IrsimProbeTests(unittest.TestCase):
         self.assertEqual(parsed.low, ("0", "1"))
         self.assertEqual(parsed.errors, [])
 
+    @pytest.mark.slow
     def test_real_display_attempt_exposes_remaining_irsim_incompatibility(self):
         if not shutil.which("irsim"):
             self.skipTest("external IRSIM not installed")
@@ -261,6 +267,7 @@ class NetgenControlTests(unittest.TestCase):
         self.assertNotEqual("Result: Circuits match uniquely.", "Result: Netlists do not match.")
 
 
+@pytest.mark.slow
 def test_sky130_li6_real_magic_oq010_regression():
     """A known-error control must validate every OQ-010 zero/error result."""
     sys.path.insert(0, str(ORACLE))
@@ -276,10 +283,14 @@ def test_sky130_li6_real_magic_oq010_regression():
         sys.path.remove(str(ORACLE))
 
 
+@pytest.mark.slow
 def test_real_cell_drc_comparison_preserves_execution_blocker():
     """Magic can be valid while our full deck is not yet resolvable."""
     import compare_cell_drc
 
+    src = Path(__file__).resolve().parents[1] / "src"
+    if str(src) not in sys.path:
+        sys.path.insert(0, str(src))
     root = Path(os.environ.get("PDK_ROOT", "/opt/pdks"))
     report = compare_cell_drc.compare(root, "gf180mcu", ["gf180mcu_fd_sc_mcu7t5v0__nand2_1"])
     assert report["counts"]["cells"] == 1
