@@ -31,7 +31,8 @@ def _parser() -> argparse.ArgumentParser:
         if name == "drc":
             command.add_argument("--json", action="store_true")
         if name == "render":
-            command.add_argument("--svg", required=True)
+            command.add_argument("--svg", required=True, type=Path)
+            command.add_argument("--top", help="GDS structure (defaults to the unique/last root)")
 
     grid = sub.add_parser(
         "score-grid", help="emit the checked-in design-manifest x PDK null grid",
@@ -47,6 +48,56 @@ def _parser() -> argparse.ArgumentParser:
     cells.add_argument("--pdk", required=True, choices=available())
     cells.add_argument("--output", type=Path, help="write JSON here instead of stdout")
     return parser
+
+
+def render_path(source, destination, structure=None, *, pdk) -> None:
+    """Render GDS directly or compose placed DEF macros from the pinned PDK."""
+    from fractions import Fraction
+    from importlib import import_module
+    def_io = import_module(".io.def", __package__)
+    from .io import gds
+    from . import render
+    suffix = Path(source).suffix.lower()
+    if suffix == ".gds":
+        render.render_gds(source, destination, structure)
+        return
+    if suffix != ".def":
+        raise ValueError("render input must be .gds or .def")
+    document = def_io.read(source)
+    library = gds.read(pdk.cell_gds_path)
+    scale = Fraction(1, document.units_per_micron or 0) / Fraction(str(library.units[0]))
+    orientations = {"N": (False, 0), "W": (False, 90), "S": (False, 180),
+                    "E": (False, 270), "FN": (True, 180), "FW": (True, 90),
+                    "FS": (True, 0), "FE": (True, 270)}
+    references = []
+    for component in document.components:
+        placement = component.placement
+        if placement is None or placement.status == "UNPLACED":
+            continue
+        library.structure(component.macro)
+        reflected, angle = orientations[placement.orientation or "N"]
+        xy = []
+        for value in (placement.x, placement.y):
+            converted = value * scale
+            if converted.denominator != 1:
+                raise ValueError(f"DEF placement {component.name} is not on the GDS integer DBU grid")
+            xy.append(int(converted))
+        records = [gds.GDSRecord(gds.SREF, 0),
+                   gds.GDSRecord(gds.SNAME, 6, component.macro.encode("ascii") + b"\0")]
+        if reflected:
+            records.append(gds.GDSRecord(gds.STRANS, 1, b"\x80\x00"))
+        if angle:
+            records.append(gds.GDSRecord(gds.ANGLE, 5, gds.encode_real8(float(angle))))
+        records.extend((gds.GDSRecord(gds.XY, 3, b"".join(int(v).to_bytes(4, "big", signed=True) for v in (*xy, 0, 0))),
+                        gds.GDSRecord(gds.ENDEL, 0)))
+        references.append(gds.GDSElement(records))
+    top = structure or "__pijl_def_top"
+    if any(item.name == top for item in library.structures):
+        raise ValueError(f"DEF top structure collides with PDK cell: {top}")
+    combined = gds.GDSLibrary(prefix=library.prefix, structures=[*library.structures, gds.GDSStructure(top, elements=references)])
+    text = render.svg(combined, top, title=document.design or top)
+    with open(destination, "w", encoding="utf-8", newline="\n") as stream:
+        stream.write(text)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -65,6 +116,15 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ValueError) as exc:
         print(f"pijl silicon: {exc}", file=sys.stderr)
         return 2
+    if args.command == "render":
+        try:
+            render_path(args.design, args.svg, args.top, pdk=pdk)
+        except (OSError, ValueError, KeyError) as exc:
+            print(f"pijl silicon: render: {exc}", file=sys.stderr)
+            return 1
+        _emit(json.dumps({"ok": True, "input": str(args.design),
+                          "svg": str(args.svg), "pdk": pdk.name}))
+        return 0
     if args.command == "score":
         _emit(json.dumps(null_score(args.design, pdk.name, args.seed), indent=2))
         return 0
