@@ -245,6 +245,35 @@ class ExtractionAgreementTests(unittest.TestCase):
 
 
 
+@pytest.mark.slow
+def test_real_magic_drc_clean_and_negative_controls_all_pdks():
+    result = subprocess.run([sys.executable, str(ORACLE / "magic_drc.py"), "--all",
+                             "--evidence-dir", "/tmp/pijl-oracle-test-drc"],
+                            text=True, capture_output=True, check=False,
+                            env={**os.environ, "PDK_ROOT": "/opt/pdks"}, timeout=600)
+    assert result.returncode == 0, result.stdout + result.stderr
+    rows = json.loads(result.stdout)
+    assert len(rows) == 6
+    assert {(r["family"], r["control"], r["passed"]) for r in rows} == {
+        (family, control, True) for family in ("gf180mcu", "sky130", "ihp-sg13g2")
+        for control in ("real_cell", "known_error")}
+
+
+@pytest.mark.slow
+def test_real_magic_extract_netgen_unique_matches_all_pdks():
+    result = subprocess.run([sys.executable, str(ORACLE / "magic_lvs_probe.py"), "--all",
+                             "--evidence-dir", "/tmp/pijl-oracle-test-lvs"],
+                            text=True, capture_output=True, check=False,
+                            env={**os.environ, "PDK_ROOT": "/opt/pdks"}, timeout=600)
+    assert result.returncode == 0, result.stdout + result.stderr
+    rows = json.loads(result.stdout)
+    assert len(rows) == 3
+    assert all(row["passed"] and row["extraction_finished"]
+               and row["explicit_unique_match"] and row["log_explicit_match"]
+               for row in rows)
+
+
+
 if __name__ == "__main__":
     unittest.main()
 
