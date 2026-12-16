@@ -161,3 +161,9 @@ def test_grid_astar_detours_around_obstacle_and_fails_closed():
     with pytest.raises(ValueError, match="no obstruction-free route"):
         route_two(start, end, (layer,), {}, 1000, (0, 0, 3000, 3000),
                   {0: [(1200, -5000, 1800, 5000)]})
+
+
+def test_grid_overlap_does_not_collapse_x_interval():
+    from pijl_silicon.route.grid import overlap
+    assert overlap((1200, -100, 1800, 100), (-100, -100, 100, 1100)) is False
+    assert overlap((0, 0, 100, 100), (50, 50, 60, 60)) is True
