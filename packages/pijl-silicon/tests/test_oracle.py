@@ -527,6 +527,30 @@ def test_candidate_adapter_preserves_execution_failure_and_unknowns():
     assert not valid and errors == ["candidate engine did not report ok=true"]
 
 
+def test_comparator_negative_end_to_end_without_external_tool(tmp_path):
+    from sim_ngspice import compare
+    path = tmp_path / "candidate.json"
+    data = _candidate_document(states=("1", "0"))
+    data.update(pdk="sky130", cell="sky130_fd_sc_hd__inv_1", inputs=["A"], outputs=["Y"],
+                supply_volts=1.8)
+    for event in data["events"]:
+        event["inputs"] = {"A": event["inputs"]["I"]}
+    path.write_text(json.dumps(data))
+    result = compare(Path("/opt/pdks"), "sky130", "inv", path, executable="/definitely/missing/ngspice")
+    assert result["candidate_valid"] is True
+    assert result["oracle_valid"] is False and result["agree"] is False
+    assert result["candidate_provenance"]["sha256"]
+
+
+def test_comparator_rejects_mismatched_cell_identity(tmp_path):
+    from sim_ngspice import compare
+    path = tmp_path / "candidate.json"
+    path.write_text(json.dumps(_candidate_document()))
+    result = compare(Path("/opt/pdks"), "sky130", "inv", path, executable="/definitely/missing/ngspice")
+    assert not result["candidate_valid"] and not result["oracle_valid"] and not result["agree"]
+    assert any("identity" in error for error in result["errors"])
+
+
 def test_waveform_contract_exact_times_tolerance_and_negative_controls():
     ref = {"valid": True, "samples": [{"time_ns": 0, "volts": 0.0},
                                       {"time_ns": 1, "volts": 1.8}]}

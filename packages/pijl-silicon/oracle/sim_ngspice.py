@@ -236,6 +236,7 @@ def compare(root: Path, family: str, kind: str, candidate_path: Path,
     result = compare_logical(rows if rows is not None else [], oracle_comparison, inputs, output)
     result["candidate_valid"] = bool(result["candidate_valid"] and candidate_valid)
     result["errors"] = candidate_errors + result["errors"] + oracle["errors"]
+    # Identity checks below append further errors after this initial list.
     result["agree"] = bool(result["candidate_valid"] and result["oracle_valid"] and not result["mismatches"])
     if not isinstance(candidate_data, dict) or candidate_data.get("pdk") != family or candidate_data.get("cell") != cell:
         candidate_valid = False
@@ -257,6 +258,9 @@ def compare(root: Path, family: str, kind: str, candidate_path: Path,
         candidate_sha = hashlib.sha256(candidate_path.read_bytes()).hexdigest()
     except OSError:
         candidate_sha = None
+    if candidate_errors:
+        result["candidate_valid"] = False
+        result["agree"] = False
     result["candidate_source_sha256"] = candidate_sha
     result["candidate_json"] = candidate_data
     result["oracle"] = {key: value for key, value in oracle.items() if key != "vectors"}
@@ -275,6 +279,7 @@ def compare(root: Path, family: str, kind: str, candidate_path: Path,
     }
     if family == "ihp-sg13g2":
         oracle_provenance["pre_osdi"] = [f"/opt/ihp-osdi/{name}.osdi" for name in OSDI]
+    result["errors"] = list(dict.fromkeys(candidate_errors + result["errors"] + oracle["errors"]))
     return assembled_report(family=family, cell=cell, contract="logical", comparison=result,
                             candidate_provenance=candidate_provenance,
                             oracle_provenance=oracle_provenance)
