@@ -1,0 +1,65 @@
+{
+  "cells": [
+    {
+      "id": "inverter/3",
+      "kind": "NOT",
+      "pins": {
+        "ins": [
+          "a"
+        ],
+        "outs": [
+          "out"
+        ]
+      }
+    }
+  ],
+  "format": "pijl-silicon-cell-netlist",
+  "inputs": [
+    {
+      "name": "a",
+      "width": 1
+    }
+  ],
+  "name": "inverter",
+  "nets": [
+    {
+      "drivers": [
+        {
+          "pin": "a"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "inverter/3",
+          "lane": 0,
+          "pin": "a"
+        }
+      ],
+      "name": "__port/inverter/1/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "inverter/3",
+          "lane": 0,
+          "pin": "out"
+        }
+      ],
+      "loads": [
+        {
+          "pin": "y"
+        }
+      ],
+      "name": "__port/inverter/2/0"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "y",
+      "width": 1
+    }
+  ],
+  "pdk": "generic",
+  "source": "macro.json",
+  "version": 1
+}

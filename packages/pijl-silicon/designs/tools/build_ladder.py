@@ -206,16 +206,19 @@ def make_project(root: Path, definitions: dict[str, Design]) -> None:
             os.environ["PIJL_DATA"] = old
 
 
-def lane_end(end: tuple, layouts: dict[int, Any]) -> list[tuple[int, str, int, int]]:
+def lane_end(end: tuple, layouts: dict[int, Any]) -> list[tuple[int, str, int, int, bool]]:
     """Expand one pin end into (part uid, pin name, pin index, lane) ends."""
-    assert end[0] == "p", "ladder boards deliberately use pin-to-pin wires"
+    if end[0] != "p":
+        raise ValueError("ladder boards deliberately use pin-to-pin wires")
     _, uid, is_input, index = end
     lay = layouts[uid]
     names = lay.ins if is_input else lay.outs
     widths = lay.widths
     offset = index if is_input else len(lay.ins) + index
     width = widths[offset] if isinstance(widths, (tuple, list)) else widths.get(names[index], 1)
-    return [(uid, names[index], index, lane) for lane in range(width)]
+    # Return raw board ends. add_end expands the selected pin once; this helper
+    # intentionally never calls itself recursively.
+    return [(uid, names[index], index, lane, is_input) for lane in range(width)]
 
 
 def export_netlist(path: Path, project: Path, name: str, pdk: str = "generic") -> dict:
@@ -237,6 +240,10 @@ def export_netlist(path: Path, project: Path, name: str, pdk: str = "generic") -
     cells: list[dict] = []
 
     def net(n: str) -> dict:
+        # A later pin on a wire may be processed after that wire was joined
+        # into a macro-port net. Never recreate the aliased wire in that case.
+        while n in aliases:
+            n = aliases[n]
         return nets.setdefault(n, {"name": n, "drivers": [], "loads": []})
 
     def macro_body(macro_name: str):
@@ -244,22 +251,22 @@ def export_netlist(path: Path, project: Path, name: str, pdk: str = "generic") -
             bodies[macro_name] = engine.catalog.get(MACRO + macro_name)
         return bodies[macro_name]
 
-    def add_end(ref: tuple, n: str, layouts: dict[int, Any], instance: str, cells_here: dict):
-        for uid, pin_name, pin_index, lane in lane_end(ref, layouts):
-            kind = cells_here[uid][0]
-            if kind == "IN":
-                net(n)["drivers"].append({"pin": f"{pin_name}[{lane}]" if lane else pin_name})
-            elif kind == "OUT":
-                net(n)["loads"].append({"pin": f"{pin_name}[{lane}]" if lane else pin_name})
-            elif kind.startswith(MACRO):
-                mt = macro_body(kind[len(MACRO):])
-                port_uid = (mt.in_ids if ref[2] else mt.out_ids)[pin_index]
-                child = f"{instance}/{uid}"
-                internal = pins[(id(mt.body), port_uid, 0 if ref[2] else 1, lane)]
-                join(internal, n)
-            else:
-                cell_id = f"{instance}/{uid}"
-                net(n)["drivers" if not ref[2] else "loads"].append({"cell": cell_id, "pin": pin_name, "lane": lane})
+    def add_end(ref: tuple, n: str, layouts: dict[int, Any], instance: str, cells_here: dict, body):
+        uid, pin_name, pin_index, lane, is_input = ref
+        kind = cells_here[uid][0]
+        if kind in ("IN", "OUT"):
+            internal = pins[(id(body), uid, 0 if kind == "OUT" else 1, lane)]
+            join(internal, n)
+            return
+        elif kind.startswith(MACRO):
+            mt = macro_body(kind[len(MACRO):])
+            port_uid = (mt.in_ids if is_input else mt.out_ids)[pin_index]
+            child = f"{instance}/{uid}"
+            internal = pins[(id(mt.body), port_uid, 0 if is_input else 1, lane)]
+            join(internal, n)
+        else:
+            cell_id = f"{instance}/{uid}"
+            net(n)["drivers" if not is_input else "loads"].append({"cell": cell_id, "pin": pin_name, "lane": lane})
 
     def join(a: str, b: str) -> None:
         """Union two net names, preserving the smaller deterministic name."""
@@ -288,14 +295,17 @@ def export_netlist(path: Path, project: Path, name: str, pdk: str = "generic") -
         for uid in sorted(body.parts):
             kind, label, x, y, props = body.parts[uid]
             if kind in ("IN", "OUT"):
-                # Give every port lane a private node before it is joined to a wire.
+                # Keep the boundary terminal on a private net. Instantiating the
+                # macro joins that net to the parent's wire; at the top it stays.
                 lay = layouts[uid]
-                for j, pin_name in enumerate(lay.ins if kind == "OUT" else lay.outs):
-                    width = lay.widths[j] if isinstance(lay.widths, (tuple, list)) else lay.widths.get(pin_name, 1)
-                    for lane in range(width):
-                        private = f"__port/{instance}/{uid}/{lane}"
-                        pins[(id(body), uid, 0 if kind == "OUT" else 1, lane)] = private
-                        net(private)
+                port_index = (macro.out_ids if kind == "OUT" else macro.in_ids).index(uid)
+                port_name = (macro.outs if kind == "OUT" else macro.ins)[port_index]
+                width = lay.widths[0]
+                for lane in range(width):
+                    private = f"__port/{instance}/{uid}/{lane}"
+                    pins[(id(body), uid, 0 if kind == "OUT" else 1, lane)] = private
+                    terminal = {"pin": f"{port_name}[{lane}]" if lane else port_name}
+                    net(private)["loads" if kind == "OUT" else "drivers"].append(terminal)
             elif kind.startswith(MACRO):
                 mt = macro_body(kind[len(MACRO):])
                 for port_uid in mt.in_ids + mt.out_ids:
@@ -314,8 +324,8 @@ def export_netlist(path: Path, project: Path, name: str, pdk: str = "generic") -
             for lane, (s, d) in enumerate(zip(lane_end(src, layouts), lane_end(dst, layouts))):
                 n = base if lane == 0 else f"{base}[{lane}]"
                 net(n)
-                add_end(s, n, layouts, instance, body.parts)
-                add_end(d, n, layouts, instance, body.parts)
+                add_end(s, n, layouts, instance, body.parts, body)
+                add_end(d, n, layouts, instance, body.parts, body)
 
     flatten(top, name)
     # Union-find above is intentionally resolved before final references are emitted.
@@ -425,8 +435,8 @@ def check_one(d: Design, project: Path) -> int:
     for case in cases:
         h.set(case)
         assert h.settle(), d.name
-        got = {k: int(v) for k, v in h.read().items()}
-        want = eval_netlist(doc, case)
+        got = {k: str(v) for k, v in h.read().items()}
+        want = {k: str(v) for k, v in eval_netlist(doc, case).items()}
         assert got == want, (d.name, case, got, want)
     return len(cases)
 
