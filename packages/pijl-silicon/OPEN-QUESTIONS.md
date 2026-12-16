@@ -276,3 +276,48 @@ Netgen returned 0 with all three reference unique matches and all three
 explicit one-device-open mismatches; the unit suite reported 18 tests OK.
 This is oracle compatibility evidence, not a pijl-silicon DRC score, a frozen
 fixture, or a proctor sign-off.
+
+## OQ-010 — sky130 translated li.6 versus Magic (resolved 2026-12-16)
+
+The reported conflict was that the translated deck contains two active
+`li.6` minimum-area statements, while Magic was believed not to report that
+rule. An independent temporary-cell A/B shows that the conflict was a probe
+error, not a rule or translation conflict. No PDK or DRC implementation was
+changed.
+
+Run (Ciel root is `/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376`):
+
+```sh
+python3 packages/pijl-silicon/oracle/sky130_li6.py
+```
+
+The script invokes the installed `magic -dnull -noconsole -rcfile
+.../sky130A/libs.tech/magic/sky130A.magicrc` with `PDK_ROOT` set to the Ciel
+family version root, selects `drc(full)`, paints explicit **lambda-unit**
+boxes, then runs `save`, `select top cell`, `drc check`, `drc catchup`, and
+`drc listall why`. Exit status and output sentinels are checked independently;
+a zero process status is not a pass.
+
+Observed on Magic 8.3 revision 715:
+
+| temporary cell | geometry | Magic result |
+|---|---|---|
+| `known_error_metal1` | 10 x 10 lambda = 0.1 x 0.1 um metal1 | `Metal1 minimum area < 0.083um^2 (met1.6)` |
+| `small_li` | 10 x 10 lambda = 0.1 x 0.1 um li1 | `Local interconnect minimum area < 0.0561um^2 (li.6)` |
+| `large_li` | 1000 x 100 lambda = 10 x 1 um li1 | zero DRC reasons |
+
+The metal1 known-error control proves that the clean large-LI result is not an
+unchecked or nonfunctional DRC invocation. Magic's `li1` belongs to `*locali`,
+and the installed `sky130A.tech` defines `allli` as `*locali,coreli,rli`.
+Therefore both translated selectors `allli,*obsli` (source line 298) and
+`allli,*obsli,coreli` (source line 428) include the tested LI plane, and both
+have the same 56100 internal-unit area threshold and message. Magic emits the
+same `li.6` reason; it does not expose which of these duplicate active source
+statements generated a particular reason. This is a reason-level equivalence,
+not a fabricated source-statement identity.
+
+Two invalid probe forms were explicitly rejected during investigation: bare
+`-T .../sky130A.tech`, and `-rcfile` with `PDK_ROOT` pointing at the variant
+instead of its parent Ciel version root. In those forms even the known-error
+metal1 control returned zero or technology loading failed. They are not
+acceptable evidence for either a clean result or a Magic disagreement.
