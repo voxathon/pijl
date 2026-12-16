@@ -235,7 +235,7 @@ def export_netlist(path: Path, project: Path, name: str, pdk: str = "generic") -
     engine = Engine(project)
     top = engine.macro(str(path))
     bodies: dict[str, Any] = {}
-    pins: dict[tuple[int, int, int, int], str] = {}
+    pins: dict[tuple[str, int, int, int], str] = {}
     nets: dict[str, dict[str, list]] = {}
     cells: list[dict] = []
 
@@ -255,14 +255,14 @@ def export_netlist(path: Path, project: Path, name: str, pdk: str = "generic") -
         uid, pin_name, pin_index, lane, is_input = ref
         kind = cells_here[uid][0]
         if kind in ("IN", "OUT"):
-            internal = pins[(id(body), uid, 0 if kind == "OUT" else 1, lane)]
+            internal = pins[(instance, uid, 0 if kind == "OUT" else 1, lane)]
             join(internal, n)
             return
         elif kind.startswith(MACRO):
             mt = macro_body(kind[len(MACRO):])
             port_uid = (mt.in_ids if is_input else mt.out_ids)[pin_index]
             child = f"{instance}/{uid}"
-            internal = pins[(id(mt.body), port_uid, 0 if is_input else 1, lane)]
+            internal = pins[(child, port_uid, 0 if is_input else 1, lane)]
             join(internal, n)
         else:
             cell_id = f"{instance}/{uid}"
@@ -303,15 +303,19 @@ def export_netlist(path: Path, project: Path, name: str, pdk: str = "generic") -
                 width = lay.widths[0]
                 for lane in range(width):
                     private = f"__port/{instance}/{uid}/{lane}"
-                    pins[(id(body), uid, 0 if kind == "OUT" else 1, lane)] = private
+                    pins[(instance, uid, 0 if kind == "OUT" else 1, lane)] = private
                     terminal = {"pin": f"{port_name}[{lane}]" if lane else port_name}
                     net(private)["loads" if kind == "OUT" else "drivers"].append(terminal)
             elif kind.startswith(MACRO):
                 mt = macro_body(kind[len(MACRO):])
-                for port_uid in mt.in_ids + mt.out_ids:
-                    for lane in range(1):  # scalar ladder ports; checked below
-                        private = f"__port/{instance}/{uid}/{port_uid}/{lane}"
-                        pins[(id(mt.body), port_uid, 0 if port_uid in mt.in_ids else 1, lane)] = private
+                child = f"{instance}/{uid}"
+                port_ids = mt.in_ids + mt.out_ids
+                widths = layout_of(mt, {}).widths
+                for port_index, port_uid in enumerate(port_ids):
+                    width = widths[port_index]
+                    for lane in range(width):
+                        private = f"__port/{child}/{port_uid}/{lane}"
+                        pins[(child, port_uid, 0 if port_uid in mt.in_ids else 1, lane)] = private
                         net(private)
                 flatten(mt, f"{instance}/{uid}")
             else:
