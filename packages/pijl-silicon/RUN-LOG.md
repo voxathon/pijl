@@ -1,3 +1,31 @@
+## 2026-12-16 — sequential complete-suite evidence on exact main 7a1640a800 (silicon-core/b0db, IN PROGRESS)
+
+* **Fixed baseline:** every collection and test chunk in this entry uses exact main
+  `7a1640a8001ec28dd4b1d2d92a18d0aef46fc74e`, with repository root as the
+  working directory, `PDK_ROOT=/opt/pdks` and corrected
+  `PYTHONPATH=packages/pijl-silicon/src`. Chunks run sequentially in one
+  worktree; no test is deselected, skipped, edited or loosened. The complete
+  inventory command `PDK_ROOT=/opt/pdks PYTHONPATH=packages/pijl-silicon/src uv
+  run --no-project --with numpy --with pytest python -m pytest --collect-only
+  -q packages/pijl-silicon/tests` returned **RC0, 458 tests collected in
+  1.35s**. There are 17 per-file chunks to run. An earlier `/usr/bin/time`
+  wrapper probe did not launch pytest (`/usr/bin/time` absent, shell RC127);
+  it is not a test result. Elapsed below gives pytest's reported duration and
+  the independently measured whole-command shell duration (includes uv startup).
+* `test_cellgen.py`: exact command `PDK_ROOT=/opt/pdks
+  PYTHONPATH=packages/pijl-silicon/src uv run --no-project --with numpy --with
+  pytest python -m pytest -q packages/pijl-silicon/tests/test_cellgen.py`
+  returned **RC0; 10 passed, 0 failed, 0 skipped, 0 xfailed; 121.94s pytest /
+  128s shell**.
+* `test_cells.py`: exact command `PDK_ROOT=/opt/pdks
+  PYTHONPATH=packages/pijl-silicon/src uv run --no-project --with numpy --with
+  pytest python -m pytest -q packages/pijl-silicon/tests/test_cells.py`
+  returned **RC0; 20 passed, 0 failed, 0 skipped, 0 xfailed; 104.03s pytest /
+  112s shell**.
+* **Suite remains IN PROGRESS:** 30/458 collected tests have completed in two
+  green chunks. No full-suite total or Stage 0 verdict is claimed yet; any
+  later RED/timeout will be recorded unchanged.
+
 ## 2026-12-16 — current-main ledger and GF180 raw-CIF adapter handoff (silicon-core/bb5d)
 
 * **Bookkeeping baseline and suite attempt:** the corrected full-package command
