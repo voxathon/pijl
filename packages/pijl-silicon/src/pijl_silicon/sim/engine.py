@@ -237,7 +237,82 @@ class SwitchSimulator:
                 values[node] = 3
         return values, strength, sources.astype(np.int8)
 
+    def _has_sequential_feedback(self) -> bool:
+        """Return whether a cell output can reach its own transistor gates."""
+        if not self._outputs:
+            return False
+        channels = [[] for _ in self._index]
+        gates = [[] for _ in self._index]
+        for a, b, gate in zip(self._a, self._b, self._g):
+            a, b, gate = int(a), int(b), int(gate)
+            channels[a].append(b)
+            channels[b].append(a)
+            if gate not in (a, b):
+                gates[a].append(gate)
+                gates[b].append(gate)
+        for output in self._outputs:
+            start = self._index[output]
+            seen = {start}
+            pending = [start]
+            while pending:
+                node = pending.pop()
+                for gate in gates[node]:
+                    if gate == start:
+                        return True
+                    if gate not in seen:
+                        seen.add(gate)
+                        pending.append(gate)
+                for other in channels[node]:
+                    if other not in seen:
+                        seen.add(other)
+                        pending.append(other)
+        return False
+
     def settle(self, drive: Mapping[str, bool | int | str]) -> Snapshot:
+        """Settle an event, resolving acyclic primary-input X by enumeration.
+
+        Scalar switch strengths cannot express that AND(0,X) is zero while
+        AND(X,X) is unknown. For an acyclic cell, enumerate a bounded number
+        of unknown *primary inputs* against the real transistor graph. Every
+        branch starts from identical state; values are retained only when all
+        branches agree. Feedback/sequential cells stay on the event solver.
+        """
+        unknown = [name for name, value in drive.items()
+                   if isinstance(value, str) and value.upper() == "X"]
+        if not unknown or len(unknown) > 4 or self._has_sequential_feedback():
+            return self._settle_switch(drive)
+        stored = None if self._stored is None else self._stored.copy()
+        charge = None if self._charge is None else self._charge.copy()
+        branches = []
+        for assignment in range(1 << len(unknown)):
+            self._stored = None if stored is None else stored.copy()
+            self._charge = None if charge is None else charge.copy()
+            binary = dict(drive)
+            for bit, name in enumerate(unknown):
+                binary[name] = (assignment >> bit) & 1
+            branches.append(self._settle_switch(binary))
+        first = branches[0]
+        nodes = {}
+        for name, state in first.nodes.items():
+            states = [branch.nodes[name] for branch in branches]
+            value = states[0].value
+            if any(item.value != value for item in states[1:]):
+                value = "X"
+            nodes[name] = NodeState(value, max(item.strength for item in states),
+                                    state.source)
+        converged = all(branch.converged for branch in branches)
+        errors = sorted({branch.error for branch in branches if branch.error})
+        outputs = {name: nodes[name].value for name in self._outputs}
+        snapshot = Snapshot(first.index, dict(first.inputs), outputs, nodes,
+                            sum(branch.iterations for branch in branches),
+                            converged, "; ".join(errors) or None)
+        self._stored = np.array(["01XZ".index(nodes[name].value)
+                                 for name in self._index], dtype=np.int8)
+        self._charge = np.array([nodes[name].strength for name in self._index],
+                                dtype=np.float64)
+        return snapshot
+
+    def _settle_switch(self, drive: Mapping[str, bool | int | str]) -> Snapshot:
         unknown = set(drive) - set(self._index)
         missing = set(self._inputs) - set(drive)
         if unknown or missing:
