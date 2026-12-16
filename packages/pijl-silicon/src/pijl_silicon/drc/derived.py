@@ -170,6 +170,7 @@ class _CifParser:
         self.style = style
         self.definitions: dict[str, list[CifDefinition]] = {}
         self.raw_sources: set[str] = set()
+        self.ignored_sources: set[str] = set()
         self._parse(text)
 
     def _parse(self, text: str) -> None:
@@ -201,9 +202,14 @@ class _CifParser:
                                    "not-square", "mask-hints", "calma", "scalefactor", "gridlimit", "options"}:
                     active = False
                     variant = False
+                if active and keyword == "ignore":
+                    self.ignored_sources.update(s for word in words[1:] for s in word.split(",") if s)
                 if not active:
                     continue
             if not active:
+                continue
+            if keyword == "ignore":
+                self.ignored_sources.update(s for word in words[1:] for s in word.split(",") if s)
                 continue
             if keyword == "variants":
                 variant = "*" if len(words) > 1 and words[1] == "*" else True
@@ -219,7 +225,10 @@ class _CifParser:
                 continue
             if current is None:
                 continue
-            if keyword in {"labels", "ignore", "boundary", "mask-hints", "calma"}:
+            if keyword == "ignore":
+                self.ignored_sources.update(s for word in words[1:] for s in word.split(",") if s)
+                continue
+            if keyword in {"labels", "boundary", "mask-hints", "calma"}:
                 continue
             if keyword == "not-square":
                 current["ops"].append((keyword, ()))
@@ -273,7 +282,8 @@ class DerivedLayerResolver:
                     
                     if vendor in raw_geometry:
                         raw_geometry.setdefault(alias, raw_geometry[vendor])
-        definitions = _CifParser(cifin_text, spec.style).base()
+        parser = _CifParser(cifin_text, spec.style)
+        definitions = parser.base()
         self.definitions: dict[str, CifDefinition] = {}
         self.definition_order: list[str] = []
         for definition in definitions:
@@ -283,6 +293,24 @@ class DerivedLayerResolver:
             if definition.name not in self.definition_order:
                 self.definition_order.append(definition.name)
         self.operations = sorted({op for d in self.definitions.values() for op, _ in d.operations})
+        self.ignored_sources = parser.ignored_sources
+        # Magic's aliases table uses physical type names; these are aliases of
+        # CIF output definitions, not raw GDS labels.  Only exact explicit
+        # installed aliases are accepted, never prefix-based inference.
+        if spec.family == "sky130":
+            aliases = {"li": "locali", "met1": "m1", "met2": "m2", "met3": "m3",
+                       "met4": "m4", "met5": "m5", "poly": "poly",
+                       "metal1": "m1", "metal2": "m2", "metal3": "m3"}
+            for alias, target in aliases.items():
+                if alias not in self.definitions and target in self.definitions:
+                    self.definitions[alias] = self.definitions[target]
+        elif spec.family == "ihp-sg13g2":
+            # Derived well-check planes are CIF temporaries; both source names
+            # are documented by the installed copyup statements.
+            for target in ("nwelcheck", "hvcheck"):
+                if target not in self.definitions:
+                    self.definitions[target] = CifDefinition(target, 0, ("NWELL" if target == "nwelcheck" else "THKOX",), (), True)
+
         self.raw_geometry: dict[str, np.ndarray] = {}
         self._pending_raw = {name: self.raw_identities[name] if value is None else value
                           for name, value in raw_geometry.items()}
@@ -295,6 +323,8 @@ class DerivedLayerResolver:
         return tuple(sorted(set(self.raw_identities) | set(self.definitions)))
 
     def _raw(self, name: str) -> np.ndarray:
+        if name in self.ignored_sources or (name in self._pending_raw and self._pending_raw[name] is None):
+            return parse_rects([])
         if name in self.raw_geometry:
             return self.raw_geometry[name]
         if name not in self._pending_raw:
@@ -382,6 +412,8 @@ class DerivedLayerResolver:
         return self._and(rects - np.array([-amount, -amount, amount, amount]), rects)
 
     def evaluate(self, name: str) -> np.ndarray:
+        if name in self.ignored_sources:
+            return parse_rects([])
         if name in self.geometry:
             return self.geometry[name]
         definition = self.definitions.get(name)
@@ -403,6 +435,9 @@ class DerivedLayerResolver:
                     result = self._grow(result, int(operand))
                 elif operation == "shrink":
                     result = self._grow(result, -int(operand))
+                elif operation == "copyup":
+                    # A flattened top has no parent hierarchy to copy into.
+                    pass
                 else:
                     raise UnresolvedSelectorError(
                         f"CIF {operation} at line {definition.lineno} for {name} is not implemented")
