@@ -582,6 +582,8 @@ def _parasitics(value: Any) -> dict[str, tuple[float, float]]:
             raise TimingError("parasitics need net names and mapping values")
         resistance = item.get("resistance_ohm", item.get("r_ohm", 0.0))
         capacitance = item.get("capacitance_farad", item.get("c_farad", 0.0))
+        if resistance is None or capacitance is None:
+            raise TimingError(f"parasitics for net {name!r} are explicitly missing (null); extraction must provide measured R and C")
         result[name] = (_finite(resistance, f"{name} resistance"),
                         _finite(capacitance, f"{name} capacitance"))
     return result
@@ -599,9 +601,12 @@ def analyze(netlist: Netlist | dict[str, Any] | str | Path, pdk: Any, *,
     of such records with ``name``.  No missing timing/RC value is replaced by a
     characterized-looking nonzero number.
     """
-    design = netlist if isinstance(netlist, Netlist) else (Netlist.read(netlist) if isinstance(netlist, (str, Path)) else Netlist.from_dict(netlist))
     library = pdk if isinstance(pdk, TimingLibrary) else load_for_pdk(pdk)
-    if not isinstance(netlist, Netlist) and not isinstance(netlist, (str, Path)):
+    if isinstance(netlist, Netlist):
+        design = netlist
+    elif isinstance(netlist, (str, Path)):
+        design = Netlist.read(netlist)
+    else:
         design = Netlist.from_dict(netlist, library)
     input_slew = _mapping(input_slew_s, "input_slew_s")
     output_load = _mapping(output_loads_f, "output_loads_f")

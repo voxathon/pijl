@@ -162,3 +162,52 @@ def test_analyze_file_and_deterministic_json(tmp_path):
     assert first == second
     assert json.dumps(first, sort_keys=True) == json.dumps(second, sort_keys=True)
     assert first["net_loads_f"]["y"] == 0.0
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    ("pdk_name", "lib_suffix", "inv", "ff", "inv_out", "inv_in"),
+    [
+        ("sky130", "sky130_fd_sc_hd__tt_025C_1v80.lib", "sky130_fd_sc_hd__inv_1", "sky130_fd_sc_hd__dfxtp_1", "Y", "A"),
+        ("ihp-sg13g2", "sg13g2_stdcell_typ_1p20V_25C.lib", "sg13g2_inv_1", "sg13g2_dfrbpq_1", "Y", "A"),
+    ],
+)
+def test_real_sky130_and_ihp_liberty_sequential_paths(pdk_name, lib_suffix, inv, ff, inv_out, inv_in):
+    library = read_timing_library(load(pdk_name).cell_lib_path)
+    assert library.path.name == lib_suffix
+    design = netlist(
+        [("ff", ff), ("u", inv)],
+        [net("clk", {"pin": "clk"}, [endpoint("ff", "CLK")]),
+         net("q", endpoint("ff", "Q"), [endpoint("u", inv_in), {"pin": "q"}]),
+         net("d", endpoint("u", inv_out), [endpoint("ff", "D")])],
+        ["clk"], ["q"],
+    )
+    report = analyze(design, pdk_name, clock_slew_s=0.02e-9,
+                     output_loads_f={"q": 1e-15})
+    path = report["critical_path"]
+    assert path["startpoint"] == "ff.CLK" and path["endpoint"] == "ff.D"
+    assert [arc["cell"] for arc in path["arcs"]] == [ff, inv]
+    assert len(report["paths"]) == 2
+    # Independently recompute launch, inverter delay and setup from installed tables.
+    q_cap = library.pin_capacitance(inv, inv_in) + 1e-15
+    d_cap = library.pin_capacitance(ff, "D")
+    launch_arc = next(a for a in library.arcs[(ff, "Q")] if a.sequential_launch and a.related_pin == "CLK")
+    inv_arc = next(a for a in library.arcs[(inv, inv_out)] if a.related_pin == inv_in)
+    lt, it = path["arcs"][0]["output_transition"], path["arcs"][-1]["output_transition"]
+    launch = library.table_seconds(launch_arc.delay[f"cell_{lt}"], 0.02e-9, q_cap).value
+    launch_slew = library.table_seconds(launch_arc.transition[f"{lt}_transition"], 0.02e-9, q_cap).value
+    inv_delay = library.table_seconds(inv_arc.delay[f"cell_{it}"], launch_slew, d_cap).value
+    inv_slew = library.table_seconds(inv_arc.transition[f"{it}_transition"], launch_slew, d_cap).value
+    setup_arc = next(a for a in library.arcs[(ff, "D")] if a.timing_type.startswith("setup"))
+    setup = library.table_seconds(setup_arc.constraint[f"{path['transition']}_constraint"], inv_slew, 0.02e-9).value
+    assert path["launch_delay_s"] == pytest.approx(launch, rel=1e-12)
+    assert path["required_period_s"] == pytest.approx(launch + inv_delay + setup, rel=1e-12)
+    assert report["max_clock_hz"] == pytest.approx(1.0 / (launch + inv_delay + setup), rel=1e-12)
+
+
+@pytest.mark.slow
+def test_extracted_null_rc_is_explicit_error_not_zero(gf_library):
+    design = netlist([("u", GF)], [net("a", {"pin": "a"}, [endpoint("u", "I")]),
+                                   net("y", endpoint("u", "ZN"), [{"pin": "y"}])], ["a"], ["y"])
+    with pytest.raises(TimingError, match="explicitly missing"):
+        analyze(design, gf_library, parasitics={"y": {"resistance_ohm": None, "capacitance_farad": 1e-15}})

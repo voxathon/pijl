@@ -29,11 +29,14 @@ _CAP = {"f": 1.0, "mf": 1e-3, "uf": 1e-6, "nf": 1e-9,
 def _unit(value: str | None, table: dict[str, float], what: str) -> float:
     if value is None:
         raise TimingError(f"Liberty has no {what}_unit")
-    words = value.replace(" ", "").replace(",", "").lower()
-    match = re.fullmatch(r"(?:1)?([a-z]+)", words)
-    if not match or match.group(1) not in table:
+    words = value.replace(" ", "").replace(",", "").replace('"', "").lower()
+    match = re.fullmatch(r"([0-9]*\.?[0-9]+(?:e[+-]?[0-9]+)?)?([a-z]+)", words)
+    if not match or match.group(2) not in table:
         raise TimingError(f"unsupported Liberty {what} unit {value!r}")
-    return table[match.group(1)]
+    scale = 1.0 if match.group(1) in (None, "") else _finite(match.group(1), f"Liberty {what} unit scale")
+    if scale <= 0:
+        raise TimingError(f"Liberty {what} unit scale must be positive")
+    return scale * table[match.group(2)]
 
 
 def _finite(value: Any, what: str) -> float:
