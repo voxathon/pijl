@@ -519,3 +519,94 @@ real-reference tests.  The real reference selection was then run unfiltered as
 `... pytest tests/test_oracle.py -q -k real_ngspice_logical_reference_all_pdk_cells`
 and reported 6 passed, 32 deselected in 58.77 seconds.  No skipped fixture is
 declared.
+
+## OQ-017: GF180 Liberty STA arcs do not agree with real ngspice references
+
+Independent execution evidence, not a frozen fixture, sign-off or Stage-5
+claim. Candidate was archived exact commit
+`30c1e3c73ea469110d9db8667dafbf850f158894`; comparator was exact committed
+`5155f2e64e`. Candidate `graph.py` SHA-256 is
+`28b25dc67c9cbef56685a261efb331219388e23c6b9d69b84a9c67adff7481df`; oracle
+script SHA-256 is in its report provenance. PDK root was `/opt/pdks` and no
+installed PDK file was edited. Source SHA-256 values: SPICE
+`0e126c5e10e45e705a83acfa47f6fd2c4ef0357e99c339dec43cdc16bfb13664`,
+Liberty `a846211df4953489abd9bca74dd2ae59cbc44b7d5643b99965d4dfd05f76287a`,
+`design.ngspice` `7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561`,
+`sm141064.ngspice` `69a7ab877344a6d477fdd11440457f64e7ad88a624504a737a161da463de8bc8`.
+
+Exact reproduction from `packages/pijl-silicon` (use a persistent writable
+`$WORK`; `/tmp` is cleared between sandbox calls):
+
+```sh
+git archive 30c1e3c73ea469110d9db8667dafbf850f158894 packages/pijl-silicon | tar -x -C "$WORK/candidate"
+git archive 5155f2e64e packages/pijl-silicon/oracle/sta_ngspice.py packages/pijl-silicon/oracle/environment.py | tar -x -C "$WORK/candidate"
+cd "$WORK/candidate/packages/pijl-silicon"
+PYTHONPATH=src PDK_ROOT=/opt/pdks uv run --no-project --with numpy \
+  python oracle/sta_ngspice.py candidate clkinv \
+  --candidate-commit 30c1e3c73ea469110d9db8667dafbf850f158894 > "$WORK/clkinv-candidate.json"
+PYTHONPATH=src PDK_ROOT=/opt/pdks uv run --no-project --with numpy \
+  python oracle/sta_ngspice.py candidate dffnq \
+  --candidate-commit 30c1e3c73ea469110d9db8667dafbf850f158894 > "$WORK/dffnq-candidate.json"
+PDK_ROOT=/opt/pdks python3 oracle/sta_ngspice.py compare clkinv \
+  "$WORK/clkinv-candidate.json" --candidate-commit 30c1e3c73ea469110d9db8667dafbf850f158894 \
+  --evidence-dir "$WORK/clkinv-reference" > "$WORK/clkinv-comparison.json"
+PDK_ROOT=/opt/pdks python3 oracle/sta_ngspice.py compare dffnq \
+  "$WORK/dffnq-candidate.json" --candidate-commit 30c1e3c73ea469110d9db8667dafbf850f158894 \
+  --evidence-dir "$WORK/dffnq-reference" > "$WORK/dffnq-comparison.json"
+```
+
+Both candidate invocations returned 0. Both comparisons returned 1 because
+`agree=false`; both had `candidate_valid=true`, `oracle_valid=true` and empty
+candidate errors. There are 8 compared metrics and **8 mismatches** at the
+unchanged criterion 10% of reference OR 5 ps. All values below are ps.
+Candidate output slew is the Liberty-table 30/70 interval times 0.5;
+reference output slew is the measured physical 30/70 interval times 0.5.
+Input physical 30/70 slew is 40 ps and derated table slew is 20 ps. Delays
+are 50% input to 50% output. Loads are clkinv ZN=3.743 fF and DFF Q=7.486 fF.
+
+| cell / transition | metric | candidate | ngspice | candidate-ngspice |
+|---|---:|---:|---:|---:|
+| clkinv I rise, ZN fall | delay | 180.222721 | 206.221163 | -25.998442 |
+| clkinv I rise, ZN fall | derated output slew | 241.853069 | 65.106558 | +176.746511 |
+| clkinv I fall, ZN rise | delay | 252.244898 | 152.660851 | +99.584047 |
+| clkinv I fall, ZN rise | derated output slew | 368.630771 | 42.742153 | +325.888617 |
+| dffnq CLKN fall, Q rise | delay | 2927.489076 | 1597.747706 | +1329.741370 |
+| dffnq CLKN fall, Q rise | derated output slew | 668.365407 | 134.462759 | +533.902648 |
+| dffnq CLKN fall, Q fall | delay | 2125.646563 | 1157.043013 | +968.603550 |
+| dffnq CLKN fall, Q fall | derated output slew | 368.753801 | 68.623525 | +300.130276 |
+
+All four raw ngspice commands returned 0. Candidate arcs had no
+extrapolation. Reference output waveforms had 6014 (clkinv) and 14013 (DFF)
+samples. DFF references use UIC and an initial real falling-clock capture to
+establish internal latch state, change D while low, then measure a second
+falling capture. Full-rail old/new Q validity gates passed. Raw artifacts and
+hashes (the evidence directory itself is not a committed frozen fixture):
+
+* clkinv rise/fall waveform SHA-256
+  `fa0275c61db0adce897f78ab89ae5409de6ee538cb0ecf448c57d9b55fe42187` /
+  `a8a99d768bfd23484f9b4d87eaa1392b4f52e8061e028e033bf88629917c5172`.
+* DFF rise/fall waveform SHA-256
+  `c6025a84f1448bf07d9a6ea9cea4fc8da694f387013b3f95c338572841d64751` /
+  `468cb9876e81912aaa41d0b05937444e0efefdfe39bead14cc8c55eea7512ca9`.
+* clkinv candidate/comparison SHA-256
+  `54172117b05ad3998cc9a2aaa38268253abab03f55e05fbbe59814f022d74b7a` /
+  `4f5c72188c5602c4357dbebcab86b6e78fd224597119637ddc72e67f1941ee88`.
+* DFF candidate/comparison SHA-256
+  `c00153769d0b181d731e88e075761a08a6bb54ab82f72c0af018283a7b4253d5` /
+  `df2cc60a21718e477564090d02802eb02a391253010e380ca900628e1da365bc`.
+
+Controls: `PDK_ROOT=/opt/pdks python3 oracle/sta_ngspice.py self-test`
+returned 0; identity, transition pairing, mismatch, non-finite, wrong-load,
+missing-arc and failed-oracle controls passed. Focused regression:
+`PYTHONPATH=packages/pijl-silicon/oracle PDK_ROOT=/opt/pdks uv run --no-project --with numpy --with pytest python -m pytest packages/pijl-silicon/tests/test_oracle.py -q --tb=short -k sta_ngspice`
+= **1 passed, 40 deselected in 0.46s**. This test is a control only, not the
+real agreement result. A broader existing test module run also had unrelated
+real-PDK failures/timeouts and is not claimed as passing.
+
+Rejected iterations remain evidence: an early DFF run used a fanout clkinv,
+so candidate `net_loads_f.q` was 11.229 fF against a 7.486 fF reference and
+was correctly rejected. Final DFF candidate is one cell with only the same
+7.486 fF Q capacitor. `clock_slew_s` alone left the exported clock input slew
+zero; final candidate supplies `input_slew_s={"clk":20e-12}` as well and the
+reported rise/fall slew is 20 ps. Setup time and maximum clock frequency were
+not characterized by this assignment and no such agreement is inferred.
