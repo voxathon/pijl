@@ -1,3 +1,43 @@
+## 2026-12-16 — Stage-0 closure checklist, exact brief gates (silicon-core/eb53)
+
+This checklist is deliberately separate from later-stage implementation and
+from oracle freeze/sign-off. **Current verdict: Stage 0 is NOT YET DECLARED
+GREEN; final exact integrated unfiltered-suite accounting is pending.**
+
+- [x] Scaffolding artifacts: `CONTRACTS.md`, uv workspace/package, MIT license,
+  read-only pinned PDK interface, root `pijl silicon ...` registration and
+  complete null-field `score` are present.
+- [x] PDK inventory is pinned by exact Ciel hash, variant and root in
+  `pdks.lock`: gf180mcuD/sky130A at `354ca965...2376`, ihp-sg13g2 at
+  `e73adb...6a26`, root `/opt/pdks`. No PDK files were edited.
+- [x] GDS, LEF and Liberty first-read/no-loss and second-pass byte-stable
+  evidence: independent Stage-0 audit exercised all 759 real GDS structures
+  and all three LEF/Liberty libraries with zero functional failures. This
+  is the brief's second-pass definition, not equality with vendor bytes.
+- [x] DEF I/O has explicitly engine-generated, synthetic legal-document
+  no-loss and second-pass tests. OQ-014 exhaustively found zero `.def` or
+  `.def.gz` files under the installed Ciel PDK trees, so no vendor DEF corpus
+  is applicable to this environment; synthetic evidence is not mislabeled as
+  real-PDK DEF evidence.
+- [x] Every-cell render audit: 759/759 real cells across all three PDKs emitted
+  nonempty SVGs; no text-based or broken SVG was substituted.
+- [x] Generator coverage audit: all 264 combinational and sequential library
+  families have parts, preserving combinational functions and sequential
+  variants; generated generic content must not replace the sequential cells.
+- [x] Oracle scripts and fixtures are implemented/tested to the degree recorded
+  in their own entries, but **not frozen** and not scored: no
+  `PROCTOR SIGN-OFF: oracle` exists. This does not turn the later DRC/LVS/sim
+  agreement checks into Stage-0 completion.
+- [ ] Integrator/47ae's one exact unfiltered-suite result on the final
+  integrated main tip, with explicit pass/fail (and any skip) counts, is still
+  pending. Do not sum historical batches, infer a total from focused tests,
+  or close Stage 0 on a timeout.
+
+When the final item is supplied and zero failures are confirmed, a successor
+may change this verdict to **Stage 0 green** with that exact command, main
+commit and counts. No such result is recorded here yet. Stages 1–7 remain
+separate and open unless their own exact checks are met.
+
 ## 2026-12-16 — OQ-012 resolution now on integrated main (silicon-core/eb53)
 
 * Main `1b8a4c189b` contains both the physical extractor fix `2b3a997849` and
