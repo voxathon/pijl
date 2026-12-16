@@ -216,3 +216,33 @@ def test_duplicate_net_name_is_rejected():
     design["nets"][1]["name"] = design["nets"][0]["name"]
     with pytest.raises(ValueError, match="duplicate net name"):
         place(load("gf180mcu"), design, iterations=0)
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("pdk_name", ["gf180mcu", "sky130", "ihp-sg13g2"])
+@pytest.mark.parametrize("design_name", ["ripple_adder_32", "alu", "register_file"])
+def test_long_ladder_designs_stay_legal_across_real_pdks(pdk_name, design_name):
+    result = place(load(pdk_name), ladder(design_name), seed=23, iterations=5)
+    report = validity(result)
+    assert report["valid"], report["errors"]
+    assert result.metrics["hpwl_2x_dbu"] <= result.history[0]["hpwl_2x_dbu"]
+    scores = [entry["hpwl_2x_dbu"] for entry in result.history
+              if not entry.get("final_legalized")]
+    assert scores == sorted(scores, reverse=True)
+    for placed in result.cells:
+        assert any(placed.y == row.y and
+                   (placed.x - row.x) % result.site_width == 0 and
+                   placed.orientation == row.orientation
+                   for row in result.rows)
+
+
+def test_repack_uses_exact_nonuniform_row_origins():
+    from pijl_silicon.place.engine import _repack
+    from pijl_silicon.place.model import Cell, PlacedCell, Row
+    rows = (Row("r0", "core", 7, 11, 10, "N"),
+            Row("r1", "core", 19, 37, 10, "FS"))
+    a = Cell("a", "BUF", "macro", 10, 10, {})
+    b = Cell("b", "BUF", "macro", 20, 10, {})
+    cells = (PlacedCell(b, 19, 37, "FS"), PlacedCell(a, 7, 11, "N"))
+    assert _repack(rows, cells, 10) == (
+        PlacedCell(a, 7, 11, "N"), PlacedCell(b, 19, 37, "FS"))

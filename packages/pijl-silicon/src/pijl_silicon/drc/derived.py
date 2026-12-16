@@ -338,6 +338,7 @@ class DerivedLayerResolver:
         # spell the same physical paint type, not independent source layers.
         # Bind only alternatives with an installed CIF input definition.
         self.derived_synonyms: dict[str, str] = {}
+        # Magic active spellings identify the same physical CIF paint.
         for line in _section(tech_text, "types"):
             words = shlex.split(line, comments=True)
             if not words or words[0] != "active":
@@ -346,7 +347,7 @@ class DerivedLayerResolver:
             for alias in names:
                 for target in names:
                     if alias != target and target in parser.definitions:
-                        self.derived_synonyms[alias] = target
+                        self.derived_synonyms.setdefault(alias, target)
                         break
         # GDS ``types`` rows declare the short CIF source aliases explicitly.
         # Bind each short spelling to the same raw geometry as its first
@@ -448,13 +449,13 @@ class DerivedLayerResolver:
         if spec.family == "gf180mcuD":
             for alias, target in (("ndif", "ndiff"), ("pdif", "pdiff"),
                                   ("mvndif", "mvndiff"), ("mvpdif", "mvpdiff"),
+                                  
                                   ("met1", "m1"), ("met2", "m2"),
                                   ("met3", "m3"), ("met4", "m4"), ("met5", "m5")):
                 self.derived_synonyms[alias] = target
             # The DRC deck calls the via/contact paint by its GDS name. The
             # CIF contact name differs (m1c for v1, m2c for v2, etc.).
-            for alias, target in (("via1", "m1c"), ("via2", "m2c"),
-                                  ("via3", "m3c"), ("via4", "m4c")):
+            for alias, target in (("via1", "m2c"), ("via2", "m3c")):
                 self.derived_synonyms[alias] = target
         self.raw_geometry: dict[str, np.ndarray] = {}
         self._pending_raw = dict(raw_geometry)

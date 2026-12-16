@@ -429,3 +429,25 @@ def test_mixed_lumped_and_distributed_records_are_explicitly_supported():
     assert lumped == {"a": (5.0, 1e-15)}
     assert set(distributed) == {"b"}
     assert distributed["b"].total_capacitance_f == 2e-15
+
+
+@pytest.mark.slow
+def test_setup_arc_export_and_extrapolation_are_explicit(gf_library):
+    design = netlist(
+        [("ff", DFF), ("u0", GF)],
+        [net("clk", {"pin": "clk"}, [endpoint("ff", "CLKN")]),
+         net("a", {"pin": "a"}, []),
+         net("q", endpoint("ff", "Q"), [endpoint("u0", "I")]),
+         net("d", endpoint("u0", "ZN"), [endpoint("ff", "D")])], ["clk", "a"], ["q"])
+    report = analyze(design, gf_library, input_slew_s=2e-11,
+                     output_loads_f={"q": 3.743e-15}, clock_slew_s=2e-11)
+    setup_arcs = [arc for arc in report["arc_delays"] if arc.get("constraint")]
+    assert len(setup_arcs) == 2
+    assert {arc["timing_type"] for arc in setup_arcs} == {"setup_falling"}
+    assert all(arc["delay_s"] > 0 for arc in setup_arcs)
+    assert all("extrapolated" in arc for arc in setup_arcs)
+    for path in report["sequential_paths"]:
+        matching = [arc for arc in setup_arcs if arc["to"] == path["endpoint"]
+                    and arc["input_transition"] == path["transition"]]
+        assert len(matching) == 1
+        assert matching[0]["delay_s"] == path["setup_s"]

@@ -521,3 +521,69 @@ and reported 6 passed, 32 deselected in 58.77 seconds.  A later real GF180
 inverter rerun after strictness fixes also retained agreement=true and empty
 mismatches/errors.  No skipped fixture is
 declared.
+## OQ-016 — Arbitrary-layout Magic/netgen workflow validated; routed slice still open
+
+`oracle/layout_verification.py` runs Magic DRC and hierarchical LVS extraction
+on an installed cell or an explicit GDS/reference-SPICE pair, followed by
+Debian netgen-lvs. It requires both explicit netgen match markers and an
+explicit completed mismatch for the copied-reference one-device-open control.
+The installed reference is copied byte-for-byte and hashed; no PDK file is
+edited and no schematic connectivity is inferred from layout. This is oracle
+health evidence, not pijl-silicon agreement or a frozen fixture.
+
+Executed at `role/silicon-oracle/9786` commit `1250126f4b` with
+`PDK_ROOT=/opt/pdks`, for each installed `gf180mcu_fd_sc_mcu7t5v0__inv_1`,
+`sky130_fd_sc_hd__inv_1`, and `sg13g2_inv_1`:
+
+```sh
+python3 oracle/layout_verification.py FAMILY --cell CELL \
+  --evidence-dir EVIDENCE --json REPORT
+```
+
+All three commands returned 0; each report has `valid=true`,
+`drc_clean=true`, `lvs_match=true`, and `negative_control_detected=true`.
+The negative report has an explicit `Netlists do not match.` in both netgen
+stdout and `comp.out`, and `LVS Done.` Magic reported zero DRC messages for
+these three cells. Netgen 1.5.133 prints no separate successful
+pin-equivalence line in these runs, so the report explicitly has
+`pin_lists_equivalent_reported=false`; pin mismatch markers are not ignored.
+No routed design has passed or even reached this workflow. Actual CLI
+place→route is still blocked by multi-statement DEF PINS parsing and known
+terminal-escape failures owned by IO/route. Any future routed DRC/LVS result
+must be retained verbatim, including failure. Focused command:
+
+```sh
+PDK_ROOT=/opt/pdks PYTHONPATH=src uv run --no-project --with numpy --with pytest \
+  python -m pytest tests/test_oracle.py -q -m 'not slow'
+# 21 passed, 11 deselected in 0.94s
+```
+
+## OQ-017 — First real CLI-routed GF180 inverter reaches Magic; LVS not established
+
+On an independent `git archive role/silicon-io/7c09` at `847ead6e18` (including
+source, `pdks.lock`, and designs), real CLI place and route both returned 0 for
+`designs/inverter/v1/generic.json`, producing 2 routed and 0 unrouted nets and
+an `inverter` top GDS. Route JSON itself had `metrics.drc.oracle=null` and
+`metrics.lvs.pass=null`; that success is not physical-verification evidence.
+
+Independent oracle invocation (with actual generated paths substituted):
+
+```sh
+PDK_ROOT=/opt/pdks python3 oracle/layout_verification.py gf180mcu \
+  --cell inverter --gds GENERATED/routed.gds \
+  --reference COPIED_INSTALLED/gf180mcu_fd_sc_mcu7t5v0.spice \
+  --no-negative-control --evidence-dir EVIDENCE --json REPORT
+# exit 1
+```
+
+Magic completed DRC with zero messages and completed hierarchical extraction,
+but the extracted `inverter` subcircuit has no ports and its only standard-cell
+instance retains local VSS/VDD/I/ZN nodes. Netgen-lvs therefore stopped with
+`Cannot find cell inverter in file ...gf180mcu_fd_sc_mcu7t5v0.spice`; no LVS
+match was inferred. Magic also reported verbatim:
+`CIF file read warning: Input off lambda grid by 2/5; snapped to grid.`
+The oracle did not edit the GDS/reference, add labels, rename nets, flatten
+connectivity, or normalize this into a pass. Root cause and an actual
+routed-design LVS comparison remain open for route/IO. This supersedes only
+OQ-016's statement that no routed design had reached the workflow; it does
+not change the three installed-cell positive/negative control results.
