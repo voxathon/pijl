@@ -22,9 +22,21 @@
   pytest python -m pytest -q packages/pijl-silicon/tests/test_cells.py`
   returned **RC0; 20 passed, 0 failed, 0 skipped, 0 xfailed; 104.03s pytest /
   112s shell**.
-* **Suite remains IN PROGRESS:** 30/458 collected tests have completed in two
-  green chunks. No full-suite total or Stage 0 verdict is claimed yet; any
-  later RED/timeout will be recorded unchanged.
+* `test_cli.py`: exact command `PDK_ROOT=/opt/pdks
+  PYTHONPATH=packages/pijl-silicon/src uv run --no-project --with numpy --with
+  pytest python -m pytest -q packages/pijl-silicon/tests/test_cli.py` returned
+  **RC1; 20 passed, 1 failed, 0 skipped, 0 xfailed; 100.49s pytest / 151s
+  shell**. RED: `test_root_command_delegates_without_opening_a_project` raised
+  `ModuleNotFoundError: No module named 'pijl'` at line 105. No test or
+  environment correction is applied within this fixed-baseline evidence run.
+* `test_def.py`: exact command `PDK_ROOT=/opt/pdks
+  PYTHONPATH=packages/pijl-silicon/src uv run --no-project --with numpy --with
+  pytest python -m pytest -q packages/pijl-silicon/tests/test_def.py` returned
+  **RC0; 7 passed, 0 failed, 0 skipped, 0 xfailed; 15.46s pytest / 17s shell**.
+* **Suite remains IN PROGRESS and RED:** 57/458 collected tests have completed
+  in four chunks: 50 passed and 1 failed, with 401 not yet run. Stage 0 is not
+  green. No full-suite total is claimed yet; every later RED/timeout will be
+  recorded unchanged.
 
 ## 2026-12-16 — current-main ledger and GF180 raw-CIF adapter handoff (silicon-core/bb5d)
 
