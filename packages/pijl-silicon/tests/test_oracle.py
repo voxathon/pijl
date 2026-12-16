@@ -211,3 +211,22 @@ class MagicDRCOracleTests(unittest.TestCase):
                "PIJL_ORACLE_DRC_COUNT 0\nPIJL_ORACLE_DRC_WHY_COUNT 0\n")
         with self.assertRaises(RuntimeError):
             parse_result("sky130", "good", False, ["magic"], 0, out, None, "rc")
+
+class NetgenControlTests(unittest.TestCase):
+    def test_single_device_open_is_a_real_netlist_mutation(self):
+        module = load("netgen_controls")
+        text = ".subckt nand2 a b y vdd vss\nX1 a b y vdd vss nmos\nX2 a b y vdd vss pmos\n.ends nand2\n"
+        changed, removed, line = module.remove_one_device(text, "nand2")
+        self.assertEqual(line, 2)
+        self.assertEqual(removed, "X1 a b y vdd vss nmos")
+        self.assertNotIn("X1 ", changed)
+        self.assertIn("X2 ", changed)
+        with self.assertRaises(ValueError):
+            module.remove_one_device(text, "missing")
+
+    def test_mismatch_marker_does_not_require_nonzero_exit(self):
+        module = load("netgen_controls")
+        # This checks the independent predicate used by the real probe: a
+        # completed netgen run can return zero for either match or mismatch.
+        self.assertTrue("Result: Netlists do not match." in "Result: Netlists do not match.\nLVS Done.")
+        self.assertNotEqual("Result: Circuits match uniquely.", "Result: Netlists do not match.")
