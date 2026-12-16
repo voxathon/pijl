@@ -5,6 +5,7 @@ installed read-only PDK data. It is not a golden fixture or an LVS sign-off.
 """
 from __future__ import annotations
 
+import base64
 import importlib.util
 import json
 import os
@@ -182,3 +183,31 @@ class IrsimProbeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class MagicDRCOracleTests(unittest.TestCase):
+    def test_parser_retains_message_and_exact_coordinates(self):
+        parse_result = load("magic_drc").parse_result
+        message = "Metal1 minimum area < 0.083um^2 (met1.6)"
+        encoded = base64.b64encode(message.encode()).decode()
+        out = (f"PIJL_ORACLE_DRC_BEGIN\nPIJL_ORACLE_DRC_TECH sky130A\n"
+               f"PIJL_ORACLE_DRC_CIF_SCALE 0.005\nPIJL_ORACLE_DRC_LOADED bad\n"
+               f"PIJL_ORACLE_DRC_EXTENT 0 0 20 10\nPIJL_ORACLE_DRC_COUNT 1\n"
+               f"PIJL_ORACLE_DRC_WHY_COUNT 1\nPIJL_ORACLE_DRC_WHY {encoded}\n"
+               f"PIJL_ORACLE_DRC_BOX 0 0 20 10\nPIJL_ORACLE_DRC_END ok\n")
+        # LOADED deliberately differs: a process exit of zero cannot bypass
+        # identity checks.
+        with self.assertRaises(RuntimeError):
+            parse_result("sky130", "good", True, ["magic"], 0, out, None, "rc")
+        out = out.replace("PIJL_ORACLE_DRC_LOADED bad", "PIJL_ORACLE_DRC_LOADED good")
+        result = parse_result("sky130", "good", True, ["magic"], 0, out, None, "rc")
+        self.assertTrue(result["passed"])
+        self.assertEqual(result["violations"][0]["box_nm"], ["0.000", "0.000", "100.000", "50.000"])
+        self.assertEqual(result["violations"][0]["message"], message)
+
+    def test_missing_end_marker_fails_even_with_zero_exit(self):
+        parse_result = load("magic_drc").parse_result
+        out = ("PIJL_ORACLE_DRC_TECH sky130A\nPIJL_ORACLE_DRC_CIF_SCALE 0.005\n"
+               "PIJL_ORACLE_DRC_LOADED good\nPIJL_ORACLE_DRC_EXTENT 0 0 1 1\n"
+               "PIJL_ORACLE_DRC_COUNT 0\nPIJL_ORACLE_DRC_WHY_COUNT 0\n")
+        with self.assertRaises(RuntimeError):
+            parse_result("sky130", "good", False, ["magic"], 0, out, None, "rc")
