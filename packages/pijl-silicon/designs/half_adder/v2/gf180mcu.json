@@ -1,0 +1,151 @@
+{
+  "cells": [
+    {
+      "cell": "gf180mcu_fd_sc_mcu7t5v0__xor2_1",
+      "id": "half_adder/5",
+      "kind": "gf180mcu_fd_sc_mcu7t5v0__xor2_1",
+      "physical": {
+        "drive": 1,
+        "family": "xor2",
+        "pin_map": {
+          "a": "A1",
+          "b": "A2",
+          "out": "Z"
+        }
+      },
+      "pins": {
+        "ins": [
+          "A1",
+          "A2"
+        ],
+        "outs": [
+          "Z"
+        ]
+      },
+      "source_generic_kind": "XOR"
+    },
+    {
+      "cell": "gf180mcu_fd_sc_mcu7t5v0__and2_1",
+      "id": "half_adder/8",
+      "kind": "gf180mcu_fd_sc_mcu7t5v0__and2_1",
+      "physical": {
+        "drive": 1,
+        "family": "and2",
+        "pin_map": {
+          "a": "A1",
+          "b": "A2",
+          "out": "Z"
+        }
+      },
+      "pins": {
+        "ins": [
+          "A1",
+          "A2"
+        ],
+        "outs": [
+          "Z"
+        ]
+      },
+      "source_generic_kind": "AND"
+    }
+  ],
+  "format": "pijl-silicon-cell-netlist",
+  "inputs": [
+    {
+      "name": "a",
+      "width": 1
+    },
+    {
+      "name": "b",
+      "width": 1
+    }
+  ],
+  "mapping_version": 2,
+  "name": "half_adder",
+  "nets": [
+    {
+      "drivers": [
+        {
+          "pin": "a"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "half_adder/5",
+          "lane": 0,
+          "pin": "A1"
+        },
+        {
+          "cell": "half_adder/8",
+          "lane": 0,
+          "pin": "A1"
+        }
+      ],
+      "name": "__port/half_adder/1/0"
+    },
+    {
+      "drivers": [
+        {
+          "pin": "b"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "half_adder/5",
+          "lane": 0,
+          "pin": "A2"
+        },
+        {
+          "cell": "half_adder/8",
+          "lane": 0,
+          "pin": "A2"
+        }
+      ],
+      "name": "__port/half_adder/2/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "half_adder/5",
+          "lane": 0,
+          "pin": "Z"
+        }
+      ],
+      "loads": [
+        {
+          "pin": "sum"
+        }
+      ],
+      "name": "__port/half_adder/3/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "half_adder/8",
+          "lane": 0,
+          "pin": "Z"
+        }
+      ],
+      "loads": [
+        {
+          "pin": "carry"
+        }
+      ],
+      "name": "__port/half_adder/4/0"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "sum",
+      "width": 1
+    },
+    {
+      "name": "carry",
+      "width": 1
+    }
+  ],
+  "pdk": "gf180mcu",
+  "source": "../v1/generic.json",
+  "source_version": 1,
+  "version": 1
+}
