@@ -278,3 +278,97 @@ def test_real_generic_designs_are_explicit_cartoons_and_deterministic(design_nam
     assert [d["code"] for d in report["diagnostics"]] == ["cartoon_no_real_delay"] * len(report["cartoon_cells"])
     assert len({json.dumps(d, sort_keys=True) for d in report["diagnostics"]}) == len(report["diagnostics"])
     assert dumps(report) == dumps(analyze(path, "gf180mcu"))
+
+
+@pytest.mark.slow
+def test_distributed_rc_tree_is_topology_sensitive_and_deterministic(gf_library):
+    design = netlist(
+        [("u0", GF), ("u1", GF), ("u2", GF)],
+        [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
+         net("n", endpoint("u0", "ZN"), [endpoint("u1", "I"), endpoint("u2", "I")]),
+         net("y", endpoint("u1", "ZN"), [{"pin": "y"}])], ["a"], ["y"])
+    pin_cap = gf_library.pin_capacitance(GF, "I")
+    rc = {"format": "pijl-silicon-extracted-rc", "version": 1,
+          "model": "distributed_elmore", "nets": [{
+              "name": "n", "root": "driver",
+              "nodes": [{"id": "driver", "capacitance_farad": 0.0},
+                        {"id": "stem", "capacitance_farad": 2e-15},
+                        {"id": "left", "capacitance_farad": 3e-15},
+                        {"id": "right", "capacitance_farad": 4e-15}],
+              "edges": [{"from": "driver", "to": "stem", "resistance_ohm": 100.0},
+                        {"from": "stem", "to": "left", "resistance_ohm": 20.0},
+                        {"from": "stem", "to": "right", "resistance_ohm": 30.0}],
+              "terminals": {"u0.ZN": "driver", "u1.I": "left", "u2.I": "right"}}]}
+    report = analyze(design, gf_library, input_slew_s=2e-11,
+                     output_loads_f={"y": 1e-15}, parasitics=rc)
+    assert report == analyze(design, gf_library, input_slew_s=2e-11,
+                             output_loads_f={"y": 1e-15}, parasitics=rc)
+    assert report["load_model"] == "extracted_distributed_elmore_rc"
+    assert report["net_loads_f"]["n"] == pytest.approx(9e-15 + 2 * pin_cap)
+    left = 100.0 * (9e-15 + 2 * pin_cap) + 20.0 * (3e-15 + pin_cap)
+    right = 100.0 * (9e-15 + 2 * pin_cap) + 30.0 * (4e-15 + pin_cap)
+    assert report["pins"]["u1.I"]["rise"]["arrival_s"] == pytest.approx(
+        report["pins"]["u0.ZN"]["rise"]["arrival_s"] + left)
+    assert report["pins"]["u2.I"]["rise"]["arrival_s"] == pytest.approx(
+        report["pins"]["u0.ZN"]["rise"]["arrival_s"] + right)
+    wire = next(a for a in report["arc_delays"]
+                if a["to"] == "u2.I" and a["timing_type"] == "distributed_elmore_wire")
+    assert wire["delay_s"] == pytest.approx(right)
+
+
+@pytest.mark.slow
+def test_distributed_rc_uses_external_load_at_mapped_node(gf_library):
+    design = netlist([("u0", GF)],
+                     [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
+                      net("y", endpoint("u0", "ZN"), [{"pin": "y"}])], ["a"], ["y"])
+    rc = {"format": "pijl-silicon-extracted-rc", "version": 1,
+          "model": "distributed_elmore", "nets": [{
+        "name": "y", "root": "r", "nodes": [{"id": "r", "capacitance_farad": 1e-15},
+                                                {"id": "p", "capacitance_farad": 0.0}],
+        "edges": [{"from": "r", "to": "p", "resistance_ohm": 50.0}],
+        "terminals": {"u0.ZN": "r", "y": "p"}}]}
+    report = analyze(design, gf_library, parasitics=rc, output_loads_f={"y": 2e-15})
+    assert report["net_loads_f"]["y"] == pytest.approx(3e-15)
+    wire_delay = next(a["delay_s"] for a in report["arc_delays"]
+                      if a["to"] == "y" and a["timing_type"] == "distributed_elmore_wire")
+    assert wire_delay == pytest.approx(50.0 * 3e-15)
+    assert report["critical_path"]["arcs"][-1]["delay_s"] == pytest.approx(150e-15)
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("mutation,message", [
+    (lambda rc: rc["nets"][0]["edges"].append({"from": "r", "to": "p", "resistance_ohm": 1}), "cycle"),
+    (lambda rc: rc["nets"][0].update(root="p"), "cycle"),
+    (lambda rc: rc["nets"][0]["terminals"].pop("u0.ZN"), "mapping mismatch"),
+    (lambda rc: rc["nets"][0]["terminals"].update({"u9.I": "p"}), "mapping mismatch"),
+    (lambda rc: rc["nets"][0]["nodes"].append({"id": "floating", "capacitance_farad": 1e-15}), "not a tree"),
+    (lambda rc: rc["nets"][0]["edges"][0].update(resistance_ohm=None), "missing/null resistance"),
+    (lambda rc: rc["nets"][0]["nodes"][1].update(capacitance_farad=float("nan")), "finite and nonnegative"),
+    (lambda rc: rc.update(nets=[rc["nets"][0], rc["nets"][0]]), "repeat net"),
+])
+def test_distributed_rc_rejects_invalid_topology_and_values(gf_library, mutation, message):
+    design = netlist([("u0", GF)],
+                     [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
+                      net("y", endpoint("u0", "ZN"), [{"pin": "y"}])], ["a"], ["y"])
+    rc = {"format": "pijl-silicon-extracted-rc", "version": 1,
+          "model": "distributed_elmore", "nets": [{
+        "name": "y", "root": "r", "nodes": [{"id": "r", "capacitance_farad": 1e-15},
+                                                {"id": "p", "capacitance_farad": 0.0}],
+        "edges": [{"from": "r", "to": "p", "resistance_ohm": 50.0}],
+        "terminals": {"u0.ZN": "r", "y": "p"}}]}
+    mutation(rc)
+    with pytest.raises(TimingError, match=message):
+        analyze(design, gf_library, parasitics=rc, output_loads_f={"y": 2e-15})
+
+
+@pytest.mark.slow
+def test_extraction_envelope_requires_complete_parasitics(gf_library):
+    design = netlist([("u0", GF)],
+                     [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
+                      net("y", endpoint("u0", "ZN"), [{"pin": "y"}])], ["a"], ["y"])
+    envelope = {"schema": 1, "parasitics": {"status": "not_implemented", "nets": []}}
+    with pytest.raises(TimingError, match="not 'complete'"):
+        analyze(design, gf_library, parasitics=envelope)
+    envelope["parasitics"] = {"status": "complete", "nets": [
+        {"name": "y", "resistance_ohm": 0.0, "capacitance_farad": 1e-15}]}
+    assert analyze(design, gf_library, parasitics=envelope)["net_loads_f"]["y"] == 1e-15
