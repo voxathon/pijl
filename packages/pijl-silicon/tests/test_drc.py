@@ -684,3 +684,18 @@ def test_overhang_and_surround_allow_exact_minimum_boundary():
                for v in drc.check(exact, short)["violations"])
 
 
+
+def test_gf180_active_contact_image_uses_raw_cut_not_grown_cif_layer():
+    from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
+
+    # Source pc = CONT and polycheck, grow 100, shrink 100.  The drawn pc/a
+    # tile is the cut; its grown CIF plane is a different representation.
+    raw = {"CONTACT": [(0, 0, 230, 1030)],
+           "POLY2": [(-130, -65, 360, 1095)]}
+    resolver = DerivedLayerResolver(source_spec("gf180mcu", "/opt/pdks"), raw)
+    assert resolver.selector("pc/a").tolist() == [[0, 0, 230, 1030]]
+    assert resolver.selector("pc").tolist() == [[0, 0, 230, 1030]]
+    rule = drc.Rule("CO.3", "surround", ("pc/a", "*poly"), 65)
+    assert drc.check(drc.Deck("gf180-cut-control", (rule,)),
+                     {"pc/a": resolver.selector("pc/a"),
+                      "*poly": resolver.selector("*poly")})["ok"] is True
