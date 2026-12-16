@@ -720,9 +720,14 @@ class DerivedLayerResolver:
                         self.geometry[source_name] = parse_rects([])
                     pieces.append(result)
             if not pieces:
-                if self.hierarchical:
-                    return parse_rects([])
-                raise UnresolvedSelectorError(f"copyup check plane {name!r} has no flattened local contribution")
+                # A check plane populated only by ``copyup`` can legitimately
+                # be empty in a flattened layout.  Unknown selectors are still
+                # rejected before reaching this source-backed definition; do
+                # not turn that distinction into fabricated child geometry.
+                result = parse_rects([])
+                self.geometry[name] = result
+                self.evaluated.add(name)
+                return result
             result = self._merge(pieces)
             self.geometry[name] = result
             self.evaluated.add(name)

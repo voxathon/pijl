@@ -445,6 +445,17 @@ def test_copyup_nwell_check_plane_is_populated_from_local_source():
 
 
 @pytest.mark.slow
+def test_flattened_copyup_only_check_plane_is_source_backed_empty():
+    from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
+
+    resolver = DerivedLayerResolver(source_spec("gf180mcu", "/opt/pdks"), {})
+    # xnsubcheck sources nsubcheck and copies nsubcheck to itself.  In a flat
+    # cell there is no child contribution and no ordinary local declaration.
+    assert "nsubcheck" in resolver.check_definitions
+    assert resolver.selector("nsubcheck").shape == (0, 4)
+
+
+@pytest.mark.slow
 def test_copyup_check_planes_merge_source_contributions_without_cycles():
     resolver = drc.derived.DerivedLayerResolver(
         drc.derived.source_spec("sky130", "/opt/pdks"),
