@@ -80,8 +80,34 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
         # a long access wire cross unrelated OBS/pins without a spacing check.
         own = []
         if p in (start, end):
-            own = [raw for l, raw in access if l == layer
-                   and overlap(geometry, (raw[0], raw[1], raw[2], raw[3]))]
+            terminal = start if p == start else end
+            for l, raw in access:
+                if l != layer or terminal[0] != l:
+                    continue
+                if not (raw[0] <= terminal[1] <= raw[2]
+                        and raw[1] <= terminal[2] <= raw[3]):
+                    continue
+                # Extend the pin shadow to the remote endpoint of this wire.
+                # Access starts inside the pin, so an outgoing segment needs
+                # exemption beyond its boundary, not just at the source point.
+                shadow = raw
+                if p == start:
+                    q = end
+                else:
+                    q = start
+                if q[0] == layer:
+                    if abs(q[1] - terminal[1]) >= abs(q[2] - terminal[2]):
+                        if q[1] >= terminal[1]:
+                            shadow = (raw[0], raw[1], max(raw[2], q[1]), raw[3])
+                        else:
+                            shadow = (min(raw[0], q[1]), raw[1], raw[2], raw[3])
+                    else:
+                        if q[2] >= terminal[2]:
+                            shadow = (raw[0], raw[1], raw[2], max(raw[3], q[2]))
+                        else:
+                            shadow = (raw[0], min(raw[1], q[2]), raw[2], raw[3])
+                if overlap(geometry, shadow):
+                    own.append(shadow)
         # A small deterministic intersection partition avoids subtracting the
         # entire terminal (which could exempt geometry elsewhere on a large
         # power shape).  Each part keeps its actual bounds for spacing tests.

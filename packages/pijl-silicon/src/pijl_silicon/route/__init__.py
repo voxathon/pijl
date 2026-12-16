@@ -213,7 +213,25 @@ def _layer_models(pdk) -> tuple[RoutingLayer, ...]:
                 pitches = _technology_values(body, "PITCH")
                 offsets = _technology_values(body, "OFFSET") or ["0"]
                 width = value("WIDTH", value("MINWIDTH"))
-                spacing = value("SPACING", "0")
+                spacing = value("SPACING")
+                if spacing is None:
+                    # Modern sky130/IHP LEF uses a width-dependent table and
+                    # comments out the legacy scalar rule.  The router uses a
+                    # fixed default width, so select that row's minimum entry
+                    # conservatively (wide-wire RANGE rules are additional).
+                    table_rows = []
+                    for line in body:
+                        bits = line.rstrip(";").split()
+                        if bits and bits[0] == "WIDTH" and len(bits) >= 3:
+                            try:
+                                row = [float(x) for x in bits[1:]]
+                            except ValueError:
+                                continue
+                            table_rows.append(row)
+                    candidates = [row for row in table_rows if row[0] <= float(width)]
+                    if not candidates:
+                        raise RouteError(f"routing layer {name} lacks a spacing rule")
+                    spacing = str(min(candidates[-1][1:]))
                 if (direction not in {"HORIZONTAL", "VERTICAL"} or not pitches
                         or width is None):
                     raise RouteError(f"incomplete routing layer {name} in {pdk.tech_lef_path}")

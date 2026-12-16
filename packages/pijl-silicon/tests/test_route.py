@@ -87,7 +87,7 @@ COMPONENTS 1 ;
 - u1 {macro} + PLACED ( 0 0 ) N ;
 END COMPONENTS
 PINS 1 ;
-- out + NET n1 + DIRECTION OUTPUT + LAYER {metal2} + PLACED ( 15000 8000 ) N ;
+- out + NET n1 + DIRECTION OUTPUT + LAYER {metal2} + PLACED ( 15120 7840 ) N ;
 END PINS
 NETS 1 ;
 - n1 ( u1 {output} ) ( PIN out ) + USE SIGNAL ;
@@ -105,8 +105,8 @@ END DESIGN
     assert upper_index == lower_index + 1
     assert any(p.x == via.x and p.y == via.y for p in result.nets[0].points)
     assert result.layers[result.nets[0].points[-1].layer].name == result.nets[0].vias[-1].upper
-    assert result.nets[0].points[-1].x == 15000
-    assert result.nets[0].points[-1].y == 8000
+    assert result.nets[0].points[-1].x == 15120
+    assert result.nets[0].points[-1].y == 7840
     reread = defio.parse(defio.dumps(result.document))
     assert reread.nets[0].connections == [("u1", output), ("PIN", "out")]
     assert route(placed, silicon_pdk).json() == result.json()
@@ -219,3 +219,14 @@ def test_terminal_access_does_not_exempt_remote_part_of_wire():
     with pytest.raises(ValueError):
         route_two(start, end, (layer,), {}, 1000, (0, 950, 3500, 1050),
                   {0: remote_blockers}, [(0, terminal)])
+
+
+@pytest.mark.parametrize("family,layer,spacing", [
+    ("gf180mcu", "Metal1", 0.23),
+    ("sky130", "met1", 0.14),
+    ("ihp-sg13g2", "Metal1", 0.18),
+])
+def test_real_routing_layer_spacing_is_not_zero(family, layer, spacing):
+    from pijl_silicon.route import _layer_models
+    model = next(x for x in _layer_models(pdk.load(family)) if x.name == layer)
+    assert model.spacing == spacing
