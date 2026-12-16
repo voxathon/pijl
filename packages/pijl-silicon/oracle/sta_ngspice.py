@@ -273,10 +273,10 @@ def candidate_design(kind: str) -> dict[str, Any]:
         return {"format": "pijl-silicon-cell-netlist", "version": 1,
             "name": "oracle_launch", "pdk": "gf180mcu",
             "inputs": [{"name": "clk", "width": 1}], "outputs": [{"name": "q", "width": 1}],
-            "cells": [{"id": "ff", "kind": dff}, {"id": "u0", "kind": inv}],
+            "cells": [{"id": "ff", "kind": dff}],
             "nets": [net("clk", {"pin": "clk"}, [endpoint("ff", "CLKN")]),
-                     net("q", endpoint("ff", "Q"), [endpoint("u0", "I"), {"pin": "q"}]),
-                     net("d", endpoint("u0", "ZN"), [endpoint("ff", "D")])]}
+                     net("d", {"pin": "d"}, [endpoint("ff", "D")]),
+                     net("q", endpoint("ff", "Q"), [{"pin": "q"}])]}
     raise ValueError(kind)
 
 def _candidate_arcs(report: Any, kind: str) -> tuple[dict[str, dict[str, float]], list[str]]:
