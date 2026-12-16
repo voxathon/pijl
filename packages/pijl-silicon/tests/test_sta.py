@@ -9,7 +9,7 @@ import json
 import pytest
 
 from pijl_silicon.pdk import load
-from pijl_silicon.sta import TimingError, analyze, interpolate, read_timing_library
+from pijl_silicon.sta import TimingError, analyze, dumps, interpolate, read_timing_library
 
 GF = "gf180mcu_fd_sc_mcu7t5v0__clkinv_1"
 DFF = "gf180mcu_fd_sc_mcu7t5v0__dffnq_1"
@@ -256,3 +256,9 @@ def test_lumped_rc_preserves_cell_and_wire_arcs_and_fanout(gf_library):
     # With n attached to both inputs, both loads receive exactly one wire delay.
     assert report["pins"]["u1.I"][path["arcs"][1]["output_transition"]]["arrival_s"] == pytest.approx(
         report["pins"]["u2.I"][path["arcs"][1]["output_transition"]]["arrival_s"])
+
+
+def test_public_dumps_export_and_canonical_determinism():
+    assert dumps({"b": 1, "a": 2}) == '{\n  "a": 2,\n  "b": 1\n}\n'
+    with pytest.raises(ValueError):
+        dumps({"bad": float("nan")})
