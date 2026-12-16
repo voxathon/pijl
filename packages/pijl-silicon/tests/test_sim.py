@@ -478,6 +478,24 @@ def test_real_ff_simultaneous_control_and_data_has_single_source_semantics(
     assert report["ok"] is False
 
 
+@pytest.mark.parametrize("family,cell,pins,output", [
+    ("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__and2_1", ("A1", "A2"), "Z"),
+    ("sky130", "sky130_fd_sc_hd__and2_1", ("A", "B"), "X"),
+    ("ihp-sg13g2", "sg13g2_and2_1", ("A", "B"), "X"),
+])
+def test_real_and_unknown_matrix_matches_independent_three_valued_and(
+        family, cell, pins, output):
+    graph = flatten(Netlist.load(family, root="/opt/pdks"), cell)
+    events = [dict(zip(pins, (a, b)))
+              for a in (0, 1, "X") for b in (0, 1, "X")]
+    report = simulate_events(graph, events, reset=True)
+    for event, snapshot in zip(events, report.events):
+        a, b = (event[pin] for pin in pins)
+        expected = "0" if 0 in (a, b) else ("1" if a == b == 1 else "X")
+        assert snapshot.outputs[output] == expected
+        assert snapshot.converged
+
+
 @pytest.mark.slow
 @pytest.mark.parametrize("family", ["gf180mcu", "sky130", "ihp-sg13g2"])
 def test_register_file_own_engine_preserves_unknown_state_and_stays_bounded(family):
