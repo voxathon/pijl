@@ -491,3 +491,29 @@ def test_copyup_into_raw_type_requires_real_hierarchy():
     assert resolver.report()["copyup_hierarchy_destinations"] == [
         "CONT", "DIFF", "DIODE", "MET1", "NPLUS", "POLY", "PPLUS"
     ]
+
+
+@pytest.mark.slow
+def test_cifinput_uses_installed_style_and_raw_operands_not_output_names():
+    gf = drc.derived.DerivedLayerResolver(drc.derived.source_spec("gf180mcu", "/opt/pdks"), {})
+    assert gf.raw_identities["SBLK"] == (49, 0)
+    assert gf.raw_identities["MET1RES"] == (110, 11)
+    assert gf.raw_identities["DIFF"] == (22, 0)
+    # COMP is an output namespace name, not the input CIF declaration.
+    assert "COMP" not in gf.raw_identities
+    assert gf.output_identities["COMP"] == (22, 0)
+    sky = drc.derived.DerivedLayerResolver(drc.derived.source_spec("sky130", "/opt/pdks"), {})
+    assert sky.raw_identities["RDL"] == (74, 20)
+    ihp = drc.derived.DerivedLayerResolver(drc.derived.source_spec("ihp-sg13g2", "/opt/pdks"), {})
+    assert ihp.raw_identities["SBLK"] == (28, 0)
+
+
+@pytest.mark.slow
+def test_gf180_input_sblk_is_not_unresolved_and_vendor_geometry_still_works():
+    deck = drc.parse_deck("rule M1.1 width m1 230\n")
+    result = drc.resolve_layers(
+        "gf180mcu", "/opt/pdks", {"METAL1": [(0, 0, 230, 1000)]}, deck
+    )
+    assert result.unresolved == {}
+    assert result.layers["m1"].tolist() == [[0, 0, 230, 1000]]
+    assert result.metrics["layer_counts"] == {"m1": 1}

@@ -110,7 +110,7 @@ def _parse_gds_type_aliases(text: str) -> dict[str, tuple[str, ...]]:
     return result
 
 
-def _parse_calma(text: str) -> dict[str, Raw]:
+def _parse_calma(text: str, section: str = "cifoutput", style: str | None = None) -> dict[str, Raw]:
     """Parse the first (base) variant of each installed GDS section.
 
     In addition to the primary ``layer`` name, its other names and ``labels``
@@ -122,6 +122,7 @@ def _parse_calma(text: str) -> dict[str, Raw]:
     aliases: list[str] = []
     in_style = False
     in_base = True
+    target_section = section
     section = ""
     for lineno, line in enumerate(text.splitlines(), 1):
         if not line[:1].isspace():
@@ -136,10 +137,11 @@ def _parse_calma(text: str) -> dict[str, Raw]:
         if not words:
             continue
         keyword = words[0]
-        if section != "cifoutput":
+        if section != target_section:
             continue
         if keyword == "style":
-            in_style = not (len(words) > 1 and words[1] == "wafflefill")
+            in_style = (not (len(words) > 1 and words[1] == "wafflefill") and
+                        (style is None or words[1] == style))
             in_base = True
             names, aliases = [], []
         elif keyword == "variants":
@@ -150,11 +152,14 @@ def _parse_calma(text: str) -> dict[str, Raw]:
                 in_style = False
             in_base = values in {"*", "()"}
             names, aliases = [], []
-        elif keyword == "layer":
+        elif keyword in {"layer", "templayer"}:
             if not in_style:
                 continue
             names = list(words[1:])
-            aliases = list(words[1:])
+            # A trailing ``calma NAME ...`` maps the raw operand names,
+            # never the temporary destination itself.  Do not inherit a
+            # preceding layer's destination into such a mapping.
+            aliases = []
         elif keyword == "labels":
             if not in_style:
                 continue
@@ -299,7 +304,8 @@ class DerivedLayerResolver:
         self.source_hashes = {p.name: _sha(p) for p in (spec.tech, spec.cifin, spec.calma)}
         self.contacts = magic_contacts(tech_text)
         self.aliases = magic_aliases(tech_text)
-        self.raw_identities = _parse_calma(calma_text)
+        self.output_identities = _parse_calma(calma_text, "cifoutput")
+        self.raw_identities = _parse_calma(cifin_text, "cifinput", spec.style)
         self.gds_type_aliases = _parse_gds_type_aliases(calma_text)
         # The GDS file explicitly declares all CIF sources on its types rows,
         # including names absent from the ``calma`` section (e.g. METnTXT).
@@ -320,9 +326,13 @@ class DerivedLayerResolver:
                                   *(('VIA%d' % n, 'VIA%d' % n) for n in range(1, 6))):
                 if vendor in self.raw_identities:
                     self.raw_identities.setdefault(alias, self.raw_identities[vendor])
-                    
-                    if vendor in raw_geometry:
-                        raw_geometry.setdefault(alias, raw_geometry[vendor])
+                # CALMA input names are DIFF/POLY/MET1 while the GDS output
+                # names are COMP/POLY2/METAL1.  Both spellings refer to the
+                # same source identity; preserve the caller's geometry.
+                if vendor in raw_geometry:
+                    raw_geometry.setdefault(alias, raw_geometry[vendor])
+                if alias in raw_geometry:
+                    raw_geometry.setdefault(vendor, raw_geometry[alias])
         parser = _CifParser(cifin_text, spec.style)
         # GDS ``types`` rows declare the short CIF source aliases explicitly.
         # Bind each short spelling to the same raw geometry as its first
@@ -384,6 +394,7 @@ class DerivedLayerResolver:
         # contributes the pre-copy result once, not the copied plane twice.
         # CALMA destinations alter a parent raw plane and require hierarchy.
         self.check_copyups: dict[str, tuple[tuple[str, int, int, bool], ...]] = {}
+        self.copyup_declarations: list[tuple[str, int, int, tuple[str, ...], bool]] = []
         self.check_definitions: dict[str, CifDefinition] = {}
         for definition in definitions:
             for index, (operation, operands) in enumerate(definition.operations):
@@ -398,6 +409,8 @@ class DerivedLayerResolver:
                         ))
                     self.check_copyups.setdefault(operand, tuple())
                     self.check_copyups[operand] += ((definition.name, definition.lineno, index, bare_operand),)
+                    self.copyup_declarations.append((definition.name, definition.lineno, index,
+                                                     tuple(operands), bare_operand))
         self.check_copyups = {name: tuple(entries) for name, entries in self.check_copyups.items()}
         self.ignored_sources = parser.ignored_sources
         self.label_sources = parser.label_sources
@@ -453,8 +466,10 @@ class DerivedLayerResolver:
         clone.definition_sequences = self.definition_sequences
         clone.definition_order = self.definition_order
         clone.check_copyups = self.check_copyups
+        clone.copyup_declarations = self.copyup_declarations
         clone.check_definitions = self.check_definitions
         clone.ignored_sources = self.ignored_sources
+        clone.output_identities = self.output_identities
         clone.label_sources = self.label_sources
         clone.derived_synonyms = self.derived_synonyms
         clone.source_hashes = self.source_hashes
@@ -689,10 +704,12 @@ class DerivedLayerResolver:
                     elif operation == "shrink":
                         result = self._grow(result, -int(operand))
                     elif operation == "copyup":
-                        # Keep the local result.  Raw-type copy destinations
-                        # need hierarchy and must never be silently discarded.
+                        # A bare self-copy is the parent operation only.  For
+                        # sourced declarations, copying into a raw type needs
+                        # a parent plane; check planes are accumulated locally
+                        # by _evaluate_check, not by a second union here.
                         for operand_name in operand:
-                            if operand_name not in self.check_definitions:
+                            if operand_name in self.raw_identities and current.sources:
                                 raise UnresolvedSelectorError(
                                     f"CIF copyup at line {current.lineno} for {name} into raw/derived "
                                     f"plane {operand_name!r} requires hierarchy")
