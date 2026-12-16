@@ -1,0 +1,64 @@
+# Open questions and unresolved oracle evidence
+
+This is an evidence log, not a sign-off and not a skip list. Nothing here is a
+frozen fixture. Commands below were run with `PDK_ROOT=/opt/pdks` mounted
+read-only; no PDK or oracle tool was changed.
+
+## OQ-001 — IHP standard-cell `.mag` source is absent in the installed bundle
+
+`python3 packages/pijl-silicon/oracle/environment.py --pdk-root /opt/pdks`
+returns 1 and reports `missing_required = ["nand_mag"]` for `ihp-sg13g2`.
+The expected file is
+`libs.ref/sg13g2_stdcell/mag/sg13g2_nand2_1.mag`; the installed
+`sg13g2_stdcell` directory has `gds/`, `lef/`, `spice/`, `cdl/`, `lib/` and
+other views, but no `mag/` directory. GF180MCU and SKY130 have their nand2_1
+`.mag` files. IHP's GDS and LEF are present.
+
+Question for the core/IO flow: must Magic-based checks read IHP cells from GDS
+(the likely portable route), and should the inventory distinguish "view not
+shipped" from a corrupt installation? Do not fabricate or check in replacement
+`.mag` cells. The IHP Magic tech files themselves are present; completeness of
+its actual extraction behavior still needs a functional probe.
+
+## OQ-002 — Netgen 1.5.133 setup compatibility: three passing self-checks, not LVS sign-off
+
+Commit `4fb4fe3a22` adds `oracle/netgen_probe.py`. Reproduce all three:
+
+```sh
+python3 packages/pijl-silicon/oracle/netgen_probe.py --all \
+  --evidence-dir /tmp/netgen-probe-evidence
+```
+
+Observed exit status: 0. The script compares the installed library's real
+nand2_1 SPICE subcircuit with a byte-for-byte temporary copy because netgen
+refuses to compare circuits from the same input file. It requires exit 0,
+`Result: Circuits match uniquely.`, `LVS Done.`, and `Netlists match uniquely.`
+in the LVS log. All requirements passed for all three PDKs. Netgen identifies
+itself as **Netgen 1.5.133 compiled on Thu Dec 1 22:32:11 UTC 2022** and is
+invoked as `/usr/bin/netgen-lvs -batch lvs ...`.
+
+| family / cell | devices and nets in each circuit | source SPICE SHA-256 | setup SHA-256 |
+|---|---|---|---|
+| gf180mcuA / `gf180mcu_fd_sc_mcu7t5v0__nand2_1` | 2 `nfet_05v0`, 2 `pfet_05v0`; 8 nets | `0e126c5e10e45e705a83acfa47f6fd2c4ef0357e99c339dec43cdc16bfb13664` | `a73874fd005dfec093d723c00c0ef62d9ac07044e32103cc74098b1594e6fb6a` |
+| sky130A / `sky130_fd_sc_hd__nand2_1` | 2 `sky130_fd_pr__nfet_01v8`, 2 `sky130_fd_pr__pfet_01v8_hvt`; 8 nets | `6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3` | `7a33f3f54fab57a9d9b0887ac7b7b64ce6c454110e8b7f01f3cfb90a1282dc94` |
+| ihp-sg13g2 / `sg13g2_nand2_1` | 2 `sg13_lv_nmos`, 2 `sg13_lv_pmos`; 6 nets | `e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac` | `9981101e0bbe9d8f6af656f03475d0d00fb7507559645e85e4d9d5f704b3878e` |
+
+Raw stdout SHA-256 values for the run were respectively
+`c9bc70b936542093f9a3e7af2632f51bd0529fa59acd48e0b4e92ce5bfc64969`,
+`abd2744ff2f1f3073f52d64b8e66d1215948f084ca6858b1724f2eff2c58f5bc`, and
+`af577d3e2e64fe68ebba497d3b69e08119bb85ec019c203c4bd4bcab1e01d4eb`.
+The raw logs contain many `No property ... found for device ...` diagnostics
+and model pin-permutation notices. These have not been classified as harmless;
+they remain visible in the raw evidence. No incompatibility was observed in
+this limited setup probe. It does **not** establish Magic extraction-to-SPICE
+LVS, injected-open/short detection, or golden-fixture approval.
+
+## OQ-003 — Tool inventory smoke results need functional follow-up
+
+`oracle/environment.py` found Magic 8.3.715, ngspice, netgen-lvs 1.5.133 and
+IRSIM. Magic, netgen and ngspice returned 0 for their inventory commands.
+IRSIM returned 0 while its wrapper printed `application-specific
+initialization failed: no display name and no $DISPLAY environment variable`.
+That is not yet a successful IRSIM simulation check. Use `-noconsole` and an
+explicit command file for the later inverter fixture; do not treat the current
+inventory result as simulator compatibility evidence.
