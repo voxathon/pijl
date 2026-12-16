@@ -34,6 +34,7 @@ class Process:
     area_cap_af_um2: Mapping[str, float]
     perimeter_cap_af_um: Mapping[str, float]
     source: str
+    via_contact_resistance_mohm: Mapping[str, float] | None = None
 
 
 def _gf180() -> Process:
@@ -53,6 +54,7 @@ def _gf180() -> Process:
         {"m1": 29.304, "m2": 15.016, "m3": 10.094},
         {"m1": 40.002, "m2": 33.938, "m3": 30.707},
         "gf180mcuA-extract.tech variants () nominal",
+        {"m2c": 4500.0, "m3c": 4500.0},
     )
 
 
@@ -65,6 +67,7 @@ def _sky130() -> Process:
         {"li1": 36.888, "m1": 26.009, "m2": 18.430, "m3": 13.292},
         {"li1": 35.149, "m1": 36.253, "m2": 32.926, "m3": 36.470},
         "sky130A-extract.tech variants () nominal",
+        {"mcon": 9300.0, "m2c": 4500.0, "m3c": 3410.0},
     )
 
 
@@ -77,6 +80,7 @@ def _ihp() -> Process:
         {"m1": 35.015, "m2": 18.180, "m3": 11.994, "m4": 8.948, "m5": 7.136},
         {"m1": 39.585, "m2": 34.798, "m3": 31.352, "m4": 29.083, "m5": 27.527},
         "ihp-sg13g2-extract.tech variants () nominal",
+        {"via1": 9000.0, "via2": 9000.0, "via3": 9000.0, "via4": 9000.0},
     )
 
 

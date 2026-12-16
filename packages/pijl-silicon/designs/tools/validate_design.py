@@ -37,6 +37,30 @@ def top_endpoint(raw: dict, inputs: dict[str, int], outputs: dict[str, int]) -> 
     return name, lane
 
 
+def evaluate_bitset(tree, values: dict[str, int], mask: int) -> int:
+    """Evaluate a parsed Liberty expression on exact parallel bitsets."""
+    if tree.op == "const":
+        return mask if tree.value else 0
+    if tree.op == "name":
+        return values[tree.name]
+    if tree.op == "not":
+        return mask ^ evaluate_bitset(tree.args[0], values, mask)
+    if tree.op == "xor":
+        return evaluate_bitset(tree.args[0], values, mask) ^ evaluate_bitset(tree.args[1], values, mask)
+    args = [evaluate_bitset(arg, values, mask) for arg in tree.args]
+    if tree.op == "and":
+        result = mask
+        for arg in args:
+            result &= arg
+        return result
+    if tree.op == "or":
+        result = 0
+        for arg in args:
+            result |= arg
+        return result
+    raise AssertionError(tree.op)
+
+
 class MappedGraph:
     def __init__(self, doc: dict):
         self.doc = doc
@@ -50,6 +74,7 @@ class MappedGraph:
             raise AssertionError("duplicate net name")
         self.driver_net: dict[tuple[str, str], str] = {}
         self.load_net: dict[tuple[str, str], str] = {}
+        self.load_nets: dict[tuple[str, str], list[str]] = {}
         self.primary_input_nets: dict[tuple[str, int], list[str]] = {}
         self.primary_output_nets: dict[tuple[str, int], list[str]] = {}
         for name, net in self.nets.items():
@@ -72,9 +97,13 @@ class MappedGraph:
             for raw in net["loads"]:
                 if "cell" in raw:
                     key = (raw["cell"], raw["pin"])
+                    # A Q output may legitimately feed its own D hold input;
+                    # retain all loads for structural connectivity but the
+                    # unique input binding remains the actual D net.
                     if key in self.load_net:
                         raise AssertionError(f"{key}: multiple input nets")
                     self.load_net[key] = name
+                    self.load_nets.setdefault(key, []).append(name)
                     cell = self.cells[raw["cell"]]
                     if raw["pin"] not in cell["pins"]["ins"]:
                         raise AssertionError(f"{key}: load is not a declared input")
@@ -116,6 +145,7 @@ class MappedGraph:
         _, cells = load_liberty(pdk.cell_lib_path)
         library = {cell.name: cell for cell in cells}
         bindings = {}
+        bitset_bindings = {}
         for name, cell in self.cells.items():
             source = cell["source_generic_kind"]
             if source == "REG":
@@ -129,14 +159,16 @@ class MappedGraph:
             pin_map = cell["physical"]["pin_map"]
             if source == "TIEHI":
                 bindings[name] = ((), lambda values, tree=tree: int(tree.evaluate({})))
+                bitset_bindings[name] = ((), lambda values, mask, tree=tree: evaluate_bitset(tree, values, mask))
             else:
                 ins = tuple(pin_map[pin] for pin in ("a", "b") if pin in pin_map)
                 if tuple(cell["pins"]["ins"]) != ins:
                     raise AssertionError(f"{name}: physical/logical input order differs")
                 bindings[name] = (ins, lambda values, tree=tree: int(tree.evaluate(values)))
-        return bindings, library
+                bitset_bindings[name] = (ins, lambda values, mask, tree=tree: evaluate_bitset(tree, values, mask))
+        return bindings, library, bitset_bindings
 
-    def evaluate(self, inputs: dict[tuple[str, int], int], bindings: dict) -> dict[tuple[str, int], int]:
+    def evaluate(self, inputs: dict[tuple[str, int], int], bindings: dict, mask: int | None = None) -> dict[tuple[str, int], int]:
         cell_values: dict[tuple[str, str], int] = {}
         net_values: dict[str, int] = {}
         active: set[str] = set()
@@ -159,7 +191,7 @@ class MappedGraph:
                         raise AssertionError("whole-design combinational evaluation reached REG")
                     ins, function = bindings[raw["cell"]]
                     args = {pin: net_value(self.load_net[(raw["cell"], pin)]) for pin in ins}
-                    cell_values[key] = function(args)
+                    cell_values[key] = function(args) if mask is None else function(args, mask)
                 values.append(cell_values[key])
             if len(set(values)) != 1:
                 raise AssertionError(f"{name}: conflicting resolved values {values}")
@@ -187,16 +219,25 @@ def main() -> None:
         doc = json.loads(path.read_text())
         graph = MappedGraph(doc)
         structural = graph.validate_reachability()
-        bindings, _ = graph.liberty_bindings(doc["pdk"])
+        bindings, _, bitset_bindings = graph.liberty_bindings(doc["pdk"])
         input_count = sum(graph.inputs.values())
         sequential = any(cell["source_generic_kind"] == "REG" for cell in doc["cells"])
         vectors = None
         if not sequential and input_count <= args.exhaustive_input_limit:
             vectors = 1 << input_count
             keys = [(name, lane) for name, width in graph.inputs.items() for lane in range(width)]
-            for vector in range(vectors):
-                values = {key: (vector >> index) & 1 for index, key in enumerate(keys)}
-                graph.evaluate(values, bindings)
+            # Evaluate every vector at once as exact integer bitsets.  Iterating
+            # scalar vectors made the same proof unnecessarily take minutes.
+            # No sampling, modular arithmetic, or floating point is involved.
+            mask = (1 << vectors) - 1
+            values = {}
+            for index, key in enumerate(keys):
+                block = 1 << index
+                pattern = ((1 << block) - 1) << block
+                values[key] = sum(pattern << offset for offset in range(0, vectors, 2 * block))
+            outputs = graph.evaluate(values, bitset_bindings, mask)
+            if any(value < 0 or value > mask for value in outputs.values()):
+                raise AssertionError("bit-parallel result escaped exact vector mask")
         report = {"artifact": artifact, "pdk": doc["pdk"], "input_bits": input_count,
                   "structural": structural, "liberty_evaluated_cells": len(bindings),
                   "whole_design_vectors": vectors,
