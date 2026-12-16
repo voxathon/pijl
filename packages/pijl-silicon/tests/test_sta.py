@@ -41,6 +41,49 @@ def gf_library():
     return read_timing_library(pdk.cell_lib_path)
 
 
+def test_gf180_clkinv_lookup_matches_independent_decimal() -> None:
+    """OQ-017 smallest-arc calculation, independently checked with Decimal.
+
+    OpenSTA a259399c861a807c2592f7097eafdc45338e234f in explicit
+    ``lumped_cap`` mode returns these same table values for 20 ps input slew
+    and 0.003743 pF load.  The load is between 0.002416 and 0.007385 pF;
+    this check deliberately uses only the installed axes and source entries.
+    """
+    from decimal import Decimal, getcontext
+
+    from pijl_silicon.pdk import load
+    from pijl_silicon.sta import read_timing_library
+
+    getcontext().prec = 50
+    library = read_timing_library(load("gf180mcu").cell_lib_path)
+    arc = next(arc for arc in library.arcs[(GF, "ZN")]
+               if arc.related_pin == "I")
+    fraction = ((Decimal("0.003743") - Decimal("0.002416")) /
+                (Decimal("0.007385") - Decimal("0.002416")))
+    expected_ps = {
+        "cell_rise": Decimal("252.24489836989333869993962567921110887502515596700"),
+        "cell_fall": Decimal("180.22272086939021936003219963775407526665325015094"),
+        "rise_transition": Decimal("368.63077077882873817669551217548802575971020326021"),
+        "fall_transition": Decimal("241.85306902797343529885288790501106862547796337291"),
+    }
+    for kind, table in [*arc.delay.items(), *arc.transition.items()]:
+        # Exact 0.02 ns input row; interpolate only between load columns 1,2.
+        independent = (Decimal(str(table.values[0][1])) +
+                       (Decimal(str(table.values[0][2])) -
+                        Decimal(str(table.values[0][1]))) * fraction) * 1000
+        assert independent == expected_ps[kind]
+        lookup = library.table_seconds(table, 0.02e-9, 3.743e-15)
+        assert lookup.extrapolated == ()
+        assert lookup.value * 1e12 == pytest.approx(float(expected_ps[kind]), rel=2e-15)
+        if kind in {"rise_transition", "fall_transition"}:
+            # OpenSTA Liberty.hh:329-334: measured = table * slew derate.
+            assert library.output_slew_s(lookup.value) * 1e12 == pytest.approx(
+                float(expected_ps[kind] / 2), rel=2e-15)
+        off_grid = library.table_seconds(table, 0.021e-9, 3.743e-15)
+        assert off_grid.value != lookup.value
+        assert off_grid.extrapolated == ()
+
+
 def test_bilinear_interpolation_and_extrapolation_are_explicit():
     lookup = interpolate((0.0, 1.0), ((0.0, 2.0), (10.0, 12.0)), 0.25,
                          (0.0, 2.0), 0.5)
