@@ -242,3 +242,16 @@ def test_liberty_exhaustive_combinational_crosscheck_and_mismatch():
     report["vectors"][0]["observed"]["ZN"] = "0"
     mismatch = report["vectors"][0]["expected"]["ZN"] != report["vectors"][0]["observed"]["ZN"]
     assert mismatch is True
+
+
+def test_sky130_latch_hold_mismatch_is_preserved():
+    """Known engine/Liberty disagreement; do not turn this into an xfailing skip."""
+    graph = flatten(Netlist.load("sky130", root="/opt/pdks"), "sky130_fd_sc_hd__dlxtp_1")
+    result = simulate_events(graph, [
+        {"D": 0, "GATE": 0}, {"D": 1, "GATE": 1},
+        {"D": 0, "GATE": 0}, {"D": 0, "GATE": 1},
+    ])
+    observed = [sample["Q"] for sample in result.samples]
+    liberty_reference = [None, True, True, False]
+    assert observed == ["X", "1", "0", "0"]
+    assert observed[1:] != ["1" if value else "0" for value in liberty_reference[1:]]
