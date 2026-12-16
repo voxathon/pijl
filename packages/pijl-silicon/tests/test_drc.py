@@ -78,3 +78,23 @@ def test_deck_roundtrip_text_and_json():
     d = drc.parse_deck(text, "x")
     assert drc.parse_deck(drc.dump_deck(d), "x") == d
     assert drc.Deck.from_dict(d.as_dict()) == d
+
+
+def test_check_layers_layer_datatype_and_dict_records():
+    deck = drc.parse_deck("rule M1 width metal1 230\nrule M2 spacing metal1 metal2 200 touching_ok\n")
+    shapes = {
+        ("metal1", 0): [((0, 0), (100, 0), (100, 500), (0, 500))],
+        ("metal2", 0): [[250, 0, 550, 500]],
+    }
+    r = drc.check_layers(deck, shapes)
+    assert [v["rule"] for v in r["violations"]] == ["M1", "M2"]
+    assert r["violations"][0]["value"] == 100
+    assert r["violations"][1]["value"] == 150
+    recs = [
+        {"layer": 34, "datatype": 0, "points": [[0, 0], [100, 0], [100, 500], [0, 500]]},
+    ]
+    # GDS numbers need a deck using those names; check adapter shape handling.
+    r2 = drc.check_layers("rule W width 34 230\n", recs)
+    assert [v["rule"] for v in r2["violations"]] == ["W"]
+    r3 = drc.check_layers(deck, {"metal1": np.array([[0, 0, 400, 500]])})
+    assert r3["ok"] is True

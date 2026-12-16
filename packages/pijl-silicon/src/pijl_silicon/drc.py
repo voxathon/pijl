@@ -292,31 +292,42 @@ def _dist_rects(a: np.ndarray, b: np.ndarray) -> tuple[int, bool]:
 
 
 def _layer_rects(layers: Mapping[str, Any], selector: str) -> np.ndarray:
-    # Selector supports a single alias/layer plus comma lists and * suffix wildcard.
+    """Resolve a deck selector against named layers or ``name:datatype`` keys.
+
+    A bare name matches the exact name, ``name:<any>`` and an alias ending in
+    ``__name`` or ``_name`` (except overly broad suffix matches).  ``*`` and
+    ``suffix*``/``*prefix`` wildcards are supported.  Aliased layer groups are
+    resolved by the deck translator; the checker does not hard-code a PDK.
+    """
     names = [s.strip() for s in selector.split(",") if s.strip()]
     chunks = []
     for name in names:
-        if name.endswith("*") and name != "*":
-            prefix = name[:-1]
-            for key, val in layers.items():
-                if key == name or key.endswith(prefix) or key.startswith(prefix):
-                    chunks.append(parse_rects(val))
-        else:
-            matched = False
-            for key, val in layers.items():
-                if key == name or key.rsplit("__", 1)[-1] == name:
-                    chunks.append(parse_rects(val))
-                    matched = True
-                    break
-            if not matched:
-                for key, val in layers.items():
-                    base = key.rsplit("__", 1)[-1]
-                    if base.startswith(name + "_") or base == name + "2":
-                        chunks.append(parse_rects(val))
+        matched = False
+        for key, val in layers.items():
+            key_name = key.rsplit(":", 1)[0] if ":" in key else key
+            base = key_name.rsplit("__", 1)[-1]
+            hit = False
+            if name == "*":
+                hit = True
+            elif name.endswith("*"):
+                hit = key_name.startswith(name[:-1]) or base.startswith(name[:-1])
+            elif name.startswith("*"):
+                hit = key_name.endswith(name[1:]) or base.endswith(name[1:])
+            elif key == name or key_name == name or base == name:
+                hit = True
+            elif ":" not in name and key_name == name:
+                hit = True
+            if hit:
+                chunks.append(parse_rects(val))
+                matched = True
+        if not matched:
+            # Strip a trailing slash suffix in deck expressions like v1/m1:
+            # apply selector only to keys carrying that suffix is handled by
+            # the deck translator; keep no false positive here.
+            pass
     if not chunks:
         return np.empty((0, 4), dtype=np.int64)
     return _merge_layer(np.concatenate(chunks, axis=0))
-
 
 def check_width(rule: Rule, layer: np.ndarray) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
@@ -560,3 +571,61 @@ __all__ = [
     "dump_deck", "check", "check_width", "check_spacing", "check_surround",
     "check_area",
 ]
+
+
+
+def check_layers(deck: Deck | str, shapes: Mapping[Any, Any] | Iterable[Any],
+                 *, allow_unresolved: bool = False) -> dict[str, Any]:
+    """Stage-1 CLI/PDK handoff: check layer/datatype-keyed geometry.
+
+    ``shapes`` accepts the core contract's mapping (keys are layer names,
+    ``(layer, datatype)`` pairs or layer objects) and also a list of shape
+    records.  Records may be ``(layer, polygon_or_rect)``, dictionaries with
+    ``layer``/``datatype``/``points`` (or ``rect``/``bbox``), or ``(layer,
+    datatype, polygon_or_rect)``.  Coordinates are integer database units;
+    ``dbu_um`` and ``deck_unit_um`` (default 0.001) scale the rule values to
+    that grid explicitly.  No global PDK or I/O import is required.
+    """
+    if not isinstance(shapes, Mapping):
+        by_layer: dict[str, list[Any]] = {}
+        for item in shapes:
+            if isinstance(item, Mapping):
+                name = item.get("layer", item.get("name", ""))
+                dt = item.get("datatype")
+                geom = item.get("rect", item.get("bbox", item.get("points", item.get("polygon"))))
+                if isinstance(name, (tuple, list)):
+                    name = name[0]
+                key = f"{name}:{dt}" if dt is not None else str(name)
+                by_layer.setdefault(key, []).append(geom)
+            elif isinstance(item, (tuple, list)) and len(item) == 3:
+                by_layer.setdefault(f"{item[0]}:{item[1]}", []).append(item[2])
+            else:
+                name, geom = item
+                by_layer.setdefault(str(name), []).append(geom)
+    else:
+        by_layer = {}
+        for key, geom in shapes.items():
+            if isinstance(key, (tuple, list)):
+                key = f"{key[0]}:{key[1]}"
+            elif hasattr(key, "name"):
+                key = str(key.name)
+            by_layer[str(key)] = list(geom) if isinstance(geom, (list, tuple)) and not isinstance(geom, np.ndarray) else geom
+    # Resolve a selector against named layer/datatype keys.  ``layer:dt`` is
+    # exact; a bare layer matches all its datatypes and common ``layer__dt``.
+    normalized = {}
+    for key, value in by_layer.items():
+        if isinstance(value, np.ndarray) and value.ndim == 2 and value.shape[1] == 2:
+            value = rectangles_from_polygons({key: value})
+        elif isinstance(value, (list, tuple)) and value and isinstance(value[0], (list, tuple, np.ndarray)):
+            # list of polygon vertices vs list of shapes
+            try:
+                arr = np.asarray(value)
+                if arr.ndim == 2 and arr.shape[1] == 2:
+                    value = rectangles_from_polygons({key: value})
+                else:
+                    chunks = [rectangles_from_polygons({key: [v]}) if np.asarray(v).ndim == 2 and np.asarray(v).shape[1] == 2 else parse_rects(v) for v in value]
+                    value = np.concatenate(chunks, axis=0) if chunks else np.empty((0, 4), dtype=np.int64)
+            except (ValueError, IndexError):
+                pass
+        normalized[key] = value
+    return check(deck, normalized, allow_unresolved=allow_unresolved)
