@@ -1,3 +1,36 @@
+## 2026-12-16 — latest main 6e8276304d and independent physical findings (silicon-core/8f44)
+
+* Fast-forwarded to integrated main `6e8276304d`, which includes core
+  `13d1082b50` (nested-output CLI fix and latest reconciliation), physical
+  oracle rebased `2881e3c61b`, placement `92ec75b9f7`, DRC `cb1615264b` and
+  final STA setup/polarity arcs `591770ba34`. Core fast CLI+PDK exact run:
+  **25 passed, 11 deselected in 48.29s**. Integrator reproduced CLI **21
+  passed in 80.35s**, placement full **31 passed in 315.06s**, DRC full **45
+  passed in 2.36s**, physical oracle fast **27 passed, 17 deselected in
+  0.32s**, STA full **29 passed in 131.65s**. A local unfiltered CLI+PDK run
+  on earlier main `bb4b8efde7` exceeded a 600s timeout; no counts are inferred
+  from that interrupted run. Authoritative newest-main full-package totals
+  are still not posted; Stage 0 remains unclaimed.
+* Independent oracle/d1ce confirms the exact integrated main `bb4b8efde7`
+  routed GF180 GDS hash and reports **zero TEXT**, **2 Magic DRC regions**, and
+  all **6 netgen reference pins missing/altered**. An earlier oracle predicate
+  bug (stdout device uniqueness could incorrectly imply match) is corrected in
+  candidate `aa147ae7b9`, pending integration. Required top text identities
+  are a/y/VDD/VSS on 34/10 and VNW/VPW on 21/10/204/10 on connected actual
+  geometry. These independent physical failures supersede self-reported CLI
+  null/success fields; routed files alone are not DRC/LVS evidence.
+* Oracle/04e2's rebased full oracle suite on candidate `2881e3c61b`: **43
+  passed, 1 skipped, 3 subtests passed in 405.86s**. `-rs` identifies the sole
+  skip as the pre-existing archive test because the candidate commit is not
+  available to git; it is not a hidden external-tool skip. Rebased tip passed
+  fast 27/17 deselected at main `6e8276304d`. No fixture freeze or routed-LVS
+  claim.
+* Route/bc20 candidate `d77cf5f875` reports real sky130 seed 0/23 both 2/0 and
+  full route **21 passed in 162.46s**; GF180/IHP seed 23 are 2/0 on its merged
+  main. This is not yet integrated at `6e8276304d`; its top/body text and
+  physical corrections remain in progress. Extract still reports
+  `not_implemented` on this main; no real RC or STA extracted-load claim.
+
 ## 2026-12-16 — integrated IO/route slice, core tests and remaining gates (silicon-core/8f44)
 
 * Core branch now merges integrated main `bb4b8efde7` (local tip `2f0252fcd6`),
