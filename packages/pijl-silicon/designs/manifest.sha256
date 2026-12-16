@@ -2,3 +2,5 @@
 d70f109c0658d63b0a4dd08ed0759482d4ed7a584e4ae778494dfebf9a77cc9d  inverter/v1/macro.json
 9e40f0f7dfddd82756bd7b86eeeeaf3cb541a66a32ec52ee6ce641125bd836dc  nand2/v1/generic.json
 4c9aff47e542b2725454417c0630c074bf93eb65d999c53cfcc22efc39d049f1  nand2/v1/macro.json
+fb656bebccb63164e23e4babea81065db7d0e1a89634cd97ee62ed4ec89fa6e9  half_adder/v1/generic.json
+1013a7471b4be3f94fd623f7e79fee06ac8c89b944a1ee4a9aaa16654acfd1de  half_adder/v1/macro.json
