@@ -143,8 +143,13 @@ def lvs_predicate(raw: str, comparison_log: str, returncode: int = 0) -> dict:
     # The detailed pin table is written to comp.out, not necessarily stdout.
     # Netgen may alter an empty extracted pin list to match the reference and
     # still print a unique circuit match.  That is a mismatch, never a pass.
+    # Netgen 1.5.133's detailed table marks mismatched rows with
+    # ``**Mismatch**``; those rows need not contain the word "pin".  Accepting
+    # only prose diagnostics would turn a visibly bad port table into a pass.
     pin_mismatch = bool(re.search(
         r"(?im)^.*pin.*(?:mismatch|not equivalent)", raw + "\n" + comparison_log))
+    pin_mismatch = pin_mismatch or bool(re.search(
+        r"\*\*\s*mismatch\s*\*\*", comparison_log, re.IGNORECASE))
     missing_pin = bool(re.search(
         r"\(no matching pin\)|\(no pins\)", comparison_log))
     not_checked = bool(re.search(r"(?im)^.*Not checked\.?$", raw + "\n" + comparison_log))

@@ -774,6 +774,25 @@ Circuits match uniquely.
         self.assertTrue(result["missing_pin_reported"])
         self.assertFalse(result["valid"])
 
+    def test_netgen_table_mismatch_rows_reject_superficial_unique_match(self):
+        module = load("layout_verification")
+        # Actual Debian netgen 1.5.133 comp.out syntax: the row does not
+        # contain the word "pin" and no "(no matching pin)" text is required.
+        log = """Netlists match uniquely.
+Subcircuit pins:
+a                                          |VSS **Mismatch**
+y                                          |y
+VDD                                        |a **Mismatch**
+Cell pin lists are equivalent.
+Circuits match uniquely.
+"""
+        result = module.lvs_predicate(
+            "Result: Circuits match uniquely.\nLVS Done.\n", log, 0)
+        self.assertTrue(result["circuits_match_uniquely"])
+        self.assertTrue(result["netlists_match_uniquely"])
+        self.assertTrue(result["pin_mismatch_reported"])
+        self.assertFalse(result["valid"])
+
     def test_lvs_done_but_not_checked_is_not_valid(self):
         module = load("layout_verification")
         result = module.lvs_predicate(
