@@ -439,3 +439,154 @@ def test_real_cell_drc_comparison_preserves_execution_blocker():
     assert "alldiffmv" in cell["ours"]["error"]
     assert cell["agreement"] is None
     assert cell["magic"]["reasons"] == []
+
+
+# --- Independent transistor simulation comparison contract -----------------
+from sim_contract import (
+    ContractError, SCHEMA, _json_no_duplicates, compare_logical, compare_waveform,
+    logic_level, make_reference_vectors, validate_vectors,
+)
+from sim_ngspice import candidate_to_logical, parse_ngspice, vectors_for
+
+
+def _ref(bits=((0, "1"), (1, "0")), pin="I", vdd=1.8):
+    return make_reference_vectors(
+        [{"inputs": {pin: bit}, "output_volts": (vdd if state == "1" else 0.0)}
+         for bit, state in bits], (pin,), "Y", vdd)
+
+
+def _candidate(bits=((0, "1"), (1, "0")), pin="I"):
+    return [{"inputs": {pin: str(bit)}, "output": state} for bit, state in bits]
+
+
+def test_logical_contract_positive_and_negative_controls():
+    reference = _ref()
+    positive = compare_logical(_candidate(), reference, ("I",), "Y")
+    assert positive["agree"] is True
+    assert positive["candidate_valid"] is True and positive["oracle_valid"] is True
+    inverted = compare_logical(_candidate(((0, "0"), (1, "1"))), reference, ("I",), "Y")
+    assert inverted["agree"] is False
+    assert [item["kind"] for item in inverted["mismatches"]] == ["output", "output"]
+    dropped = compare_logical(_candidate()[:1], reference, ("I",), "Y")
+    assert dropped["agree"] is False
+    assert dropped["mismatches"][0]["kind"] == "vector_count"
+    reordered = compare_logical(list(reversed(_candidate())), reference, ("I",), "Y")
+    assert reordered["agree"] is False
+    assert [item["kind"] for item in reordered["mismatches"]] == ["inputs", "output", "inputs", "output"]
+    unknown = compare_logical(_candidate(((0, "X"), (1, "0"))), reference, ("I",), "Y")
+    assert unknown["agree"] is False and unknown["candidate_valid"] is False
+    bad_ref = make_reference_vectors(
+        [{"inputs": {"I": 0}, "output_volts": 0.9}], ("I",), "Y", 1.8)
+    assert bad_ref["valid"] is False
+    assert compare_logical(_candidate(), bad_ref, ("I",), "Y")["agree"] is False
+    assert logic_level(1.62, 1.8, "edge")[0] == "1"
+    assert logic_level(0.18, 1.8, "edge")[0] == "0"
+
+
+def test_strict_json_and_ngspice_parser_reject_ambiguity():
+    with pytest.raises(ContractError):
+        _json_no_duplicates('{"valid": true, "valid": false}')
+    rows = vectors_for(("A1", "A2"))
+    assert rows == [{"A1": 0, "A2": 0}, {"A1": 1, "A2": 0},
+                    {"A1": 0, "A2": 1}, {"A1": 1, "A2": 1}]
+    text = "SIMREF_0_BEGIN\nv(a1) = 0\nv(a2) = 0\nv(zn) = 1.8\nSIMREF_0_END\n"
+    parsed = parse_ngspice(text, rows[:1], ("A1", "A2"), "ZN", 1.8)
+    assert parsed["valid"] and parsed["measured"][0]["output_volts"] == 1.8
+    assert parse_ngspice(text.replace("v(zn)", "v(unknown)"), rows[:1],
+                         ("A1", "A2"), "ZN", 1.8)["valid"] is False
+    assert parse_ngspice(text.replace("v(zn)", "v(zn) = 0.8\nv(zn)"), rows[:1],
+                         ("A1", "A2"), "ZN", 1.8)["valid"] is False
+    assert parse_ngspice(text + "unknown model bad\n", rows[:1],
+                         ("A1", "A2"), "ZN", 1.8)["valid"] is False
+    assert parse_ngspice(text.replace("v(a1) = 0", "v(a1) = 0.4"), rows[:1],
+                         ("A1", "A2"), "ZN", 1.8)["valid"] is False
+
+
+def _candidate_document(states=("1", "0"), inputs=({"I": 0}, {"I": 1})):
+    return {
+        "schema": "pijl-silicon-sim-vectors/1", "ok": True,
+        "events": [{"index": i, "inputs": inputs[i], "outputs": {"Y": state},
+                    "converged": True} for i, state in enumerate(states)],
+    }
+
+
+def test_candidate_adapter_preserves_execution_failure_and_unknowns():
+    good, valid, errors = candidate_to_logical(_candidate_document(), ("I",), "Y")
+    assert valid and not errors
+    assert good == _candidate()
+    bad = _candidate_document(states=("X", "0"))
+    rows, valid, errors = candidate_to_logical(bad, ("I",), "Y")
+    assert valid  # extraction is valid; strict logical validation rejects X.
+    assert compare_logical(rows, _ref(), ("I",), "Y")["candidate_valid"] is False
+    bad["events"][0]["converged"] = False
+    rows, valid, errors = candidate_to_logical(bad, ("I",), "Y")
+    assert not valid and "unconverged" in errors[0]
+    bad = _candidate_document()
+    bad["ok"] = False
+    _, valid, errors = candidate_to_logical(bad, ("I",), "Y")
+    assert not valid and errors == ["candidate engine did not report ok=true"]
+
+
+def test_comparator_negative_end_to_end_without_external_tool(tmp_path):
+    from sim_ngspice import compare
+    path = tmp_path / "candidate.json"
+    data = _candidate_document(states=("1", "0"))
+    data.update(pdk="sky130", cell="sky130_fd_sc_hd__inv_1", inputs=["A"], outputs=["Y"],
+                supply_volts=1.8)
+    for event in data["events"]:
+        event["inputs"] = {"A": event["inputs"]["I"]}
+    path.write_text(json.dumps(data))
+    result = compare(Path("/opt/pdks"), "sky130", "inv", path, executable="/definitely/missing/ngspice")
+    assert result["candidate_valid"] is True
+    assert result["oracle_valid"] is False and result["agree"] is False
+    assert result["candidate_provenance"]["sha256"]
+
+
+def test_comparator_rejects_mismatched_cell_identity(tmp_path):
+    from sim_ngspice import compare
+    path = tmp_path / "candidate.json"
+    path.write_text(json.dumps(_candidate_document()))
+    result = compare(Path("/opt/pdks"), "sky130", "inv", path, executable="/definitely/missing/ngspice")
+    assert not result["candidate_valid"] and not result["oracle_valid"] and not result["agree"]
+    assert any("identity" in error for error in result["errors"])
+
+
+def test_waveform_contract_exact_times_tolerance_and_negative_controls():
+    ref = {"valid": True, "samples": [{"time_ns": 0, "volts": 0.0},
+                                      {"time_ns": 1, "volts": 1.8}]}
+    near = [{"time_ns": 0, "volts": 0.0179}, {"time_ns": 1, "volts": 1.7821}]
+    result = compare_waveform(near, ref, vdd=1.8)
+    assert result["agree"] and result["tolerance_volts"] == pytest.approx(0.018)
+    assert result["max_abs_error_volts"] == pytest.approx(0.0179)
+    beyond = compare_waveform([near[0] | {"volts": 0.0181}, near[1]], ref, vdd=1.8)
+    assert beyond["agree"] is False and beyond["mismatches"][0]["kind"] == "volts"
+    shifted = compare_waveform([{"time_ns": 0, "volts": 0},
+                                {"time_ns": 1.0001, "volts": 1.8}], ref, vdd=1.8)
+    assert shifted["agree"] is False and shifted["mismatches"][0]["kind"] == "time"
+    assert compare_waveform(ref["samples"][:1], ref, vdd=1.8)["agree"] is False
+    duplicate = compare_waveform([{"time_ns": 0, "volts": 0},
+                                  {"time_ns": 0, "volts": 1.8}], ref, vdd=1.8)
+    assert not duplicate["candidate_valid"] and not duplicate["agree"]
+    nonfinite = compare_waveform([{"time_ns": 0, "volts": 0},
+                                  {"time_ns": 1, "volts": float("nan")}], ref, vdd=1.8)
+    assert not nonfinite["candidate_valid"] and not nonfinite["agree"]
+    failed_ref = compare_waveform(near, {"valid": False, "samples": ref["samples"]}, vdd=1.8)
+    assert failed_ref["candidate_valid"] and not failed_ref["oracle_valid"]
+    assert not failed_ref["agree"]
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(("family", "kind"), [
+    (family, kind) for family in ("gf180mcu", "sky130", "ihp-sg13g2")
+    for kind in ("inv", "nand2")
+])
+def test_real_ngspice_logical_reference_all_pdk_cells(family, kind, tmp_path):
+    """Real external model execution health; no candidate agreement implied."""
+    from sim_ngspice import reference
+    result = reference(Path("/opt/pdks"), family, kind, evidence=tmp_path)
+    assert result["valid"], result["errors"]
+    assert result["returncode"] == 0
+    assert len(result["measured"]) == (2 if kind == "inv" else 4)
+    assert all(row["output"] in ("0", "1") for row in result["vectors"])
+    assert (tmp_path / f"{family}-{kind}.cir").is_file()
+    assert (tmp_path / f"{family}-{kind}.ngspice.txt").is_file()
