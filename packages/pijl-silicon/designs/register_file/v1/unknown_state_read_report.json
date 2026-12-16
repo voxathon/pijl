@@ -1,0 +1,171 @@
+{
+  "claim": "bounded exact read comparison only; no parity or stage claim",
+  "families": [
+    {
+      "comparison": "exact string equality per scalar output; X is not a wildcard",
+      "converged_events": 20,
+      "design_artifact": "designs/register_file/v3/gf180mcu.json",
+      "design_sha256": "83f8cf3adaebf5d9fe7f3aabdbdc96c08de7b7c9fec42d989186884c9b388826",
+      "expected_unknown_read_bits": 80,
+      "expected_value_histogram": {
+        "0": 28,
+        "1": 52,
+        "X": 80
+      },
+      "mismatch_count": 0,
+      "mismatches": [],
+      "never_written_addresses": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        13,
+        14
+      ],
+      "nonconverged_events": [],
+      "observations": 160,
+      "observed_value_histogram": {
+        "0": 28,
+        "1": 52,
+        "X": 80
+      },
+      "ok": true,
+      "pdk": "gf180mcu",
+      "read_bit_observations_on_never_written_addresses": 24,
+      "reference": "pijl-silicon-register-file-unknown-state-reference-v1",
+      "reset_or_initial_state_injected": false,
+      "scope": "bounded existing-stimulus transistor reads versus an explicit-X architectural reference; not whole-design, IRSIM, stage, or parity proof",
+      "stimulus": {
+        "cycles": 10,
+        "random_count": 2,
+        "read_phase": "clk=0 before each rising-edge reference write",
+        "seed": 0,
+        "source": "designs/tools/build_ladder.py:register_file_vectors"
+      },
+      "written_addresses": [
+        0,
+        1,
+        12,
+        15
+      ]
+    },
+    {
+      "comparison": "exact string equality per scalar output; X is not a wildcard",
+      "converged_events": 20,
+      "design_artifact": "designs/register_file/v3/sky130.json",
+      "design_sha256": "ec6012f828efdbfa5c5ec2440dacdf473ad1fb8ed6956c8b44064380108c74c1",
+      "expected_unknown_read_bits": 80,
+      "expected_value_histogram": {
+        "0": 28,
+        "1": 52,
+        "X": 80
+      },
+      "mismatch_count": 0,
+      "mismatches": [],
+      "never_written_addresses": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        13,
+        14
+      ],
+      "nonconverged_events": [],
+      "observations": 160,
+      "observed_value_histogram": {
+        "0": 28,
+        "1": 52,
+        "X": 80
+      },
+      "ok": true,
+      "pdk": "sky130",
+      "read_bit_observations_on_never_written_addresses": 24,
+      "reference": "pijl-silicon-register-file-unknown-state-reference-v1",
+      "reset_or_initial_state_injected": false,
+      "scope": "bounded existing-stimulus transistor reads versus an explicit-X architectural reference; not whole-design, IRSIM, stage, or parity proof",
+      "stimulus": {
+        "cycles": 10,
+        "random_count": 2,
+        "read_phase": "clk=0 before each rising-edge reference write",
+        "seed": 0,
+        "source": "designs/tools/build_ladder.py:register_file_vectors"
+      },
+      "written_addresses": [
+        0,
+        1,
+        12,
+        15
+      ]
+    },
+    {
+      "comparison": "exact string equality per scalar output; X is not a wildcard",
+      "converged_events": 20,
+      "design_artifact": "designs/register_file/v3/ihp-sg13g2.json",
+      "design_sha256": "41805bb24ce89e7d3cab976cfb12c30555f53b5913b307052e2b6c161e5cc297",
+      "expected_unknown_read_bits": 80,
+      "expected_value_histogram": {
+        "0": 28,
+        "1": 52,
+        "X": 80
+      },
+      "mismatch_count": 0,
+      "mismatches": [],
+      "never_written_addresses": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        13,
+        14
+      ],
+      "nonconverged_events": [],
+      "observations": 160,
+      "observed_value_histogram": {
+        "0": 28,
+        "1": 52,
+        "X": 80
+      },
+      "ok": true,
+      "pdk": "ihp-sg13g2",
+      "read_bit_observations_on_never_written_addresses": 24,
+      "reference": "pijl-silicon-register-file-unknown-state-reference-v1",
+      "reset_or_initial_state_injected": false,
+      "scope": "bounded existing-stimulus transistor reads versus an explicit-X architectural reference; not whole-design, IRSIM, stage, or parity proof",
+      "stimulus": {
+        "cycles": 10,
+        "random_count": 2,
+        "read_phase": "clk=0 before each rising-edge reference write",
+        "seed": 0,
+        "source": "designs/tools/build_ladder.py:register_file_vectors"
+      },
+      "written_addresses": [
+        0,
+        1,
+        12,
+        15
+      ]
+    }
+  ],
+  "format": "pijl-silicon-register-file-unknown-state-read-report",
+  "ok": true,
+  "reference_version": "pijl-silicon-register-file-unknown-state-reference-v1",
+  "version": 1
+}
