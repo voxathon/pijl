@@ -51,3 +51,12 @@ def test_core_gds_layer_identity_is_explicit():
     assert layer_name("gf180mcu", 34, 5) == "gds_34_5"
     assert named_layers("sky130", [(68, 20)]) == {"m1": (68, 20)}
     assert {v.name: v.key for v in gds_layers("ihp-sg13g2")}["m6"] == (126, 0)
+
+
+def test_pdk_deck_resolution_is_explicit():
+    from pijl_silicon.drc import parse_deck
+    pdk = load("gf180mcu")
+    layers = pdk.deck_layers(parse_deck("rule M1 width m1 230\n"))
+    assert layers == {"m1": (34, 0)}
+    with pytest.raises(ValueError, match="comp_mv"):
+        pdk.deck_layers(parse_deck("rule D width comp_mv 300\n"))
