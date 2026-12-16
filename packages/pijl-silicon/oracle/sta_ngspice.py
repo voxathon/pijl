@@ -417,6 +417,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("mode", choices=("candidate", "reference", "compare", "self-test"))
     parser.add_argument("kind", nargs="?", choices=tuple(SPECS))
     parser.add_argument("candidate", nargs="?", type=Path)
+    parser.add_argument("--candidate-commit")
     parser.add_argument("--pdk-root", type=Path, default=Path(os.environ.get("PDK_ROOT", "/opt/pdks")))
     parser.add_argument("--ngspice", default=os.environ.get("NGSPICE") or shutil.which("ngspice") or "/usr/bin/ngspice")
     parser.add_argument("--evidence-dir", type=Path)
