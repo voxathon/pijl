@@ -153,10 +153,13 @@ class MappedDesignSimulator:
                 raise NetlistError(f"combinational cycle through mapped cell {name}")
             # A Q->D self-loop must not cause the instance to cache an event
             # while other non-feedback inputs are still being discovered.
-            # Provisional power-up Q is X and is never entered in the cache.
+            # Sample the previous settled output, not the output being
+            # computed by this edge. Power-up output remains explicitly X.
             for pin in instance.graph.outputs:
                 if (name, pin) not in self._cell_values:
-                    self._cell_values[(name, pin)] = "X"
+                    previous = (instance.snapshot.outputs.get(pin, "X")
+                                if instance.snapshot is not None else "X")
+                    self._cell_values[(name, pin)] = previous
             return instance.snapshot
         self._cell_active.add(name)
         snapshot = instance.step(self._cell_inputs(name))
@@ -224,16 +227,28 @@ class MappedDesignSimulator:
         # State-holding instances must see the new clock before downstream
         # combinational reads.  Their internal event deltas remain owned by
         # SwitchSimulator.run; no expected state is injected here.
-        # Prime a self-referential Q->D input without entering that partial
-        # event into the instance cache, then evaluate the complete inputs.
+        # Sample every sequential input before applying any edge. In
+        # particular, Q->D feedback must see the previous settled Q. Publishing
+        # each new Q immediately would both leave its primed net-cache entry
+        # stale and make later registers race earlier ones on the same edge.
+        pending: dict[str, dict[str, Any]] = {}
         for name in self.sequential:
             instance = self.instances[name]
             self._cell_active.add(name)
             try:
-                self._cell_inputs(name)
+                pending[name] = self._cell_inputs(name)
             finally:
                 self._cell_active.remove(name)
-            self._step_cell(name)
+        # Discard combinational/net values derived from the old outputs. Seed
+        # the new evaluation only with settled sequential outputs, so no
+        # provisional feedback value can leak to a top-level read.
+        self._cell_values = {}
+        self._net_values = {}
+        for name in self.sequential:
+            instance = self.instances[name]
+            snapshot = instance.step(pending[name])
+            for pin in instance.graph.outputs:
+                self._cell_values[(name, pin)] = snapshot.outputs.get(pin, "X")
         outputs = {}
         for name, width in self.outputs.items():
             for lane in range(width):
