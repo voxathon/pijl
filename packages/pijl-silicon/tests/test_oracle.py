@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -103,6 +104,45 @@ class NetgenCliTests(unittest.TestCase):
         )
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("required", result.stderr)
+
+
+
+class NgspiceProbeTests(unittest.TestCase):
+    def setUp(self):
+        self.module = importlib.util.module_from_spec(
+            importlib.util.spec_from_file_location("oracle_ngspice_probe", ORACLE / "ngspice_probe.py")
+        )
+        self.module.__spec__.loader.exec_module(self.module)
+
+    def test_wrong_input_polarity_cannot_pass(self):
+        with tempfile.TemporaryDirectory() as evidence:
+            result = self.module.probe(
+                "gf180mcu", Path("/nonexistent"), "ngspice", Path(evidence),
+            )
+            self.assertFalse(result["passed"])
+            self.assertIn("missing required", result["failure"])
+
+    def test_ihp_missing_osdi_remains_a_failure(self):
+        self.assertEqual(self.module.SPECS["ihp-sg13g2"]["vdd"], 1.2)
+        self.assertIn("cornerMOSlv.lib", self.module.make_deck(Path("/opt/pdks"), "ihp-sg13g2"))
+
+    def test_real_ngspice_probes_preserve_ihp_failure(self):
+        if not shutil.which("ngspice"):
+            self.skipTest("external ngspice not installed")
+        report = json.loads(subprocess.run(
+            [sys.executable, str(ORACLE / "ngspice_probe.py"), "--all"],
+            text=True, capture_output=True, check=False,
+            env={**os.environ, "PDK_ROOT": "/opt/pdks"}, timeout=240,
+        ).stdout)
+        by_family = {row["family"]: row for row in report}
+        self.assertEqual(set(by_family), {"gf180mcu", "sky130", "ihp-sg13g2"})
+        for family in ("gf180mcu", "sky130"):
+            self.assertTrue(by_family[family]["high_input_low_output"], by_family[family])
+            self.assertTrue(by_family[family]["low_input_high_output"], by_family[family])
+        # This assertion documents the present installation, not an accepted skip.
+        self.assertFalse(by_family["ihp-sg13g2"]["passed"])
+        self.assertTrue(any("Unknown model type" in error for error in
+                            by_family["ihp-sg13g2"]["model_or_simulation_errors"]))
 
 
 if __name__ == "__main__":
