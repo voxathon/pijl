@@ -78,7 +78,7 @@ def test_gds_adapter_preserves_identity_and_rejects_derived_selector(monkeypatch
 
     class Layout:
         shapes = (Shape(34, 0, [(0, 0), (230, 0), (230, 300), (0, 300), (0, 0)]),
-                  Shape(112, 1, [(0, 0), (10, 0), (10, 10), (0, 10)]))
+                  Shape(999, 99, [(0, 0), (10, 0), (10, 10), (0, 10)]))
         top = "top"
 
     class Library:
@@ -90,7 +90,7 @@ def test_gds_adapter_preserves_identity_and_rejects_derived_selector(monkeypatch
     value = adapter.gds_polygons(load("gf180mcu"), Library(),
                                  parse_deck("rule M1 width m1 230\n"))
     assert value.polygons["m1"] == ([0, 0, 230, 300],)
-    assert value.ignored_identities == ((112, 1, 1),)
+    assert value.ignored_identities == ((999, 99, 1),)
     assert value.dbu_per_um == 1000
     with pytest.raises(ValueError, match="comp_mv"):
         adapter.gds_polygons(load("gf180mcu"), Library(),
@@ -147,14 +147,16 @@ def test_gds_adapter_supplies_raw_sources_for_derived_selectors(monkeypatch):
     rectangle = [(0, 0), (230, 0), (230, 300), (0, 300), (0, 0)]
     class Layout:
         shapes = (Shape(21, 0, rectangle), Shape(22, 0, rectangle),
-                  Shape(112, 1, rectangle))
+                  Shape(32, 0, rectangle), Shape(55, 0, rectangle),
+                  Shape(999, 99, rectangle))
         top = "top"
 
     class Library:
         pass
 
     class Resolver:
-        raw_identities = {"NWELL": (21, 0), "l01": (21, 0), "DIFF": (22, 0)}
+        raw_identities = {"NWELL": (21, 0), "l01": (21, 0), "DIFF": (22, 0),
+                          "NPLUS": (32, 0), "DUALGATE": (55, 0)}
 
         def __init__(self):
             self.raw = None
@@ -167,23 +169,27 @@ def test_gds_adapter_supplies_raw_sources_for_derived_selectors(monkeypatch):
             assert allow_unused is True
             # The derived selector needs NWELL even though DIFF is unused by
             # this deck. Both raw streams must nevertheless be available.
-            assert set(self.raw) == {"NWELL", "l01", "DIFF"}
+            assert set(self.raw) == {"NWELL", "l01", "DIFF", "NPLUS", "DUALGATE"}
             assert self.raw["NWELL"].tolist() == [[0, 0, 230, 300]]
             assert self.raw["l01"].tolist() == self.raw["NWELL"].tolist()
             assert self.raw["DIFF"].tolist() == self.raw["NWELL"].tolist()
+            assert self.raw["NPLUS"].tolist() == self.raw["NWELL"].tolist()
+            assert self.raw["DUALGATE"].tolist() == self.raw["NWELL"].tolist()
             return {"allnwell": self.raw["NWELL"]}
 
     resolver = Resolver()
     monkeypatch.setattr(adapter, "_raw_source_identities",
                         lambda pdk: (resolver, {(21, 0): ["NWELL", "l01"],
-                                                (22, 0): ["DIFF"]}))
+                                                (22, 0): ["DIFF"],
+                                                (32, 0): ["NPLUS"],
+                                                (55, 0): ["DUALGATE"]}))
     monkeypatch.setattr(adapter, "flatten_gds", lambda library, top=None: Layout(), raising=False)
     monkeypatch.setattr(adapter, "convert_to_dbu", lambda layout, target: layout, raising=False)
     monkeypatch.setattr(adapter, "read", lambda source: Library(), raising=False)
     value = adapter.gds_polygons(load("gf180mcu"), Library(),
                                  parse_deck("rule N width allnwell 860\n"))
     assert value.polygons["allnwell"] == ([0, 0, 230, 300],)
-    assert value.ignored_identities == ((112, 1, 1),)
+    assert value.ignored_identities == ((999, 99, 1),)
 
 
 def test_gds_adapter_still_rejects_unresolved_derived_selector(monkeypatch):

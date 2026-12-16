@@ -79,11 +79,13 @@ def gds_polygons(pdk: "Pdk", source, deck, *, top: str | None = None,
     # deliberately separate from Pdk.deck_layers(), whose raw-only API is used
     # by callers that must reject derived selectors.
     resolver, source_names = _raw_source_identities(pdk)
-    # Keep the raw-only public mapping authoritative for raw-vs-annotation
-    # classification. Derived selectors are the sole reason to use the full CIF
-    # source map below; a datatype merely mentioned by a different layer must
-    # not turn an unmapped annotation into physical paint.
+    # The raw-only public mapping remains authoritative for annotation/ignored
+    # classification. Physical collection additionally accepts every installed
+    # CIF input identity: real cells contain source streams such as GF180 NPLUS
+    # (32/0) and DUALGATE (55/0) even when the translated deck has no same-named
+    # selector. Dropping those inputs would silently corrupt derived geometry.
     raw_identities = pdk.deck_layers()
+    physical_identities = set(raw_identities.values()) | set(source_names)
     read_gds = globals().get("read", read)
     library = read_gds(source) if not isinstance(source, GDSLibrary) else source
     target = Fraction(dbu_per_um)
@@ -94,7 +96,7 @@ def gds_polygons(pdk: "Pdk", source, deck, *, top: str | None = None,
     ignored: Counter[tuple[int, int]] = Counter()
     for shape in layout.shapes:
         identity = (shape.layer, shape.datatype)
-        if identity not in raw_identities.values():
+        if identity not in physical_identities:
             ignored[identity] += 1
             continue
         if shape.kind != "boundary":
