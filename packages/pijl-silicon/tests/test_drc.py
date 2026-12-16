@@ -384,3 +384,32 @@ def test_public_narrow_resolver_keeps_unknown_selectors_visible():
     assert result.metrics["covered_rule_count"] == 1
     assert "comp" in result.unresolved
     assert "m1" in result.layers
+
+
+@pytest.mark.slow
+def test_repeated_cif_layer_declarations_union_paint():
+    # NWELL and PFET-derived nwell are separate installed declarations. Keeping
+    # only the last one silently discarded the drawn well.
+    result = drc.resolve_layers(
+        "gf180mcu", "/opt/pdks",
+        {"NWELL": [(0, 0, 1000, 1000)], "NWELLTXT": [],
+         "BJTDEF": [], "BJTDRC": []},
+        drc.parse_deck("rule N width nwell 100\n"),
+    )
+    assert "nwell" in result.layers
+    assert result.layers["nwell"].tolist() == [[0, 0, 1000, 1000]]
+    assert result.metrics["resolved_selector_count"] == 1
+
+
+@pytest.mark.slow
+def test_raw_names_are_not_expanded_as_derived_magic_aliases():
+    from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
+    import numpy as np
+    resolver = DerivedLayerResolver(
+        source_spec("gf180mcu", "/opt/pdks"),
+        {"NWELL": np.array([[0, 0, 1000, 1000]], dtype=np.int64)},
+    )
+    # Magic's ``nwell -> NWELL,NPLUS`` alias must not turn the NPLUS CIF
+    # stream into a raw NWELL input or vice versa.
+    assert resolver._raw("NWELL").tolist() == [[0, 0, 1000, 1000]]
+    assert resolver._raw("NPLUS").size == 0
