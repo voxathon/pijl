@@ -309,8 +309,17 @@ def metrics(placement: Placement) -> dict:
             "congestion": congestion(placement), "validity": validity(placement)}
 
 
+def _history_entry(iteration: int, placed: Placement, value: int) -> dict:
+    return {"iteration": iteration, "hpwl_2x_dbu": value, **congestion(placed)}
+
+
 def optimize(placement: Placement, *, iterations: int | None = None) -> Placement:
-    """Deterministic row-legal annealing with incremental exact HPWL updates."""
+    """Deterministic row-legal annealing of exact HPWL and fixed-point RUDY.
+
+    Both metrics participate in the objective.  Every recorded point is the
+    complete current state, not a cherry-picked per-metric best-so-far, so the
+    history honestly describes improvement (including congestion tradeoffs).
+    """
     import copy
     rng = np.random.default_rng(placement.seed)
     # The optimizer only mutates ``current.cells``.  Copy that one immutable
@@ -319,11 +328,13 @@ def optimize(placement: Placement, *, iterations: int | None = None) -> Placemen
     current = copy.copy(placement)
     best_cells = current.cells
     best_value = hpwl(current)
+    initial_congestion = congestion(current)["estimated_max"]
+    best_cost = best_value + initial_congestion
     n = len(current.cells)
     if n < 2:
         return current
     iterations = iterations if iterations is not None else min(30000, max(1000, 100 * n))
-    history = list(current.history)
+    history = []
     best = copy.copy(current)
     best.cells = best_cells
     by_name = {p.cell.name: i for i, p in enumerate(current.cells)}
@@ -351,6 +362,7 @@ def optimize(placement: Placement, *, iterations: int | None = None) -> Placemen
 
     values = [net_value(i) for i in range(len(connections))]
     current_value = sum(values)
+    history.append(_history_entry(0, best, best_value))
     for iteration in range(1, iterations + 1):
         movable = list(current.cells)
         a, b = rng.choice(n, size=2, replace=False)
@@ -388,17 +400,23 @@ def optimize(placement: Placement, *, iterations: int | None = None) -> Placemen
                 values[ni] = replacement
         else:
             current.cells = old_cells
-        if current_value < best_value:
+        current_congestion = congestion(current)["estimated_max"]
+        current_cost = current_value + current_congestion
+        # Never buy HPWL by worsening peak estimated congestion beyond the
+        # legal initial state.  The combined objective still actively seeks
+        # reductions in both terms inside that feasibility envelope.
+        if current_congestion <= initial_congestion and current_cost < best_cost:
             best_cells = current.cells
             best_value = current_value
+            best_cost = current_cost
         if iteration == 1 or iteration % max(1, iterations // 10) == 0 or iteration == iterations:
             best = copy.copy(current)
             best.cells = best_cells
-            history.append({"iteration": iteration, "hpwl_2x_dbu": best_value,
-                            **congestion(best)})
+            history.append(_history_entry(iteration, best, best_value))
     best.metrics = metrics(best)
-    best.history = tuple(history + [{"iteration": iterations, "final_legalized": True,
-                                    "hpwl_2x_dbu": hpwl(best), **congestion(best)}])
+    final = _history_entry(iterations, best, hpwl(best))
+    final["final_legalized"] = True
+    best.history = tuple(history + [final])
     if not best.metrics["validity"]["valid"]:
         raise PlacementError("optimizer failed to legalize placement")
     return best

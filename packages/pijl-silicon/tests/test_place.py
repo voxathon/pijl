@@ -298,3 +298,32 @@ def test_utilization_controls_real_core_capacity_without_overlaps(pdk_name, targ
     assert all(row.count * result.site_width == result.die_area[2]
                for row in result.rows)
     assert result.metrics["hpwl_2x_dbu"] <= result.history[0]["hpwl_2x_dbu"]
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("pdk_name", ["gf180mcu", "sky130", "ihp-sg13g2"])
+def test_real_ladder_optimizer_reduces_hpwl_and_both_congestion_metrics(pdk_name):
+    design = json.loads((ROOT / "designs/ripple_adder_8/v2" / f"{pdk_name}.json").read_text())
+    result = place(load(pdk_name), design, seed=23, iterations=200)
+    initial, final = result.history[0], result.history[-1]
+    assert final["hpwl_2x_dbu"] < initial["hpwl_2x_dbu"]
+    assert final["estimated_max"] < initial["estimated_max"]
+    assert final["estimated_mean"] < initial["estimated_mean"]
+    assert final["estimated_max"] >= final["estimated_mean"]
+    assert result.metrics["congestion"]["estimated_max"] == final["estimated_max"]
+    assert result.metrics["congestion"]["estimated_mean"] == final["estimated_mean"]
+    assert validity(result)["valid"]
+
+
+def test_congestion_is_exact_fixed_point_and_rejects_invalid_bins():
+    from pijl_silicon.place.model import Cell, PlacedCell, Placement, Row, congestion
+    cell = Cell("a", "BUF", "macro", 10, 10, {"a": "A", "out": "Z"})
+    result = Placement("synthetic", "synthetic", 0, 1000, 10, 10,
+                       (0, 0, 100, 20), (Row("r0", "core", 0, 0, 10),),
+                       (PlacedCell(cell, 0, 0),), (), (), {}, ())
+    report = congestion(result, bins=3)
+    assert report == {"method": "pin_bbox_rudy_3x3", "estimated_max": 0,
+                      "estimated_mean": 0, "fixed_point_scale": 1_000_000}
+    for bins in (0, -1, True, 1.5):
+        with pytest.raises(ValueError, match="positive integer"):
+            congestion(result, bins=bins)

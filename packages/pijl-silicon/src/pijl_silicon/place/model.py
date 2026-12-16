@@ -118,32 +118,45 @@ def hpwl(placement: Placement) -> int:
 
 
 def congestion(placement: Placement, bins: int = 8) -> dict[str, Any]:
-    """A deterministic pin-bbox RUDY estimate, explicitly not routed demand.
+    """Deterministic pin-bbox RUDY in exact, dimensionless fixed point.
 
-    Each multi-pin net distributes its bbox perimeter over the grid bins it
-    intersects.  This is a placement diagnostic, not a track-utilisation claim.
+    A net's bbox perimeter is distributed uniformly over the bins its bbox
+    intersects.  This is an estimated placement diagnostic, not routed track
+    utilization.  Fixed-point accumulation makes the metric reproducible and
+    cheap enough to use as an annealing objective on every move.
     """
-    import numpy as np
+    from fractions import Fraction
+    if isinstance(bins, bool) or not isinstance(bins, int) or bins < 1:
+        raise ValueError("congestion bins must be a positive integer")
     x0, y0, x1, y1 = placement.die_area
-    density = np.zeros((bins, bins), dtype=np.float64)
+    if x1 <= x0 or y1 <= y0:
+        raise ValueError("congestion requires a positive die area")
+    scale = 1_000_000
+    bin_area = Fraction((x1 - x0) * (y1 - y0), bins * bins)
+    density = [[Fraction(0) for _ in range(bins)] for _ in range(bins)]
     xy = positions(placement)
     for net in placement.nets:
         points = [xy["PIN:" + p if c == "PIN" else c] for c, p in net["connections"]]
         if len(points) < 2:
             continue
         xs, ys = zip(*points)
-        lo_x, hi_x = min(xs) / 2, max(xs) / 2
-        lo_y, hi_y = min(ys) / 2, max(ys) / 2
+        lo_x, hi_x = Fraction(min(xs), 2), Fraction(max(xs), 2)
+        lo_y, hi_y = Fraction(min(ys), 2), Fraction(max(ys), 2)
         ix0 = max(0, min(bins - 1, int((lo_x - x0) * bins / (x1 - x0))))
         ix1 = max(0, min(bins - 1, int((hi_x - x0) * bins / (x1 - x0))))
         iy0 = max(0, min(bins - 1, int((lo_y - y0) * bins / (y1 - y0))))
         iy1 = max(0, min(bins - 1, int((hi_y - y0) * bins / (y1 - y0))))
-        weight = ((hi_x - lo_x) + (hi_y - lo_y)) / max(1, (ix1 - ix0 + 1) * (iy1 - iy0 + 1))
-        density[iy0:iy1 + 1, ix0:ix1 + 1] += weight
-    area = ((x1 - x0) / bins) * ((y1 - y0) / bins)
-    normalized = density / area
-    return {"method": "pin_bbox_rudy_8x8", "estimated_max": float(normalized.max()),
-            "estimated_mean": float(normalized.mean())}
+        weight = Fraction((hi_x - lo_x + hi_y - lo_y),
+                          (ix1 - ix0 + 1) * (iy1 - iy0 + 1)) / bin_area
+        for iy in range(iy0, iy1 + 1):
+            for ix in range(ix0, ix1 + 1):
+                density[iy][ix] += weight
+    maximum = max(max(row) for row in density)
+    mean = sum((sum(row) for row in density), Fraction(0)) / (bins * bins)
+    return {"method": f"pin_bbox_rudy_{bins}x{bins}",
+            "estimated_max": int(maximum * scale),
+            "estimated_mean": int(mean * scale),
+            "fixed_point_scale": scale}
 
 
 def validity(placement: Placement) -> dict[str, Any]:
