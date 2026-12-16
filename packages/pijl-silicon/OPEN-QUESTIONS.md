@@ -976,3 +976,88 @@ and comparison-log SHA-256
 `f96ff744f58cb14c7d8316f66bb1ad2edeb194ce357eb0025ee7f816d24ff1d3`.
 Both are failures under the unchanged acceptance contract. This closes the
 bounded path investigation without an oracle workaround.
+
+### OQ-004 continuation: isolated netgen stack-smash and corrected invocation (2026-12-16, main `5f30b43043`)
+
+This supplements, and corrects the path-only conclusion in, the immediately
+preceding evidence. No PDK, GDS, reference SPICE, extracted SPICE, setup file,
+or comparison predicate was edited. Temporary variants lived only under the
+untracked `oracle/.scratch-067b/` workspace and were removed after recording
+this summary. The six-row short-path diagnostic is retained as independent
+mismatch evidence, not converted into a self-match pass.
+
+Installed tool identity: `netgen-lvs 1.5.133-1.2` (`Netgen 1.5.133 compiled on
+Thu Dec 1 22:32:11 UTC 2022`); `/usr/bin/netgen-lvs` and
+`/usr/lib/netgen/bin/netgen` both have SHA-256
+`ac52d4ed680ee955983c883be61968b6788fe5f96a5514d3f101f7ee71f908ce`.
+The GF180 setup SHA-256 is
+`a73874fd005dfec093d723c00c0ef62d9ac07044e32103cc74098b1594e6fb6a`.
+Inputs remained GDS
+`a93a638ca165f8843a6f18eaf04c050523a91ac5ff4113a85ad68835d2af92ae`, reference
+`fc76be7778edad1f3552f139e0b08545f3ca17478a10dbe81808db074a8f2140`, and Magic
+extracted SPICE
+`95c90ce39ab39325ac53ea313f214af6c4c1d497bf1e2cefba00a8de445fb9ca`.
+
+Reproduction used this exact argument form, with `R` and `E` respectively the
+reference and extracted copies and `SETUP` the absolute installed setup above:
+
+```sh
+/usr/bin/netgen-lvs -batch lvs "$R inverter" "$E inverter" "$SETUP" "$OUT/comp.out"
+```
+
+Each case used a fresh output workspace, `stdin=DEVNULL`, merged stdout/stderr,
+and the unchanged `lvs_predicate`. Controlled findings:
+
+* Pure absolute input paths of either netlist at lengths 175 through 400 in
+  5-character steps, then 450, 500, 600, 700, 800, and 900, all returned RC0.
+  Pure absolute output paths from 160 through 900 also returned RC0. These
+  completed cases all retained the same comparison SHA-256
+  `f13b4acf20ea0b453e903c47ca3066b293e2dc0f214348548c3bd30e19026547`.
+  Therefore path length alone and resource exhaustion are not explanations.
+* An otherwise valid reference spelling containing an existing `x.../../`
+  component reproduced the boundary: reference argument-word lengths
+  (including the space and `inverter`) 152, 156, 161, 171, 191, 192, 196,
+  200, 201, and 202 returned RC0; 203 through 211 returned Python `-6` (shell
+  134) with `*** buffer overflow detected ***: terminated`, and no comparison
+  log. The corresponding normalized reference word was only 147 characters.
+  This precisely explains the earlier 201/206 observations without treating
+  them as a universal absolute-path limit.
+* The same parent-containing extracted argument completed through word length
+  233 in this configuration. Earlier failed variants with a nonexistent parent
+  directory produced ordinary Tcl read errors, or an extracted-side
+  `*** stack smashing detected ***`; they are not used as boundary evidence.
+* A concrete crashing invocation from
+  `.../oracle/.scratch-067b/evidence/self_match` was:
+
+  ```sh
+  /usr/bin/netgen-lvs -batch lvs \
+    "$PWD/../../../designs/inverter/v2/gf180mcu.reference.cdl inverter" \
+    "$PWD/../work/top_magic_extract.spice inverter" \
+    /opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/netgen/gf180mcuA_setup.tcl \
+    relative.comp.out
+  ```
+
+  It returned shell RC134, stdout/stderr SHA-256
+  `dc9a916390da4ed7c822b3324aefeacadc1d61def4738e8eace637ef505fe3e6`,
+  and no `relative.comp.out`. The complete failure tail was
+  `*** buffer overflow detected ***: terminated`.
+
+`layout_verification.compare_netlists` now applies `Path.resolve(strict=False)`
+only to the two input path spellings before appending the unchanged cell name.
+This is an invocation correction, not normalization of connectivity, net names,
+pin order, log text, or acceptance. New regressions assert that parent paths
+are normalized without changing either input's bytes, that `-6` remains
+invalid, and that all five `**Mismatch**` rows plus the separate `y|y` row are
+retained and rejected.
+
+The real end-to-end rerun after that correction returned oracle RC1. Direct
+netgen returned RC0 and `LVS Done`, but strict `valid=false`, with comparison
+SHA-256 `f13b4acf20ea0b453e903c47ca3066b293e2dc0f214348548c3bd30e19026547`
+and the unchanged rows `a|VSS **Mismatch**`, `y|y`,
+`VDD|a **Mismatch**`, `VNW|VDD **Mismatch**`, `VPW|VNW **Mismatch**`, and
+`VSS|VPW **Mismatch**`. The open-device negative still returned RC0,
+`Not checked`, and strict invalid. Magic DRC remained zero. Thus the crash is
+isolated as a netgen input-reader invocation defect and has a narrow invocation
+fix; the actual LVS/reference-interface problem remains RED and is not resolved
+by that fix. Focused unfiltered oracle suite: **57 passed, 1 skipped in
+152.48s**. No physical-clean, stage, fixture-freeze, score, or PROCTOR claim.
