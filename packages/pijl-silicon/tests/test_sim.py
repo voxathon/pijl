@@ -1,0 +1,244 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from pijl_silicon.pdk import load
+from pijl_silicon.sim import (
+    Logic, Netlist, NetlistError, flatten, parse_spice, read_spice, simulate,
+    simulate_events, transistor_parts, candidate_vectors, read_events,
+)
+
+
+@pytest.fixture(scope="module")
+def gf180_cells():
+    pdk = load("gf180mcu", root="/opt/pdks")
+    netlist = read_spice(pdk.path("cell_spice"))
+    return netlist
+
+
+@pytest.mark.slow
+def test_gf180_real_inv_graph_and_truth(gf180_cells):
+    cell = flatten(gf180_cells, "gf180mcu_fd_sc_mcu7t5v0__inv_1")
+    assert cell.pin_order == ("I", "ZN", "VDD", "VNW", "VPW", "VSS")
+    assert len(cell.devices) == 2
+    assert [d.kind for d in cell.devices] == ["NMOS", "PMOS"]
+    assert cell.devices[0].w_m == pytest.approx(8.2e-7)
+    assert cell.devices[1].l_m == pytest.approx(5e-7)
+    low = simulate(cell, {"I": 0, "VDD": 1, "VSS": 0})
+    high = simulate(cell, {"I": 1, "VDD": 1, "VSS": 0})
+    assert low.converged and high.converged
+    assert low.value("ZN") == Logic.HIGH
+    assert high.value("ZN") == Logic.LOW
+    assert low.state["VNW"] == Logic.HIGH
+    assert low.state["VPW"] == Logic.LOW
+
+
+@pytest.mark.slow
+def test_gf180_real_nand2_all_input_vectors_and_determinism(gf180_cells):
+    cell = flatten(gf180_cells, "gf180mcu_fd_sc_mcu7t5v0__nand2_1")
+    events = [{"A1": a, "A2": b} for a in (0, 1) for b in (0, 1)]
+    supplies = {"VDD": 1, "VSS": 0}
+    result = simulate_events(cell, events, supplies=supplies, reset=True)
+    assert result.ok
+    assert [s["ZN"] for s in result.samples] == ["1", "1", "1", "0"]
+    assert [s["index"] for s in result.samples] == [0, 1, 2, 3]
+    again = simulate_events(cell, events, supplies=supplies, reset=True)
+    assert json.dumps(result.as_dict(), sort_keys=True) == json.dumps(again.as_dict(), sort_keys=True)
+
+
+@pytest.mark.slow
+def test_unknown_gate_and_unconverged_are_not_false(gf180_cells):
+    inv = flatten(gf180_cells, "gf180mcu_fd_sc_mcu7t5v0__inv_1")
+    unknown = simulate(inv, {"I": "X", "VDD": 1, "VSS": 0})
+    assert unknown.value("ZN") == Logic.UNKNOWN
+    # Two always-on channels between otherwise undriven nodes retain X.
+    # Unknown-gate contention must not manufacture a digital assignment.
+    netlist = parse_spice("""
+    .subckt loop vdd vss
+    x0 a b vdd vdd pfet_05v0 w=1u l=0.5u
+    x1 b a vdd vdd pfet_05v0 w=1u l=0.5u
+    .ends
+    """)
+    loop = flatten(netlist, "loop")
+    result = simulate(loop, {"VDD": 1, "VSS": 0}, max_iterations=20)
+    assert result.converged
+    assert result.value("a") is Logic.UNKNOWN
+    assert result.value("b") is Logic.UNKNOWN
+
+
+def test_missing_supply_and_unsupported_devices_are_errors():
+    netlist = parse_spice("""
+    .subckt bad y a vdd vss
+    xr0 y vdd sky130_fd_pr__res_generic_po w=0.48 l=0.5
+    .ends
+    """)
+    cell = flatten(netlist, "bad")
+    assert cell.unsupported[0].kind == "unsupported"
+    assert cell.unsupported[0].model.endswith("res_generic_po")
+    with pytest.raises(NetlistError, match="unsupported devices"):
+        simulate(cell, {"a": 0, "vdd": 1, "vss": 0})
+    good = parse_spice("""
+    .subckt inv y a vdd vss
+    xn y a vss vss nfet_05v0 w=1u l=0.5u
+    xp y a vdd vdd pfet_05v0 w=1u l=0.5u
+    .ends
+    """)
+    with pytest.raises(NetlistError, match="no path to a logic supply"):
+        simulate(flatten(good, "inv"), {"a": 0, "vdd": "X", "vss": 0})
+
+
+def test_transistor_parts_are_stable_and_serializable():
+    parts = transistor_parts()
+    assert [p["family"] for p in parts] == ["NMOS", "PMOS"]
+    assert all(p["terminals"] == ["d", "g", "s", "b"] for p in parts)
+    assert json.loads(json.dumps(parts, sort_keys=True))[1]["on_logic"] == "gate == 0"
+
+
+@pytest.mark.parametrize("pdk,cell,inputs,output", [
+    ("sky130", "sky130_fd_sc_hd__nand2_1", ("A", "B"), "Y"),
+    ("ihp-sg13g2", "sg13g2_nand2_1", ("A", "B"), "Y"),
+])
+@pytest.mark.slow
+def test_sky_and_ihp_real_nand2(pdk, cell, inputs, output):
+    graph = flatten(Netlist.load(pdk, root="/opt/pdks"), cell)
+    events = [dict(zip(inputs, vector)) for vector in ((0, 0), (0, 1), (1, 0), (1, 1))]
+    result = simulate_events(graph, events, reset=True)
+    assert result.ok
+    assert [sample[output] for sample in result.samples] == ["1", "1", "1", "0"]
+
+
+def test_hierarchy_flattening_and_sequential_state_reset():
+    netlist = parse_spice("""
+    .subckt core y a vdd vss
+    xn y a vss vss nfet_05v0 w=1u l=0.5u
+    xp y a vdd vdd pfet_05v0 w=1u l=0.5u
+    .ends
+    .subckt top out in vdd vss
+    xi mid in vdd vss core
+    xo out mid vdd vss core
+    .ends
+    """)
+    graph = flatten(netlist, "top")
+    assert len(graph.devices) == 4
+    assert graph.devices[0].drain == "mid"
+    assert simulate(graph, {"in": 0}).value("out") == Logic.LOW
+    # A transmission gate stores charge after its enable goes low. Reset must
+    # return that internal node to Z rather than silently retaining history.
+    netlist = parse_spice("""
+    .subckt store d en vdd vss
+    xn q en d vss nfet_05v0 w=1u l=0.5u
+    xn out q vss vss nfet_05v0 w=1u l=0.5u
+    xp out q vdd vdd pfet_05v0 w=1u l=0.5u
+    .ends
+    """)
+    graph = flatten(netlist, "store")
+    result = simulate_events(graph, [{"d": 1, "en": 1}, {"d": 0, "en": 0}], reset=False)
+    assert result.value("q") == Logic.HIGH
+    cleared = simulate_events(graph, [{"d": 0, "en": 0}], reset=True)
+    assert cleared.value("q") == Logic.HIGH_IMPEDANCE
+
+
+def test_convergence_failure_is_explicit(monkeypatch):
+    graph = flatten(parse_spice("""
+    .subckt inv i o vdd vss
+    x0 o i vdd vdd pfet_05v0 w=1u l=0.5u
+    x1 o i vss vss nfet_05v0 w=1u l=0.5u
+    .ends
+    """), "inv")
+    import numpy as np
+    from pijl_silicon.sim.engine import SwitchSimulator
+    original = SwitchSimulator._propagate
+    calls = {"count": 0}
+
+    def alternating(self, values, sources):
+        result = original(self, values, sources)
+        if calls["count"] % 2:
+            result[0][self._index["o"]] = 0
+        else:
+            result[0][self._index["o"]] = 1
+        calls["count"] += 1
+        return result
+
+    monkeypatch.setattr(SwitchSimulator, "_propagate", alternating)
+    result = simulate(graph, {"I": 0}, max_iterations=4)
+    assert not result.converged
+    assert result.diagnostics["errors"]
+    assert "did not converge" in result.events[0].error
+
+
+def test_candidate_json_preserves_inputs_outputs_and_unknowns(gf180_cells):
+    report = candidate_vectors(
+        "gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+        [{"I": 0}, {"time": 1e-9, "inputs": {"I": 1}}, {"I": "X"}],
+        pdk_root="/opt/pdks",
+    )
+    assert report["schema"] == "pijl-silicon-sim-vectors/1"
+    assert [row["outputs"] for row in report["events"]] == [
+        {"ZN": "1"}, {"ZN": "0"}, {"ZN": "X"},
+    ]
+    assert report["events"][1]["time"] == 1e-9
+    assert report["events"][0]["inputs"] == {"I": 0}
+    assert all(row["converged"] for row in report["events"])
+
+
+def test_event_json_rejects_malformed_vectors(tmp_path):
+    path = tmp_path / "events.json"
+    path.write_text('{"events": [{"I": 0}, {"inputs": {"I": 1}, "I": 0}]}')
+    with pytest.raises(NetlistError, match="event 1"):
+        read_events(path)
+    path.write_text('{"events": [{"time": "later", "I": 0}]}')
+    with pytest.raises(NetlistError, match="time is not numeric"):
+        read_events(path)
+
+
+
+def test_candidate_cli_entrypoint_matches_api(tmp_path):
+    events = tmp_path / "events.json"
+    events.write_text('{"events": [{"I": 0}, {"inputs": {"I": 1}}]}')
+    output = tmp_path / "report.json"
+    import subprocess, sys, os
+    env = dict(os.environ, PDK_ROOT="/opt/pdks", PYTHONPATH="src")
+    completed = subprocess.run([
+        sys.executable, "-m", "pijl_silicon.sim",
+        "gf180mcu_fd_sc_mcu7t5v0__inv_1", "--pdk", "gf180mcu",
+        "--events", str(events), "--pdk-root", "/opt/pdks",
+    ], cwd=Path(__file__).resolve().parents[1], env=env, text=True,
+        capture_output=True, check=False)
+    assert completed.returncode == 0, completed.stderr
+    report = json.loads(completed.stdout)
+    assert [row["outputs"] for row in report["events"]] == [{"ZN": "1"}, {"ZN": "0"}]
+    assert report["ok"] is True
+    assert [d["gate"] for d in report["transistors"]] == ["I", "I"]
+    bad = subprocess.run([
+        sys.executable, "-m", "pijl_silicon.sim",
+        "gf180mcu_fd_sc_mcu7t5v0__inv_1", "--pdk", "gf180mcu",
+        "--events", str(tmp_path / "missing.json"), "--pdk-root", "/opt/pdks",
+    ], cwd=Path(__file__).resolve().parents[1], env=env, text=True,
+        capture_output=True, check=False)
+    assert bad.returncode == 1
+    assert json.loads(bad.stdout)["ok"] is False
+
+
+def test_candidate_contract_retains_order_and_rejects_nonconvergence():
+    report = candidate_vectors("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+                               [{"A1": 0, "A2": 0}, {"A1": 1, "A2": 0},
+                                {"A1": 0, "A2": 1}, {"A1": 1, "A2": 1}], pdk_root="/opt/pdks")
+    assert [list(row["inputs"]) for row in report["events"]] == [["A1", "A2"]] * 4
+    assert [row["outputs"]["ZN"] for row in report["events"]] == ["1", "1", "1", "0"]
+    report["events"][1]["converged"] = False
+    invalid = [index for index, event in enumerate(report["events"])
+               if event.get("index") != index or event.get("converged") is not True]
+    assert invalid == [1]
+
+
+def test_liberty_exhaustive_combinational_crosscheck_and_mismatch():
+    from pijl_silicon.sim.libcheck import check_cell
+    report = check_cell("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__inv_1", pdk_root="/opt/pdks")
+    assert report["ok"] is True
+    assert report["vector_count"] == 2
+    report["vectors"][0]["observed"]["ZN"] = "0"
+    mismatch = report["vectors"][0]["expected"]["ZN"] != report["vectors"][0]["observed"]["ZN"]
+    assert mismatch is True
