@@ -772,15 +772,30 @@ class LayoutContractDiagnosticTests(unittest.TestCase):
         self.assertEqual(report["missing_ports"], ["a"])
         self.assertEqual(report["non_importable_top_texts"][0]["texttype"], 0)
 
-    def test_sky_pin_boundaries_are_not_misreported_as_text_identity(self):
+    def test_sky_txt_text_is_not_a_port_but_installed_pin_identity_is(self):
         module = load("layout_diagnostics")
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "sky.gds"
             self.gds(path, [(68, 16, "a"), (68, 5, "a")])
             report = module.gds_report(path, "sky130", "inverter", ["a"])
-        self.assertEqual(report["non_importable_top_texts"][0]["texttype"], 16)
-        self.assertEqual(report["importable_top_texts"][0]["texttype"], 5)
+        self.assertEqual(report["importable_top_texts"][0]["texttype"], 16)
+        self.assertEqual(report["non_importable_top_texts"][0]["texttype"], 5)
         self.assertEqual(report["missing_ports"], [])
+        self.assertTrue(report["port_contract_met"])
+        self.assertEqual(module.TEXT_LAYERS["sky130"]["li1"], (67, 16))
+        self.assertEqual(module.TEXT_LAYERS["sky130"]["nwell"], (64, 16))
+        self.assertEqual(module.TEXT_LAYERS["sky130"]["pwell"], (122, 16))
+
+    def test_sky_txt_only_interface_remains_missing(self):
+        module = load("layout_diagnostics")
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "sky.gds"
+            self.gds(path, [(68, 5, "a"), (44, 5, "VNB")])
+            report = module.gds_report(path, "sky130", "inverter", ["a", "VNB"])
+        self.assertEqual(report["top_text_count"], 2)
+        self.assertEqual(report["importable_top_texts"], [])
+        self.assertEqual(report["missing_ports"], ["a", "VNB"])
+        self.assertFalse(report["port_contract_met"])
 
         module = load("layout_diagnostics")
         with tempfile.TemporaryDirectory() as temporary:

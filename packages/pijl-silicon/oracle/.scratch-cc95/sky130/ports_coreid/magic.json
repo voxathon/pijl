@@ -1,0 +1,291 @@
+{
+  "drc": {
+    "family": "sky130",
+    "top": "inverter",
+    "control": "real_cell",
+    "command": [
+      "/usr/local/bin/magic",
+      "-dnull",
+      "-noconsole",
+      "-rcfile",
+      "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/magic/sky130A.magicrc"
+    ],
+    "returncode": 0,
+    "technology": "sky130A",
+    "gds": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-cc95/packages/pijl-silicon/oracle/.scratch-cc95/sky130/ports_coreid.gds",
+    "magicrc": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/magic/sky130A.magicrc",
+    "cif_scale_um_per_internal_unit": "0.004999999888241291",
+    "drc_count": 16,
+    "clean": false,
+    "expected_clean": true,
+    "passed": false,
+    "loaded_marker": "inverter",
+    "extent_internal": [
+      -38,
+      -48,
+      474,
+      592
+    ],
+    "violations": [
+      {
+        "message": "Local interconnect spacing < 0.17um (li.3)",
+        "internal_box": [
+          64,
+          215,
+          80,
+          221
+        ],
+        "box_nm": [
+          "319.999992847442624000",
+          "1074.999975971877565000",
+          "399.999991059303280000",
+          "1104.999975301325311000"
+        ]
+      },
+      {
+        "message": "Local interconnect spacing < 0.17um (li.3)",
+        "internal_box": [
+          80,
+          215,
+          97,
+          221
+        ],
+        "box_nm": [
+          "399.999991059303280000",
+          "1074.999975971877565000",
+          "484.999989159405227000",
+          "1104.999975301325311000"
+        ]
+      },
+      {
+        "message": "Local interconnect spacing < 0.17um (li.3)",
+        "internal_box": [
+          64,
+          215,
+          80,
+          222
+        ],
+        "box_nm": [
+          "319.999992847442624000",
+          "1074.999975971877565000",
+          "399.999991059303280000",
+          "1109.999975189566602000"
+        ]
+      },
+      {
+        "message": "Local interconnect spacing < 0.17um (li.3)",
+        "internal_box": [
+          80,
+          215,
+          97,
+          222
+        ],
+        "box_nm": [
+          "399.999991059303280000",
+          "1074.999975971877565000",
+          "484.999989159405227000",
+          "1109.999975189566602000"
+        ]
+      },
+      {
+        "message": "Local interconnect spacing < 0.17um (li.3)",
+        "internal_box": [
+          30,
+          221,
+          63,
+          222
+        ],
+        "box_nm": [
+          "149.999996647238730000",
+          "1104.999975301325311000",
+          "314.999992959201333000",
+          "1109.999975189566602000"
+        ]
+      },
+      {
+        "message": "Metal1 spacing < 0.14um (met1.2)",
+        "internal_box": [
+          17,
+          215,
+          42,
+          216
+        ],
+        "box_nm": [
+          "84.999998100101947000",
+          "1074.999975971877565000",
+          "209.999995306134222000",
+          "1079.999975860118856000"
+        ]
+      },
+      {
+        "message": "Metal1 spacing < 0.14um (met1.2)",
+        "internal_box": [
+          17,
+          221,
+          29,
+          224
+        ],
+        "box_nm": [
+          "84.999998100101947000",
+          "1104.999975301325311000",
+          "144.999996758997439000",
+          "1119.999974966049184000"
+        ]
+      },
+      {
+        "message": "Metal1 spacing < 0.14um (met1.2)",
+        "internal_box": [
+          29,
+          221,
+          42,
+          224
+        ],
+        "box_nm": [
+          "144.999996758997439000",
+          "1104.999975301325311000",
+          "209.999995306134222000",
+          "1119.999974966049184000"
+        ]
+      },
+      {
+        "message": "Metal1 spacing < 0.14um (met1.2)",
+        "internal_box": [
+          17,
+          215,
+          42,
+          221
+        ],
+        "box_nm": [
+          "84.999998100101947000",
+          "1074.999975971877565000",
+          "209.999995306134222000",
+          "1104.999975301325311000"
+        ]
+      },
+      {
+        "message": "Metal1 spacing < 0.14um (met1.2)",
+        "internal_box": [
+          -11,
+          221,
+          14,
+          224
+        ],
+        "box_nm": [
+          "-54.999998770654201000",
+          "1104.999975301325311000",
+          "69.999998435378074000",
+          "1119.999974966049184000"
+        ]
+      },
+      {
+        "message": "Metal1 spacing < 0.14um (met1.2)",
+        "internal_box": [
+          -11,
+          216,
+          14,
+          221
+        ],
+        "box_nm": [
+          "-54.999998770654201000",
+          "1079.999975860118856000",
+          "69.999998435378074000",
+          "1104.999975301325311000"
+        ]
+      },
+      {
+        "message": "Core local interconnect spacing < 0.14um (li.c2)",
+        "internal_box": [
+          64,
+          215,
+          80,
+          221
+        ],
+        "box_nm": [
+          "319.999992847442624000",
+          "1074.999975971877565000",
+          "399.999991059303280000",
+          "1104.999975301325311000"
+        ]
+      },
+      {
+        "message": "Core local interconnect spacing < 0.14um (li.c2)",
+        "internal_box": [
+          80,
+          215,
+          91,
+          221
+        ],
+        "box_nm": [
+          "399.999991059303280000",
+          "1074.999975971877565000",
+          "454.999989829957481000",
+          "1104.999975301325311000"
+        ]
+      },
+      {
+        "message": "Core local interconnect spacing < 0.14um (li.c2)",
+        "internal_box": [
+          64,
+          215,
+          80,
+          222
+        ],
+        "box_nm": [
+          "319.999992847442624000",
+          "1074.999975971877565000",
+          "399.999991059303280000",
+          "1109.999975189566602000"
+        ]
+      },
+      {
+        "message": "Core local interconnect spacing < 0.14um (li.c2)",
+        "internal_box": [
+          80,
+          215,
+          91,
+          222
+        ],
+        "box_nm": [
+          "399.999991059303280000",
+          "1074.999975971877565000",
+          "454.999989829957481000",
+          "1109.999975189566602000"
+        ]
+      },
+      {
+        "message": "Core local interconnect spacing < 0.14um (li.c2)",
+        "internal_box": [
+          36,
+          221,
+          63,
+          222
+        ],
+        "box_nm": [
+          "179.999995976686476000",
+          "1104.999975301325311000",
+          "314.999992959201333000",
+          "1109.999975189566602000"
+        ]
+      }
+    ]
+  },
+  "extraction": {
+    "command": [
+      "/usr/local/bin/magic",
+      "-dnull",
+      "-noconsole",
+      "-rcfile",
+      "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/magic/sky130A.magicrc"
+    ],
+    "returncode": 0,
+    "log": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-cc95/packages/pijl-silicon/oracle/.scratch-cc95/sky130/ports_coreid/extract.log",
+    "log_sha256": "96c207a563911b82278f6219b193a329f83f75aad5b9ce1ca3637fc00f107b63",
+    "log_tail": "sc_hd__o32a_2\".\nReading \"sky130_fd_sc_hd__o32a_4\".\nReading \"sky130_fd_sc_hd__o32ai_1\".\nReading \"sky130_fd_sc_hd__o32ai_2\".\nReading \"sky130_fd_sc_hd__o32ai_4\".\nReading \"sky130_fd_sc_hd__o41a_1\".\nReading \"sky130_fd_sc_hd__lpflow_isobufsrc_16\".\nReading \"sky130_fd_sc_hd__lpflow_isobufsrckapwr_16\".\nReading \"sky130_fd_sc_hd__lpflow_lsbuf_lh_hl_isowell_tap_1\".\nCIF file read warning: CIF style sky130(): units rescaled by factor of 5 / 1\nReading \"sky130_fd_sc_hd__lpflow_lsbuf_lh_hl_isowell_tap_2\".\nReading \"sky130_fd_sc_hd__lpflow_lsbuf_lh_hl_isowell_tap_4\".\nReading \"sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_4\".\nReading \"sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_tap_1\".\nReading \"sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_tap_2\".\nReading \"sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_tap_4\".\nReading \"sky130_fd_sc_hd__nor2_2\".\nReading \"sky130_fd_sc_hd__nand2_2\".\nReading \"sky130_fd_sc_hd__inv_2\".\nReading \"sky130_fd_sc_hd__conb_1\".\nReading \"sky130_fd_sc_hd__macro_sparecell\".\nReading \"sky130_fd_sc_hd__maj3_1\".\nReading \"sky130_fd_sc_hd__maj3_2\".\nReading \"sky130_fd_sc_hd__maj3_4\".\nReading \"sky130_fd_sc_hd__mux2_1\".\nReading \"sky130_fd_sc_hd__mux2_2\".\nReading \"sky130_fd_sc_hd__mux2_4\".\nReading \"sky130_fd_sc_hd__mux2i_1\".\nReading \"sky130_fd_sc_hd__mux2i_2\".\nReading \"sky130_fd_sc_hd__mux2_8\".\nReading \"sky130_fd_sc_hd__mux2i_4\".\nReading \"sky130_fd_sc_hd__mux4_1\".\nReading \"sky130_fd_sc_hd__mux4_2\".\nReading \"sky130_fd_sc_hd__mux4_4\".\nReading \"sky130_fd_sc_hd__nand2_1\".\nReading \"sky130_fd_sc_hd__nand2_4\".\nReading \"sky130_fd_sc_hd__nand2_8\".\nReading \"sky130_fd_sc_hd__nand2b_1\".\nReading \"sky130_fd_sc_hd__nand2b_2\".\nReading \"sky130_fd_sc_hd__nand2b_4\".\nReading \"sky130_fd_sc_hd__nand3_1\".\nReading \"sky130_fd_sc_hd__nand3_2\".\nReading \"sky130_fd_sc_hd__nand3_4\".\nReading \"sky130_fd_sc_hd__nand3b_1\".\nReading \"sky130_fd_sc_hd__nand3b_2\".\nReading \"sky130_fd_sc_hd__nand3b_4\".\nReading \"sky130_fd_sc_hd__nand4_1\".\nReading \"sky130_fd_sc_hd__nand4_2\".\nReading \"sky130_fd_sc_hd__nand4_4\".\nReading \"sky130_fd_sc_hd__nand4b_1\".\nReading \"sky130_fd_sc_hd__nand4b_2\".\nReading \"sky130_fd_sc_hd__nand4bb_1\".\nReading \"sky130_fd_sc_hd__nand4bb_2\".\nReading \"sky130_fd_sc_hd__nor2_1\".\nReading \"sky130_fd_sc_hd__nor2_4\".\nReading \"sky130_fd_sc_hd__nor2_8\".\nReading \"sky130_fd_sc_hd__nor2b_1\".\nReading \"sky130_fd_sc_hd__nor2b_2\".\nReading \"sky130_fd_sc_hd__nor2b_4\".\nReading \"sky130_fd_sc_hd__nand4b_4\".\nReading \"sky130_fd_sc_hd__nand4bb_4\".\nReading \"sky130_fd_sc_hd__nor3_1\".\nReading \"sky130_fd_sc_hd__nor3_2\".\nReading \"sky130_fd_sc_hd__einvn_2\".\nReading \"sky130_fd_sc_hd__einvn_4\".\nReading \"sky130_fd_sc_hd__einvn_8\".\nReading \"sky130_fd_sc_hd__einvp_1\".\nReading \"sky130_fd_sc_hd__einvp_2\".\nReading \"sky130_fd_sc_hd__einvp_4\".\nReading \"sky130_fd_sc_hd__einvp_8\".\nReading \"sky130_fd_sc_hd__fa_1\".\nReading \"sky130_fd_sc_hd__fa_2\".\nReading \"sky130_fd_sc_hd__fa_4\".\nReading \"sky130_fd_sc_hd__fah_1\".\nReading \"sky130_fd_sc_hd__fahcin_1\".\nReading \"sky130_fd_sc_hd__fahcon_1\".\nReading \"sky130_fd_sc_hd__fill_1\".\nReading \"sky130_fd_sc_hd__fill_2\".\nReading \"sky130_fd_sc_hd__fill_4\".\nReading \"sky130_fd_sc_hd__inv_16\".\nReading \"sky130_fd_sc_hd__inv_12\".\nReading \"sky130_fd_sc_hd__inv_8\".\nReading \"sky130_fd_sc_hd__inv_6\".\nReading \"sky130_fd_sc_hd__inv_4\".\nReading \"sky130_fd_sc_hd__inv_1\".\nReading \"sky130_fd_sc_hd__ha_4\".\nReading \"sky130_fd_sc_hd__ha_2\".\nReading \"sky130_fd_sc_hd__ha_1\".\nReading \"sky130_fd_sc_hd__fill_8\".\nReading \"sky130_fd_sc_hd__lpflow_bleeder_1\".\nReading \"sky130_fd_sc_hd__lpflow_clkbufkapwr_1\".\nReading \"sky130_fd_sc_hd__lpflow_clkbufkapwr_2\".\nReading \"sky130_fd_sc_hd__lpflow_clkbufkapwr_4\".\nReading \"sky130_fd_sc_hd__lpflow_clkbufkapwr_8\".\nReading \"sky130_fd_sc_hd__lpflow_clkbufkapwr_16\".\nReading \"sky130_fd_sc_hd__lpflow_clkinvkapwr_1\".\nReading \"sky130_fd_sc_hd__lpflow_clkinvkapwr_2\".\nReading \"sky130_fd_sc_hd__lpflow_clkinvkapwr_4\".\nReading \"sky130_fd_sc_hd__lpflow_inputiso1n_1\".\nReading \"sky130_fd_sc_hd__lpflow_inputiso0p_1\".\nReading \"sky130_fd_sc_hd__lpflow_inputiso0n_1\".\nReading \"sky130_fd_sc_hd__lpflow_decapkapwr_12\".\nReading \"sky130_fd_sc_hd__lpflow_decapkapwr_8\".\nReading \"sky130_fd_sc_hd__lpflow_decapkapwr_6\".\nReading \"sky130_fd_sc_hd__lpflow_decapkapwr_4\".\nReading \"sky130_fd_sc_hd__lpflow_decapkapwr_3\".\nReading \"sky130_fd_sc_hd__lpflow_clkinvkapwr_16\".\nReading \"sky130_fd_sc_hd__lpflow_clkinvkapwr_8\".\nReading \"sky130_fd_sc_hd__lpflow_inputiso1p_1\".\nReading \"sky130_fd_sc_hd__lpflow_inputisolatch_1\".\nReading \"sky130_fd_sc_hd__lpflow_isobufsrc_1\".\nReading \"sky130_fd_sc_hd__lpflow_isobufsrc_2\".\nReading \"sky130_fd_sc_hd__lpflow_isobufsrc_4\".\nReading \"sky130_fd_sc_hd__lpflow_isobufsrc_8\".\nReading \"sky130_fd_sc_hd__dfrbp_2\".\nReading \"sky130_fd_sc_hd__dfrtn_1\".\nReading \"sky130_fd_sc_hd__dfrtp_1\".\nReading \"sky130_fd_sc_hd__dfrtp_2\".\nReading \"sky130_fd_sc_hd__dfrtp_4\".\nReading \"sky130_fd_sc_hd__dfsbp_1\".\nReading \"sky130_fd_sc_hd__dfsbp_2\".\nReading \"sky130_fd_sc_hd__dfstp_1\".\nReading \"sky130_fd_sc_hd__dfstp_2\".\nReading \"sky130_fd_sc_hd__dfstp_4\".\nReading \"sky130_fd_sc_hd__dfxtp_1\".\nReading \"sky130_fd_sc_hd__dfxtp_2\".\nReading \"sky130_fd_sc_hd__diode_2\".\nReading \"sky130_fd_sc_hd__dlclkp_1\".\nReading \"sky130_fd_sc_hd__dlclkp_2\".\nReading \"sky130_fd_sc_hd__dlclkp_4\".\nReading \"sky130_fd_sc_hd__dlrbn_1\".\nReading \"sky130_fd_sc_hd__dfxbp_1\".\nReading \"sky130_fd_sc_hd__dfxbp_2\".\nReading \"sky130_fd_sc_hd__dfxtp_4\".\nReading \"sky130_fd_sc_hd__dlrbn_2\".\nReading \"sky130_fd_sc_hd__dlrbp_1\".\nReading \"sky130_fd_sc_hd__dlrbp_2\".\nReading \"sky130_fd_sc_hd__dlrtn_1\".\nReading \"sky130_fd_sc_hd__dlrtn_2\".\nReading \"sky130_fd_sc_hd__dlrtn_4\".\nReading \"sky130_fd_sc_hd__dlrtp_1\".\nReading \"sky130_fd_sc_hd__dlrtp_2\".\nReading \"sky130_fd_sc_hd__dlrtp_4\".\nReading \"sky130_fd_sc_hd__dlxbn_1\".\nReading \"sky130_fd_sc_hd__dlxbn_2\".\nReading \"sky130_fd_sc_hd__dlxbp_1\".\nReading \"sky130_fd_sc_hd__dlxtn_1\".\nReading \"sky130_fd_sc_hd__dlxtn_2\".\nReading \"sky130_fd_sc_hd__dlxtn_4\".\nReading \"sky130_fd_sc_hd__dlxtp_1\".\nReading \"sky130_fd_sc_hd__dlygate4sd1_1\".\nReading \"sky130_fd_sc_hd__dlygate4sd2_1\".\nReading \"sky130_fd_sc_hd__dlygate4sd3_1\".\nReading \"sky130_fd_sc_hd__dlymetal6s2s_1\".\nReading \"sky130_fd_sc_hd__dlymetal6s4s_1\".\nReading \"sky130_fd_sc_hd__dlymetal6s6s_1\".\nReading \"sky130_fd_sc_hd__ebufn_1\".\nReading \"sky130_fd_sc_hd__ebufn_2\".\nReading \"sky130_fd_sc_hd__ebufn_4\".\nReading \"sky130_fd_sc_hd__ebufn_8\".\nReading \"sky130_fd_sc_hd__edfxbp_1\".\nReading \"sky130_fd_sc_hd__edfxtp_1\".\nReading \"sky130_fd_sc_hd__einvn_0\".\nReading \"sky130_fd_sc_hd__einvn_1\".\nReading \"sky130_fd_sc_hd__and3b_2\".\nReading \"sky130_fd_sc_hd__and3b_4\".\nReading \"sky130_fd_sc_hd__and4_1\".\nReading \"sky130_fd_sc_hd__and4_2\".\nReading \"sky130_fd_sc_hd__and4_4\".\nReading \"sky130_fd_sc_hd__and4b_1\".\nReading \"sky130_fd_sc_hd__and4b_2\".\nReading \"sky130_fd_sc_hd__and4b_4\".\nReading \"sky130_fd_sc_hd__and4bb_1\".\nReading \"sky130_fd_sc_hd__and4bb_2\".\nReading \"sky130_fd_sc_hd__and4bb_4\".\nReading \"sky130_fd_sc_hd__buf_1\".\nReading \"sky130_fd_sc_hd__buf_2\".\nReading \"sky130_fd_sc_hd__buf_4\".\nReading \"sky130_fd_sc_hd__buf_6\".\nReading \"sky130_fd_sc_hd__buf_8\".\nReading \"sky130_fd_sc_hd__buf_12\".\nReading \"sky130_fd_sc_hd__bufbuf_8\".\nReading \"sky130_fd_sc_hd__bufinv_8\".\nReading \"sky130_fd_sc_hd__clkbuf_1\".\nReading \"sky130_fd_sc_hd__clkbuf_2\".\nReading \"sky130_fd_sc_hd__buf_16\".\nReading \"sky130_fd_sc_hd__bufbuf_16\".\nReading \"sky130_fd_sc_hd__bufinv_16\".\nReading \"sky130_fd_sc_hd__clkbuf_4\".\nReading \"sky130_fd_sc_hd__clkbuf_8\".\nReading \"sky130_fd_sc_hd__clkbuf_16\".\nReading \"sky130_fd_sc_hd__clkdlybuf4s15_1\".\nReading \"sky130_fd_sc_hd__clkdlybuf4s15_2\".\nReading \"sky130_fd_sc_hd__clkdlybuf4s18_1\".\nReading \"sky130_fd_sc_hd__clkdlybuf4s18_2\".\nReading \"sky130_fd_sc_hd__clkdlybuf4s25_1\".\nReading \"sky130_fd_sc_hd__clkdlybuf4s25_2\".\nReading \"sky130_fd_sc_hd__decap_3\".\nReading \"sky130_fd_sc_hd__clkinvlp_4\".\nReading \"sky130_fd_sc_hd__clkinvlp_2\".\nReading \"sky130_fd_sc_hd__clkinv_16\".\nReading \"sky130_fd_sc_hd__clkinv_8\".\nReading \"sky130_fd_sc_hd__clkinv_4\".\nReading \"sky130_fd_sc_hd__clkinv_2\".\nReading \"sky130_fd_sc_hd__clkinv_1\".\nReading \"sky130_fd_sc_hd__clkdlybuf4s50_2\".\nReading \"sky130_fd_sc_hd__clkdlybuf4s50_1\".\nReading \"sky130_fd_sc_hd__decap_4\".\nReading \"sky130_fd_sc_hd__decap_6\".\nReading \"sky130_fd_sc_hd__decap_8\".\nReading \"sky130_fd_sc_hd__decap_12\".\nReading \"sky130_fd_sc_hd__dfbbn_1\".\nReading \"sky130_fd_sc_hd__dfbbn_2\".\nReading \"sky130_fd_sc_hd__dfbbp_1\".\nReading \"sky130_fd_sc_hd__dfrbp_1\".\nReading \"sky130_fd_sc_hd__a31oi_2\".\nReading \"sky130_fd_sc_hd__a31oi_4\".\nReading \"sky130_fd_sc_hd__a32o_1\".\nReading \"sky130_fd_sc_hd__a32o_2\".\nReading \"sky130_fd_sc_hd__a32o_4\".\nReading \"sky130_fd_sc_hd__a32oi_1\".\nReading \"sky130_fd_sc_hd__a32oi_2\".\nReading \"sky130_fd_sc_hd__a32oi_4\".\nReading \"sky130_fd_sc_hd__a41o_1\".\nReading \"sky130_fd_sc_hd__a211oi_2\".\nReading \"sky130_fd_sc_hd__a211oi_1\".\nReading \"sky130_fd_sc_hd__a211o_4\".\nReading \"sky130_fd_sc_hd__a211o_2\".\nReading \"sky130_fd_sc_hd__a211o_1\".\nReading \"sky130_fd_sc_hd__a41oi_4\".\nReading \"sky130_fd_sc_hd__a41oi_2\".\nReading \"sky130_fd_sc_hd__a41oi_1\".\nReading \"sky130_fd_sc_hd__a41o_4\".\nReading \"sky130_fd_sc_hd__a41o_2\".\nReading \"sky130_fd_sc_hd__a211oi_4\".\nReading \"sky130_fd_sc_hd__a221o_1\".\nReading \"sky130_fd_sc_hd__a221o_2\".\nReading \"sky130_fd_sc_hd__a221o_4\".\nReading \"sky130_fd_sc_hd__a221oi_1\".\nReading \"sky130_fd_sc_hd__a221oi_2\".\nReading \"sky130_fd_sc_hd__a221oi_4\".\nReading \"sky130_fd_sc_hd__a222oi_1\".\nReading \"sky130_fd_sc_hd__a311o_1\".\nReading \"sky130_fd_sc_hd__a311o_2\".\nReading \"sky130_fd_sc_hd__a311o_4\".\nReading \"sky130_fd_sc_hd__a311oi_1\".\nReading \"sky130_fd_sc_hd__a311oi_2\".\nReading \"sky130_fd_sc_hd__a311oi_4\".\nReading \"sky130_fd_sc_hd__a2111o_1\".\nReading \"sky130_fd_sc_hd__a2111o_2\".\nReading \"sky130_fd_sc_hd__a2111o_4\".\nReading \"sky130_fd_sc_hd__a2111oi_0\".\nReading \"sky130_fd_sc_hd__a2111oi_1\".\nCIF file read warning: Input off lambda grid by 2/5; snapped to grid.\nReading \"sky130_fd_sc_hd__a2111oi_2\".\nReading \"sky130_fd_sc_hd__and2_0\".\nReading \"sky130_fd_sc_hd__and2_1\".\nReading \"sky130_fd_sc_hd__and2_2\".\nReading \"sky130_fd_sc_hd__and2_4\".\nReading \"sky130_fd_sc_hd__and2b_1\".\nReading \"sky130_fd_sc_hd__and2b_2\".\nReading \"sky130_fd_sc_hd__and2b_4\".\nReading \"sky130_fd_sc_hd__a2111oi_4\".\nReading \"sky130_fd_sc_hd__and3_1\".\nReading \"sky130_fd_sc_hd__and3_2\".\nReading \"sky130_fd_sc_hd__and3_4\".\nReading \"sky130_fd_sc_hd__and3b_1\".\nReading \"sky130_ef_sc_hd__fill_4\".\nReading \"sky130_ef_sc_hd__fill_2\".\nReading \"sky130_ef_sc_hd__decap_80_12\".\nReading \"sky130_fd_sc_hd__a2bb2o_1\".\nReading \"sky130_ef_sc_hd__fill_12\".\nReading \"sky130_ef_sc_hd__fill_8\".\nReading \"sky130_ef_sc_hd__decap_60_12\".\nReading \"sky130_ef_sc_hd__decap_40_12\".\nReading \"sky130_ef_sc_hd__decap_20_12\".\nReading \"sky130_ef_sc_hd__decap_12\".\nReading \"sky130_fd_sc_hd__a2bb2o_2\".\nReading \"sky130_fd_sc_hd__a2bb2o_4\".\nReading \"sky130_fd_sc_hd__a2bb2oi_1\".\nReading \"sky130_fd_sc_hd__a2bb2oi_2\".\nReading \"sky130_fd_sc_hd__a2bb2oi_4\".\nReading \"sky130_fd_sc_hd__a21bo_1\".\nReading \"sky130_fd_sc_hd__a21bo_2\".\nReading \"sky130_fd_sc_hd__a21bo_4\".\nReading \"sky130_fd_sc_hd__a21boi_0\".\nReading \"sky130_fd_sc_hd__a21o_1\".\nReading \"sky130_fd_sc_hd__a21boi_4\".\nReading \"sky130_fd_sc_hd__a21oi_2\".\nReading \"sky130_fd_sc_hd__a21oi_1\".\nReading \"sky130_fd_sc_hd__a21o_4\".\nReading \"sky130_fd_sc_hd__a21o_2\".\nReading \"sky130_fd_sc_hd__a22o_1\".\nReading \"sky130_fd_sc_hd__a21oi_4\".\nReading \"sky130_fd_sc_hd__a21boi_2\".\nReading \"sky130_fd_sc_hd__a21boi_1\".\nReading \"sky130_fd_sc_hd__a22o_2\".\nReading \"sky130_fd_sc_hd__a22o_4\".\nReading \"sky130_fd_sc_hd__a22oi_1\".\nReading \"sky130_fd_sc_hd__a22oi_2\".\nReading \"sky130_fd_sc_hd__a22oi_4\".\nReading \"sky130_fd_sc_hd__a31o_1\".\nReading \"sky130_fd_sc_hd__a31o_2\".\nReading \"sky130_fd_sc_hd__a31o_4\".\nReading \"sky130_fd_sc_hd__a31oi_1\".\nError while reading cell \"sky130_fd_sc_hd__a31oi_1\" (byte position 4194544): Unknown timestamp format;  setting timestamp to zero.\nReading \"inverter\".\nExtracting sky130_fd_sc_hd__inv_1 into sky130_fd_sc_hd__inv_1.ext:\nProcessing sky130_fd_sc_hd__inv_1\nExtracting inverter into inverter.ext:\nProcessing inverter\nexttospice finished.\nORACLE_EXTRACT_END\n",
+    "explicit_finish": true,
+    "explicit_write": true,
+    "netlist": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-cc95/packages/pijl-silicon/oracle/.scratch-cc95/sky130/ports_coreid/top_magic_extract.spice",
+    "netlist_sha256": "844ddd74736761ceb47faf2dd0c78830134e5bda228b895f7679d49712ebe111",
+    "extracted_subcircuit": true,
+    "valid": true
+  }
+}
