@@ -244,6 +244,41 @@ class ExtractionAgreementTests(unittest.TestCase):
 
 
 
+    @pytest.mark.slow
+    def test_candidate_tip_extraction_agrees_with_magic_when_source_present(self):
+        # Use the explicitly named candidate source, never the worktree's
+        # possibly older/newer package.  This is a real external-process check.
+        module = load("extraction_probe")
+        root = Path("/tmp/pijl-extract-candidate")
+        if not (root / "packages/pijl-silicon/src/pijl_silicon/extract").is_dir():
+            import shutil as _shutil
+            if _shutil.which("git") and _shutil.which("tar"):
+                _shutil.rmtree(root, ignore_errors=True)
+                root.mkdir(parents=True, exist_ok=True)
+                archive = subprocess.run(["git", "archive", "2b3a997849",
+                    "packages/pijl-silicon/src", "packages/pijl-silicon/pdks.lock"],
+                    cwd=Path(__file__).resolve().parents[2], capture_output=True, check=False)
+                if archive.returncode != 0:
+                    self.skipTest("candidate commit is not available to git")
+                unpack = subprocess.run(["tar", "-x", "-C", str(root)], input=archive.stdout,
+                                        capture_output=True, check=False)
+                if unpack.returncode != 0:
+                    self.fail(unpack.stderr.decode())
+            if not (root / "packages/pijl-silicon/src/pijl_silicon/extract").is_dir():
+                self.skipTest("candidate source archive is not provisioned in this environment")
+        src = str(root / "packages/pijl-silicon/src")
+        old = list(sys.path)
+        sys.path.insert(0, src)
+        try:
+            report = module.compare(Path("/opt/pdks"), "gf180mcu_fd_sc_mcu7t5v0__inv_1")
+        finally:
+            sys.path[:] = old
+        self.assertTrue(report["magic_valid"], report["magic"])
+        self.assertTrue(report["ours_valid"], report["ours"])
+        self.assertTrue(report["agree"], report["mismatches"])
+        self.assertEqual(report["mismatches"], [])
+
+
 
 @pytest.mark.slow
 def test_real_magic_drc_clean_and_negative_controls_all_pdks():
@@ -271,6 +306,31 @@ def test_real_magic_extract_netgen_unique_matches_all_pdks():
     assert all(row["passed"] and row["extraction_finished"]
                and row["explicit_unique_match"] and row["log_explicit_match"]
                for row in rows)
+
+
+
+
+
+class TransistorTruthTests(unittest.TestCase):
+    def test_parser_requires_all_real_measurements(self):
+        module = load("transistor_truth_probe")
+        vectors = [{"A": 0}, {"A": 1}]
+        parsed = module.parse(
+            "TRUTH_0_BEGIN\nA = 0.0\nY = 1.8\nTRUTH_0_END\n", vectors, ("A",), "Y", 1.8)
+        self.assertEqual(parsed["vectors"], [])
+        self.assertTrue(parsed["errors"])
+        self.assertFalse(parsed["vectors"] == [{"inputs": {"A": 0}, "output": 1.8, "logic": 1}])
+
+    @pytest.mark.slow
+    def test_real_ngspice_truth_tables_all_pdks(self):
+        if not shutil.which("ngspice"):
+            self.skipTest("ngspice not installed")
+        module = load("transistor_truth_probe")
+        for family in ("gf180mcu", "sky130", "ihp-sg13g2"):
+            with self.subTest(family=family):
+                result = module.probe(Path("/opt/pdks"), family)
+                self.assertTrue(result["passed"], result.get("errors") or result.get("error"))
+                self.assertEqual([row["logic"] for row in result["vectors"]], result["expected_logic"])
 
 
 
