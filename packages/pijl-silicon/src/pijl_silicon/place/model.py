@@ -196,10 +196,38 @@ def validity(placement: Placement) -> dict[str, Any]:
                 break
             if a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]:
                 report("overlap", a[4], f"overlap: {a[4]} {b[4]}")
+    pin_names: set[str] = set()
+    pin_points: dict[tuple[int, int], str] = {}
+    for pin in placement.pins:
+        name = pin["name"]
+        point = (pin["x"], pin["y"])
+        if name in pin_names:
+            report("duplicate_pin", name, f"duplicate top-level pin {name}")
+        pin_names.add(name)
+        if not (isinstance(pin["x"], int) and isinstance(pin["y"], int)):
+            report("off_grid_pin", name, f"non-integer top-level pin: {name}")
+        elif not (x0 <= pin["x"] <= x1 and y0 <= pin["y"] <= y1):
+            report("outside_die", name, f"top-level pin outside die: {name}")
+        elif not (pin["x"] in {x0, x1} or pin["y"] in {y0, y1}):
+            report("non_boundary_pin", name, f"top-level pin not on die boundary: {name}")
+        if point in pin_points:
+            report("pin_overlap", name,
+                   f"top-level pins share a terminal: {pin_points[point]} {name}")
+        else:
+            pin_points[point] = name
+        matches = [net["name"] for net in placement.nets
+                   if any(cell == "PIN" and terminal == name
+                          for cell, terminal in net["connections"])]
+        if len(matches) != 1:
+            report("pin_net_membership", name,
+                   f"top-level pin {name} belongs to {len(matches)} nets, expected one")
+
     occupied = sum(p.cell.width * p.cell.height for p in placement.cells)
     core = sum(r.count * placement.site_width * placement.site_height for r in placement.rows)
     counts = {code: sum(e["code"] == code for e in errors)
               for code in ("overlap", "off_site", "outside_die", "illegal_macro_size",
-                           "duplicate_component", "unsupported_orientation")}
+                           "duplicate_component", "unsupported_orientation",
+                           "duplicate_pin", "off_grid_pin", "non_boundary_pin",
+                           "pin_overlap", "pin_net_membership")}
     return {"valid": not errors, "errors": errors, **counts,
             "overlaps": counts["overlap"], "utilization": occupied / core if core else 0.0}
