@@ -454,7 +454,9 @@ def test_copyup_check_planes_merge_source_contributions_without_cycles():
     # xnwelcheck sources nwelcheck and copies nwelcheck to itself.  This must
     # contribute the already-computed nwellarea, not recurse or erase it.
     assert resolver.selector("nwelcheck").tolist() == [[0, 0, 1000, 1000]]
-    assert resolver.check_copyups["nwelcheck"] == (("nwellarea", 46, 0),)
+    assert resolver.check_copyups["nwelcheck"] == (
+        ("nwellarea", 46, 0, False), ("xnwelcheck", 50, 0, False)
+    )
     assert "nwelcheck" in resolver.check_definitions
 
 

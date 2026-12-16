@@ -377,44 +377,27 @@ class DerivedLayerResolver:
             if alias not in self.definitions and target in self.definitions:
                 self.definitions[alias] = self.definitions[target]
         self.operations = sorted({op for d in self.definitions.values() for op, _ in d.operations})
-        # ``copyup`` creates/checks parent-plane paint.  A flattened input has
-        # no parent cell, but its local result is still the operand for those
-        # checks.  Magic expresses the forwarding with an ``x...check``
-        # temporary whose source is the copied name.  Bind that name as an
-        # explicit synthetic check plane instead of pretending that its source
-        # is a raw CALMA stream (which would recurse through ``x...check``).
-        # Paint copied *into* a raw type (for example ``copyup DIFF``) is not
-        # implemented without a real hierarchy and remains an error below.
-        self.check_copyups: dict[str, tuple[tuple[str, int, int], ...]] = {}
+        # ``copyup`` has two operand forms in Magic.  ``copyup foo`` in a
+        # declaration with no sources copies the accumulated paint of foo;
+        # this is how x...check forwarders work.  In a sourced declaration it
+        # copies the current local result into foo.  A self-copy therefore
+        # contributes the pre-copy result once, not the copied plane twice.
+        # CALMA destinations alter a parent raw plane and require hierarchy.
+        self.check_copyups: dict[str, tuple[tuple[str, int, int, bool], ...]] = {}
         self.check_definitions: dict[str, CifDefinition] = {}
         for definition in definitions:
             for index, (operation, operands) in enumerate(definition.operations):
                 if operation != "copyup":
                     continue
-                forwarding = tuple(
-                    source for source in definition.sources
-                    if source in operands and source == source.lower() and source.endswith("check")
-                )
-                if definition.temporary and forwarding and definition.sources == forwarding:
-                    # The synthetic plane receives the area before this
-                    # forwarding statement; later operations, if any, must not
-                    # be accidentally included in it.
-                    before = definition.operations[:index]
-                    self.check_definitions[forwarding[0]] = CifDefinition(
-                        forwarding[0], definition.lineno, (), before, True
-                    )
-                    continue
+                forwarding = definition.temporary and definition.sources == operands
+                bare_operand = not definition.sources
                 for operand in operands:
-                    # Non-CALMA destinations are Magic check/copyup planes.
-                    # They have local source contributions even though no GDS
-                    # stream declares them.  CALMA destinations (DIFF, MET1,
-                    # ...) alter a parent raw plane and require hierarchy.
                     if operand not in self.raw_identities:
                         self.check_definitions.setdefault(operand, CifDefinition(
                             operand, definition.lineno, (), (), True
                         ))
                     self.check_copyups.setdefault(operand, tuple())
-                    self.check_copyups[operand] += ((definition.name, definition.lineno, index),)
+                    self.check_copyups[operand] += ((definition.name, definition.lineno, index, bare_operand),)
         self.check_copyups = {name: tuple(entries) for name, entries in self.check_copyups.items()}
         self.ignored_sources = parser.ignored_sources
         self.label_sources = parser.label_sources
@@ -611,10 +594,18 @@ class DerivedLayerResolver:
             # temporary's result.  Find the actual copyup contributor and
             # execute the source declaration up to (not including) copyup.
             pieces: list[np.ndarray] = []
-            for source_name, lineno, index in self.check_copyups.get(name, ()):
+            for source_name, lineno, index, bare_operand in self.check_copyups.get(name, ()):
                 source_definition = self.definitions[source_name]
                 for current in self.definition_sequences.get(source_name, (source_definition,)):
                     if current.lineno != lineno:
+                        continue
+                    if name in current.sources:
+                        # ``templayer xfoo foo; copyup foo`` forwards foo's
+                        # accumulated paint to the parent.  It is not a new
+                        # local contribution to foo itself.
+                        continue
+                    if bare_operand:
+                        pieces.append(self._source(source_name))
                         continue
                     result = self._merge(self._source(s) for s in current.sources)
                     for operation, operand in current.operations[:index]:
