@@ -1,5 +1,6 @@
 import importlib
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -23,11 +24,15 @@ def test_gf180mcu_inverter_is_legal_and_seeded():
     again = place(pdk, ladder(), seed=17, iterations=100)
     assert first.dumps_def() == again.dumps_def()
     assert first.dumps_json() == again.dumps_json()
-    assert first.cells[0].macro == "gf180mcu_fd_sc_mcu7t5v0__inv_1"
-    assert first.cells[0].width == 1120 * 6
-    assert first.cells[0].height == 7840
-    assert validity(first) == {"valid": True, "errors": [], "overlaps": 0,
-        "off_site": 0, "outside_die": 0, "utilization": 70/121}
+    placed = first.cells[0]
+    assert placed.cell.macro == "gf180mcu_fd_sc_mcu7t5v0__inv_1"
+    assert placed.cell.pin_map == {"a": "I", "out": "ZN"}
+    assert placed.cell.width == 1120 * 6
+    assert placed.cell.height == 7840
+    assert first.site_width == 1120
+    assert first.site_height == 7840
+    assert validity(first)["valid"]
+    assert first.metrics["validity"]["valid"]
     assert "gf180mcu_fd_sc_mcu7t5v0__inv_1 + PLACED ( 0 0 ) N ;" in first.dumps_def()
     assert first.metrics["hpwl_2x_dbu"] > 0
 
@@ -39,17 +44,17 @@ def test_real_gf180mcu_def_round_trip_and_views():
     assert len(document.pins) == 14
     assert len(document.nets) == 29
     assert defio.dumps(document) == result.dumps_def()
-    assert defio.parse(text(result)).statements
+    assert defio.parse(text(result)).components
 
 
 def test_all_three_real_pdks_have_real_rows_and_macros():
     for name in ("gf180mcu", "sky130", "ihp-sg13g2"):
         result = place(load(name), ladder("full_adder"), seed=9, iterations=10)
         assert validity(result)["valid"], name
-        assert all(c.x % result.site_width == 0 and c.y % result.site_height == 0
-                   for c in result.cells)
-        assert all(c.macro.startswith({"gf180mcu": "gf180mcu_", "sky130": "sky130_",
-                                       "ihp-sg13g2": "sg13g2_"}[name]) for c in result.cells)
+        assert all(p.x % result.site_width == 0 and p.y % result.site_height == 0
+                   for p in result.cells)
+        assert all(p.cell.macro.startswith({"gf180mcu": "gf180mcu_", "sky130": "sky130_",
+                                            "ihp-sg13g2": "sg13g2_"}[name]) for p in result.cells)
         assert result.dumps_def().startswith("VERSION 5.8 ;\n")
         assert result.dumps_json().endswith("\n")
 
@@ -65,13 +70,12 @@ def test_different_seed_is_deterministic_not_hardcoded():
 def test_overlap_and_offsite_checks():
     result = place(load("gf180mcu"), ladder("full_adder"), iterations=0)
     mutable = list(result.cells)
-    mutable[1].x = mutable[0].x
-    mutable[1].y = mutable[0].y
+    mutable[1] = replace(mutable[1], x=mutable[0].x, y=mutable[0].y)
     result.cells = tuple(mutable)
     assert not validity(result)["valid"]
-    assert any(e["code"] == "overlap" for e in validity(result)["errors"])
-    result.cells[0].x = 1
-    assert any(e["code"] == "off_site" for e in validity(result)["errors"])
+    assert any(e.startswith("overlap:") for e in validity(result)["errors"])
+    result.cells = (replace(result.cells[0], x=1),) + result.cells[1:]
+    assert any(e.startswith("off site:") for e in validity(result)["errors"])
 
 
 def test_unknown_kind_is_an_error_not_a_placeholder():
