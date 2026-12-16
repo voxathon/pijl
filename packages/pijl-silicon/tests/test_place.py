@@ -428,3 +428,42 @@ def test_validity_rejects_duplicate_and_disconnected_top_pins():
     assert report["duplicate_pin"] == 1
     assert report["pin_overlap"] == 1
     assert report["pin_net_membership"] == 0
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("pdk_name,version", [
+    ("gf180mcu", "v4"), ("sky130", "v3"), ("ihp-sg13g2", "v3"),
+])
+def test_newest_alu_artifacts_are_seeded_and_def_geometry_is_exact(pdk_name, version):
+    """The newest append-only ALU mapping is a real placement input."""
+    source = ROOT / "designs" / "alu" / version / f"{pdk_name}.json"
+    design = json.loads(source.read_text(encoding="utf-8"))
+    silicon_pdk = load(pdk_name)
+    first = place(silicon_pdk, design, seed=47, iterations=10)
+    again = place(silicon_pdk, design, seed=47, iterations=10)
+    assert first.dumps_json() == again.dumps_json()
+    assert first.dumps_def() == again.dumps_def()
+    assert validity(first)["valid"]
+    assert len(first.cells) == 242
+
+    document = defio.parse(first.dumps_def())
+    assert defio.dumps(document) == first.dumps_def()
+    components = {component.name: component for component in document.components}
+    assert len(components) == len(first.cells)
+    for placed in first.cells:
+        component = components[placed.cell.name]
+        assert component.macro == placed.cell.macro
+        assert component.placement.status == "PLACED"
+        assert component.placement.x == placed.x
+        assert component.placement.y == placed.y
+        assert component.placement.orientation == placed.orientation
+    pins = {pin.name: pin for pin in document.pins}
+    assert len(pins) == len(first.pins)
+    for expected in first.pins:
+        pin = pins[expected["name"]]
+        words = document._words(pin.statement)
+        placed = words.index("PLACED")
+        assert words[placed + 1:placed + 6] == [
+            "(", str(expected["x"]), str(expected["y"]), ")", "N"]
+        assert pin.net == next(net["name"] for net in first.nets
+                               if ("PIN", expected["name"]) in net["connections"])
