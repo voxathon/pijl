@@ -3,6 +3,8 @@ from importlib import import_module
 
 import pytest
 
+slow = pytest.mark.slow
+
 from pijl_silicon import pdk
 from pijl_silicon.route import RouteError, RoutingLayer, Point, route, route_file
 
@@ -24,6 +26,7 @@ END DESIGN
 """
 
 
+@slow
 def test_gf180_real_lef_two_pin_route_and_outputs(tmp_path):
     silicon_pdk = pdk.load("gf180mcu")
     placed = defio.parse(GF180_PLACED)
@@ -72,6 +75,7 @@ def test_unplaced_component_is_not_silently_routed():
     ("sky130", "sky130_fd_sc_hd__nand2_1", "Y", "met2"),
     ("ihp-sg13g2", "sg13g2_nand2_1", "Y", "Metal2"),
 ])
+@slow
 def test_real_default_via_connectivity_all_pdks(family, macro, output, metal2):
     """A real LEF macro pin reaches a layer-2 top pin through a DEFAULT via."""
     silicon_pdk = pdk.load(family)
@@ -119,6 +123,7 @@ def test_disconnected_point_list_is_rejected():
         _connectivity([net], pins)
 
 
+@slow
 def test_routed_gds_has_real_cells_tracks_vias_and_json(tmp_path):
 
     silicon_pdk = pdk.load("gf180mcu")
