@@ -211,3 +211,23 @@ def test_extracted_null_rc_is_explicit_error_not_zero(gf_library):
                                    net("y", endpoint("u", "ZN"), [{"pin": "y"}])], ["a"], ["y"])
     with pytest.raises(TimingError, match="explicitly missing"):
         analyze(design, gf_library, parasitics={"y": {"resistance_ohm": None, "capacitance_farad": 1e-15}})
+
+
+@pytest.mark.slow
+def test_real_latch_data_arcs_are_retained_and_max_clock_is_not_invented():
+    library = read_timing_library(load("gf180mcu").cell_lib_path)
+    cell = "gf180mcu_fd_sc_mcu7t5v0__latq_1"
+    design = netlist([("l", cell)], [net("d", {"pin": "d"}, [endpoint("l", "D")]),
+                                     net("q", endpoint("l", "Q"), [{"pin": "q"}])], ["d"], ["q"])
+    report = analyze(design, library, input_slew_s=0.02e-9, output_loads_f={"q": 1e-15})
+    path = report["critical_path"]
+    assert path["startpoint"] == "l.D" and path["endpoint"] == "q"
+    assert path["arcs"][0]["timing_type"] == "combinational"
+    arc = next(a for a in library.arcs[(cell, "Q")] if a.related_pin == "D")
+    table = arc.delay[f"cell_{path['transition']}"]
+    expected = library.table_seconds(table, 0.02e-9, 1e-15).value
+    assert path["arrival_s"] == pytest.approx(expected, rel=1e-12)
+    assert len(report["paths"]) == 2
+    assert all(p["latch"] and p["required_period_s"] is None for p in report["paths"])
+    assert report["max_clock_hz"] is None
+    assert all("time borrowing" in p["timing_assumption"] for p in report["paths"])

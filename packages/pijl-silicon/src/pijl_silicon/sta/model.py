@@ -243,6 +243,9 @@ class TimingLibrary:
     def is_sequential(self, name: str) -> bool:
         return self.cell(name).sequential is not None
 
+    def is_latch(self, name: str) -> bool:
+        return self.cell(name).sequential is not None and self.cell(name).sequential.kind == "latch"
+
     def pin_capacitance(self, cell: str, pin: str) -> float:
         group = self.cell(cell).pins.get(pin)
         if group is None:
