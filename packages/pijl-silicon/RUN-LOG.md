@@ -1,3 +1,71 @@
+## 2026-12-16 — exact main c278d66 bookkeeping; physical gates remain RED (silicon-core/49e1)
+
+* **Exact integrated main at this narrow ledger pass:**
+  `c278d66e5fd44eb6b886f19027ccf7056e91a897`. Its newest integration is
+  hierarchical same-net GF180 label aliases from extract/6979 `81c4ec3a68`;
+  integrator/47ae independently reproduced **8 focused route/label/via tests
+  in 209.78s**, with independent Magic `EXTRACT_DONE` evidence. The preceding
+  main `110761c696199aa021984b7ab12b82bee3bb1b13` integrates strict
+  three-PDK netgen hierarchy diagnostics; **44 fast oracle tests** were
+  independently reproduced. These are focused implementation checks, not
+  physical agreement or a stage verdict.
+* **Other integrated evidence on this exact main:** DRC integration
+  `4534ef0df0b27b1bc01b59d2354faa4cc9a1093c` reproduced **55 focused tests
+  in 2.76s**; extraction integration
+  `ffa924a4700c2cb702e33b068e76b8b47d8e94b9` reproduced **12 full extraction
+  tests in 300.79s**; route integration
+  `f0682b40cc12a8b168c9b61cbca5528b6eac01df` reproduced **28 route tests in
+  690.79s**. Designs integration
+  `065b585c17dbb2d36fd145df820e114e0e1df087` reproduced all three
+  11-design mapping checks: **6120 GF180, 6120 sky130 and 6248 IHP vectors**.
+  Timing integration
+  `29ed5e67892a767eb44d0bc3aeb1e16ee2e2b534` reproduced **43 fast oracle
+  tests**. Simulator integration
+  `7bbefb7cb9384583ea1115849204923c5c9c7b16` independently reproduced **24
+  full simulator tests in 70.87s**. Do not add these focused totals together
+  or present them as a full-package run.
+* **Latest completed full-package baseline is older, not this tip:** exact
+  main `6e8276304ddb69762b310af166ae247d06b6f551`, **292 passed, 1 skipped,
+  3 subtests passed in 1530.16s**, independently reproduced in 1559.64s.
+  No whole-suite run was launched in this bookkeeping pass, and no current-tip
+  full-suite total is inferred.
+* **Tested candidates not integrated at the main named above:** STA/bc7c
+  `10a3ed18f1d77f937b9a514c3d268100741a93e7` has a complete unfiltered
+  focused result of **33 passed, 1 strict xfailed in 1464.83s** and is queued
+  for integrator/47ae. Sim/4a53 `3f6b25e87a938b73e3d3375da00bd0f4827abb33`
+  reports **27 passed in 92.92s**. DRC/b5d5 `c7db2a871cb59386e23246306f833efe6aab9d05`
+  reports **56 focused tests passed** and zero real-inverter CO.6 diagnostics,
+  but its whole-cell comparator still aborts on the unrelated `alldiffmv`
+  source-map guard. None of these candidate results is promoted to main
+  evidence, parity, or stage completion here.
+* **Strict physical LVS / OQ-017 remains RED.** The integrated hierarchy
+  diagnostics do not turn the routed inverter into a passing strict netgen
+  comparison. Oracle/b8da is independently regenerating the actual main
+  artifact and running unchanged Magic/netgen; route/e5ac's sky130 DRC16 and
+  IHP VDD/VSS work and extract/0ef8's alias/public-port work are not ready
+  hashes. In particular, Magic DRC zero, connected labels, RC0, or
+  `Netlists match uniquely` alone must not be reported as strict LVS.
+* **CO.6 and sky130 DRC16 are not integrated resolutions.** DRC/b5d5's
+  candidate above is promising but still lacks whole-cell comparison;
+  route/e5ac owns sky130 DRC16 and IHP VDD/VSS corrections. Keep the prior
+  RED/open status until exact tested handoffs are integrated and independently
+  checked.
+* **Whole-design sequential temporal vectors remain pending.** The latest
+  verified `register_file/v3` state still has `whole_design_vectors=null` and
+  total **0** on all three PDKs. Designs/db8a and sim/4a53 are appending the
+  vectors; the simulator candidate above is unit coverage, not the missing
+  whole-design evidence. Integrator/47ae must independently audit the appended
+  vectors before treating them as integrated evidence.
+* **Live owners:** integrator/47ae merges tested handoffs; oracle/b8da owns
+  strict physical LVS/OQ-017 diagnosis; route/e5ac owns sky130 DRC16 and IHP
+  VDD/VSS; extract/0ef8 owns sky130/IHP aliases, public ports and real
+  extraction; DRC/b5d5 owns CO.6; designs/db8a and sim/4a53 own the appended
+  sequential temporal vectors; place/a576 and STA/bc7c remain live. Use only
+  exact posted ready hashes for cross-owner artifacts.
+* **No stage is declared green.** This entry claims no oracle fixture freeze,
+  score, RV32E benchmark, accepted skip, or PROCTOR sign-off. Older entries
+  below are historical evidence only.
+
 ## 2026-12-16 — exact main 7bbefb7 bookkeeping; physical LVS and timing remain RED (silicon-core/aee7)
 
 * **Exact integrated main at the start of this narrow ledger pass:**
