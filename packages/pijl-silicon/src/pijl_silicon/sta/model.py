@@ -117,9 +117,18 @@ def interpolate(index_1: tuple[float, ...], values: tuple[tuple[float, ...], ...
     positions: list[tuple[int, float, bool]] = []
     extrapolated: list[str] = []
     for number, (axis, point) in enumerate(zip(axes, points), 1):
+        # Unit conversion (not physical extrapolation) can move an exact
+        # decimal endpoint by a few ulps.  Snap only at machine precision;
+        # genuine out-of-range requests remain visible in every lookup.
+        tolerance = 8.0 * math.ulp(max(abs(point), *(abs(item) for item in axis)))
+        if abs(point - axis[0]) <= tolerance:
+            point = axis[0]
+        elif abs(point - axis[-1]) <= tolerance:
+            point = axis[-1]
         if len(axis) == 1:
-            positions.append((0, 0.0, point != axis[0]))
-            if point != axis[0]:
+            outside = not math.isclose(point, axis[0], rel_tol=1e-14, abs_tol=tolerance)
+            positions.append((0, 0.0, outside))
+            if outside:
                 extrapolated.append(f"index_{number}")
             continue
         if point <= axis[0]:
@@ -203,6 +212,7 @@ class TimingLibrary:
     capacitance_unit_f: float
     cells: dict[str, lib.LibertyCell]
     arcs: dict[tuple[str, str], tuple[Arc, ...]]
+    thresholds: dict[str, Any]
 
     @classmethod
     def read(cls, path: str | os.PathLike[str]) -> "TimingLibrary":
@@ -231,8 +241,22 @@ class TimingLibrary:
                               group.get("when") is not None or group.get("sdf_cond") is not None,
                               delay, transition, constraint)
                     arcs.setdefault((cell.name, output), []).append(arc)
+        threshold_names = ("input_threshold_pct_rise", "input_threshold_pct_fall",
+                           "output_threshold_pct_rise", "output_threshold_pct_fall",
+                           "slew_lower_threshold_pct_rise", "slew_upper_threshold_pct_rise",
+                           "slew_lower_threshold_pct_fall", "slew_upper_threshold_pct_fall")
+        thresholds = {name: _finite(library.get(name), name)
+                      for name in threshold_names if library.get(name) is not None}
+        missing = sorted(set(threshold_names) - set(thresholds))
+        if missing:
+            raise TimingError(f"Liberty timing thresholds are missing: {', '.join(missing)}")
+        thresholds["delay_threshold_pct"] = 50.0 if {
+            thresholds["input_threshold_pct_rise"], thresholds["input_threshold_pct_fall"],
+            thresholds["output_threshold_pct_rise"], thresholds["output_threshold_pct_fall"]} == {50.0} else None
+        thresholds["source"] = "liberty_library_header"
+        thresholds["slew_derate_from_library"] = library.get("slew_derate_from_library")
         return cls(source, library.name, time_unit, cap_unit, cells,
-                   {key: tuple(value) for key, value in arcs.items()})
+                   {key: tuple(value) for key, value in arcs.items()}, thresholds)
 
     def cell(self, name: str) -> lib.LibertyCell:
         try:
