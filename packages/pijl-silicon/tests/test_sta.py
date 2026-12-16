@@ -5,6 +5,7 @@ These are table/graph checks only: no ngspice agreement or stage-green claim.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -262,3 +263,18 @@ def test_public_dumps_export_and_canonical_determinism():
     assert dumps({"b": 1, "a": 2}) == '{\n  "a": 2,\n  "b": 1\n}\n'
     with pytest.raises(ValueError):
         dumps({"bad": float("nan")})
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("design_name", ["inverter", "half_adder"])
+def test_real_generic_designs_are_explicit_cartoons_and_deterministic(design_name):
+    path = Path(__file__).parents[1] / "designs" / design_name / "v1" / "generic.json"
+    report = analyze(path, "gf180mcu")
+    assert report["critical_path"]["contains_cartoon"] is True
+    assert report["critical_path"]["arrival_s"] == 0.0
+    assert report["max_clock_hz"] is None
+    assert report["cartoon_cells"]
+    assert report["cartoon_paths"]
+    assert [d["code"] for d in report["diagnostics"]] == ["cartoon_no_real_delay"] * len(report["cartoon_cells"])
+    assert len({json.dumps(d, sort_keys=True) for d in report["diagnostics"]}) == len(report["diagnostics"])
+    assert dumps(report) == dumps(analyze(path, "gf180mcu"))
