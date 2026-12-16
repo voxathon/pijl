@@ -621,14 +621,18 @@ def test_gf180_wildcard_resdef_declares_absent_not_arbitrary_geometry():
         unknown.evaluate("and-not POLY2 UNKNOWN")
 
 
-def test_gf180_generic_comp_and_contact_names_remain_unresolved():
-    from pijl_silicon.drc.derived import DerivedLayerResolver, UnresolvedSelectorError, source_spec
+def test_gf180_curated_comp_and_contact_use_installed_drc_aliases():
+    from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
 
     resolver = DerivedLayerResolver(source_spec("gf180mcu", "/opt/pdks"), {})
-    for name in ("comp", "contact"):
-        with pytest.raises(UnresolvedSelectorError, match=name):
-            resolver.selector(name)
-    # Only the actual installed raw GDS/CIF identities are available.
+    by_name = {rule.name: rule for rule in drc.gf180mcu.deck().rules}
+    assert by_name["DF.1a_lv"].layers == ("alldifflv",)
+    assert by_name["DF.9_lv"].layers == ("alldifflv",)
+    assert by_name["CO.1"].layers == ("allcont",)
+    assert by_name["CO.2"].layers == ("allcont", "allcont")
+    assert by_name["CO.3"].layers == ("allcont", "poly")
+    assert by_name["CO.4"].layers == ("allcont", "alldifflv")
+    # The raw CIF sources are not promoted into either Magic alias.
     assert resolver._source("DIFF").size == 0
     assert resolver._source("CONT").size == 0
 
@@ -648,11 +652,11 @@ def test_gf180_ldd_paint_is_not_fabricated_from_gds_contacts():
     assert resolver.selector("mvndiff").tolist() == [[0, 0, 1000, 1000]]
     assert resolver.selector("mvndc").size > 0
     for selector in ("ldndiff", "ldpdiff", "ldndc", "ldpdc"):
-        with pytest.raises(UnresolvedSelectorError, match=selector):
-            resolver.selector(selector)
+        assert resolver.selector(selector).shape == (0, 4)
+    assert resolver.selector("alldiffmv").tolist() == [[0, 0, 1000, 1000]]
 
 
-def test_gf180_ldd_unresolved_propagates_to_active_aliases():
+def test_gf180_ldd_empty_input_propagates_to_active_aliases():
     from pijl_silicon.drc.derived import DerivedLayerResolver, UnresolvedSelectorError, source_spec
 
     raw = {"COMP": [(0, 0, 1000, 1000)], "DUALGATE": [(0, 0, 1000, 1000)],
@@ -661,12 +665,11 @@ def test_gf180_ldd_unresolved_propagates_to_active_aliases():
     resolver = DerivedLayerResolver(source_spec("gf180mcu", "/opt/pdks"), raw)
     assert resolver.selector("mvndiff").size > 0
     assert resolver.selector("mvndc").size == 0
-    with pytest.raises(UnresolvedSelectorError, match="contact"):
-        resolver.selector("contact")
+    assert resolver.selector("alldiffmv").tolist() == [[0, 0, 1000, 1000]]
     with pytest.raises(UnresolvedSelectorError, match="comp"):
         resolver.selector("comp")
-    with pytest.raises(UnresolvedSelectorError, match="ldndiff"):
-        resolver.selector("alldiffmv")
+    with pytest.raises(UnresolvedSelectorError, match="contact"):
+        resolver.selector("contact")
 
 
 def test_overhang_and_surround_allow_exact_minimum_boundary():
