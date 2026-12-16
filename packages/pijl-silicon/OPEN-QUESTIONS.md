@@ -321,3 +321,40 @@ Two invalid probe forms were explicitly rejected during investigation: bare
 instead of its parent Ciel version root. In those forms even the known-error
 metal1 control returned zero or technology loading failed. They are not
 acceptable evidence for either a clean result or a Magic disagreement.
+
+## OQ-011 — mandatory per-cell and DRC-clean-ladder agreement (open)
+
+The mandatory Stage-0 evidence is not yet available on main. The independent
+runner is executable:
+
+```sh
+PYTHONPATH=src UV_PROJECT_ENVIRONMENT=/tmp/pijl-oracle-venv \
+  uv run --no-project --with numpy \
+  python oracle/compare_cell_drc.py gf180mcu \
+  gf180mcu_fd_sc_mcu7t5v0__nand2_1 --output /tmp/cell-agree.json
+```
+
+On 2026-12-16, this real GF180 standard-cell run loaded the exact pinned
+`gf180mcuD` Magic technology and NAND2 structure, selected `drc(full)`, ran
+`drc check; drc catchup`, and emitted zero Magic reasons. It then failed our
+DRC before geometry checking with:
+
+```text
+gf180mcu: deck layers lack source-backed GDS mappings: alldiffmv
+```
+
+The runner returned nonzero, retained the valid Magic record and our error,
+and did not turn an execution failure into agreement. Current main also fails
+full-deck geometry resolution for sky130 (`*li`, `*m1`, and others) and
+ihp-sg13g2 (`*hvndiff`, `*m1`, and others). These are implementation blockers
+owned by DRC, not oracle skips. A raw-plane diagnostic was rejected during review: it covered only 19/133
+GF180 rules and produced invalid clean/violation controls for derived/contact
+semantics. It is not included as agreement evidence and must not be used as
+full per-rule parity evidence.
+
+The checked-in ladder has 11 generic/macro netlists but no checked-in
+PDK-mapped placed/routed GDS or extracted physical designs. `pijl silicon drc`
+is not currently a registered CLI subcommand. Consequently there is no real
+DRC-clean ladder artifact on which Magic and our DRC can be compared yet.
+Building a new hand-drawn test cell would not satisfy exact agreement on the
+checked-in ladder. This remains OPEN, with no fixture freeze or sign-off.
