@@ -511,3 +511,32 @@ def test_gds_writer_still_rejects_unknown_cut_layer(tmp_path):
     with pytest.raises(KeyError, match="no exact GDS mapping.*not-a-pdk-cut"):
         write_routed_gds(result, tmp_path / "unknown.gds", pdk.load("gf180mcu"))
     assert not (tmp_path / "unknown.gds").exists()
+
+
+def test_unlisted_macro_power_pins_block_other_routes():
+    """Implicit macro power rails are physical obstacles on real sky130 LEF."""
+    placed = defio.parse("""VERSION 5.8 ;
+DESIGN inverter ;
+UNITS DISTANCE MICRONS 2000 ;
+DIEAREA ( 0 0 ) ( 4600 5440 ) ;
+COMPONENTS 1
+- inverter/3 sky130_fd_sc_hd__inv_1 + PLACED ( 0 0 ) N ;
+END COMPONENTS
+PINS 1
+- a + NET a + DIRECTION INPUT + USE SIGNAL + LAYER met1 ( -70 -70 ) ( 70 70 ) + PLACED ( 3400 2390 ) N ;
+END PINS
+NETS 1
+- a ( PIN a ) ( inverter/3 A ) + USE SIGNAL ;
+END NETS
+END DESIGN
+""")
+    result = route(placed, pdk.load("sky130"))
+    assert result.metrics["unrouted_nets"] == 0
+    a = result.nets[0]
+    for start, end in zip(a.points, a.points[1:]):
+        if start.layer == end.layer == 1:  # met1
+            lo, hi = sorted((start.y, end.y))
+            # VPWR is y=4960..5920 DBU and VGND y=-480..480 DBU.
+            assert not (lo < 480 and hi > -480)
+            assert not (lo < 5920 and hi > 4960)
+    assert any(p.layer == 1 for p in a.points)
