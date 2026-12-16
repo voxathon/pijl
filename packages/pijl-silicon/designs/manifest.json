@@ -106,6 +106,64 @@
         "vectors_kind": "exhaustive_binary"
       },
       "version": 1
+    },
+    {
+      "artifacts": {
+        "generic_netlist": "ripple_adder_4/v1/generic.json",
+        "macro": "ripple_adder_4/v1/macro.json"
+      },
+      "generic_netlist_sha256": "7e8712ea7f8edcdda055ea95092df5ac69ed0a2ca1d51a45c402b0fa75aa64e0",
+      "inputs": [
+        "a[3:0]",
+        "b[3:0]",
+        "cin"
+      ],
+      "ladder_step": 2,
+      "macro_sha256": "1cbd44eaeabcf60d17d28b6eb79c3dc13747ca0e33ed097491da327d1b5355bd",
+      "name": "ripple_adder_4",
+      "outputs": [
+        "sum[3:0]",
+        "cout"
+      ],
+      "pdk_exports": [],
+      "status": "active",
+      "validation": {
+        "arithmetic_truth": "direct integer addition modulo 2^4",
+        "engine": "pijl.engine",
+        "independent_evaluator": "designs/tools/build_ladder.py:eval_netlist",
+        "vectors": 523,
+        "vectors_kind": "11 directed + 512 deterministic random; seed 0"
+      },
+      "version": 1
+    },
+    {
+      "artifacts": {
+        "generic_netlist": "ripple_adder_8/v1/generic.json",
+        "macro": "ripple_adder_8/v1/macro.json"
+      },
+      "generic_netlist_sha256": "6f88a1f17c02435baa44e793d5c579fe6cd11a8982485f64d2cd4e7445f6ca08",
+      "inputs": [
+        "a[7:0]",
+        "b[7:0]",
+        "cin"
+      ],
+      "ladder_step": 3,
+      "macro_sha256": "ca1c5e7775acb6017646a50bf1782db480b8571d61ff80f862b200cf1914d872",
+      "name": "ripple_adder_8",
+      "outputs": [
+        "sum[7:0]",
+        "cout"
+      ],
+      "pdk_exports": [],
+      "status": "active",
+      "validation": {
+        "arithmetic_truth": "direct integer addition modulo 2^8",
+        "engine": "pijl.engine",
+        "independent_evaluator": "designs/tools/build_ladder.py:eval_netlist",
+        "vectors": 523,
+        "vectors_kind": "11 directed + 512 deterministic random; seed 0"
+      },
+      "version": 1
     }
   ],
   "format": "pijl-silicon-design-manifest",
