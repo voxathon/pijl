@@ -890,7 +890,52 @@ Circuits match uniquely.
         self.assertFalse(result["mismatch_valid"])
 
 
-def test_sta_ngspice_controls_and_waveform_validity():
+def test_sta_clkinv_candidate_arcs_are_keyed_by_output_transition():
+    """The ngspice deck and measurements are indexed by output transition."""
+    import sta_ngspice
+    thresholds = {
+        "input_threshold_pct_rise": 50, "input_threshold_pct_fall": 50,
+        "output_threshold_pct_rise": 50, "output_threshold_pct_fall": 50,
+        "slew_lower_threshold_pct_rise": 30, "slew_upper_threshold_pct_rise": 70,
+        "slew_lower_threshold_pct_fall": 30, "slew_upper_threshold_pct_fall": 70,
+        "slew_derate_from_library": "0.5",
+    }
+    arcs = [
+        {"cell": sta_ngspice.SPECS["clkinv"]["cell"],
+         "from": "u0.I", "to": "u0.ZN", "input_transition": "rise",
+         "output_transition": "fall", "delay_s": 10e-12,
+         "output_slew_s": 20e-12, "extrapolated": []},
+        {"cell": sta_ngspice.SPECS["clkinv"]["cell"],
+         "from": "u0.I", "to": "u0.ZN", "input_transition": "fall",
+         "output_transition": "rise", "delay_s": 30e-12,
+         "output_slew_s": 40e-12, "extrapolated": []},
+    ]
+    candidate = {
+        "format": "pijl-silicon-sta", "version": 1, "design": "oracle_clkinv",
+        "library": str(sta_ngspice.source_paths(Path("/opt/pdks"))[1]),
+        "thresholds": thresholds, "net_loads_f": {"y": 3.743e-15},
+        "pins": {"a": {edge: {"slew_s": 20e-12}
+                       for edge in ("rise", "fall")}},
+        "arc_delays": arcs,
+    }
+    parsed, errors = sta_ngspice._candidate_arcs(candidate, "clkinv")
+    assert errors == []
+    # Deliberately asymmetric values expose input/output-key transposition.
+    assert parsed["rise"] == {"delay_s": 30e-12, "output_slew_s": 40e-12,
+                              "extrapolated": []}
+    assert parsed["fall"] == {"delay_s": 10e-12, "output_slew_s": 20e-12,
+                              "extrapolated": []}
+    reference = {"oracle_valid": True, "errors": [], "measurements": {
+        "rise": {"delay_s": 30e-12, "output_slew_s": 40e-12},
+        "fall": {"delay_s": 10e-12, "output_slew_s": 20e-12},
+    }}
+    result = sta_ngspice.compare(candidate, reference, "clkinv")
+    assert result["candidate_valid"] and result["oracle_valid"]
+    assert result["comparison_complete"] and result["agree"], result
+    assert result["tolerance"] == {"relative": 0.10, "absolute_s": 5e-12,
+        "note": "comparison tolerance only; not a foundry accuracy or stage-pass criterion"}
+
+
     import sta_ngspice
 
     # Real negative controls for source identity, numeric comparison and an
