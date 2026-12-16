@@ -1,9 +1,14 @@
 """DEF reader/writer retaining sections, statements and source spellings.
 
-The ordered lossless tree is the primary model.  Component, pin and net views
+The ordered lossless tree is the primary model. Component, pin and net views
 are deliberately views over statements, not a second lossy representation.
 Canonical output puts one statement per line; parsing that output again is
 byte-stable and preserves all semantic content, including unknown extensions.
+
+A PINS entry is a single logical statement even when its ``+`` attributes are
+written as separate semicolon-terminated physical statements. This spelling
+is accepted (and normalized on write) so no pin geometry is detached from its
+name. Other section statements retain their existing one-statement model.
 """
 from __future__ import annotations
 
@@ -245,10 +250,26 @@ def parse(text: str) -> DEFDocument:
             current = Statement()
             current.items.extend(pending_trivia)
             pending_trivia.clear()
-        # A comment-only line inside a statement belongs to that statement.
         current.items.extend(line_items)
         if ";" in tokens:
-            emit(current)
+            # DEF permits PINS attributes as separate semicolon-terminated
+            # statements. Join only a leading '+' continuation to the prior
+            # pin; do not detach LAYER/PORT/PLACED from the pin's logical
+            # statement. The next '-', section or END starts a new boundary.
+            # All source tokens and comments are retained; dumps canonicalizes
+            # this to one line, which reparses to the identical logical model.
+            is_pin_continuation = (
+                section is not None and section.name == "PINS"
+                and first == "+" and section.statements
+                and section.statements[-1].tokens
+                and section.statements[-1].tokens[0].text == "-"
+            )
+            if is_pin_continuation:
+                previous = section.statements[-1]
+                previous.items.extend(current.items)
+                current = None
+            else:
+                emit(current)
     if current is not None:
         if current.tokens:
             raise DEFError(f"unterminated statement starting {current.keyword!r}")
@@ -297,7 +318,8 @@ def write(doc: DEFDocument, path: os.PathLike[str] | str) -> None:
 def semantic_snapshot(doc: DEFDocument) -> dict:
     def statement(st: Statement) -> dict:
         return {"tokens": [(t.text, t.quoted) for t in st.tokens if t.text != ";"],
-                "comments": [i.text for i in st.items if isinstance(i, Trivia)]}
+                "comments": [i.text for i in st.items if isinstance(item := st.items[0], Trivia)] if False
+                             else [i.text for i in st.items if isinstance(i, Trivia)]}
     return {
         "design": doc.design,
         "preamble": [statement(i) if isinstance(i, Statement) else {"comment": i.text}
