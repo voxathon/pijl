@@ -62,3 +62,38 @@ initialization failed: no display name and no $DISPLAY environment variable`.
 That is not yet a successful IRSIM simulation check. Use `-noconsole` and an
 explicit command file for the later inverter fixture; do not treat the current
 inventory result as simulator compatibility evidence.
+
+## OQ-004 — Magic GDS/DRC hook probe passes on all three PDKs
+
+Commit `3955d147d8` adds `oracle/magic_probe.py`. Reproduce:
+
+```sh
+python3 packages/pijl-silicon/oracle/magic_probe.py --all \
+  --evidence-dir /tmp/magic-probe-evidence
+```
+
+Observed exit status: 0. It uses `/usr/local/bin/magic -dnull -noconsole
+-rcfile <variant.magicrc>` and sets `PDK_ROOT` to Ciel's variant-relative
+root (the parent of `gf180mcuA`, `sky130A` or `ihp-sg13g2`). The real library
+GDS is read into a temporary working directory. Success requires Magic exit
+0 plus explicit markers for the expected technology and loaded cell,
+`drc list count total` equal to 0, and `No errors found.`. All three probes
+passed:
+
+| family / cell | GDS SHA-256 | magicrc SHA-256 | raw stdout SHA-256 |
+|---|---|---|---|
+| gf180mcuA / `gf180mcu_fd_sc_mcu7t5v0__nand2_1` | `9555f53bed9df27fb284784c219b5f3af9aef12a3f769971bc73b40cfd76a06d` | `822d5c08860117856f23fe663e95f349401d92337ac370b0ee5f460a868269ef` | `68a40b9dbd08beba8f068563a76c07d0b8f802aa717fe191b180d63ab4a1a20f` |
+| sky130A / `sky130_fd_sc_hd__nand2_1` | `c7a4b86999b812ed88709210d052b91e1842f1db577e54d0974eeface847550d` | `8e9015078a91fa2a33b86f0983eb3e1f53d51655d8779adbdc3ec851d905590f` | `b87d13310e9f6793d0ca1adde9b4ffbf2fe95d6352b2979d6d31eb0cbeb3bc6d` |
+| ihp-sg13g2 / `sg13g2_nand2_1` | `ab9f2802c78935d4463093c24860f9d3f244057a839179fb19fc0243a18cf3f4` | `343ab697e44c477ebe6f6b1111a6eb75f264d1e9e50b739c92ef6267f629dde9` | `69d93d325a7f489c06075ae28b17256352a55fd9ef92cc37daa609fef07bbc03` |
+
+SKY130 output includes CIF unit rescaling and off-lambda-grid snapping
+warnings; IHP includes CIF unit rescaling. They remain in raw output and have
+not been classified as harmless. This one-cell check does not establish DRC
+agreement for every cell or for intentionally broken layouts, and does not
+establish extraction compatibility.
+
+An initial manual invocation passed the `.magicrc` as a positional file. Magic
+reported that it could not read that file, fell back to technology `minimum`,
+and still printed a zero DRC count. That invocation is rejected as invalid
+evidence. The probe explicitly rejects fallback technology and missing GDS
+support, rather than accepting any bare zero count.
