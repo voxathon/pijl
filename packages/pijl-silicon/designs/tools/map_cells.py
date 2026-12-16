@@ -68,6 +68,26 @@ def mapping_for(pdk_name: str, kind: str) -> dict[str, str]:
     return {"family": family, "pin_map": dict(pin_map)}
 
 
+def _repair_bused_scan_data(expanded: dict, pdk_name: str) -> None:
+    """Repair bus-lane scan data in new v3 sequential exports only.
+
+    The current placement producer renames scalar d to scan_d but leaves bus
+    lane d unchanged.  On scan-mux flops that merges external data with Q hold
+    feedback on D and leaves SI/SCD dangling.  Preserve every v2 artifact and
+    repair only new v3 output here.  Feedback nets remain on D.
+    """
+    if pdk_name not in {"gf180mcu", "ihp-sg13g2"}:
+        return
+    for net in expanded["nets"]:
+        feedback = str(net.get("name", "")).startswith("__place_q_feedback/") or any(
+            str(source).startswith("__place_q_feedback/") for source in net.get("source_nets", ()))
+        if feedback:
+            continue
+        for endpoint in net.get("loads", ()):
+            if endpoint.get("pin") == "d" and "[" in str(endpoint.get("cell", "")):
+                endpoint["pin"] = "scan_d"
+
+
 def mapped(generic: dict, pdk_name: str) -> dict:
     """Return a new document; never mutate the source object or artifact."""
     if generic.get("format") != FORMAT or generic.get("version") != VERSION:
@@ -142,8 +162,10 @@ def mapped(generic: dict, pdk_name: str) -> dict:
         # Reuse the exact lane expansion and Q-to-D hold feedback used by
         # placement. Coalesce its duplicated Q drivers into physical fanout
         # nets before mapping; the original generic file is untouched.
-        expanded = normalized(_expand_registers(pdk, generic),
-                              "../v1/generic.json + place REG expansion")
+        raw_expanded = _expand_registers(pdk, generic)
+        _repair_bused_scan_data(raw_expanded, pdk_name)
+        expanded = normalized(raw_expanded,
+                              "../v1/generic.json + corrected bused scan-data expansion")
         assert len(expanded["cells"]) == len(generic["cells"]) + sum(
             int(raw.get("width", 1)) - 1 for raw in register_sources.values())
         cells = []
@@ -219,7 +241,7 @@ def mapped(generic: dict, pdk_name: str) -> dict:
         "pdk": pdk_name,
         "source": generic.get("source", "../v1/generic.json"),
         "source_version": 1,
-        "mapping_version": 2,
+        "mapping_version": 3 if register_sources else 2,
         "inputs": generic["inputs"],
         "outputs": generic["outputs"],
         "cells": sorted(cells, key=lambda cell: cell["id"]),
@@ -344,8 +366,10 @@ def check_structure(doc: dict, generic: dict, pdk_name: str) -> None:
     if any(cell.get("kind") == "REG" for cell in generic["cells"]):
         from pijl_silicon.place.engine import _expand_registers
         from normalize_nets import normalized
-        expected_generic = normalized(_expand_registers(load_pdk(pdk_name), generic),
-                                      "../v1/generic.json + place REG expansion")
+        raw_expanded = _expand_registers(load_pdk(pdk_name), generic)
+        _repair_bused_scan_data(raw_expanded, pdk_name)
+        expected_generic = normalized(raw_expanded,
+                                      "../v1/generic.json + corrected bused scan-data expansion")
     if pdk_name == "ihp-sg13g2" and any(cell.get("kind") == "REG" for cell in generic["cells"]):
         logical_nets = [net for net in logical_nets
                         if not any(source.startswith("constant:ihp-sg13g2:sdfrbpq:RESET_B=1")
@@ -401,7 +425,8 @@ def main(argv: list[str] | None = None) -> int:
     exported = []
     for name in names:
         generic_path = ROOT / name / "v1" / "generic.json"
-        path = ROOT / name / "v2" / f"{args.pdk}.json"
+        is_register_file = name == "register_file"
+        path = ROOT / name / ("v3" if is_register_file else "v2") / f"{args.pdk}.json"
         normalized_path = ROOT / name / "v2" / "generic.normalized.json"
         if normalized_path.is_file():
             generic_path = normalized_path
