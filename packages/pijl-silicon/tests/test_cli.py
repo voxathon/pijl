@@ -1,4 +1,6 @@
 import json
+import sys
+from unittest.mock import patch
 
 from pijl_silicon.cli import main
 
@@ -47,3 +49,9 @@ def test_cells_rejects_an_unrelated_design_argument(capsys):
     else:
         raise AssertionError("cells accepted an unrelated design argument")
     assert "unrecognized arguments" in capsys.readouterr().err
+def test_root_command_delegates_without_opening_a_project(capsys):
+    from pijl.cli import main as root_main
+
+    with patch.dict(sys.modules):
+        assert root_main(["silicon", "score", "inverter.json", "--pdk", "gf180mcu"]) == 0
+    assert json.loads(capsys.readouterr().out)["pdk"] == "gf180mcu"

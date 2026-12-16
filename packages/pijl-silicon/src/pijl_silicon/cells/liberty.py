@@ -70,7 +70,7 @@ def _quoted_or_word(text: str, line: int) -> str:
     text = text.strip()
     if not text:
         raise LibertySyntaxError(line, "empty attribute value")
-    if text[0] == '"':
+    if text[0] == '"' and text.endswith('"'):
         if len(text) < 2 or text[-1] != '"':
             raise LibertySyntaxError(line, "unterminated quoted value")
         return text[1:-1]
@@ -80,8 +80,8 @@ def _quoted_or_word(text: str, line: int) -> str:
 def parse(text: str) -> Group:
     """Parse Liberty groups and simple attributes into a source-ordered tree.
 
-    The scanner is character based so multiple statements on one line, comments,
-    quoted semicolons/braces and backslash-newline continuations all work.
+    Multiple statements on one line, comments, escaped quotes, quoted
+    semicolons/braces and backslash-newline continuations are handled.
     """
     root = Group("", "")
     stack = [root]
@@ -92,13 +92,10 @@ def parse(text: str) -> Group:
     in_comment = False
     i = 0
 
-    def error(message: str) -> LibertySyntaxError:
-        return LibertySyntaxError(statement_line, message)
-
     def add_group(header: str) -> None:
         match = re.fullmatch(r"([^\s(]+)\s*(?:\((.*)\))?", header.strip())
         if not match:
-            raise error(f"bad group: {header.strip()}")
+            raise LibertySyntaxError(statement_line, f"bad group: {header.strip()}")
         name = (match.group(2) or "").strip()
         if name.startswith('"') and name.endswith('"'):
             name = name[1:-1]
@@ -114,7 +111,7 @@ def parse(text: str) -> Group:
             name, value = body.split("(", 1)
             value = value[:-1]
         else:
-            raise error(f"bad attribute: {body}")
+            raise LibertySyntaxError(statement_line, f"bad attribute: {body}")
         stack[-1].attributes.append(
             Attribute(name.strip(), _quoted_or_word(value, statement_line))
         )
@@ -135,13 +132,20 @@ def parse(text: str) -> Group:
             in_comment = True
             i += 2
             continue
-        if not quoted and char == "\\" and following == "\n":
+        if char == "\\" and following == "\n":
             buffer.append(" ")
             line += 1
             i += 2
             continue
+        if quoted and char == "\\" and following:
+            buffer.extend((char, following))
+            if following == "\n":
+                line += 1
+            i += 2
+            continue
         if char == '"':
             quoted = not quoted
+            # The quote is part of the source value; _quoted_or_word strips it.
         if not buffer and not char.isspace():
             statement_line = line
         if not quoted and char == "{":
@@ -149,9 +153,9 @@ def parse(text: str) -> Group:
             buffer.clear()
         elif not quoted and char == "}":
             if "".join(buffer).strip():
-                raise error("attribute before } is missing a semicolon")
+                raise LibertySyntaxError(statement_line, "attribute before } is missing a semicolon")
             if len(stack) == 1:
-                raise error("unmatched }")
+                raise LibertySyntaxError(statement_line, "unmatched }")
             stack.pop()
         elif not quoted and char == ";":
             if "".join(buffer).strip():

@@ -97,3 +97,52 @@ reported that it could not read that file, fell back to technology `minimum`,
 and still printed a zero DRC count. That invocation is rejected as invalid
 evidence. The probe explicitly rejects fallback technology and missing GDS
 support, rather than accepting any bare zero count.
+
+## OQ-005 — Real Magic extraction-to-netgen LVS hook passes for nand2_1
+
+Commit `63ca054b49` adds `oracle/magic_lvs_probe.py`. Reproduce:
+
+```sh
+python3 packages/pijl-silicon/oracle/magic_lvs_probe.py --all \
+  --evidence-dir /tmp/magic-lvs-probe-evidence
+```
+
+Observed exit status: 0. Unlike OQ-002's self-LVS setup check, this invokes
+Magic `extract all`, `ext2spice lvs`, and `ext2spice -o`, then gives the
+newly generated SPICE to netgen as circuit 1 and the installed library SPICE
+as circuit 2. Magic and netgen both returned 0; Magic loaded the expected
+technology and cell and printed `exttospice finished.`; netgen printed
+`Result: Circuits match uniquely.` and `LVS Done.` for all three PDKs.
+
+| family | extracted SPICE SHA-256 | Magic stdout SHA-256 | netgen stdout SHA-256 |
+|---|---|---|---|
+| gf180mcuA | `4599c895ff258cc9c6c168cd1f190c354f8b2f53a5c998efe008790798cd3745` | `799275a00501699c4271504ce599c880b711871d413c91eb455d14e2e6339a84` | `c2f9693e8d4551e8d76a137c1f5b5ee99371c15ba1712df7be4b0d2438597866` |
+| sky130A | `f82bd6d8e17a9a5b2a2ae50b0b425a74fb12e789aebdc2b2cb1fd5bbf7575795` | `b68472b38b1e0133ec49c2a3b86eace4978c648593a7dd6aecaa27ea340793ad` | `a163a619f87da37d425de442cedcfa51c126abee1f30a0aa0f2f3d31cd1b7c04` |
+| ihp-sg13g2 | `d54b18c0471d70f4ced675970e7b522c6de715ad170e41fc10a42b78c988dd22` | `299468fe7749e46b2fee71bf0437bc329a1fb8cce928072e3bf45537a9ab122e` | `a088f26aac51310f1c386bd2a359d1393bb7ee28fceb3d3508ade0ac52fdb96e` |
+
+Each extracted nand2_1 contains four transistors (two NMOS and two PMOS).
+This demonstrates the installed Magic extraction and netgen setup hooks on
+one cell per PDK; it does not compare pijl-silicon's future extractor, does
+not cover every standard cell, and is not an injected-short/open fixture or
+a proctor-approved golden fixture.
+
+## OQ-006 — Netgen negative control: removing one transistor is detected
+
+A temporary copy of the GF180MCU library SPICE was modified only in `/tmp` to
+remove this single nand2_1 device line (the installed PDK file was untouched):
+
+```
+X_i_1 net_0 A2 VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+```
+
+The same real netgen command/setup as OQ-002 compared the original four-device
+nand2_1 against the three-device copy. Netgen returned **exit 0** while
+explicitly reporting `Circuit 1 contains 4 devices, Circuit 2 contains 3
+devices. *** MISMATCH ***`, `8 nets` versus `7 nets. *** MISMATCH ***`, and
+`Result: Netlists do not match.`; its log reported `Netlists do not match.`
+and an unmatched `nfet_05v0_i_1`. `LVS Done.` still appeared.
+
+Therefore an oracle wrapper must never use process exit status or `LVS Done.`
+alone as a pass. The strict unique-match checks in `netgen_probe.py` and
+`magic_lvs_probe.py` reject this case. This is negative-control evidence only,
+not a checked-in or approved injected-short/open golden fixture.
