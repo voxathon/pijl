@@ -14,7 +14,7 @@ from . import _top_pin_geometry, _via_models, _path_geometry
 ALIASES = {
  "gf180mcu": {"metal1":"m1", "metal2":"m2", "metal3":"m3", "metal4":"m4", "metal5":"m5", "via1":"via1", "via2":"via2", "via3":"via3", "via4":"via4"},
  "sky130": {"li1":"li1", "met1":"m1", "met2":"m2", "met3":"m3", "met4":"m4", "met5":"m5", "mcon":"mcon", "via":"via1", "via1":"via1", "via2":"via2", "via3":"via3", "via4":"via4"},
- "ihp-sg13g2": {"metal1":"m1", "metal2":"m2", "metal3":"m3", "metal4":"m4", "metal5":"m5", "topmetal1":"m6", "topmetal2":"m7", "cont":"cont", "via1":"via1", "via2":"via2", "via3":"via3", "via4":"via4", "via5":"via5", "via6":"via6"},
+ "ihp-sg13g2": {"metal1":"m1", "metal2":"m2", "metal3":"m3", "metal4":"m4", "metal5":"m5", "topmetal1":"m6", "topmetal2":"m7", "cont":"cont", "via1":"via1", "via2":"via2", "via3":"via3", "via4":"via4", "topvia1":"via5", "topvia2":"via6"},
 }
 # DEF orientation to GDS rotation and reflection.  GDS reflects X (y -> -y)
 # before applying its angle.
@@ -29,6 +29,12 @@ TEXT_LAYERS = {
  "gf180mcu": {"m1":(34,10), "m2":(36,10), "m3":(42,10),
               "m4":(46,10), "m5":(81,10), "nwell":(21,10),
               "pwell":(204,10)},
+ "sky130": {"m1":(68,5), "m2":(69,5), "m3":(70,5),
+            "m4":(71,5), "m5":(72,5), "nwell":(64,5),
+            "pwell":(44,5), "li1":(67,5)},
+ "ihp-sg13g2": {"m1":(8,2), "m2":(10,2), "m3":(30,2),
+                "m4":(50,2), "m5":(67,2), "m6":(126,2),
+                "m7":(134,2), "nwell":(31,2), "pwell":(40,2)},
 }
 
 def rec(kind:int, dtype:int=0, payload:bytes=b""):
@@ -123,10 +129,20 @@ def net_gds_boxes(result, pdk, *, gds_db_unit: float | None = None):
         _user, gds_db_unit = io.read(pdk.cell_gds_path).units
     def coord(value):
         return def_dbu_to_gds(value, unit, gds_db_unit)
+    # Resolve every cut before emitting anything. Cut rectangles use the via
+    # master's actual cut layer, not a routing-layer index (which is None).
+    for net in result.nets:
+        for via in net.vias:
+            resolve(via.cut)
     out=[]
     for net in result.nets:
         for box in _path_geometry(net,result.layers,via_models,unit):
-            out.append((net.name,resolve(result.layers[box.layer].name),
+            if box.layer is None:
+                assert box.layer_name is not None
+                layer_name=box.layer_name
+            else:
+                layer_name=result.layers[box.layer].name
+            out.append((net.name,resolve(layer_name),
                         (coord(box.x0),coord(box.y0),coord(box.x1),coord(box.y1))))
     return tuple(out)
 
@@ -137,6 +153,7 @@ def write_routed_gds(result, path, pdk):
     used={l.name for n in result.nets for p in n.points for l in [result.layers[p.layer]]}
     via_models = _via_models(pdk, result.layers)
     used |= {name for model in via_models.values() for name, _ in model.rectangles}
+    used |= {via.cut for net in result.nets for via in net.vias}
     for name in sorted(used): resolve(name)
     library=lef.read(pdk.cell_lef_path)
     unit=result.document.units_per_micron
@@ -147,8 +164,10 @@ def write_routed_gds(result, path, pdk):
     route_boxes={}
     for net in result.nets:
         route_boxes[net.name]=[
-            (result.layers[box.layer].name,(box.x0,box.y0,box.x1,box.y1))
-            for box in _path_geometry(net,result.layers,_via_models(pdk,result.layers),unit)]
+            ((box.layer_name if box.layer is None
+              else result.layers[box.layer].name),
+             (box.x0,box.y0,box.x1,box.y1))
+            for box in _path_geometry(net,result.layers,via_models,unit)]
     # Power/body pins not present in placed DEF still need physical wrapper
     # labels for hierarchical LVS.  Their location comes only from actual
     # placed LEF PORT rectangles, never from a cell-name or coordinate guess.

@@ -422,3 +422,90 @@ def test_def_to_gds_uses_source_database_unit_without_float_drift():
     assert def_dbu_to_gds(1, 1000, 5e-10) == 2
     with pytest.raises(ValueError, match="positive"):
         def_dbu_to_gds(1, 0, 1e-9)
+
+
+@pytest.mark.parametrize("family,cut,cut_id,text_id", [
+    ("sky130", "mcon", (67, 44), (68, 5)),
+    ("ihp-sg13g2", None, None, (8, 2)),
+])
+@slow
+def test_mapped_inverter_gds_resolves_via_and_text_layers(
+        tmp_path, family, cut, cut_id, text_id):
+    """Real placement/route geometry reaches exact source-backed GDS layers.
+
+    sky130's L1M1_PR via has li1, mcon and met1 shapes; mcon is not a routing
+    layer and must not be indexed into RouteResult.layers.  IHP's TopVia1 is
+    Magic VIA5/GDS 125:0, even though the small inverter needs no via.
+    """
+    import json
+    from pijl_silicon.place import defout
+    from pijl_silicon.place.engine import place
+    from pijl_silicon.route.gds import net_gds_boxes, write_routed_gds
+    from pijl_silicon.io.gds import read
+
+    silicon_pdk = pdk.load(family)
+    source = Path(f"packages/pijl-silicon/designs/inverter/v2/{family}.json")
+    netlist = json.loads(source.read_text(encoding="utf-8"))
+    placed = defout.parse(defout.text(place(silicon_pdk, netlist)))
+    result = route(placed, silicon_pdk)
+    assert result.metrics["unrouted_nets"] == 0
+    assert result.metrics["via_count"] == (2 if family == "sky130" else 0)
+
+    output = tmp_path / f"{family}-mapped-inverter.gds"
+    write_routed_gds(result, output, silicon_pdk)
+    library = read(output)
+    top = library.structures[-1]
+    actual = [(element.layer, element.datatype,
+               tuple(element.xy[0]) + tuple(element.xy[2]))
+              for element in top.elements if element.kind == 8]
+    expected = [(ids[0], ids[1], box)
+                for _net, ids, box in net_gds_boxes(result, silicon_pdk)]
+    assert actual == expected
+    for net in result.nets:
+        label = next(element for element in top.elements
+                     if element.kind == 12 and element.first(25).values()[0].rstrip("\0") == net.name)
+        assert (label.layer, label.datatype) == text_id
+
+    if cut is not None:
+        source_ids = {layer.name: layer.key for layer in silicon_pdk.gds_layers()}
+        assert source_ids[cut.upper()] == cut_id
+        expected_cuts = [box for _net, ids, box in net_gds_boxes(result, silicon_pdk)
+                         if ids == cut_id]
+        actual_cuts = [box for layer, datatype, box in actual
+                       if (layer, datatype) == cut_id]
+        assert actual_cuts == expected_cuts
+        assert len(actual_cuts) == 2
+    else:
+        source_ids = {layer.name: layer.key for layer in silicon_pdk.gds_layers()}
+        # Source: ihp-sg13g2-GDS.tech VIA5 125:0; ihp-sg13g2.tech maps the
+        # Magic via5 cut to LEF TopVia1.  Never omit an unknown cut layer.
+        assert source_ids["via5"] == (125, 0)
+        assert source_ids["m6"] == (126, 0)
+        assert source_ids["m7"] == (134, 0)
+
+
+def test_gds_writer_still_rejects_unknown_cut_layer(tmp_path):
+    """Do not turn an unmapped cut into None or silently discard its shape."""
+    from pijl_silicon.route import RoutedNet, RouteResult, Via
+    from pijl_silicon.route.gds import write_routed_gds
+
+    layers = (
+        RoutingLayer("Metal1", 0, "HORIZONTAL", 1.0, 0.0, 0.2, 0.2),
+        RoutingLayer("Metal2", 1, "VERTICAL", 1.0, 0.0, 0.2, 0.2),
+    )
+    via = Via("V", "Metal1", "Metal2", "not-a-pdk-cut", 0, 1000)
+    net = RoutedNet("n", (), (
+        Point(0, 0, 0), Point(0, 1000, 0),
+        Point(1, 1000, 0), Point(1, 1000, 1000),
+    ), (via,))
+    document = defio.parse("VERSION 5.8 ;\nDESIGN unknown_cut ;\n"
+                           "UNITS DISTANCE MICRONS 1000 ;\nEND DESIGN\n")
+    result = RouteResult(document, "gf180mcu", 0, (net,), layers, {
+        "routed_nets": 1, "unrouted_nets": 0, "via_count": 1,
+        "wirelength_dbu": 2000,
+        "drc": {"ours": None, "oracle": None, "agree": None},
+        "lvs": {"pass": None},
+    })
+    with pytest.raises(KeyError, match="no exact GDS mapping.*not-a-pdk-cut"):
+        write_routed_gds(result, tmp_path / "unknown.gds", pdk.load("gf180mcu"))
+    assert not (tmp_path / "unknown.gds").exists()

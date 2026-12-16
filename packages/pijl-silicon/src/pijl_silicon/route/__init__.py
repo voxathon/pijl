@@ -75,6 +75,8 @@ class RouteBox:
     y1: int
     net: str | None = None
     layer: int | None = None
+    # Physical LEF layer name for a cut rectangle, which has no routing index.
+    layer_name: str | None = None
 
     @property
     def box(self) -> tuple[int, int, int, int]:
@@ -628,11 +630,13 @@ def _path_geometry(net: RoutedNet, layers: Sequence[RoutingLayer],
         if model is None:
             raise RouteError(f"no unique geometry for via {via.name}")
         for name, rect in model.rectangles:
-            if name.lower() not in by_name:
+            layer_index = by_name.get(name.lower())
+            if layer_index is None and name != model.cut:
                 continue
             x0, y0, x1, y1 = rect
             out.append(RouteBox(via.x + round(x0 * unit), via.y + round(y0 * unit),
-                                via.x + round(x1 * unit), via.y + round(y1 * unit), net.name))
+                                via.x + round(x1 * unit), via.y + round(y1 * unit), net.name,
+                                layer_index, name))
     return out
 
 
