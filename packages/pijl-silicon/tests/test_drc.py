@@ -669,7 +669,6 @@ def test_gf180_ldd_unresolved_propagates_to_active_aliases():
         resolver.selector("alldiffmv")
 
 
-
 def test_overhang_and_surround_allow_exact_minimum_boundary():
     exact = drc.Deck("exact-minimum", (
         _rule("overhang", ("poly", "gate"), 10),
@@ -683,3 +682,5 @@ def test_overhang_and_surround_allow_exact_minimum_boundary():
     short = dict(layers, poly=[(-9, -10, 30, 30)])
     assert any(v["rule"] == "directed" and v["kind"] == "overhang"
                for v in drc.check(exact, short)["violations"])
+
+
