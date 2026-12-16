@@ -513,8 +513,26 @@ class _Engine:
                 if path is not None:
                     candidates.append(path)
         output_candidates = [path for path in candidates if path["endpoint"] in self.netlist.outputs]
-        candidates = output_candidates or candidates
+        # A primary input timed back to itself is not a design critical path.
+        # Keep direct input-to-output connections (a legitimate zero-delay
+        # connection), but never use unconsumed input states as a fallback
+        # when no output or sequential endpoint was reached.
+        timed_candidates = [path for path in candidates
+                            if path["arcs"] or path["contains_cartoon"]]
+        candidates = output_candidates or timed_candidates
         candidates.sort(key=lambda path: (-path["arrival_s"], path["endpoint"], path["transition"]))
+        reachable_outputs = sorted({path["endpoint"] for path in output_candidates})
+        unreachable_outputs = [name for name in self.netlist.outputs
+                               if name not in reachable_outputs]
+        for output in unreachable_outputs:
+            self.diagnostic("unreachable_output",
+                            f"{output}: no timing path reaches this output; missing paths are not zero delay",
+                            output=output)
+        if self.netlist.outputs and unreachable_outputs:
+            self.diagnostic("incomplete_path_coverage",
+                            "Some primary outputs have no timing path; critical delay/frequency coverage is incomplete",
+                            reachable_outputs=reachable_outputs,
+                            unreachable_outputs=unreachable_outputs)
         sequential_paths = []
         for cell, kind in sorted(self.netlist.cells.items()):
             if not self._sequential(cell):
@@ -563,6 +581,14 @@ class _Engine:
         bounded_sequential_paths.sort(key=lambda path: (-path["required_period_s"], path["endpoint"], path["transition"]))
         critical = bounded_sequential_paths[0] if bounded_sequential_paths else (candidates[0] if candidates else None)
         required = bounded_sequential_paths[0]["required_period_s"] if bounded_sequential_paths else None
+        if critical is None and (self.netlist.cells or self.netlist.outputs):
+            self.diagnostic("no_critical_path",
+                            "No timed output, sequential endpoint, or flagged cartoon path is available; critical delay is unknown")
+        for cell, kind in sorted(self.netlist.cells.items()):
+            if self._latch(cell):
+                self.diagnostic("latch_time_borrowing_unsupported",
+                                f"{cell}: transparent-latch time borrowing and window constraints are not implemented",
+                                cell=cell)
         unique_arcs = {}
         for arc in self.arcs:
             key = (arc.get("from"), arc.get("to"), arc.get("input_transition"), arc.get("output_transition"), arc.get("timing_type"))
@@ -589,6 +615,17 @@ class _Engine:
             "max_clock_hz": None if not required or required <= 0 else 1.0 / required,
             "critical_path": critical, "sequential_paths": sequential_paths,
             "paths": sequential_paths, "timing_corner": self.library.name.split("__")[-1],
+            "path_coverage": {
+                "status": ("incomplete" if unreachable_outputs else "complete"),
+                "scope": "primary_outputs_with_at_least_one_rise_or_fall_path",
+                "outputs_total": len(self.netlist.outputs),
+                "outputs_reachable": reachable_outputs,
+                "outputs_unreachable": unreachable_outputs,
+                "sequential_endpoints_timed": len({path["endpoint"] for path in sequential_paths}),
+                "note": ("Incomplete output coverage: critical_path is only a lower bound on reached endpoints, never a whole-design maximum."
+                         if unreachable_outputs else
+                         "Every declared primary output has at least one path; this is not a proof of arc-condition or side-input completeness."),
+            },
             "longest_paths": candidates[:20], "pins": pin_report,
             "net_loads_f": {key: self.net_loads[key] for key in sorted(self.net_loads)},
             "combinational_loops": [{"cells": component, "real_delay": not any(cell in self.netlist.cartoons for cell in component)} for component in loops],
