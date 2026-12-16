@@ -34,7 +34,12 @@ def text(placement) -> str:
     layer = {"gf180mcu": "Metal1", "sky130": "met1", "ihp-sg13g2": "Metal1"}[placement.pdk]
     for pin in placement.pins:
         pin = dict(pin)
-        pin.setdefault("net", pin["name"])
+        matches = [net["name"] for net in placement.nets
+                   if any(cell == "PIN" and name == pin["name"]
+                          for cell, name in net["connections"])]
+        if len(matches) != 1:
+            raise ValueError(f"top pin {pin['name']!r} must belong to exactly one net")
+        pin["net"] = matches[0]
         x, y = pin["x"], pin["y"]
         lines.extend((f"- {_quoted(pin['name'])} + NET {_quoted(pin['net'])} "
                       f"+ DIRECTION {pin['direction']} + USE SIGNAL ;",

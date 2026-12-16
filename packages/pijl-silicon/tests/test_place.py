@@ -187,3 +187,14 @@ def test_synthetic_validity_rejects_outside_die_and_orientation():
     assert report["outside_die"] == 1
     result.cells = (PlacedCell(cell, 0, 0, "E"),)
     assert any(e["code"] == "unsupported_orientation" for e in validity(result)["errors"])
+
+
+@pytest.mark.slow
+def test_top_pins_reference_their_actual_ladder_nets():
+    result = place(load("gf180mcu"), ladder("half_adder"), iterations=0)
+    document = defio.parse(result.dumps_def())
+    expected = {name: net["name"] for net in result.nets
+                for cell, name in net["connections"] if cell == "PIN"}
+    for pin in document.pins:
+        net = pin.net
+        assert net == expected[pin.name]
