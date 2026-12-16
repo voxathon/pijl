@@ -41,3 +41,9 @@ proctor sign-off has been requested or given. pijlium remains deferred.
 Next concrete work: workspace/package metadata, `pijl silicon score` with the
 complete null-filled schema, PDK loader and tests. GDS/LEF/DEF/.lib I/O,
 geometry, cells, oracle and designs belong to their separate owners.
+
+## Stage 0 — minimal package and command skeleton (2026-12-16)
+
+Committed `pijl-silicon` package metadata and MIT license, read-only `pijl_silicon.pdk` loader, complete null-filled score schema, and the `pijl silicon` command registration. The root package exposes the `silicon` extra and the uv workspace contains the new member. Unknown stages exit 1 with an explicit message; they do not print fake passing results. The 9 package tests pass, including all three real installed PDK file checks. Reproduce with `PYTHONPATH=packages/pijl-silicon/src uv run --no-project --with pytest --with numpy pytest -q packages/pijl-silicon/tests/test_cli.py packages/pijl-silicon/tests/test_pdk.py`. The installed command was also exercised as `pijl silicon score inverter.json --pdk gf180mcu` and returned the full null score with exit 0.
+
+Next owners still need to land I/O, geometry, layer/deck translation, render, oracle and cells-as-parts. Stage 0 is not green yet. DRC now has a concrete `check_layers(deck, shapes)` adapter contract; its coordinates stay in the input GDS integer DBU.

@@ -40,7 +40,16 @@ pijl-gui = "pijl:main"
 requires = ["uv_build>=0.12.20,<0.13.0"]
 build-backend = "uv_build"
 
+[project.optional-dependencies]
+silicon = ["pijl-silicon"]
+
 [dependency-groups]
 dev = [
     "pytest>=9.1.1",
 ]
+
+[tool.uv.workspace]
+members = ["packages/pijl-silicon"]
+
+[tool.uv.sources]
+pijl-silicon = { workspace = true }
