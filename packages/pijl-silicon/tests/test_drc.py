@@ -600,6 +600,19 @@ def test_gf180_via_uses_installed_cif_contact_plane():
     assert resolver.evaluate("via1").tolist() == [[0, 0, 1000, 1000]]
 
 
+def test_hierarchy_never_turns_unresolved_selectors_into_empty_layers():
+    from pijl_silicon.drc.hierarchy import resolve_hierarchy
+
+    result = resolve_hierarchy(
+        "gf180mcu", "/opt/pdks", {("top",): {"POLY2": [(0, 0, 1000, 1000)]}},
+        selectors=["poly", "not_an_installed_selector"],
+    )
+    assert "poly" in result.layers
+    assert result.layers["poly"].shape == (0, 4)  # resolved, genuinely empty
+    assert "not_an_installed_selector" in result.unresolved
+    assert "not_an_installed_selector" not in result.layers
+
+
 def test_gf180_wildcard_resdef_declares_absent_not_arbitrary_geometry():
     from pijl_silicon.drc.derived import DerivedLayerResolver, UnresolvedSelectorError, source_spec
 
