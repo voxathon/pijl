@@ -193,6 +193,37 @@
         "vectors_kind": "13 directed + 256 deterministic random; seed 0"
       },
       "version": 1
+    },
+    {
+      "artifacts": {
+        "generic_netlist": "mux_tree/v1/generic.json",
+        "macro": "mux_tree/v1/macro.json"
+      },
+      "generic_netlist_sha256": "ea17f37a9dc48da641ba8b9faf4976744f36eee2b5824324dc5f3d91d48d3bce",
+      "inputs": [
+        "d0",
+        "d1",
+        "d2",
+        "d3",
+        "sel0",
+        "sel1"
+      ],
+      "ladder_step": 5,
+      "macro_sha256": "1d2aa630c295a8bb561b17716f5dff42c82690be3a613ef1395b62cb8f855a8a",
+      "name": "mux_tree",
+      "outputs": [
+        "y"
+      ],
+      "pdk_exports": [],
+      "status": "active",
+      "validation": {
+        "engine": "pijl.engine",
+        "independent_evaluator": "designs/tools/build_ladder.py:eval_netlist",
+        "truth_table": "designs/tools/build_ladder.py:mux_tree_truth",
+        "vectors": 64,
+        "vectors_kind": "exhaustive_binary"
+      },
+      "version": 1
     }
   ],
   "format": "pijl-silicon-design-manifest",

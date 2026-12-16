@@ -228,6 +228,35 @@ for width in (4, 8, 32):
     )(ripple_builder(width))
 
 
+def mux_tree_truth(case):
+    return {"y": case[f"d{case['sel0'] + 2 * case['sel1']}"]}
+
+
+@design(
+    "mux_tree", "4-way mux tree",
+    "Three generic 2:1 muxes, each AND/OR with a shared inverted select; two select bits choose d0..d3.",
+    truth=mux_tree_truth,
+)
+def mux_tree():
+    b = Board()
+    data = [b.input(f"d{i}") for i in range(4)]
+    sel0, sel1 = b.input("sel0"), b.input("sel1")
+    y = b.output("y")
+
+    def mux2(lo, hi, sel, inverted_sel):
+        low = b.gate("AND", (lo, 0), (inverted_sel, 0))
+        high = b.gate("AND", (hi, 0), (sel, 0))
+        return b.gate("OR", (low, 0), (high, 0))
+
+    not0 = b.gate("NOT", (sel0, 0))
+    not1 = b.gate("NOT", (sel1, 0))
+    pair0 = mux2(data[0], data[1], sel0, not0)
+    pair1 = mux2(data[2], data[3], sel0, not0)
+    picked = mux2(pair0, pair1, sel1, not1)
+    b.wire(picked, 0, y, 0)
+    return b
+
+
 # ---- pijl export: a real JSON load and macro pin resolution -----------------------
 
 
@@ -235,6 +264,7 @@ def make_project(root: Path, definitions: dict[str, Design]) -> None:
     """Save initial boards through pijl.storage, dependencies before users."""
     from pijl.engine import Engine
     from pijl.project import Project
+    from pijl.snapshot import Snapshot
     from pijl.storage import MacroStore
 
     old = os.environ.get("PIJL_DATA")
@@ -243,7 +273,9 @@ def make_project(root: Path, definitions: dict[str, Design]) -> None:
         project = Project.open("ladder")
         store = MacroStore(project.macros_dir)
         for d in definitions.values():
-            store.save(d.name, d.builder() if d.name.startswith("ripple_adder") else d.builder().snapshot(), Engine(project.path).catalog, title=d.title)
+            board = d.builder()
+            snapshot = board if isinstance(board, Snapshot) else board.snapshot()
+            store.save(d.name, snapshot, Engine(project.path).catalog, title=d.title)
     finally:
         if old is None:
             os.environ.pop("PIJL_DATA", None)
