@@ -7,7 +7,6 @@ against that GDS.  A geometry-only guess is never treated as connectivity.
 from __future__ import annotations
 
 from fractions import Fraction
-import math
 from math import isfinite
 import json
 from pathlib import Path
@@ -25,19 +24,6 @@ def _number(value: float) -> float:
     if not result == result or result in (float("inf"), float("-inf")):
         raise RcExtractionError("non-finite parasitic")
     return result
-
-
-def _box(points, width_nm: int):
-    (ax, ay), (bx, by) = points
-    if ax != bx and ay != by:
-        raise RcExtractionError("diagonal routed wire")
-    if ax == bx and ay == by:
-        raise RcExtractionError("zero-length routed wire")
-    left = width_nm // 2
-    right = width_nm - left
-    if ay == by:
-        return (min(ax, bx), ay - left, max(ax, bx), ay + right)
-    return (ax - left, min(ay, by), ax + right, max(ay, by))
 
 
 def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
@@ -65,19 +51,25 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
     library = read(source) if not isinstance(source, GDSLibrary) else source
     top_name = top or result.document.design
     layout = convert_to_dbu(flatten_gds(library, top_name, include_text=False), Fraction(1000))
-    # Reproduce the producer's DEF-DBU -> GDS-DBU quantization before making
-    # rectangles, then convert those exact GDS boxes to nanometres.  Scaling
-    # centre lines independently would not be the same geometric identity.
+    from ..route.gds import net_gds_boxes
+    # Route owns the sole centreline/via-to-polygon conversion.  Keep each
+    # rectangle's logical-net attribution and the producer's exact GDS units.
     _user_unit, gds_db_unit = library.units
-    gds_per_def = (1e-6 / unit) / gds_db_unit
     nm_per_gds = Fraction(str(gds_db_unit)) * 1_000_000_000
-    def gds_coord(value):
-        return int(round(value * gds_per_def))
     def nm(value):
         scaled = Fraction(value) * nm_per_gds
         if scaled.denominator != 1:
             raise RcExtractionError("GDS geometry is not on the nanometre grid")
         return int(scaled)
+    canonical = {}
+    ownership = {}
+    for net_name, identity, box in net_gds_boxes(result, pdk_object):
+        item = (identity, box)
+        previous = ownership.get(item)
+        if previous is not None and previous != net_name:
+            raise RcExtractionError("identical routed rectangle has ambiguous net ownership")
+        ownership[item] = net_name
+        canonical.setdefault(net_name, []).append((identity, box))
     aliases = {"metal1": "m1", "metal2": "m2", "metal3": "m3", "metal4": "m4", "metal5": "m5",
                "met1": "m1", "met2": "m2", "met3": "m3", "met4": "m4", "met5": "m5", "li1": "li1"}
     if hasattr(pdk_object, "gds_layers"):
@@ -89,11 +81,20 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
     for shape in layout.shapes:
         if shape.kind == "boundary" and shape.path == (layout.top,):
             key = (shape.layer, shape.datatype)
-            if len(shape.points) == 5:
-                values = shape.points.tolist()
-                xs, ys = [p[0] for p in values], [p[1] for p in values]
-                box = (min(xs), min(ys), max(xs), max(ys))
-                top_shapes.setdefault(key, []).append(box)
+            if key not in set(identities.values()):
+                raise RcExtractionError(f"unattributed top-level GDS layer {key}")
+            values = shape.points.tolist()
+            if len(values) != 5 or values[0] != values[-1]:
+                raise RcExtractionError("top-level route geometry is not a closed rectangle")
+            xs, ys = [p[0] for p in values[:-1]], [p[1] for p in values[:-1]]
+            if len(set(xs)) != 2 or len(set(ys)) != 2:
+                raise RcExtractionError("top-level route geometry is not an axis-aligned rectangle")
+            if any(tuple(point) not in {(min(xs), min(ys)), (min(xs), max(ys)),
+                                 (max(xs), min(ys)), (max(xs), max(ys))}
+                   for point in values[:-1]):
+                raise RcExtractionError("top-level route geometry is not an axis-aligned rectangle")
+            box = (min(xs), min(ys), max(xs), max(ys))
+            top_shapes.setdefault(key, []).append(box)
 
     records = []
     # The writer emits one shared top-level geometry namespace.  Compare the
@@ -114,45 +115,92 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
         key_name = aliases.get(layer.name.lower())
         if key_name not in identities:
             raise RcExtractionError(f"no exact GDS identity for {layer.name}")
-        identity = identities[key_name]
-        width_gds = max(1, int(round(round(layer.width * unit) * gds_per_def)))
-        if width_gds <= 0:
-            raise RcExtractionError("nonpositive routing width")
+        boxes = canonical.get(routed.name, [])
         expected = []
         segments = []
-        for a, b in zip(points, points[1:]):
+        via_geometry = {}
+        if routed.vias:
+            from ..route import _via_models
+            via_geometry = _via_models(pdk_object, result.layers)
+        # Consume every rectangle exactly once. Segment boxes are matched by
+        # centreline/order; remaining boxes are via cuts or via landing metal.
+        unused = list(boxes)
+        via_at = {}
+        for via in routed.vias:
+            matches = [model for (lo, hi), model in via_geometry.items()
+                       if model.name == via.name and model.cut == via.cut]
+            if len(matches) != 1:
+                raise RcExtractionError(f"net {routed.name}: unknown via master {via.name}")
+            model = matches[0]
+            cuts = 0
+            for layer_name, rect in model.rectangles:
+                def_to_nm = 1_000_000.0 / unit
+                if abs(def_to_nm - int(def_to_nm)) > 1e-9:
+                    raise RcExtractionError("via geometry is not on nanometre grid")
+                factor = int(def_to_nm)
+                # Coordinates come from LEF microns, unlike centreline DEF DBU.
+                target = tuple(nm(round((coord * 1e6 + (via.x if i % 2 == 0 else via.y)) * factor))
+                               for i, coord in enumerate(rect))
+                key_name = layer_name.lower() if layer_name.lower() in identities else layer_name
+                if key_name not in identities:
+                    if layer_name == via.cut:
+                        found = [i for i, (_, b) in enumerate(unused) if b == target]
+                        if len(found) != 1:
+                            raise RcExtractionError(f"net {routed.name}: via cut identity mismatch")
+                        expected.append(target); unused.pop(found[0]); cuts += 1
+                        continue
+                    raise RcExtractionError(f"net {routed.name}: no GDS mapping for via layer {layer_name}")
+                identity = identities[key_name]
+                found = [i for i, (ident, b) in enumerate(unused) if ident == identity and b == target]
+                if len(found) != 1:
+                    raise RcExtractionError(f"net {routed.name}: via landing identity mismatch")
+                expected.append(target); unused.pop(found[0])
+            if not cuts:
+                raise RcExtractionError(f"net {routed.name}: via has no cuts")
+            contact = process.via_aliases.get(via.cut)
+            resistance = None if process.via_contact_resistance_mohm is None else process.via_contact_resistance_mohm.get(contact)
+            if resistance is None:
+                raise RcExtractionError(f"net {routed.name}: no via resistance model for {via.cut}")
+            via_at[(via.x, via.y)] = (resistance / 1000.0) / cuts
+        for a, b, (identity, box_gds) in zip(points, points[1:], boxes):
             if a.layer != b.layer:
-                raise RcExtractionError("unmodelled via at layer transition")
-            pa = (gds_coord(a.x), gds_coord(a.y))
-            pb = (gds_coord(b.x), gds_coord(b.y))
-            box_gds = _box((pa, pb), width_gds)
+                continue
+            if (identity, box_gds) not in unused:
+                raise RcExtractionError(f"net {routed.name}: segment rectangle missing or reused")
+            unused.remove((identity, box_gds))
             box_nm = tuple(nm(value) for value in box_gds)
             expected.append(box_nm)
-            pa_nm = (nm(pa[0]), nm(pa[1]))
-            pb_nm = (nm(pb[0]), nm(pb[1]))
-            length_nm = abs(pb_nm[0] - pa_nm[0]) + abs(pb_nm[1] - pa_nm[1])
+            length_nm = (box_nm[2] - box_nm[0] if a.y == b.y
+                         else box_nm[3] - box_nm[1])
+            width_nm = (box_nm[3] - box_nm[1] if a.y == b.y
+                        else box_nm[2] - box_nm[0])
             length_um = length_nm / 1000.0
-            width_um = (box_nm[2] - box_nm[0] if pa_nm[1] == pb_nm[1]
-                        else box_nm[3] - box_nm[1]) / 1000.0
+            width_um = width_nm / 1000.0
             if key_name not in process.sheet_resistance_ohm or key_name not in process.area_cap_af_um2 or key_name not in process.perimeter_cap_af_um:
                 raise RcExtractionError(f"no real PDK parasitic model for {layer.name}")
             sheet = process.sheet_resistance_ohm[key_name]
             area_cap = process.area_cap_af_um2[key_name]
             fringe_cap = process.perimeter_cap_af_um[key_name]
             resistance = sheet * length_um / width_um
-            # Process constants are aF/um^2 and aF/um (pinned extract tech).
             capacitance = (area_cap * length_um * width_um + fringe_cap * (2.0 * length_um + width_um)) * 1e-18
-            segments.append((resistance, capacitance))
-        expected_by_identity.setdefault(identity, []).extend(expected)
+            segments.append((a, b, resistance, capacitance))
+        if unused:
+            raise RcExtractionError(f"net {routed.name}: canonical rectangles are not attributed to segments/vias")
+        for identity_key, box_gds in boxes:
+            expected_by_identity.setdefault(identity_key, []).append(tuple(nm(value) for value in box_gds))
 
         ids = [f"{routed.name}:p{index}" for index in range(len(points))]
         node_caps = [0.0] * len(points)
         edges = []
-        for index, (resistance, capacitance) in enumerate(segments):
+        for index, (a, b, resistance, capacitance) in enumerate(segments):
             node_caps[index] += capacitance / 2.0
             node_caps[index + 1] += capacitance / 2.0
             edges.append({"from": ids[index], "to": ids[index + 1],
-                          "resistance_ohm": _number(resistance)})
+                          "resistance_ohm": _number(resistance), "kind": "wire"})
+            via_r = via_at.get((a.x, a.y))
+            if via_r is not None:
+                edges.append({"from": ids[index], "to": ids[index + 1],
+                              "resistance_ohm": _number(via_r), "kind": "via"})
         nodes = [{"id": node, "capacitance_farad": _number(cap)}
                  for node, cap in zip(ids, node_caps)]
         terminals = {f"{instance}/{pin}": node for (instance, pin), node in
@@ -165,9 +213,9 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
 
     return {"format": "pijl-silicon-extracted-rc", "version": 1,
             "model": "distributed_elmore", "status": "complete",
-            "coverage": {"pdk": family, "vias": False,
+            "coverage": {"pdk": family, "vias": any(n.vias for n in result.nets),
                          "coupling_capacitance": False,
-                         "geometry": "GDS-verified single-layer Manhattan routing"},
+                         "geometry": "GDS-verified two-terminal Manhattan routing"},
             "nets": records}
 
 

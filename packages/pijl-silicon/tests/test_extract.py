@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from fractions import Fraction
 from pathlib import Path
 
 import pytest
@@ -108,6 +109,17 @@ def test_real_place_route_gds_rc_global_rectangle_identity(tmp_path):
                         gds_output=tmp_path / "routed.gds")
     assert result.metrics["routed_nets"] == 2
     assert all(not n.vias and len(n.connections) == 2 for n in result.nets)
+    # Absolute dimensional regression: 3,360 DEF DBU at 2,000 DBU/um is
+    # 1,680 nm.  This catches a shared writer/helper scale error that a pure
+    # self-consistency comparison cannot detect.
+    from pijl_silicon.io.gds import read as read_gds_file, convert_to_dbu, flatten_gds
+    library = read_gds_file(tmp_path / "routed.gds")
+    assert library.units[1] == 1e-9
+    flat = convert_to_dbu(flatten_gds(library, result.document.design), Fraction(1000))
+    routed_boxes = [shape.points for shape in flat.shapes
+                    if shape.kind == "boundary" and shape.path == (flat.top,)]
+    assert any(min(int(point[1]) for point in points) <= 1680 <=
+               max(int(point[1]) for point in points) for points in routed_boxes)
     data = extract_routed_rc(result, tmp_path / "routed.gds", process)
     assert data["model"] == "distributed_elmore"
     assert len(data["nets"]) == 2
