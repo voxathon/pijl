@@ -129,7 +129,10 @@ def check_cell(family: str, cell: str, *, pdk_root: str | None = None) -> dict[s
                 "errors": [{"kind": "input-pins", "liberty": inputs,
                             "transistor": list(graph.inputs)}], "vectors": []}
     events = [dict(zip(inputs, values)) for values in product((0, 1), repeat=len(inputs))]
-    result = simulate_events(graph, events)
+    # Every combinational vector is an independent truth-table query.  Charge
+    # retained from a preceding vector is sequential stimulus, not a different
+    # Liberty function (notably for tri-state outputs released after driving).
+    result = simulate_events(graph, events, reset=True)
     errors = list(result.diagnostics["errors"])
     rows = []
     for event, snapshot in zip(events, result.events):

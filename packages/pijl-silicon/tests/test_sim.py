@@ -419,3 +419,20 @@ def test_real_latch_async_release_retains_state_and_allows_new_capture(
     assert [row["observed"]["Q"] for row in report["vectors"]] == expected
     assert report["errors"] == []
     assert report["ok"] is True
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    ("family", "cell"),
+    [("sky130", "sky130_fd_sc_hd__ebufn_1"),
+     ("ihp-sg13g2", "sg13g2_ebufn_2")],
+)
+def test_liberty_tri_state_vectors_are_independent(family, cell):
+    """A disabled vector must not inherit charge from an earlier query."""
+    from pijl_silicon.sim.libcheck import check_cell
+
+    report = check_cell(family, cell, pdk_root="/opt/pdks")
+    assert [row["expected"]["Z"] for row in report["vectors"]] == ["0", "Z", "1", "Z"]
+    assert [row["observed"]["Z"] for row in report["vectors"]] == ["0", "Z", "1", "Z"]
+    assert report["errors"] == []
+    assert report["ok"] is True
