@@ -1,0 +1,43 @@
+# pijl-silicon run log
+
+Newest entries first. This is the hand-off for a tired human: what works, what
+does not, and what still needs an independent check. Only the outside proctor
+may write `PROCTOR SIGN-OFF` entries.
+
+## 2026-12-16 — stage 0: installed PDK pins verified (silicon-core/b3ea)
+
+`PDK_ROOT` is empty in the default shell; use **`PDK_ROOT=/opt/pdks`** for all
+PDK and oracle commands. `/opt/pdks` is read-only and has not been modified.
+Ciel is 3.3.0. These commands were run:
+
+```sh
+ciel ls --pdk-family=gf180mcu   # 354ca965b3ea7bc881dc849e27f00d1e1d7a2376
+ciel ls --pdk-family=sky130     # 354ca965b3ea7bc881dc849e27f00d1e1d7a2376
+ciel ls --pdk-family=ihp-sg13g2 # e73adb4045731ddec21634146d536380057f6a26
+```
+
+Each prints a harmless `no oauth token found for github.com` warning before the
+hash. Installed variants are gf180mcuA/B/C/D, sky130A/B and ihp-sg13g2 plus
+ihp-sg13cmos5l. Selected variants are gf180mcuA, sky130A and ihp-sg13g2.
+Exact paths and library filenames are in `pdks.lock`. Paths in its `files`
+maps are relative to `/opt/pdks/<selected_variant>` (a Ciel symlink), not to
+`/opt/pdks/<family>/<hash>`. All 42 referenced files/directories exist.
+Do not change these installed versions.
+
+Environment detail: netgen is `/usr/bin/netgen-lvs` (there is no `netgen` on
+PATH); oracle code must invoke `netgen-lvs`, for example `netgen-lvs -batch lvs`.
+Compatibility of this Debian netgen with all three PDK setup files is not yet
+established and belongs in OPEN-QUESTIONS.md if it fails.
+
+## 2026-12-16 — stage 0: contracts recovered from salvage
+
+`CONTRACTS.md` and `pdks.lock` were recovered from role/silicon-core/e39c's
+salvage commit 014cdd62d0 and reviewed against BRIEF.md. The contracts define
+the CLI/exit codes, PDK boundary, integer-DBU geometry, lossless and
+second-pass-byte-stable I/O, and the all-null-until-run score schema. They do
+not claim any stage is green. No oracle fixtures have been frozen and no
+proctor sign-off has been requested or given. pijlium remains deferred.
+
+Next concrete work: workspace/package metadata, `pijl silicon score` with the
+complete null-filled schema, PDK loader and tests. GDS/LEF/DEF/.lib I/O,
+geometry, cells, oracle and designs belong to their separate owners.
