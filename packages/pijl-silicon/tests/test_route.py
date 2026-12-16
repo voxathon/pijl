@@ -331,3 +331,38 @@ def test_real_gf180_gds_has_six_source_backed_labels(tmp_path):
                e.first(22).values()[0]) for e in top.elements if e.kind == 12}
     assert labels == {("a",34,10),("y",34,10),("VDD",34,10),
                       ("VSS",34,10),("VNW",21,10),("VPW",204,10)}
+
+def test_route_geometry_is_canonical_for_blockers_gds_and_extraction():
+    """Route boxes retain layer identity and exact LEF-width centrelines."""
+    from pijl_silicon.route import RoutedNet, _path_geometry
+    layers = (RoutingLayer("Metal1",0,"HORIZONTAL",.56,0,.23,.23),
+              RoutingLayer("Metal2",1,"VERTICAL",.56,0,.23,.23))
+    net = RoutedNet("n", (("i","I"),("i","ZN")),
+                    (Point(0,0,3360),Point(0,6720,3360),Point(0,6720,4480)), ())
+    boxes = _path_geometry(net,layers,{},2000)
+    assert [(b.box,b.layer,b.net) for b in boxes] == [
+        ((-230,3130,6950,3590),0,"n"), ((6490,3130,6950,4710),0,"n")]
+
+@slow
+def test_net_gds_boxes_match_actual_emitted_route_rectangles():
+    import json
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text
+    from pijl_silicon.route.gds import net_gds_boxes, write_routed_gds
+    from pijl_silicon.io.gds import read
+    source = Path(__file__).parents[1] / "designs/inverter/v1/generic.json"
+    silicon_pdk = pdk.load("gf180mcu")
+    placed = defio.parse(text(place(silicon_pdk,json.loads(source.read_text()))))
+    result = route(placed,silicon_pdk)
+    output = Path("/tmp") / "pijl-route-net-gds-boxes.gds"
+    write_routed_gds(result,output,silicon_pdk)
+    actual=[(e.layer,e.datatype,tuple(e.xy[0])+tuple(e.xy[2]))
+            for e in read(output).structures[-1].elements if e.kind==8]
+    expected=[(ids[0],ids[1],box) for _net,ids,box in net_gds_boxes(result,silicon_pdk)]
+    assert actual == expected
+    assert [(net,box) for net,ids,box in net_gds_boxes(result,silicon_pdk)] == [
+        ("__port/inverter/1/0",(-57500,782500,57500,1037500)),
+        ("__port/inverter/1/0",(-57500,782500,493750,897500)),
+        ("__port/inverter/2/0",(1622500,782500,1737500,1037500)),
+        ("__port/inverter/2/0",(657500,782500,1737500,897500)),
+    ]

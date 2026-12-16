@@ -74,6 +74,7 @@ class RouteBox:
     x1: int
     y1: int
     net: str | None = None
+    layer: int | None = None
 
     @property
     def box(self) -> tuple[int, int, int, int]:
@@ -621,7 +622,7 @@ def _path_geometry(net: RoutedNet, layers: Sequence[RoutingLayer],
         out.append(RouteBox(int(round(min(a.x, b.x) - half)),
                             int(round(min(a.y, b.y) - half)),
                             int(round(max(a.x, b.x) + half)),
-                            int(round(max(a.y, b.y) + half)), net.name))
+                            int(round(max(a.y, b.y) + half)), net.name, a.layer))
     for via in net.vias:
         model = next((m for m in via_defs.values() if m.name == via.name), None)
         if model is None:
