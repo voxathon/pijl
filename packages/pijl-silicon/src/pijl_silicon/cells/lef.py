@@ -22,12 +22,19 @@ def read_macros(path: str | Path) -> dict[str, Macro]:
     macros: dict[str, Macro] = {}
     current: Macro | None = None
     pin: str | None = None
+    property_definitions = False
     for number, raw in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
         text = raw.split("#", 1)[0].strip()
         if not text:
             continue
         words = text.rstrip(";").split()
-        if words[0] == "MACRO":
+        if words[0] == "PROPERTYDEFINITIONS":
+            property_definitions = True
+        elif words[0] == "END" and words[1:] == ["PROPERTYDEFINITIONS"]:
+            property_definitions = False
+        elif property_definitions:
+            continue
+        elif words[0] == "MACRO":
             if len(words) != 2:
                 raise ValueError(f"LEF line {number}: malformed MACRO")
             current = Macro(words[1])

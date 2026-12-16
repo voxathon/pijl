@@ -120,7 +120,6 @@ def split_drive(name: str) -> tuple[str, int]:
         raise ValueError(f"cell name has no trailing drive index: {name!r}")
     return match.group("base"), int(match.group("drive"))
 
-
 def _library_prefix(cell_names: list[str]) -> str:
     """Return the common prefix ending in ``__`` (if present)."""
     if cell_names and "__" in cell_names[0]:

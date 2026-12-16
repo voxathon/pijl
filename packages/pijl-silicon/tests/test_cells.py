@@ -152,3 +152,42 @@ def test_gf180mcu_nand2_and_dffq_vertical_slice():
     }
     assert len({p["family"] for p in parts}) == len(parts)
     assert json.loads(dumps(parts)) == parts
+
+
+@pytest.mark.parametrize(
+    ("lib", "lef", "families", "sequential"),
+    [
+        (LIB, LEF, 63, 16),
+        (
+            Path("/opt/pdks/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib"),
+            Path("/opt/pdks/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef"),
+            157,
+            31,
+        ),
+        (
+            Path("/opt/pdks/ihp-sg13g2/libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_typ_1p20V_25C.lib"),
+            Path("/opt/pdks/ihp-sg13g2/libs.ref/sg13g2_stdcell/lef/sg13g2_stdcell.lef"),
+            45,
+            10,
+        ),
+    ],
+)
+def test_all_installed_pdk_families(lib, lef, families, sequential):
+    parts = generate(lib, lef)
+    assert len(parts) == families
+    assert sum(part["sequential"] for part in parts) == sequential
+    assert all(part["variants"] for part in parts)
+    assert all(variant["width_um"] > 0 and variant["height_um"] > 0
+               for part in parts for variant in part["variants"])
+    assert [part["family"] for part in parts] == sorted(part["family"] for part in parts)
+    assert json.loads(dumps(parts)) == parts
+
+
+def test_quoted_group_names_and_continuation():
+    root = parse('library ("x") { cell ("p__inv_1") {\n'
+                 '  function : "a";\n'
+                 '  values("1", \\\n         "2");\n'
+                 '  pin(Y) { direction : output; function : "!A"; }\n'
+                 '} }')
+    assert root.first("library").name == "x"
+    assert root.first("library").first("cell").name == "p__inv_1"
