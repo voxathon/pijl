@@ -30,6 +30,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from environment import INSTALLED, sha256, variant_root  # noqa: E402
+from layout_diagnostics import gds_report, spice_report  # noqa: E402
 from magic_drc import parse_result, script as drc_script  # noqa: E402
 from magic_probe import gds_path, magicrc_path  # noqa: E402
 
@@ -218,6 +219,12 @@ def verify(gds: Path, reference: Path | None, family: str, cell: str,
                                  magic=magic, pdk_root=pdk_root)
     report.update(magic_result)
     report["drc_clean"] = magic_result["drc"]["clean"]
+    # Diagnostics describe artifact shape only.  They are not evidence that
+    # geometries connect, and never participate in the DRC/LVS predicate.
+    if family == "gf180mcu":
+        ports = ["a", "y", "VDD", "VNW", "VPW", "VSS"] if cell == "inverter" else ["I", "ZN", "VDD", "VNW", "VPW", "VSS"]
+        report["layout_text_diagnostic"] = gds_report(gds, family, cell, ports)
+    report["reference_topology_diagnostic"] = spice_report(reference, cell, ports)
     if not magic_result["extraction"]["valid"]:
         report["valid"] = False
         report["failure"] = "Magic extraction did not complete with a subcircuit"

@@ -485,3 +485,85 @@ class ArbitraryLayoutOracleTests(unittest.TestCase):
             "sky130": "sky130_fd_sc_hd__inv_1",
             "ihp-sg13g2": "sg13g2_inv_1",
         })
+
+
+class LayoutContractDiagnosticTests(unittest.TestCase):
+    """Small synthetic records test diagnostics, never fabricated LVS evidence."""
+
+    @staticmethod
+    def rec(kind, dtype, payload=b""):
+        import struct
+        return struct.pack(">HBB", len(payload) + 4, kind, dtype) + payload
+
+    def gds(self, path, texts):
+        import struct
+        body = self.rec(0x06, 0x02, b"\0" * 24) + self.rec(0x05, 0x06, b"inverter")
+        for layer, dtype, name in texts:
+            body += self.rec(0x0C, 0x00) + self.rec(0x0D, 0x02, struct.pack(">h", layer))
+            body += self.rec(0x16, 0x02, struct.pack(">h", dtype))
+            body += self.rec(0x03, 0x03, struct.pack(">3i", 0, 0, 0))
+            body += self.rec(0x19, 0x06, name.encode("ascii") + (b"\0" if len(name) % 2 else b""))
+            body += self.rec(0x10, 0x00)
+        body += self.rec(0x07, 0x00) + self.rec(0x04, 0x00)
+        path.write_bytes(body)
+
+    def test_no_text_is_not_a_port(self):
+        module = load("layout_diagnostics")
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "empty.gds"
+            self.gds(path, [])
+            report = module.gds_report(path, "gf180mcu", "inverter", ["a", "y"])
+        self.assertEqual(report["top_text_count"], 0)
+        self.assertEqual(report["missing_ports"], ["a", "y"])
+        self.assertFalse(report["port_contract_met"])
+
+    def test_gf_drawing_text_is_not_importable_pin_text(self):
+        module = load("layout_diagnostics")
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "drawing.gds"
+            self.gds(path, [(34, 0, "a")])
+            report = module.gds_report(path, "gf180mcu", "inverter", ["a"])
+        self.assertEqual(report["missing_ports"], ["a"])
+        self.assertEqual(report["non_importable_top_texts"][0]["texttype"], 0)
+
+    def test_gf_pin_text_and_duplicate_detection(self):
+        module = load("layout_diagnostics")
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "pin.gds"
+            self.gds(path, [(34, 10, "a"), (34, 10, "a")])
+            report = module.gds_report(path, "gf180mcu", "inverter", ["a"])
+        self.assertEqual(report["missing_ports"], [])
+        self.assertEqual(report["duplicate_importable_ports"], ["a"])
+        self.assertFalse(report["port_contract_met"])
+
+    def test_reference_wrapper_exposes_child_terminals(self):
+        module = load("layout_diagnostics")
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "reference.cdl"
+            path.write_text(".subckt inverter a y VDD VSS VNW VPW\n"
+                            "X0 a y VDD VNW VPW VSS child\n.ends\n"
+                            ".subckt child I ZN VDD VNW VPW VSS\n.ends\n")
+            report = module.spice_report(path, "inverter", ["a", "y", "VDD", "VSS", "VNW", "VPW"])
+        self.assertTrue(report["top_found"])
+        self.assertEqual(report["missing_ports"], [])
+        self.assertEqual(report["instance_nets_not_top_ports"], [])
+        self.assertEqual(report["unresolved_instance_subcircuits"], [])
+
+    def test_missing_top_and_local_child_net_remain_visible(self):
+        module = load("layout_diagnostics")
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "reference.cdl"
+            path.write_text(".subckt inverter a\nX0 a local missing\n.ends\n")
+            report = module.spice_report(path, "inverter", ["a", "y"])
+        self.assertEqual(report["missing_ports"], ["y"])
+        self.assertEqual(report["unresolved_instance_subcircuits"], ["missing"])
+        # An unresolved child must not be guessed to have connected local nets.
+        self.assertEqual(report["instance_nets_not_top_ports"], [])
+
+    def test_missing_gds_top_is_an_error_not_an_empty_match(self):
+        module = load("layout_diagnostics")
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "empty.gds"
+            self.gds(path, [])
+            with self.assertRaisesRegex(ValueError, "no structure"):
+                module.scan_gds(path, "other")
