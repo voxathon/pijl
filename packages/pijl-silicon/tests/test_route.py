@@ -161,3 +161,48 @@ def test_grid_astar_detours_around_obstacle_and_fails_closed():
     with pytest.raises(ValueError, match="no obstruction-free route"):
         route_two(start, end, (layer,), {}, 1000, (0, 0, 3000, 3000),
                   {0: [(1200, -5000, 1800, 5000)]})
+
+
+def test_grid_overlap_does_not_collapse_x_interval():
+    from pijl_silicon.route.grid import overlap
+    assert overlap((1200, -100, 1800, 100), (-100, -100, 100, 1100)) is False
+    assert overlap((0, 0, 100, 100), (50, 50, 60, 60)) is True
+
+
+def test_top_pin_uses_normalized_def_placement_fields():
+    """Place-style PINS with normalized placement are accepted by route I/O."""
+    from importlib import import_module
+    from pijl_silicon.route import _top_pin_geometry
+    from pijl_silicon.route import RoutingLayer
+    d = defio.parse("""VERSION 5.8 ;
+DESIGN p ;
+UNITS DISTANCE MICRONS 1000 ;
+DIEAREA ( 0 0 ) ( 10000 10000 ) ;
+PINS 1 ;
+- a + NET n + DIRECTION INPUT + USE SIGNAL
+  + LAYER Metal1 ( 0 0 ) ( 100 200 )
+  + PLACED ( 3000 4000 ) N ;
+END PINS
+END DESIGN
+""")
+    pin = d.pins[0]
+    point, rect = _top_pin_geometry(pin, (RoutingLayer("Metal1", 0, "HORIZONTAL", 1, 0, .2, .2),), 1000)
+    assert point == Point(0, 3000, 4000)
+    assert rect == (0, 0, 100, 200)
+
+
+def test_same_net_pin_ownership_does_not_turn_foreign_pin_into_access():
+    """A pin's own net may cross its pin; a different net may not."""
+    from pijl_silicon.route import RoutingLayer, RouteBox
+    from pijl_silicon.route.grid import route_two
+    layers = (RoutingLayer("m1", 0, "HORIZONTAL", 1, 0, .2, 0),)
+    own = RouteBox(0, 0, 1000, 1000, "n1")
+    foreign = RouteBox(0, 0, 1000, 1000, "n2")
+    try:
+        route_two(Point(0, 500, 500), Point(0, 1500, 500), layers, {}, 1000,
+                  (0, 0, 2000, 2000), {0: [own]}, net="n1")
+    except ValueError:
+        raise AssertionError("same-net pin must be traversable")
+    with pytest.raises(ValueError):
+        route_two(Point(0, 500, 500), Point(0, 1500, 500), layers, {}, 1000,
+                  (0, 0, 2000, 2000), {0: [foreign]}, net="n1")
