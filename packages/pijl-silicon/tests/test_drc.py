@@ -783,3 +783,31 @@ def test_gf180_metal_contact_image_uses_connected_imported_cuts():
         [790, 1420, 1010, 1640], [790, 1890, 1010, 2110]]
     assert resolver.selector("pc/m1").tolist() == [
         [790, 1420, 1010, 1640], [790, 1890, 1010, 2110]]
+
+
+def test_magic_translator_retains_contact_plane_selectors():
+    from pijl_silicon.drc.magic import translate_magic_drc
+
+    text = r'''drc
+ width (pc,ndc)/m1 230 "Contact metal-plane width"
+ spacing (pc,ndc)/m1 (pc,ndc)/m1 240 touching_ok "Contact metal-plane spacing"
+ surround (pc,ndc)/m1 *m1 55 35 directional "Contact metal-plane enclosure"
+'''
+    result = translate_magic_drc(text, scalefactor=50)
+    assert not result.unsupported
+    assert [rule.layers for rule in result.deck.rules] == [
+        ("pc,ndc/m1",), ("pc,ndc/m1", "pc,ndc/m1"),
+        ("pc,ndc/m1", "*m1"),
+    ]
+
+
+def test_gf180_translated_contact_rules_use_metal_plane_images():
+    by_name = {rule.name: rule for rule in drc.gf180mcu.magic_deck().rules}
+    low = "ndc,nsc,pdc,psc,ndic,pdic,pc/m1"
+    high = "mvndc,mvnsc,mvpdc,mvpsc,mvndic,mvnndic,mvpdic/m1"
+    assert by_name["magic.233"].layers == (low,)
+    assert by_name["magic.235"].layers == (low, low)
+    assert by_name["CO.6"].layers == (low, "*m1")
+    assert by_name["magic.254"].layers == (high,)
+    assert by_name["magic.256"].layers == (high, high)
+    assert by_name["CO.6#2"].layers == (high, "*m1")

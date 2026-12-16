@@ -882,6 +882,13 @@ class DerivedLayerResolver:
                 continue
             if "/" in part:
                 name, plane = part.rsplit("/", 1)
+                # Parentheses select a list of contact types; the /plane
+                # suffix applies to every member, not just the last one.
+                members = name.split(",") if "," in name else [name]
+                if len(members) > 1 and all(m in self.contacts for m in members):
+                    chunks.append(self.selector(",".join(
+                        m + "/" + plane for m in members)))
+                    continue
                 if plane == "a" and name in self.aliases:
                     # A selector suffix restricts the generated paint to one
                     # Magic plane.  It is not a CIF layer rename.
