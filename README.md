@@ -6,6 +6,18 @@ package circuits into reusable macros.
 ## Performance
 See [BENCH.md](BENCH.md). More benchmarks coming.
 
+## Making macros from a selection
+Select some parts and press **Ctrl+G** (or right-click -> *Make macro from
+selection...*), type a name, and they become a new macro in the library, with one
+of it placed where they were and wired up as they were. Every net cut at the
+edge of the selection becomes a pin: an output where something inside drives it,
+an input otherwise, ordered top to bottom by where the wires come from. Pins take
+the label of a labeled IN / OUT on their net, or of a labeled part driving it.
+**Ctrl+Shift+G** (or right-click a macro -> *Explode into parts*) does the
+reverse: the macro's parts come back out, wired straight through. Each is one
+undo step (undoing a Make macro leaves the new macro in the library). See
+`src/pijl/extract.py`.
+
 ## Macro collapsing
 With **Macro collapsing** on (gear menu in the editor, the launcher's settings, or
 `pijl prefs engine.collapse=macros`), every placed macro that is purely combinational

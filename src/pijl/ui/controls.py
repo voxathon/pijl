@@ -91,6 +91,8 @@ CONTROLS: list[tuple[str, list[tuple[str, str]]]] = [
                 "duplicate into a block: each press doubles it, right then down",
             ),
             ("  Ctrl+scroll", "space the block out (Ctrl+Shift+scroll: the other way)"),
+            ("Ctrl+G", "make a macro of the selected parts, wired in where they were"),
+            ("Ctrl+Shift+G", "explode the selected macros back into their parts"),
             (
                 "Ctrl+Z / Ctrl+Y",
                 "undo / redo (also Ctrl+Shift+Z); mid-action, Ctrl+Z cancels it",
