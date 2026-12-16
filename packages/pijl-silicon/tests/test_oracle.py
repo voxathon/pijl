@@ -248,3 +248,18 @@ class NetgenControlTests(unittest.TestCase):
         # completed netgen run can return zero for either match or mismatch.
         self.assertTrue("Result: Netlists do not match." in "Result: Netlists do not match.\nLVS Done.")
         self.assertNotEqual("Result: Circuits match uniquely.", "Result: Netlists do not match.")
+
+
+def test_sky130_li6_real_magic_oq010_regression():
+    """A known-error control must validate every OQ-010 zero/error result."""
+    sys.path.insert(0, str(ORACLE))
+    try:
+        import sky130_li6
+
+        report = sky130_li6.run(Path(os.environ.get("PDK_ROOT", "/opt/pdks")))
+        assert report["valid"], report
+        assert report["known_error_detected"], report
+        assert report["li6_detected"], report
+        assert report["large_li_clean"], report
+    finally:
+        sys.path.remove(str(ORACLE))
