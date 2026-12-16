@@ -1,5 +1,6 @@
 """Focused real-PDK routing vertical slice and deterministic failure tests."""
 from importlib import import_module
+from pathlib import Path
 
 import pytest
 
@@ -237,3 +238,25 @@ def test_rectangle_overlap_uses_both_y_intervals():
     assert not overlap((-230, 3690, 1420, 4150), (-460, 6780, 4940, 8900))
     assert overlap((10, 20, 30, 40), (0, 0, 100, 100))
     assert not overlap((0, 0, 10, 10), (10, 0, 20, 10))
+
+
+@slow
+def test_real_place_to_route_def_json_gds_cli_model(tmp_path):
+    """Regression for actual place units and multi-statement Metal1 PINS."""
+    import json
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text
+    source = Path(__file__).parents[1] / "designs/inverter/v1/generic.json"
+    silicon_pdk = pdk.load("gf180mcu")
+    placed = defio.parse(text(place(silicon_pdk, json.loads(source.read_text()))))
+    assert placed.units_per_micron == 2000
+    result = route_file(placed, silicon_pdk, def_output=tmp_path / "routed.def",
+                        json_output=tmp_path / "routed.json", gds_output=tmp_path / "routed.gds")
+    assert result.metrics["routed_nets"] == 2
+    assert result.metrics["unrouted_nets"] == 0
+    assert result.metrics["drc"]["agree"] is None
+    assert result.metrics["lvs"]["pass"] is None
+    assert (tmp_path / "routed.gds").stat().st_size > 0
+    assert {n.name for n in result.nets} == {"__port/inverter/1/0", "__port/inverter/2/0"}
+    assert all(n.points[0].layer == n.points[-1].layer == 0 for n in result.nets)
+    assert defio.read(tmp_path / "routed.def").pins[0].value("LAYER") == "Metal1"
