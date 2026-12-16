@@ -1,0 +1,303 @@
+{
+  "cells": [
+    {
+      "cell": "gf180mcu_fd_sc_mcu7t5v0__or2_1",
+      "id": "full_adder/12",
+      "kind": "gf180mcu_fd_sc_mcu7t5v0__or2_1",
+      "physical": {
+        "drive": 1,
+        "family": "or2",
+        "pin_map": {
+          "a": "A1",
+          "b": "A2",
+          "out": "Z"
+        }
+      },
+      "pins": {
+        "ins": [
+          "A1",
+          "A2"
+        ],
+        "outs": [
+          "Z"
+        ]
+      },
+      "source_generic_kind": "OR"
+    },
+    {
+      "cell": "gf180mcu_fd_sc_mcu7t5v0__xor2_1",
+      "id": "full_adder/6/5",
+      "kind": "gf180mcu_fd_sc_mcu7t5v0__xor2_1",
+      "physical": {
+        "drive": 1,
+        "family": "xor2",
+        "pin_map": {
+          "a": "A1",
+          "b": "A2",
+          "out": "Z"
+        }
+      },
+      "pins": {
+        "ins": [
+          "A1",
+          "A2"
+        ],
+        "outs": [
+          "Z"
+        ]
+      },
+      "source_generic_kind": "XOR"
+    },
+    {
+      "cell": "gf180mcu_fd_sc_mcu7t5v0__and2_1",
+      "id": "full_adder/6/8",
+      "kind": "gf180mcu_fd_sc_mcu7t5v0__and2_1",
+      "physical": {
+        "drive": 1,
+        "family": "and2",
+        "pin_map": {
+          "a": "A1",
+          "b": "A2",
+          "out": "Z"
+        }
+      },
+      "pins": {
+        "ins": [
+          "A1",
+          "A2"
+        ],
+        "outs": [
+          "Z"
+        ]
+      },
+      "source_generic_kind": "AND"
+    },
+    {
+      "cell": "gf180mcu_fd_sc_mcu7t5v0__xor2_1",
+      "id": "full_adder/7/5",
+      "kind": "gf180mcu_fd_sc_mcu7t5v0__xor2_1",
+      "physical": {
+        "drive": 1,
+        "family": "xor2",
+        "pin_map": {
+          "a": "A1",
+          "b": "A2",
+          "out": "Z"
+        }
+      },
+      "pins": {
+        "ins": [
+          "A1",
+          "A2"
+        ],
+        "outs": [
+          "Z"
+        ]
+      },
+      "source_generic_kind": "XOR"
+    },
+    {
+      "cell": "gf180mcu_fd_sc_mcu7t5v0__and2_1",
+      "id": "full_adder/7/8",
+      "kind": "gf180mcu_fd_sc_mcu7t5v0__and2_1",
+      "physical": {
+        "drive": 1,
+        "family": "and2",
+        "pin_map": {
+          "a": "A1",
+          "b": "A2",
+          "out": "Z"
+        }
+      },
+      "pins": {
+        "ins": [
+          "A1",
+          "A2"
+        ],
+        "outs": [
+          "Z"
+        ]
+      },
+      "source_generic_kind": "AND"
+    }
+  ],
+  "format": "pijl-silicon-cell-netlist",
+  "inputs": [
+    {
+      "name": "a",
+      "width": 1
+    },
+    {
+      "name": "b",
+      "width": 1
+    },
+    {
+      "name": "cin",
+      "width": 1
+    }
+  ],
+  "mapping_version": 2,
+  "name": "full_adder",
+  "nets": [
+    {
+      "drivers": [
+        {
+          "pin": "a"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "full_adder/6/5",
+          "lane": 0,
+          "pin": "A1"
+        },
+        {
+          "cell": "full_adder/6/8",
+          "lane": 0,
+          "pin": "A1"
+        }
+      ],
+      "name": "__port/full_adder/1/0"
+    },
+    {
+      "drivers": [
+        {
+          "pin": "b"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "full_adder/6/5",
+          "lane": 0,
+          "pin": "A2"
+        },
+        {
+          "cell": "full_adder/6/8",
+          "lane": 0,
+          "pin": "A2"
+        }
+      ],
+      "name": "__port/full_adder/2/0"
+    },
+    {
+      "drivers": [
+        {
+          "pin": "cin"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "full_adder/7/5",
+          "lane": 0,
+          "pin": "A2"
+        },
+        {
+          "cell": "full_adder/7/8",
+          "lane": 0,
+          "pin": "A2"
+        }
+      ],
+      "name": "__port/full_adder/3/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "full_adder/7/5",
+          "lane": 0,
+          "pin": "Z"
+        }
+      ],
+      "loads": [
+        {
+          "pin": "sum"
+        }
+      ],
+      "name": "__port/full_adder/4/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "full_adder/12",
+          "lane": 0,
+          "pin": "Z"
+        }
+      ],
+      "loads": [
+        {
+          "pin": "cout"
+        }
+      ],
+      "name": "__port/full_adder/5/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "full_adder/6/5",
+          "lane": 0,
+          "pin": "Z"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "full_adder/7/5",
+          "lane": 0,
+          "pin": "A1"
+        },
+        {
+          "cell": "full_adder/7/8",
+          "lane": 0,
+          "pin": "A1"
+        }
+      ],
+      "name": "__port/full_adder/6/3/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "full_adder/6/8",
+          "lane": 0,
+          "pin": "Z"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "full_adder/12",
+          "lane": 0,
+          "pin": "A1"
+        }
+      ],
+      "name": "__port/full_adder/6/4/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "full_adder/7/8",
+          "lane": 0,
+          "pin": "Z"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "full_adder/12",
+          "lane": 0,
+          "pin": "A2"
+        }
+      ],
+      "name": "__port/full_adder/7/4/0"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "sum",
+      "width": 1
+    },
+    {
+      "name": "cout",
+      "width": 1
+    }
+  ],
+  "pdk": "gf180mcu",
+  "source": "../v1/generic.json",
+  "source_version": 1,
+  "version": 1
+}
