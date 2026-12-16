@@ -1,3 +1,27 @@
+## 2026-12-16 — stage-0 evidence reconciliation (silicon-core/eb53)
+
+* Current observed main tip: `622c0f3f1a`. Independent Stage-0 audit found no
+  functional failures in the implemented checks, including 759/759 real GDS
+  structures, all three LEF/Liberty libraries, 759/759 nonempty cell SVGs,
+  and 264 complete generated cell families. This is evidence, not a stage
+  gate or proctor sign-off.
+* **Real DEF corpus applicability:** BRIEF §5 Stage 0 says GDS/LEF/DEF round
+  trips on “every PDK's cell library.” The pinned Ciel cell-library variants
+  (`gf180mcuD`, `sky130A`, `ihp-sg13g2`) ship GDS, LEF and Liberty cell data;
+  an exhaustive read-only `find /opt/pdks -type f -iname '*.def'` returned no
+  installed DEF files. There is therefore no real installed DEF corpus
+  applicable to that cell-library check. Existing DEF no-loss/second-pass
+  tests use synthetic, legal DEF documents and are useful parser/writer
+  evidence, but must not be described as real-PDK DEF evidence. No DEF
+  fixture is added or promoted by this conclusion.
+* With that applicability recorded, the remaining Stage-0 evidence gap in
+  this run is an exact unfiltered full-suite total, owned by the integrator;
+  no unconditional Stage-0-green claim is made here. The new core CLI tests
+  are separate from that pending total.
+* OQ-012 remains open at the main tip above: real Magic GF180 inverter
+  extraction disagrees on source/drain terminal order. A proposed fix must be
+  independently rerun through the comparator before changing this status.
+
 ## 2026-12-16 — core CLI adapters and merged backend status (silicon-core/eb53)
 
 * On branch `role/silicon-core/eb53`, commit `88405badb4` added focused-tested
