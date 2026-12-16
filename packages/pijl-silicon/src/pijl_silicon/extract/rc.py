@@ -7,7 +7,6 @@ against that GDS.  A geometry-only guess is never treated as connectivity.
 from __future__ import annotations
 
 from fractions import Fraction
-import math
 from math import isfinite
 import json
 from pathlib import Path
@@ -65,19 +64,25 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
     library = read(source) if not isinstance(source, GDSLibrary) else source
     top_name = top or result.document.design
     layout = convert_to_dbu(flatten_gds(library, top_name, include_text=False), Fraction(1000))
-    # Reproduce the producer's DEF-DBU -> GDS-DBU quantization before making
-    # rectangles, then convert those exact GDS boxes to nanometres.  Scaling
-    # centre lines independently would not be the same geometric identity.
+    from ..route.gds import net_gds_boxes
+    # Route owns the sole centreline/via-to-polygon conversion.  Keep each
+    # rectangle's logical-net attribution and the producer's exact GDS units.
     _user_unit, gds_db_unit = library.units
-    gds_per_def = (1e-6 / unit) / gds_db_unit
     nm_per_gds = Fraction(str(gds_db_unit)) * 1_000_000_000
-    def gds_coord(value):
-        return int(round(value * gds_per_def))
     def nm(value):
         scaled = Fraction(value) * nm_per_gds
         if scaled.denominator != 1:
             raise RcExtractionError("GDS geometry is not on the nanometre grid")
         return int(scaled)
+    canonical = {}
+    ownership = {}
+    for net_name, identity, box in net_gds_boxes(result, pdk_object):
+        item = (identity, box)
+        previous = ownership.get(item)
+        if previous is not None and previous != net_name:
+            raise RcExtractionError("identical routed rectangle has ambiguous net ownership")
+        ownership[item] = net_name
+        canonical.setdefault(net_name, []).append((identity, box))
     aliases = {"metal1": "m1", "metal2": "m2", "metal3": "m3", "metal4": "m4", "metal5": "m5",
                "met1": "m1", "met2": "m2", "met3": "m3", "met4": "m4", "met5": "m5", "li1": "li1"}
     if hasattr(pdk_object, "gds_layers"):
@@ -114,36 +119,32 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
         key_name = aliases.get(layer.name.lower())
         if key_name not in identities:
             raise RcExtractionError(f"no exact GDS identity for {layer.name}")
-        identity = identities[key_name]
-        width_gds = max(1, int(round(round(layer.width * unit) * gds_per_def)))
-        if width_gds <= 0:
-            raise RcExtractionError("nonpositive routing width")
+        boxes = canonical.get(routed.name, [])
+        if len(boxes) != len(points) - 1:
+            raise RcExtractionError(f"net {routed.name}: unsupported emitted geometry count")
         expected = []
         segments = []
-        for a, b in zip(points, points[1:]):
+        for a, b, (identity, box_gds) in zip(points, points[1:], boxes):
             if a.layer != b.layer:
                 raise RcExtractionError("unmodelled via at layer transition")
-            pa = (gds_coord(a.x), gds_coord(a.y))
-            pb = (gds_coord(b.x), gds_coord(b.y))
-            box_gds = _box((pa, pb), width_gds)
             box_nm = tuple(nm(value) for value in box_gds)
             expected.append(box_nm)
-            pa_nm = (nm(pa[0]), nm(pa[1]))
-            pb_nm = (nm(pb[0]), nm(pb[1]))
-            length_nm = abs(pb_nm[0] - pa_nm[0]) + abs(pb_nm[1] - pa_nm[1])
+            length_nm = (box_nm[2] - box_nm[0] if a.y == b.y
+                         else box_nm[3] - box_nm[1])
+            width_nm = (box_nm[3] - box_nm[1] if a.y == b.y
+                        else box_nm[2] - box_nm[0])
             length_um = length_nm / 1000.0
-            width_um = (box_nm[2] - box_nm[0] if pa_nm[1] == pb_nm[1]
-                        else box_nm[3] - box_nm[1]) / 1000.0
+            width_um = width_nm / 1000.0
             if key_name not in process.sheet_resistance_ohm or key_name not in process.area_cap_af_um2 or key_name not in process.perimeter_cap_af_um:
                 raise RcExtractionError(f"no real PDK parasitic model for {layer.name}")
             sheet = process.sheet_resistance_ohm[key_name]
             area_cap = process.area_cap_af_um2[key_name]
             fringe_cap = process.perimeter_cap_af_um[key_name]
             resistance = sheet * length_um / width_um
-            # Process constants are aF/um^2 and aF/um (pinned extract tech).
             capacitance = (area_cap * length_um * width_um + fringe_cap * (2.0 * length_um + width_um)) * 1e-18
             segments.append((resistance, capacitance))
         expected_by_identity.setdefault(identity, []).extend(expected)
+
 
         ids = [f"{routed.name}:p{index}" for index in range(len(points))]
         node_caps = [0.0] * len(points)
