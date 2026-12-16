@@ -590,3 +590,14 @@ def test_real_ngspice_logical_reference_all_pdk_cells(family, kind, tmp_path):
     assert all(row["output"] in ("0", "1") for row in result["vectors"])
     assert (tmp_path / f"{family}-{kind}.cir").is_file()
     assert (tmp_path / f"{family}-{kind}.ngspice.txt").is_file()
+
+
+def test_sta_ngspice_controls_and_waveform_validity():
+    import sta_ngspice
+
+    # Real negative controls for source identity, numeric comparison and an
+    # unavailable external oracle. This is not a real-PDK agreement test.
+    sta_ngspice.self_test()
+    rows = [(0.0, 0.0, 1.8), (1e-12, 0.0, 0.9), (2e-12, 0.0, 0.0)]
+    assert sta_ngspice.crossings(rows, 1, 0.0) == []
+    assert sta_ngspice.crossings(rows, 2, 0.45) == [1.5e-12]

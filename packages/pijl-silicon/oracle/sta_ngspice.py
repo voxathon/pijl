@@ -342,6 +342,11 @@ def compare(candidate: Any, reference: dict[str, Any], kind: str,
             relative: float = 0.10, absolute_s: float = 5e-12,
             expected_commit: str | None = None) -> dict[str, Any]:
     arcs, errors = _candidate_arcs(candidate, kind)
+    provenance = candidate.get("oracle_candidate_provenance") if isinstance(candidate, dict) else None
+    if expected_commit is not None and (not isinstance(provenance, dict)
+            or provenance.get("commit") != expected_commit
+            or not provenance.get("source_sha256")):
+        errors.append("candidate source commit/provenance differs")
     oracle_valid = reference.get("oracle_valid") is True and not reference.get("errors")
     if not oracle_valid:
         errors.extend(f"oracle: {error}" for error in reference.get("errors", []))
@@ -384,12 +389,13 @@ def self_test() -> None:
             "slew_lower_threshold_pct_fall": 30, "slew_upper_threshold_pct_fall": 70,
             "slew_derate_from_library": "0.5"},
         "net_loads_f": {"y": 3.743e-15},
+        "oracle_candidate_provenance": {"commit": "control", "source_sha256": {"graph.py": "control"}},
         "pins": {"a": {transition: {"slew_s": 20e-12} for transition in ("rise", "fall")}},
         "arc_delays": [{"cell": SPECS["clkinv"]["cell"], "from": "u0.I", "to": "u0.ZN",
             "input_transition": transition, "output_transition": "fall" if transition == "rise" else "rise",
             "delay_s": 0.1e-9, "output_slew_s": 0.2e-9, "extrapolated": []}
             for transition in ("rise", "fall")]}
-    ok = compare(candidate, reference, "clkinv")
+    ok = compare(candidate, reference, "clkinv", expected_commit="control")
     assert ok["agree"] is True and ok["candidate_valid"] and ok["oracle_valid"], ok
     bad = json.loads(json.dumps(candidate)); bad["arc_delays"][0]["delay_s"] *= 2
     assert compare(bad, reference, "clkinv")["agree"] is False
@@ -402,6 +408,7 @@ def self_test() -> None:
     assert missing["candidate_valid"] is False and missing["comparison_complete"] is False
     bad = json.loads(json.dumps(candidate)); bad["library"] = "/tmp/wrong.lib"
     assert compare(bad, reference, "clkinv")["candidate_valid"] is False
+    assert compare(candidate, reference, "clkinv", expected_commit="wrong")["candidate_valid"] is False
     broken = json.loads(json.dumps(reference)); broken["oracle_valid"] = False
     assert compare(candidate, broken, "clkinv")["agree"] is False
 
