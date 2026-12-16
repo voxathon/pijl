@@ -30,11 +30,14 @@ class Translation:
     deck: Deck
     unsupported: tuple[UnsupportedMagicRule, ...]
     source_rules: int
+    active_rules: int = 0
 
     def as_dict(self) -> dict[str, object]:
         return {
             "deck": self.deck.as_dict(),
             "source_rules": self.source_rules,
+            "active_rules": self.active_rules,
+            "total_rules": self.source_rules + self.active_rules,
             "unsupported": [u.as_dict() for u in self.unsupported],
         }
 
@@ -43,8 +46,8 @@ class Translation:
 # cif* rules require derived layers and are not approximated as drawn rules.
 _UNSUPPORTED_KINDS = {
     "angles", "cifmaxwidth", "cifminwidth", "cifspacing", "cifwidth",
-    "edge4way", "exact_overlap", "extend", "maxwidth", "overhang",
-    "widespacing", "area_overlap", "contact", "no_overlap", "rect_only",
+    "edge4way", "exact_overlap", "maxwidth",
+    "area_overlap", "contact", "no_overlap",
 }
 _QUALIFIERS = {
     "touching_ok", "touching_illegal", "surround_ok", "absence_ok",
@@ -121,7 +124,7 @@ def translate_magic_drc(text: str, *, scalefactor: int,
         if not tokens:
             continue
         kind = tokens[0].lower()
-        if kind not in {"width", "spacing", "surround", "area"} | _UNSUPPORTED_KINDS:
+        if kind not in {"width", "spacing", "surround", "area", "overhang", "extend", "widespacing", "rect_only"} | _UNSUPPORTED_KINDS:
             continue
         source_rules += 1
         message = ""
@@ -135,6 +138,9 @@ def translate_magic_drc(text: str, *, scalefactor: int,
                 lineno, syntax, f"Magic {kind} is not implemented by the geometry engine"))
             continue
         reason = ""
+        if kind == "extend" and "exclusive" in tokens:
+            unsupported.append(UnsupportedMagicRule(lineno, syntax, "Magic exclusive extension is not implemented by the geometry engine"))
+            continue
         if kind == "area":
             if len(tokens) < 3:
                 reason = "missing area layer/value"
@@ -143,7 +149,7 @@ def translate_magic_drc(text: str, *, scalefactor: int,
                 nums = [tokens[2], tokens[3]] if len(tokens) > 3 and tokens[3].isdigit() else [tokens[2]]
                 extras = tokens[1 + len(nums) + 1:]
         else:
-            nlayers = 1 if kind == "width" else 2
+            nlayers = 1 if kind in {"width", "maxwidth", "rect_only"} else 2
             if len(tokens) < nlayers + 2:
                 reason = "missing layer/value operands"
                 selectors, nums, extras = [], [], []
@@ -163,6 +169,19 @@ def translate_magic_drc(text: str, *, scalefactor: int,
             values = [int(v) for v in nums]
         except ValueError:
             unsupported.append(UnsupportedMagicRule(lineno, syntax, "non-integer rule value"))
+            continue
+        if kind == "rect_only":
+            nums = ["0"]
+        if kind == "widespacing":
+            if len(tokens) < 5:
+                reason = "missing widespacing operands"
+                unsupported.append(UnsupportedMagicRule(lineno, syntax, reason))
+                continue
+            selectors = [_selector(tokens[1]), _selector(tokens[3])]
+            nums = [tokens[2], tokens[4]]
+            extras = tokens[5:]
+        if kind == "extend" and "exclusive" in extras:
+            unsupported.append(UnsupportedMagicRule(lineno, syntax, "Magic exclusive extension is not implemented by the geometry engine"))
             continue
         qualifiers = [t for t in extras if t in _QUALIFIERS]
         positional = [t for t in extras if t not in _QUALIFIERS and not t.startswith('"')]
@@ -190,7 +209,7 @@ def translate_magic_drc(text: str, *, scalefactor: int,
             value=converted[0], value2=converted[1] if len(converted) > 1 else 0,
             qualifier=qualifiers[0] if qualifiers else "", message=message,
         ))
-    return Translation(Deck(name, rules), tuple(unsupported), source_rules)
+    return Translation(Deck(name, rules), tuple(unsupported), source_rules, len(rules) + len(unsupported))
 
 
 def translated_text(translation: Translation) -> str:

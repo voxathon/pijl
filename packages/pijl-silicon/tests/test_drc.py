@@ -132,21 +132,22 @@ def test_magic_translator_is_explicit_and_scaled():
  area m1 56100 170 "M1 area"
  spacing m1 m1 140 touching_ok "M1 spacing"
  spacing m1 dnwell 4500 surround_ok "derived spacing"
- overhang m1 poly 80 "unsupported"
+ overhang m1 poly 80 "supported"
+ extend m1 poly 80 exclusive "unsupported"
 end
 ''', scalefactor=10, name="test")
     assert [(r.kind, r.value, r.value2) for r in result.deck.rules] == [
-        ("width", 140, 0), ("area", 56100, 170), ("spacing", 140, 0)]
+        ("width", 140, 0), ("area", 56100, 170), ("spacing", 140, 0), ("overhang", 80, 0)]
     assert len(result.unsupported) == 2
     assert "surround_ok" in result.unsupported[0].reason
-    assert "overhang" in result.unsupported[1].reason
-    assert result.source_rules == 5
+    assert "exclusive" in result.unsupported[1].reason
+    assert result.source_rules == 6
 
 
 def test_sky130_deck_values_and_coverage():
     from pijl_silicon.drc.sky130 import deck, source_report, unsupported_rules
     d = deck()
-    assert len(d.rules) == 175
+    assert len(d.rules) == 183
     assert d.as_dict() == deck().as_dict()
     rules = {r.name: r for r in d.rules}
     assert rules["met1.1"].value == 140
@@ -158,7 +159,7 @@ def test_sky130_deck_values_and_coverage():
     report = source_report()
     assert report["source_sha256"] == "4497b06a8cdae7ce41b3c996fde8154ef82067c2e705031f581d2fa8be0f4d01"
     assert report["source_statements"] == report["translated"] + report["excluded"]
-    assert len(unsupported_rules()) == 111
+    assert len(unsupported_rules()) == 103
     assert any("edge4way" in reason for _, reason in unsupported_rules())
     assert drc.check(d, {"*li": [[0, 0, 300, 300]]})["ok"] is True
     assert drc.check(d, {"*li": [[0, 0, 100, 100]]})["ok"] is False
@@ -167,7 +168,7 @@ def test_sky130_deck_values_and_coverage():
 def test_ihp_deck_values_and_coverage():
     from pijl_silicon.drc.ihp_sg13g2 import deck, source_report, unsupported_rules
     d = deck()
-    assert len(d.rules) == 211
+    assert len(d.rules) == 218
     assert d.as_dict() == deck().as_dict()
     rules = {r.name: r for r in d.rules}
     assert rules["M1.a"].value == 160
@@ -179,7 +180,7 @@ def test_ihp_deck_values_and_coverage():
     report = source_report()
     assert report["source_sha256"] == "d22e996199253a8061e9fddeca0c61317a485cc0c8e7b7ea7ed690093bcfb316"
     assert report["source_statements"] == report["translated"] + report["excluded"]
-    assert len(unsupported_rules()) == 161
+    assert len(unsupported_rules()) == 154
     assert any("cifspacing" in reason for _, reason in unsupported_rules())
     assert drc.check(d, {"*m1": [[0, 0, 400, 400]]})["ok"] is True
     assert drc.check(d, {"*m1": [[0, 0, 100, 100]]})["ok"] is False
