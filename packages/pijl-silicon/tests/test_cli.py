@@ -28,3 +28,22 @@ def test_unknown_pdk_is_rejected(capsys):
 def test_unimplemented_command_is_honest(capsys):
     assert main(["drc", "x.gds", "--pdk", "sky130"]) == 1
     assert "not implemented" in capsys.readouterr().err
+
+
+def test_cells_emits_stable_json(capsys):
+    assert main(["cells", "--pdk", "gf180mcu"]) == 0
+    value = json.loads(capsys.readouterr().out)
+    assert isinstance(value, list) and value
+    assert len({part["family"] for part in value}) == len(value)
+    nand = next(part for part in value if part["family"] == "nand2")
+    assert nand["kind"] == "comb:nand2"
+
+
+def test_cells_rejects_an_unrelated_design_argument(capsys):
+    try:
+        main(["cells", "inverter.json", "--pdk", "gf180mcu"])
+    except SystemExit as exc:
+        assert exc.code == 2
+    else:
+        raise AssertionError("cells accepted an unrelated design argument")
+    assert "unrecognized arguments" in capsys.readouterr().err
