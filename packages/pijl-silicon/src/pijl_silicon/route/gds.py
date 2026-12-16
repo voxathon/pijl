@@ -174,7 +174,10 @@ def write_routed_gds(result, path, pdk):
     # Track declaration order: Magic preserves GDS text order in .subckt.
     # Physical power precedes body bias supplies in the standard-cell wrapper;
     # placed DEF signal order is retained ahead of both groups.
-    supply_order = ("VDD", "VPWR", "VNW", "VPW", "VSS", "VGND")
+    # GF180 hierarchical wrappers declare VDD,VSS,VNW,VPW.  Magic uses
+    # top-cell text order for the extracted port order; do not separate the
+    # ground rail from the other power rail with body labels.
+    supply_order = ("VDD", "VSS", "VNW", "VPW", "VPWR", "VGND")
     port_order = [pin.name for pin in result.document.pins]
     port_order.extend(name for name in supply_order if name not in port_order)
     supply=[]
