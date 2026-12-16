@@ -279,9 +279,9 @@ def extract(
     next_wire = max(wires, default=0) + 1
     for c in sorted(crossing, key=lambda c: (c["dir"], c["column"])):
         first = next_wire
-        for src, dst, bends, sp, dp in _wire_port(c, body_wires, geometry, g):
+        for src, dst, bends, src_pt, dst_pt in _wire_port(c, body_wires, geometry, g):
             fix = {("w", OWN): ("w", next_wire), ("w", FIRST): ("w", first)}
-            body_wires[next_wire] = (fix.get(src, src), fix.get(dst, dst), bends, sp, dp)
+            body_wires[next_wire] = (fix.get(src, src), fix.get(dst, dst), bends, src_pt, dst_pt)
             if c["color"] is not None:
                 colors[next_wire] = c["color"]
             if c["width"] > 1:
