@@ -13,3 +13,4 @@ __all__ = [
 ]
 
 from .vectors import VECTOR_SCHEMA, candidate_vectors, read_events
+from .libcheck import check_cell as check_liberty_cell

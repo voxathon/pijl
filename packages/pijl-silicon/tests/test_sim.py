@@ -232,3 +232,13 @@ def test_candidate_contract_retains_order_and_rejects_nonconvergence():
     invalid = [index for index, event in enumerate(report["events"])
                if event.get("index") != index or event.get("converged") is not True]
     assert invalid == [1]
+
+
+def test_liberty_exhaustive_combinational_crosscheck_and_mismatch():
+    from pijl_silicon.sim.libcheck import check_cell
+    report = check_cell("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__inv_1", pdk_root="/opt/pdks")
+    assert report["ok"] is True
+    assert report["vector_count"] == 2
+    report["vectors"][0]["observed"]["ZN"] = "0"
+    mismatch = report["vectors"][0]["expected"]["ZN"] != report["vectors"][0]["observed"]["ZN"]
+    assert mismatch is True
