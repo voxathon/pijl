@@ -116,3 +116,11 @@ Parse each cell's shipped SPICE netlist into a transistor graph (NMOS/PMOS and a
 ## 11. Design/test ladder handoff
 
 Designs are pijl macros + exported cell netlists under `designs/`, append-only: inverter, nand2, half adder; ripple adders 4/8/32; mux tree and decoder; ALU; register file; RV32E (single-cycle acceptable, generic cartoon copy plus one per PDK via the cells-as-parts generator). The RV32E enters scoring/stage counting only after its reference interpreter and test programs have `PROCTOR SIGN-OFF: rv32e` in `RUN-LOG.md`. The ladder supplies netlist inputs to stages 1–6; do not delete or rewrite a wrong design in place — add a fixed version and mark the old superseded.
+
+## 12. Concrete stage-0 PDK and DRC handoff
+
+`pijl_silicon.pdk.load(name, root=None, lock_path=None)` returns the `Pdk` described above; `available()` lists canonical family names in stable order. The selected variant root is `$PDK_ROOT/<variant>` (a Ciel symlink); paths in `pdks.lock` are relative to that root. `root` overrides only the PDK base directory, never the recorded hashes. The default base is `PIJL_SILICON_PDK_ROOT`, then `PDK_ROOT`, then `/opt/pdks` for this development image. A missing/unreadable pin is an error, not an invitation to download or mutate it.
+
+The stage-1 adapter is `drc.check_layers(deck, shapes)`. `deck` is the parsed, readable rule deck (the DRC module owns its schema); `shapes` is an iterable or layer-keyed mapping of integer-DBU shape records carrying at least `gds_layer`, `gds_datatype`, and rectangle/polygon coordinates. The adapter returns the canonical violation objects described in §4. Neither side converts through micrometres. GDS database units come from the file being read; PDK pitch/width fields explicitly suffixed `_um` are floating metadata, not shape coordinates.
+
+Until the I/O and deck translators land, the CLI commands report their stage as unavailable through stderr/exit 1 where appropriate; `score` remains successful and null-filled. No command silently substitutes another PDK or an empty passing result.
