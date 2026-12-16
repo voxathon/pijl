@@ -153,11 +153,11 @@ def test_flatten_nested_sref_aref_and_exact_unit_conversion():
     assert not reflected.points.flags.writeable
     with pytest.raises(TypeError):
         reflected.properties[1] = ("no",)
-    arrays = [s for s in flat.shapes if s.kind == "BOUNDARY"][1:]
+    arrays = [s for s in flat.shapes if s.kind == "boundary"][1:]
     assert len(arrays) == 6
     assert arrays[-1].path == ("top", "middle", "child[2,1]")
     np.testing.assert_array_equal(arrays[-1].points[0], (110, 220))
-    paths = [s for s in flat.shapes if s.kind == "PATH"]
+    paths = [s for s in flat.shapes if s.kind == "path"]
     assert len(paths) == 7 and all(s.width == 6 for s in paths)
 
     nm = gds.convert_to_dbu(flat, 1000)
@@ -217,6 +217,44 @@ def test_flatten_preserves_annotations_properties_and_real_library_identities():
                            for e in structure.elements)
             flat = gds.flatten_gds(lib, structure.name)
             assert len(flat.shapes) == expected
+            assert all(shape.kind in ("boundary", "path", "box") for shape in flat.shapes)
             for shape in flat.shapes:
                 counts[shape.identity] = counts.get(shape.identity, 0) + 1
         assert counts
+
+
+def test_flatten_array_endpoints_use_gds_count_division():
+    child = gds.GDSStructure("child", elements=[boundary([(0, 0), (2, 0), (2, 2), (0, 0)])])
+    # With 2 columns and 2 rows, corners (0,0), (8,0), (0,6) mean column
+    # spacing 4 and row spacing 3, not endpoint-minus-origin over count-1.
+    top = gds.GDSStructure("top", elements=[reference(
+        "child", [(0, 0), (8, 0), (0, 6)], kind=gds.AREF, colrow=(2, 2))])
+    flat = gds.flatten_gds(gds.GDSLibrary(prefix=[units_record()], structures=[child, top]))
+    assert [shape.points[0].tolist() for shape in flat.shapes] == [[0, 0], [4, 0], [0, 3], [4, 3]]
+
+
+def test_exact_conversion_fractional_units_and_odd_coordinate():
+    even = gds.GDSStructure("top", elements=[boundary([(0, 0), (4, 0), (4, 2), (0, 0)])])
+    library = gds.GDSLibrary(prefix=[units_record()], structures=[even])
+    half_nm = gds.convert_to_dbu(gds.flatten_gds(library), 2000)
+    assert half_nm.shapes[0].points.tolist() == [[0, 0], [2, 0], [2, 1], [0, 0]]
+    assert half_nm.units == (0.0005, 5e-10)
+    odd = gds.GDSStructure("top", elements=[boundary([(0, 0), (3, 0), (3, 1), (0, 0)])])
+    odd_flat = gds.flatten_gds(gds.GDSLibrary(prefix=[units_record()], structures=[odd]))
+    with pytest.raises(gds.GDSError, match="fractional"):
+        gds.convert_to_dbu(odd_flat, 2000)
+    with pytest.raises(gds.GDSError, match="positive"):
+        gds.convert_to_dbu(odd_flat, 0)
+
+
+def test_flatten_rejects_nonpositive_magnification_and_bad_arrays():
+    child = gds.GDSStructure("child", elements=[boundary([(0, 0), (2, 0), (2, 2), (0, 0)])])
+    top = gds.GDSStructure("top", elements=[reference("child", [(0, 0)], mag=0)])
+    library = gds.GDSLibrary(prefix=[units_record()], structures=[child, top])
+    with pytest.raises(gds.GDSError, match="invalid MAG"):
+        gds.flatten_gds(library)
+    top.elements = [reference("child", [(0, 0), (4, 0), (0, 4)], kind=gds.AREF, colrow=(0, 1))]
+    with pytest.raises(gds.GDSError, match="positive"):
+        gds.flatten_gds(library)
+    with pytest.raises(gds.GDSError, match="missing GDS top"):
+        gds.flatten_gds(library, "absent")
