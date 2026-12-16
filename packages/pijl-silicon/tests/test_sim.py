@@ -321,3 +321,24 @@ def test_real_latches_simultaneous_close_hold_agrees(
     assert report["vectors"][1]["mismatches"] == []
     assert report["errors"] == []
     assert report["ok"] is True
+
+
+def test_gf180_tie_constants_resolve_without_unknown_gate_bias():
+    for cell, pin, expected in (("tieh", "Z", "1"), ("tiel", "ZN", "0")):
+        result = simulate_events(flatten(Netlist.load("gf180mcu", root="/opt/pdks"),
+                                          f"gf180mcu_fd_sc_mcu7t5v0__{cell}"), [{}])
+        assert result.converged
+        assert result.events[0].outputs[pin] == expected
+
+
+def test_uncertain_pass_gate_loop_remains_unknown_control():
+    netlist = parse_spice("""
+        .subckt loop vdd vss
+        x0 a b vdd vdd pfet_05v0 w=1u l=0.5u
+        x1 b a vdd vdd pfet_05v0 w=1u l=0.5u
+        .ends
+    """)
+    result = simulate(flatten(netlist, "loop"), {"VDD": 1, "VSS": 0})
+    assert result.converged
+    assert result.value("a") is Logic.UNKNOWN
+    assert result.value("b") is Logic.UNKNOWN
