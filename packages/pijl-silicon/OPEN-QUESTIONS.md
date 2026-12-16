@@ -1410,3 +1410,36 @@ reproducible routed-inverter oracle control, not a fixture frozen by the
 oracle, all-design/all-rule DRC result, extraction/RC agreement, or physical
 stage claim. It predates any route/e5ac IHP VDD/VSS handoff and will be rerun
 against that exact new hash rather than used to dismiss its work.
+
+## OQ-003 continuation — zero/zero cell DRC was missing comparator evidence
+
+On exact DRC/3703 `68ecb8b915`, the unchanged cell comparator returned 0 for
+`gf180mcu_fd_sc_mcu7t5v0__inv_1` while Magic and pijl each had zero diagnostics,
+but `agreement=null` and `passed=false`. The unchanged oracle SHA-256 was
+`ce4cb10f93adf558ab96430882878be8db46080674bcee8fb2e194753f6155c2`
+and report SHA-256 was
+`28650049cc507d5061f0754efbf5f800b1ec3c6abc6322a996078d8ea9ae919e`.
+This was an incomplete oracle implementation, not a DRC result conflict:
+`agreement` was hardcoded `None`, `passed` remained at its initial false value,
+and the tool had never persisted which translated rules actually executed.
+Return 0 indicated valid execution, not agreement.
+
+The narrow repair records executed translated-rule names and unsupported rules.
+It refuses agreement unless both programs are valid, every deck statement has
+execution evidence, no unsupported statement exists, and every Magic reason has
+an identifiable source ID. It then compares per-source-reason counts, removing
+only the translator's duplicate `#N` suffix by looking up each executed rule's
+original message. Composite/unknown Magic messages are not guessed into vendor
+rule IDs. `passed` means every explicitly selected cell has agreement `true`;
+it is not inferred from zero total violations.
+
+Synthetic controls cover zero/zero with and without full execution, partial
+execution, nonzero reasons across duplicate `#N` statements, unequal counts,
+an unknown Magic reason, and invalid execution. Focused controls: 2 passed.
+Broader non-slow-real oracle selection: 60 passed, 1 skipped, 2 deselected,
+3 subtests in 159.59 s. On the same exact `68ecb8b915` inv_1 control the repaired
+report has 58/58 translated rules executed, no unsupported rules, both reason
+counters empty, `agreement=true`, and `passed=true`; report SHA-256 is
+`12fcc37b7c0c1ab55a9c561cecf94d707b92a93f90a5243e8a031d9b089f985d`.
+This is a one-cell full-translated-deck comparison. It is not library-wide
+coverage, an all-rules ladder pass, or a physical stage/fixture/sign-off claim.
