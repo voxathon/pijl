@@ -18,8 +18,12 @@ TEXT_LAYERS = {
     "gf180mcu": {"m1": (34, 10), "m2": (36, 10), "m3": (42, 10),
                  "m4": (46, 10), "m5": (81, 10),
                  "nwell": (21, 10), "pwell": (204, 10)},
-    "sky130": {"m1": (68, 16), "m2": (69, 16), "m3": (70, 16),
-               "m4": (71, 16), "m5": (72, 16)},
+    # sky130A-cifin.tech MET*TXT: labels, not PIN boundaries.  The routed
+    # writer uses these identities and installed inv_1 has the same 68/5
+    # power labels.  GF180/IHP instead use PIN identities as above.
+    "sky130": {"m1": (68, 5), "m2": (69, 5), "m3": (70, 5),
+               "m4": (71, 5), "m5": (72, 5), "li1": (67, 5),
+               "nwell": (64, 5), "pwell": (44, 5)},
     "ihp-sg13g2": {"m1": (8, 2), "m2": (10, 2), "m3": (30, 2),
                    "m4": (50, 2), "m5": (67, 2)},
 }

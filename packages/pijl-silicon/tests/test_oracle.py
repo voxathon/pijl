@@ -659,6 +659,34 @@ class ArbitraryLayoutOracleTests(unittest.TestCase):
             "ihp-sg13g2": "sg13g2_inv_1",
         })
 
+    def test_non_gf_interface_comes_from_reference_not_assumed_wrapper(self):
+        module = load("layout_verification")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            reference = root / "reference.cdl"
+            reference.write_text(
+                ".subckt arbitrary alpha omega rail_high rail_low\n"
+                "X0 omega alpha rail_high rail_low arbitrary_child\n"
+                ".ends arbitrary\n", encoding="utf-8")
+            # A minimal valid GDS with no top TEXT is sufficient: diagnostics
+            # must report the reference's own missing ports on sky130 rather
+            # than raising the former non-GF unbound-local exception.
+            import struct
+            def rec(kind, dtype, payload=b""):
+                return struct.pack(">HBB", len(payload) + 4, kind, dtype) + payload
+            gds = root / "layout.gds"
+            gds.write_bytes(
+                rec(0x05, 0x02, b"\0" * 24)
+                + rec(0x06, 0x06, b"arbitrary\0") + rec(0x07, 0x00)
+                + rec(0x04, 0x00))
+            result = module.interface_diagnostics(
+                gds, reference, "sky130", "arbitrary")
+        self.assertEqual(result["reference_topology_diagnostic"]["ports"],
+                         ["alpha", "omega", "rail_high", "rail_low"])
+        self.assertEqual(result["layout_text_diagnostic"]["missing_ports"],
+                         ["alpha", "omega", "rail_high", "rail_low"])
+        self.assertFalse(result["layout_text_diagnostic"]["port_contract_met"])
+
 
 class LayoutContractDiagnosticTests(unittest.TestCase):
     """Small synthetic records test diagnostics, never fabricated LVS evidence."""
@@ -699,7 +727,16 @@ class LayoutContractDiagnosticTests(unittest.TestCase):
         self.assertEqual(report["missing_ports"], ["a"])
         self.assertEqual(report["non_importable_top_texts"][0]["texttype"], 0)
 
-    def test_gf_pin_text_and_duplicate_detection(self):
+    def test_sky_pin_boundaries_are_not_misreported_as_text_identity(self):
+        module = load("layout_diagnostics")
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "sky.gds"
+            self.gds(path, [(68, 16, "a"), (68, 5, "a")])
+            report = module.gds_report(path, "sky130", "inverter", ["a"])
+        self.assertEqual(report["non_importable_top_texts"][0]["texttype"], 16)
+        self.assertEqual(report["importable_top_texts"][0]["texttype"], 5)
+        self.assertEqual(report["missing_ports"], [])
+
         module = load("layout_diagnostics")
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "pin.gds"
