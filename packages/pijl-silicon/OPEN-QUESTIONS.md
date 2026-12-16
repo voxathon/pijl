@@ -1473,3 +1473,53 @@ netgen result. The candidate public-port/alias change therefore agrees with
 the independent Magic import on available labels, but does not repair route
 text naming, sky DRC16, or strict sky LVS. Generated GDS/reports were removed;
 none is a frozen fixture.
+
+### Independent waveform/deck falsification controls (oracle/09a5)
+
+These diagnostics use the installed GF180 sources and ngspice 44.2 but do not
+replace the official comparison, change a tolerance, or establish agreement.
+The executable controls are in `oracle/sta_waveform_diagnostic.py`; that script
+constructs decks from the unchanged `sta_ngspice.py` reference and changes only
+the named experimental condition. Generated waveforms and logs are scratch,
+not fixtures.
+
+* Setting `.temp 25` instead of ngspice's default 27 C changed clkinv-rise
+  delay from 206.22116295052868 to 205.80640355116918 ps and normalized output
+  slew from 65.10655841931764 to 64.91466386874327 ps. The roughly 0.4/0.2 ps
+  shifts do not explain the 31.65/25.87 ps comparison deltas.
+* Holding the input 50% crossing at 150 ps while changing a 40 ps 30--70%
+  ramp to a 50 ps 10--90% ramp changed delay to 193.93266241957557 ps and slew
+  to 65.10646641029569 ps. A 40 ps 0--100% ramp gave 191.5648306383939 and
+  65.10656385608521 ps. Input shape therefore affects delay, but neither the
+  large delay gap nor the slew gap is repaired by a different PWL convention.
+* Removing `uic` from both DFF decks left every measured value identical to
+  displayed precision: Q-rise delay 1597.7479058865585 ps and slew
+  134.46275939693727 ps; Q-fall delay 1157.0430131925608 ps and slew
+  68.62352494667044 ps. The established-capture sequence, not the initial DC
+  solution, determines these controls.
+
+A 12-point clkinv-rise diagnostic grid over loads 1, 2.416, 7.385 and 16.87 fF
+and Liberty input slews 20, 102.7 and 392.9 ps completed with ngspice RC0. At
+20 ps input slew, ngspice delay/slew pairs were respectively
+95.77494426256432/25.877848583777098,
+146.05989626068637/46.12853151425667,
+314.501007789145/117.1923582236696, and
+632.1611803145635/252.84148301780604 ps. At 102.7 ps the corresponding pairs
+were 136.9271730367689/25.877746389660228,
+187.423243665395/46.128561486100196,
+358.6431992813675/117.19235621915993, and
+678.38574954818/252.8414859577143 ps. At 392.9 ps they were
+278.61021857288335/45.21005720964181,
+348.96147844147424/57.95926938720013,
+523.1400438030548/117.19231406589198, and
+843.9096817254414/252.84150152994354 ps. A larger attempted grid exceeded the
+shell time limit and is deliberately not claimed complete. These scratch
+controls support the independently observed load trend; they do not identify a
+STA correction. STA/e419 separately reproduced the load trend and falsified
+wrapper aliasing, double derating, and subcircuit-hierarchy identity.
+
+The concrete next experiment is outside this bounded oracle control: obtain
+the PDK's actual Liberty characterization stimulus/model flow or a second
+independent characterization engine and reproduce the table trend. Until then,
+the installed Liberty and installed ngspice model data remain a documented
+mismatch, not permission to alter either numerical answer or weaken agreement.

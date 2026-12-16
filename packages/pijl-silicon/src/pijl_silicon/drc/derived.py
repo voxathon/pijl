@@ -659,7 +659,10 @@ class DerivedLayerResolver:
 
     def _grow(self, rectangles: np.ndarray, distance: int) -> np.ndarray:
         """Magic CIF Manhattan grow: exact integer nm at CIF scale."""
-        amount = int(round(distance * self.spec.scalefactor_nm))
+        # CIF input ``scalefactor 50 nanometers`` defines the source
+        # distance unit; grow/shrink operands are not multipliers of it.
+        # Geometry and DRC values are both represented in integer nm.
+        amount = int(distance)
         rects = parse_rects(rectangles)
         if not amount or not len(rects):
             return rects.copy()

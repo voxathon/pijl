@@ -811,3 +811,16 @@ def test_gf180_translated_contact_rules_use_metal_plane_images():
     assert by_name["magic.254"].layers == (high,)
     assert by_name["magic.256"].layers == (high, high)
     assert by_name["CO.6#2"].layers == (high, "*m1")
+
+
+def test_gf180_cif_grow_shrink_operands_are_absolute_nanometres():
+    from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
+
+    resolver = DerivedLayerResolver(source_spec("gf180mcu", "/opt/pdks"), {})
+    # gf180mcuD-cifin.tech line 7: scalefactor 50 nanometers.  Its contact
+    # pc sequence grows by 145 and shrinks by 140 absolute CIF distances;
+    # these are not multipliers of the 50 nm scalefactor.
+    grown = resolver._grow(np.array([[0, 0, 220, 220]], dtype=np.int64), 145)
+    assert grown.tolist() == [[-145, -145, 365, 365]]
+    shrunk = resolver._grow(grown, -140)
+    assert shrunk.tolist() == [[-5, -5, 225, 225]]
