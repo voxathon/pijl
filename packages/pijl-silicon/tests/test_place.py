@@ -88,3 +88,37 @@ def test_unknown_kind_is_an_error_not_a_placeholder():
 def test_no_fake_ihp_dff_mapping():
     with pytest.raises(ValueError, match="REG"):
         place(load("ihp-sg13g2"), ladder("register_file"))
+
+
+def test_validity_diagnostics_are_structured_and_counted():
+    result = place(load("gf180mcu"), ladder("full_adder"), iterations=0)
+    mutable = list(result.cells)
+    mutable[1] = replace(mutable[1], x=mutable[0].x, y=mutable[0].y)
+    result.cells = tuple(mutable)
+    report = validity(result)
+    assert report["errors"]
+    assert all(set(error) == {"code", "cell", "message"} for error in report["errors"])
+    assert report["overlaps"] == sum(e["code"] == "overlap" for e in report["errors"])
+    assert report["off_site"] == 0
+    assert report["outside_die"] == 0
+
+
+def test_optimizer_history_is_best_so_far_and_final_is_legal():
+    result = place(load("gf180mcu"), ladder("ripple_adder_8"), seed=0, iterations=100)
+    scores = [entry["hpwl_2x_dbu"] for entry in result.history
+              if not entry.get("final_legalized")]
+    assert scores == sorted(scores, reverse=True)
+    assert scores[-1] < scores[0]
+    assert result.metrics["hpwl_2x_dbu"] == scores[-1]
+    assert result.metrics["validity"]["valid"]
+
+
+def test_def_has_absolute_top_pins_and_all_components_placed():
+    result = place(load("gf180mcu"), ladder("half_adder"), seed=2, iterations=10)
+    document = defio.parse(result.dumps_def())
+    assert all(component.placement.status == "PLACED"
+               for component in document.components)
+    raw = result.dumps_def()
+    for pin in result.pins:
+        assert f"+ PLACED ( {pin['x']} {pin['y']} ) N ;" in raw
+        assert pin["x"] in (result.die_area[0], result.die_area[2])
