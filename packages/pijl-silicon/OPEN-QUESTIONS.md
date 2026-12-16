@@ -1249,3 +1249,60 @@ output path hit netgen's `Not logging data` traceback; both controls were
 rejected as required. The committed diagnostic resolves only that artifact
 path before invocation. Repeating the packaged real control then completed
 with the hashes above.
+
+## OQ-004 continuation — current-main GF180 rerun isolates reference resolution, not route connectivity
+
+Independent execution on exact main
+`c278d66e5fd44eb6b886f19027ccf7056e91a897`, before any route/e5ac or
+extract/0ef8 ready handoff. From `packages/pijl-silicon`, with
+`PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src`, the unchanged
+CLI place and route commands both returned 0 (2 routed, 0 unrouted, 0 vias).
+The generated GDS is byte-identical to the previously investigated artifact,
+SHA-256 `a93a638ca165f8843a6f18eaf04c050523a91ac5ff4113a85ad68835d2af92ae`.
+The strict command was:
+
+```sh
+python3 oracle/layout_verification.py gf180mcu --cell inverter \
+  --gds oracle/.scratch-b8da/main/routed.gds \
+  --reference designs/inverter/v2/gf180mcu.reference.cdl \
+  --evidence-dir oracle/.scratch-b8da/main/evidence \
+  --json oracle/.scratch-b8da/main/report.json
+```
+
+It returned 1 with `drc_clean=true`, `lvs_match=false`,
+`negative_control_detected=false`, and `valid=false`. Magic's extraction is
+unchanged at SHA-256
+`95c90ce39ab39325ac53ea313f214af6c4c1d497bf1e2cefba00a8de445fb9ca`.
+The original comparison remains SHA-256
+`f13b4acf20ea0b453e903c47ca3066b293e2dc0f214348548c3bd30e19026547` and
+retains the five `**Mismatch**` rows plus `y|y`; the original wrapper-only
+negative remains `Not checked` and is not a completed negative control.
+
+The unchanged independent definition-first diagnostic was then run with:
+
+```sh
+python3 oracle/hierarchical_lvs_diagnostic.py gf180mcu \
+  --cell inverter --child-cell gf180mcu_fd_sc_mcu7t5v0__inv_1 \
+  --reference designs/inverter/v2/gf180mcu.reference.cdl \
+  --extracted oracle/.scratch-b8da/main/evidence/work/top_magic_extract.spice \
+  --evidence-dir oracle/.scratch-b8da/main/hierarchy
+```
+
+It returned 0. `inputs_unchanged=true`, the resolved positive has
+`valid=true`, and the leaf-open negative has `mismatch_valid=true`. Their
+comparison hashes are again respectively
+`6bcc5051ac2acd9d4ef5a2ead300aed6dc77983e1faad1bc8a936869cd1d8f99` and
+`1377c52e5246b12f2b3c9a5b25b5e7aeab14961bb836390454f1c8619e976dde`.
+The removed leaf is `X_i_0 ZN I VSS VPW nfet_05v0 W=8.2e-07 L=6e-07`.
+This independently reproduces the narrow diagnosis: the original RED pin
+rows arise while netgen compares an unresolved reference-child placeholder;
+with the verbatim installed definition placed first, the same physical GDS
+matches by named pins and removing one real transistor is detected. It does
+**not** rewrite the original strict result into a pass, authorize an oracle
+auto-resolution, or change any GDS/reference/fixture. The reference/control
+producer must provide a fully resolved hierarchy; a future resolved-original
+comparison needs its own exact evidence.
+
+No route geometry, net names, PDK/setup, Magic/netgen tool, oracle predicate,
+or expected result was changed. No physical-stage, fixture-freeze, score,
+RV32E, or PROCTOR claim follows.
