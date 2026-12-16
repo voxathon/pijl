@@ -52,9 +52,32 @@ def test_manhattan_boolean_geometry_is_area_preserving():
 
 
 @pytest.mark.slow
-def test_unsupported_pdk_is_error_not_empty_success():
-    with pytest.raises(ExtractionError, match="process model not implemented"):
-        extract(pdk.load("sky130").cell_gds_path, pdk.load("sky130"), top="sky130_fd_sc_hd__inv_1")
+def test_real_sky130_inv_licon_poly_li_devices_and_well_labels():
+    process = pdk.load("sky130")
+    result = extract(read_gds(process.cell_gds_path), process,
+                     top="sky130_fd_sc_hd__inv_1")
+    assert [(d.model, d.width_um, d.length_um, d.terminals) for d in result.devices] == [
+        ("sky130_fd_pr__nfet_01v8", 0.65, 0.15, ("Y", "A", "VGND", "VNB")),
+        ("sky130_fd_pr__pfet_01v8_hvt", 1.0, 0.15, ("Y", "A", "VPWR", "VPB")),
+    ]
+    assert [(d.ad_um2, d.as_um2, d.pd_um, d.ps_um) for d in result.devices] == [
+        (0.169, 0.169, 1.82, 1.82), (0.26, 0.26, 2.52, 2.52)]
+    assert set(result.ports) == {"VGND", "VPWR", "Y", "A", "VPB", "VNB"}
+    assert result.as_dict()["parasitics"]["status"] == "not_implemented"
+
+
+@pytest.mark.slow
+def test_real_ihp_inv_tie_derived_bulk_has_no_extra_ports():
+    process = pdk.load("ihp-sg13g2")
+    result = extract(read_gds(process.cell_gds_path), process, top="sg13g2_inv_1")
+    assert [(d.model, d.width_um, d.length_um, d.terminals) for d in result.devices] == [
+        ("sg13_lv_nmos", 0.74, 0.13, ("Y", "A", "VSS", "VSS")),
+        ("sg13_lv_pmos", 1.12, 0.13, ("Y", "A", "VDD", "VDD")),
+    ]
+    assert [(d.ad_um2, d.as_um2, d.pd_um, d.ps_um) for d in result.devices] == [
+        (0.2516, 0.2516, 2.16, 2.16), (0.3808, 0.3808, 2.92, 2.92)]
+    assert result.ports == ("VSS", "VDD", "Y", "A")
+    assert all(d.terminals[3] in result.ports for d in result.devices)
 
 
 @pytest.mark.slow
