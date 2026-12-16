@@ -76,6 +76,12 @@ Controls
                            (1, 2x1, 2x2, 4x2...). While it's still selected, Ctrl+scroll spaces
                            it out along the last doubling, Ctrl+Shift+scroll the other way.
                            See duplicate.py.
+  Ctrl+G                   make a macro of the selected parts: asks for a name, saves it to
+                           the library and puts one of it where they were, wired up as they
+                           were (also: right-click -> Make macro from selection). Nets cut at
+                           the selection's edge become its pins. See macro_ops.py / extract.py.
+  Ctrl+Shift+G             explode the selected placed macros: their parts come back out,
+                           wired through (also: right-click a macro -> Explode into parts)
   Ctrl+S                   save the board as a macro: asks for a name, prefilled with the
                            current one (Enter keeps it; type another to save a copy;
                            Shift+Enter renames it instead)
@@ -195,7 +201,7 @@ from .status_bar import BAR_H, StatusBar
 from ..vcd import Row as WaveRow
 from ..vcd import vcd_text
 from .waves import WavePanel, wave_color
-from . import sv_export
+from . import macro_ops, sv_export
 from .. import prefs as user_prefs
 from ..sim import config as engine_config
 from ..sim.collapse import CollapsedMacro
@@ -1427,6 +1433,8 @@ class Editor(pyglet.window.Window):
         items = [MenuItem("New wire", new_wire), MenuItem("New box", new_box)]
         if self.selection:
             items.append(MenuItem("Box the selection", self._wrap_selection))
+        if self.selection.parts:
+            items.append(MenuItem("Make macro from selection...", lambda: macro_ops.start_make(self)))
         items += menus.extra("board", self, (wx, wy))
         if box := self.box_at(wx, wy):
             items += self._box_items(box)
@@ -1449,6 +1457,8 @@ class Editor(pyglet.window.Window):
             return True
         if view := self.part_at(wx, wy):
             sel = self.selection.parts
+            # (the whole selection, before the menu narrows it: Make macro takes it all)
+            whole = sorted(sel, key=lambda v: v.part.uid) if view in sel and len(sel) > 1 else []
             group = (
                 sorted(sel, key=lambda v: v.part.uid)
                 if view in sel
@@ -1463,7 +1473,17 @@ class Editor(pyglet.window.Window):
                 else []
             )
             if len(group) == 1 and view.part.inner:
-                items[:0] = self._macro_items(view)
+                items[:0] = [
+                    *self._macro_items(view),
+                    MenuItem("Explode into parts", lambda: macro_ops.explode_views(self, [view])),
+                ]
+            elif group[0].part.kind.startswith(MACRO):  # (several of one macro, or collapsed)
+                items.append(
+                    MenuItem(
+                        f"Explode into parts{f' ({len(group)})' if len(group) > 1 else ''}",
+                        lambda: macro_ops.explode_views(self, group),
+                    )
+                )
             # switches and LEDs are color sources (paint.py); faces are tinted
             if view.look.lit or view.look.face:
                 items.append(
@@ -1476,6 +1496,12 @@ class Editor(pyglet.window.Window):
                     )
                 )
             items += self._settings_items(group)
+            items.append(
+                MenuItem(
+                    "Make macro from selection..." if whole else "Make macro of this part...",
+                    lambda: macro_ops.start_make(self, whole or [view]),
+                )
+            )
             items += menus.extra("part", self, group)
             items.append(
                 MenuItem(
@@ -2028,6 +2054,11 @@ class Editor(pyglet.window.Window):
             self._duplicate()
         elif symbol == key.B and not modifiers & key.MOD_CTRL and self.mode is Mode.IDLE:
             self._wrap_selection()
+        elif symbol == key.G and modifiers & key.MOD_CTRL and self.mode is Mode.IDLE:
+            if modifiers & key.MOD_SHIFT:
+                macro_ops.explode_views(self, list(self.selection.parts))
+            else:
+                macro_ops.start_make(self)
         elif symbol == key.BACKSPACE and self.mode is Mode.WIRING:
             self._pop_bend_or_cancel()
         elif symbol == key.TAB:
