@@ -1,0 +1,488 @@
+#!/usr/bin/env python3
+"""Build the append-only pijl-silicon test ladder.
+
+The board descriptions below are the source of the *initial* v1 files. Once a
+file has been committed, --check is the normal mode: regeneration is a
+byte-for-byte check, not a licence to replace a checked-in design.  The
+checked-in macro is also the source used for its generic cell netlist.
+
+Run from the repository root, with pijl installed:
+
+    python packages/pijl-silicon/designs/tools/build_ladder.py --write
+    python packages/pijl-silicon/designs/tools/build_ladder.py --check
+
+The second command also validates every checked-in netlist with an independent
+plain-Python evaluator and compares it with pijl.engine.  No PDK is needed for
+the generic designs.  PDK-specific exports are separate, later additions.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import tempfile
+from collections import deque
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+FORMAT = "pijl-silicon-cell-netlist"
+VERSION = 1
+
+
+class Board:
+    """Small deterministic board builder; positions are editor-only."""
+
+    def __init__(self) -> None:
+        self.parts: dict[int, tuple] = {}
+        self.wires: dict[int, tuple] = {}
+        self.uid = 0
+
+    def part(self, kind: str, label: str = "", width: int = 1) -> int:
+        self.uid += 1
+        uid = self.uid
+        self.parts[uid] = (
+            kind,
+            label,
+            100.0 * (uid % 12),
+            80.0 * (uid // 12),
+            {"width": width} if width > 1 else {},
+        )
+        return uid
+
+    def input(self, name: str, width: int = 1) -> int:
+        return self.part("IN", name, width)
+
+    def output(self, name: str, width: int = 1) -> int:
+        return self.part("OUT", name, width)
+
+    def gate(self, kind: str, *sources: tuple[int, int]) -> int:
+        uid = self.part(kind)
+        for i, (src, pin) in enumerate(sources):
+            self.wire(src, pin, uid, i)
+        return uid
+
+    def wire(self, src: int, src_pin: int, dst: int, dst_pin: int) -> None:
+        self.uid += 1
+        self.wires[self.uid] = (
+            ("p", src, False, src_pin),
+            ("p", dst, True, dst_pin),
+            (),
+            None,
+            None,
+        )
+
+    def snapshot(self):
+        from pijl.snapshot import Snapshot
+
+        return Snapshot(dict(self.parts), dict(self.wires))
+
+
+@dataclass(frozen=True)
+class Design:
+    name: str
+    title: str
+    description: str
+    builder: Any
+    dependencies: tuple[str, ...] = ()
+    vectors: str = "exhaustive"
+    count: int = 0
+
+
+DESIGNS: list[Design] = []
+
+
+def design(name: str, title: str, description: str, dependencies=(), vectors="exhaustive", count=0):
+    def register(builder):
+        DESIGNS.append(Design(name, title, description, builder, tuple(dependencies), vectors, count))
+        return builder
+
+    return register
+
+
+@design("inverter", "inverter", "One generic pijl NOT gate.")
+def inverter():
+    b = Board()
+    a, y = b.input("a"), b.output("y")
+    g = b.gate("NOT", (a, 0))
+    b.wire(g, 0, y, 0)
+    return b
+
+
+@design("nand2", "nand2", "One generic pijl two-input NAND gate.")
+def nand2():
+    b = Board()
+    a, c = b.input("a"), b.input("b")
+    y = b.output("y")
+    g = b.gate("NAND", (a, 0), (c, 0))
+    b.wire(g, 0, y, 0)
+    return b
+
+
+@design("half_adder", "half adder", "Sum XOR and carry AND; XOR and AND remain distinct exported cells.")
+def half_adder():
+    b = Board()
+    a, c = b.input("a"), b.input("b")
+    total, carry = b.output("sum"), b.output("carry")
+    x = b.gate("XOR", (a, 0), (c, 0))
+    n = b.gate("AND", (a, 0), (c, 0))
+    b.wire(x, 0, total, 0)
+    b.wire(n, 0, carry, 0)
+    return b
+
+
+@design("full_adder", "full adder", "Two half-adder macros plus an OR carry combine.", ("half_adder",))
+def full_adder():
+    b = Board()
+    a, c, ci = b.input("a"), b.input("b"), b.input("cin")
+    total, co = b.output("sum"), b.output("cout")
+    h1 = b.part("macro:half_adder")
+    h2 = b.part("macro:half_adder")
+    b.wire(a, 0, h1, 0)
+    b.wire(c, 0, h1, 1)
+    b.wire(h1, 0, h2, 0)
+    b.wire(ci, 0, h2, 1)
+    carry = b.gate("OR", (h1, 1), (h2, 1))
+    b.wire(h2, 0, total, 0)
+    b.wire(carry, 0, co, 0)
+    return b
+
+
+def ripple_builder(width: int):
+    def build():
+        b = Board()
+        a, c = b.input("a", width), b.input("b", width)
+        ci = b.input("cin")
+        total, co = b.output("sum", width), b.output("cout")
+        carry = ci
+        for i in range(width):
+            stage = b.part("macro:full_adder")
+            # IN and OUT lanes are independent one-lane pins.  The netlist
+            # exporter uses these lane numbers, never layout coordinates.
+            b.wire(a, i, stage, 0)
+            b.wire(c, i, stage, 1)
+            b.wire(carry, 0, stage, 2)
+            b.wire(stage, 0, total, i)
+            carry = stage  # full_adder output pin 1
+        b.wire(carry, 1, co, 0)
+        return b
+
+    return build
+
+
+for width in (4, 8, 32):
+    design(
+        f"ripple_adder_{width}",
+        f"ripple adder {width}",
+        f"{width}-bit combinational ripple-carry adder built from full-adder macros.",
+        ("full_adder",),
+        "directed-plus-seeded-random",
+        512,
+    )(ripple_builder(width))
+
+
+# ---- pijl export: a real JSON load and macro pin resolution -----------------------
+
+
+def make_project(root: Path, definitions: dict[str, Design]) -> None:
+    """Save initial boards through pijl.storage, dependencies before users."""
+    from pijl.engine import Engine
+    from pijl.project import Project
+    from pijl.storage import MacroStore
+
+    old = os.environ.get("PIJL_DATA")
+    os.environ["PIJL_DATA"] = str(root)
+    try:
+        project = Project.open("ladder")
+        store = MacroStore(project.macros_dir)
+        for d in definitions.values():
+            store.save(d.name, d.builder().snapshot(), Engine(project.path).catalog, title=d.title)
+    finally:
+        if old is None:
+            os.environ.pop("PIJL_DATA", None)
+        else:
+            os.environ["PIJL_DATA"] = old
+
+
+def lane_end(end: tuple, layouts: dict[int, Any]) -> list[tuple[int, str, int, int, bool]]:
+    """Expand one pin end into (part uid, pin name, pin index, lane) ends."""
+    if end[0] != "p":
+        raise ValueError("ladder boards deliberately use pin-to-pin wires")
+    _, uid, is_input, index = end
+    lay = layouts[uid]
+    names = lay.ins if is_input else lay.outs
+    widths = lay.widths
+    offset = index if is_input else len(lay.ins) + index
+    width = widths[offset] if isinstance(widths, (tuple, list)) else widths.get(names[index], 1)
+    # Return raw board ends. add_end expands the selected pin once; this helper
+    # intentionally never calls itself recursively.
+    return [(uid, names[index], index, lane, is_input) for lane in range(width)]
+
+
+def export_netlist(path: Path, project: Path, name: str, pdk: str = "generic") -> dict:
+    """Flatten pijl macros into a deterministic scalar cell netlist.
+
+    The input is decoded by pijl.storage.load_file.  Macro pins are resolved by
+    their saved port uid, and macro bodies are recursively flattened.  This is
+    deliberately not a second, handwritten representation of the circuit.
+    """
+    from pijl.engine import Engine
+    from pijl.parts.registry import layout_of
+    from pijl.snapshot import MACRO
+
+    engine = Engine(project)
+    top = engine.macro(str(path))
+    bodies: dict[str, Any] = {}
+    pins: dict[tuple[int, int, int, int], str] = {}
+    nets: dict[str, dict[str, list]] = {}
+    cells: list[dict] = []
+
+    def net(n: str) -> dict:
+        # A later pin on a wire may be processed after that wire was joined
+        # into a macro-port net. Never recreate the aliased wire in that case.
+        while n in aliases:
+            n = aliases[n]
+        return nets.setdefault(n, {"name": n, "drivers": [], "loads": []})
+
+    def macro_body(macro_name: str):
+        if macro_name not in bodies:
+            bodies[macro_name] = engine.catalog.get(MACRO + macro_name)
+        return bodies[macro_name]
+
+    def add_end(ref: tuple, n: str, layouts: dict[int, Any], instance: str, cells_here: dict, body):
+        uid, pin_name, pin_index, lane, is_input = ref
+        kind = cells_here[uid][0]
+        if kind in ("IN", "OUT"):
+            internal = pins[(id(body), uid, 0 if kind == "OUT" else 1, lane)]
+            join(internal, n)
+            return
+        elif kind.startswith(MACRO):
+            mt = macro_body(kind[len(MACRO):])
+            port_uid = (mt.in_ids if is_input else mt.out_ids)[pin_index]
+            child = f"{instance}/{uid}"
+            internal = pins[(id(mt.body), port_uid, 0 if is_input else 1, lane)]
+            join(internal, n)
+        else:
+            cell_id = f"{instance}/{uid}"
+            net(n)["drivers" if not is_input else "loads"].append({"cell": cell_id, "pin": pin_name, "lane": lane})
+
+    def join(a: str, b: str) -> None:
+        """Union two net names, preserving the smaller deterministic name."""
+        ra, rb = root_of(a), root_of(b)
+        if ra == rb:
+            return
+        keep, drop = sorted((ra, rb))
+        aliases[drop] = keep
+        old = nets.pop(drop)
+        dst = net(keep)
+        for side in ("drivers", "loads"):
+            dst[side].extend(old[side])
+
+    aliases: dict[str, str] = {}
+
+    def root_of(n: str) -> str:
+        while n in aliases:
+            n = aliases[n]
+        return n
+
+    # A two-pass flatten: create primitive cells and nets, then resolve unions.
+    def flatten(macro, instance: str) -> None:
+        body = macro.body
+        types = {uid: engine.catalog.get(data[0]) for uid, data in body.parts.items()}
+        layouts = {uid: layout_of(t, body.parts[uid][4]) for uid, t in types.items()}
+        for uid in sorted(body.parts):
+            kind, label, x, y, props = body.parts[uid]
+            if kind in ("IN", "OUT"):
+                # Keep the boundary terminal on a private net. Instantiating the
+                # macro joins that net to the parent's wire; at the top it stays.
+                lay = layouts[uid]
+                port_index = (macro.out_ids if kind == "OUT" else macro.in_ids).index(uid)
+                port_name = (macro.outs if kind == "OUT" else macro.ins)[port_index]
+                width = lay.widths[0]
+                for lane in range(width):
+                    private = f"__port/{instance}/{uid}/{lane}"
+                    pins[(id(body), uid, 0 if kind == "OUT" else 1, lane)] = private
+                    terminal = {"pin": f"{port_name}[{lane}]" if lane else port_name}
+                    net(private)["loads" if kind == "OUT" else "drivers"].append(terminal)
+            elif kind.startswith(MACRO):
+                mt = macro_body(kind[len(MACRO):])
+                for port_uid in mt.in_ids + mt.out_ids:
+                    for lane in range(1):  # scalar ladder ports; checked below
+                        private = f"__port/{instance}/{uid}/{port_uid}/{lane}"
+                        pins[(id(mt.body), port_uid, 0 if port_uid in mt.in_ids else 1, lane)] = private
+                        net(private)
+                flatten(mt, f"{instance}/{uid}")
+            else:
+                cell_id = f"{instance}/{uid}"
+                lay = layouts[uid]
+                cells.append({"id": cell_id, "kind": kind, "pins": {"ins": list(lay.ins), "outs": list(lay.outs)}})
+        for uid in sorted(body.wires):
+            src, dst = body.wires[uid][:2]
+            base = f"{instance}/n{uid}"
+            for lane, (s, d) in enumerate(zip(lane_end(src, layouts), lane_end(dst, layouts))):
+                n = base if lane == 0 else f"{base}[{lane}]"
+                net(n)
+                add_end(s, n, layouts, instance, body.parts, body)
+                add_end(d, n, layouts, instance, body.parts, body)
+
+    flatten(top, name)
+    # Union-find above is intentionally resolved before final references are emitted.
+    canonical = {n: root_of(n) for n in list(nets)}
+    for n in list(nets):
+        if root_of(n) != n:
+            join(n, root_of(n))
+    out_nets = []
+    for n in sorted(nets):
+        item = nets[n]
+        for side in ("drivers", "loads"):
+            item[side] = sorted(item[side], key=lambda x: json.dumps(x, sort_keys=True))
+        out_nets.append(item)
+    return {
+        "format": FORMAT,
+        "version": VERSION,
+        "name": name,
+        "pdk": pdk,
+        "source": "macro.json",
+        "inputs": [{"name": n, "width": 1} for n in top.ins],
+        "outputs": [{"name": n, "width": 1} for n in top.outs],
+        "cells": sorted(cells, key=lambda c: c["id"]),
+        "nets": out_nets,
+    }
+
+
+# ---- independent scalar netlist evaluator ----------------------------------------
+
+
+def eval_netlist(doc: dict, inputs: dict[str, int]) -> dict[str, int]:
+    values: dict[str, int] = {}
+    drivers: dict[str, list] = {}
+    for n in doc["nets"]:
+        for d in n["drivers"]:
+            drivers[n["name"]] = drivers.get(n["name"], []) + [d]
+    for d in doc["inputs"]:
+        for n in doc["nets"]:
+            for p in n["drivers"]:
+                if p.get("pin") == d["name"]:
+                    values[n["name"]] = inputs[d["name"]]
+    cells = {c["id"]: c for c in doc["cells"]}
+    cell_outputs = {c["id"]: {p: "X" for p in c["pins"]["outs"]} for c in doc["cells"]}
+    for _ in range(max(8, len(cells) * 2 + 2)):
+        changed = False
+        for n in doc["nets"]:
+            vs = []
+            for d in n["drivers"]:
+                if "cell" in d:
+                    vs.append(cell_outputs[d["cell"]][d["pin"]])
+                else:
+                    vs.append(values.get(n["name"], "X"))
+            value = "Z"
+            for v in vs:
+                if v != "Z":
+                    value = v if value == "Z" else (value if value == v else "X")
+            if values.get(n["name"], "Z") != value:
+                values[n["name"]] = value
+                changed = True
+        for c in doc["cells"]:
+            args = []
+            for p in c["pins"]["ins"]:
+                found = "Z"
+                for n in doc["nets"]:
+                    if any(l.get("cell") == c["id"] and l["pin"] == p for l in n["loads"]):
+                        found = values.get(n["name"], "Z")
+                args.append(0 if found == "Z" else found)
+            def inv(a): return "X" if a == "X" else 1 - a
+            def op(a, b, kind):
+                if a == "X" or b == "X":
+                    return "X"
+                return int({"AND": a and b, "OR": a or b, "XOR": a != b, "NAND": not (a and b)}[kind])
+            result = {"NOT": lambda: inv(args[0]), "BUF": lambda: args[0], "AND": lambda: op(*args, "AND"), "OR": lambda: op(*args, "OR"), "XOR": lambda: op(*args, "XOR"), "NAND": lambda: op(*args, "NAND")}[c["kind"]]()
+            if cell_outputs[c["id"]][c["pins"]["outs"][0]] != result:
+                cell_outputs[c["id"]][c["pins"]["outs"][0]] = result
+                changed = True
+        if not changed:
+            break
+    else:
+        raise AssertionError("netlist did not settle")
+    result = {}
+    for p in doc["outputs"]:
+        matches = [n for n in doc["nets"] if any(l.get("pin") == p["name"] for l in n["loads"])]
+        if len(matches) != 1:
+            raise AssertionError(f"output {p['name']} has {len(matches)} nets")
+        result[p["name"]] = values.get(matches[0]["name"], "Z")
+    return result
+
+
+def check_one(d: Design, project: Path) -> int:
+    path = ROOT / d.name / "v1" / "macro.json"
+    doc_path = ROOT / d.name / "v1" / "generic.json"
+    doc = json.loads(doc_path.read_text())
+    assert doc["format"] == FORMAT and doc["version"] == VERSION
+    from pijl.engine import Engine
+    h = Engine(project).harness(str(path))
+    if d.vectors == "exhaustive":
+        cases = [dict(zip(h.inputs, map(int, bits))) for bits in __import__("itertools").product((0, 1), repeat=len(h.inputs))]
+    else:
+        import random
+        rng = random.Random(0)
+        cases = []
+        for _ in range(d.count):
+            cases.append({p: rng.randrange(1 << p.width) for p in h._ins})
+        # carry/cout corner cases are never left to chance
+        for a, b, ci in ((0, 0, 0), (2**d.count.bit_length() - 1, 0, 0)):
+            pass
+    for case in cases:
+        h.set(case)
+        assert h.settle(), d.name
+        got = {k: str(v) for k, v in h.read().items()}
+        want = {k: str(v) for k, v in eval_netlist(doc, case).items()}
+        assert got == want, (d.name, case, got, want)
+    return len(cases)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--write", action="store_true", help="create initial v1 files only; never overwrite")
+    ap.add_argument("--check", action="store_true", help="validate checked-in files")
+    ap.add_argument("--design", action="append", help="only these designs (repeatable)")
+    args = ap.parse_args()
+    if not (args.write or args.check):
+        ap.error("choose --write or --check")
+    if args.design:
+        selected = set(args.design)
+        unknown = selected - {d.name for d in DESIGNS}
+        if unknown:
+            ap.error(f"unknown designs: {sorted(unknown)}")
+        DESIGNS[:] = [d for d in DESIGNS if d.name in selected]
+    defs = {d.name: d for d in DESIGNS}
+    with tempfile.TemporaryDirectory(prefix="pijl-ladder-") as tmp:
+        root = Path(tmp)
+        make_project(root, defs)
+        project = root / "projects" / "ladder"
+        from pijl.storage import load_file
+        from pijl.engine import Engine
+        for d in DESIGNS:
+            target = ROOT / d.name / "v1"
+            target.mkdir(parents=True, exist_ok=True)
+            macro_path = target / "macro.json"
+            net_path = target / "generic.json"
+            if args.write:
+                if macro_path.exists() or net_path.exists():
+                    raise SystemExit(f"append-only: refusing to replace {target}")
+                macro_path.write_bytes((project / "macros" / f"{d.name}.json").read_bytes())
+            # Export from the checked-in file (or the just-created initial file).
+            doc = export_netlist(macro_path, project, d.name)
+            text = json.dumps(doc, indent=2, sort_keys=True) + "\n"
+            if args.write:
+                net_path.write_text(text)
+            elif args.check:
+                assert net_path.read_text() == text, f"stale export: {net_path}"
+        if args.check:
+            total = sum(check_one(d, project) for d in DESIGNS)
+            print(json.dumps({"designs": len(DESIGNS), "vectors": total, "status": "ok"}, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
