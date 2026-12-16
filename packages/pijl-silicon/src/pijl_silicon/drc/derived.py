@@ -852,30 +852,22 @@ class DerivedLayerResolver:
                     chunks.append(self.evaluate(name))
                     continue
                 if name in self.contacts and plane in {"m1", "metal1"}:
-                    definitions = self.definition_sequences.get(name, ())
-                    if not definitions:
+                    # GDS CALMA contact imports are drawn contact tiles, not
+                    # CIF-output grow/shrink rectangles.  Magic preserves the
+                    # connected cut region on the metal plane; its /a residue
+                    # classification is the same contact's poly image.  The
+                    # CIF pc grow 145 / shrink 140 sequence is export paint
+                    # and must not be used as an imported contact enclosure.
+                    if name not in self.definition_sequences:
                         raise UnresolvedSelectorError(
                             f"contact image {part!r} has no CIF declaration")
-                    # Same-name CIF declarations describe different planes;
-                    # the first pc declaration is on metal1, not the active
-                    # residue emitted by the last declaration.
-                    current = definitions[0]
-                    result = self._merge(self._source(s) for s in current.sources)
-                    for operation, operand in current.operations:
-                        if operation == "or":
-                            result = self._merge([result, *(self._source(s) for s in operand)])
-                        elif operation == "and":
-                            result = self._and(result, self._merge(self._source(s) for s in operand))
-                        elif operation == "and-not":
-                            result = self._subtract(result, self._merge(self._source(s) for s in operand))
-                        elif operation == "grow":
-                            result = self._grow(result, int(operand))
-                        elif operation == "shrink":
-                            result = self._grow(result, -int(operand))
-                        else:
-                            raise UnresolvedSelectorError(
-                                f"unsupported metal-plane contact operation {operation!r}")
-                    chunks.append(result)
+                    residues = self.contacts[name][:-1]
+                    if len(residues) != 1:
+                        raise UnresolvedSelectorError(
+                            f"contact image {part!r} has no unique residue plane")
+                    raw_name = self.contact_cif_sources.get(name, name)
+                    chunks.append(self._and(self._source(raw_name),
+                                            self.selector("*" + residues[0])))
                     continue
                 # Magic's /a image is the contact's residue on the active
                 # plane, not an unclassified GDS cut.  The installed CIF

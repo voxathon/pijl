@@ -735,12 +735,28 @@ def test_gf180_metal_plane_contact_image_is_not_active_residue():
            "POLY2": [(-130, -65, 360, 1095)],
            "METAL1": [(-55, -35, 285, 1065)]}
     resolver = DerivedLayerResolver(source_spec("gf180mcu", "/opt/pdks"), raw)
-    # First installed pc declaration: CONT and POLY, and-not DIFF, and MET1,
-    # grow 145, shrink 140.  Its plane is metal1, not active.
-    assert resolver.selector("pc/m1").tolist() == [[-250, -250, 480, 1280]]
+    # Magic GDS import retains the classified cut on the metal plane.  The
+    # CIF-output grow/shrink recipe is not an imported contact enclosure.
+    assert resolver.selector("pc/m1").tolist() == [[0, 0, 230, 1030]]
     metal = resolver.evaluate("m1")
     # Enclose the generated metal-plane image at the two exact thresholds.
     metal = np.concatenate([metal, np.array([[-305, -285, 535, 1315]])])
     rule = drc.Rule("CO.6", "surround", ("pc/m1", "m1"), 55, 35, "directional")
     assert drc.check(drc.Deck("gf180-co6", (rule,)),
                      {"pc/m1": resolver.selector("pc/m1"), "m1": metal})["ok"]
+
+
+def test_gf180_metal_contact_image_uses_connected_imported_cuts():
+    from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
+
+    # Magic gds read of the real inverter saves these two classified cuts as
+    # one polycontact spanning [785,1415,1015,2115] nm.  The CIF-output grow
+    # 145 / shrink 140 recipe is not an imported metal-plane enclosure.
+    raw = {"CONTACT": [(790, 1420, 1010, 1640), (790, 1890, 1010, 2110)],
+           "POLY2": [(540, 1170, 1260, 2360)],
+           "METAL1": [(710, 1200, 1035, 2200)]}
+    resolver = DerivedLayerResolver(source_spec("gf180mcu", "/opt/pdks"), raw)
+    assert resolver.selector("pc/a").tolist() == [
+        [790, 1420, 1010, 1640], [790, 1890, 1010, 2110]]
+    assert resolver.selector("pc/m1").tolist() == [
+        [790, 1420, 1010, 1640], [790, 1890, 1010, 2110]]
