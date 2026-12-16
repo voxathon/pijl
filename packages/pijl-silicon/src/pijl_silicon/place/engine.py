@@ -117,6 +117,10 @@ def cells_for(pdk, netlist: dict) -> tuple[Cell, ...]:
             raise ValueError(f"{pdk.name}: macro {macro} lacks LEF size/site")
         width, height = m.size
         cells.append(Cell(raw["id"], kind, macro, _um(width, units), _um(height, units), mapping))
+    names = [cell.name for cell in cells]
+    if len(set(names)) != len(names):
+        duplicate = next(name for i, name in enumerate(names) if name in names[:i])
+        raise PlacementError(f"duplicate cell id {duplicate!r}")
     return tuple(cells)
 
 
@@ -276,6 +280,11 @@ def initial_placement(netlist: dict, pdk, *, seed: int = 0) -> Placement:
 
 def _nets(netlist, cells, pins):
     by_name = {c.name: c for c in cells}
+    raw_nets = list(netlist.get("nets", ()))
+    names = [n["name"] for n in raw_nets]
+    if len(set(names)) != len(names):
+        duplicate = next(name for i, name in enumerate(names) if name in names[:i])
+        raise PlacementError(f"duplicate net name {duplicate!r}")
     valid_pins = {p["name"] for p in pins}
     result = []
     for net in sorted(netlist.get("nets", ()), key=lambda n: n["name"]):
