@@ -77,7 +77,10 @@ def test_gf180_inverter_chain_uses_real_slew_load_tables(gf_library):
     assert len(arcs) == 4  # both rise/fall transitions for each inverter
     u0 = next(arc for arc in arcs if arc["cell"] == GF and arc["from"] == "u0.I" and arc["output_transition"] == "fall")
     assert u0["delay_s"] == pytest.approx(expected_fall, rel=1e-12)
-    assert u0["output_slew_s"] == pytest.approx(expected_transition, rel=1e-12)
+    # Liberty transition tables use normalized slew; physical pin reports do not.
+    derate = gf_library.thresholds["slew_derate_from_library"]
+    assert u0["output_slew_s"] == pytest.approx(expected_transition * derate, rel=1e-12)
+    assert gf_library.output_slew_s(expected_transition) == pytest.approx(expected_transition * derate)
     assert report["critical_path"]["arrival_s"] == pytest.approx(sum(arc["delay_s"] for arc in report["critical_path"]["arcs"]), rel=1e-12)
     assert report["max_clock_hz"] is None
     assert report["combinational_loops"] == []
@@ -111,7 +114,11 @@ def test_gf180_dff_launch_setup_and_minimum_clock(gf_library):
     input_transition = path["arcs"][-1]["input_transition"]
     inv_delay = gf_library.table_seconds(inv_arc.delay[f"cell_{inv_transition}"], launch_slew, inv_cap).value
     inv_output_slew = gf_library.table_seconds(inv_arc.transition[f"{inv_transition}_transition"], launch_slew, inv_cap).value
+    # Raw table slew propagates as the next table/constraint index.  Derating
+    # here would change delay/setup, not merely the physical reported slew.
     setup = gf_library.table_seconds(setup_arc.constraint[f"{path["transition"]}_constraint"], inv_output_slew, 0.02e-9).value
+    assert path["table_slew_s"] == pytest.approx(inv_output_slew, rel=1e-12)
+    assert path["slew_s"] == pytest.approx(inv_output_slew * gf_library.thresholds["slew_derate_from_library"], rel=1e-12)
     assert path["launch_delay_s"] == pytest.approx(launch, rel=1e-12)
     assert path["setup_s"] == pytest.approx(setup, rel=1e-12)
     assert path["required_period_s"] == pytest.approx(launch + inv_delay + setup, rel=1e-12)

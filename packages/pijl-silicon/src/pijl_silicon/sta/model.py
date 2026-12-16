@@ -254,7 +254,10 @@ class TimingLibrary:
             thresholds["input_threshold_pct_rise"], thresholds["input_threshold_pct_fall"],
             thresholds["output_threshold_pct_rise"], thresholds["output_threshold_pct_fall"]} == {50.0} else None
         thresholds["source"] = "liberty_library_header"
-        thresholds["slew_derate_from_library"] = library.get("slew_derate_from_library")
+        thresholds["slew_derate_from_library"] = _finite(
+            library.get("slew_derate_from_library"), "slew_derate_from_library")
+        if not 0.0 < thresholds["slew_derate_from_library"] <= 1.0:
+            raise TimingError("slew_derate_from_library must be in (0, 1]")
         return cls(source, library.name, time_unit, cap_unit, cells,
                    {key: tuple(value) for key, value in arcs.items()}, thresholds)
 
@@ -278,6 +281,20 @@ class TimingLibrary:
         if value is None:
             raise TimingError(f"{cell}.{pin}: Liberty input capacitance is missing")
         return _finite(value, f"{cell}.{pin} capacitance") * self.capacitance_unit_f
+
+    def output_slew_s(self, transition_table_value_s: float) -> float:
+        """Convert a Liberty transition-table value to physical 30--70% slew.
+
+        Table indices and constraint lookups remain in Liberty's normalized
+        transition domain.  Only cell output/pin reports use this conversion;
+        primary and clock input slew values are already physical.
+        """
+        value = _finite(transition_table_value_s, "transition table value")
+        derate = _finite(self.thresholds.get("slew_derate_from_library"),
+                         "slew_derate_from_library")
+        if not 0.0 < derate <= 1.0:
+            raise TimingError("slew_derate_from_library must be in (0, 1]")
+        return value * derate
 
     def table_seconds(self, table: Table, first_s: float,
                       second_s_or_f: float) -> Lookup:
