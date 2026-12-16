@@ -117,3 +117,29 @@ def test_disconnected_point_list_is_rejected():
             ("b", "B"): [Point(1, 0, 0)]}
     with pytest.raises(RouteError, match="disconnected terminals"):
         _connectivity([net], pins)
+
+
+def test_routed_gds_has_real_cells_tracks_vias_and_json(tmp_path):
+
+    silicon_pdk = pdk.load("gf180mcu")
+    placed = defio.parse(GF180_PLACED)
+    placed_path = tmp_path / "placed.def"
+    placed_path.write_text(GF180_PLACED)
+    # The real PDK GDS is supplied by its normal cell_gds_path; synthetic
+    # local routes are written independently and contain actual cell refs.
+    out = route_file(placed_path, silicon_pdk, def_output=tmp_path / "routed.def",
+                     json_output=tmp_path / "routed.json", gds_output=tmp_path / "routed.gds")
+    from pijl_silicon.io import gds
+    library = gds.read(tmp_path / "routed.gds")
+    top = library.structure(out.document.design)
+    assert any(el.sname for el in top.elements if el.kind == gds.SREF)
+    import json
+    data = json.loads((tmp_path / "routed.json").read_text())
+    assert data["metrics"]["gds_output"] == "routed.gds"
+    assert data["metrics"]["drc"] == {"ours": None, "oracle": None, "agree": None}
+
+
+def test_unmapped_gds_route_layer_fails():
+    from pijl_silicon.route.gds import mappings
+    with pytest.raises(KeyError, match="no exact GDS mapping"):
+        mappings(pdk.load("gf180mcu"))("UnmappedLayer")

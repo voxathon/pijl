@@ -23,7 +23,7 @@ from typing import Iterable, Mapping, Sequence
 from importlib import import_module
 
 def_io = import_module("pijl_silicon.io.def")
-from .io import lef as lef_io
+from ..io import lef as lef_io
 
 
 class RouteError(ValueError):
@@ -104,7 +104,7 @@ class RouteResult:
 
 def _statement_text(keyword: str, *args: object) -> def_io.Statement:
     """Build one statement using the shared DEF token representation."""
-    from .io.syntax import Token
+    from ..io.syntax import Token
     values = [keyword, *(str(x) for x in args), ";"]
     return def_io.Statement(items=[Token(x) for x in values])
 
@@ -158,7 +158,7 @@ def _replace_net(doc: def_io.DEFDocument, net: def_io.DEFNet,
 
 def _point_tokens(point: Point, previous: Point,
                   layers: Sequence[RoutingLayer]) -> list[object]:
-    from .io.syntax import Token
+    from ..io.syntax import Token
     x = "*" if point.x == previous.x else str(point.x)
     y = "*" if point.y == previous.y else str(point.y)
     return [Token("("), Token(x), Token(y), Token(")")]
@@ -635,11 +635,16 @@ def route(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, seed: int
 
 def route_file(placed: os.PathLike[str] | str, pdk, *, seed: int = 0,
                def_output: os.PathLike[str] | str | None = None,
-               json_output: os.PathLike[str] | str | None = None) -> RouteResult:
+               json_output: os.PathLike[str] | str | None = None,
+               gds_output: os.PathLike[str] | str | None = None) -> RouteResult:
     """Convenience file adapter used by the CLI owner and integration tests."""
     result = route(placed, pdk, seed=seed)
     if def_output is not None:
         def_io.write(result.document, def_output)
+    if gds_output is not None:
+        from .gds import write_routed_gds
+        write_routed_gds(result, gds_output, pdk)
+        result.metrics["gds_output"] = Path(gds_output).name
     if json_output is not None:
         Path(json_output).write_text(result.json(), encoding="utf-8", newline="\n")
     return result
