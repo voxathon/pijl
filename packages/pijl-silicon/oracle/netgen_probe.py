@@ -31,7 +31,10 @@ from urllib.parse import quote
 
 # Direct script execution puts oracle/ on sys.path. environment.py only holds
 # discovery metadata; it never invokes netgen on this module's behalf.
-from environment import FAMILIES, INSTALLED, sha256, variant_root
+try:  # Direct script execution.
+    from environment import FAMILIES, INSTALLED, sha256, variant_root
+except ImportError:  # Import by test harness or another package loader.
+    from .environment import FAMILIES, INSTALLED, sha256, variant_root
 
 SCHEMA = "pijl-silicon-netgen-setup-probe/1"
 
