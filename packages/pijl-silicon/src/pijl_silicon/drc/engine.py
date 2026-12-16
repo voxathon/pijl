@@ -22,6 +22,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import json
 import math
+import shlex
 from typing import Any, Iterable, Mapping, Sequence
 
 import numpy as np
@@ -206,7 +207,12 @@ def _components(rects: np.ndarray) -> list[np.ndarray]:
 
 
 def _shape_geometry(rects: np.ndarray) -> dict[str, Any]:
-    """Return exact rectangles, bbox, area and orthogonal edge segments."""
+    """Return exact rectangles, bbox, area and union boundary edges.
+
+    Boundary construction uses occupancy on the finite coordinate grid, not
+    cancellation of paired stripe edges.  This is stable for all merger
+    orientations and retains concave/L-shaped boundaries exactly.
+    """
     r = parse_rects(rects)
     if len(r) == 0:
         return {"rects": r, "bbox": None, "area": 0, "edges": np.empty((0, 5), dtype=np.int64)}
@@ -214,19 +220,39 @@ def _shape_geometry(rects: np.ndarray) -> dict[str, Any]:
     area = int(np.sum((merged[:, 2] - merged[:, 0]) * (merged[:, 3] - merged[:, 1])))
     bbox = tuple(int(v) for v in (merged[:, 0].min(), merged[:, 1].min(),
                                   merged[:, 2].max(), merged[:, 3].max()))
-    # Boundary edges of merged disjoint pieces; abutment cancels internal edges.
-    edge_map: dict[tuple[int, int, int, int], int] = {}
-    for x0, y0, x1, y1 in merged:
-        for e in ((x0, y0, x1, y0, 0), (x1, y0, x1, y1, 1),
-                  (x1, y1, x0, y1, 0), (x0, y1, x0, y0, 1)):
-            key = e[:4]
-            if key in edge_map:
-                del edge_map[key]
-            else:
-                edge_map[key] = e[4]
-    edges = np.asarray([[*k, d] for k, d in edge_map.items()], dtype=np.int64) if edge_map else np.empty((0, 5), dtype=np.int64)
-    return {"rects": merged, "bbox": bbox, "area": area, "edges": edges}
-
+    xs = sorted(set(int(v) for v in np.concatenate((merged[:, 0], merged[:, 2]))))
+    ys = sorted(set(int(v) for v in np.concatenate((merged[:, 1], merged[:, 3]))))
+    occupied: set[tuple[int, int]] = set()
+    for i, (xa, xb) in enumerate(zip(xs[:-1], xs[1:])):
+        for j, (ya, yb) in enumerate(zip(ys[:-1], ys[1:])):
+            if _point_covered(merged, (xa + xb) / 2, (ya + yb) / 2):
+                occupied.add((i, j))
+    edges = []
+    for i, j in occupied:
+        x0, x1, y0, y1 = xs[i], xs[i + 1], ys[j], ys[j + 1]
+        if (i, j - 1) not in occupied:
+            edges.append((x0, y0, x1, y0, 0))
+        if (i, j + 1) not in occupied:
+            edges.append((x1, y1, x0, y1, 0))
+        if (i - 1, j) not in occupied:
+            edges.append((x0, y1, x0, y0, 1))
+        if (i + 1, j) not in occupied:
+            edges.append((x1, y0, x1, y1, 1))
+    edges_array = np.asarray(edges, dtype=np.int64) if edges else np.empty((0, 5), dtype=np.int64)
+    return {"rects": merged, "bbox": bbox, "area": area, "edges": edges_array}
+    edges = []
+    for i, j in occupied:
+        x0, x1, y0, y1 = xs[i], xs[i + 1], ys[j], ys[j + 1]
+        if (i, j - 1) not in occupied:
+            edges.append((x0, y0, x1, y0, 0))
+        if (i, j + 1) not in occupied:
+            edges.append((x1, y1, x0, y1, 0))
+        if (i - 1, j) not in occupied:
+            edges.append((x0, y1, x0, y0, 1))
+        if (i + 1, j) not in occupied:
+            edges.append((x1, y0, x1, y1, 1))
+    edges_array = np.asarray(edges, dtype=np.int64) if edges else np.empty((0, 5), dtype=np.int64)
+    return {"rects": merged, "bbox": bbox, "area": area, "edges": edges_array}
 
 def _merge_layer(rects: np.ndarray) -> np.ndarray:
     """Exact disjoint stripe decomposition of a rectangle collection."""
@@ -563,6 +589,11 @@ _KIND_ALIASES = {
     "area": "area",
     "surround": "surround",
     "enclosure": "surround",
+    "maxwidth": "maxwidth",
+    "widespacing": "widespacing",
+    "overhang": "overhang",
+    "extend": "extend",
+    "rect_only": "rect_only",
 }
 
 
@@ -582,7 +613,7 @@ def _parse_rule_line(line: str) -> Rule | None:
         raise ValueError(f"unrecognised rule line: {line}")
     name, kind = tok[0], _KIND_ALIASES.get(tok[1].lower(), tok[1].lower())
     rest = tok[2:]
-    nlayers = 2 if kind in ("spacing", "surround") else 1
+    nlayers = 2 if kind in ("spacing", "surround", "widespacing", "overhang", "extend") else 1
     layers: list[str] = []
     nums: list[int] = []
     qualifier = ""
@@ -590,7 +621,8 @@ def _parse_rule_line(line: str) -> Rule | None:
     message = ""
     for t in rest:
         if t in ("touching_ok", "touching_illegal", "corner_ok", "surround_ok",
-                 "absence_ok", "absence_okay", "absence_illegal", "directional"):
+                 "absence_ok", "absence_okay", "absence_illegal", "directional",
+                 "exact_width", "exact_spacing", "exclusive", "bend_ok", "bend_illegal", "both"):
             qualifier = t
         elif len(layers) < nlayers:
             layers.append(t)
@@ -638,8 +670,280 @@ def dump_deck(deck: Deck) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _local_thicknesses(rects: np.ndarray) -> Iterable[tuple[tuple[int, int, int, int], int]]:
+    """Yield every maximal horizontal/vertical material run and its width."""
+    r = _merge_layer(rects)
+    if not len(r):
+        return
+    xs = np.unique(np.concatenate((r[:, 0], r[:, 2])))
+    ys = np.unique(np.concatenate((r[:, 1], r[:, 3])))
+    for fixed, cross, horizontal in ((ys, xs, True), (xs, ys, False)):
+        for i in range(len(fixed) - 1):
+            lo, hi = int(fixed[i]), int(fixed[i + 1])
+            mid = (lo + hi) / 2
+            if horizontal:
+                active = r[(r[:, 1] <= lo) & (r[:, 3] >= hi)]
+                endpoints = sorted((int(q[0]), int(q[2])) for q in active)
+            else:
+                active = r[(r[:, 0] <= lo) & (r[:, 2] >= hi)]
+                endpoints = sorted((int(q[1]), int(q[3])) for q in active)
+            runs: list[tuple[int, int]] = []
+            for start, end in endpoints:
+                if runs and runs[-1][1] >= start:
+                    runs[-1] = (runs[-1][0], max(runs[-1][1], end))
+                else:
+                    runs.append((start, end))
+            # A local run is split at every transverse coordinate.  This
+            # yields exact local thickness without accepting an L/T bend as a
+            # single long straight run.
+            cuts = cross[(cross >= (endpoints[0][0] if endpoints else 0)) &
+                         (cross <= (endpoints[-1][1] if endpoints else 0))] if endpoints else []
+            for start, end in runs:
+                local = np.unique(np.concatenate((np.array([start, end]), cuts[(cuts >= start) & (cuts <= end)])))
+                for a, b in zip(local[:-1], local[1:]):
+                    if b <= a:
+                        continue
+                    box = (int(a), lo, int(b), hi) if horizontal else (lo, int(a), hi, int(b))
+                    yield box, hi - lo
+
+
+def check_maxwidth(rects: np.ndarray, max_width: int, *, qualifier: str = "bend_ok") -> list[dict[str, Any]]:
+    """Return shapes wider than ``max_width`` in both dimensions.
+
+    Magic's maxwidth is a minimum feature-size check (an isolated wide/shape
+    fills): ``bend_ok`` measures local rectangles, ``bend_illegal`` rejects
+    non-rectangular components, ``both`` performs both.
+    """
+    if max_width <= 0:
+        raise ValueError("max_width must be positive")
+    if qualifier not in {"", "bend_ok", "bend_illegal", "both"}:
+        raise ValueError(f"unsupported maxwidth qualifier: {qualifier}")
+    out: list[dict[str, Any]] = []
+    for comp in _components(rects):
+        geo = _shape_geometry(comp)
+        if qualifier in {"bend_illegal", "both"} and len(geo["rects"]) != 1:
+            out.append({"bbox": geo["bbox"]})
+            continue
+        if qualifier in {"", "bend_ok", "both"}:
+            for x0, y0, x1, y1 in geo["rects"]:
+                w, h = int(x1 - x0), int(y1 - y0)
+                if qualifier in {"bend_illegal", "both"} and len(geo["rects"]) != 1:
+                    # bend_illegal's separate component diagnostic is enough;
+                    # do not double-count every elementary bend rectangle.
+                    pass
+                elif min(w, h) > max_width:
+                    out.append({"bbox": (int(x0), int(y0), int(x1), int(y1)), "value": min(w, h)})
+    return out
+
+
+def check_rect_only(rects: np.ndarray) -> list[dict[str, Any]]:
+    out = []
+    for comp in _components(rects):
+        geo = _shape_geometry(comp)
+        if len(geo["rects"]) != 1:
+            out.append({"bbox": geo["bbox"]})
+    return out
+
+
+def check_widespacing(a: np.ndarray, b: np.ndarray, wide: int, distance: int, *, qualifier: str = "touching_ok") -> list[dict[str, Any]]:
+    """Spacing from shape pieces with both dimensions >= ``wide``."""
+    if wide <= 0 or distance < 0:
+        raise ValueError("wide must be positive and distance non-negative")
+    wide_rects = []
+    for comp in _components(a):
+        for x0, y0, x1, y1 in _shape_geometry(comp)["rects"]:
+            if int(x1 - x0) >= wide and int(y1 - y0) >= wide:
+                wide_rects.append((int(x0), int(y0), int(x1), int(y1)))
+    return check_spacing(Rule("widespacing", "spacing", ("a", "b"), distance, qualifier=qualifier),
+                         parse_rects(wide_rects), b, False)
+
+
+def _point_covered(rects: np.ndarray, x: float, y: float) -> bool:
+    return bool(len(rects) and np.any((rects[:, 0] <= x) & (x < rects[:, 2]) &
+                                      (rects[:, 1] <= y) & (y < rects[:, 3])))
+
+
+def _missing_rays(inner: np.ndarray, outer: np.ndarray, distance: int) -> list[tuple[int, int, int, int]]:
+    """Boundary points of ``inner`` lacking an ``outer`` band of given depth."""
+    if distance <= 0:
+        return []
+    found: list[tuple[int, int, int, int]] = []
+    for comp in _components(inner):
+        geo = _shape_geometry(comp)
+        for x0, y0, x1, y1, direction in geo["edges"]:
+            if direction == 0:
+                lo, hi = sorted((int(x0), int(x1)))
+                y = int(y0)
+                inside = 1 if _point_covered(comp, (lo + hi) / 2, y + 0.5) else -1
+                outward = -inside
+                cuts = np.unique(np.concatenate((np.array([lo, hi]), outer[:, 0], outer[:, 2])))
+                cuts = cuts[(cuts >= lo) & (cuts <= hi)]
+                for a, b in zip(cuts[:-1], cuts[1:]):
+                    if b <= a:
+                        continue
+                    mid = (int(a) + int(b)) / 2
+                    # Split the ray band at outer horizontal boundaries.
+                    ys = [y]
+                    for r in outer:
+                        for yy in (int(r[1]), int(r[3])):
+                            if (yy - y) * outward > 0 and abs(yy - y) < distance:
+                                ys.append(yy)
+                    ys.append(y + outward * distance)
+                    ys = sorted(set(ys))
+                    missing = False
+                    for p, q in zip(ys[:-1], ys[1:]):
+                        if q <= p:
+                            continue
+                        if not _point_covered(outer, mid, (p + q) / 2):
+                            missing = True
+                            break
+                    if missing:
+                        found.append((int(a), y, int(b), y))
+            else:
+                lo, hi = sorted((int(y0), int(y1)))
+                x = int(x0)
+                inside = 1 if _point_covered(comp, x + 0.5, (lo + hi) / 2) else -1
+                outward = -inside
+                cuts = np.unique(np.concatenate((np.array([lo, hi]), outer[:, 1], outer[:, 3])))
+                cuts = cuts[(cuts >= lo) & (cuts <= hi)]
+                for a, b in zip(cuts[:-1], cuts[1:]):
+                    if b <= a:
+                        continue
+                    mid = (int(a) + int(b)) / 2
+                    xs = [x]
+                    for r in outer:
+                        for xx in (int(r[0]), int(r[2])):
+                            if (xx - x) * outward > 0 and abs(xx - x) < distance:
+                                xs.append(xx)
+                    xs.append(x + outward * distance)
+                    xs = sorted(set(xs))
+                    missing = False
+                    for p, q in zip(xs[:-1], xs[1:]):
+                        if q <= p:
+                            continue
+                        if not _point_covered(outer, (p + q) / 2, mid):
+                            missing = True
+                            break
+                    if missing:
+                        found.append((x, int(a), x, int(b)))
+    return found
+
+
+def _outward_violations(inner: np.ndarray, outer: np.ndarray, distance: int,
+                        *, option: str = "") -> list[dict[str, Any]]:
+    if option:
+        raise ValueError(f"unsupported surround/overhang option: {option}")
+    if distance < 0:
+        raise ValueError("distance must be non-negative")
+    raw = _missing_rays(inner, outer, distance)
+    # Coalesce collinear adjacent markers.
+    horizontal: dict[int, list[tuple[int, int]]] = {}
+    vertical: dict[int, list[tuple[int, int]]] = {}
+    for x0, y0, x1, y1 in raw:
+        if y0 == y1:
+            horizontal.setdefault(y0, []).append((x0, x1))
+        else:
+            vertical.setdefault(x0, []).append((y0, y1))
+    merged: list[dict[str, Any]] = []
+    for fixed, spans in horizontal.items():
+        for a, b in _merge_spans(spans):
+            merged.append({"bbox": (a, fixed, b, fixed)})
+    for fixed, spans in vertical.items():
+        for a, b in _merge_spans(spans):
+            merged.append({"bbox": (fixed, a, fixed, b)})
+    return merged
+
+
+def _merge_spans(spans: Iterable[tuple[int, int]]) -> list[tuple[int, int]]:
+    out: list[tuple[int, int]] = []
+    for a, b in sorted(spans):
+        if out and out[-1][1] >= a:
+            out[-1] = (out[-1][0], max(out[-1][1], b))
+        else:
+            out.append((a, b))
+    return out
+
+
+def check_overhang(a: np.ndarray, b: np.ndarray, distance: int, *, option: str = "") -> list[dict[str, Any]]:
+    """Magic overhang: material ``a`` extends around touching ``b``."""
+    return _outward_violations(b, a, distance, option=option)
+
+
+def check_extend(a: np.ndarray, b: np.ndarray, distance: int, *, option: str = "") -> list[dict[str, Any]]:
+    return _outward_violations(a, b, distance, option=option)
+
+
+def check_directional_surround(inner: np.ndarray, outer: np.ndarray, distance: int) -> list[dict[str, Any]]:
+    """Require enclosure on both left/right or both top/bottom."""
+    out: list[dict[str, Any]] = []
+    for comp in _components(inner):
+        geo = _shape_geometry(comp)
+        box = geo["bbox"]
+        x, y = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+
+        def reach(dx: int, dy: int) -> int:
+            hit = 0
+            while hit < distance and _point_covered(outer, x + dx * (hit + 1), y + dy * (hit + 1)):
+                hit += 1
+            return hit
+        spans = (reach(-1, 0), reach(1, 0), reach(0, -1), reach(0, 1))
+        if not ((spans[0] >= distance and spans[1] >= distance) or
+                (spans[2] >= distance and spans[3] >= distance)):
+            out.append({"bbox": box})
+    return out
+
+
+class UnresolvedSelectorError(ValueError):
+    """A deck layer has no explicit geometry binding."""
+
+
+def resolve_selectors(
+    layers: Mapping[str, np.ndarray],
+    aliases: Mapping[str, Any] | None = None,
+    *,
+    strict: bool = True,
+) -> dict[str, np.ndarray]:
+    """Resolve source-declared aliases without silently inventing geometry.
+
+    Alias values may be a layer name, an iterable of layer names, or a nested
+    iterable of alternative aliases.  They are unions of *existing* named
+    geometry only; an empty alias is therefore an explicit empty selection,
+    never an instruction to ignore its rules.  Cycles are rejected.
+    """
+    aliases = aliases or {}
+    resolved: dict[str, np.ndarray] = {str(k): parse_rects(v) for k, v in layers.items()}
+    resolving: set[str] = set()
+
+    def resolve(name: str) -> np.ndarray:
+        if name in resolved:
+            return resolved[name]
+        if name not in aliases:
+            raise UnresolvedSelectorError(f"unresolved DRC layer selector: {name}")
+        if name in resolving:
+            raise ValueError(f"cyclic DRC selector alias: {name}")
+        resolving.add(name)
+        target = aliases[name]
+        names = (target,) if isinstance(target, str) else target
+        try:
+            pieces = [resolve(str(n)) for n in names]
+        except UnresolvedSelectorError:
+            if strict:
+                resolving.remove(name)
+                raise
+            pieces = []
+        resolving.remove(name)
+        nonempty = [p for p in pieces if len(p)]
+        resolved[name] = _merge_layer(np.concatenate(nonempty)) if nonempty else parse_rects([])
+        return resolved[name]
+
+    for name in aliases:
+        resolve(name)
+    return resolved
+
+
 def check(deck: Deck | str, layers: Mapping[str, Any] | Iterable[tuple[str, Any]],
-          *, allow_unresolved: bool = False) -> dict[str, Any]:
+          *, allow_unresolved: bool = False,
+          aliases: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """Run a deck and return deterministic JSON diagnostics.
 
     ``layers`` may map names to rectangles/polygons, or be an iterable of
@@ -679,10 +983,11 @@ def check(deck: Deck | str, layers: Mapping[str, Any] | Iterable[tuple[str, Any]
             val = rectangles_from_polygons({str(key): val})
         prepared[str(key)] = _merge_layer(parse_rects(val))
 
+    prepared = resolve_selectors(prepared, aliases)
     diagnostics: list[dict[str, Any]] = []
     metrics: list[dict[str, Any]] = []
     for rule in deck.rules:
-        if rule.kind not in ("width", "spacing", "area", "surround"):
+        if rule.kind not in ("width", "spacing", "area", "surround", "maxwidth", "widespacing", "overhang", "extend", "rect_only"):
             if not allow_unresolved:
                 raise ValueError(f"unsupported rule kind in deck: {rule.kind}")
             metrics.append({"rule": rule.name, "unsupported": rule.kind})
@@ -701,7 +1006,28 @@ def check(deck: Deck | str, layers: Mapping[str, Any] | Iterable[tuple[str, Any]
             found = check_spacing(rule, la, lb, same)
         elif rule.kind == "surround":
             lb = _layer_rects(prepared, rule.layers[1]) if len(rule.layers) > 1 else np.empty((0, 4), dtype=np.int64)
-            found = check_surround(rule, la, lb, False)
+            if rule.qualifier == "directional":
+                raw = check_directional_surround(la, lb, rule.value)
+            else:
+                raw = _outward_violations(la, lb, rule.value)
+                if rule.value2:
+                    raw.extend(_outward_violations(la, lb, rule.value2))
+            found = [_diag(rule, d["bbox"], d.get("value")) for d in raw]
+        elif rule.kind == "maxwidth":
+            raw = check_maxwidth(la, rule.value, qualifier=rule.qualifier)
+            found = [_diag(rule, d["bbox"], d.get("value")) for d in raw]
+        elif rule.kind == "rect_only":
+            raw = check_rect_only(la)
+            found = [_diag(rule, d["bbox"]) for d in raw]
+        elif rule.kind == "widespacing":
+            lb = _layer_rects(prepared, rule.layers[1])
+            raw = check_widespacing(la, lb, rule.value, rule.value2, qualifier=rule.qualifier)
+            found = [_diag(rule, d["box"], d["value"]) for d in raw]
+        elif rule.kind in {"overhang", "extend"}:
+            lb = _layer_rects(prepared, rule.layers[1])
+            fn = check_overhang if rule.kind == "overhang" else check_extend
+            raw = fn(la, lb, rule.value, option=(rule.selectors[0] if rule.selectors else rule.qualifier))
+            found = [_diag(rule, d["bbox"], d.get("value")) for d in raw]
         diagnostics.extend(found)
         metrics.append({"rule": rule.name, "kind": rule.kind, "violations": len(found)})
 
@@ -712,6 +1038,7 @@ def check(deck: Deck | str, layers: Mapping[str, Any] | Iterable[tuple[str, Any]
         "version": 1,
         "deck": deck.name,
         "ok": not diagnostics,
+        "violation_count": len(diagnostics),
         "violations": diagnostics,
         "metrics": metrics,
     }

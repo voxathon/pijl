@@ -132,21 +132,22 @@ def test_magic_translator_is_explicit_and_scaled():
  area m1 56100 170 "M1 area"
  spacing m1 m1 140 touching_ok "M1 spacing"
  spacing m1 dnwell 4500 surround_ok "derived spacing"
- overhang m1 poly 80 "unsupported"
+ overhang m1 poly 80 "supported"
+ extend m1 poly 80 exclusive "unsupported"
 end
 ''', scalefactor=10, name="test")
     assert [(r.kind, r.value, r.value2) for r in result.deck.rules] == [
-        ("width", 140, 0), ("area", 56100, 170), ("spacing", 140, 0)]
+        ("width", 140, 0), ("area", 56100, 170), ("spacing", 140, 0), ("overhang", 80, 0)]
     assert len(result.unsupported) == 2
     assert "surround_ok" in result.unsupported[0].reason
-    assert "overhang" in result.unsupported[1].reason
-    assert result.source_rules == 5
+    assert "exclusive" in result.unsupported[1].reason
+    assert result.source_rules == 6
 
 
 def test_sky130_deck_values_and_coverage():
     from pijl_silicon.drc.sky130 import deck, source_report, unsupported_rules
     d = deck()
-    assert len(d.rules) == 175
+    assert len(d.rules) == 183
     assert d.as_dict() == deck().as_dict()
     rules = {r.name: r for r in d.rules}
     assert rules["met1.1"].value == 140
@@ -158,7 +159,7 @@ def test_sky130_deck_values_and_coverage():
     report = source_report()
     assert report["source_sha256"] == "4497b06a8cdae7ce41b3c996fde8154ef82067c2e705031f581d2fa8be0f4d01"
     assert report["source_statements"] == report["translated"] + report["excluded"]
-    assert len(unsupported_rules()) == 111
+    assert len(unsupported_rules()) == 103
     assert any("edge4way" in reason for _, reason in unsupported_rules())
     assert drc.check(d, {"*li": [[0, 0, 300, 300]]})["ok"] is True
     assert drc.check(d, {"*li": [[0, 0, 100, 100]]})["ok"] is False
@@ -167,7 +168,7 @@ def test_sky130_deck_values_and_coverage():
 def test_ihp_deck_values_and_coverage():
     from pijl_silicon.drc.ihp_sg13g2 import deck, source_report, unsupported_rules
     d = deck()
-    assert len(d.rules) == 211
+    assert len(d.rules) == 218
     assert d.as_dict() == deck().as_dict()
     rules = {r.name: r for r in d.rules}
     assert rules["M1.a"].value == 160
@@ -179,7 +180,103 @@ def test_ihp_deck_values_and_coverage():
     report = source_report()
     assert report["source_sha256"] == "d22e996199253a8061e9fddeca0c61317a485cc0c8e7b7ea7ed690093bcfb316"
     assert report["source_statements"] == report["translated"] + report["excluded"]
-    assert len(unsupported_rules()) == 161
+    assert len(unsupported_rules()) == 154
     assert any("cifspacing" in reason for _, reason in unsupported_rules())
     assert drc.check(d, {"*m1": [[0, 0, 400, 400]]})["ok"] is True
     assert drc.check(d, {"*m1": [[0, 0, 100, 100]]})["ok"] is False
+
+
+def _rule(kind, layers, value, value2=0, qualifier="", option=""):
+    return drc.Rule("directed", kind, tuple(layers), value, value2, qualifier, "", selectors=(option,) if option else ())
+
+
+def test_directional_surround_requires_opposite_sides_only():
+    deck = drc.Deck("directional", (_rule("surround", ("cut", "metal"), 10, qualifier="directional"),))
+    both_x = {"cut": [(20, 20, 30, 30)], "metal": [(0, 20, 50, 30)]}
+    assert drc.check(deck, both_x)["violation_count"] == 0
+    only_one = {"cut": [(20, 20, 30, 30)], "metal": [(20, 20, 50, 30)]}
+    assert drc.check(deck, only_one)["violation_count"] > 0
+
+
+def test_surround_tests_only_boundary_touching_inner():
+    deck = drc.Deck("touching", (_rule("surround", ("cut", "metal"), 5),))
+    # An isolated narrow wire nowhere near the cut is not an enclosure error.
+    layers = {"cut": [(20, 20, 30, 30)],
+              "metal": [(15, 15, 35, 35), (100, 100, 101, 200)]}
+    assert drc.check(deck, layers)["violation_count"] == 0
+    bad = {"cut": [(20, 20, 30, 30)], "metal": [(18, 18, 35, 35)]}
+    assert drc.check(deck, bad)["violation_count"] > 0
+
+
+def test_overhang_rejects_short_contact_enclosure():
+    deck = drc.Deck("overhang", (_rule("overhang", ("metal", "cut"), 5),))
+    good = {"cut": [(20, 20, 30, 30)], "metal": [(15, 15, 35, 35)]}
+    bad = {"cut": [(20, 20, 30, 30)], "metal": [(18, 18, 35, 35)]}
+    assert drc.check(deck, good)["violation_count"] == 0
+    assert drc.check(deck, bad)["violation_count"] > 0
+
+
+def test_maxwidth_bend_qualifiers_are_distinct():
+    el = [(0, 0, 10, 30), (0, 20, 30, 30)]
+    bend_ok = drc.Deck("bend-ok", (_rule("maxwidth", ("metal",), 15, qualifier="bend_ok"),))
+    both = drc.Deck("both", (_rule("maxwidth", ("metal",), 15, qualifier="both"),))
+    assert drc.check(bend_ok, {"metal": el})["violation_count"] == 0
+    assert drc.check(both, {"metal": el})["violation_count"] > 0
+    wide = drc.Deck("wide", (_rule("maxwidth", ("metal",), 5, qualifier="bend_ok"),))
+    assert drc.check(wide, {"metal": [(0, 0, 100, 10)]})["violation_count"] > 0
+
+
+def test_widespacing_ignores_narrow_or_short_shapes():
+    deck = drc.Deck("wide-space", (_rule("widespacing", ("metal", "other"), 10, 20),))
+    layers = {"metal": [(0, 0, 20, 20)], "other": [(30, 0, 40, 20)]}
+    assert drc.check(deck, layers)["violation_count"] > 0
+    narrow = {"metal": [(0, 0, 5, 20)], "other": [(6, 0, 10, 20)]}
+    assert drc.check(deck, narrow)["violation_count"] == 0
+
+
+def test_exact_enclosure_options_remain_hard_errors():
+    deck = drc.Deck("exact", (_rule("extend", ("cut", "metal"), 5, option="exact_width"),))
+    with pytest.raises(ValueError, match="unsupported"):
+        drc.check(deck, {"cut": [(0, 0, 10, 10)], "metal": [(0, 0, 20, 20)]})
+
+
+def test_explicit_selector_aliases_do_not_invent_missing_layers():
+    deck = drc.Deck("aliases", (_rule("width", ("allmetal",), 10),))
+    layers = {"m1": [(0, 0, 20, 20)], "m2": [(0, 30, 20, 50)]}
+    result = drc.check(deck, layers, aliases={"allmetal": ("m1", "m2")})
+    assert result["violation_count"] == 0
+    with pytest.raises(ValueError, match="unresolved"):
+        drc.check(deck, layers, aliases={"allmetal": ("m1", "derived_m2")})
+
+
+def test_gf180_translated_snapshot_is_complete_and_explicit():
+    translated = drc.gf180mcu.magic_deck()
+    report = drc.gf180mcu.source_report()
+    assert len(translated.rules) == 133
+    assert len(drc.gf180mcu.unsupported_rules()) == 79
+    assert report["active_rules"] == 212
+    assert report["source_sha256"] == "5ea9e4d696a322a98622a0258bbbfb74e4b707a75c9f544df61375a3dab40a78"
+    assert any(r.kind == "overhang" for r in translated.rules)
+
+
+def test_magic_alias_parser_retains_plane_and_union_semantics():
+    from pijl_silicon.drc.magic import magic_aliases
+    text = """aliases
+ allm1 m1,rm1
+ allnwell nwell,rnwell,nbase
+ allpsub space/w,pwell,pbase
+
+cifinput
+"""
+    assert magic_aliases(text)["allm1"] == ("m1", "rm1")
+    assert magic_aliases(text)["allpsub"][0] == "space/w"
+
+
+
+def test_gf180_selector_report_does_not_alias_derived_geometry():
+    report = drc.gf180mcu.selector_binding_report()
+    assert report["raw"]["*m1"] == "m1"
+    assert "allnwell" in report["unresolved"]
+    assert "comp_mv" not in report["raw"]
+    assert "rnw" in report["unresolved"]
+    assert "nbase" not in drc.gf180mcu.raw_selector_identities()
