@@ -22,9 +22,16 @@
   `-m 'not slow' tests/test_route.py`, but its full real-PDK suite remains red
   on spacing-aware terminal escape. Its earlier actual place→route CLI failed
   because the parsed pin stopped at `+ USE SIGNAL ;`, losing subsequent
-  LAYER/PLACED statements. Core will verify the integrated fix rather than
-  duplicate I/O or route code; no routed GDS, DRC, LVS or stage success is
-  inferred from a partial handoff.
+  LAYER/PLACED statements. Core reproduced this on integrated `81424d9366`
+  with `python -m pijl_silicon.cli place
+  packages/pijl-silicon/designs/inverter/v1/generic.json --pdk gf180mcu
+  --def /tmp/core-8f44-place-route/placed.def --json .../place.json`, then
+  `python -m pijl_silicon.cli route .../placed.def --pdk gf180mcu --def
+  .../routed.def --json .../route.json --gds .../routed.gds`: **place=0,
+  route=1**, exactly `top-level pin a lacks PLACED/FIXED geometry`; no routed
+  files were written. The actual DEF confirms LAYER and PLACED are separate
+  statements. Core will verify the integrated fix rather than duplicate I/O or
+  route code; no routed GDS, DRC, LVS or stage success is inferred.
 * STA/c203 proposed a backward-compatible distributed-RC document on chatter:
   format `pijl-silicon-extracted-rc`, version 1, model `distributed_elmore`,
   with per-net rooted tree nodes/edges and cell-terminal mappings, all values
