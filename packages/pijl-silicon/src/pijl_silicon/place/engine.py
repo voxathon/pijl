@@ -362,6 +362,7 @@ def optimize(placement: Placement, *, iterations: int | None = None) -> Placemen
 
     values = [net_value(i) for i in range(len(connections))]
     current_value = sum(values)
+    current_congestion = initial_congestion
     history.append(_history_entry(0, best, best_value))
     for iteration in range(1, iterations + 1):
         movable = list(current.cells)
@@ -392,15 +393,17 @@ def optimize(placement: Placement, *, iterations: int | None = None) -> Placemen
             replacements[ni] = value
             delta += value - values[ni]
         value = current_value + delta
+        candidate_congestion = congestion(current)["estimated_max"]
         temperature = max(0.05, (1.0 - iteration / iterations) * 2.0)
-        delta_cost = delta / max(1, 2 * current.units_per_micron)
+        delta_cost = ((value + candidate_congestion) -
+                      (current_value + current_congestion)) / max(1, 2 * current.units_per_micron)
         if delta_cost <= 0 or rng.random() < math.exp(-min(700.0, delta_cost / temperature)):
             current_value = value
+            current_congestion = candidate_congestion
             for ni, replacement in replacements.items():
                 values[ni] = replacement
         else:
             current.cells = old_cells
-        current_congestion = congestion(current)["estimated_max"]
         current_cost = current_value + current_congestion
         # Never buy HPWL by worsening peak estimated congestion beyond the
         # legal initial state.  The combined objective still actively seeks
@@ -455,8 +458,7 @@ def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
         raise PlacementError("iterations must be a non-negative integer")
     try:
         initial = initial_placement(netlist, pdk, seed=seed)
-        # The initial size is deliberately 70%; utilization is applied by
-        # increasing whole-row site counts without perturbing the cells.
+        # Utilization changes whole-site core capacity without overlaps.
         if utilization != 0.7:
             width = max((c.cell.width for c in initial.cells), default=initial.site_width)
             max_used = 0
