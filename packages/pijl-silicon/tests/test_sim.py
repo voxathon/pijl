@@ -662,3 +662,38 @@ def test_register_file_explicit_x_reference_exact_reads_and_unchanged_v3(family)
     assert report["ok"] is True
     # This also pins the real artifact digest and every bounded diagnostic.
     assert report == saved
+
+
+@pytest.mark.slow
+def test_gf180_register_file_mixed_scalar_stimulus_exact_event_checks():
+    """Explicit scalar X stimulus must not be overwritten by packed defaults."""
+    from pijl_silicon.sim.mapped import MappedDesignSimulator
+
+    simulator = MappedDesignSimulator(
+        Path(__file__).parents[1] / "designs" / "register_file" / "v3" / "gf180mcu.json",
+        pdk_root="/opt/pdks",
+    )
+    # Packed integers supply binary defaults; an explicitly named lane is the
+    # more specific event value and may be four-state.  Keep both forms here
+    # to cover the mixed-input normalization path used by event adapters.
+    def event(clock, enable, data, **lanes):
+        return {"we": 0, "wa": 0, "wd": data, "ra0": 0, "ra1": 0,
+                "clk": clock, "we[0]": enable, **lanes}
+
+    def bits(row):
+        return "".join(row["outputs"][f"rd0[{lane}]"] for lane in range(8))
+
+    rows = [simulator.step(event(clock, 1, 0xFF)) for clock in (0, 1)]
+    assert [bits(row) for row in rows] == ["XXXXXXXX", "11111111"]
+
+    # Exact post-edge reference: WE=X means either hold 0xff or write 0x00.
+    # No bit is common to those words, so all eight results must remain X.
+    rows = [simulator.step(event(clock, "X", 0x00)) for clock in (0, 1)]
+    assert [bits(row) for row in rows] == ["11111111", "XXXXXXXX"]
+    assert bits(rows[0]) != "00000000"  # X is not a write-enable wildcard.
+
+    # A known enabled edge with one unknown data lane resolves every other bit.
+    rows = [simulator.step(event(clock, 1, 0x00, **{"wd[0]": "X"}))
+            for clock in (0, 1)]
+    assert [bits(row) for row in rows] == ["XXXXXXXX", "X0000000"]
+    assert all(row["converged"] is True for row in rows)
