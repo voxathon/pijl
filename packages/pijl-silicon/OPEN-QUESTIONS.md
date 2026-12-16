@@ -171,3 +171,18 @@ files, and neither `openvaf` nor `openvaf-r` is on PATH. Do not replace these
 with another model or claim IHP ngspice compatibility. An external proctor or
 integrator must decide whether to provide the required binaries, without
 editing `$PDK_ROOT`.
+
+## OQ-008 — Debian IRSIM cannot initialize without a display
+
+`PDK_ROOT=/opt/pdks python3 packages/pijl-silicon/oracle/irsim_probe.py --all`
+returns 1. GF180MCU and IHP have no real installed `.prm` parameter file and
+fail without substitutes. SKY130's real `sky130A_tt_nom_27.prm` is used with an
+explicit temporary inverter `.sim` and command file: `/usr/bin/irsim -noconsole
+<prm> <inverter.sim> -<inverter.cmd>`. It emits `application-specific
+initialization failed: no display name and no $DISPLAY environment variable`.
+The bare help invocation behaves identically. Neither is simulation success.
+The probe requires two actual `d` values `in=1 out=0` and `in=0 out=1`, after
+`s`, with no Tk/initialization error. No virtual X server is installed. Direct
+`tclsh` loading of `tclirsim.so` also fails with undefined `Tk_SetClassProcs`;
+no alternate simulator was substituted. A usable headless/X environment and
+real GF180/IHP parameter decks remain external prerequisites.

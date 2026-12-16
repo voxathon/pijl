@@ -22,6 +22,7 @@ sys.path.insert(0, str(ORACLE))
 def load(name: str):
     spec = importlib.util.spec_from_file_location(name, ORACLE / f"{name}.py")
     module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
     assert spec.loader is not None
     spec.loader.exec_module(module)
     return module
@@ -143,6 +144,40 @@ class NgspiceProbeTests(unittest.TestCase):
         self.assertFalse(by_family["ihp-sg13g2"]["passed"])
         self.assertTrue(any("Unknown model type" in error for error in
                             by_family["ihp-sg13g2"]["model_or_simulation_errors"]))
+
+
+
+class IrsimProbeTests(unittest.TestCase):
+    def test_tk_failure_and_exit_zero_cannot_be_simulation_success(self):
+        module = load("irsim_probe")
+        parsed = module.parse_output(
+            "application-specific initialization failed: no display name and no $DISPLAY environment variable\n"
+            "ORACLE_HIGH_BEGIN in=1 out=X ORACLE_HIGH_END\n")
+        self.assertIsNone(parsed.high)
+        self.assertTrue(parsed.errors)
+
+    def test_actual_opposite_states_are_required(self):
+        module = load("irsim_probe")
+        parsed = module.parse_output(
+            "ORACLE_HIGH_BEGIN\nin=1 out=0\nORACLE_HIGH_END\n"
+            "ORACLE_LOW_BEGIN\nin=0 out=1\nORACLE_LOW_END\n")
+        self.assertEqual(parsed.high, ("1", "0"))
+        self.assertEqual(parsed.low, ("0", "1"))
+        self.assertEqual(parsed.errors, [])
+
+    def test_real_headless_attempts_remain_failures(self):
+        if not shutil.which("irsim"):
+            self.skipTest("external IRSIM not installed")
+        completed = subprocess.run(
+            [sys.executable, str(ORACLE / "irsim_probe.py"), "--all"],
+            text=True, capture_output=True, check=False,
+            env={**os.environ, "PDK_ROOT": "/opt/pdks"}, timeout=120)
+        self.assertEqual(completed.returncode, 1)
+        report = json.loads(completed.stdout)
+        self.assertFalse(any(row["passed"] for row in report))
+        sky = next(row for row in report if row["family"] == "sky130")
+        self.assertIn("-noconsole", sky["command"])
+        self.assertIn("DISPLAY", sky["output_tail"])
 
 
 if __name__ == "__main__":
