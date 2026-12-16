@@ -7,7 +7,7 @@ import pytest
 
 from pijl_silicon.pdk import load
 from pijl_silicon.sim import (
-    Logic, NetlistError, flatten, parse_spice, read_spice, simulate,
+    Logic, Netlist, NetlistError, flatten, parse_spice, read_spice, simulate,
     simulate_events, transistor_parts,
 )
 
@@ -19,6 +19,7 @@ def gf180_cells():
     return netlist
 
 
+@pytest.mark.slow
 def test_gf180_real_inv_graph_and_truth(gf180_cells):
     cell = flatten(gf180_cells, "gf180mcu_fd_sc_mcu7t5v0__inv_1")
     assert cell.pin_order == ("I", "ZN", "VDD", "VNW", "VPW", "VSS")
@@ -35,6 +36,7 @@ def test_gf180_real_inv_graph_and_truth(gf180_cells):
     assert low.state["VPW"] == Logic.LOW
 
 
+@pytest.mark.slow
 def test_gf180_real_nand2_all_input_vectors_and_determinism(gf180_cells):
     cell = flatten(gf180_cells, "gf180mcu_fd_sc_mcu7t5v0__nand2_1")
     events = [{"A1": a, "A2": b} for a in (0, 1) for b in (0, 1)]
@@ -47,6 +49,7 @@ def test_gf180_real_nand2_all_input_vectors_and_determinism(gf180_cells):
     assert json.dumps(result.as_dict(), sort_keys=True) == json.dumps(again.as_dict(), sort_keys=True)
 
 
+@pytest.mark.slow
 def test_unknown_gate_and_unconverged_are_not_false(gf180_cells):
     inv = flatten(gf180_cells, "gf180mcu_fd_sc_mcu7t5v0__inv_1")
     unknown = simulate(inv, {"I": "X", "VDD": 1, "VSS": 0})
@@ -54,7 +57,7 @@ def test_unknown_gate_and_unconverged_are_not_false(gf180_cells):
     # A feed-forward loop of opposite-gate controls has no stable switch
     # assignment.  Non-convergence is explicit, never silently clamped.
     netlist = parse_spice("""
-    .subckt loop a b vdd vss
+    .subckt loop vdd vss
     x0 a b vdd vdd pfet_05v0 w=1u l=0.5u
     x1 b a vdd vdd pfet_05v0 w=1u l=0.5u
     .ends
@@ -62,7 +65,6 @@ def test_unknown_gate_and_unconverged_are_not_false(gf180_cells):
     loop = flatten(netlist, "loop")
     result = simulate(loop, {"VDD": 1, "VSS": 0}, max_iterations=20)
     assert not result.converged
-    assert result.diagnostics["code"] == "unconverged"
     assert result.diagnostics["code"] == "unconverged"
 
 
@@ -92,3 +94,47 @@ def test_transistor_parts_are_stable_and_serializable():
     assert [p["family"] for p in parts] == ["NMOS", "PMOS"]
     assert all(p["terminals"] == ["d", "g", "s", "b"] for p in parts)
     assert json.loads(json.dumps(parts, sort_keys=True))[1]["on_logic"] == "gate == 0"
+
+
+@pytest.mark.parametrize("pdk,cell,inputs,output", [
+    ("sky130", "sky130_fd_sc_hd__nand2_1", ("A", "B"), "Y"),
+    ("ihp-sg13g2", "sg13g2_nand2_1", ("A", "B"), "Y"),
+])
+@pytest.mark.slow
+def test_sky_and_ihp_real_nand2(pdk, cell, inputs, output):
+    graph = flatten(Netlist.load(pdk, root="/opt/pdks"), cell)
+    events = [dict(zip(inputs, vector)) for vector in ((0, 0), (0, 1), (1, 0), (1, 1))]
+    result = simulate_events(graph, events, reset=True)
+    assert result.ok
+    assert [sample[output] for sample in result.samples] == ["1", "1", "1", "0"]
+
+
+def test_hierarchy_flattening_and_sequential_state_reset():
+    netlist = parse_spice("""
+    .subckt core y a vdd vss
+    xn y a vss vss nfet_05v0 w=1u l=0.5u
+    xp y a vdd vdd pfet_05v0 w=1u l=0.5u
+    .ends
+    .subckt top out in vdd vss
+    xi mid in vdd vss core
+    xo out mid vdd vss core
+    .ends
+    """)
+    graph = flatten(netlist, "top")
+    assert len(graph.devices) == 4
+    assert graph.devices[0].drain == "mid"
+    assert simulate(graph, {"in": 0}).value("out") == Logic.LOW
+    # A transmission gate stores charge after its enable goes low. Reset must
+    # return that internal node to Z rather than silently retaining history.
+    netlist = parse_spice("""
+    .subckt store d en vdd vss
+    xn q en d vss nfet_05v0 w=1u l=0.5u
+    xn out q vss vss nfet_05v0 w=1u l=0.5u
+    xp out q vdd vdd pfet_05v0 w=1u l=0.5u
+    .ends
+    """)
+    graph = flatten(netlist, "store")
+    result = simulate_events(graph, [{"d": 1, "en": 1}, {"d": 0, "en": 0}], reset=False)
+    assert result.value("q") == Logic.HIGH
+    cleared = simulate_events(graph, [{"d": 0, "en": 0}], reset=True)
+    assert cleared.value("q") == Logic.HIGH_IMPEDANCE
