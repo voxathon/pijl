@@ -83,8 +83,9 @@ def _selector(token: str) -> str:
     # layer of the same name may include grow/shrink operations.
     token = token.strip()
     if token.startswith("(") and ")" in token:
-        token = token[1:token.index(")")]
-    return token.split("/", 1)[0]
+        close = token.index(")")
+        token = token[1:close] + token[close + 1:]
+    return token
 
 
 def _rule_name(message: str, line: int, used: set[str]) -> str:
