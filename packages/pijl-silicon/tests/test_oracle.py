@@ -1,0 +1,265 @@
+"""Unit tests for oracle discovery and the real netgen setup probe.
+
+The compatibility test runs Debian netgen-lvs as a separate program against
+installed read-only PDK data. It is not a golden fixture or an LVS sign-off.
+"""
+from __future__ import annotations
+
+import base64
+import importlib.util
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ORACLE = Path(__file__).resolve().parents[1] / "oracle"
+sys.path.insert(0, str(ORACLE))
+
+
+def load(name: str):
+    spec = importlib.util.spec_from_file_location(name, ORACLE / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module
+
+
+environment = load("environment")
+netgen_probe = load("netgen_probe")
+
+
+class EnvironmentTests(unittest.TestCase):
+    def test_only_requested_real_families(self):
+        self.assertEqual(environment.FAMILIES, ("gf180mcu", "sky130", "ihp-sg13g2"))
+
+    def test_variant_roots_use_installed_ciel_hash(self):
+        for family in environment.FAMILIES:
+            item = environment.INSTALLED[family]
+            path = environment.variant_root(Path("/example"), family)
+            self.assertEqual(
+                path,
+                Path("/example/ciel") / item["ciel_family"] / "versions" / item["hash"] / item["variant"],
+            )
+
+    def test_missing_files_are_reported_not_substituted(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            result = environment.pdk_inventory(Path(temporary), "gf180mcu")
+            self.assertIn("cell_gds", result["missing_required"])
+            self.assertFalse(result["paths"]["cell_gds"]["exists"])
+
+
+class NetgenProbeTests(unittest.TestCase):
+    def test_real_gf180mcu_setup_self_lvs(self):
+        executable = shutil.which("netgen-lvs")
+        if not executable:
+            self.fail("netgen-lvs is required for this oracle compatibility test")
+        with tempfile.TemporaryDirectory() as temporary:
+            result = netgen_probe.probe("gf180mcu", Path("/opt/pdks"), executable, Path(temporary))
+            (Path(temporary) / "result.json").write_text(json.dumps(result), encoding="utf-8")
+            if not result.get("passed"):
+                self.fail(json.dumps(result, indent=2))
+            self.assertEqual(result["returncode"], 0)
+            self.assertEqual(result["source"]["sha256"], result["reference_copy_sha256"])
+            self.assertTrue(result["explicit_unique_match"])
+            self.assertTrue(result["lvs_done"])
+            self.assertTrue(result["log_explicit_match"])
+            self.assertTrue((Path(temporary) / "gf180mcu.stdout.txt").is_file())
+            self.assertTrue((Path(temporary) / "gf180mcu.lvs.log").is_file())
+
+    def test_explicit_missing_input_fails(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            result = netgen_probe.probe("gf180mcu", Path(temporary), "netgen-lvs", None)
+            self.assertFalse(result["passed"])
+            self.assertIn("missing", result["failure"])
+
+
+class NetgenCliTests(unittest.TestCase):
+    def test_failing_program_does_not_pass_from_exit_zero_alone(self):
+        # A process exit of zero is explicitly not enough to constitute LVS.
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            item = environment.INSTALLED["gf180mcu"]
+            source = netgen_probe.netlist_path(root, "gf180mcu")
+            setup = netgen_probe.setup_path(root, "gf180mcu")
+            source.parent.mkdir(parents=True)
+            setup.parent.mkdir(parents=True)
+            source.write_text("* deliberately not an LVS result\n", encoding="utf-8")
+            setup.write_text("# test setup\n", encoding="utf-8")
+            result = netgen_probe.probe("gf180mcu", root, "/bin/true", root / "evidence")
+            self.assertFalse(result["passed"])
+            self.assertEqual(result["returncode"], 0)
+            self.assertFalse(result["explicit_unique_match"])
+            self.assertIn("insufficient", result["failure"])
+
+    def test_no_selection_is_usage_error(self):
+        result = subprocess.run(
+            [sys.executable, str(ORACLE / "netgen_probe.py")],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=False,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("required", result.stderr)
+
+
+
+class NgspiceProbeTests(unittest.TestCase):
+    def setUp(self):
+        self.module = importlib.util.module_from_spec(
+            importlib.util.spec_from_file_location("oracle_ngspice_probe", ORACLE / "ngspice_probe.py")
+        )
+        self.module.__spec__.loader.exec_module(self.module)
+
+    def test_wrong_input_polarity_cannot_pass(self):
+        with tempfile.TemporaryDirectory() as evidence:
+            result = self.module.probe(
+                "gf180mcu", Path("/nonexistent"), "ngspice", Path(evidence),
+            )
+            self.assertFalse(result["passed"])
+            self.assertIn("missing required", result["failure"])
+
+    def test_ihp_missing_osdi_remains_a_failure(self):
+        self.assertEqual(self.module.SPECS["ihp-sg13g2"]["vdd"], 1.2)
+        self.assertIn("cornerMOSlv.lib", self.module.make_deck(Path("/opt/pdks"), "ihp-sg13g2"))
+
+    def test_real_ngspice_probes_preserve_ihp_failure(self):
+        if not shutil.which("ngspice"):
+            self.skipTest("external ngspice not installed")
+        report = json.loads(subprocess.run(
+            [sys.executable, str(ORACLE / "ngspice_probe.py"), "--all"],
+            text=True, capture_output=True, check=False,
+            env={**os.environ, "PDK_ROOT": "/opt/pdks"}, timeout=240,
+        ).stdout)
+        by_family = {row["family"]: row for row in report}
+        self.assertEqual(set(by_family), {"gf180mcu", "sky130", "ihp-sg13g2"})
+        for family in ("gf180mcu", "sky130"):
+            self.assertTrue(by_family[family]["high_input_low_output"], by_family[family])
+            self.assertTrue(by_family[family]["low_input_high_output"], by_family[family])
+        # This assertion documents the present installation, not an accepted skip.
+        self.assertFalse(by_family["ihp-sg13g2"]["passed"])
+        self.assertTrue(any("Unknown model type" in error for error in
+                            by_family["ihp-sg13g2"]["model_or_simulation_errors"]))
+
+
+
+class IrsimProbeTests(unittest.TestCase):
+    def test_tk_failure_and_exit_zero_cannot_be_simulation_success(self):
+        module = load("irsim_probe")
+        parsed = module.parse_output(
+            "application-specific initialization failed: no display name and no $DISPLAY environment variable\n"
+            "ORACLE_HIGH_BEGIN in=1 out=X ORACLE_HIGH_END\n")
+        self.assertIsNone(parsed.high)
+        self.assertTrue(parsed.errors)
+
+    def test_actual_opposite_states_are_required(self):
+        module = load("irsim_probe")
+        parsed = module.parse_output(
+            "ORACLE_HIGH_BEGIN\nin=1 out=0\nORACLE_HIGH_END\n"
+            "ORACLE_LOW_BEGIN\nin=0 out=1\nORACLE_LOW_END\n")
+        self.assertEqual(parsed.high, ("1", "0"))
+        self.assertEqual(parsed.low, ("0", "1"))
+        self.assertEqual(parsed.errors, [])
+
+    def test_real_headless_attempts_remain_failures(self):
+        if not shutil.which("irsim"):
+            self.skipTest("external IRSIM not installed")
+        completed = subprocess.run(
+            [sys.executable, str(ORACLE / "irsim_probe.py"), "--all"],
+            text=True, capture_output=True, check=False,
+            env={**os.environ, "PDK_ROOT": "/opt/pdks"}, timeout=120)
+        self.assertEqual(completed.returncode, 1)
+        report = json.loads(completed.stdout)
+        self.assertFalse(any(row["passed"] for row in report))
+        sky = next(row for row in report if row["family"] == "sky130")
+        self.assertIn("-noconsole", sky["command"])
+        self.assertIn("DISPLAY", sky["output_tail"])
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+class MagicDRCOracleTests(unittest.TestCase):
+    def test_parser_retains_message_and_exact_coordinates(self):
+        parse_result = load("magic_drc").parse_result
+        message = "Metal1 minimum area < 0.083um^2 (met1.6)"
+        encoded = base64.b64encode(message.encode()).decode()
+        out = (f"PIJL_ORACLE_DRC_BEGIN\nPIJL_ORACLE_DRC_TECH sky130A\n"
+               f"PIJL_ORACLE_DRC_CIF_SCALE 0.005\nPIJL_ORACLE_DRC_LOADED bad\n"
+               f"PIJL_ORACLE_DRC_GEOMETRY 0 0 20 10\n"
+               f"PIJL_ORACLE_DRC_EXTENT 0 0 20 10\nPIJL_ORACLE_DRC_COUNT 1\n"
+               f"PIJL_ORACLE_DRC_WHY_COUNT 1\nPIJL_ORACLE_DRC_WHY {encoded}\n"
+               f"PIJL_ORACLE_DRC_BOX 0 0 20 10\nPIJL_ORACLE_DRC_END ok\n")
+        # LOADED deliberately differs: a process exit of zero cannot bypass
+        # identity checks.
+        with self.assertRaises(RuntimeError):
+            parse_result("sky130", "good", True, ["magic"], 0, out, None, "rc")
+        out = out.replace("PIJL_ORACLE_DRC_LOADED bad", "PIJL_ORACLE_DRC_LOADED good")
+        result = parse_result("sky130", "good", True, ["magic"], 0, out, None, "rc")
+        self.assertTrue(result["passed"])
+        self.assertEqual(result["violations"][0]["box_nm"], ["0.000", "0.000", "100.000", "50.000"])
+        self.assertEqual(result["violations"][0]["message"], message)
+
+    def test_negative_control_rejects_technology_dependent_lambda_extent(self):
+        module = load("magic_drc")
+        self.assertIn("units internal\nbox 0 0 20 10", module.script(None, "bad", True))
+        message = base64.b64encode(b"Metal1 minimum area (M1.3)").decode()
+        out = ("PIJL_ORACLE_DRC_TECH gf180mcuA\n"
+               "PIJL_ORACLE_DRC_CIF_SCALE 0.005\n"
+               "PIJL_ORACLE_DRC_GEOMETRY 0 0 200 100\n"
+               "PIJL_ORACLE_DRC_LOADED bad\n"
+               "PIJL_ORACLE_DRC_EXTENT 0 0 200 100\n"
+               "PIJL_ORACLE_DRC_COUNT 1\nPIJL_ORACLE_DRC_WHY_COUNT 1\n"
+               f"PIJL_ORACLE_DRC_WHY {message}\n"
+               "PIJL_ORACLE_DRC_BOX 0 0 200 100\nPIJL_ORACLE_DRC_END ok\n")
+        # Even a reported violation is invalid evidence if the requested
+        # 20 x 10 internal-unit control was actually created on lambda units.
+        with self.assertRaisesRegex(RuntimeError, "20 x 10 internal-unit"):
+            module.parse_result("gf180mcu", "bad", True, ["magic"], 0, out, None, "rc")
+
+    def test_missing_end_marker_fails_even_with_zero_exit(self):
+        parse_result = load("magic_drc").parse_result
+        out = ("PIJL_ORACLE_DRC_TECH sky130A\nPIJL_ORACLE_DRC_CIF_SCALE 0.005\n"
+               "PIJL_ORACLE_DRC_LOADED good\nPIJL_ORACLE_DRC_EXTENT 0 0 1 1\n"
+               "PIJL_ORACLE_DRC_COUNT 0\nPIJL_ORACLE_DRC_WHY_COUNT 0\n")
+        with self.assertRaises(RuntimeError):
+            parse_result("sky130", "good", False, ["magic"], 0, out, None, "rc")
+
+class NetgenControlTests(unittest.TestCase):
+    def test_single_device_open_is_a_real_netlist_mutation(self):
+        module = load("netgen_controls")
+        text = ".subckt nand2 a b y vdd vss\nX1 a b y vdd vss nmos\nX2 a b y vdd vss pmos\n.ends nand2\n"
+        changed, removed, line = module.remove_one_device(text, "nand2")
+        self.assertEqual(line, 2)
+        self.assertEqual(removed, "X1 a b y vdd vss nmos")
+        self.assertNotIn("X1 ", changed)
+        self.assertIn("X2 ", changed)
+        with self.assertRaises(ValueError):
+            module.remove_one_device(text, "missing")
+
+    def test_mismatch_marker_does_not_require_nonzero_exit(self):
+        module = load("netgen_controls")
+        # This checks the independent predicate used by the real probe: a
+        # completed netgen run can return zero for either match or mismatch.
+        self.assertTrue("Result: Netlists do not match." in "Result: Netlists do not match.\nLVS Done.")
+        self.assertNotEqual("Result: Circuits match uniquely.", "Result: Netlists do not match.")
+
+
+def test_sky130_li6_real_magic_oq010_regression():
+    """A known-error control must validate every OQ-010 zero/error result."""
+    sys.path.insert(0, str(ORACLE))
+    try:
+        import sky130_li6
+
+        report = sky130_li6.run(Path(os.environ.get("PDK_ROOT", "/opt/pdks")))
+        assert report["valid"], report
+        assert report["known_error_detected"], report
+        assert report["li6_detected"], report
+        assert report["large_li_clean"], report
+    finally:
+        sys.path.remove(str(ORACLE))

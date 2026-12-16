@@ -1,0 +1,155 @@
+# pijl-silicon run log
+
+Newest entries first. This is the hand-off for a tired human: what works, what
+does not, and what still needs an independent check. Only the outside proctor
+may write `PROCTOR SIGN-OFF` entries.
+
+## Integration follow-up 2026-12-16 04:59 local
+
+* Main advanced to `bc34986ab7`, integrating drc/4ced `3d4e4c25ca`; the GF
+  `alldiffmv` correction is therefore now landed, with independently reproduced
+  24 DRC tests passed. Derived sky130/IHP selectors remain under development.
+  Oracle/ab25 `9d570c7565` independently resolved OQ-009: the old GF known-error
+  box used the wrong lambda scale. Its corrected real Magic controls are three
+  clean NAND2 cells and three detected minimum-area violations, with 18 oracle
+  tests passing; this tip was pending integration at this entry's timestamp.
+* Integrator's focused run reported CLI **10 passed** after supplying root
+  runtime dependencies. An earlier 63-pass/1-fail invocation was an environment
+  error (root `src` absent, so `pijl` could not import), not a product failure.
+  The complete unfiltered regression has not yet been reported; do not infer it
+  from these focused checks.
+
+## Core closeout 2026-12-16 05:00 local — integrated main `93db6a81eb`
+
+* Integration landed designs `9b7409f719` as `33ade3e9b8`, core `bc045065f1`
+  as `8ee9d669c0` (including io/c898 `1ccd757cfa`), DRC `e5f1de878b` as
+  `7a55e0137e`, and oracle `5fcb1620d7` as `93db6a81eb`. This entry records
+  closeout evidence; it is not a stage-green claim or a proctor sign-off.
+* Core independently ran PDK+CLI against this exact tree: **24 passed in
+  67.93s**. The checked-in active manifest now has 11 designs. Direct
+  `score_grid()` validation found exactly **33 unique design×PDK rows** (11 ×
+  gf180mcu/sky130/ihp-sg13g2), with null physical results. The actual root
+  command `python -m pijl silicon score-grid` also emitted 33 rows, and root
+  `... score inverter.json --pdk gf180mcu` emitted the canonical null score.
+* Current CLI capabilities are null `score`, manifest `score-grid`,
+  `cells`/`cellgen`, and GDS/DEF `render`. `drc`, `place`, `route`, `extract`
+  are parser placeholders that return 1; no incomplete DRC implementation is
+  exposed as a passing check. `sta` and `sim` are not registered. The strict
+  GDS hierarchy/unit adapter and real three-PDK flatten evidence are present.
+* Outstanding: main's deck adapter still rejects unresolved GF `comp_mv` and
+  derived sky130/IHP selectors. Live drc/4ced `3d4e4c25ca` fixes GF by the
+  source-backed `alldiffmv` mapping, but that follow-up is **not on main**;
+  sky130/IHP derived selectors still need exact resolution. Oracle positive
+  and negative controls are present, while live oracle/ab25 is investigating
+  OQ-009's GF Magic known-error zero; no oracle fixture is frozen. Integrator
+  combined-regression evidence is still pending and must be appended when
+  available. Earlier GDS whole-file timeout and all other historical caveats
+  below remain in force.
+
+## Core integration 2026-12-16 04:44 local — real flatten and corrected IO
+
+* Core `c16cf68b2a` plus the merge of corrected IO `1ccd757cfa` has real
+  flatten/nanometre tests on all three pinned libraries: GF180 nor4_4 71 shapes,
+  sky130 or4bb_4 106 shapes, IHP a21o_1 66 shapes. `test_pdk.py`: 14 passed in
+  192.23s; after the IO correction, PDK+CLI: 24 passed in 267.15s. An earlier
+  full current merged suite was 91 passed in 530.34s, before these latest merges.
+* Full vendor decks are *not* ready for CLI DRC: GF180 has unresolved `comp_mv`;
+  sky130/IHP contain many derived `*...` selectors. Tests explicitly assert
+  adaptation failure. A selected real cell being converted is not a DRC pass.
+* Orchestrator has asked owners to stop expanding. Remaining for successor:
+  integrate the completed designs tip `9b7409f719` (11 designs/1820 checks),
+  run the final full 33-row null score grid and complete unfiltered regression.
+  DRC needs source-backed resolution of derived selectors or an explicitly
+  scoped sub-deck; never alias them or present a partial deck as full PDK DRC.
+  Oracle remains under active development; no proctor review is requested.
+
+## Core integration 2026-12-16 04:14 local — branch `role/silicon-core/2f78`
+
+* Current committed increments: `d01e8d8f5b` deterministic `score-grid`,
+  `d223e12ebe` real GDS/DEF SVG CLI, and `8a6b3539eb` strict GDS-to-DRC adapter.
+  The first two were independently integrated by integrator/8af7. Adapter tests:
+  exact `11 passed` in `test_pdk.py`; render+CLI exact `13 passed` earlier.
+* `score-grid` reads the checked-in active manifest and emits one complete null
+  score for every design × all three pinned PDKs. No leaderboard score is emitted
+  and RV32E is rejected before a proctor sign-off. At the last merge the manifest
+  had seven designs (21 null scores), but the prescribed ladder is still incomplete:
+  mux_tree, decoder, ALU and register_file are owned by designs/0cb8.
+* `render` now writes SVG for a GDS file or a DEF placement using exact pinned-PDK
+  macro references. It supports all eight DEF orientations and rejects fractional
+  GDS DBU placements. `place`, `route`, `extract`, `sta` and `sim` still honestly
+  return 1; `drc` is not registered until real flatten/oracle evidence is ready.
+* `pdk.gds_adapter.gds_polygons` consumes io/c898's fixed flatten contract,
+  converts to integer nm (1000 DBU/um), resolves every deck selector before
+  checking geometry, and inventories unreferenced raw `(layer,datatype)` pairs.
+  Non-Manhattan/path geometry on a deck layer is an error. gf180 `comp_mv` and
+  other derived selectors remain unresolved errors; no alias is guessed.
+* Remaining integration: consume io/c898's committed `flatten_gds` and
+  `convert_to_dbu`, test real hierarchical/unit examples on all three PDKs,
+  then decide whether any deck is complete enough to expose as `drc` (unsupported
+  rules must never be presented as a clean full-PDK result). Full unfiltered
+  design ladder + score-grid run and proctor/oracle sign-off remain outstanding.
+
+## 2026-12-16 — core CLI and source-backed GDS layer boundary (silicon-core/3cc3)
+
+`pijl silicon cells --pdk P` (alias `cellgen`) now emits the cells generator's
+stable JSON directly; `--output` writes a file. The root delegation and cells
+CLI tests both pass. Source-backed core layer identities are exposed by
+`Pdk.gds_layers()` and `Pdk.deck_layers(deck)` in `pdk/layers.py`. Identity is
+always `(GDS layer, datatype)`, never layer alone. Tables cover the core mask
+and routing layers for gf180mcu, sky130 and ihp-sg13g2, and unknown datatypes
+remain distinct (`gds_<layer>_<datatype>`). The API rejects unmapped deck
+selectors rather than reporting an empty layer as clean.
+
+Exact checks: `PYTHONPATH=packages/pijl-silicon/src:src UV_PROJECT_ENVIRONMENT=/tmp/pijl-core-venv uv run --no-project --with numpy --with pytest --with scipy pytest -q packages/pijl-silicon/tests/test_cli.py packages/pijl-silicon/tests/test_pdk.py` passed 14 tests before the latest PDK additions; the final focused PDK suite passed 10 tests.
+
+Open blocker: gf180mcu deck selector `comp_mv` has no unique identity in the
+raw-GDS mapping subset verified so far; the loader rejects it. Also GF180's
+`gf180mcuA-cifout.tech` describes only 3 metals, while `gf180mcuA-GDS.tech`
+provides raw M4/M5 identities. These are not silently guessed. A GDS-backed
+DRC CLI therefore remains unimplemented until an exact hierarchy/unit/layer
+adapter exists. Render and the remaining stage-0 SVG work belong to the I/O
+owner. No score, freeze, skip or stage-green claim is made here.
+
+## 2026-12-16 — stage 0: installed PDK pins verified (silicon-core/b3ea)
+
+`PDK_ROOT` is empty in the default shell; use **`PDK_ROOT=/opt/pdks`** for all
+PDK and oracle commands. `/opt/pdks` is read-only and has not been modified.
+Ciel is 3.3.0. These commands were run:
+
+```sh
+ciel ls --pdk-family=gf180mcu   # 354ca965b3ea7bc881dc849e27f00d1e1d7a2376
+ciel ls --pdk-family=sky130     # 354ca965b3ea7bc881dc849e27f00d1e1d7a2376
+ciel ls --pdk-family=ihp-sg13g2 # e73adb4045731ddec21634146d536380057f6a26
+```
+
+Each prints a harmless `no oauth token found for github.com` warning before the
+hash. Installed variants are gf180mcuA/B/C/D, sky130A/B and ihp-sg13g2 plus
+ihp-sg13cmos5l. Selected variants are gf180mcuA, sky130A and ihp-sg13g2.
+Exact paths and library filenames are in `pdks.lock`. Paths in its `files`
+maps are relative to `/opt/pdks/<selected_variant>` (a Ciel symlink), not to
+`/opt/pdks/<family>/<hash>`. All 42 referenced files/directories exist.
+Do not change these installed versions.
+
+Environment detail: netgen is `/usr/bin/netgen-lvs` (there is no `netgen` on
+PATH); oracle code must invoke `netgen-lvs`, for example `netgen-lvs -batch lvs`.
+Compatibility of this Debian netgen with all three PDK setup files is not yet
+established and belongs in OPEN-QUESTIONS.md if it fails.
+
+## 2026-12-16 — stage 0: contracts recovered from salvage
+
+`CONTRACTS.md` and `pdks.lock` were recovered from role/silicon-core/e39c's
+salvage commit 014cdd62d0 and reviewed against BRIEF.md. The contracts define
+the CLI/exit codes, PDK boundary, integer-DBU geometry, lossless and
+second-pass-byte-stable I/O, and the all-null-until-run score schema. They do
+not claim any stage is green. No oracle fixtures have been frozen and no
+proctor sign-off has been requested or given. pijlium remains deferred.
+
+Next concrete work: workspace/package metadata, `pijl silicon score` with the
+complete null-filled schema, PDK loader and tests. GDS/LEF/DEF/.lib I/O,
+geometry, cells, oracle and designs belong to their separate owners.
+
+## Stage 0 — minimal package and command skeleton (2026-12-16)
+
+Committed `pijl-silicon` package metadata and MIT license, read-only `pijl_silicon.pdk` loader, complete null-filled score schema, and the `pijl silicon` command registration. The root package exposes the `silicon` extra and the uv workspace contains the new member. Unknown stages exit 1 with an explicit message; they do not print fake passing results. The 9 package tests pass, including all three real installed PDK file checks. Reproduce with `PYTHONPATH=packages/pijl-silicon/src uv run --no-project --with pytest --with numpy pytest -q packages/pijl-silicon/tests/test_cli.py packages/pijl-silicon/tests/test_pdk.py`. The installed command was also exercised as `pijl silicon score inverter.json --pdk gf180mcu` and returned the full null score with exit 0.
+
+Next owners still need to land I/O, geometry, layer/deck translation, render, oracle and cells-as-parts. Stage 0 is not green yet. DRC now has a concrete `check_layers(deck, shapes)` adapter contract; its coordinates stay in the input GDS integer DBU.

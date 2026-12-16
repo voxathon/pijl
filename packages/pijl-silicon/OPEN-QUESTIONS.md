@@ -1,0 +1,323 @@
+# Open questions and unresolved oracle evidence
+
+This is an evidence log, not a sign-off and not a skip list. Nothing here is a
+frozen fixture. Commands below were run with `PDK_ROOT=/opt/pdks` mounted
+read-only; no PDK or oracle tool was changed.
+
+## OQ-001 — IHP standard-cell `.mag` source is absent in the installed bundle
+
+`python3 packages/pijl-silicon/oracle/environment.py --pdk-root /opt/pdks`
+returns 1 and reports `missing_required = ["nand_mag"]` for `ihp-sg13g2`.
+The expected file is
+`libs.ref/sg13g2_stdcell/mag/sg13g2_nand2_1.mag`; the installed
+`sg13g2_stdcell` directory has `gds/`, `lef/`, `spice/`, `cdl/`, `lib/` and
+other views, but no `mag/` directory. GF180MCU and SKY130 have their nand2_1
+`.mag` files. IHP's GDS and LEF are present.
+
+Question for the core/IO flow: must Magic-based checks read IHP cells from GDS
+(the likely portable route), and should the inventory distinguish "view not
+shipped" from a corrupt installation? Do not fabricate or check in replacement
+`.mag` cells. The IHP Magic tech files themselves are present; completeness of
+its actual extraction behavior still needs a functional probe.
+
+## OQ-002 — Netgen 1.5.133 setup compatibility: three passing self-checks, not LVS sign-off
+
+Commit `4fb4fe3a22` adds `oracle/netgen_probe.py`. Reproduce all three:
+
+```sh
+python3 packages/pijl-silicon/oracle/netgen_probe.py --all \
+  --evidence-dir /tmp/netgen-probe-evidence
+```
+
+Observed exit status: 0. The script compares the installed library's real
+nand2_1 SPICE subcircuit with a byte-for-byte temporary copy because netgen
+refuses to compare circuits from the same input file. It requires exit 0,
+`Result: Circuits match uniquely.`, `LVS Done.`, and `Netlists match uniquely.`
+in the LVS log. All requirements passed for all three PDKs. Netgen identifies
+itself as **Netgen 1.5.133 compiled on Thu Dec 1 22:32:11 UTC 2022** and is
+invoked as `/usr/bin/netgen-lvs -batch lvs ...`.
+
+| family / cell | devices and nets in each circuit | source SPICE SHA-256 | setup SHA-256 |
+|---|---|---|---|
+| gf180mcuA / `gf180mcu_fd_sc_mcu7t5v0__nand2_1` | 2 `nfet_05v0`, 2 `pfet_05v0`; 8 nets | `0e126c5e10e45e705a83acfa47f6fd2c4ef0357e99c339dec43cdc16bfb13664` | `a73874fd005dfec093d723c00c0ef62d9ac07044e32103cc74098b1594e6fb6a` |
+| sky130A / `sky130_fd_sc_hd__nand2_1` | 2 `sky130_fd_pr__nfet_01v8`, 2 `sky130_fd_pr__pfet_01v8_hvt`; 8 nets | `6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3` | `7a33f3f54fab57a9d9b0887ac7b7b64ce6c454110e8b7f01f3cfb90a1282dc94` |
+| ihp-sg13g2 / `sg13g2_nand2_1` | 2 `sg13_lv_nmos`, 2 `sg13_lv_pmos`; 6 nets | `e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac` | `9981101e0bbe9d8f6af656f03475d0d00fb7507559645e85e4d9d5f704b3878e` |
+
+Raw stdout SHA-256 values for the run were respectively
+`c9bc70b936542093f9a3e7af2632f51bd0529fa59acd48e0b4e92ce5bfc64969`,
+`abd2744ff2f1f3073f52d64b8e66d1215948f084ca6858b1724f2eff2c58f5bc`, and
+`af577d3e2e64fe68ebba497d3b69e08119bb85ec019c203c4bd4bcab1e01d4eb`.
+The raw logs contain many `No property ... found for device ...` diagnostics
+and model pin-permutation notices. These have not been classified as harmless;
+they remain visible in the raw evidence. No incompatibility was observed in
+this limited setup probe. It does **not** establish Magic extraction-to-SPICE
+LVS, injected-open/short detection, or golden-fixture approval.
+
+## OQ-003 — Tool inventory smoke results need functional follow-up
+
+`oracle/environment.py` found Magic 8.3.715, ngspice, netgen-lvs 1.5.133 and
+IRSIM. Magic, netgen and ngspice returned 0 for their inventory commands.
+IRSIM returned 0 while its wrapper printed `application-specific
+initialization failed: no display name and no $DISPLAY environment variable`.
+That is not yet a successful IRSIM simulation check. Use `-noconsole` and an
+explicit command file for the later inverter fixture; do not treat the current
+inventory result as simulator compatibility evidence.
+
+## OQ-004 — Magic GDS/DRC hook probe passes on all three PDKs
+
+Commit `3955d147d8` adds `oracle/magic_probe.py`. Reproduce:
+
+```sh
+python3 packages/pijl-silicon/oracle/magic_probe.py --all \
+  --evidence-dir /tmp/magic-probe-evidence
+```
+
+Observed exit status: 0. It uses `/usr/local/bin/magic -dnull -noconsole
+-rcfile <variant.magicrc>` and sets `PDK_ROOT` to Ciel's variant-relative
+root (the parent of `gf180mcuA`, `sky130A` or `ihp-sg13g2`). The real library
+GDS is read into a temporary working directory. Success requires Magic exit
+0 plus explicit markers for the expected technology and loaded cell,
+`drc list count total` equal to 0, and `No errors found.`. All three probes
+passed:
+
+| family / cell | GDS SHA-256 | magicrc SHA-256 | raw stdout SHA-256 |
+|---|---|---|---|
+| gf180mcuA / `gf180mcu_fd_sc_mcu7t5v0__nand2_1` | `9555f53bed9df27fb284784c219b5f3af9aef12a3f769971bc73b40cfd76a06d` | `822d5c08860117856f23fe663e95f349401d92337ac370b0ee5f460a868269ef` | `68a40b9dbd08beba8f068563a76c07d0b8f802aa717fe191b180d63ab4a1a20f` |
+| sky130A / `sky130_fd_sc_hd__nand2_1` | `c7a4b86999b812ed88709210d052b91e1842f1db577e54d0974eeface847550d` | `8e9015078a91fa2a33b86f0983eb3e1f53d51655d8779adbdc3ec851d905590f` | `b87d13310e9f6793d0ca1adde9b4ffbf2fe95d6352b2979d6d31eb0cbeb3bc6d` |
+| ihp-sg13g2 / `sg13g2_nand2_1` | `ab9f2802c78935d4463093c24860f9d3f244057a839179fb19fc0243a18cf3f4` | `343ab697e44c477ebe6f6b1111a6eb75f264d1e9e50b739c92ef6267f629dde9` | `69d93d325a7f489c06075ae28b17256352a55fd9ef92cc37daa609fef07bbc03` |
+
+SKY130 output includes CIF unit rescaling and off-lambda-grid snapping
+warnings; IHP includes CIF unit rescaling. They remain in raw output and have
+not been classified as harmless. This one-cell check does not establish DRC
+agreement for every cell or for intentionally broken layouts, and does not
+establish extraction compatibility.
+
+An initial manual invocation passed the `.magicrc` as a positional file. Magic
+reported that it could not read that file, fell back to technology `minimum`,
+and still printed a zero DRC count. That invocation is rejected as invalid
+evidence. The probe explicitly rejects fallback technology and missing GDS
+support, rather than accepting any bare zero count.
+
+## OQ-005 — Real Magic extraction-to-netgen LVS hook passes for nand2_1
+
+Commit `63ca054b49` adds `oracle/magic_lvs_probe.py`. Reproduce:
+
+```sh
+python3 packages/pijl-silicon/oracle/magic_lvs_probe.py --all \
+  --evidence-dir /tmp/magic-lvs-probe-evidence
+```
+
+Observed exit status: 0. Unlike OQ-002's self-LVS setup check, this invokes
+Magic `extract all`, `ext2spice lvs`, and `ext2spice -o`, then gives the
+newly generated SPICE to netgen as circuit 1 and the installed library SPICE
+as circuit 2. Magic and netgen both returned 0; Magic loaded the expected
+technology and cell and printed `exttospice finished.`; netgen printed
+`Result: Circuits match uniquely.` and `LVS Done.` for all three PDKs.
+
+| family | extracted SPICE SHA-256 | Magic stdout SHA-256 | netgen stdout SHA-256 |
+|---|---|---|---|
+| gf180mcuA | `4599c895ff258cc9c6c168cd1f190c354f8b2f53a5c998efe008790798cd3745` | `799275a00501699c4271504ce599c880b711871d413c91eb455d14e2e6339a84` | `c2f9693e8d4551e8d76a137c1f5b5ee99371c15ba1712df7be4b0d2438597866` |
+| sky130A | `f82bd6d8e17a9a5b2a2ae50b0b425a74fb12e789aebdc2b2cb1fd5bbf7575795` | `b68472b38b1e0133ec49c2a3b86eace4978c648593a7dd6aecaa27ea340793ad` | `a163a619f87da37d425de442cedcfa51c126abee1f30a0aa0f2f3d31cd1b7c04` |
+| ihp-sg13g2 | `d54b18c0471d70f4ced675970e7b522c6de715ad170e41fc10a42b78c988dd22` | `299468fe7749e46b2fee71bf0437bc329a1fb8cce928072e3bf45537a9ab122e` | `a088f26aac51310f1c386bd2a359d1393bb7ee28fceb3d3508ade0ac52fdb96e` |
+
+Each extracted nand2_1 contains four transistors (two NMOS and two PMOS).
+This demonstrates the installed Magic extraction and netgen setup hooks on
+one cell per PDK; it does not compare pijl-silicon's future extractor, does
+not cover every standard cell, and is not an injected-short/open fixture or
+a proctor-approved golden fixture.
+
+## OQ-006 — Netgen negative control: removing one transistor is detected
+
+A temporary copy of the GF180MCU library SPICE was modified only in `/tmp` to
+remove this single nand2_1 device line (the installed PDK file was untouched):
+
+```
+X_i_1 net_0 A2 VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+```
+
+The same real netgen command/setup as OQ-002 compared the original four-device
+nand2_1 against the three-device copy. Netgen returned **exit 0** while
+explicitly reporting `Circuit 1 contains 4 devices, Circuit 2 contains 3
+devices. *** MISMATCH ***`, `8 nets` versus `7 nets. *** MISMATCH ***`, and
+`Result: Netlists do not match.`; its log reported `Netlists do not match.`
+and an unmatched `nfet_05v0_i_1`. `LVS Done.` still appeared.
+
+Therefore an oracle wrapper must never use process exit status or `LVS Done.`
+alone as a pass. The strict unique-match checks in `netgen_probe.py` and
+`magic_lvs_probe.py` reject this case. This is negative-control evidence only,
+not a checked-in or approved injected-short/open golden fixture.
+
+## OQ-007 — IHP ngspice typical models require missing OSDI/OpenVAF support
+
+This is an observed installation limitation, not a skipped test or a substitute
+model. `PDK_ROOT=/opt/pdks python3 packages/pijl-silicon/oracle/ngspice_probe.py --all --evidence-dir /tmp/ngspice-final`
+returns 1 because one of three real-cell probes fails. The script requires
+actual opposite DC output voltages and rejects unknown-model/simulation errors;
+exit 0 alone is not sufficient. `python3 -m unittest -v packages/pijl-silicon/tests/test_oracle.py`
+=> 10 tests OK (includes this real three-PDK run).
+
+| family | deck SHA-256 | result and measured operating points |
+|---|---|---|
+| gf180mcu | `68042f2ac2da85ccd479c13e96dff9bf5cfb1f02814bae8f12644523ae106510` | PASS: `gf180mcu_fd_sc_mcu7t5v0__clkinv_1`, `in=1.8 out=1.787244e-08`, `in=0 out=1.8` |
+| sky130 | `3aea149fd2b76fd33f24fd06dbdfc2a5ed23d55a4dc0baa1a2f2514488a7388d` | PASS: `sky130_fd_sc_hd__clkinv_1`, `in=1.8 out=8.155827e-09`, `in=0 out=1.8` |
+| ihp-sg13g2 | `b2dc43ea95c2374cd9137f5f392730527431c95b6a6ef89fb65ba1121cf75854` | FAIL: no operating point; `Unknown model type psp103va`, `Unknown model type pspnqs103va`, `could not find a valid modelname` |
+
+GF180MCU uses its installed `design.ngspice` and typical
+`sm141064.ngspice`; SKY130 uses `sky130.lib.spice` `tt`. IHP loads its real
+`cornerMOSlv.lib mos_tt`, `sg13g2_moslv_mod.lib`, and installed
+`sg13g2_stdcell.spice`. The model definition requires `psp103va`/`pspnqs103va`
+via OSDI `pre_osdi psp103*.osdi`. `find /opt/pdks -iname '*.osdi'` finds no
+files, and neither `openvaf` nor `openvaf-r` is on PATH. Do not replace these
+with another model or claim IHP ngspice compatibility. An external proctor or
+integrator must decide whether to provide the required binaries, without
+editing `$PDK_ROOT`.
+
+## OQ-008 — Debian IRSIM cannot initialize without a display
+
+`PDK_ROOT=/opt/pdks python3 packages/pijl-silicon/oracle/irsim_probe.py --all`
+returns 1. GF180MCU and IHP have no real installed `.prm` parameter file and
+fail without substitutes. SKY130's real `sky130A_tt_nom_27.prm` is used with an
+explicit temporary inverter `.sim` and command file: `/usr/bin/irsim -noconsole
+<prm> <inverter.sim> -<inverter.cmd>`. It emits `application-specific
+initialization failed: no display name and no $DISPLAY environment variable`.
+The bare help invocation behaves identically. Neither is simulation success.
+The probe requires two actual `d` values `in=1 out=0` and `in=0 out=1`, after
+`s`, with no Tk/initialization error. No virtual X server is installed. Direct
+`tclsh` loading of `tclirsim.so` also fails with undefined `Tk_SetClassProcs`;
+no alternate simulator was substituted. A usable headless/X environment and
+real GF180/IHP parameter decks remain external prerequisites.
+
+## OQ-009 — GF180 Magic known-error zero was an oracle lambda-unit error (resolved)
+
+The original `oracle/magic_drc.py` control issued `box 0 0 20 10` while
+Magic was in its startup file's lambda units.  It did **not** create the same
+physical rectangle on all three technologies.  This was an error in the
+independent control, not a missing GF180 DRC rule and not a pijl-silicon DRC
+result.
+
+The installed `gf180mcuA.magicrc` performs `scalegrid 1 10` and `snap lambda`.
+Magic reported 10 internal units per lambda for GF180 versus 2 for sky130 and
+IHP; all three reported a CIF output scale of 0.005 um per internal unit.
+Consequently the original numeric box had these actual dimensions:
+
+| family | original box dimensions | original result |
+|---|---|---|
+| gf180mcuA | 1.000 x 0.500 um (200 x 100 internal) | zero violations: legal metal1 |
+| sky130A | 0.200 x 0.100 um (40 x 20 internal) | `met1.6` minimum area |
+| ihp-sg13g2 | 0.200 x 0.100 um (40 x 20 internal) | `M1.d` minimum area |
+
+The installed read-only GF180 deck explicitly contains
+`width *m1,rm1 230 ... (M1.1)` and `area allm1,obsm1 144400 230 ... (M1.3)`.
+Its original 1.000 x 0.500 um control exceeds the 0.230 um width and
+0.1444 um^2 area limits, so zero was the correct Magic answer.  The earlier
+statement that a 100 x 50 nm rectangle had been tested was wrong: Magic's
+`.mag` coordinates use its lambda grid, not internal units.
+
+A controlled A/B probe changed only the insertion of `units internal` before
+the box.  With explicit internal units, every PDK produced a 0.100 x 0.050 um
+rectangle (20 x 10 internal units, area 0.005 um^2) and exactly one metal1
+minimum-area violation.  The saved GF180 file in the temporary working
+directory contained `<< metal1 >>` and `rect 0 0 2 1` in lambda coordinates,
+corresponding to 20 x 10 internal units.  The A/B raw Magic log SHA-256 values
+were:
+
+| family | lambda-unit log | explicit-internal-unit log |
+|---|---|---|
+| gf180mcu | `a9b28c9ff6ba0a8ea988f9732bdc55554cdb7b6ceb1f826580aa4ead4558982f` | `a36959440679f027a94913d10ebe1d486dd8bb454da0075d4db6b1517e841cd9` |
+| sky130 | `27dfbc7054423e71ec89698ebfe702236fa9d861a179f1ff576f0814668b1d0d` | `cdd9c48622de4773491a7895043cc56609c4be7a886fb668b4d39c3f63e66866` |
+| ihp-sg13g2 | `67f83fbe85db5f73c8dc79d7e349617e6a8d8e3087e97fa7c5a3993be7fde87e` | `47f16ee7f58aa038a8ba09ded30b2b7400cf45b00509e6efd269caa42d9edde1` |
+
+The oracle now issues `units internal` before painting, saves the temporary
+control, and rejects the run unless both its geometry and final extent are
+exactly 20 x 10 internal units.  A regression test rejects a 200 x 100 lambda-
+unit result even when a violation is reported; incorrect geometry is not valid
+negative-control evidence.  No expected rule or count was hard-coded.
+
+Reproduce the corrected real-cell and known-error matrix:
+
+```sh
+PDK_ROOT=/opt/pdks python3 packages/pijl-silicon/oracle/magic_drc.py \
+  --all --evidence-dir /tmp/oq009-fixed
+```
+
+Observed exit status: 0.  All three real NAND2 controls passed with zero
+violations.  The known-error controls each passed with one violation and
+extent `[0, 0, 20, 10]`: GF180 `Metal1 minimum area < 5776 (M1.3)`, sky130
+`Metal1 minimum area < 3320 (met1.6)`, and IHP `Metal1 minimum area < 3600
+(M1.d)`.  (Magic renders `%a` in its current DRC units in these messages.)
+Raw stdout SHA-256 values in control order (GF180 real/error, sky130
+real/error, IHP real/error) were
+`e355718c6747e72a7311c16923ea9079b68c6884e21dd449e7b85a28d8ef976a`,
+`62ecbb2fd7c3bc23c1d9a23d35da7668eacdfe4c1426859c9397f499ad5e1670`,
+`78a520041f65569000a644bb6ef11ebe64c225d35fbc0dd449355f894312b8d9`,
+`5740b4e42bfc86bf6fc4ca50974585be76785f592026660f0356a26867f0eff4`,
+`ffd0764b256ba493d86c624651e7e43520a412670c382d1edca106f0143bb9fa`, and
+`546dd240b489695e25a8c1eaa69165a48067b31e757f2e7e943392c2ba5ae89e`.
+
+To reproduce the former invocation for comparison without modifying the PDK:
+
+```sh
+git show 5fcb1620d7:packages/pijl-silicon/oracle/magic_drc.py \
+  > /tmp/magic_drc_old.py
+PYTHONPATH=packages/pijl-silicon/oracle PDK_ROOT=/opt/pdks \
+  python3 /tmp/magic_drc_old.py --all --evidence-dir /tmp/oq009-old
+```
+
+That former invocation returns 1 because only the GF180 known-error control is
+zero.  The unchanged netgen controls were rerun after this correction:
+
+```sh
+PDK_ROOT=/opt/pdks python3 packages/pijl-silicon/oracle/netgen_controls.py \
+  --all --evidence-dir /tmp/oq009-netgen-preserved
+python3 -m unittest -v packages/pijl-silicon/tests/test_oracle.py
+```
+
+Netgen returned 0 with all three reference unique matches and all three
+explicit one-device-open mismatches; the unit suite reported 18 tests OK.
+This is oracle compatibility evidence, not a pijl-silicon DRC score, a frozen
+fixture, or a proctor sign-off.
+
+## OQ-010 — sky130 translated li.6 versus Magic (resolved 2026-12-16)
+
+The reported conflict was that the translated deck contains two active
+`li.6` minimum-area statements, while Magic was believed not to report that
+rule. An independent temporary-cell A/B shows that the conflict was a probe
+error, not a rule or translation conflict. No PDK or DRC implementation was
+changed.
+
+Run (Ciel root is `/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376`):
+
+```sh
+python3 packages/pijl-silicon/oracle/sky130_li6.py
+```
+
+The script invokes the installed `magic -dnull -noconsole -rcfile
+.../sky130A/libs.tech/magic/sky130A.magicrc` with `PDK_ROOT` set to the Ciel
+family version root, selects `drc(full)`, paints explicit **lambda-unit**
+boxes, then runs `save`, `select top cell`, `drc check`, `drc catchup`, and
+`drc listall why`. Exit status and output sentinels are checked independently;
+a zero process status is not a pass.
+
+Observed on Magic 8.3 revision 715:
+
+| temporary cell | geometry | Magic result |
+|---|---|---|
+| `known_error_metal1` | 10 x 10 lambda = 0.1 x 0.1 um metal1 | `Metal1 minimum area < 0.083um^2 (met1.6)` |
+| `small_li` | 10 x 10 lambda = 0.1 x 0.1 um li1 | `Local interconnect minimum area < 0.0561um^2 (li.6)` |
+| `large_li` | 1000 x 100 lambda = 10 x 1 um li1 | zero DRC reasons |
+
+The metal1 known-error control proves that the clean large-LI result is not an
+unchecked or nonfunctional DRC invocation. Magic's `li1` belongs to `*locali`,
+and the installed `sky130A.tech` defines `allli` as `*locali,coreli,rli`.
+Therefore both translated selectors `allli,*obsli` (source line 298) and
+`allli,*obsli,coreli` (source line 428) include the tested LI plane, and both
+have the same 56100 internal-unit area threshold and message. Magic emits the
+same `li.6` reason; it does not expose which of these duplicate active source
+statements generated a particular reason. This is a reason-level equivalence,
+not a fabricated source-statement identity.
+
+Two invalid probe forms were explicitly rejected during investigation: bare
+`-T .../sky130A.tech`, and `-rcfile` with `PDK_ROOT` pointing at the variant
+instead of its parent Ciel version root. In those forms even the known-error
+metal1 control returned zero or technology loading failed. They are not
+acceptable evidence for either a clean result or a Magic disagreement.

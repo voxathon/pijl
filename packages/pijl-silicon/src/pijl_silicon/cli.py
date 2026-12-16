@@ -1,0 +1,143 @@
+"""JSON command-line adapter for the silicon engine."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import sys
+
+from .cellgen import dumps as dump_parts, generate
+from .pdk import available, load
+from .score import DEFAULT_MANIFEST, null_score, score_grid
+
+
+def _emit(text: str, output: Path | None = None) -> None:
+    if output is None:
+        print(text, end="" if text.endswith("\n") else "\n")
+    else:
+        output.write_text(text if text.endswith("\n") else text + "\n",
+                          encoding="utf-8", newline="\n")
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="pijl silicon")
+    sub = parser.add_subparsers(dest="command", required=True)
+    for name in ("drc", "place", "route", "extract", "render", "score"):
+        command = sub.add_parser(name)
+        command.add_argument("design")
+        command.add_argument("--pdk", required=True, choices=available())
+        command.add_argument("--seed", type=int, default=0)
+        if name == "drc":
+            command.add_argument("--json", action="store_true")
+        if name == "render":
+            command.add_argument("--svg", required=True, type=Path)
+            command.add_argument("--top", help="GDS structure (defaults to the unique/last root)")
+
+    grid = sub.add_parser(
+        "score-grid", help="emit the checked-in design-manifest x PDK null grid",
+    )
+    grid.add_argument("manifest", nargs="?", type=Path, default=DEFAULT_MANIFEST)
+    grid.add_argument("--seed", type=int, default=0)
+    grid.add_argument("--output", type=Path, help="write JSON here instead of stdout")
+
+    cells = sub.add_parser(
+        "cells", aliases=["cellgen"],
+        help="generate deterministic standard-cell family parts as JSON",
+    )
+    cells.add_argument("--pdk", required=True, choices=available())
+    cells.add_argument("--output", type=Path, help="write JSON here instead of stdout")
+    return parser
+
+
+def render_path(source, destination, structure=None, *, pdk) -> None:
+    """Render GDS directly or compose placed DEF macros from the pinned PDK."""
+    from fractions import Fraction
+    from importlib import import_module
+    def_io = import_module(".io.def", __package__)
+    from .io import gds
+    from . import render
+    suffix = Path(source).suffix.lower()
+    if suffix == ".gds":
+        render.render_gds(source, destination, structure)
+        return
+    if suffix != ".def":
+        raise ValueError("render input must be .gds or .def")
+    document = def_io.read(source)
+    library = gds.read(pdk.cell_gds_path)
+    scale = Fraction(1, document.units_per_micron or 0) / Fraction(str(library.units[0]))
+    orientations = {"N": (False, 0), "W": (False, 90), "S": (False, 180),
+                    "E": (False, 270), "FN": (True, 180), "FW": (True, 90),
+                    "FS": (True, 0), "FE": (True, 270)}
+    references = []
+    for component in document.components:
+        placement = component.placement
+        if placement is None or placement.status == "UNPLACED":
+            continue
+        library.structure(component.macro)
+        reflected, angle = orientations[placement.orientation or "N"]
+        xy = []
+        for value in (placement.x, placement.y):
+            converted = value * scale
+            if converted.denominator != 1:
+                raise ValueError(f"DEF placement {component.name} is not on the GDS integer DBU grid")
+            xy.append(int(converted))
+        records = [gds.GDSRecord(gds.SREF, 0),
+                   gds.GDSRecord(gds.SNAME, 6, component.macro.encode("ascii") + b"\0")]
+        if reflected:
+            records.append(gds.GDSRecord(gds.STRANS, 1, b"\x80\x00"))
+        if angle:
+            records.append(gds.GDSRecord(gds.ANGLE, 5, gds.encode_real8(float(angle))))
+        records.extend((gds.GDSRecord(gds.XY, 3, b"".join(int(v).to_bytes(4, "big", signed=True) for v in (*xy, 0, 0))),
+                        gds.GDSRecord(gds.ENDEL, 0)))
+        references.append(gds.GDSElement(records))
+    top = structure or "__pijl_def_top"
+    if any(item.name == top for item in library.structures):
+        raise ValueError(f"DEF top structure collides with PDK cell: {top}")
+    combined = gds.GDSLibrary(prefix=library.prefix, structures=[*library.structures, gds.GDSStructure(top, elements=references)])
+    text = render.svg(combined, top, title=document.design or top)
+    with open(destination, "w", encoding="utf-8", newline="\n") as stream:
+        stream.write(text)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+    if args.command == "score-grid":
+        try:
+            result = score_grid(args.manifest, available(), seed=args.seed)
+        except (OSError, ValueError, KeyError) as exc:
+            print(f"pijl silicon: score-grid: {exc}", file=sys.stderr)
+            return 1
+        _emit(json.dumps(result, indent=2), args.output)
+        return 0
+    try:
+        pdk = load(args.pdk)
+        pdk.require()
+    except (OSError, ValueError) as exc:
+        print(f"pijl silicon: {exc}", file=sys.stderr)
+        return 2
+    if args.command == "render":
+        try:
+            render_path(args.design, args.svg, args.top, pdk=pdk)
+        except (OSError, ValueError, KeyError) as exc:
+            print(f"pijl silicon: render: {exc}", file=sys.stderr)
+            return 1
+        _emit(json.dumps({"ok": True, "input": str(args.design),
+                          "svg": str(args.svg), "pdk": pdk.name}))
+        return 0
+    if args.command == "score":
+        _emit(json.dumps(null_score(args.design, pdk.name, args.seed), indent=2))
+        return 0
+    if args.command in ("cells", "cellgen"):
+        try:
+            _emit(dump_parts(generate(pdk.cell_lib_path, pdk.cell_lef_path)), args.output)
+        except (OSError, ValueError) as exc:
+            print(f"pijl silicon: cells: {exc}", file=sys.stderr)
+            return 1
+        return 0
+    print(f"pijl silicon: {args.command} is not implemented yet", file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
