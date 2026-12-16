@@ -7,6 +7,8 @@ against that GDS.  A geometry-only guess is never treated as connectivity.
 from __future__ import annotations
 
 from fractions import Fraction
+import math
+from math import isfinite
 import json
 from pathlib import Path
 
@@ -41,19 +43,18 @@ def _box(points, width_nm: int):
 def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
     """Extract real routing-sheet/capacitance models from a routed GDS.
 
-    Supported coverage is deliberately narrow: GF180MCU nets consisting of
-    Manhattan Metal1--Metal5 segments on one routing layer, with exactly two
+    Supported coverage is deliberately narrow: pinned PDK nets consisting of
+    Manhattan metal segments on one routing layer, with exactly two
     router terminals and no vias.  Each segment becomes one resistor.  Half of
     its area/fringe capacitance is assigned to each incident node.  The result
     is a connected rooted RC tree, not a lumped or zero-valued placeholder.
     """
     family = pdk if isinstance(pdk, str) else pdk.name
-    if family != "gf180mcu":
-        raise RcExtractionError(f"{family}: routed-wire RC not implemented yet")
-    process = process_model(family)
+    try:
+        process = process_model(family)
+    except (KeyError, NotImplementedError) as exc:
+        raise RcExtractionError(f"{family}: routed-wire RC not implemented") from exc
     pdk_object = pdk
-    if family != "gf180mcu":
-        raise RcExtractionError(f"{family}: routed RC process model is not implemented")
     if getattr(result, "pdk", None) != family:
         raise RcExtractionError("router/PDK mismatch")
     if not getattr(result, "nets", None):
@@ -68,16 +69,17 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
     # rectangles, then convert those exact GDS boxes to nanometres.  Scaling
     # centre lines independently would not be the same geometric identity.
     _user_unit, gds_db_unit = library.units
-    gds_per_def = Fraction(1, 1_000_000) / unit / Fraction(str(gds_db_unit))
+    gds_per_def = (1e-6 / unit) / gds_db_unit
     nm_per_gds = Fraction(str(gds_db_unit)) * 1_000_000_000
     def gds_coord(value):
-        return int(round(Fraction(value) * gds_per_def))
+        return int(round(value * gds_per_def))
     def nm(value):
         scaled = Fraction(value) * nm_per_gds
         if scaled.denominator != 1:
             raise RcExtractionError("GDS geometry is not on the nanometre grid")
         return int(scaled)
-    aliases = {"metal1": "m1", "metal2": "m2", "metal3": "m3", "metal4": "m4", "metal5": "m5"}
+    aliases = {"metal1": "m1", "metal2": "m2", "metal3": "m3", "metal4": "m4", "metal5": "m5",
+               "met1": "m1", "met2": "m2", "met3": "m3", "met4": "m4", "met5": "m5", "li1": "li1"}
     if hasattr(pdk_object, "gds_layers"):
         identities = {row.name.lower(): row.key for row in pdk_object.gds_layers()}
     else:

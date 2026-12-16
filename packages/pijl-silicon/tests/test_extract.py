@@ -123,11 +123,11 @@ def test_route_rc_rejects_any_unowned_top_rectangle():
     assert issubclass(RcExtractionError, ValueError)
 
 
-def test_route_rc_rejects_unsupported_pdk_without_zero_network():
+def test_route_rc_rejects_router_pdk_mismatch_without_zero_network():
     from pijl_silicon.extract.rc import RcExtractionError, extract_routed_rc
     class Routed:
         nets = ()
         vias = ()
         layers = ()
-    with pytest.raises(RcExtractionError, match="not implemented"):
+    with pytest.raises(RcExtractionError, match="router/PDK mismatch"):
         extract_routed_rc(Routed(), object(), "sky130")
