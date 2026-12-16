@@ -8,7 +8,7 @@ import pytest
 from pijl_silicon.pdk import load
 from pijl_silicon.sim import (
     Logic, Netlist, NetlistError, flatten, parse_spice, read_spice, simulate,
-    simulate_events, transistor_parts,
+    simulate_events, transistor_parts, candidate_vectors, read_events,
 )
 
 
@@ -167,3 +167,28 @@ def test_convergence_failure_is_explicit(monkeypatch):
     assert not result.converged
     assert result.diagnostics["errors"]
     assert "did not converge" in result.events[0].error
+
+
+def test_candidate_json_preserves_inputs_outputs_and_unknowns(gf180_cells):
+    report = candidate_vectors(
+        "gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+        [{"I": 0}, {"time": 1e-9, "inputs": {"I": 1}}, {"I": "X"}],
+        pdk_root="/opt/pdks",
+    )
+    assert report["schema"] == "pijl-silicon-sim-vectors/1"
+    assert [row["outputs"] for row in report["events"]] == [
+        {"ZN": "1"}, {"ZN": "0"}, {"ZN": "X"},
+    ]
+    assert report["events"][1]["time"] == 1e-9
+    assert report["events"][0]["inputs"] == {"I": 0}
+    assert all(row["converged"] for row in report["events"])
+
+
+def test_event_json_rejects_malformed_vectors(tmp_path):
+    path = tmp_path / "events.json"
+    path.write_text('{"events": [{"I": 0}, {"inputs": {"I": 1}, "I": 0}]}')
+    with pytest.raises(NetlistError, match="event 1"):
+        read_events(path)
+    path.write_text('{"events": [{"time": "later", "I": 0}]}')
+    with pytest.raises(NetlistError, match="time is not numeric"):
+        read_events(path)

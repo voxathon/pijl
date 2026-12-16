@@ -11,3 +11,5 @@ __all__ = [
     "SimulationResult", "flatten", "parse_spice", "read_spice", "simulate",
     "simulate_events", "transistor_parts",
 ]
+
+from .vectors import VECTOR_SCHEMA, candidate_vectors, read_events
