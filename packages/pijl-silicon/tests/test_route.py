@@ -189,3 +189,20 @@ END DESIGN
     point, rect = _top_pin_geometry(pin, (RoutingLayer("Metal1", 0, "HORIZONTAL", 1, 0, .2, .2),), 1000)
     assert point == Point(0, 3000, 4000)
     assert rect == (0, 0, 100, 200)
+
+
+def test_same_net_pin_ownership_does_not_turn_foreign_pin_into_access():
+    """A pin's own net may cross its pin; a different net may not."""
+    from pijl_silicon.route import RoutingLayer, RouteBox
+    from pijl_silicon.route.grid import route_two
+    layers = (RoutingLayer("m1", 0, "HORIZONTAL", 1, 0, .2, 0),)
+    own = RouteBox(0, 0, 1000, 1000, "n1")
+    foreign = RouteBox(0, 0, 1000, 1000, "n2")
+    try:
+        route_two(Point(0, 500, 500), Point(0, 1500, 500), layers, {}, 1000,
+                  (0, 0, 2000, 2000), {0: [own]}, net="n1")
+    except ValueError:
+        raise AssertionError("same-net pin must be traversable")
+    with pytest.raises(ValueError):
+        route_two(Point(0, 500, 500), Point(0, 1500, 500), layers, {}, 1000,
+                  (0, 0, 2000, 2000), {0: [foreign]}, net="n1")
