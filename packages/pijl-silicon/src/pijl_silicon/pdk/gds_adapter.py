@@ -79,6 +79,11 @@ def gds_polygons(pdk: "Pdk", source, deck, *, top: str | None = None,
     # deliberately separate from Pdk.deck_layers(), whose raw-only API is used
     # by callers that must reject derived selectors.
     resolver, source_names = _raw_source_identities(pdk)
+    # Keep the raw-only public mapping authoritative for raw-vs-annotation
+    # classification. Derived selectors are the sole reason to use the full CIF
+    # source map below; a datatype merely mentioned by a different layer must
+    # not turn an unmapped annotation into physical paint.
+    raw_identities = pdk.deck_layers()
     read_gds = globals().get("read", read)
     library = read_gds(source) if not isinstance(source, GDSLibrary) else source
     target = Fraction(dbu_per_um)
@@ -89,7 +94,7 @@ def gds_polygons(pdk: "Pdk", source, deck, *, top: str | None = None,
     ignored: Counter[tuple[int, int]] = Counter()
     for shape in layout.shapes:
         identity = (shape.layer, shape.datatype)
-        if identity not in source_names:
+        if identity not in raw_identities.values():
             ignored[identity] += 1
             continue
         if shape.kind != "boundary":
@@ -112,7 +117,12 @@ def gds_polygons(pdk: "Pdk", source, deck, *, top: str | None = None,
         for identity, names in source_names.items()
         for name in names
     }
-    resolved = resolver.with_geometry(raw_geometry).resolve_deck(deck)
+    # A complete raw layout legitimately contains layers this particular deck
+    # does not reference. This relaxes only the raw-stream completeness check:
+    # resolve_deck still requires every requested selector to resolve exactly.
+    resolved = resolver.with_geometry(raw_geometry).resolve_deck(
+        deck, allow_unused=True
+    )
     result = {
         selector: tuple(rectangles.tolist())
         for selector, rectangles in resolved.items()
