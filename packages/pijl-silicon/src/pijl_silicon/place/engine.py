@@ -313,14 +313,19 @@ def optimize(placement: Placement, *, iterations: int | None = None) -> Placemen
     """Deterministic row-legal annealing with incremental exact HPWL updates."""
     import copy
     rng = np.random.default_rng(placement.seed)
-    current = copy.deepcopy(placement)
-    best = copy.deepcopy(current)
-    best_value = hpwl(best)
+    # The optimizer only mutates ``current.cells``.  Copy that one immutable
+    # tuple rather than deep-copying every cell/net/history record whenever a
+    # new best is found (quadratic behaviour on the register-file ladder).
+    current = copy.copy(placement)
+    best_cells = current.cells
+    best_value = hpwl(current)
     n = len(current.cells)
     if n < 2:
         return current
     iterations = iterations if iterations is not None else min(30000, max(1000, 100 * n))
     history = list(current.history)
+    best = copy.copy(current)
+    best.cells = best_cells
     by_name = {p.cell.name: i for i, p in enumerate(current.cells)}
     connections = [[by_name[c] if c != "PIN" else "PIN:" + p for c, p in net["connections"]]
                    for net in current.nets]
@@ -384,9 +389,11 @@ def optimize(placement: Placement, *, iterations: int | None = None) -> Placemen
         else:
             current.cells = old_cells
         if current_value < best_value:
-            best = copy.deepcopy(current)
+            best_cells = current.cells
             best_value = current_value
         if iteration == 1 or iteration % max(1, iterations // 10) == 0 or iteration == iterations:
+            best = copy.copy(current)
+            best.cells = best_cells
             history.append({"iteration": iteration, "hpwl_2x_dbu": best_value,
                             **congestion(best)})
     best.metrics = metrics(best)
@@ -398,8 +405,14 @@ def optimize(placement: Placement, *, iterations: int | None = None) -> Placemen
 
 def _repack(rows, cells, sw):
     grouped = defaultdict(list)
+    # Every optimizer candidate is already on a row origin.  Avoid scanning
+    # every row for every cell on every annealing iteration (the old path was
+    # quadratic in core height on the 952-cell register file).
+    row_at_y = {row.y: i for i, row in enumerate(rows)}
     for p in cells:
-        row = min(range(len(rows)), key=lambda i: abs(rows[i].y - p.y))
+        row = row_at_y.get(p.y)
+        if row is None:
+            row = min(range(len(rows)), key=lambda i: abs(rows[i].y - p.y))
         grouped[row].append(p)
     result = []
     for i, row in enumerate(rows):
