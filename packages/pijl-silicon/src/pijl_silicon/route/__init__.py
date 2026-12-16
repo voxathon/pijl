@@ -538,22 +538,38 @@ def _top_pin_geometry(pin, layers: Sequence[RoutingLayer], unit: int):
     square of the declared WIDTH (or routing WIDTH), not a zero-area pin.
     """
     words = def_io.DEFDocument._words(pin.statement)
-    status = "PLACED" if "PLACED" in words else "FIXED" if "FIXED" in words else None
-    if status is None:
-        raise RouteError(f"top-level pin {pin.name} lacks PLACED/FIXED geometry")
-    try:
-        i = words.index("(", words.index(status))
-        x, y = int(words[i + 1]), int(words[i + 2])
-    except (ValueError, IndexError) as exc:
-        raise RouteError(f"bad top-level pin placement {pin.name}") from exc
+    placement = getattr(pin, "placement", None)
+    if placement is None:
+        # DEFPin in older I/O revisions has no placement property.  Reuse the
+        # established component parser on this already-normalized statement,
+        # rather than looking for a particular generated-DEF layout.
+        try:
+            placement = def_io.DEFComponent(pin.statement).placement
+        except (AttributeError, ValueError) as exc:
+            raise RouteError(f"bad top-level pin placement {pin.name}") from exc
+    if placement is not None:
+        if placement.status not in {"PLACED", "FIXED"} or placement.x is None or placement.y is None:
+            raise RouteError(f"top-level pin {pin.name} lacks PLACED/FIXED geometry")
+        x, y = placement.x, placement.y
+    else:
+        # DEFComponent's parser requires a macro token, unlike PINS.  Parse
+        # the normalized DEF placement tuple through the same primitive.
+        status = next((word for word in ("PLACED", "FIXED") if word in words), None)
+        if status is None:
+            raise RouteError(f"top-level pin {pin.name} lacks PLACED/FIXED geometry")
+        try:
+            at = words.index("(", words.index(status))
+            x, y = int(words[at + 1]), int(words[at + 2])
+        except (ValueError, IndexError) as exc:
+            raise RouteError(f"bad top-level pin placement {pin.name}") from exc
     layer_name = pin.value("LAYER") or layers[0].name
     layer_by_name = {layer.name: layer.index for layer in layers}
     if layer_name not in layer_by_name:
         raise RouteError(f"top-level pin {pin.name} uses unknown routing layer {layer_name}")
     layer = layers[layer_by_name[layer_name]]
     rect = None
-    if "RECT" in words:
-        at = words.index("RECT")
+    if "LAYER" in words:
+        at = words.index("LAYER") + 1
         numbers = []
         for word in words[at + 1:]:
             try:

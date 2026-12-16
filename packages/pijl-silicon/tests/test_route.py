@@ -167,3 +167,25 @@ def test_grid_overlap_does_not_collapse_x_interval():
     from pijl_silicon.route.grid import overlap
     assert overlap((1200, -100, 1800, 100), (-100, -100, 100, 1100)) is False
     assert overlap((0, 0, 100, 100), (50, 50, 60, 60)) is True
+
+
+def test_top_pin_uses_normalized_def_placement_fields():
+    """Place-style PINS with normalized placement are accepted by route I/O."""
+    from importlib import import_module
+    from pijl_silicon.route import _top_pin_geometry
+    from pijl_silicon.route import RoutingLayer
+    d = defio.parse("""VERSION 5.8 ;
+DESIGN p ;
+UNITS DISTANCE MICRONS 1000 ;
+DIEAREA ( 0 0 ) ( 10000 10000 ) ;
+PINS 1 ;
+- a + NET n + DIRECTION INPUT + USE SIGNAL
+  + LAYER Metal1 ( 0 0 ) ( 100 200 )
+  + PLACED ( 3000 4000 ) N ;
+END PINS
+END DESIGN
+""")
+    pin = d.pins[0]
+    point, rect = _top_pin_geometry(pin, (RoutingLayer("Metal1", 0, "HORIZONTAL", 1, 0, .2, .2),), 1000)
+    assert point == Point(0, 3000, 4000)
+    assert rect == (0, 0, 100, 200)

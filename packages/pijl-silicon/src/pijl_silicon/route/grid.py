@@ -71,9 +71,6 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
             if owner(obstacle) is not None and owner(obstacle) == net:
                 continue
             raw = box(obstacle)
-            # ``access`` lists terminal rectangles.  Same-net pin geometry
-            # is permitted only at a terminal; other geometry is expanded by
-            # the real routing-layer spacing rule.
             if p in (start, end) and (layer, raw) in access:
                 continue
             clearance = max(0, round(layers[layer].spacing * unit))
@@ -85,9 +82,14 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
 
     def edge_clear(a, b):
         geometry = wire_box(a, b)
+        # Access is endpoint-specific, not segment-specific.  A via/wire that
+        # happens to pass through the source pin must still clear its OBS and
+        # all foreign pins, while the first/last access segment can use the
+        # actual terminal rectangle.
         for endpoint in (a, b):
-            if not clear_on_layer(a[0], geometry, endpoint):
-                return False
+            if endpoint == a or endpoint == b:
+                if not clear_on_layer(a[0], geometry, endpoint):
+                    return False
         return True
 
     def via_clear(a, b):
