@@ -518,6 +518,14 @@ def test_candidate_adapter_preserves_execution_failure_and_unknowns():
     rows, valid, errors = candidate_to_logical(bad, ("I",), "Y")
     assert valid  # extraction is valid; strict logical validation rejects X.
     assert compare_logical(rows, _ref(), ("I",), "Y")["candidate_valid"] is False
+    extra_output = _candidate_document()
+    extra_output["events"][0]["outputs"]["AUX"] = "1"
+    _, valid, errors = candidate_to_logical(extra_output, ("I",), "Y")
+    assert not valid and "outputs" in errors[0]
+    boolean_index = _candidate_document()
+    boolean_index["events"][0]["index"] = False
+    _, valid, errors = candidate_to_logical(boolean_index, ("I",), "Y")
+    assert not valid and "reordered" in errors[0]
     bad["events"][0]["converged"] = False
     rows, valid, errors = candidate_to_logical(bad, ("I",), "Y")
     assert not valid and "unconverged" in errors[0]

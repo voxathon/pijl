@@ -200,8 +200,8 @@ def candidate_to_logical(data: Any, inputs: tuple[str, ...], output: str) -> tup
     rows = []
     for index, event in enumerate(data["events"]):
         if not isinstance(event, dict) or not isinstance(event.get("inputs"), dict) \
-                or not isinstance(event.get("outputs"), dict) or event.get("index") != index \
-                or event.get("converged") is not True:
+                or not isinstance(event.get("outputs"), dict) or type(event.get("index")) is not int \
+                or event.get("index") != index or event.get("converged") is not True:
             errors.append(f"candidate event {index}: malformed, reordered or unconverged")
             continue
         supplied = event["inputs"]
@@ -210,11 +210,11 @@ def candidate_to_logical(data: Any, inputs: tuple[str, ...], output: str) -> tup
         states = {}
         for pin in inputs:
             value = supplied.get(pin)
-            states[pin] = str(value) if value in (0, 1, "0", "1") else value
+            states[pin] = str(value) if not isinstance(value, bool) and value in (0, 1, "0", "1") else value
         if set(supplied) != set(inputs):
             errors.append(f"candidate event {index}: inputs {sorted(supplied)} != {list(inputs)}")
-        if output not in event["outputs"]:
-            errors.append(f"candidate event {index}: output {output} missing")
+        if set(event["outputs"]) != {output}:
+            errors.append(f"candidate event {index}: outputs {sorted(event['outputs'])} != [{output!r}]")
             continue
         rows.append({"inputs": states, "output": event["outputs"][output]})
     return rows, not errors, errors
