@@ -246,3 +246,38 @@ def test_repack_uses_exact_nonuniform_row_origins():
     cells = (PlacedCell(b, 19, 37, "FS"), PlacedCell(a, 7, 11, "N"))
     assert _repack(rows, cells, 10) == (
         PlacedCell(a, 7, 11, "N"), PlacedCell(b, 19, 37, "FS"))
+
+
+@pytest.mark.slow
+def test_all_mapped_gf180_ladder_artifacts_remain_placeable():
+    """Append-only mapped artifacts are physical inputs, not new fixtures."""
+    paths = sorted((ROOT / "designs").glob("*/v*/gf180mcu.json"))
+    assert len(paths) >= 13
+    pdk = load("gf180mcu")
+    for path in paths:
+        design = json.loads(path.read_text(encoding="utf-8"))
+        result = place(pdk, design, seed=23, iterations=5)
+        report = validity(result)
+        assert report["valid"], (str(path), report["errors"])
+        assert all(p.cell.macro == raw["cell"]
+                   for p, raw in zip(result.cells, sorted(design["cells"],
+                                                         key=lambda c: c["id"])))
+
+
+@pytest.mark.slow
+def test_sky130_real_input_pin_is_between_vertical_tracks():
+    """Diagnostic for route handoff: valid placement need not imply pin access.
+
+    The actual inv_1 A port contains no li1 vertical track centre.  This is a
+    real LEF/routing-grid condition, not off-site or off-die placement.
+    """
+    result = place(load("sky130"), ladder("inverter"), seed=23, iterations=0)
+    assert validity(result)["valid"]
+    assert result.cells[0].cell.macro == "sky130_fd_sc_hd__inv_1"
+    # LEF A RECT .32 1.075 .65 1.315 at 2000 DBU/um, placed at N (0,0).
+    box = (640, 2150, 1300, 2630)
+    assert box[0] <= result.cells[0].x + result.cells[0].cell.width
+    # li1 TRACKS X .23 DO ... STEP .46: 460, 920, 1380, ... DBU.
+    tracks = range(460, result.die_area[2] + 1, 920)
+    assert not any(box[0] <= x <= box[2] for x in tracks)
+    assert (result.cells[0].x - result.rows[0].x) % result.site_width == 0
