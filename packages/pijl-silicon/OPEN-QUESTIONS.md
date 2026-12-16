@@ -405,3 +405,25 @@ the oracle intentionally does not reorder devices or hide this. This is open
 extraction evidence for the extraction role, not a fixture or sign-off. The
 checked-in regression runs real Magic and verifies preservation of that
 observed mismatch; it does not claim live extractor agreement.
+
+## OQ-013 — Candidate extraction fix independently agrees with Magic
+
+Re-ran `oracle/extraction_probe.py` against exact commit `2b3a997849`
+(`extract: orient MOS source at supply net like Magic`) exported by `git archive`
+to `/tmp/pijl-extract-candidate`, with Magic and the candidate extractor as
+separate real inputs. Result: `magic_valid=true`, `ours_valid=true`,
+`agree=true`, `mismatches=[]` for `gf180mcu_fd_sc_mcu7t5v0__inv_1`. Both
+devices match model, ordered terminals and W/L: NMOS `ZN I VSS VPW`, PMOS
+`ZN I VDD VNW`, W/L `0.82/0.6` and `1.22/0.5` microns. This is candidate-tip
+agreement evidence, not a fixture, stage completion, or sign-off. The negative
+regression preserving the previous terminal mismatch remains in place.
+
+## OQ-014 — No installed DEF source files in pinned Ciel cell-library trees
+
+An exhaustive `find /opt/pdks/ciel -type f \( -iname '*.def' -o -iname '*.def.gz' \)`
+returned no files, including all three pinned variants' `libs.ref` trees. The
+brief requires DEF reader/writer I/O and a stable second-pass round trip, but
+does not require a vendor DEF file to be present. Therefore a real installed
+DEF-file round-trip check is not applicable in this environment; no synthetic
+fixture or vendor-DEF claim is made. DEF tests should use explicitly labeled
+engine-generated inputs, and the CLI JSON/DEF contract remains required.
