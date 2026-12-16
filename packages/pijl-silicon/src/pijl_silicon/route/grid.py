@@ -9,10 +9,11 @@ def values(lo,hi,step,base):
 def overlap(a,b):
     return max(a[0],b[0])<min(a[2],b[2]) and max(a[1],b[1])<min(a[3],b[3])
 
-def route_two(start,end,layers,vias,unit,die,blockers):
+def route_two(start,end,layers,vias,unit,die,blockers,access=()):
     from . import Point
-    if hasattr(start,"layer"):
-        start=(start.layer,start.x,start.y);end=(end.layer,end.x,end.y)
+    if hasattr(start,"layer") or hasattr(end,"layer"):
+        start=(start.layer,start.x,start.y) if hasattr(start,"layer") else start
+        end=(end.layer,end.x,end.y) if hasattr(end,"layer") else end
     lo_x,lo_y,hi_x,hi_y=die
     coords={}
     for layer in layers:
@@ -29,15 +30,29 @@ def route_two(start,end,layers,vias,unit,die,blockers):
         return (min(a[1],b[1])-half,min(a[2],b[2])-half,max(a[1],b[1])+half,max(a[2],b[2])+half)
     def edge_clear(a,b):
         box=wire_box(a,b)
-        return not any(overlap(box,obstacle) for obstacle in blockers.get(a[0],()))
+        for obstacle in blockers.get(a[0],()):
+            if not overlap(box,obstacle):continue
+            allowed=((a in (start,end) and (a[0],tuple(obstacle)) in access) or
+                     (b in (start,end) and (b[0],tuple(obstacle)) in access))
+            if not allowed:return False
+        return True
     def via_clear(a,b):
         model=vias.get(tuple(sorted((a[0],b[0]))))
         if model is None:return False
+        # Both via endpoints must lie on their real preferred-direction track.
+        for layer in (layers[a[0]],layers[b[0]]):
+            step=round(layer.pitch*unit);base=round(layer.offset*unit)
+            coordinate=a[1] if layer.direction=="VERTICAL" else a[2]
+            if (coordinate-base)%step:return False
         by_name={x.name.lower():x.index for x in layers}
         for name,rect in model.rectangles:
+            if name.lower() not in by_name:continue  # cut layers have no wire grid
             l=by_name[name.lower()];x0,y0,x1,y1=rect
             box=(a[1]+round(x0*unit),a[2]+round(y0*unit),a[1]+round(x1*unit),a[2]+round(y1*unit))
-            if any(overlap(box,other) for other in blockers.get(l,())):return False
+            for other in blockers.get(l,()):
+                if not overlap(box,other):continue
+                allowed=a in (start,end) and (l,tuple(other)) in access
+                if not allowed:return False
         return True
     serial=0;cost={start:0};parent={start:None};queue=[(0,0,start)];seen=set()
     while queue:
