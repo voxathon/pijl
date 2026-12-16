@@ -1,0 +1,109 @@
+"""Unit tests for oracle discovery and the real netgen setup probe.
+
+The compatibility test runs Debian netgen-lvs as a separate program against
+installed read-only PDK data. It is not a golden fixture or an LVS sign-off.
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ORACLE = Path(__file__).resolve().parents[1] / "oracle"
+sys.path.insert(0, str(ORACLE))
+
+
+def load(name: str):
+    spec = importlib.util.spec_from_file_location(name, ORACLE / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module
+
+
+environment = load("environment")
+netgen_probe = load("netgen_probe")
+
+
+class EnvironmentTests(unittest.TestCase):
+    def test_only_requested_real_families(self):
+        self.assertEqual(environment.FAMILIES, ("gf180mcu", "sky130", "ihp-sg13g2"))
+
+    def test_variant_roots_use_installed_ciel_hash(self):
+        for family in environment.FAMILIES:
+            item = environment.INSTALLED[family]
+            path = environment.variant_root(Path("/example"), family)
+            self.assertEqual(
+                path,
+                Path("/example/ciel") / item["ciel_family"] / "versions" / item["hash"] / item["variant"],
+            )
+
+    def test_missing_files_are_reported_not_substituted(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            result = environment.pdk_inventory(Path(temporary), "gf180mcu")
+            self.assertIn("cell_gds", result["missing_required"])
+            self.assertFalse(result["paths"]["cell_gds"]["exists"])
+
+
+class NetgenProbeTests(unittest.TestCase):
+    def test_real_gf180mcu_setup_self_lvs(self):
+        executable = shutil.which("netgen-lvs")
+        if not executable:
+            self.fail("netgen-lvs is required for this oracle compatibility test")
+        with tempfile.TemporaryDirectory() as temporary:
+            result = netgen_probe.probe("gf180mcu", Path("/opt/pdks"), executable, Path(temporary))
+            (Path(temporary) / "result.json").write_text(json.dumps(result), encoding="utf-8")
+            if not result.get("passed"):
+                self.fail(json.dumps(result, indent=2))
+            self.assertEqual(result["returncode"], 0)
+            self.assertEqual(result["source"]["sha256"], result["reference_copy_sha256"])
+            self.assertTrue(result["explicit_unique_match"])
+            self.assertTrue(result["lvs_done"])
+            self.assertTrue(result["log_explicit_match"])
+            self.assertTrue((Path(temporary) / "gf180mcu.stdout.txt").is_file())
+            self.assertTrue((Path(temporary) / "gf180mcu.lvs.log").is_file())
+
+    def test_explicit_missing_input_fails(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            result = netgen_probe.probe("gf180mcu", Path(temporary), "netgen-lvs", None)
+            self.assertFalse(result["passed"])
+            self.assertIn("missing", result["failure"])
+
+
+class NetgenCliTests(unittest.TestCase):
+    def test_failing_program_does_not_pass_from_exit_zero_alone(self):
+        # A process exit of zero is explicitly not enough to constitute LVS.
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            item = environment.INSTALLED["gf180mcu"]
+            source = netgen_probe.netlist_path(root, "gf180mcu")
+            setup = netgen_probe.setup_path(root, "gf180mcu")
+            source.parent.mkdir(parents=True)
+            setup.parent.mkdir(parents=True)
+            source.write_text("* deliberately not an LVS result\n", encoding="utf-8")
+            setup.write_text("# test setup\n", encoding="utf-8")
+            result = netgen_probe.probe("gf180mcu", root, "/bin/true", root / "evidence")
+            self.assertFalse(result["passed"])
+            self.assertEqual(result["returncode"], 0)
+            self.assertFalse(result["explicit_unique_match"])
+            self.assertIn("insufficient", result["failure"])
+
+    def test_no_selection_is_usage_error(self):
+        result = subprocess.run(
+            [sys.executable, str(ORACLE / "netgen_probe.py")],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=False,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("required", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
