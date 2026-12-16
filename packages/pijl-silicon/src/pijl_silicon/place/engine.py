@@ -571,6 +571,10 @@ def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
         raise PlacementError("iterations must be a non-negative integer")
     try:
         initial = initial_placement(netlist, pdk, seed=seed)
+        # Keep the expanded (including per-bit REG) netlist for boundary-pin
+        # regeneration after a utilization resize.  Rebuilding from the raw
+        # netlist would lose REG lane names and feedback connectivity.
+        expanded = _expand_registers(pdk, netlist)
         # Utilization changes whole-site core capacity without overlaps.
         if utilization != 0.7:
             width = max((c.cell.width for c in initial.cells), default=initial.site_width)
@@ -582,6 +586,8 @@ def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
             initial.die_area = (0, 0, width, initial.die_area[3])
             initial.rows = tuple(Row(r.name, r.site, r.x, r.y, width // initial.site_width, r.orientation)
                                  for r in initial.rows)
+            initial.pins = _pins(pdk, expanded, initial.die_area, initial.rows,
+                                 initial.site_width, initial.site_height)
             initial.metrics = metrics(initial)
             initial.history = ({"iteration": 0, "hpwl_2x_dbu": hpwl(initial), **congestion(initial)},)
         return optimize(initial, iterations=iterations)

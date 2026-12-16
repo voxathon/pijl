@@ -96,6 +96,10 @@ def test_unknown_kind_is_an_error_not_a_placeholder():
 def test_enabled_registers_use_real_cells_and_explicit_feedback():
     design = ladder("register_file")
     design["cells"] = [c for c in design["cells"] if c["kind"] == "REG"][:1]
+    # Keep this synthetic design's declared ports connected: validity must
+    # reject dangling top-level terminals, not hide them to test REG mapping.
+    design["inputs"] = []
+    design["outputs"] = []
     design["nets"] = []
     expected = {"gf180mcu": "gf180mcu_fd_sc_mcu7t5v0__sdffq_1",
                 "sky130": "sky130_fd_sc_hd__edfxtp_1",
@@ -389,3 +393,38 @@ def test_real_inverter_place_to_route_remains_clean(pdk_name):
     result = route(placed, silicon_pdk, seed=23)
     assert result.metrics["routed_nets"] == 2
     assert result.metrics["unrouted_nets"] == 0
+
+
+@pytest.mark.slow
+def test_validity_rejects_duplicate_and_disconnected_top_pins():
+    result = place(load("gf180mcu"), ladder(), iterations=0)
+    assert validity(result)["valid"]
+    pins = [dict(pin) for pin in result.pins]
+    pins[1]["x"], pins[1]["y"] = pins[0]["x"], pins[0]["y"]
+    result.pins = tuple(pins)
+    report = validity(result)
+    assert not report["valid"]
+    assert report["pin_overlap"] == 1
+    assert report["duplicate_pin"] == 0
+    assert report["pin_net_membership"] == 0
+
+    result = place(load("gf180mcu"), ladder(), iterations=0)
+    pins = [dict(pin) for pin in result.pins]
+    pins[0]["x"], pins[0]["y"] = 1, 2
+    result.pins = tuple(pins)
+    report = validity(result)
+    assert report["non_boundary_pin"] == 1
+    assert report["outside_die"] == 0
+
+    result = place(load("gf180mcu"), ladder(), iterations=0)
+    pins = [dict(pin) for pin in result.pins]
+    pins[0]["y"] = result.die_area[3] + result.site_height
+    result.pins = tuple(pins)
+    assert validity(result)["outside_die"] == 1
+
+    result = place(load("gf180mcu"), ladder(), iterations=0)
+    result.pins = result.pins + (dict(result.pins[0]),)
+    report = validity(result)
+    assert report["duplicate_pin"] == 1
+    assert report["pin_overlap"] == 1
+    assert report["pin_net_membership"] == 0
