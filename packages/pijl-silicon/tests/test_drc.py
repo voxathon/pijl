@@ -579,9 +579,11 @@ def test_gf180_active_varactor_synonyms_use_installed_cif_definition():
                       "*srammvndiff,srammvnfet")
     assert "ldndiff" in resolver.geometry
     assert resolver.geometry["ldndiff"].size == 0
-    # The shorter alias still has a distinct, real unresolved member.
-    with pytest.raises(ValueError, match="RESDEF"):
-        resolver.evaluate("alldiffmv")
+    # Optional RESDEF no longer blocks the shorter alias.  The all-active
+    # alias still has a distinct, real copyup blocker.
+    resolver.selector("alldiffmv")
+    with pytest.raises(ValueError, match="nsubcheck"):
+        resolver.evaluate("alldiff")
 
 def test_gf180_absent_declared_resdef_is_empty_poly_is_source_backed():
     raw = {"POLY2": [(0, 0, 1000, 1000)], "POLYTXT": [], "COMP": [],
@@ -596,6 +598,36 @@ def test_gf180_via_uses_installed_cif_contact_plane():
     assert resolver.derived_synonyms["via1"] == "m2c"
     # CIF grow 130 / shrink 130 restores the drawn 1000 nm square.
     assert resolver.evaluate("via1").tolist() == [[0, 0, 1000, 1000]]
+
+
+def test_gf180_wildcard_resdef_declares_absent_not_arbitrary_geometry():
+    from pijl_silicon.drc.derived import DerivedLayerResolver, UnresolvedSelectorError, source_spec
+
+    spec = source_spec("gf180mcu", "/opt/pdks")
+    raw = {"POLY2": [(0, 0, 1000, 1000)], "POLYTXT": [], "COMP": [],
+           "SBLK": [], "PLFUSE": [], "HRES": []}
+    resolver = DerivedLayerResolver(spec, raw)
+    assert "RESDEF" in resolver.wildcard_sources
+    assert resolver.evaluate("poly").tolist() == [[0, 0, 1000, 1000]]
+    # A wildcard is not permission to pretend datatype 0 (or 5) was supplied.
+    ambiguous = DerivedLayerResolver(spec, {**raw, "RESDEF": [(0, 0, 1000, 1000)]})
+    with pytest.raises(UnresolvedSelectorError, match="no unique datatype"):
+        ambiguous.evaluate("poly")
+    unknown = DerivedLayerResolver(spec, {"POLY2": [(0, 0, 1000, 1000)]})
+    with pytest.raises(UnresolvedSelectorError, match="UNKNOWN"):
+        unknown.evaluate("and-not POLY2 UNKNOWN")
+
+
+def test_gf180_generic_comp_and_contact_names_remain_unresolved():
+    from pijl_silicon.drc.derived import DerivedLayerResolver, UnresolvedSelectorError, source_spec
+
+    resolver = DerivedLayerResolver(source_spec("gf180mcu", "/opt/pdks"), {})
+    for name in ("comp", "contact"):
+        with pytest.raises(UnresolvedSelectorError, match=name):
+            resolver.selector(name)
+    # Only the actual installed raw GDS/CIF identities are available.
+    assert resolver._source("DIFF").size == 0
+    assert resolver._source("CONT").size == 0
 
 
 def test_gf180_ldd_active_is_raw_contact_residue_not_ordinary_mvndiff():
@@ -639,8 +671,9 @@ def test_gf180_ldd_residue_requires_cut_and_preserves_alias_blockers():
         resolver.selector("contact")
     with pytest.raises(UnresolvedSelectorError, match="comp"):
         resolver.selector("comp")
-    with pytest.raises(UnresolvedSelectorError, match="RESDEF"):
-        resolver.selector("poly")
+    # Optional wildcard RESDEF is empty when absent; unrelated strict
+    # unknowns must remain failures.
+    assert resolver.selector("poly").size == 0
     # No unrelated selector failure may be hidden by the LDD projection.
-    with pytest.raises(UnresolvedSelectorError):
-        resolver.selector("alldiffmv")
+    with pytest.raises(UnresolvedSelectorError, match="nsubcheck"):
+        resolver.selector("alldiff")

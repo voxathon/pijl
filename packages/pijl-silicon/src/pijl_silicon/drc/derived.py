@@ -174,7 +174,10 @@ def _parse_calma(text: str, section: str = "cifoutput", style: str | None = None
                 declared, number, datatype = words[1:-2], words[-2], words[-1]
             else:
                 raise ValueError(f"GDS line {lineno}: expected calma names number datatype")
-            if datatype != "*":
+            if datatype == "*":
+                for name in dict.fromkeys(declared + aliases):
+                    result[name] = None
+            else:
                 identity = (int(number), int(datatype))
                 for name in dict.fromkeys(declared + aliases):
                     if name in result and result[name] != identity:
@@ -306,6 +309,10 @@ class DerivedLayerResolver:
         self.aliases = magic_aliases(tech_text)
         self.output_identities = _parse_calma(calma_text, "cifoutput")
         self.raw_identities = _parse_calma(cifin_text, "cifinput", spec.style)
+        self.wildcard_sources = {name for name, identity in self.raw_identities.items()
+                                 if identity is None}
+        self.raw_identities = {name: identity for name, identity in self.raw_identities.items()
+                               if identity is not None}
         self.gds_type_aliases = _parse_gds_type_aliases(calma_text)
         # The GDS file explicitly declares all CIF sources on its types rows,
         # including names absent from the ``calma`` section (e.g. METnTXT).
@@ -494,6 +501,7 @@ class DerivedLayerResolver:
         clone.contacts = self.contacts
         clone.aliases = self.aliases
         clone.raw_identities = self.raw_identities
+        clone.wildcard_sources = self.wildcard_sources
         clone.gds_type_aliases = self.gds_type_aliases
         clone.definitions = self.definitions
         clone.definition_sequences = self.definition_sequences
@@ -526,6 +534,15 @@ class DerivedLayerResolver:
         # own CALMA streams.  Never expand ``nwell`` to NPLUS here.
         if name in self.ignored_sources or (name in self._pending_raw and self._pending_raw[name] is None):
             return parse_rects([])
+        if name in self.wildcard_sources:
+            supplied = self.raw_geometry.get(name, self._pending_raw.get(name, ()))
+            if len(supplied):
+                raise UnresolvedSelectorError(
+                    f"wildcard GDS layer {name!r} has no unique datatype; "
+                    "supplying geometry is ambiguous")
+            self._pending_raw[name] = None
+            self.raw_geometry[name] = parse_rects([])
+            return self.raw_geometry[name]
         if name in self.raw_geometry:
             return self.raw_geometry[name]
         if name not in self._pending_raw and name in self.raw_identities:
