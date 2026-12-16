@@ -294,3 +294,36 @@ def test_gf180_comp_mv_uses_source_layer_alldiffmv():
     mv = drc.Deck("mv", (by_name["DF.1a_mv"],))
     result = drc.check(mv, {"alldiffmv": [(0, 0, 200, 500)]})
     assert [v["rule"] for v in result["violations"]] == ["DF.1a_mv"]
+
+
+def test_installed_gds_sources_include_cif_aliases_and_exclude_altfill():
+    from pijl_silicon.drc.derived import _parse_calma, source_spec
+
+    gf = _parse_calma(source_spec("gf180mcu", "/opt/pdks").calma.read_text())
+    sky = _parse_calma(source_spec("sky130", "/opt/pdks").calma.read_text())
+    assert gf["COMP"] == (22, 0)
+    assert gf["METAL1"] == (34, 0)
+    assert gf["VIA1"] == (35, 0)
+    assert sky["LI1"] == (67, 20)
+    assert sky["MET1"] == (68, 20)
+    # sky130A-GDS.tech explicitly marks these as the altfill variant.
+    assert sky["LI1FILL"] == (56, 28)
+    assert (67, 99) not in sky.values()
+
+
+def test_installed_gf180_selector_executes_raw_metal_difference():
+    from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
+
+    spec = source_spec("gf180mcu", "/opt/pdks")
+    resolver = DerivedLayerResolver(
+        spec,
+        {
+            "MET2": [(0, 0, 1000, 1000)],
+            "MET2RES": [(0, 0, 300, 1000)],
+            "MET2TXT": [],
+        },
+    )
+    # rm2 is (MET2 and MET2RES); m2 removes that part again.
+    np.testing.assert_array_equal(
+        resolver.selector("rm2"), np.asarray([(0, 0, 300, 1000)], dtype=np.int64)
+    )

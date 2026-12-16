@@ -1,15 +1,11 @@
 """Source-driven Magic CIF/GDS derived-layer resolution.
 
-The resolver is deliberately strict.  It implements Magic's sequential CIF
-``layer``/``templayer`` Boolean operations and contact-residue expansion; it
-never treats an unknown name as empty or invents a same-plane union.  CIF
-operations requiring grow/shrink/copyup (and unsupported Magic aliases) are
-reported as explicit failures.
-
-Input and output rectangles use the engine's integer nanometre convention.
-Raw inputs are Magic names with GDS identity ``(number, datatype)``.  ``None``
-is a valid absent geometry, not a missing raw-layer declaration: every raw
-source appearing in the selected tech must be declared by the caller.
+Raw geometry is keyed by individual Magic GDS names (``MET1``), never by a
+whole comma-separated source list (``MET1,MET1TXT``).  A source list is the
+union of those independently declared raw inputs.  The resolver implements
+CIF Boolean operations, growth, contact residue expansion and sequential
+same-name definitions.  Unknown names and unsupported operations are errors;
+they are never treated as empty geometry.
 """
 from __future__ import annotations
 
@@ -29,7 +25,6 @@ Raw = tuple[int, int]
 
 @dataclass(frozen=True)
 class SourceSpec:
-    """Read-only source files and the CIF input style for one PDK."""
     family: str
     root: Path
     tech: Path
@@ -40,23 +35,20 @@ class SourceSpec:
 
 
 def source_spec(family: str, root: str | Path) -> SourceSpec:
-    """Return installed source paths; do not assume or modify $PDK_ROOT."""
+    """Return installed read-only source paths; never modify $PDK_ROOT."""
     root = Path(root)
     if family in {"sky130", "sky130A"}:
-        rel = "sky130A/libs.tech/magic"
-        return SourceSpec("sky130", root / rel, root / rel / "sky130A.tech",
-                          root / rel / "sky130A-cifin.tech", root / rel / "sky130A-GDS.tech",
-                          "sky130", 10)
+        variant = "sky130A"
+        return SourceSpec("sky130", root / variant, *(root / variant / "libs.tech/magic" / f for f in
+                          ("sky130A.tech", "sky130A-cifin.tech", "sky130A-GDS.tech")), "sky130", 10)
     if family in {"ihp-sg13g2", "ihp_sg13g2", "ihp_sg13g2"}:
-        rel = "ihp-sg13g2/libs.tech/magic"
-        return SourceSpec("ihp-sg13g2", root / rel, root / rel / "ihp-sg13g2.tech",
-                          root / rel / "ihp-sg13g2-cifin.tech", root / rel / "ihp-sg13g2-GDS.tech",
-                          "sg13g2", 1)
+        variant = "ihp-sg13g2"
+        return SourceSpec("ihp-sg13g2", root / variant, *(root / variant / "libs.tech/magic" / f for f in
+                          ("ihp-sg13g2.tech", "ihp-sg13g2-cifin.tech", "ihp-sg13g2-GDS.tech")), "sg13g2", 10)
     if family in {"gf180mcu", "gf180mcuD"}:
-        rel = "gf180mcuD/libs.tech/magic"
-        return SourceSpec("gf180mcuD", root / rel, root / rel / "gf180mcuD.tech",
-                          root / rel / "gf180mcuD-cifin.tech", root / rel / "gf180mcuD-GDS.tech",
-                          "import", 50)
+        variant = "gf180mcuD"
+        return SourceSpec("gf180mcuD", root / variant, *(root / variant / "libs.tech/magic" / f for f in
+                          ("gf180mcuD.tech", "gf180mcuD-cifin.tech", "gf180mcuD-GDS.tech")), "import", 50)
     raise ValueError(f"unsupported Magic derived-layer PDK: {family}")
 
 
@@ -65,7 +57,6 @@ def _sha(path: Path) -> str:
 
 
 def _section(text: str, name: str) -> list[str]:
-    """Extract a top-level section, respecting its first top-level end."""
     out: list[str] = []
     active = False
     for line in text.splitlines():
@@ -86,7 +77,6 @@ def _section(text: str, name: str) -> list[str]:
 
 
 def magic_contacts(text: str) -> dict[str, tuple[str, ...]]:
-    """Return each contact name and residue layers from the contact section."""
     contacts: dict[str, tuple[str, ...]] = {}
     for line in _section(text, "contact"):
         words = shlex.split(line, comments=True)
@@ -97,41 +87,71 @@ def magic_contacts(text: str) -> dict[str, tuple[str, ...]]:
 
 
 def _parse_calma(text: str) -> dict[str, Raw]:
-    """Map every named raw GDS declaration; reject duplicates/conflicts."""
+    """Parse the first (base) variant of each installed GDS section.
+
+    In addition to the primary ``layer`` name, its other names and ``labels``
+    are CIF raw-source aliases.  Multiple aliases with the same datatype are
+    expected; a different datatype for one alias is a hard source error.
+    """
     result: dict[str, Raw] = {}
-    current: list[str] = []
+    names: list[str] = []
+    aliases: list[str] = []
+    in_style = False
+    in_base = True
+    section = ""
     for lineno, line in enumerate(text.splitlines(), 1):
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#"):
-            continue
-        if line[:1].isspace() and stripped.startswith("layer "):
-            words = stripped.split()
-        elif line[:1].isspace() and stripped.startswith("calma "):
-            words = stripped.split()
+        if not line[:1].isspace():
+            if line.strip().startswith("style "):
+                words = line.strip().split()
+            else:
+                if line.strip() in {"cifoutput", "cifinput"}:
+                    section = line.strip()
+                continue
         else:
+            words = line.strip().split()
+        if not words:
             continue
-        if line[:1].isspace() and words[0] == "layer":
-            current = words[1:]
-        elif line[:1].isspace() and words[0] == "calma":
-            if len(words) == 3:
-                names, number, datatype = current, words[1], words[2]
+        keyword = words[0]
+        if section != "cifoutput":
+            continue
+        if keyword == "style":
+            in_style = not (len(words) > 1 and words[1] == "wafflefill")
+            in_base = True
+            names, aliases = [], []
+        elif keyword == "variants":
+            if not in_style:
+                continue
+            values = " ".join(words[1:])
+            if values == "variants (),(tiled)":
+                in_style = False
+            in_base = values in {"*", "()"}
+            names, aliases = [], []
+        elif keyword == "layer":
+            if not in_style:
+                continue
+            names = list(words[1:])
+            aliases = list(words[1:])
+        elif keyword == "labels":
+            if not in_style:
+                continue
+            names.extend(word for word in words[1:] if word not in {"noport", "port", "text"})
+        elif keyword == "calma":
+            if not in_style or not in_base:
+                names, aliases = [], []
+                continue
+            if len(words) == 3 and names:
+                declared, number, datatype = names, words[1], words[2]
             elif len(words) >= 4:
-                names, number, datatype = words[1:-2], words[-2], words[-1]
+                declared, number, datatype = words[1:-2], words[-2], words[-1]
             else:
                 raise ValueError(f"GDS line {lineno}: expected calma names number datatype")
-            if datatype == "*":
-                # Magic accepts every datatype for boundary/annotation input.
-                # It is not a concrete raw identity and cannot be requested
-                # through core's exact (layer, datatype) mapping.
-                current = []
-                continue
-            identity = (int(number), int(datatype))
-            for name in names:
-                # Multiple CIF styles may bind the same source to different
-                # output layers. Retain that fact; CIF raw source identity is
-                # never used to merge two raw sources.
-                result.setdefault(name, identity)
-            current = []
+            if datatype != "*":
+                identity = (int(number), int(datatype))
+                for name in dict.fromkeys(declared + aliases):
+                    if name in result and result[name] != identity:
+                        raise ValueError(f"GDS line {lineno}: conflicting identities for {name}")
+                    result[name] = identity
+            names, aliases = [], []
     return result
 
 
@@ -147,18 +167,16 @@ class CifDefinition:
 
 class _CifParser:
     def __init__(self, text: str, style: str):
-        self.text = text
         self.style = style
         self.definitions: dict[str, list[CifDefinition]] = {}
-        self.styles: list[dict[str, list[CifDefinition]]] = []
         self.raw_sources: set[str] = set()
-        self._parse()
+        self._parse(text)
 
-    def _parse(self) -> None:
+    def _parse(self, text: str) -> None:
         active = False
         variant = False
         current: dict[str, Any] | None = None
-        for lineno, line in enumerate(self.text.splitlines(), 1):
+        for lineno, line in enumerate(text.splitlines(), 1):
             stripped = line.strip()
             if not stripped or stripped.startswith("#"):
                 continue
@@ -178,24 +196,26 @@ class _CifParser:
                     active = False
                     variant = False
                     continue
-                if keyword not in {"layer", "templayer", "ignore", "labels", "and", "or", "and-not", "grow", "shrink", "copyup", "squares", "boundary", "tagged", "not-square", "mask-hints", "calma", "scalefactor", "gridlimit", "options"}:
+                if keyword not in {"layer", "templayer", "ignore", "labels", "and", "or", "and-not",
+                                   "grow", "shrink", "copyup", "squares", "boundary", "tagged",
+                                   "not-square", "mask-hints", "calma", "scalefactor", "gridlimit", "options"}:
                     active = False
                     variant = False
                 if not active:
                     continue
-            if not active or not words:
+            if not active:
                 continue
             if keyword == "variants":
-                variant = True
+                variant = "*" if len(words) > 1 and words[1] == "*" else True
                 continue
             if keyword in {"layer", "templayer"}:
                 if len(words) < 2:
                     raise ValueError(f"CIF line {lineno}: layer requires a name")
-                current = {"name": words[1], "lineno": lineno,
-                           "sources": tuple(words[2:]), "ops": [],
+                sources = tuple(s for word in words[2:] for s in word.split(",") if s)
+                current = {"name": words[1], "lineno": lineno, "sources": sources, "ops": [],
                            "temporary": keyword == "templayer", "variant": variant}
                 self.definitions.setdefault(words[1], []).append(current)
-                self.raw_sources.update(words[2:])
+                self.raw_sources.update(sources)
                 continue
             if current is None:
                 continue
@@ -219,11 +239,10 @@ class _CifParser:
                 raise ValueError(f"CIF line {lineno}: unsupported operation {keyword}")
 
     def base(self) -> list[CifDefinition]:
-        """Select the base style, not fill/HV variants."""
         result: list[CifDefinition] = []
         for definitions in self.definitions.values():
             for d in definitions:
-                if not d["variant"]:
+                if not d["variant"] or d.get("variant") == "*":
                     result.append(CifDefinition(d["name"], d["lineno"], d["sources"],
                                                 tuple(d["ops"]), d["temporary"], d["variant"]))
         return sorted(result, key=lambda d: d.lineno)
@@ -241,41 +260,62 @@ class DerivedLayerResolver:
         self.contacts = magic_contacts(tech_text)
         self.aliases = magic_aliases(tech_text)
         self.raw_identities = _parse_calma(calma_text)
+        # GF180 CIF uses short source names while its GDS section names the
+        # corresponding vendor layers COMP/METALn.  Bind only those exact
+        # source aliases; all other unknown names remain hard errors.
+        if spec.family == "gf180mcuD":
+            for alias, vendor in (("DIFF", "COMP"), ("POLY", "POLY2"),
+                                  ("CONT", "CONTACT"),
+                                  *(('MET%d' % n, 'METAL%d' % n) for n in range(1, 6)),
+                                  *(('VIA%d' % n, 'VIA%d' % n) for n in range(1, 6))):
+                if vendor in self.raw_identities:
+                    self.raw_identities.setdefault(alias, self.raw_identities[vendor])
+                    
+                    if vendor in raw_geometry:
+                        raw_geometry.setdefault(alias, raw_geometry[vendor])
         definitions = _CifParser(cifin_text, spec.style).base()
         self.definitions: dict[str, CifDefinition] = {}
         self.definition_order: list[str] = []
         for definition in definitions:
+            # Repeated CIF layer definitions are sequential overrides.  Magic
+            # reads them in file order; the last base definition wins.
             self.definitions[definition.name] = definition
-            self.definition_order.append(definition.name)
+            if definition.name not in self.definition_order:
+                self.definition_order.append(definition.name)
         self.operations = sorted({op for d in self.definitions.values() for op, _ in d.operations})
         self.raw_geometry: dict[str, np.ndarray] = {}
-        self._pending_raw = dict(raw_geometry)
+        self._pending_raw = {name: self.raw_identities[name] if value is None else value
+                          for name, value in raw_geometry.items()}
         self.geometry: dict[str, np.ndarray] = {}
         self.evaluating: set[str] = set()
         self.evaluated: set[str] = set()
 
     @property
     def raw_sources(self) -> tuple[str, ...]:
-        """All names usable as CIF sources (raw declarations and definitions)."""
         return tuple(sorted(set(self.raw_identities) | set(self.definitions)))
 
     def _raw(self, name: str) -> np.ndarray:
         if name in self.raw_geometry:
             return self.raw_geometry[name]
         if name not in self._pending_raw:
-            raise UnresolvedSelectorError(
-                f"raw GDS layer {name!r} required by Magic CIF input was not declared")
-        identity = self._pending_raw.pop(name)
-        if not isinstance(identity, (tuple, list)) or len(identity) != 2:
-            raise TypeError(f"raw layer {name!r} must map to (gds_number, datatype)")
-        number, datatype = int(identity[0]), int(identity[1])
-        if number < 0 or datatype < 0:
-            raise ValueError(f"raw layer {name!r} has invalid GDS identity {(number, datatype)}")
-        self.raw_geometry[name] = parse_rects([])
-        return self.raw_geometry[name]
+            raise UnresolvedSelectorError(f"raw GDS layer {name!r} required by Magic CIF input was not declared")
+        geometry = self._pending_raw.pop(name)
+        if geometry is None:
+            result = parse_rects([])
+        elif isinstance(geometry, (tuple, list)) and len(geometry) == 2 and all(
+                isinstance(v, (int, np.integer)) for v in geometry):
+            # Identity-only declarations are accepted for a no-geometry
+            # selector report, never mistaken for actual geometry.
+            number, datatype = int(geometry[0]), int(geometry[1])
+            if number < 0 or datatype < 0:
+                raise ValueError(f"raw layer {name!r} has invalid GDS identity {geometry}")
+            result = parse_rects([])
+        else:
+            result = parse_rects(geometry)
+        self.raw_geometry[name] = result
+        return result
 
     def _source(self, name: str) -> np.ndarray:
-        """CIF sources are definitions when named, otherwise raw GDS names."""
         if name in self.definitions:
             return self.evaluate(name)
         return self._raw(name)
@@ -283,9 +323,7 @@ class DerivedLayerResolver:
     def _merge(self, rectangles: Iterable[np.ndarray]) -> np.ndarray:
         from .engine import _merge_layer
         pieces = [parse_rects(r) for r in rectangles if len(r)]
-        if not pieces:
-            return parse_rects([])
-        return _merge_layer(np.concatenate(pieces))
+        return _merge_layer(np.concatenate(pieces)) if pieces else parse_rects([])
 
     @staticmethod
     def _and(a: np.ndarray, b: np.ndarray) -> np.ndarray:
@@ -294,7 +332,6 @@ class DerivedLayerResolver:
         if not len(a) or not len(b):
             return parse_rects([])
         pieces = []
-        # Sweep b by x to avoid a full Cartesian product on real libraries.
         order = np.argsort(b[:, 0], kind="stable")
         for ar in a:
             for bi in order:
@@ -333,6 +370,17 @@ class DerivedLayerResolver:
                 break
         return _merge_layer(np.asarray(pieces, dtype=np.int64)) if pieces else parse_rects([])
 
+    def _grow(self, rectangles: np.ndarray, distance: int) -> np.ndarray:
+        """Magic CIF Manhattan grow: exact integer nm at CIF scale."""
+        amount = int(round(distance * self.spec.scalefactor_nm))
+        rects = parse_rects(rectangles)
+        if not amount or not len(rects):
+            return rects.copy()
+        if amount > 0:
+            return self._merge(rects + np.array([-amount, -amount, amount, amount]))
+        amount = -amount
+        return self._and(rects - np.array([-amount, -amount, amount, amount]), rects)
+
     def evaluate(self, name: str) -> np.ndarray:
         if name in self.geometry:
             return self.geometry[name]
@@ -351,6 +399,10 @@ class DerivedLayerResolver:
                     result = self._and(result, self._merge(self._source(s) for s in operand))
                 elif operation == "and-not":
                     result = self._subtract(result, self._merge(self._source(s) for s in operand))
+                elif operation == "grow":
+                    result = self._grow(result, int(operand))
+                elif operation == "shrink":
+                    result = self._grow(result, -int(operand))
                 else:
                     raise UnresolvedSelectorError(
                         f"CIF {operation} at line {definition.lineno} for {name} is not implemented")
@@ -361,11 +413,8 @@ class DerivedLayerResolver:
             self.evaluating.remove(name)
 
     def expand(self, name: str) -> tuple[str, ...]:
-        """Expand aliases and Magic's documented '*' contact residues."""
         if name.startswith("*"):
             base = name[1:]
-            # Tech names may use a drawing alias, e.g. metal1/m1.  Normalize
-            # those only through the types section, never by suffix matching.
             bases = self.type_synonyms.get(base, (base,))
             out = list(bases)
             for contact, residues in self.contacts.items():
@@ -376,8 +425,6 @@ class DerivedLayerResolver:
 
     @property
     def type_synonyms(self) -> dict[str, tuple[str, ...]]:
-        # Plane declarations can contain comma-separated names.  They are
-        # aliases of one Magic tile type, not derived geometry declarations.
         if hasattr(self, "_type_synonyms"):
             return self._type_synonyms
         result: dict[str, tuple[str, ...]] = {}
@@ -400,7 +447,6 @@ class DerivedLayerResolver:
         return result
 
     def selector(self, selector: str) -> np.ndarray:
-        """Resolve one comma-separated DRC type-list without wildcard fallback."""
         chunks = []
         for part in (p.strip() for p in selector.split(",")):
             if not part:
@@ -416,23 +462,16 @@ class DerivedLayerResolver:
             try:
                 self.selector(selector)
                 resolved.append(selector)
-            except DerivedLayerError as exc:
+            except (ValueError, KeyError, TypeError) as exc:
                 unresolved[selector] = str(exc)
-        return {"family": self.spec.family,
-                "source_sha256": {"cifin": _sha(self.spec.cifin),
-                                  "gds": _sha(self.spec.gds),
-                                  "tech": _sha(self.spec.tech)},
-                "cif_definitions": len(self.definitions),
-                "raw_identities": len(self.raw_identities),
+        return {"family": self.spec.family, "source_sha256": dict(self.source_hashes),
+                "cif_definitions": len(self.definitions), "raw_identities": len(self.raw_identities),
                 "aliases": len(self.aliases), "contacts": len(self.contacts),
                 "resolved": resolved, "unresolved": unresolved}
 
     def resolve_deck(self, deck: Any) -> dict[str, np.ndarray]:
-        """Resolve every operand in a deck or raise on the first exact failure."""
         selectors = sorted({selector for rule in deck.rules for selector in rule.layers})
         result = {selector: self.selector(selector) for selector in selectors}
-        # All raw declarations must have been consumed.  This catches aliases
-        # accidentally supplied in place of actual CIF sources.
         if self._pending_raw:
             extra = sorted(self._pending_raw)
             if any(name in self.raw_identities for name in extra):
@@ -442,6 +481,10 @@ class DerivedLayerResolver:
 
 def resolve_raw_layers(family: str, root: str | Path, raw_geometry: Mapping[str, Any], deck: Any,
                        *, report: bool = False) -> Any:
-    """Convenience API for core/IO: raw identity map -> named DRC selectors."""
+    """Convenience API for core/IO: raw GDS names -> DRC selectors."""
     resolver = DerivedLayerResolver(source_spec(family, root), raw_geometry)
     return resolver.report(deck) if report else resolver.resolve_deck(deck)
+
+
+__all__ = ["CifDefinition", "DerivedLayerResolver", "SourceSpec", "magic_contacts",
+           "resolve_raw_layers", "source_spec"]
