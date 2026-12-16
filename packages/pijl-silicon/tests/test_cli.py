@@ -1,6 +1,4 @@
 import json
-import sys
-from unittest.mock import patch
 
 from pijl_silicon.cli import main
 
@@ -52,6 +50,29 @@ def test_cells_rejects_an_unrelated_design_argument(capsys):
 def test_root_command_delegates_without_opening_a_project(capsys):
     from pijl.cli import main as root_main
 
-    with patch.dict(sys.modules):
-        assert root_main(["silicon", "score", "inverter.json", "--pdk", "gf180mcu"]) == 0
+    assert root_main(["silicon", "score", "inverter.json", "--pdk", "gf180mcu"]) == 0
     assert json.loads(capsys.readouterr().out)["pdk"] == "gf180mcu"
+
+
+def test_score_grid_covers_every_manifest_design_and_pdk(capsys):
+    from pijl_silicon.pdk import available
+    from pijl_silicon.score import load_manifest
+
+    assert main(["score-grid"]) == 0
+    value = json.loads(capsys.readouterr().out)
+    designs = [entry for entry in load_manifest()["designs"] if entry["status"] == "active"]
+    assert len(value["scores"]) == len(designs) * len(available())
+    assert {(row["design"], row["pdk"]) for row in value["scores"]} == {
+        (entry["name"], pdk) for entry in designs for pdk in available()
+    }
+    assert all(row["drc"]["ours"] is None for row in value["scores"])
+
+
+def test_score_grid_can_write_deterministic_json(tmp_path, capsys):
+    output = tmp_path / "grid.json"
+    assert main(["score-grid", "--output", str(output)]) == 0
+    assert not capsys.readouterr().out
+    assert output.read_bytes().endswith(b"\n")
+    first = output.read_bytes()
+    assert main(["score-grid", "--output", str(output)]) == 0
+    assert output.read_bytes() == first
