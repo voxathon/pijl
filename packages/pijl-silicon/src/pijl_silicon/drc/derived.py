@@ -448,6 +448,8 @@ class DerivedLayerResolver:
         self.geometry: dict[str, np.ndarray] = {}
         self.evaluating: set[str] = set()
         self.evaluated: set[str] = set()
+        self.hierarchical = False
+        self.incoming_copyups: set[str] = set()
 
     def with_geometry(self, raw_geometry: Mapping[str, Any]) -> "DerivedLayerResolver":
         """Reuse parsed installed declarations with a fresh geometry binding.
@@ -478,6 +480,8 @@ class DerivedLayerResolver:
         clone.geometry = {}
         clone.evaluating = set()
         clone.evaluated = set()
+        clone.hierarchical = False
+        clone.incoming_copyups = set()
         return clone
 
     @property
@@ -588,7 +592,7 @@ class DerivedLayerResolver:
         amount = -amount
         return self._and(rects - np.array([-amount, -amount, amount, amount]), rects)
 
-    def _evaluate_check(self, name: str) -> np.ndarray:
+    def _evaluate_check(self, name: str, *, export: bool = False) -> np.ndarray:
         """Evaluate a flattened copyup check plane from its local operand.
 
         The x-forwarder has no ordinary CIF sources.  The synthetic definition
@@ -598,9 +602,15 @@ class DerivedLayerResolver:
         """
         if name in self.geometry:
             return self.geometry[name]
+        if self.hierarchical and not export:
+            return parse_rects([])
         if name in self.evaluating:
+            if name in self.incoming_copyups:
+                return parse_rects([])
             raise ValueError(f"cyclic Magic copyup check plane: {name}")
         definition = self.check_definitions.get(name)
+        if definition is None and self.hierarchical and name in self.check_copyups:
+            definition = CifDefinition(name, 0, (), (), True)
         if definition is None:
             raise UnresolvedSelectorError(f"copyup check plane {name!r} has no local source definition")
         self.evaluating.add(name)
@@ -620,13 +630,22 @@ class DerivedLayerResolver:
                         # local contribution to foo itself.
                         continue
                     if bare_operand:
+                        # A bare forwarder exports accumulated source paint,
+                        # including child copyups received by this cell.
                         pieces.append(self._source(source_name))
                         continue
                     result = self._merge(self._source(s) for s in current.sources)
                     for operation, operand in current.operations[:index]:
                         result = self._apply_operation(result, operation, operand, current)
+                    if self.hierarchical:
+                        # Magic paints the generated plane into the parent,
+                        # not into this cell.  Keep this only in the private
+                        # generator view, never in the cell's check view.
+                        self.geometry[source_name] = parse_rects([])
                     pieces.append(result)
             if not pieces:
+                if self.hierarchical:
+                    return parse_rects([])
                 raise UnresolvedSelectorError(f"copyup check plane {name!r} has no flattened local contribution")
             result = self._merge(pieces)
             self.geometry[name] = result

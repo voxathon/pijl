@@ -518,3 +518,48 @@ def test_gf180_input_sblk_is_not_unresolved_and_vendor_geometry_still_works():
     assert result.unresolved == {}
     assert result.layers["m1"].tolist() == [[0, 0, 230, 1000]]
     assert result.metrics["layer_counts"] == {"m1": 1}
+
+
+
+def test_real_cif_copyup_reaches_parent_not_child_and_grandparent():
+    from pijl_silicon.drc.hierarchy import resolve_hierarchy
+    root = {
+        ("root",): {},
+        ("root", "mid"): {},
+        ("root", "mid", "leaf"): {
+            "NWELL": [(1300, 2400, 2300, 3100)], "PWELLTXT": [], "BJTDEF": [], "BJTDRC": [],
+        },
+    }
+    report = resolve_hierarchy("gf180mcu", "/opt/pdks", root,
+                               selectors=["nwelcheck"], top="root")
+    cells = {cell.path: cell for cell in report.cells}
+    assert cells[("root",)].selectors["nwelcheck"].tolist() == [[1300, 2400, 2300, 3100]]
+    assert cells[("root", "mid")].selectors["nwelcheck"].tolist() == [[1300, 2400, 2300, 3100]]
+    assert cells[("root", "mid", "leaf")].selectors["nwelcheck"].size == 0
+    assert cells[("root", "mid")].copyups["nwelcheck"].tolist() == [[1300, 2400, 2300, 3100]]
+    assert cells[("root", "mid", "leaf")].copyups["nwelcheck"].tolist() == [[1300, 2400, 2300, 3100]]
+    assert report.layers["nwelcheck"].tolist() == [[1300, 2400, 2300, 3100]]
+    assert set(report.copyup_hierarchy_destinations) >= {"CONT", "DIFF", "DIODE"}
+
+
+def test_real_cif_copyup_does_not_leak_between_instances():
+    from pijl_silicon.drc.hierarchy import resolve_hierarchy
+    sources = {
+        ("root",): {},
+        ("root", "one"): {"NWELL": [(300, 100, 1300, 800)], "PWELLTXT": [], "BJTDEF": [], "BJTDRC": []},
+        ("root", "two"): {"NWELL": [(5000, 0, 6000, 700)], "PWELLTXT": [], "BJTDEF": [], "BJTDRC": []},
+    }
+    report = resolve_hierarchy("gf180mcu", "/opt/pdks", sources,
+                               selectors=["nwelcheck"], top="root")
+    assert report.layers["nwelcheck"].tolist() == [[300, 100, 1300, 800], [5000, 0, 6000, 700]]
+    assert report.layers["nwelcheck"].tolist() == [[300, 100, 1300, 800], [5000, 0, 6000, 700]]
+    assert all(not cell.unresolved for cell in report.cells)
+
+
+def test_real_cif_hierarchy_requires_one_root_and_explicit_paths():
+    from pijl_silicon.drc.hierarchy import resolve_hierarchy
+    with pytest.raises(ValueError, match="at least one cell"):
+        resolve_hierarchy("gf180mcu", "/opt/pdks", {}, selectors=["nwelcheck"])
+    with pytest.raises(ValueError, match="exactly one hierarchy root"):
+        resolve_hierarchy("gf180mcu", "/opt/pdks", {("a",): {}, ("b",): {}},
+                          selectors=["nwelcheck"])
