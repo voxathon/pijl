@@ -244,8 +244,8 @@ def test_liberty_exhaustive_combinational_crosscheck_and_mismatch():
     assert mismatch is True
 
 
-def test_sky130_latch_hold_mismatch_is_preserved():
-    """Known engine/Liberty disagreement; do not turn this into an xfailing skip."""
+def test_sky130_latch_simultaneous_close_holds_captured_value():
+    """Control and data event deltas preserve the captured value."""
     graph = flatten(Netlist.load("sky130", root="/opt/pdks"), "sky130_fd_sc_hd__dlxtp_1")
     result = simulate_events(graph, [
         {"D": 0, "GATE": 0}, {"D": 1, "GATE": 1},
@@ -253,5 +253,71 @@ def test_sky130_latch_hold_mismatch_is_preserved():
     ])
     observed = [sample["Q"] for sample in result.samples]
     liberty_reference = [None, True, True, False]
-    assert observed == ["X", "1", "0", "0"]
-    assert observed[1:] != ["1" if value else "0" for value in liberty_reference[1:]]
+    assert observed == ["X", "1", "1", "0"]
+    assert observed[1:] == ["1" if value else "0" for value in liberty_reference[1:]]
+
+
+@pytest.mark.slow
+def test_sequential_liberty_check_latch_hold_agrees():
+    from pijl_silicon.sim.libcheck import check_sequential_cell
+
+    report = check_sequential_cell(
+        "sky130", "sky130_fd_sc_hd__dlxtp_1",
+        [{"D": 1, "GATE": 1}, {"D": 0, "GATE": 0}, {"D": 0, "GATE": 1}],
+        initial_state={"IQ": 0, "IQ_N": 1}, pdk_root="/opt/pdks",
+    )
+    assert report["vector_count"] == 3
+    assert [row["expected"]["Q"] for row in report["vectors"]] == ["1", "1", "0"]
+    assert [row["observed"]["Q"] for row in report["vectors"]] == ["1", "1", "0"]
+    assert [row["state_after"]["IQ"] for row in report["vectors"]] == [True, True, False]
+    assert report["errors"] == []
+    assert report["ok"] is True
+
+
+@pytest.mark.slow
+def test_sequential_liberty_check_requires_defined_state_and_binary_events():
+    from pijl_silicon.sim.libcheck import check_sequential_cell
+
+    with pytest.raises(ValueError, match="initial_state"):
+        check_sequential_cell(
+            "sky130", "sky130_fd_sc_hd__dlxtp_1", [{"D": 1, "GATE": 1}],
+            initial_state={"IQ": 0}, pdk_root="/opt/pdks",
+        )
+    with pytest.raises(ValueError, match="binary inputs"):
+        check_sequential_cell(
+            "sky130", "sky130_fd_sc_hd__dlxtp_1", [{"D": "X", "GATE": 1}],
+            initial_state={"IQ": 0, "IQ_N": 1}, pdk_root="/opt/pdks",
+        )
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    ("family", "cell", "events", "initial_state", "expected", "observed", "hold_inputs"),
+    [
+        (
+            "gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__latq_1",
+            [{"D": 0, "E": 1}, {"D": 1, "E": 0}, {"D": 1, "E": 1}],
+            {"IQ1": 1, "IQN1": 0}, ["0", "0", "1"], ["0", "0", "1"],
+            {"D": 1, "E": 0},
+        ),
+        (
+            "ihp-sg13g2", "sg13g2_dlhq_1",
+            [{"D": 1, "GATE": 1}, {"D": 0, "GATE": 0}, {"D": 0, "GATE": 1}],
+            {"IQ": 0, "IQN": 1}, ["1", "1", "0"], ["1", "1", "0"],
+            {"D": 0, "GATE": 0},
+        ),
+    ],
+)
+def test_real_latches_simultaneous_close_hold_agrees(
+    family, cell, events, initial_state, expected, observed, hold_inputs,
+):
+    from pijl_silicon.sim.libcheck import check_sequential_cell
+
+    report = check_sequential_cell(
+        family, cell, events, initial_state=initial_state, pdk_root="/opt/pdks",
+    )
+    assert [row["expected"]["Q"] for row in report["vectors"]] == expected
+    assert [row["observed"]["Q"] for row in report["vectors"]] == observed
+    assert report["vectors"][1]["mismatches"] == []
+    assert report["errors"] == []
+    assert report["ok"] is True

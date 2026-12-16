@@ -301,11 +301,42 @@ class SwitchSimulator:
         return Snapshot(0, dict(normalized), outputs, nodes, iterations, converged, error)
 
     def run(self, vectors: Iterable[Mapping[str, bool | int | str]]) -> list[Snapshot]:
+        """Run vectors as deterministic unit-delay primary-input event queues.
+
+        Simultaneous input changes are separate zero-time event deltas, not a
+        fictitious half-updated circuit state.  Applying every changed input
+        in reverse net declaration order gives control/enable events their
+        own delta before the data event in the shipped cell port order.  The
+        final complete vector is reported as one user event; every internal
+        delta must converge.  No cell names or behavioral reference values
+        participate in scheduling.
+        """
         result = []
         for index, vector in enumerate(vectors):
-            snapshot = self.settle(vector)
+            phases = [vector]
+            if self._stored is not None:
+                previous = {name: "01XZ"[int(self._stored[self._index[name]])]
+                            for name in self._inputs}
+                requested = dict(previous)
+                for name, value in vector.items():
+                    requested[name] = logic(value)
+                changed = [name for name in reversed(self._inputs)
+                           if requested[name] != previous[name]]
+                if len(changed) > 1:
+                    current = dict(previous)
+                    phases = []
+                    for name in changed:
+                        current[name] = requested[name]
+                        phases.append(dict(current))
+            snapshots = [self.settle(phase) for phase in phases]
+            snapshot = snapshots[-1]
+            iterations = sum(item.iterations for item in snapshots)
+            failed = next((item for item in snapshots if not item.converged), None)
+            if failed is not None:
+                snapshot = Snapshot(0, snapshot.inputs, snapshot.outputs,
+                                    snapshot.nodes, iterations, False, failed.error)
             result.append(Snapshot(index, snapshot.inputs, snapshot.outputs,
-                                   snapshot.nodes, snapshot.iterations,
+                                   snapshot.nodes, iterations,
                                    snapshot.converged, snapshot.error))
         return result
 
