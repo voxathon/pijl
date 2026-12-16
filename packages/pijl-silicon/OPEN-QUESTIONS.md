@@ -1347,3 +1347,66 @@ This fixes only oracle validity and comparison completeness. It does not make
 any metric agree, relax tolerance, or establish timing parity. Remaining
 candidate-model investigation belongs to STA/cf62. No stage, fixture freeze,
 score, RV32E benchmark, or PROCTOR claim follows.
+
+## OQ-004 continuation — integrated-main sky130/IHP physical controls (pre-handoff)
+
+These are independent executions of exact main source
+`c278d66e5fd44eb6b886f19027ccf7056e91a897`, not new route/e5ac or
+extract/0ef8 results. Those branches still exposed no tested sky DRC16/IHP
+VDD-VSS or public-port ready hash. `PDK_ROOT=/opt/pdks`; place and route used
+`designs/inverter/v1/generic.json` and both returned 0 on both families. For
+each family the installed standard-cell SPICE definition was extracted
+verbatim into scratch, including `.ends`, with only its `.subckt` name changed
+to `inverter`; the file was named `.spice` because this netgen rejects `.cdl`
+for these inputs. This scratch reference is not an append-only design fixture.
+The strict command was `python3 oracle/layout_verification.py FAMILY --cell
+inverter --gds ROUTED.gds --reference reference.spice --evidence-dir evidence
+--json report.json`.
+
+### sky130: 16 DRC reasons and no public top interface
+
+GDS SHA-256 is
+`a3bc2038a6a1d0f9dfabe1ef4ab6d811e243241ae9419e7c240eb5633907372b`;
+reference SHA-256 is
+`9cab2dacb85f8be2d4f0d9c61af681b91e786c0f123f522778efc5f3f4c64ed1`;
+Magic extraction SHA-256 is
+`cde3154f532ef3b2d9c3513ec09671e719593bd4fd8d5f9f566acef1aadb15d8`.
+Strict verification returned 1: 16 Magic DRC reasons (six `met1.2`, five
+`li.3`, five `li.c2`), `lvs_match=false`, and a valid detected open-device
+negative. Self comparison log SHA-256 is
+`16b0d94f463157ad8d9c091a5f0f0dbac5fa3927fb785f4d504d4cef338709cf`;
+open-control log SHA-256 is
+`76b95411550103094be5e07e7cb959064fa21a17a84dd59de6670744d52d6088`.
+The self log says netlists match uniquely after pin-list alteration, but has
+five missing reference pins and `Y|(no pins) **Mismatch**`, no `LVS Done.`
+sufficiency, and the unchanged strict predicate rejects it. The independent
+hierarchy diagnostic returned 1 (`diagnostic_complete=false`): topology again
+matches after flattening, but its resolved-positive log
+`a42c37f7e35472c7379caf5f54a3f89aeb83968ba872201b548e225c26f90441`
+retains those top-pin failures and the leaf-open log
+`dbdf022a194175a7a022b46903ec3a00c90264433e0fe294271f6828d7f4a6bd`
+is not accepted as a complete negative. GDS text has lowercase `a`/`y`, no
+`A`/`Y`, and three importable `VNB` top texts. This independently reproduces
+the still-live DRC16 and public-interface blockers; no hierarchy or pin
+mismatch is ignored.
+
+### IHP: this exact generated-reference workflow passes
+
+GDS SHA-256 is
+`4e8080564854aefa80c240e8f65709bfedfd102feb2ea3b8006d4151a7cb9717`;
+reference SHA-256 is
+`c3e9b7a23867b67f6f0e177094260727ccad17bca64f382040062fb4e71237c7`;
+Magic extraction SHA-256 is
+`e4a84ddd9757fbcf97b2f73c92aa07cae94728be0950d1aac6afd7c39d595e9e`.
+Strict verification returned 0: Magic DRC has zero reasons, self comparison
+log SHA-256
+`6afce3f1921e2fac995330f1534d43d27bc2624cdabad130150008ab8915b7a2`
+has unique netlist match, `Y|y`, `A|a`, `VSS|VSS`, `VDD|VDD`, equivalent pin
+lists and no alteration; open-device log
+`6436388b43b07d5bc7bd6524b7467e727968a403c1429f45c5cf556dcb799c04`
+is a valid explicit mismatch and the input reference is unchanged. The
+extracted wrapper is `.subckt inverter a y VDD VSS`. This is a narrow,
+reproducible routed-inverter oracle control, not a fixture frozen by the
+oracle, all-design/all-rule DRC result, extraction/RC agreement, or physical
+stage claim. It predates any route/e5ac IHP VDD/VSS handoff and will be rerun
+against that exact new hash rather than used to dismiss its work.
