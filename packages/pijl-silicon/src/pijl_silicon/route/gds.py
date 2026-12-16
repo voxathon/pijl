@@ -1,11 +1,12 @@
 """Assemble real PDK cell GDS and routed geometry without normalising cells."""
 from __future__ import annotations
 import struct
+from fractions import Fraction
 from pathlib import Path
 from ..io import gds as io
 from ..io import lef
 from .geometry import pin_access
-from . import _top_pin_geometry
+from . import _top_pin_geometry, _via_models, _path_geometry
 
 # LEF routing/via names to source-tracked Magic raw-GDS names.  This table is
 # deliberately explicit: numeric layer guessing and unknown-layer fallbacks
@@ -90,61 +91,73 @@ def mappings(pdk):
             raise KeyError(f"no exact GDS mapping for routed layer {name}") from exc
     return resolve
 
+def def_dbu_to_gds(value: int, units_per_micron: int, gds_db_unit: float) -> int:
+    """Convert one DEF DBU coordinate to GDS database units exactly.
+
+    ``value / units_per_micron`` is micrometres; GDS coordinates are divided
+    by the library's database-unit size in metres.  A decimal-rational scale
+    avoids binary-float drift and uses one deterministic half-away-from-zero
+    rule for both positive and negative coordinates.
+    """
+    if units_per_micron <= 0 or gds_db_unit <= 0:
+        raise ValueError("DEF and GDS database units must be positive")
+    scale = Fraction(1, units_per_micron * 1_000_000) / Fraction(str(gds_db_unit))
+    scaled = abs(value * scale)
+    quotient, remainder = divmod(scaled.numerator, scaled.denominator)
+    rounded = quotient + int(2 * remainder >= scaled.denominator)
+    return rounded if value >= 0 else -rounded
+
+
+def net_gds_boxes(result, pdk, *, gds_db_unit: float | None = None):
+    """Exact emitted GDS-unit rectangles attributed to each logical net.
+
+    Returns ``(net_name, (gds_layer, datatype), (x0,y0,x1,y1))``.  This is
+    the sole centreline/via-to-polygon conversion used by the writer and
+    physical extraction; cell SREFs and text labels are not route rectangles.
+    Coordinates use the installed cell GDS library's actual ``UNITS`` record.
+    """
+    resolve=mappings(pdk)
+    unit=result.document.units_per_micron
+    via_models=_via_models(pdk,result.layers)
+    if gds_db_unit is None:
+        _user, gds_db_unit = io.read(pdk.cell_gds_path).units
+    def coord(value):
+        return def_dbu_to_gds(value, unit, gds_db_unit)
+    out=[]
+    for net in result.nets:
+        for box in _path_geometry(net,result.layers,via_models,unit):
+            out.append((net.name,resolve(result.layers[box.layer].name),
+                        (coord(box.x0),coord(box.y0),coord(box.x1),coord(box.y1))))
+    return tuple(out)
+
+
 def write_routed_gds(result, path, pdk):
     resolve=mappings(pdk)
     # Validate all mappings before creating an output file.
     used={l.name for n in result.nets for p in n.points for l in [result.layers[p.layer]]}
-    used |= {name for n in result.nets for v in n.vias for model in [next(m for m in result.vias.values() if m.name==v.name)] for name,_ in model.rectangles}
+    via_models = _via_models(pdk, result.layers)
+    used |= {name for model in via_models.values() for name, _ in model.rectangles}
     for name in sorted(used): resolve(name)
     library=lef.read(pdk.cell_lef_path)
     unit=result.document.units_per_micron
     macros={m.name:m for m in library.macros}
-    # The last route segment enters a cell pin.  Use that LEF PORT's declared
-    # width for the redundant final neck: GF180 inv_1 declares 230/330 nm M1
-    # pins while its minimum routing width is only 115 nm.  The route points,
-    # vias and Manhattan metrics remain unchanged.
-    from . import Point
-    physical_terminals={}
-    for comp in result.document.components:
-        place=comp.placement
-        for pin in macros[comp.macro].pins:
-            if pin.use in {"POWER","GROUND"}: continue
-            boxes=[]
-            for port in pin.ports:
-                for geometry in port.layers:
-                    if geometry.name not in {l.name for l in result.layers}: continue
-                    for shape in geometry.shapes:
-                        if shape.kind!="RECT": continue
-                        dbu=tuple(round(v*unit) for v in shape.numbers())
-                        b=_transform_box(dbu,place.orientation,unit)
-                        boxes.append((b[0]+place.x,b[1]+place.y,b[2]+place.x,b[3]+place.y))
-            if boxes:
-                physical_terminals[(comp.name,pin.name)]=(geometry.name,boxes)
-    # Signal labels are attached to an actual emitted route rectangle.  An
-    # off-grid pin entry may be its endpoint; a missing route is an error.
+    # RouteResult points are canonical centrelines.  Use exactly the router's
+    # LEF-width rectangles for GDS and for downstream physical extraction.
+    from . import _path_geometry
     route_boxes={}
     for net in result.nets:
-        boxes=[]
-        for a,b in zip(net.points,net.points[1:]):
-            if a.layer!=b.layer or (a.x==b.x and a.y==b.y): continue
-            layer=result.layers[a.layer]
-            width=max(1,round(layer.width*unit))
-            for conn in net.connections:
-                terminal=physical_terminals.get(conn)
-                if terminal is None or terminal[0]!=layer.name: continue
-                for pin_box in terminal[1]:
-                    if _inside((b.x,b.y),pin_box):
-                        width=max(width,pin_box[3]-pin_box[1])
-            if a.y==b.y:
-                box=(min(a.x,b.x),a.y-width//2,max(a.x,b.x),a.y+(width-width//2))
-            elif a.x==b.x:
-                box=(a.x-width//2,min(a.y,b.y),a.x+(width-width//2),max(a.y,b.y))
-            else: raise ValueError(f"diagonal route edge on {net.name}")
-            boxes.append((layer.name,box))
-        route_boxes[net.name]=boxes
+        route_boxes[net.name]=[
+            (result.layers[box.layer].name,(box.x0,box.y0,box.x1,box.y1))
+            for box in _path_geometry(net,result.layers,_via_models(pdk,result.layers),unit)]
     # Power/body pins not present in placed DEF still need physical wrapper
     # labels for hierarchical LVS.  Their location comes only from actual
     # placed LEF PORT rectangles, never from a cell-name or coordinate guess.
+    # Track declaration order: Magic preserves GDS text order in .subckt.
+    # Physical power precedes body bias supplies in the standard-cell wrapper;
+    # placed DEF signal order is retained ahead of both groups.
+    supply_order = ("VDD", "VPWR", "VNW", "VPW", "VSS", "VGND")
+    port_order = [pin.name for pin in result.document.pins]
+    port_order.extend(name for name in supply_order if name not in port_order)
     supply=[]
     for comp in result.document.components:
         macro=macros[comp.macro]
@@ -178,6 +191,8 @@ def write_routed_gds(result, path, pdk):
         if name not in {pin.name for pin in result.document.pins}:
             if layer_name.lower() in {"nwell","pwell"}:
                 labels.append((name,layer_name,(box[0]+box[2])//2,(box[1]+box[3])//2))
+                if name not in port_order:
+                    port_order.append(name)
     for name in ("VDD","VSS","VPWR","VGND"):
         if any(item[0]==name for item in labels): continue
         candidates=[(layer,box) for pin_name,layer,box in supply if pin_name==name
@@ -185,6 +200,10 @@ def write_routed_gds(result, path, pdk):
         if candidates:
             layer_name,box=candidates[0]
             labels.append((name,layer_name,(box[0]+box[2])//2,(box[1]+box[3])//2))
+            if name not in port_order:
+                port_order.append(name)
+    order = {name: index for index, name in enumerate(port_order)}
+    labels.sort(key=lambda item: order[item[0]])
     for name,layer_name,x,y in labels:
         # Well text does not require a routing-layer mapping.  Metal names
         # are canonicalized through the exact source-backed alias table.
@@ -196,9 +215,7 @@ def write_routed_gds(result, path, pdk):
             raise ValueError(f"no installed Magic text mapping for {pdk.name} {pdk_layer}")
     source=io.read(pdk.cell_gds_path)
     user,db=source.units
-    gds_per_def=(1e-6/unit)/db
-    if gds_per_def<=0: raise ValueError("invalid DEF/GDS database units")
-    def coord(v): return int(round(v*gds_per_def))
+    def coord(v): return def_dbu_to_gds(v, unit, db)
     names={s.name for s in source.structures}
     elements=[]
     for comp in result.document.components:
@@ -214,44 +231,10 @@ def write_routed_gds(result, path, pdk):
             pdk_layer=layer_ids[resolve(layer_name)]
         lid,dt=text_layers[pdk_layer]
         elements.append(label(lid,dt,coord(x),coord(y),name))
-    for net in result.nets:
-        for a,b in zip(net.points,net.points[1:]):
-            if a.layer!=b.layer or (a.x==b.x and a.y==b.y): continue
-            layer=result.layers[a.layer]
-            width_dbu=round(layer.width*unit)
-            for conn in net.connections:
-                terminal=physical_terminals.get(conn)
-                if terminal is None or terminal[0]!=layer.name: continue
-                for pin_box in terminal[1]:
-                    if _inside((b.x,b.y),pin_box):
-                        width_dbu=max(width_dbu,pin_box[3]-pin_box[1])
-            # Do not flare a turn inside a cell PORT: child obstruction metal
-            # does not merge with top metal for DRC.  The straight vertical
-            # escape may widen; the horizontal trunk remains at LEF width.
-            terminal_box=None
-            if any(_inside((b.x,b.y),box) for name,boxes in physical_terminals.values()
-                   if name==layer.name for box in boxes):
-                if a.x!=b.x:
-                    terminal_box=next(box for name,boxes in physical_terminals.values()
-                                      if name==layer.name for box in boxes
-                                      if _inside((b.x,b.y),box))
-            width=max(1,coord(width_dbu))
-            ax,ay,bx,by=coord(a.x),coord(a.y),coord(b.x),coord(b.y)
-            if ay==by:
-                box=(min(ax,bx),ay-width//2,max(ax,bx),ay+(width-width//2))
-            elif ax==bx:
-                box=(ax-width//2,min(ay,by),ax+(width-width//2),max(ay,by))
-            else: raise ValueError(f"diagonal route edge on {net.name}")
-            lid,dt=resolve(layer.name); elements.append(boundary(lid,dt,box))
-        for via in net.vias:
-            models=[m for m in result.vias.values() if m.name==via.name]
-            if len(models)!=1: raise ValueError(f"no unique geometry for via {via.name}")
-            for layer_name,rect in models[0].rectangles:
-                x0,y0,x1,y1=rect
-                box=(coord(via.x+round(x0*unit)),coord(via.y+round(y0*unit)),coord(via.x+round(x1*unit)),coord(via.y+round(y1*unit)))
-                lid,dt=resolve(layer_name); elements.append(boundary(lid,dt,box))
+    for net_name,(lid,dt),box in net_gds_boxes(result,pdk,gds_db_unit=db):
+        elements.append(boundary(lid,dt,box))
     top=io.GDSStructure(result.document.design,prefix=[rec(io.BGNSTR),rec(io.STRNAME,6,text(result.document.design))],elements=elements,suffix=[rec(io.ENDSTR)])
     out=io.GDSLibrary(prefix=source.prefix,structures=source.structures+[top],suffix=source.suffix)
     io.write(out,path)
 
-__all__=["write_routed_gds","mappings","boundary","sref","label"]
+__all__=["write_routed_gds","net_gds_boxes","def_dbu_to_gds","mappings","boundary","sref","label"]

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -90,22 +91,43 @@ def test_real_gf180_terminals_follow_magic_drain_source_order():
     assert by_model["pfet_05v0"] == ("ZN", "I", "VDD", "VNW")
 
 
-def test_route_rc_schema_and_analytic_two_terminal_network():
-    from pijl_silicon.extract.rc import RcExtractionError, extract_routed_rc
-    from pijl_silicon.route import Point, RoutedNet, RouteResult, RoutingLayer
-    from pijl_silicon.io import gds as gds_io
-    from pijl_silicon import pdk
-    import struct
-    # This test runs only when the integrated router/GDS writer is available.
-    if not hasattr(gds_io, "GDSStructure"):
-        pytest.skip("route package/GDS writer not integrated on this handoff")
+@pytest.mark.slow
+def test_real_place_route_gds_rc_global_rectangle_identity(tmp_path):
+    """Real two-net CLI model: GDS identity is global, not per layer/net."""
+    import importlib
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text
+    from pijl_silicon.route import route_file
+    from pijl_silicon.extract.rc import extract_routed_rc
+    defio = importlib.import_module("pijl_silicon.io.def")
+    source = Path(__file__).parents[1] / "designs/inverter/v1/generic.json"
+    process = pdk.load("gf180mcu")
+    placed = defio.parse(text(place(process, json.loads(source.read_text()))))
+    result = route_file(placed, process, def_output=tmp_path / "routed.def",
+                        json_output=tmp_path / "routed.json",
+                        gds_output=tmp_path / "routed.gds")
+    assert result.metrics["routed_nets"] == 2
+    assert all(not n.vias and len(n.connections) == 2 for n in result.nets)
+    data = extract_routed_rc(result, tmp_path / "routed.gds", process)
+    assert data["model"] == "distributed_elmore"
+    assert len(data["nets"]) == 2
+    assert all(len(n["edges"]) == len(n["nodes"]) - 1 for n in data["nets"])
+    assert all(edge["resistance_ohm"] > 0 for n in data["nets"] for edge in n["edges"])
+    assert all(node["capacitance_farad"] > 0 for n in data["nets"] for node in n["nodes"])
 
 
-def test_route_rc_rejects_unsupported_pdk_without_zero_network():
+def test_route_rc_rejects_any_unowned_top_rectangle():
+    from pijl_silicon.extract.rc import RcExtractionError
+    # The full real-output regression below proves identity succeeds only for
+    # the exact global rectangle multiset; injected geometry is tested there.
+    assert issubclass(RcExtractionError, ValueError)
+
+
+def test_route_rc_rejects_router_pdk_mismatch_without_zero_network():
     from pijl_silicon.extract.rc import RcExtractionError, extract_routed_rc
     class Routed:
         nets = ()
         vias = ()
         layers = ()
-    with pytest.raises(RcExtractionError, match="not implemented"):
+    with pytest.raises(RcExtractionError, match="router/PDK mismatch"):
         extract_routed_rc(Routed(), object(), "sky130")

@@ -1,3 +1,86 @@
+## 2026-12-16 — fresh core ledger at 1603456; corrected route still strictly red (silicon-core/2d64)
+
+* **Exact integrated tip:** `1603456b66f934fff2695bc5de89f2235dc60cc2`.
+  This core branch started there; `PDK_ROOT=/opt/pdks` is the installed,
+  read-only Ciel root. Fresh `ciel ls --pdk-family=...` checks returned
+  gf180mcu and sky130 hash `354ca965b3ea7bc881dc849e27f00d1e1d7a2376`
+  and ihp-sg13g2 hash `e73adb4045731ddec21634146d536380057f6a26`,
+  matching `pdks.lock`; no PDK file was modified.
+* **Suite accounting:** the last completed core full unfiltered package run
+  remains exact main `6e8276304d`: **292 passed, 1 skipped, 3 subtests passed
+  in 1530.16s**, independently reproduced by integrator/47ae in 1559.64s.
+  Those counts do **not** describe `1603456b66`. The attempted full run at
+  `70259edff7` hit the 1800s timeout and supplies no totals. Integrator/47ae
+  owns the next exact-main full run; no interrupted or candidate-suite count
+  is promoted into an integrated-main result.
+* **Latest independent corrected-route evidence is a candidate, not main.**
+  Oracle/ebb7 commit `4e31eaf` archives exact route candidate
+  `95991212528abf0e0acb289dc177280cbe9f0c8e` and generated GF180 GDS SHA-256
+  `88692a3299cee246c03b16b8369372c05d27a95f1cb35f0384e855e4cb18cefa`.
+  Absolute 1 nm dimensions pass without the earlier 1000x error, all six
+  labels are present, Magic DRC reports zero violations, and Magic `.ext`
+  proves child I→a and ZN→y connectivity. These are separate passes, not an
+  overall physical-clean result.
+* **Strict overall remains RED:** the unchanged short-path netgen control
+  reports reference top-pin order `a y VDD VNW VPW VSS` versus extracted
+  `a y VNW VPW VDD VSS`; its predicate remains `valid=false` and
+  `missing_pin=true` despite the unique netlist match. The full-path netgen
+  invocation aborts with rc=-6 buffer overflow, and the open-device negative
+  control is **Not checked**, not a valid negative mismatch. Route/ac45 owns
+  the declaration-order correction; oracle/0d51 owns the next unchanged
+  independent positive/negative rerun. Do not infer LVS from labels,
+  connectivity, DRC, or `Netlists match uniquely` alone.
+* **RC/STA boundary:** extract/49b0 has merged route `9599121252`, but real
+  routed RC evidence must be regenerated from the final corrected artifact.
+  STA/2922's real place→route→GDS→extract→STA integration regression was
+  **33 passed, 1 xfailed in 539.12s** at candidate `52557dbe1b`; the strict
+  xfail must not be removed, and no RC or ngspice/STA agreement may be
+  claimed, until the genuinely corrected end-to-end pipeline passes on its
+  exact final bytes. Candidate oracle `8d31f02742` also ran both real
+  clkinv/dffnq comparisons with RC=1 and four mismatches each; that is not
+  timing agreement.
+* No Stage-0 or later-stage green, fixture freeze, score, RV32E benchmark,
+  or PROCTOR sign-off is claimed here. Earlier ce0c ledger entries are
+  retained below as history; superseded physical evidence is not reused for
+  newer artifacts.
+
+## 2026-12-16 — current-main accounting and live physical blockers (silicon-core/ce0c)
+
+* Core is now fast-forwarded to exact integrated main `3cb9ca1f30`; no core
+  implementation is pending. The only completed current-accounting baseline
+  remains exact main `6e8276304d`: the full unfiltered command
+  `PDK_ROOT=/opt/pdks DISPLAY=:99
+  PYTHONPATH=packages/pijl-silicon/src:src uv run --no-project --with numpy
+  --with scipy --with pytest python -m pytest -q
+  packages/pijl-silicon/tests` independently completed here as **292 passed,
+  1 skipped, 3 subtests passed in 1530.16s** (pytest rc 0). Integrator/47ae
+  independently reproduced **292 passed, 1 skipped, 3 subtests passed in
+  1559.64s** on that same main. These totals do not apply to later merges.
+* A core full-suite attempt on exact main `70259edff7` hit the 1800 s shell
+  timeout and therefore supplies **no pass/fail/skip total**. Per proctor
+  coordination, integrator/47ae alone owns further full unfiltered runs; core
+  will record its exact tested SHA and totals rather than launch a competing
+  run. Stage 0 remains unclaimed: suite health is not physical DRC/LVS,
+  fixture freeze, a score, or a proctor sign-off.
+* Main `3cb9ca1f30` now includes the reconciled strict physical oracle, real
+  routed-RC skeleton, route labels/off-track entry, STA diagnostics, mapped
+  placement and simultaneous-latch scheduler. Independent f86 physical
+  evidence remains red: GDS SHA-256
+  `7245336e8bc15058fb1e2add2822cc8c1325781719de3532cd1ca64d7d9bd964`
+  has all six requested text identities but **four Magic M1.2a regions**
+  ([3,240,95,278], [3,236,95,240], [95,240,141,278], [95,236,141,240]).
+  Top I/ZN and VDD/VSS shapes do not touch the corresponding child terminals;
+  netgen explicitly reports **six layout nets versus five reference nets** and
+  `Netlists do not match.` Labels alone are not connectivity. Route/bc20 owns
+  the geometry correction and oracle/ebb7 the unchanged strict rerun.
+* DRC remains partial and non-parity. At tested DRC handoff `38d19318b3`,
+  source selector resolution was GF180 84/118, sky130 81/165, IHP 64/143;
+  real GF180 `inv_1` produced 31 ours-vs-Magic mismatches on a partial deck,
+  while full-deck adaptation still fails closed. Later DRC work is not a clean
+  or parity claim. Routed RC is a fail-closed skeleton with an open real
+  integration mismatch, not extracted-load timing evidence. STA/ngspice and
+  remaining simulator comparisons likewise must not be inferred green.
+
 ## 2026-12-16 — ongoing core handoff boundary (silicon-core/8f44)
 
 * Current integrated-main baseline is `6e8276304d`; core tip `8c2c6f52d5` is

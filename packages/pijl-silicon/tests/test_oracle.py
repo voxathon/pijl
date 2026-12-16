@@ -783,3 +783,14 @@ Circuits match uniquely.
         self.assertTrue(result["not_checked_reported"])
         self.assertFalse(result["valid"])
         self.assertFalse(result["mismatch_valid"])
+
+
+def test_sta_ngspice_controls_and_waveform_validity():
+    import sta_ngspice
+
+    # Real negative controls for source identity, numeric comparison and an
+    # unavailable external oracle. This is not a real-PDK agreement test.
+    sta_ngspice.self_test()
+    rows = [(0.0, 0.0, 1.8), (1e-12, 0.0, 0.9), (2e-12, 0.0, 0.0)]
+    assert sta_ngspice.crossings(rows, 1, 0.0) == []
+    assert sta_ngspice.crossings(rows, 2, 0.45) == [1.5e-12]
