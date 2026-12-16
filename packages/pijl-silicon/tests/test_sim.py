@@ -617,3 +617,48 @@ def test_real_sky130_metal_delay_output_gate_is_not_extra_input():
     assert [row["observed"]["X"] for row in report["vectors"]] == ["0", "1"]
     assert report["errors"] == []
     assert report["ok"] is True
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("family", ["gf180mcu", "sky130", "ihp-sg13g2"])
+def test_register_file_explicit_x_reference_exact_reads_and_unchanged_v3(family):
+    """Bounded reads agree exactly with the independent explicit-X reference."""
+    import hashlib
+    import sys
+    package = Path(__file__).parents[1]
+    sys.path.insert(0, str(package / "designs" / "tools"))
+    import check_register_file_unknown as unknown_reference
+
+    controls = unknown_reference.self_test()
+    assert controls["ok"] is True
+    assert controls["initial_unknown_bits"] == 128
+    assert controls["negative_controls"] == {
+        "expected_X_observed_0": 1,
+        "expected_0_observed_X": 1,
+        "expected_X_observed_1": 1,
+        "expected_1_observed_0": 1,
+    }
+
+    artifact = package / "designs" / "register_file" / "v3" / f"{family}.json"
+    report_path = package / "designs" / "register_file" / "v1" / "unknown_state_read_report.json"
+    captured = json.loads(report_path.read_text(encoding="utf-8"))
+    saved = next(item for item in captured["families"] if item["pdk"] == family)
+    assert saved["design_sha256"] == hashlib.sha256(artifact.read_bytes()).hexdigest()
+
+    # run_family constructs MappedDesignSimulator without reset or initial state.
+    # Its reference applies each write only after the rising-edge transistor event.
+    report = unknown_reference.run_family(family, random_count=2)
+    assert report["reference"] == unknown_reference.REFERENCE_VERSION
+    assert report["comparison"] == "exact string equality per scalar output; X is not a wildcard"
+    assert report["reset_or_initial_state_injected"] is False
+    assert report["observations"] == 160
+    assert report["converged_events"] == 20
+    assert report["nonconverged_events"] == []
+    assert report["mismatch_count"] == 0
+    assert report["mismatches"] == []
+    assert report["expected_value_histogram"] == {"0": 28, "1": 52, "X": 80}
+    assert report["observed_value_histogram"] == report["expected_value_histogram"]
+    assert report["expected_unknown_read_bits"] == 80
+    assert report["ok"] is True
+    # This also pins the real artifact digest and every bounded diagnostic.
+    assert report == saved
