@@ -186,3 +186,25 @@ The probe requires two actual `d` values `in=1 out=0` and `in=0 out=1`, after
 `tclsh` loading of `tclirsim.so` also fails with undefined `Tk_SetClassProcs`;
 no alternate simulator was substituted. A usable headless/X environment and
 real GF180/IHP parameter decks remain external prerequisites.
+
+## OQ-009 — GF180 Magic known-error DRC control is not reported
+
+`oracle/magic_drc.py` runs Magic 8.3 rev 715 with the installed, read-only
+`gf180mcuA.magicrc` and the documented `drc style drc(full)`.  The real NAND2
+positive control is clean.  A temporary 100 x 50 nm `m1` rectangle is saved by
+Magic as `metal1 rect 0 0 20 10`, but `drc check; drc listall why` reports no
+violations.  The same probe reports a real `met1.6` violation for sky130 and
+IHP, with internal and nanometre boxes.  Therefore the GF180 known-error
+control is **failed**, not normalized to clean.  Do not use the clean GF180
+NAND2 result as evidence that the DRC deck is complete; investigate the
+installed GF180 rule/style selection independently.
+
+Command:
+```sh
+PDK_ROOT=/opt/pdks python3 packages/pijl-silicon/oracle/magic_drc.py \
+  --all --evidence-dir /tmp/pijl-oracle-drc
+```
+Observed matrix: all three `real_cell` controls passed with zero violations;
+`gf180mcu/known_error` failed with zero violations; `sky130/known_error` and
+`ihp-sg13g2/known_error` passed with one violation each.  This is oracle
+compatibility evidence, not a pijl-silicon DRC score or fixture freeze.
