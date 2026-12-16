@@ -23,7 +23,6 @@ import re
 import shutil
 import subprocess
 import sys
-from decimal import Decimal
 from typing import Sequence
 
 ROOT = Path(__file__).resolve().parent
@@ -52,8 +51,7 @@ def paths(root: Path, family: str) -> dict[str, Path]:
     }
 
 
-def reference_cell(gds: Path, family: str, cell: str, workspace: Path,
-                   *, magic: str, pdk_root: Path) -> Path:
+def reference_cell(family: str, workspace: Path, *, pdk_root: Path) -> Path:
     """Read one installed SPICE cell without modifying its source."""
     source = paths(pdk_root, family)["reference"]
     if not source.is_file():
@@ -69,7 +67,6 @@ def reference_cell(gds: Path, family: str, cell: str, workspace: Path,
 
 def execute_magic(family: str, cell: str, gds: Path, reference: Path,
                   workspace: Path, *, magic: str, pdk_root: Path) -> dict:
-    item = INSTALLED[family]
     rcfile = magicrc_path(pdk_root, family)
     if not Path(magic).is_file() or not rcfile.is_file() or not gds.is_file():
         raise RuntimeError("required Magic, GDS or startup file is missing")
@@ -137,53 +134,63 @@ def _open_one_device(reference: Path, cell: str, destination: Path) -> dict:
     }
 
 
+def lvs_predicate(raw: str, comparison_log: str, returncode: int = 0) -> dict:
+    """Parse completed netgen output without accepting exit status alone."""
+    circuit = "Circuits match uniquely." in raw
+    nets = "Netlists match uniquely." in comparison_log
+    pins_reported = "Cell pin lists are equivalent." in raw
+    pin_mismatch = bool(re.search(r"(?im)^.*pin.*(?:mismatch|not equivalent)", raw))
+    explicit_mismatch = "Result: Netlists do not match." in raw
+    log_explicit_mismatch = "Netlists do not match." in comparison_log
+    done = "LVS Done." in raw
+    return {
+        "circuits_match_uniquely": circuit,
+        "netlists_match_uniquely": nets,
+        "pin_lists_equivalent_reported": pins_reported,
+        "pin_mismatch_reported": pin_mismatch,
+        "explicit_mismatch": explicit_mismatch,
+        "log_explicit_mismatch": log_explicit_mismatch,
+        "lvs_done": done,
+        "valid": returncode == 0 and circuit and nets and not pin_mismatch and done,
+        "mismatch_valid": returncode == 0 and explicit_mismatch
+                          and log_explicit_mismatch and done and not circuit and not nets,
+    }
+
+
 def compare_netlists(reference: Path, extracted: Path, cell: str, family: str,
                      workspace: Path, *, netgen: str, pdk_root: Path) -> dict:
     setup = paths(pdk_root, family)["netgen"]
     if not setup.is_file():
         raise FileNotFoundError(setup)
-    script = workspace / "compare.tcl"
-    for path in (reference, extracted, setup):
-        if any(c in str(path) for c in "{}\n\r"):
-            raise ValueError("Tcl-unsafe oracle path")
-    # Tcl does not perform backslash-newline substitution inside a braced
-    # word.  The installed Debian netgen `lvs` proc splits that word as a
-    # filename/cell pair, so each source is its own ordinary braced argument.
-    script.write_text(
-        f'lvs {{{reference.resolve()} {cell}}} '
-        f'{{{extracted.resolve()} {cell}}} '
-        f'{{{setup}}} {{{workspace / "comp.out"}}}\nquit\n',
-        encoding="utf-8")
-    env = dict(os.environ, PDK_ROOT=str(variant_root(pdk_root, family).parent))
-    if family == "ihp-sg13g2":
-        env["PDK"] = family
-    run = subprocess.run([netgen, "-batch", "source", str(script)], cwd=workspace,
-                         env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                         stderr=subprocess.STDOUT, text=True, errors="replace",
-                         check=False)
+    # Pass each file/cell pair as one command-line word, matching the PDK
+    # workflow. Do not use quoted Tcl words here: netgen parses its own argv.
+    log = workspace / "comp.out"
+    command = [netgen, "-batch", "lvs", f"{reference.resolve()} {cell}",
+               f"{extracted.resolve()} {cell}", str(setup), str(log)]
+    try:
+        run = subprocess.run(command, cwd=workspace, stdin=subprocess.DEVNULL,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             text=True, errors="replace", timeout=300, check=False)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return {"command": command, "setup": str(setup), "valid": False,
+                "failure": f"{type(error).__name__}: {error}"}
     raw = run.stdout
-    log = workspace / "netgen.log"
-    log.write_text(raw, encoding="utf-8")
-    circuit = "Circuits match uniquely." in raw
-    nets = "Netlists match uniquely." in raw
-    pins_reported = "Cell pin lists are equivalent." in raw
-    pin_mismatch = bool(re.search(r"(?im)^.*pin.*(?:mismatch|not equivalent)", raw))
-    return {
-        "command": [netgen, "-batch", "source", str(script)],
+    log = workspace / "comp.out"
+    netgen_log = workspace / "netgen.log"
+    netgen_log.write_text(raw, encoding="utf-8")
+    comparison_log = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
+    result = {
+        "command": command,
         "returncode": run.returncode,
-        "script": str(script),
         "setup": str(setup),
         "log": str(log),
-        "log_sha256": sha256(log),
+        "netgen_stdout": str(netgen_log),
+        "log_sha256": sha256(log) if log.exists() else None,
         "log_tail": raw[-12000:],
-        "circuits_match_uniquely": circuit,
-        "netlists_match_uniquely": nets,
-        "pin_lists_equivalent_reported": pins_reported,
-        "pin_mismatch_reported": pin_mismatch,
-        "lvs_done": "LVS Done." in raw,
-        "valid": run.returncode == 0 and circuit and nets
-                 and not pin_mismatch and "LVS Done." in raw,
+        "comparison_log_tail": comparison_log[-8000:],
     }
+    result.update(lvs_predicate(raw, comparison_log, run.returncode))
+    return result
 
 
 def verify(gds: Path, reference: Path | None, family: str, cell: str,
@@ -196,8 +203,7 @@ def verify(gds: Path, reference: Path | None, family: str, cell: str,
     work = evidence / "work"
     work.mkdir(exist_ok=True)
     if reference is None:
-        reference = reference_cell(gds, family, cell, work, magic=magic,
-                                   pdk_root=pdk_root)
+        reference = reference_cell(family, work, pdk_root=pdk_root)
     reference = reference.resolve()
     report = {
         "schema": "pijl-silicon-layout-oracle/1",
@@ -232,10 +238,13 @@ def verify(gds: Path, reference: Path | None, family: str, cell: str,
             pdk_root=pdk_root)
     positive = report["controls"]["self_match"]["valid"]
     negative = report["controls"].get("open_device", {}).get("valid")
+    negative_detected = report["controls"].get("open_device", {}).get(
+        "mismatch_valid", False)
     report["lvs_match"] = positive
-    report["negative_control_detected"] = negative is False if negative_control else None
+    report["negative_control_detected"] = negative_detected if negative_control else None
     report["valid"] = bool(report["drc_clean"] and positive and
-                           (negative is False if negative_control else True))
+                           (negative is False and negative_detected
+                            if negative_control else True))
     return report
 
 

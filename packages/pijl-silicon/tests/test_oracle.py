@@ -439,3 +439,49 @@ def test_real_cell_drc_comparison_preserves_execution_blocker():
     assert "alldiffmv" in cell["ours"]["error"]
     assert cell["agreement"] is None
     assert cell["magic"]["reasons"] == []
+
+
+class ArbitraryLayoutOracleTests(unittest.TestCase):
+    def test_lvs_predicate_requires_comparison_log_and_completion(self):
+        module = load("layout_verification")
+        good = module.lvs_predicate(
+            "Result: Circuits match uniquely.\nLVS Done.\n",
+            "Netlists match uniquely.\n", 0)
+        self.assertTrue(good["valid"])
+        self.assertFalse(good["mismatch_valid"])
+        # A process exit of zero and match text alone are insufficient.
+        self.assertFalse(module.lvs_predicate(
+            "Result: Circuits match uniquely.\nLVS Done.\n", "", 0)["valid"])
+        self.assertFalse(module.lvs_predicate(
+            "Result: Circuits match uniquely.\n", "Netlists match uniquely.\n", 0)["valid"])
+        bad = module.lvs_predicate(
+            "Result: Netlists do not match.\nLVS Done.\n",
+            "Netlists do not match.\n", 0)
+        self.assertFalse(bad["valid"])
+        self.assertTrue(bad["mismatch_valid"])
+
+    def test_lvs_predicate_preserves_pin_mismatch_and_no_false_pin_success(self):
+        module = load("layout_verification")
+        text = ("Port pin A mismatch.\nResult: Circuits match uniquely.\n"
+                "Netlists match uniquely.\nLVS Done.\n")
+        parsed = module.lvs_predicate(text, "Netlists match uniquely.\n")
+        self.assertFalse(parsed["valid"])
+        self.assertTrue(parsed["pin_mismatch_reported"])
+        self.assertFalse(parsed["pin_lists_equivalent_reported"])
+
+    def test_explicit_cell_is_copied_byte_for_byte_not_reconstructed(self):
+        module = load("layout_verification")
+        with tempfile.TemporaryDirectory() as temporary:
+            work = Path(temporary)
+            source = module.paths(Path("/opt/pdks"), "gf180mcu")["reference"]
+            copied = module.reference_cell("gf180mcu", work, pdk_root=Path("/opt/pdks"))
+            self.assertEqual(copied.read_bytes(), source.read_bytes())
+            self.assertNotEqual(copied.resolve(), source.resolve())
+
+    def test_default_cells_map_to_installed_inverters(self):
+        module = load("layout_verification")
+        self.assertEqual(module.DEFAULT_CELLS, {
+            "gf180mcu": "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+            "sky130": "sky130_fd_sc_hd__inv_1",
+            "ihp-sg13g2": "sg13g2_inv_1",
+        })
