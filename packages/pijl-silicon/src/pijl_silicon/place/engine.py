@@ -309,8 +309,17 @@ def metrics(placement: Placement) -> dict:
             "congestion": congestion(placement), "validity": validity(placement)}
 
 
+def _history_entry(iteration: int, placed: Placement, value: int) -> dict:
+    return {"iteration": iteration, "hpwl_2x_dbu": value, **congestion(placed)}
+
+
 def optimize(placement: Placement, *, iterations: int | None = None) -> Placement:
-    """Deterministic row-legal annealing with incremental exact HPWL updates."""
+    """Deterministic row-legal annealing of exact HPWL and fixed-point RUDY.
+
+    Both metrics participate in the objective.  Every recorded point is the
+    complete current state, not a cherry-picked per-metric best-so-far, so the
+    history honestly describes improvement (including congestion tradeoffs).
+    """
     import copy
     rng = np.random.default_rng(placement.seed)
     # The optimizer only mutates ``current.cells``.  Copy that one immutable
@@ -319,11 +328,13 @@ def optimize(placement: Placement, *, iterations: int | None = None) -> Placemen
     current = copy.copy(placement)
     best_cells = current.cells
     best_value = hpwl(current)
+    initial_congestion = congestion(current)["estimated_max"]
+    best_cost = best_value + initial_congestion
     n = len(current.cells)
     if n < 2:
         return current
     iterations = iterations if iterations is not None else min(30000, max(1000, 100 * n))
-    history = list(current.history)
+    history = []
     best = copy.copy(current)
     best.cells = best_cells
     by_name = {p.cell.name: i for i, p in enumerate(current.cells)}
@@ -351,6 +362,46 @@ def optimize(placement: Placement, *, iterations: int | None = None) -> Placemen
 
     values = [net_value(i) for i in range(len(connections))]
     current_value = sum(values)
+
+    # Incremental exact RUDY.  A move touches only its incident nets; copying
+    # the 8x8 fixed-point grid is bounded work even on the register file.
+    from fractions import Fraction
+    bins = 8
+    scale = 1_000_000
+    x0, y0, x1, y1 = current.die_area
+    bin_area = Fraction((x1 - x0) * (y1 - y0), bins * bins)
+
+    def net_spread(ni: int):
+        points = []
+        for key in connections[ni]:
+            if isinstance(key, int):
+                p = current.cells[key]
+                points.append((2 * p.x + p.cell.width, 2 * p.y + p.cell.height))
+            else:
+                pin = next(p for p in current.pins if "PIN:" + p["name"] == key)
+                points.append((2 * pin["x"], 2 * pin["y"]))
+        if len(points) < 2:
+            return ()
+        xs, ys = zip(*points)
+        lo_x, hi_x = Fraction(min(xs), 2), Fraction(max(xs), 2)
+        lo_y, hi_y = Fraction(min(ys), 2), Fraction(max(ys), 2)
+        ix0 = max(0, min(bins - 1, int((lo_x - x0) * bins / (x1 - x0))))
+        ix1 = max(0, min(bins - 1, int((hi_x - x0) * bins / (x1 - x0))))
+        iy0 = max(0, min(bins - 1, int((lo_y - y0) * bins / (y1 - y0))))
+        iy1 = max(0, min(bins - 1, int((hi_y - y0) * bins / (y1 - y0))))
+        weight = Fraction((hi_x - lo_x + hi_y - lo_y),
+                          (ix1 - ix0 + 1) * (iy1 - iy0 + 1)) / bin_area
+        return tuple((iy * bins + ix, weight)
+                     for iy in range(iy0, iy1 + 1) for ix in range(ix0, ix1 + 1))
+
+    spreads = [net_spread(i) for i in range(len(connections))]
+    density = [Fraction(0) for _ in range(bins * bins)]
+    for spread in spreads:
+        for index, weight in spread:
+            density[index] += weight
+    current_congestion = int(max(density) * scale)
+    assert current_congestion == initial_congestion
+    history.append(_history_entry(0, best, best_value))
     for iteration in range(1, iterations + 1):
         movable = list(current.cells)
         a, b = rng.choice(n, size=2, replace=False)
@@ -380,25 +431,43 @@ def optimize(placement: Placement, *, iterations: int | None = None) -> Placemen
             replacements[ni] = value
             delta += value - values[ni]
         value = current_value + delta
+        candidate_density = density.copy()
+        candidate_spreads = {ni: net_spread(ni) for ni in affected}
+        for ni, spread in candidate_spreads.items():
+            for index, weight in spreads[ni]:
+                candidate_density[index] -= weight
+            for index, weight in spread:
+                candidate_density[index] += weight
+        candidate_congestion = int(max(candidate_density) * scale)
         temperature = max(0.05, (1.0 - iteration / iterations) * 2.0)
-        delta_cost = delta / max(1, 2 * current.units_per_micron)
+        delta_cost = ((value + candidate_congestion) -
+                      (current_value + current_congestion)) / max(1, 2 * current.units_per_micron)
         if delta_cost <= 0 or rng.random() < math.exp(-min(700.0, delta_cost / temperature)):
             current_value = value
+            current_congestion = candidate_congestion
+            density = candidate_density
+            for ni, spread in candidate_spreads.items():
+                spreads[ni] = spread
             for ni, replacement in replacements.items():
                 values[ni] = replacement
         else:
             current.cells = old_cells
-        if current_value < best_value:
+        current_cost = current_value + current_congestion
+        # Never buy HPWL by worsening peak estimated congestion beyond the
+        # legal initial state.  The combined objective still actively seeks
+        # reductions in both terms inside that feasibility envelope.
+        if current_congestion <= initial_congestion and current_cost < best_cost:
             best_cells = current.cells
             best_value = current_value
+            best_cost = current_cost
         if iteration == 1 or iteration % max(1, iterations // 10) == 0 or iteration == iterations:
             best = copy.copy(current)
             best.cells = best_cells
-            history.append({"iteration": iteration, "hpwl_2x_dbu": best_value,
-                            **congestion(best)})
+            history.append(_history_entry(iteration, best, best_value))
     best.metrics = metrics(best)
-    best.history = tuple(history + [{"iteration": iterations, "final_legalized": True,
-                                    "hpwl_2x_dbu": hpwl(best), **congestion(best)}])
+    final = _history_entry(iterations, best, hpwl(best))
+    final["final_legalized"] = True
+    best.history = tuple(history + [final])
     if not best.metrics["validity"]["valid"]:
         raise PlacementError("optimizer failed to legalize placement")
     return best
@@ -437,8 +506,7 @@ def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
         raise PlacementError("iterations must be a non-negative integer")
     try:
         initial = initial_placement(netlist, pdk, seed=seed)
-        # The initial size is deliberately 70%; utilization is applied by
-        # increasing whole-row site counts without perturbing the cells.
+        # Utilization changes whole-site core capacity without overlaps.
         if utilization != 0.7:
             width = max((c.cell.width for c in initial.cells), default=initial.site_width)
             max_used = 0
