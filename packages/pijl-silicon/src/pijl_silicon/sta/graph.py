@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from .model import Arc, TimingError, TimingLibrary, load_for_pdk
+from .parasitics import RCNetwork, read_parasitics
 
 _CARTOONS = {
     "AND": (("a", "b"), ("out",)), "BUF": (("a",), ("out",)),
@@ -101,9 +102,9 @@ class Netlist:
                    nets, frozenset(cartoons))
 
     @classmethod
-    def read(cls, path: str | Path) -> "Netlist":
+    def read(cls, path: str | Path, library: TimingLibrary | None = None) -> "Netlist":
         with open(path, encoding="utf-8") as stream:
-            return cls.from_dict(json.load(stream))
+            return cls.from_dict(json.load(stream), library)
 
 
 @dataclass(slots=True)
@@ -134,6 +135,7 @@ class _Engine:
     netlist: Netlist
     library: TimingLibrary
     parasitics: dict[str, tuple[float, float]]
+    distributed_parasitics: dict[str, RCNetwork]
     input_slew: dict[str, float]
     output_loads: dict[str, float]
     clock_slew: float
@@ -161,18 +163,25 @@ class _Engine:
     def calculate_loads(self) -> None:
         for name, (driver, loads) in self.netlist.nets.items():
             resistance, wire_cap = self.parasitics.get(name, (0.0, 0.0))
+            distributed = self.distributed_parasitics.get(name)
             load = wire_cap
+            if distributed is not None:
+                load = distributed.total_capacitance_f
             for node in loads:
                 if "." not in node:
-                    load += self.output_loads.get(node, 0.0)
-                    continue
-                cell_name, pin = node.rsplit(".", 1)
-                if cell_name in self.netlist.cartoons:
-                    capacitance = 0.0
+                    capacitance = self.output_loads.get(node, 0.0)
                 else:
-                    capacitance = self.library.pin_capacitance(self.netlist.cells[cell_name], pin)
+                    cell_name, pin = node.rsplit(".", 1)
+                    capacitance = (0.0 if cell_name in self.netlist.cartoons else
+                                   self.library.pin_capacitance(self.netlist.cells[cell_name], pin))
                 load += capacitance
-                self.wire_delays[(name, node)] = resistance * (capacitance + wire_cap / 2.0)
+                if distributed is not None:
+                    terminal = distributed.terminals.get(node)
+                    if terminal is not None:
+                        base, path_resistance = distributed.delays[node]
+                        self.wire_delays[(name, node)] = base + path_resistance * capacitance
+                else:
+                    self.wire_delays[(name, node)] = resistance * (capacitance + wire_cap / 2.0)
             self.net_loads[name] = load
             if driver is None and name not in self.parasitics:
                 pass
@@ -395,6 +404,16 @@ class _Engine:
                 continue
             for load in loads:
                 delay = self.wire_delays.get((net, load), 0.0)
+                if delay:
+                    for wire_transition in ("rise", "fall"):
+                        source_value = source.get(wire_transition)
+                        if source_value is not None:
+                            self.arcs.append({"from": driver, "to": load,
+                                              "input_transition": wire_transition, "output_transition": wire_transition,
+                                              "delay_s": delay, "slew_s": source_value.slew,
+                                              "arrival_s": source_value.arrival + delay,
+                                              "timing_type": ("distributed_elmore_wire" if net in self.distributed_parasitics
+                                                              else "lumped_elmore_wire")})
                 values = {}
                 for transition in ("rise", "fall"):
                     value = source.get(transition)
@@ -404,7 +423,8 @@ class _Engine:
                     if delay:
                         predecessor = {"from": driver, "to": load, "input_transition": transition,
                                        "output_transition": transition, "delay_s": delay,
-                                       "cell": None, "timing_type": "lumped_elmore_wire",
+                                       "cell": None, "timing_type": ("distributed_elmore_wire" if net in self.distributed_parasitics
+                                           else "lumped_elmore_wire"),
                                        "conditional": False, "extrapolated": []}
                         if value.predecessor:
                             predecessor["previous"] = value.predecessor
@@ -417,7 +437,7 @@ class _Engine:
                         existing.set(transition, value)
                 self.states[load] = existing
             for output in self.netlist.outputs:
-                if net == output:
+                if net == output and output not in loads:
                     existing_output = self.states.get(output, PinState())
                     for transition in ("rise", "fall"):
                         value = source.get(transition)
@@ -523,6 +543,16 @@ class _Engine:
                     setup, arc, extrapolated = max(setup_values, key=lambda item: item[0])
                     latch = self._latch(cell)
                     required_period = None if latch else path["arrival_s"] + setup
+                    self.arcs.append({"cell": kind, "from": f"{cell}.{arc.related_pin}",
+                                      "to": node, "input_transition": transition,
+                                      "output_transition": transition, "delay_s": setup,
+                                      "slew_s": self.clock_slew, "arrival_s": path["arrival_s"] + setup,
+                                      "timing_type": arc.timing_type, "conditional": arc.conditional,
+                                      "extrapolated": list(extrapolated), "constraint": True})
+                    if extrapolated:
+                        self.diagnostic("table_extrapolation", "Liberty setup lookup extrapolated beyond its characterized axes",
+                                        cell=kind, output=data_pin, related_pin=arc.related_pin,
+                                        axes=list(extrapolated))
                     path.update(setup_s=setup, required_period_s=required_period,
                                 slack_s=None if clock_period is None or latch else clock_period - path["arrival_s"] - setup,
                                 setup_extrapolated=list(extrapolated), setup_conditional=arc.conditional,
@@ -539,12 +569,19 @@ class _Engine:
             previous = unique_arcs.get(key)
             if previous is None or arc["arrival_s"] > previous["arrival_s"]:
                 unique_arcs[key] = arc
+        unique_diagnostics = {json.dumps(item, sort_keys=True): item for item in self.diagnostics}
         return {
             "format": "pijl-silicon-sta", "version": 1, "design": self.netlist.name,
             "library": str(self.library.path), "corner": self.library.name,
             "units": {"time": "s", "capacitance": "F", "resistance": "ohm"},
-            "load_model": "extracted_lumped_rc" if self.parasitics else "fanout",
-            "rc_assumption": ("Lumped net R/C; driver sees total C and each sink adds R*(sink_C+wire_C/2) Elmore delay. No distributed topology is implied."
+            "thresholds": self.library.thresholds,
+            "liberty_interpolation": "bilinear_in_table_order_with_explicit_extrapolation",
+            "load_model": ("extracted_distributed_elmore_rc" if self.distributed_parasitics and not self.parasitics
+                           else "extracted_mixed_rc" if self.distributed_parasitics
+                           else "extracted_lumped_rc" if self.parasitics else "fanout"),
+            "rc_assumption": ("Distributed rooted RC trees; driver sees total C and each receiver adds shared-path-R times downstream-C Elmore delay. No dynamic RC solver or inductance is implied."
+                              if self.distributed_parasitics else
+                              "Lumped net R/C; driver sees total C and each sink adds R*(sink_C+wire_C/2) Elmore delay. No distributed topology is implied."
                               if self.parasitics else None),
             "clock_period_s": clock_period,
             "max_clock_period_s": required,
@@ -557,9 +594,9 @@ class _Engine:
             "combinational_loops": [{"cells": component, "real_delay": not any(cell in self.netlist.cartoons for cell in component)} for component in loops],
             "cartoon_cells": sorted(self.netlist.cartoons),
             "cartoon_paths": [path for path in candidates if path["contains_cartoon"]],
-            "diagnostics": sorted(self.diagnostics, key=lambda item: json.dumps(item, sort_keys=True)),
+            "diagnostics": [unique_diagnostics[key] for key in sorted(unique_diagnostics)],
             "arcs": sorted(unique_arcs.values(), key=lambda item: json.dumps(item, sort_keys=True)),
-            "arc_delays": [{key: value for key, value in arc.items() if key in {"cell", "from", "to", "input_transition", "output_transition", "delay_s", "timing_type"}} | {"output_slew_s": arc["slew_s"]} for arc in sorted(unique_arcs.values(), key=lambda item: json.dumps(item, sort_keys=True))],
+            "arc_delays": [{key: value for key, value in arc.items() if key in {"cell", "from", "to", "input_transition", "output_transition", "delay_s", "timing_type", "extrapolated", "conditional", "constraint"}} | {"output_slew_s": arc["slew_s"]} for arc in sorted(unique_arcs.values(), key=lambda item: json.dumps(item, sort_keys=True))],
         }
 
 
@@ -571,23 +608,16 @@ def _mapping(value: float | dict[str, Any] | None, name: str) -> dict[str, float
     return {"*": _finite(value, name)}
 
 
-def _parasitics(value: Any) -> dict[str, tuple[float, float]]:
-    if value is None:
-        return {}
-    if isinstance(value, dict) and "nets" in value:
-        value = value["nets"]
-    entries = value.items() if isinstance(value, dict) else ((item.get("name"), item) for item in value)
-    result = {}
-    for name, item in entries:
-        if not isinstance(name, str) or not name or not isinstance(item, dict):
-            raise TimingError("parasitics need net names and mapping values")
-        resistance = item.get("resistance_ohm", item.get("r_ohm", 0.0))
-        capacitance = item.get("capacitance_farad", item.get("c_farad", 0.0))
-        if resistance is None or capacitance is None:
-            raise TimingError(f"parasitics for net {name!r} are explicitly missing (null); extraction must provide measured R and C")
-        result[name] = (_finite(resistance, f"{name} resistance"),
-                        _finite(capacitance, f"{name} capacitance"))
-    return result
+def _parasitics(value: Any) -> tuple[dict[str, tuple[float, float]], dict[str, RCNetwork]]:
+    networks = read_parasitics(value)
+    lumped, distributed = {}, {}
+    for name, network in networks.items():
+        if network.model == "distributed_elmore":
+            distributed[name] = network
+        else:
+            resistance = network.delays["$wire"][0]
+            lumped[name] = (resistance, network.total_capacitance_f)
+    return lumped, distributed
 
 
 def analyze(netlist: Netlist | dict[str, Any] | str | Path, pdk: Any, *,
@@ -606,7 +636,7 @@ def analyze(netlist: Netlist | dict[str, Any] | str | Path, pdk: Any, *,
     if isinstance(netlist, Netlist):
         design = netlist
     elif isinstance(netlist, (str, Path)):
-        design = Netlist.read(netlist)
+        design = Netlist.read(netlist, library)
     else:
         design = Netlist.from_dict(netlist, library)
     input_slew = _mapping(input_slew_s, "input_slew_s")
@@ -621,11 +651,20 @@ def analyze(netlist: Netlist | dict[str, Any] | str | Path, pdk: Any, *,
     unknown_outputs = sorted(set(output_load) - set(design.outputs) - {"*"})
     if unknown_outputs:
         raise TimingError(f"output_loads_f references unknown outputs: {', '.join(unknown_outputs)}")
-    engine = _Engine(design, library, _parasitics(parasitics), input_slew,
+    lumped, distributed = _parasitics(parasitics)
+    engine = _Engine(design, library, lumped, distributed, input_slew,
                      {key: value for key, value in output_load.items() if key != "*"}, clock_slew)
+    for name, net in distributed.items():
+        driver, loads = design.nets.get(name, (None, ()))
+        terminals = set(net.terminals)
+        required = ({driver} if driver is not None else set()) | {node for node in loads if "." in node}
+        missing = sorted(required - terminals)
+        extra = sorted(terminals - required - set(loads))
+        if missing or extra:
+            raise TimingError(f"distributed parasitic net {name!r} terminal mapping mismatch: missing={missing}, extra={extra}")
     if "*" in output_load:
         engine.output_loads = {name: output_load["*"] for name in design.outputs}
-    unknown_nets = sorted(set(engine.parasitics) - set(design.nets))
+    unknown_nets = sorted((set(engine.parasitics) | set(engine.distributed_parasitics)) - set(design.nets))
     if unknown_nets:
         raise TimingError(f"parasitics reference unknown nets: {', '.join(unknown_nets)}")
     return engine.run(period)
