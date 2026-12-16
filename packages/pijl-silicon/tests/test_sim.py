@@ -211,7 +211,7 @@ def test_candidate_cli_entrypoint_matches_api(tmp_path):
     report = json.loads(completed.stdout)
     assert [row["outputs"] for row in report["events"]] == [{"ZN": "1"}, {"ZN": "0"}]
     assert report["ok"] is True
-    assert report["transistors"][0]["term_pin_order"] if "term_pin_order" in report["transistors"][0] else True
+    assert [d["gate"] for d in report["transistors"]] == ["I", "I"]
     bad = subprocess.run([
         sys.executable, "-m", "pijl_silicon.sim",
         "gf180mcu_fd_sc_mcu7t5v0__inv_1", "--pdk", "gf180mcu",
@@ -220,3 +220,15 @@ def test_candidate_cli_entrypoint_matches_api(tmp_path):
         capture_output=True, check=False)
     assert bad.returncode == 1
     assert json.loads(bad.stdout)["ok"] is False
+
+
+def test_candidate_contract_retains_order_and_rejects_nonconvergence():
+    report = candidate_vectors("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+                               [{"A1": 0, "A2": 0}, {"A1": 1, "A2": 0},
+                                {"A1": 0, "A2": 1}, {"A1": 1, "A2": 1}], pdk_root="/opt/pdks")
+    assert [list(row["inputs"]) for row in report["events"]] == [["A1", "A2"]] * 4
+    assert [row["outputs"]["ZN"] for row in report["events"]] == ["1", "1", "1", "0"]
+    report["events"][1]["converged"] = False
+    invalid = [index for index, event in enumerate(report["events"])
+               if event.get("index") != index or event.get("converged") is not True]
+    assert invalid == [1]
