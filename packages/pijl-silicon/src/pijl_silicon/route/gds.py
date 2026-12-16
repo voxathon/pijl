@@ -152,6 +152,12 @@ def write_routed_gds(result, path, pdk):
     # Power/body pins not present in placed DEF still need physical wrapper
     # labels for hierarchical LVS.  Their location comes only from actual
     # placed LEF PORT rectangles, never from a cell-name or coordinate guess.
+    # Track declaration order: Magic preserves GDS text order in .subckt.
+    # Physical power precedes body bias supplies in the standard-cell wrapper;
+    # placed DEF signal order is retained ahead of both groups.
+    supply_order = ("VDD", "VPWR", "VNW", "VPW", "VSS", "VGND")
+    port_order = [pin.name for pin in result.document.pins]
+    port_order.extend(name for name in supply_order if name not in port_order)
     supply=[]
     for comp in result.document.components:
         macro=macros[comp.macro]
@@ -185,6 +191,8 @@ def write_routed_gds(result, path, pdk):
         if name not in {pin.name for pin in result.document.pins}:
             if layer_name.lower() in {"nwell","pwell"}:
                 labels.append((name,layer_name,(box[0]+box[2])//2,(box[1]+box[3])//2))
+                if name not in port_order:
+                    port_order.append(name)
     for name in ("VDD","VSS","VPWR","VGND"):
         if any(item[0]==name for item in labels): continue
         candidates=[(layer,box) for pin_name,layer,box in supply if pin_name==name
@@ -192,6 +200,10 @@ def write_routed_gds(result, path, pdk):
         if candidates:
             layer_name,box=candidates[0]
             labels.append((name,layer_name,(box[0]+box[2])//2,(box[1]+box[3])//2))
+            if name not in port_order:
+                port_order.append(name)
+    order = {name: index for index, name in enumerate(port_order)}
+    labels.sort(key=lambda item: order[item[0]])
     for name,layer_name,x,y in labels:
         # Well text does not require a routing-layer mapping.  Metal names
         # are canonicalized through the exact source-backed alias table.

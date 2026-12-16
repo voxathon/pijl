@@ -327,10 +327,14 @@ def test_real_gf180_gds_has_six_source_backed_labels(tmp_path):
     output = tmp_path / "inverter.gds"
     write_routed_gds(result, output, silicon_pdk)
     top = read(output).structures[-1]
-    labels = {(e.first(25).values()[0].rstrip("\0"), e.layer,
-               e.first(22).values()[0]) for e in top.elements if e.kind == 12}
-    assert labels == {("a",34,10),("y",34,10),("VDD",34,10),
-                      ("VSS",34,10),("VNW",21,10),("VPW",204,10)}
+    labels = [(e.first(25).values()[0].rstrip("\0"), e.layer,
+               e.first(22).values()[0]) for e in top.elements if e.kind == 12]
+    # GDS text order is the hierarchical SPICE top-pin declaration order in
+    # Magic. The generic inverter's reference interface is a,y,VDD,VNW,VPW,VSS.
+    assert [name for name, _layer, _texttype in labels] == [
+        "a", "y", "VDD", "VNW", "VPW", "VSS"]
+    assert set(labels) == {("a",34,10),("y",34,10),("VDD",34,10),
+                           ("VSS",34,10),("VNW",21,10),("VPW",204,10)}
 
 def test_route_geometry_is_canonical_for_blockers_gds_and_extraction():
     """Route boxes retain layer identity and exact LEF-width centrelines."""
