@@ -253,12 +253,17 @@ def compare(root: Path, family: str, kind: str, candidate_path: Path,
             candidate_errors.append(f"candidate supply must be {vdd} V")
             result["candidate_valid"] = False
             result["agree"] = False
-    result["candidate_source_sha256"] = hashlib.sha256(candidate_path.read_bytes()).hexdigest()
+    try:
+        candidate_sha = hashlib.sha256(candidate_path.read_bytes()).hexdigest()
+    except OSError:
+        candidate_sha = None
+    result["candidate_source_sha256"] = candidate_sha
     result["candidate_json"] = candidate_data
     result["oracle"] = {key: value for key, value in oracle.items() if key != "vectors"}
     candidate_provenance = {
         "path": str(candidate_path.resolve()),
         "sha256": result["candidate_source_sha256"],
+        "exists": candidate_path.is_file(),
         "schema": "pijl-silicon-sim-vectors/1",
     }
     oracle_provenance = {

@@ -549,3 +549,20 @@ def test_waveform_contract_exact_times_tolerance_and_negative_controls():
     failed_ref = compare_waveform(near, {"valid": False, "samples": ref["samples"]}, vdd=1.8)
     assert failed_ref["candidate_valid"] and not failed_ref["oracle_valid"]
     assert not failed_ref["agree"]
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(("family", "kind"), [
+    (family, kind) for family in ("gf180mcu", "sky130", "ihp-sg13g2")
+    for kind in ("inv", "nand2")
+])
+def test_real_ngspice_logical_reference_all_pdk_cells(family, kind, tmp_path):
+    """Real external model execution health; no candidate agreement implied."""
+    from sim_ngspice import reference
+    result = reference(Path("/opt/pdks"), family, kind, evidence=tmp_path)
+    assert result["valid"], result["errors"]
+    assert result["returncode"] == 0
+    assert len(result["measured"]) == (2 if kind == "inv" else 4)
+    assert all(row["output"] in ("0", "1") for row in result["vectors"])
+    assert (tmp_path / f"{family}-{kind}.cir").is_file()
+    assert (tmp_path / f"{family}-{kind}.ngspice.txt").is_file()
