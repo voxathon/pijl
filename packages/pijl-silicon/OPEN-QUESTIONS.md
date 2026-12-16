@@ -1713,3 +1713,17 @@ Focused package/reference/hierarchy/predicate tests: 11 passed, 61
 deselected. Reproducibility checks compared both generated artifacts
 byte-for-byte with the committed versions and confirmed source overwrite
 refusal.
+
+### GF180 real-cell DRC harness expectation update (oracle/c7a8)
+
+The old execution-blocker expectation in `test_oracle.py` was stale, but the
+NW.2a disagreement recorded for main `07359afe4` is not current-main evidence.
+After mechanically merging main `dab369b692`, unchanged
+`compare_cell_drc.compare(Path('/opt/pdks'), 'gf180mcu', [cell])` returned both
+`gf180mcu_fd_sc_mcu7t5v0__inv_1` and
+`gf180mcu_fd_sc_mcu7t5v0__nand2_1` with `magic_valid=1`, `ours_valid=1`,
+`ours_errors=0`, empty Magic reasons, empty pijl `by_rule`, `agreement=true`,
+and `passed=true`. That matches the integrated raw-CIF selector fix, which is
+not present in the audit snapshot. Only the harness expectation was updated;
+no DRC code, comparator, fixture, predicate, tolerance or deck changed. This is
+an exact two-cell result, not physical parity or a stage claim.

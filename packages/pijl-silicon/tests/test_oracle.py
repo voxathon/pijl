@@ -466,26 +466,30 @@ class CellDRCAgreementTests(unittest.TestCase):
 
 
 @pytest.mark.slow
-def test_real_cell_drc_comparison_preserves_execution_blocker():
-    """Magic can be valid while our full deck is not yet resolvable."""
+@pytest.mark.parametrize("cell_name", [
+    "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+    "gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+])
+def test_real_cell_drc_comparison_agrees_after_raw_cif_selector_fix(cell_name):
+    """Real installed cells retain source-level DRC agreement after the fix."""
     import compare_cell_drc
 
     src = Path(__file__).resolve().parents[1] / "src"
     if str(src) not in sys.path:
         sys.path.insert(0, str(src))
     root = Path(os.environ.get("PDK_ROOT", "/opt/pdks"))
-    report = compare_cell_drc.compare(root, "gf180mcu", ["gf180mcu_fd_sc_mcu7t5v0__nand2_1"])
+    report = compare_cell_drc.compare(root, "gf180mcu", [cell_name])
+    cell = report["cells"][0]
     assert report["counts"]["cells"] == 1
     assert report["counts"]["magic_valid"] == 1
-    # Current-main blocker: assert the precise execution failure so this test
-    # cannot become a vacuous green if DRC later starts producing geometry.
-    assert report["counts"]["ours_errors"] == 1
-    cell = report["cells"][0]
-    assert cell["ours"]["error_type"] == "ValueError"
-    assert "alldiffmv" in cell["ours"]["error"]
-    assert cell["agreement"] is None
+    assert report["counts"]["ours_valid"] == 1
+    assert report["counts"]["ours_errors"] == 0
+    assert "error_type" not in cell["ours"]
+    assert cell["ours"]["by_rule"] == {}
+    assert cell["ours_rule_counts"] == {}
+    assert cell["agreement"] is True
     assert cell["magic"]["reasons"] == []
-
+    assert report["passed"] is True
 
 # --- Independent transistor simulation comparison contract -----------------
 from sim_contract import (
