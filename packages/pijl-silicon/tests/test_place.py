@@ -339,3 +339,53 @@ def test_seeded_joint_optimizer_output_is_byte_reproducible():
     assert first.history[-1]["hpwl_2x_dbu"] != first.history[0]["hpwl_2x_dbu"]
     assert first.dumps_json() == again.dumps_json()
     assert first.dumps_def() == again.dumps_def()
+
+
+@pytest.mark.parametrize("pdk_name", ["gf180mcu", "sky130", "ihp-sg13g2"])
+@pytest.mark.parametrize("design_name", [
+    "inverter", "half_adder", "ripple_adder_4", "ripple_adder_8",
+    "ripple_adder_32", "mux_tree", "decoder", "alu", "register_file",
+])
+def test_real_active_design_boundary_pins_are_unique_and_on_tracks(
+        pdk_name, design_name):
+    """Every real mapped design must have distinct routable DEF terminals."""
+    from pijl_silicon.place.engine import _boundary_track
+    from pijl_silicon.route import _layer_models
+
+    source = ROOT / "designs" / design_name
+    versions = sorted(source.glob(f"v*/{pdk_name}.json"),
+                      key=lambda p: int(p.parent.name[1:]))
+    if not versions:
+        versions = sorted(source.glob("v*/generic.json"),
+                          key=lambda p: int(p.parent.name[1:]))
+    silicon_pdk = load(pdk_name)
+    placed = place(silicon_pdk, json.loads(versions[-1].read_text()),
+                   seed=23, iterations=0)
+    assert placed.pins
+    assert len({(pin["x"], pin["y"]) for pin in placed.pins}) == len(placed.pins)
+    pitch, offset = _boundary_track(silicon_pdk)
+    vertical = next(layer for layer in _layer_models(silicon_pdk)
+                    if layer.direction == "VERTICAL")
+    assert pitch == round(vertical.pitch * placed.units_per_micron)
+    assert offset == round(vertical.offset * placed.units_per_micron)
+    for pin in placed.pins:
+        assert (pin["y"] - offset) % pitch == 0
+        assert 0 <= pin["y"] <= placed.die_area[3]
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("pdk_name", ["gf180mcu", "sky130", "ihp-sg13g2"])
+def test_real_inverter_place_to_route_remains_clean(pdk_name):
+    """The denser track-aligned PINS contract still enters the route backend."""
+    from importlib import import_module
+    from pijl_silicon.place.defout import text
+    from pijl_silicon.route import route
+
+    defio = import_module("pijl_silicon.io.def")
+    silicon_pdk = load(pdk_name)
+    source = ROOT / "designs" / "inverter/v1/generic.json"
+    placed = defio.parse(text(place(silicon_pdk, json.loads(source.read_text()),
+                                    seed=23, iterations=0)))
+    result = route(placed, silicon_pdk, seed=23)
+    assert result.metrics["routed_nets"] == 2
+    assert result.metrics["unrouted_nets"] == 0
