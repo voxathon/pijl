@@ -1,0 +1,8 @@
+* Append-only logical reference for the v2 GF180 inverter macro.
+* This is a hierarchical wrapper around the installed inv_1 standard cell,
+* not a claim that the routed GDS already has equivalent port connectivity.
+* I = top input a, ZN = top output y; VDD/VSS are routed power rails and
+* VNW/VPW are the corresponding well-body connections.
+.SUBCKT inverter a y VDD VSS VNW VPW
+X0 a y VDD VNW VPW VSS gf180mcu_fd_sc_mcu7t5v0__inv_1
+.ENDS inverter
