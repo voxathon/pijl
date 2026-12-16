@@ -426,3 +426,66 @@ def test_source_cache_reuses_syntax_not_cell_geometry():
     assert second.selector("nwell").tolist() == [[0, 0, 500, 500]]
     assert first.selector("nwell").tolist() == [[0, 0, 1000, 1000]]
     clear()
+
+
+@pytest.mark.slow
+def test_copyup_nwell_check_plane_is_populated_from_local_source():
+    """The x-forwarder is a check plane, not an empty raw GDS layer."""
+    result = drc.resolve_layers(
+        "gf180mcu", "/opt/pdks",
+        {"NWELL": [(0, 0, 1000, 700)], "NWELLTXT": [],
+         "BJTDEF": [], "BJTDRC": []},
+        drc.Deck("checks", ()),
+        selectors=("nwell", "nwelcheck"),
+    )
+    assert result.unresolved == {}
+    assert result.layers["nwell"].tolist() == [[0, 0, 1000, 700]]
+    # nwellarea copies its NWELL area before xnwelcheck forwards it.
+    assert result.layers["nwelcheck"].tolist() == [[0, 0, 1000, 700]]
+
+
+@pytest.mark.slow
+def test_copyup_check_planes_merge_source_contributions_without_cycles():
+    resolver = drc.derived.DerivedLayerResolver(
+        drc.derived.source_spec("sky130", "/opt/pdks"),
+        {"NWELL": [(0, 0, 1000, 1000)], "WELLTXT": [], "WELLPIN": [],
+         "PNPID": [], "DNWELL": [], "PWRES": []},
+    )
+    # xnwelcheck sources nwelcheck and copies nwelcheck to itself.  This must
+    # contribute the already-computed nwellarea, not recurse or erase it.
+    assert resolver.selector("nwelcheck").tolist() == [[0, 0, 1000, 1000]]
+    assert resolver.check_copyups["nwelcheck"] == (("nwellarea", 46, 0),)
+    assert "nwelcheck" in resolver.check_definitions
+
+
+@pytest.mark.slow
+def test_copyup_barediff_uses_uncovered_diffusion_not_raw_empty_plane():
+    # Every unneeded mask is explicitly absent.  The two disjoint DIFF areas
+    # exercise both POLY exclusion and the no-implant/no-COREID predicate.
+    resolver = drc.derived.DerivedLayerResolver(
+        drc.derived.source_spec("sky130", "/opt/pdks"),
+        {"DIFF": [(0, 0, 300, 300), (500, 0, 800, 300)], "TAP": [],
+         "POLY": [(100, 0, 200, 300)], "PSDM": [], "NSDM": [],
+         "NWELL": [], "WELLTXT": [], "WELLPIN": [], "PNPID": [],
+         "COREID": [], "HVI": [], "HVT": [], "LVTN": [], "LVID": [],
+         "DNWELL": [], "PWRES": [], "DIFFTXT": [], "DIFFPIN": []},
+    )
+    # gendiff copies DIFF outside POLY into the non-CALMA barediff plane.
+    # This is a flattened local-copy result, not a claim about hierarchy.
+    assert resolver.selector("barediff").tolist() == [
+        [0, 0, 100, 300], [200, 0, 300, 300], [500, 0, 800, 300]
+    ]
+
+
+@pytest.mark.slow
+def test_copyup_into_raw_type_requires_real_hierarchy():
+    resolver = drc.derived.DerivedLayerResolver(
+        drc.derived.source_spec("gf180mcu", "/opt/pdks"),
+        {"DIFF": [(0, 0, 300, 300)], "POLY": [(0, 0, 300, 300)],
+         "PPLUS": [], "NPLUS": []},
+    )
+    with pytest.raises(ValueError, match="requires hierarchy"):
+        resolver.selector("gentrans")
+    assert resolver.report()["copyup_hierarchy_destinations"] == [
+        "CONT", "DIFF", "DIODE", "MET1", "NPLUS", "POLY", "PPLUS"
+    ]

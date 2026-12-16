@@ -377,6 +377,45 @@ class DerivedLayerResolver:
             if alias not in self.definitions and target in self.definitions:
                 self.definitions[alias] = self.definitions[target]
         self.operations = sorted({op for d in self.definitions.values() for op, _ in d.operations})
+        # ``copyup`` creates/checks parent-plane paint.  A flattened input has
+        # no parent cell, but its local result is still the operand for those
+        # checks.  Magic expresses the forwarding with an ``x...check``
+        # temporary whose source is the copied name.  Bind that name as an
+        # explicit synthetic check plane instead of pretending that its source
+        # is a raw CALMA stream (which would recurse through ``x...check``).
+        # Paint copied *into* a raw type (for example ``copyup DIFF``) is not
+        # implemented without a real hierarchy and remains an error below.
+        self.check_copyups: dict[str, tuple[tuple[str, int, int], ...]] = {}
+        self.check_definitions: dict[str, CifDefinition] = {}
+        for definition in definitions:
+            for index, (operation, operands) in enumerate(definition.operations):
+                if operation != "copyup":
+                    continue
+                forwarding = tuple(
+                    source for source in definition.sources
+                    if source in operands and source == source.lower() and source.endswith("check")
+                )
+                if definition.temporary and forwarding and definition.sources == forwarding:
+                    # The synthetic plane receives the area before this
+                    # forwarding statement; later operations, if any, must not
+                    # be accidentally included in it.
+                    before = definition.operations[:index]
+                    self.check_definitions[forwarding[0]] = CifDefinition(
+                        forwarding[0], definition.lineno, (), before, True
+                    )
+                    continue
+                for operand in operands:
+                    # Non-CALMA destinations are Magic check/copyup planes.
+                    # They have local source contributions even though no GDS
+                    # stream declares them.  CALMA destinations (DIFF, MET1,
+                    # ...) alter a parent raw plane and require hierarchy.
+                    if operand not in self.raw_identities:
+                        self.check_definitions.setdefault(operand, CifDefinition(
+                            operand, definition.lineno, (), (), True
+                        ))
+                    self.check_copyups.setdefault(operand, tuple())
+                    self.check_copyups[operand] += ((definition.name, definition.lineno, index),)
+        self.check_copyups = {name: tuple(entries) for name, entries in self.check_copyups.items()}
         self.ignored_sources = parser.ignored_sources
         self.label_sources = parser.label_sources
         # Magic's aliases table uses physical type names; these are aliases of
@@ -430,6 +469,8 @@ class DerivedLayerResolver:
         clone.definitions = self.definitions
         clone.definition_sequences = self.definition_sequences
         clone.definition_order = self.definition_order
+        clone.check_copyups = self.check_copyups
+        clone.check_definitions = self.check_definitions
         clone.ignored_sources = self.ignored_sources
         clone.label_sources = self.label_sources
         clone.derived_synonyms = self.derived_synonyms
@@ -480,6 +521,8 @@ class DerivedLayerResolver:
         return result
 
     def _source(self, name: str) -> np.ndarray:
+        if name in self.check_definitions:
+            return self._evaluate_check(name)
         if name in self.definitions:
             return self.evaluate(name)
         # Check that a raw name really has a CALMA declaration; Magic alias
@@ -547,7 +590,65 @@ class DerivedLayerResolver:
         amount = -amount
         return self._and(rects - np.array([-amount, -amount, amount, amount]), rects)
 
+    def _evaluate_check(self, name: str) -> np.ndarray:
+        """Evaluate a flattened copyup check plane from its local operand.
+
+        The x-forwarder has no ordinary CIF sources.  The synthetic definition
+        therefore evaluates its own operations (normally none) over the local
+        result of the copyup statement, then merges all direct contributors.
+        This is not a hierarchy claim: only flattened local geometry is used.
+        """
+        if name in self.geometry:
+            return self.geometry[name]
+        if name in self.evaluating:
+            raise ValueError(f"cyclic Magic copyup check plane: {name}")
+        definition = self.check_definitions.get(name)
+        if definition is None:
+            raise UnresolvedSelectorError(f"copyup check plane {name!r} has no local source definition")
+        self.evaluating.add(name)
+        try:
+            # Forwarders have no sources; their source is the preceding
+            # temporary's result.  Find the actual copyup contributor and
+            # execute the source declaration up to (not including) copyup.
+            pieces: list[np.ndarray] = []
+            for source_name, lineno, index in self.check_copyups.get(name, ()):
+                source_definition = self.definitions[source_name]
+                for current in self.definition_sequences.get(source_name, (source_definition,)):
+                    if current.lineno != lineno:
+                        continue
+                    result = self._merge(self._source(s) for s in current.sources)
+                    for operation, operand in current.operations[:index]:
+                        result = self._apply_operation(result, operation, operand, current)
+                    pieces.append(result)
+            if not pieces:
+                raise UnresolvedSelectorError(f"copyup check plane {name!r} has no flattened local contribution")
+            result = self._merge(pieces)
+            self.geometry[name] = result
+            self.evaluated.add(name)
+            return result
+        finally:
+            self.evaluating.remove(name)
+
+    def _apply_operation(self, result: np.ndarray, operation: str, operand: Any,
+                         current: CifDefinition) -> np.ndarray:
+        if operation == "or":
+            return self._merge([result, *(self._source(s) for s in operand)])
+        if operation == "and":
+            return self._and(result, self._merge(self._source(s) for s in operand))
+        if operation == "and-not":
+            return self._subtract(result, self._merge(self._source(s) for s in operand))
+        if operation == "grow":
+            return self._grow(result, int(operand))
+        if operation == "shrink":
+            return self._grow(result, -int(operand))
+        if operation == "copyup":
+            return result
+        raise UnresolvedSelectorError(
+            f"CIF {operation} at line {current.lineno} for {current.name} is not implemented")
+
     def evaluate(self, name: str) -> np.ndarray:
+        if name in self.check_definitions:
+            return self._evaluate_check(name)
         if name in self.ignored_sources:
             return parse_rects([])
         if name in self.geometry:
@@ -597,8 +698,13 @@ class DerivedLayerResolver:
                     elif operation == "shrink":
                         result = self._grow(result, -int(operand))
                     elif operation == "copyup":
-                        # A flattened top has no parent hierarchy to copy into.
-                        pass
+                        # Keep the local result.  Raw-type copy destinations
+                        # need hierarchy and must never be silently discarded.
+                        for operand_name in operand:
+                            if operand_name not in self.check_definitions:
+                                raise UnresolvedSelectorError(
+                                    f"CIF copyup at line {current.lineno} for {name} into raw/derived "
+                                    f"plane {operand_name!r} requires hierarchy")
                     else:
                         raise UnresolvedSelectorError(
                             f"CIF {operation} at line {current.lineno} for {name} is not implemented")
@@ -676,9 +782,14 @@ class DerivedLayerResolver:
                 resolved.append(selector)
             except (ValueError, KeyError, TypeError) as exc:
                 unresolved[selector] = str(exc)
+        hierarchy_copyups = sorted(
+            name for name in self.check_copyups if name not in self.check_definitions
+        )
         return {"family": self.spec.family, "source_sha256": dict(self.source_hashes),
                 "cif_definitions": len(self.definitions), "raw_identities": len(self.raw_identities),
                 "aliases": len(self.aliases), "contacts": len(self.contacts),
+                "copyup_check_planes": sorted(self.check_definitions),
+                "copyup_hierarchy_destinations": hierarchy_copyups,
                 "resolved": resolved, "unresolved": unresolved}
 
     def resolve_deck(self, deck: Any, *, allow_unused: bool = False) -> dict[str, np.ndarray]:
