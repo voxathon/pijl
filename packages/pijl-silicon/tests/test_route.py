@@ -467,6 +467,14 @@ def test_mapped_inverter_gds_resolves_via_and_text_layers(
               for element in top.elements if element.kind == 12}
     for pin in result.document.pins:
         assert labels[pin.name] == text_id
+    if family == "sky130":
+        text_values = []
+        for element in top.elements:
+            if element.kind == 12:
+                text_values.extend(r.text().rstrip("\0") for r in element.records
+                                   if r.record_type == 25)
+        assert text_values.count("VNB") == 1
+        assert text_values.count("VPB") == 1
 
     if cut is not None:
         source_ids = {layer.name: layer.key for layer in silicon_pdk.gds_layers()}
