@@ -563,3 +563,17 @@ def test_real_cif_hierarchy_requires_one_root_and_explicit_paths():
     with pytest.raises(ValueError, match="exactly one hierarchy root"):
         resolve_hierarchy("gf180mcu", "/opt/pdks", {("a",): {}, ("b",): {}},
                           selectors=["nwelcheck"])
+
+def test_gf180_active_varactor_synonyms_use_installed_cif_definition():
+    spec = drc.derived.source_spec("gf180mcu", "/opt/pdks")
+    raw = {"POLY2": [(0, 0, 2000, 1000)], "COMP": [(0, 0, 2000, 1000)],
+           "NPLUS": [(0, 0, 2000, 1000)], "NWELL": [(0, 0, 2000, 1000)],
+           "DUALGATE": [(0, 0, 2000, 1000)], "NWELLTXT": []}
+    resolver = drc.derived.DerivedLayerResolver(spec, raw)
+    assert resolver.derived_synonyms["mvnvaractor"] == "mvnvar"
+    expected = resolver.evaluate("mvnvar")
+    np.testing.assert_array_equal(resolver.evaluate("mvnvaractor"), expected)
+    # The whole alias still has a distinct, real unresolved member.
+    with pytest.raises(ValueError, match="ldndiff"):
+        resolver.evaluate("alldiffmv")
+    assert "ldndiff" not in resolver.geometry

@@ -334,6 +334,20 @@ class DerivedLayerResolver:
                 if alias in raw_geometry:
                     raw_geometry.setdefault(vendor, raw_geometry[alias])
         parser = _CifParser(cifin_text, spec.style)
+        # Magic ``active`` declarations are in its compose section.  They
+        # spell the same physical paint type, not independent source layers.
+        # Bind only alternatives with an installed CIF input definition.
+        self.derived_synonyms: dict[str, str] = {}
+        for line in _section(tech_text, "types"):
+            words = shlex.split(line, comments=True)
+            if not words or words[0] != "active":
+                continue
+            names = words[1].split(",")
+            for alias in names:
+                for target in names:
+                    if alias != target and target in parser.definitions:
+                        self.derived_synonyms[alias] = target
+                        break
         # GDS ``types`` rows declare the short CIF source aliases explicitly.
         # Bind each short spelling to the same raw geometry as its first
         # canonical name, retaining every supplied spelling for diagnostics.
@@ -431,7 +445,6 @@ class DerivedLayerResolver:
                 if target not in self.definitions:
                     self.definitions[target] = CifDefinition(target, 0, ("NWELL" if target == "nwelcheck" else "THKOX",), (), True)
 
-        self.derived_synonyms: dict[str, str] = {}
         if spec.family == "gf180mcuD":
             for alias, target in (("ndif", "ndiff"), ("pdif", "pdiff"),
                                   ("mvndif", "mvndiff"), ("mvpdif", "mvpdiff"),
