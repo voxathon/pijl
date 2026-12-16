@@ -1,0 +1,124 @@
+import importlib
+import json
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
+from pijl_silicon.pdk import load
+from pijl_silicon.place import place, validity
+from pijl_silicon.place.defout import text
+
+
+ROOT = Path(__file__).parents[1]
+defio = importlib.import_module("pijl_silicon.io.def")
+
+
+def ladder(name="inverter"):
+    return json.loads((ROOT / "designs" / name / "v1/generic.json").read_text())
+
+
+def test_gf180mcu_inverter_is_legal_and_seeded():
+    pdk = load("gf180mcu")
+    first = place(pdk, ladder(), seed=17, iterations=100)
+    again = place(pdk, ladder(), seed=17, iterations=100)
+    assert first.dumps_def() == again.dumps_def()
+    assert first.dumps_json() == again.dumps_json()
+    placed = first.cells[0]
+    assert placed.cell.macro == "gf180mcu_fd_sc_mcu7t5v0__inv_1"
+    assert placed.cell.pin_map == {"a": "I", "out": "ZN"}
+    assert placed.cell.width == 1120 * 4
+    assert placed.cell.height == 7840
+    assert first.site_width == 1120
+    assert first.site_height == 7840
+    assert validity(first)["valid"]
+    assert first.metrics["validity"]["valid"]
+    assert "gf180mcu_fd_sc_mcu7t5v0__inv_1 + PLACED ( 0 0 ) N ;" in first.dumps_def()
+    assert first.metrics["hpwl_2x_dbu"] > 0
+
+
+def test_real_gf180mcu_def_round_trip_and_views():
+    result = place(load("gf180mcu"), ladder("ripple_adder_4"), seed=3, iterations=10)
+    document = defio.parse(result.dumps_def())
+    assert len(document.components) == 20
+    assert len(document.pins) == 14
+    assert len(document.nets) == 29
+    assert defio.dumps(document) == result.dumps_def()
+    assert defio.parse(text(result)).components
+
+
+def test_all_three_real_pdks_have_real_rows_and_macros():
+    for name in ("gf180mcu", "sky130", "ihp-sg13g2"):
+        result = place(load(name), ladder("full_adder"), seed=9, iterations=10)
+        assert validity(result)["valid"], name
+        assert all(p.x % result.site_width == 0 and p.y % result.site_height == 0
+                   for p in result.cells)
+        assert all(p.cell.macro.startswith({"gf180mcu": "gf180mcu_", "sky130": "sky130_",
+                                            "ihp-sg13g2": "sg13g2_"}[name]) for p in result.cells)
+        assert result.dumps_def().startswith("VERSION 5.8 ;\n")
+        assert result.dumps_json().endswith("\n")
+
+
+def test_different_seed_is_deterministic_not_hardcoded():
+    pdk = load("gf180mcu")
+    a = place(pdk, ladder("full_adder"), seed=1, iterations=0)
+    b = place(pdk, ladder("full_adder"), seed=2, iterations=0)
+    assert a.dumps_def() != b.dumps_def()
+    assert a.dumps_def() == place(pdk, ladder("full_adder"), seed=1, iterations=0).dumps_def()
+
+
+def test_overlap_and_offsite_checks():
+    result = place(load("gf180mcu"), ladder("full_adder"), iterations=0)
+    mutable = list(result.cells)
+    mutable[1] = replace(mutable[1], x=mutable[0].x, y=mutable[0].y)
+    result.cells = tuple(mutable)
+    assert not validity(result)["valid"]
+    assert any(e["code"] == "overlap" for e in validity(result)["errors"])
+    result.cells = (replace(result.cells[0], x=1),) + result.cells[1:]
+    assert any(e["code"] == "off_site" for e in validity(result)["errors"])
+
+
+def test_unknown_kind_is_an_error_not_a_placeholder():
+    design = ladder()
+    design["cells"][0]["kind"] = "NOT_A_REAL_CELL"
+    with pytest.raises(ValueError, match="no physical mapping"):
+        place(load("gf180mcu"), design)
+
+
+def test_no_fake_ihp_dff_mapping():
+    with pytest.raises(ValueError, match="REG"):
+        place(load("ihp-sg13g2"), ladder("register_file"))
+
+
+def test_validity_diagnostics_are_structured_and_counted():
+    result = place(load("gf180mcu"), ladder("full_adder"), iterations=0)
+    mutable = list(result.cells)
+    mutable[1] = replace(mutable[1], x=mutable[0].x, y=mutable[0].y)
+    result.cells = tuple(mutable)
+    report = validity(result)
+    assert report["errors"]
+    assert all(set(error) == {"code", "cell", "message"} for error in report["errors"])
+    assert report["overlaps"] == sum(e["code"] == "overlap" for e in report["errors"])
+    assert report["off_site"] == 0
+    assert report["outside_die"] == 0
+
+
+def test_optimizer_history_is_best_so_far_and_final_is_legal():
+    result = place(load("gf180mcu"), ladder("ripple_adder_8"), seed=0, iterations=100)
+    scores = [entry["hpwl_2x_dbu"] for entry in result.history
+              if not entry.get("final_legalized")]
+    assert scores == sorted(scores, reverse=True)
+    assert scores[-1] < scores[0]
+    assert result.metrics["hpwl_2x_dbu"] == scores[-1]
+    assert result.metrics["validity"]["valid"]
+
+
+def test_def_has_absolute_top_pins_and_all_components_placed():
+    result = place(load("gf180mcu"), ladder("half_adder"), seed=2, iterations=10)
+    document = defio.parse(result.dumps_def())
+    assert all(component.placement.status == "PLACED"
+               for component in document.components)
+    raw = result.dumps_def()
+    for pin in result.pins:
+        assert f"+ PLACED ( {pin['x']} {pin['y']} ) N ;" in raw
+        assert pin["x"] in (result.die_area[0], result.die_area[2])
