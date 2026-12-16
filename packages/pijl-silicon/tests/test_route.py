@@ -426,7 +426,7 @@ def test_def_to_gds_uses_source_database_unit_without_float_drift():
 
 
 @pytest.mark.parametrize("family,cut,cut_id,text_id", [
-    ("sky130", "mcon", (67, 44), (68, 5)),
+    ("sky130", "mcon", (67, 44), (68, 16)),
     ("ihp-sg13g2", None, None, (8, 2)),
 ])
 @slow
@@ -469,6 +469,15 @@ def test_mapped_inverter_gds_resolves_via_and_text_layers(
     for pin in result.document.pins:
         assert labels[pin.name] == text_id
     if family == "sky130":
+        # sky130A-cifin.tech: LIPIN/MET1PIN/WELLPIN use datatype 16 and
+        # declare ports; datatype 5 is text only. SUBPIN is the pwell port.
+        assert labels["VPWR"] == (68, 16)
+        assert labels["VGND"] == (68, 16)
+        assert labels["VPB"] == (64, 16)
+        assert labels["VNB"] == (122, 16)
+        for element in top.elements:
+            if element.kind == 12:
+                assert element.datatype == 16
         text_values = []
         for element in top.elements:
             if element.kind == 12:

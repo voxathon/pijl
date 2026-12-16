@@ -21,17 +21,19 @@ ALIASES = {
 ORIENT = {"N":(0,False), "E":(90,False), "S":(180,False), "W":(270,False),
           "FN":(0,True), "FS":(180,True), "FE":(270,True), "FW":(90,True)}
 
-# The GDS datatype used for labels is distinct from the drawing datatype.
-# These are exact identities from each installed Magic GDS-input layer table,
-# not a convention inferred from drawing numbers.  Missing PDK mappings are
-# explicit rather than silently emitted as text on a drawing layer.
+# These are exact port-label identities from each installed Magic CIF input
+# layer table, not conventions inferred from drawing numbers.  In particular,
+# sky130 imports datatype 16 with ``labels ...PIN port`` while datatype 5 is
+# ``labels ...TXT text`` and therefore does not declare an extracted port.
+# GF180 uses its port-bearing TXT identity; IHP likewise uses PIN datatype 2.
+# Missing PDK mappings fail explicitly rather than emitting drawing text.
 TEXT_LAYERS = {
  "gf180mcu": {"m1":(34,10), "m2":(36,10), "m3":(42,10),
               "m4":(46,10), "m5":(81,10), "nwell":(21,10),
               "pwell":(204,10)},
- "sky130": {"m1":(68,5), "m2":(69,5), "m3":(70,5),
-            "m4":(71,5), "m5":(72,5), "nwell":(64,5),
-            "pwell":(44,5), "li1":(67,5)},
+ "sky130": {"m1":(68,16), "m2":(69,16), "m3":(70,16),
+            "m4":(71,16), "m5":(72,16), "nwell":(64,16),
+            "pwell":(122,16), "li1":(67,16)},
  "ihp-sg13g2": {"m1":(8,2), "m2":(10,2), "m3":(30,2),
                 "m4":(50,2), "m5":(67,2), "m6":(126,2),
                 "m7":(134,2), "nwell":(31,2), "pwell":(40,2)},
@@ -209,8 +211,8 @@ def write_routed_gds(result, path, pdk):
         # The DEF pin's declared layer is authoritative for text identity.
         # A later route segment may be on a different metal even at the same
         # point (sky130 top I/Os are placed on li1 but access through mcon to
-        # met1); choosing that later segment would emit MET1TXT where Magic
-        # requires LITXT and silently lose the top-level port.
+        # met1); choosing that later segment would emit MET1PIN where Magic
+        # requires LIPIN and silently lose the top-level port.
         pin_layer = result.layers[point.layer].name.lower()
         same_layer=[item for item in candidates
                     if item[0].lower() == pin_layer]
@@ -250,7 +252,7 @@ def write_routed_gds(result, path, pdk):
             canonical=resolve(layer_name)
             pdk_layer={v.key:v.name for v in pdk.gds_layers()}[canonical]
         if pdk_layer not in text_layers:
-            raise ValueError(f"no installed Magic text mapping for {pdk.name} {pdk_layer}")
+            raise ValueError(f"no installed Magic port-label mapping for {pdk.name} {pdk_layer}")
     source=io.read(pdk.cell_gds_path)
     user,db=source.units
     def coord(v): return def_dbu_to_gds(v, unit, db)
