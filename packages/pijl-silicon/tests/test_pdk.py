@@ -1,7 +1,6 @@
 from pathlib import Path
 
 import pytest
-
 from pijl_silicon.pdk import DEFAULT_LOCK, available, load
 
 
