@@ -1,0 +1,162 @@
+"""Physical routed-wire RC extraction and the STA distributed-Elmore envelope.
+
+The routed GDS does not carry net text.  Consequently this module requires the
+router's exact net/terminal object *and* verifies every top-level wire rectangle
+against that GDS.  A geometry-only guess is never treated as connectivity.
+"""
+from __future__ import annotations
+
+from fractions import Fraction
+import json
+from pathlib import Path
+
+from ..io.gds import GDSLibrary, convert_to_dbu, flatten_gds, read
+from .process import Process, process as process_model
+
+
+class RcExtractionError(ValueError):
+    """Unsupported geometry or inconsistent routed source artifacts."""
+
+
+def _number(value: float) -> float:
+    result = float(value)
+    if not result == result or result in (float("inf"), float("-inf")):
+        raise RcExtractionError("non-finite parasitic")
+    return result
+
+
+def _box(points, width_nm: int):
+    (ax, ay), (bx, by) = points
+    if ax != bx and ay != by:
+        raise RcExtractionError("diagonal routed wire")
+    if ax == bx and ay == by:
+        raise RcExtractionError("zero-length routed wire")
+    left = width_nm // 2
+    right = width_nm - left
+    if ay == by:
+        return (min(ax, bx), ay - left, max(ax, bx), ay + right)
+    return (ax - left, min(ay, by), ax + right, max(ay, by))
+
+
+def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
+    """Extract real routing-sheet/capacitance models from a routed GDS.
+
+    Supported coverage is deliberately narrow: GF180MCU nets consisting of
+    Manhattan Metal1--Metal5 segments on one routing layer, with exactly two
+    router terminals and no vias.  Each segment becomes one resistor.  Half of
+    its area/fringe capacitance is assigned to each incident node.  The result
+    is a connected rooted RC tree, not a lumped or zero-valued placeholder.
+    """
+    family = pdk if isinstance(pdk, str) else pdk.name
+    if family != "gf180mcu":
+        raise RcExtractionError(f"{family}: routed-wire RC not implemented yet")
+    process = process_model(family)
+    pdk_object = pdk
+    if family != "gf180mcu":
+        raise RcExtractionError(f"{family}: routed RC process model is not implemented")
+    if getattr(result, "pdk", None) != family:
+        raise RcExtractionError("router/PDK mismatch")
+    if not getattr(result, "nets", None):
+        raise RcExtractionError("no routed nets")
+    unit = int(result.document.units_per_micron)
+    if unit <= 0:
+        raise RcExtractionError("invalid DEF distance units")
+    library = read(source) if not isinstance(source, GDSLibrary) else source
+    top_name = top or result.document.design
+    layout = convert_to_dbu(flatten_gds(library, top_name, include_text=False), Fraction(1000))
+    aliases = {"metal1": "m1", "metal2": "m2", "metal3": "m3", "metal4": "m4", "metal5": "m5"}
+    if hasattr(pdk_object, "gds_layers"):
+        identities = {row.name.lower(): row.key for row in pdk_object.gds_layers()}
+    else:
+        from ..pdk.layers import gds_layers
+        identities = {row.name.lower(): row.key for row in gds_layers(family)}
+    top_shapes = {}
+    for shape in layout.shapes:
+        if shape.kind == "boundary" and shape.path == (layout.top,):
+            key = (shape.layer, shape.datatype)
+            if len(shape.points) == 5:
+                values = shape.points.tolist()
+                xs, ys = [p[0] for p in values], [p[1] for p in values]
+                box = (min(xs), min(ys), max(xs), max(ys))
+                top_shapes.setdefault(key, []).append(box)
+
+    records = []
+    for routed in result.nets:
+        if len(routed.connections) != 2:
+            raise RcExtractionError(f"net {routed.name}: only two-terminal RC trees are supported")
+        if routed.vias:
+            raise RcExtractionError(f"net {routed.name}: via RC is not implemented")
+        points = list(routed.points)
+        if len(points) < 2:
+            raise RcExtractionError(f"net {routed.name}: no routed wire geometry")
+        if len({point.layer for point in points}) != 1:
+            raise RcExtractionError(f"net {routed.name}: layer changes require via RC")
+        layer = result.layers[points[0].layer]
+        key_name = aliases.get(layer.name.lower())
+        if key_name not in identities:
+            raise RcExtractionError(f"no exact GDS identity for {layer.name}")
+        identity = identities[key_name]
+        width_nm = int(round(layer.width * 1_000_000 / unit))
+        if width_nm <= 0:
+            raise RcExtractionError("nonpositive routing width")
+        expected = []
+        segments = []
+        for a, b in zip(points, points[1:]):
+            if a.layer != b.layer:
+                raise RcExtractionError("unmodelled via at layer transition")
+            pa = (int(round(a.x * 1_000_000 / unit)), int(round(a.y * 1_000_000 / unit)))
+            pb = (int(round(b.x * 1_000_000 / unit)), int(round(b.y * 1_000_000 / unit)))
+            expected.append(_box((pa, pb), width_nm))
+            length_nm = abs(pb[0] - pa[0]) + abs(pb[1] - pa[1])
+            length_um = length_nm / 1000.0
+            width_um = width_nm / 1000.0
+            if key_name not in process.sheet_resistance_ohm or key_name not in process.area_cap_af_um2 or key_name not in process.perimeter_cap_af_um:
+                raise RcExtractionError(f"no real PDK parasitic model for {layer.name}")
+            sheet = process.sheet_resistance_ohm[key_name]
+            area_cap = process.area_cap_af_um2[key_name]
+            fringe_cap = process.perimeter_cap_af_um[key_name]
+            resistance = sheet * length_um / width_um
+            # Process constants are aF/um^2 and aF/um (pinned extract tech).
+            capacitance = (area_cap * length_um * width_um + fringe_cap * (2.0 * length_um + width_um)) * 1e-18
+            segments.append((resistance, capacitance))
+        actual = sorted(top_shapes.get(identity, []))
+        if sorted(expected) != actual:
+            raise RcExtractionError(f"net {routed.name}: routed GDS rectangles do not match RouteResult")
+
+        ids = [f"{routed.name}:p{index}" for index in range(len(points))]
+        node_caps = [0.0] * len(points)
+        edges = []
+        for index, (resistance, capacitance) in enumerate(segments):
+            node_caps[index] += capacitance / 2.0
+            node_caps[index + 1] += capacitance / 2.0
+            edges.append({"from": ids[index], "to": ids[index + 1],
+                          "resistance_ohm": _number(resistance)})
+        nodes = [{"id": node, "capacitance_farad": _number(cap)}
+                 for node, cap in zip(ids, node_caps)]
+        terminals = {f"{instance}/{pin}": node for (instance, pin), node in
+                     zip(routed.connections, (ids[0], ids[-1]))}
+        records.append({"name": routed.name, "root": ids[0], "nodes": nodes,
+                        "edges": edges, "terminals": terminals})
+    return {"format": "pijl-silicon-extracted-rc", "version": 1,
+            "model": "distributed_elmore", "status": "complete",
+            "coverage": {"pdk": family, "vias": False,
+                         "coupling_capacitance": False,
+                         "geometry": "GDS-verified single-layer Manhattan routing"},
+            "nets": records}
+
+
+def routed_rc_json(result, source, pdk, top: str | None = None) -> str:
+    return json.dumps(extract_routed_rc(result, source, pdk, top), indent=2,
+                      sort_keys=True, ensure_ascii=False, allow_nan=False) + "\n"
+
+
+def extract_routed_rc_file(result, source, pdk, output, top: str | None = None) -> dict:
+    data = extract_routed_rc(result, source, pdk, top)
+    Path(output).write_text(json.dumps(data, indent=2, sort_keys=True,
+                                      ensure_ascii=False, allow_nan=False) + "\n",
+                            encoding="utf-8", newline="\n")
+    return data
+
+
+__all__ = ["RcExtractionError", "extract_routed_rc", "routed_rc_json",
+           "extract_routed_rc_file"]
