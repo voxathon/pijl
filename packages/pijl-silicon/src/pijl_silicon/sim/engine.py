@@ -118,6 +118,7 @@ class SwitchSimulator:
         self._inputs = tuple(name for name in graph.inputs if name not in supplied and name not in self._outputs)
         self._last: np.ndarray | None = None
         self._stored: np.ndarray | None = None
+        self._charge: np.ndarray | None = None
 
     @property
     def inputs(self) -> tuple[str, ...]:
@@ -130,6 +131,7 @@ class SwitchSimulator:
     def reset(self) -> None:
         self._last = None
         self._stored = None
+        self._charge = None
 
     def _on(self, gates: np.ndarray) -> np.ndarray:
         return ((self._is_nmos & (gates == 1)) |
@@ -202,6 +204,11 @@ class SwitchSimulator:
             history[key] = iterations
             self._last = values.copy()
             new_values, strength, _ = self._propagate(values.copy(), sources)
+            if self._charge is not None:
+                for i in range(len(values)):
+                    if strength[i] == 0 and self._charge[i] > 0:
+                        new_values[i] = values[i]
+                        strength[i] = self._charge[i]
             if np.array_equal(new_values, values):
                 values = new_values
                 break
@@ -220,6 +227,11 @@ class SwitchSimulator:
             # Recompute strengths at the settled state for diagnostics. Values
             # are retained exactly; source kind identifies input vs network.
             settled, strengths, _ = self._propagate(values.copy(), sources)
+            if self._charge is not None:
+                for i in range(len(values)):
+                    if strengths[i] == 0 and self._charge[i] > 0:
+                        settled[i] = values[i]
+                        strengths[i] = self._charge[i]
             assert np.array_equal(settled, values)
             for name, i in self._index.items():
                 if not sources[i]:
@@ -228,6 +240,7 @@ class SwitchSimulator:
                     nodes[name] = NodeState(value, float(strengths[i]), kind)
         if converged:
             self._stored = values.copy()
+            self._charge = strengths.copy()
         outputs = {name: nodes[name].value for name in self._outputs}
         return Snapshot(0, dict(normalized), outputs, nodes, iterations, converged, error)
 

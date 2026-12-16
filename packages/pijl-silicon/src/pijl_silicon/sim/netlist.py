@@ -174,7 +174,12 @@ class CellGraph:
 
     @property
     def nets(self) -> tuple[str, ...]:
-        return self.nodes
+        names = list(dict.fromkeys(self.pins))
+        for device in self.transistors:
+            for net in (device.drain, device.gate, device.source, device.bulk):
+                if net not in names:
+                    names.append(net)
+        return tuple(names)
 
     @property
     def power_nets(self) -> tuple[str, ...]:
