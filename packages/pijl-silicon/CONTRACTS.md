@@ -133,3 +133,22 @@ GF180 names follow `gf180mcuA-GDS.tech` (raw vendor layers); its `cifout` file
 covers only the 3-metal stack, so it is not used to invent M4/M5 identities.
 Unknown datatypes remain `gds_<layer>_<datatype>` and must not be treated as
 mask drawing. DRC coordinates are integer nm after an explicit GDS unit check.
+
+### GDS flattening and CLI integration (current)
+
+`io.gds.flatten_gds(source, top=None)` is the sole hierarchy traversal boundary.
+It preserves raw `(layer, datatype)`, source paths/properties and AREF/SREF
+placement semantics. `io.gds.convert_to_dbu(layout, Fraction(1000))` converts
+that result to the DRC integer-nanometre grid without mutating the source.
+`pdk.gds_adapter.gds_polygons` resolves all deck selectors first, then converts
+closed Manhattan boundaries to rectangles. Geometry on a referenced layer that
+is open, non-Manhattan, a path/box/text, or off-grid is an error; identities not
+referenced by the deck are counted in `ignored_identities`, never aliased.
+
+`score-grid [manifest] [--seed N] [--output path]` produces the full active
+manifest-by-three-PDK grid with the canonical null score shape. It is not a
+leaderboard claim and does not write `scores/`; any RV32E entry requires the
+separate proctor approval. `render` accepts GDS or DEF. For DEF it resolves
+cell macros only from the selected pinned PDK, applies all eight DEF
+orientations and exact integer GDS-DBU placement conversion, then calls the
+same headless SVG renderer as direct GDS input.
