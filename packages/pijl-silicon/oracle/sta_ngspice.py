@@ -317,8 +317,11 @@ def _candidate_arcs(report: Any, kind: str) -> tuple[dict[str, dict[str, float]]
     destination = f"{spec['instance']}.{spec['output']}"
     for arc in report.get("arc_delays", []):
         if arc.get("from") == prefix and arc.get("to") == destination and arc.get("cell") == spec["cell"]:
-            transition = arc.get("output_transition")
-            if transition not in ("rise", "fall") or transition in arcs:
+            transition = (arc.get("input_transition") if kind == "clkinv"
+                          else arc.get("output_transition"))
+            expected_out = ("fall" if transition == "rise" else "rise") if kind == "clkinv" else transition
+            if (transition not in ("rise", "fall") or transition in arcs
+                    or arc.get("output_transition") != expected_out):
                 errors.append("duplicate or invalid candidate transition")
                 continue
             try:
@@ -336,7 +339,8 @@ def _candidate_arcs(report: Any, kind: str) -> tuple[dict[str, dict[str, float]]
 
 
 def compare(candidate: Any, reference: dict[str, Any], kind: str,
-            relative: float = 0.10, absolute_s: float = 5e-12) -> dict[str, Any]:
+            relative: float = 0.10, absolute_s: float = 5e-12,
+            expected_commit: str | None = None) -> dict[str, Any]:
     arcs, errors = _candidate_arcs(candidate, kind)
     oracle_valid = reference.get("oracle_valid") is True and not reference.get("errors")
     if not oracle_valid:
@@ -370,21 +374,23 @@ def compare(candidate: Any, reference: dict[str, Any], kind: str,
 
 def self_test() -> None:
     reference = {"oracle_valid": True, "errors": [], "measurements": {
-        transition: {"delay_s": 1e-10, "output_slew_s": 2e-10} for transition in ("rise", "fall")}}
-    spec = SPECS["clkinv"]
-    thresholds = {"input_threshold_pct_rise": 50, "input_threshold_pct_fall": 50,
-        "output_threshold_pct_rise": 50, "output_threshold_pct_fall": 50,
-        "slew_lower_threshold_pct_rise": 30, "slew_upper_threshold_pct_rise": 70,
-        "slew_lower_threshold_pct_fall": 30, "slew_upper_threshold_pct_fall": 70,
-        "slew_derate_from_library": "0.5"}
+        transition: {"delay_s": 0.1e-9, "output_slew_s": 0.2e-9}
+        for transition in ("rise", "fall")}}
     candidate = {"format": "pijl-silicon-sta", "version": 1, "design": "oracle_clkinv",
-        "library": str(source_paths(Path(os.environ.get("PDK_ROOT", "/opt/pdks")))[1]),
-        "thresholds": thresholds, "net_loads_f": {"y": spec["load_f"]},
-        "arc_delays": [{"from": "u0.I", "to": "u0.ZN", "cell": spec["cell"],
-            "output_transition": transition, "delay_s": 1e-10, "output_slew_s": 2e-10,
-            "extrapolated": []} for transition in ("rise", "fall")]}
-    candidate["pins"] = {"a": {transition: {"slew_s": 20e-12} for transition in ("rise", "fall")}}
-    assert compare(candidate, reference, "clkinv")["agree"] is True
+        "library": str(source_paths(Path("/opt/pdks"))[1]),
+        "thresholds": {"input_threshold_pct_rise": 50, "input_threshold_pct_fall": 50,
+            "output_threshold_pct_rise": 50, "output_threshold_pct_fall": 50,
+            "slew_lower_threshold_pct_rise": 30, "slew_upper_threshold_pct_rise": 70,
+            "slew_lower_threshold_pct_fall": 30, "slew_upper_threshold_pct_fall": 70,
+            "slew_derate_from_library": "0.5"},
+        "net_loads_f": {"y": 3.743e-15},
+        "pins": {"a": {transition: {"slew_s": 20e-12} for transition in ("rise", "fall")}},
+        "arc_delays": [{"cell": SPECS["clkinv"]["cell"], "from": "u0.I", "to": "u0.ZN",
+            "input_transition": transition, "output_transition": "fall" if transition == "rise" else "rise",
+            "delay_s": 0.1e-9, "output_slew_s": 0.2e-9, "extrapolated": []}
+            for transition in ("rise", "fall")]}
+    ok = compare(candidate, reference, "clkinv")
+    assert ok["agree"] is True and ok["candidate_valid"] and ok["oracle_valid"], ok
     bad = json.loads(json.dumps(candidate)); bad["arc_delays"][0]["delay_s"] *= 2
     assert compare(bad, reference, "clkinv")["agree"] is False
     bad = json.loads(json.dumps(candidate)); bad["arc_delays"][0]["delay_s"] = float("nan")
@@ -394,9 +400,10 @@ def self_test() -> None:
     bad = json.loads(json.dumps(candidate)); bad["arc_delays"] = []
     missing = compare(bad, reference, "clkinv")
     assert missing["candidate_valid"] is False and missing["comparison_complete"] is False
+    bad = json.loads(json.dumps(candidate)); bad["library"] = "/tmp/wrong.lib"
+    assert compare(bad, reference, "clkinv")["candidate_valid"] is False
     broken = json.loads(json.dumps(reference)); broken["oracle_valid"] = False
     assert compare(candidate, broken, "clkinv")["agree"] is False
-
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -413,14 +420,18 @@ def main(argv: list[str] | None = None) -> int:
         self_test(); print("identity, mismatch, non-finite, load and failed-oracle controls passed")
         return 0
     if args.mode == "candidate":
-        if args.kind is None:
-            parser.error("candidate requires a cell kind")
+        if args.kind is None or not args.candidate_commit:
+            parser.error("candidate requires a cell kind and --candidate-commit")
         # Import the candidate only in this explicitly separate mode; the real
         # reference and comparison modes never import pijl_silicon.
         from pijl_silicon.sta import analyze
         design = candidate_design(args.kind)
-        kwargs = {"input_slew_s": 20e-12} if args.kind == "clkinv" else {"clock_slew_s": 20e-12}
+        kwargs = ({"input_slew_s": 20e-12} if args.kind == "clkinv"
+                  else {"input_slew_s": {"clk": 20e-12}, "clock_slew_s": 20e-12})
         report = analyze(design, "gf180mcu", output_loads_f={SPECS[args.kind]["output_port"]: 3.743e-15}, **kwargs)
+        import pijl_silicon.sta as sta_package
+        source_hashes = {path.name: sha256(path) for path in sorted(Path(sta_package.__path__[0]).glob("*.py"))}
+        report["oracle_candidate_provenance"] = {"commit": args.candidate_commit, "source_sha256": source_hashes}
         print(json.dumps(report, indent=2, allow_nan=False))
         return 0
     if args.kind is None or (args.mode == "compare") != (args.candidate is not None):
