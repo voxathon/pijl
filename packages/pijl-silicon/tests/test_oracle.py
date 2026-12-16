@@ -533,6 +533,7 @@ class LayoutContractDiagnosticTests(unittest.TestCase):
             self.gds(path, [(34, 10, "a"), (34, 10, "a")])
             report = module.gds_report(path, "gf180mcu", "inverter", ["a"])
         self.assertEqual(report["missing_ports"], [])
+        self.assertEqual(report["importable_top_texts"][0]["accepted_layer_name"], "m1")
         self.assertEqual(report["duplicate_importable_ports"], ["a"])
         self.assertFalse(report["port_contract_met"])
 

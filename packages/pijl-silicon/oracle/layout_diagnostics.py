@@ -131,8 +131,10 @@ def gds_report(path: Path, family: str, cell: str, ports: Iterable[str]) -> dict
     identities = set(layers.values())
     required = list(ports)
     top = [item for item in raw["texts"] if item["structure"] == cell]
-    importable = [item for item in top
-                  if (item["layer"], item["texttype"]) in identities]
+    importable = [dict(item, accepted_layer_name=next(
+        name for name, identity in layers.items()
+        if identity == (item["layer"], item["texttype"])))
+        for item in top if (item["layer"], item["texttype"]) in identities]
     names = [item["text"] for item in importable]
     raw.update(family=family, accepted_port_text_layers=layers,
                top_text_count=len(top), importable_top_texts=importable,
