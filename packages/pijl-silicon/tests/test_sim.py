@@ -291,3 +291,41 @@ def test_sequential_liberty_check_requires_defined_state_and_binary_events():
             "sky130", "sky130_fd_sc_hd__dlxtp_1", [{"D": "X", "GATE": 1}],
             initial_state={"IQ": 0, "IQ_N": 1}, pdk_root="/opt/pdks",
         )
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    ("family", "cell", "events", "initial_state", "expected", "observed", "hold_inputs"),
+    [
+        (
+            "gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__latq_1",
+            [{"D": 0, "E": 1}, {"D": 1, "E": 0}, {"D": 1, "E": 1}],
+            {"IQ1": 1, "IQN1": 0}, ["0", "0", "1"], ["0", "1", "1"],
+            {"D": 1, "E": 0},
+        ),
+        (
+            "ihp-sg13g2", "sg13g2_dlhq_1",
+            [{"D": 1, "GATE": 1}, {"D": 0, "GATE": 0}, {"D": 0, "GATE": 1}],
+            {"IQ": 0, "IQN": 1}, ["1", "1", "0"], ["1", "0", "0"],
+            {"D": 0, "GATE": 0},
+        ),
+    ],
+)
+def test_real_latches_preserve_simultaneous_close_mismatch(
+    family, cell, events, initial_state, expected, observed, hold_inputs,
+):
+    from pijl_silicon.sim.libcheck import check_sequential_cell
+
+    report = check_sequential_cell(
+        family, cell, events, initial_state=initial_state, pdk_root="/opt/pdks",
+    )
+    assert [row["expected"]["Q"] for row in report["vectors"]] == expected
+    assert [row["observed"]["Q"] for row in report["vectors"]] == observed
+    assert report["vectors"][1]["mismatches"] == [{
+        "pin": "Q", "expected": expected[1], "observed": observed[1],
+    }]
+    assert report["errors"] == [{
+        "kind": "output-mismatch", "event": 1, "inputs": hold_inputs,
+        "pin": "Q", "expected": expected[1], "observed": observed[1],
+    }]
+    assert report["ok"] is False
