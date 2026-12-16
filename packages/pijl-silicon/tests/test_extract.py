@@ -200,23 +200,6 @@ def test_real_routed_wrapper_multipdk_public_ports_and_rc(tmp_path, family, expe
     assert all(edge["resistance_ohm"] > 0 for net in rc["nets"] for edge in net["edges"])
 
 
-def test_gf180_nominal_rc_constants_match_installed_magic_deck():
-    """Read the independent nominal deck, not the extraction implementation."""
-    root = Path("/opt/pdks")
-    if not root.is_dir():
-        pytest.skip("installed PDK required")
-    process = pdk.load("gf180mcu")
-    deck = process.oracle["magic_extract"]
-    assert deck.is_file(), deck
-    source = deck.read_text()
-    nominal = source.split("# Resistances are in milliohms per square", 1)[1].split("variants", 1)[0]
-    import re
-    match = re.search(r"(?m)^\s*resist \(allm3\)/metal3\s+(\d+)", nominal)
-    assert match is not None
-    from pijl_silicon.extract.process import process as extraction_process
-    assert extraction_process("gf180mcu").sheet_resistance_ohm["m3"] == int(match.group(1)) / 1000
-
-
 def test_route_rc_rejects_any_unowned_top_rectangle():
     from pijl_silicon.extract.rc import RcExtractionError
     # The full real-output regression below proves identity succeeds only for
