@@ -1570,3 +1570,53 @@ transistor are required for meaningful hierarchy/device evidence; the
 original wrapper-only control must not be relabeled as a passing negative
 control. No reference, route, DRC, fixture, tolerance or strict predicate was
 changed by this diagnosis.
+
+### GF180 resolved-child negative-control preflight (oracle/a154)
+
+On exact main `5f4e4205a7`, an independent rerun reproduced the original
+strict failure and the separate definition-first diagnostic. The new routed
+GDS remained SHA-256
+`854c0b53fdd6492410cb981efb9b7493b84726c183c98c1693d9e51a8e51be27`.
+The original command still returned 1 with `drc_clean=true`,
+`lvs_match=false`, `negative_control_detected=false`, and `valid=false`; its
+comparison log remained SHA-256
+`f13b4acf20ea0b453e903c47ca3066b293e2dc0f214348548c3bd30e19026547`.
+The original zero-device negative returned 0 but `mismatch_valid=false` and
+`not_checked_reported=true`. No strict result was reinterpreted.
+
+The separate definition-first command returned 0 with
+`inputs_unchanged=true`, `resolved_positive.valid=true`, and
+`leaf_open_negative.mismatch_valid=true`. Their comparison logs remained
+respectively
+`6bcc5051ac2acd9d4ef5a2ead300aed6dc77983e1faad1bc8a936869cd1d8f99` and
+`1377c52e5246b12f2b3c9a5b25b5e7aeab14961bb836390454f1c8619e976dde`.
+The negative log explicitly reports reference/extracted device counts `1`
+and `2`, net counts `4` and `6`, `(no matching element) | nfet_05v0 (1)`,
+and `Netlists do not match.`; it does not report `Not checked`. Thus the
+NMOS deletion is a completed device-level mismatch, unlike the original
+wrapper-only deletion.
+
+Source semantics are explicit at installed GF180 library line 4894: the child
+ports are `I ZN VDD VNW VPW VSS`, followed by two real X-prefixed transistor
+instances. The unchanged wrapper's `X0 a y VDD VNW VPW VSS ...` therefore maps
+`a->I`, `y->ZN`, and the power/body nets by name/order once the child exists.
+Magic extraction independently contains the same two-transistor child and a
+wrapper instance on `VSS y a VDD VNW VPW`; the definition-first netgen result
+shows those different instance orders are connectivity-equivalent. Reordering
+the wrapper's port declaration or dropping body connections is not supported
+by this evidence.
+
+Exact reference repair options, without modifying the append-only original:
+(1) the reference producer creates a new versioned resolved reference with
+the verbatim installed child definition before the unchanged wrapper, using
+a leading SPICE comment for this netgen's file-type discovery; or (2) a new
+versioned self-contained flattened reference is independently generated from
+that installed child and wrapper, retaining all six named ports and both
+transistors. Option 1 is the tested diagnostic above. Neither option
+authorizes changing `layout_verification.verify()` to auto-resolve a supplied
+reference, relabeling the original result as a pass, or replacing the original
+reference/control bytes. Coordinate any new design/reference version with
+route/ea34 and rerun the original strict comparison separately.
+
+The live Magic-clean versus ours `NW.2a` disagreement remains unresolved;
+this LVS diagnostic does not alter any DRC expectation.
