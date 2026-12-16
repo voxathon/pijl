@@ -172,7 +172,12 @@ def resolve_hierarchy(
     return HierarchicalResolution(
         family=template.spec.family,
         source_sha256=dict(template.source_hashes),
-        layers={name: _merge(values) for name, values in aggregate.items()},
+        # An unresolved selector is not an empty plane.  Omitting it makes
+        # partial-deck selection fail closed instead of silently checking an
+        # empty geometry array.  A genuinely resolved empty selector remains
+        # present with shape (0, 4).
+        layers={name: _merge(values) for name, values in aggregate.items()
+                if name not in all_unresolved},
         raw={name: _merge(values) for name, values in sorted(raw_planes.items())},
         cells=tuple(sorted(results, key=lambda cell: cell.path)),
         copyup_hierarchy_destinations=tuple(sorted(set(template.check_copyups) | destinations)),
