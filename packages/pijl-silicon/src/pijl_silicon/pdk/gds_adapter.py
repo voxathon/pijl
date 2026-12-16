@@ -2,12 +2,14 @@
 
 This module consumes io.gds's hierarchy-aware flattening; it does not traverse
 hierarchy itself. Every physical coordinate is scaled by an exact Fraction to
-1000 DBU/um (integer nm), and every deck selector must resolve before geometry
-is returned. Annotation identities are inventoried, not guessed into layers.
+1000 DBU/um (integer nm). Raw CALMA streams are mapped by their installed
+``(layer, datatype)`` identities, then the source-driven DRC resolver derives
+Magic paint selectors. Unknown streams and unresolved selectors are errors;
+annotation identities are inventoried, not guessed into layers.
 """
 from __future__ import annotations
 
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from fractions import Fraction
 from typing import TYPE_CHECKING
@@ -43,14 +45,28 @@ class GDSGeometry:
         }
 
 
+def _raw_source_identities(pdk: "Pdk"):
+    """Return the installed source declarations, without binding geometry."""
+    from ..drc.derived import DerivedLayerResolver, source_spec
+
+    resolver = DerivedLayerResolver(source_spec(pdk.name, pdk.pdk_root.parent), {})
+    by_identity = defaultdict(list)
+    for name, identity in resolver.raw_identities.items():
+        if identity is not None:
+            by_identity[identity].append(name)
+    return resolver, by_identity
+
+
 def gds_polygons(pdk: "Pdk", source, deck, *, top: str | None = None,
                  dbu_per_um: Fraction | int = 1000) -> GDSGeometry:
     """Resolve one deck against a GDS file/library and return exact nm polygons.
 
-    Selector resolution happens first: in particular, gf180 ``comp_mv`` and
-    other Magic-derived selectors cannot accidentally become raw ``comp``.
-    Unreferenced annotation/label identities are counted in diagnostics.
-    Geometry kinds unsupported by the DRC engine (including paths) are errors.
+    Raw GDS shapes are supplied to every installed CIF source spelling with the
+    same exact identity. The installed Magic CIF declarations, not this adapter,
+    derive selectors such as ``alldiffmv``. An undeclared or unresolved selector
+    remains a hard failure; it is never treated as an empty layer. Unreferenced
+    annotation/label identities are counted in diagnostics. Geometry kinds
+    unsupported by the DRC engine (including paths) are errors.
     """
     from ..io.gds import GDSLibrary, read
     convert_to_dbu = globals().get("convert_to_dbu")
@@ -59,35 +75,59 @@ def gds_polygons(pdk: "Pdk", source, deck, *, top: str | None = None,
         from ..io.gds import convert_to_dbu, flatten_gds
     from ..drc.engine import rectangles_from_polygons
 
-    # Validate every selector even if its layer happens to contain no shapes.
-    identities = pdk.deck_layers(deck)
+    # Parse the installed source declarations before reading geometry. This is
+    # deliberately separate from Pdk.deck_layers(), whose raw-only API is used
+    # by callers that must reject derived selectors.
+    resolver, source_names = _raw_source_identities(pdk)
+    # Keep the raw-only public mapping authoritative for raw-vs-annotation
+    # classification. Derived selectors are the sole reason to use the full CIF
+    # source map below; a datatype merely mentioned by a different layer must
+    # not turn an unmapped annotation into physical paint.
+    raw_identities = pdk.deck_layers()
     read_gds = globals().get("read", read)
     library = read_gds(source) if not isinstance(source, GDSLibrary) else source
     target = Fraction(dbu_per_um)
     if target <= 0:
         raise ValueError("target DBU/um must be positive")
     layout = convert_to_dbu(flatten_gds(library, top), target)
-    inverse = {identity: name for name, identity in identities.items()}
-    polygons: dict[str, list[np.ndarray]] = {name: [] for name in identities}
+    raw_rectangles: dict[tuple[int, int], list[np.ndarray]] = defaultdict(list)
     ignored: Counter[tuple[int, int]] = Counter()
     for shape in layout.shapes:
-        name = inverse.get((shape.layer, shape.datatype))
-        if name is None:
-            ignored[(shape.layer, shape.datatype)] += 1
+        identity = (shape.layer, shape.datatype)
+        if identity not in raw_identities.values():
+            ignored[identity] += 1
             continue
         if shape.kind != "boundary":
             raise ValueError(
-                f"GDS {shape.kind} on deck layer {name} at {'/'.join(shape.path)} "
-                "is not supported by the Manhattan DRC geometry adapter"
+                f"GDS {shape.kind} on raw source {identity[0]}/{identity[1]} "
+                f"at {'/'.join(shape.path)} is not supported by the Manhattan "
+                "DRC geometry adapter"
             )
-        polygons[name].append(np.asarray(shape.points, dtype=np.int64))
-    result: dict[str, tuple[np.ndarray, ...]] = {}
-    counts: dict[str, int] = {}
-    for name, shapes in polygons.items():
-        # Exact Manhattan scanline decomposition; non-90-degree edges hard fail.
-        rects = rectangles_from_polygons({name: shapes}) if shapes else np.empty((0, 4), dtype=np.int64)
-        result[name] = tuple(rects.tolist())  # JSON-friendly immutable rectangles
-        counts[name] = len(result[name])
+        raw_rectangles[identity].append(np.asarray(shape.points, dtype=np.int64))
+
+    # One immutable set of exact rectangles per CALMA identity. All source names
+    # for that identity receive the same arrays; DerivedLayerResolver copies the
+    # mapping and never mutates caller-owned arrays.
+    rectangles_by_identity = {}
+    for identity, shapes in raw_rectangles.items():
+        rectangles = rectangles_from_polygons({"raw": shapes})
+        rectangles_by_identity[identity] = rectangles
+    raw_geometry = {
+        name: rectangles_by_identity.get(identity, np.empty((0, 4), dtype=np.int64))
+        for identity, names in source_names.items()
+        for name in names
+    }
+    # A complete raw layout legitimately contains layers this particular deck
+    # does not reference. This relaxes only the raw-stream completeness check:
+    # resolve_deck still requires every requested selector to resolve exactly.
+    resolved = resolver.with_geometry(raw_geometry).resolve_deck(
+        deck, allow_unused=True
+    )
+    result = {
+        selector: tuple(rectangles.tolist())
+        for selector, rectangles in resolved.items()
+    }
+    counts = {name: len(rectangles) for name, rectangles in result.items()}
     return GDSGeometry(
         top=layout.top,
         dbu_per_um=target,

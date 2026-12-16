@@ -114,11 +114,11 @@ def test_real_pdk_flatten_nm_and_unmapped_inventories(name, module_name):
     assert converted.dbu_per_um == 1000
     assert converted.shapes
     assert all(shape.points.dtype.name == "int64" for shape in converted.shapes)
-    # Full vendor decks contain derived Magic paint identities. They must stop
-    # adaptation, not disappear into an apparently clean geometry set.
+    # The raw-only public map must still reject derived Magic paint identities;
+    # gds_polygons separately resolves them through the installed CIF sources.
     module = importlib.import_module(f"pijl_silicon.drc.{module_name}")
     with pytest.raises(ValueError, match="deck layers lack source-backed GDS mappings"):
-        gds_polygons(pdk, library, module.deck(), top=cell)
+        pdk.deck_layers(module.deck())
 
 
 @pytest.mark.slow
@@ -131,3 +131,77 @@ def test_pdk_parse_cache_reuses_identical_file_and_honours_bypass(monkeypatch):
     monkeypatch.setenv("PIJL_SILICON_PDK_CACHE", "0")
     assert cache.read_lef(pdk.cell_lef_path) is not first
     cache.clear()
+
+
+def test_gds_adapter_supplies_raw_sources_for_derived_selectors(monkeypatch):
+    import numpy as np
+    from pijl_silicon.drc import parse_deck
+    from pijl_silicon.pdk import gds_adapter as adapter
+
+    class Shape:
+        def __init__(self, layer, datatype, points):
+            self.layer, self.datatype = layer, datatype
+            self.points = np.asarray(points)
+            self.kind, self.path = "boundary", ("top",)
+
+    rectangle = [(0, 0), (230, 0), (230, 300), (0, 300), (0, 0)]
+    class Layout:
+        shapes = (Shape(21, 0, rectangle), Shape(22, 0, rectangle),
+                  Shape(112, 1, rectangle))
+        top = "top"
+
+    class Library:
+        pass
+
+    class Resolver:
+        raw_identities = {"NWELL": (21, 0), "l01": (21, 0), "DIFF": (22, 0)}
+
+        def __init__(self):
+            self.raw = None
+
+        def with_geometry(self, raw):
+            self.raw = raw
+            return self
+
+        def resolve_deck(self, deck, *, allow_unused=False):
+            assert allow_unused is True
+            # The derived selector needs NWELL even though DIFF is unused by
+            # this deck. Both raw streams must nevertheless be available.
+            assert set(self.raw) == {"NWELL", "l01", "DIFF"}
+            assert self.raw["NWELL"].tolist() == [[0, 0, 230, 300]]
+            assert self.raw["l01"].tolist() == self.raw["NWELL"].tolist()
+            assert self.raw["DIFF"].tolist() == self.raw["NWELL"].tolist()
+            return {"allnwell": self.raw["NWELL"]}
+
+    resolver = Resolver()
+    monkeypatch.setattr(adapter, "_raw_source_identities",
+                        lambda pdk: (resolver, {(21, 0): ["NWELL", "l01"],
+                                                (22, 0): ["DIFF"]}))
+    monkeypatch.setattr(adapter, "flatten_gds", lambda library, top=None: Layout(), raising=False)
+    monkeypatch.setattr(adapter, "convert_to_dbu", lambda layout, target: layout, raising=False)
+    monkeypatch.setattr(adapter, "read", lambda source: Library(), raising=False)
+    value = adapter.gds_polygons(load("gf180mcu"), Library(),
+                                 parse_deck("rule N width allnwell 860\n"))
+    assert value.polygons["allnwell"] == ([0, 0, 230, 300],)
+    assert value.ignored_identities == ((112, 1, 1),)
+
+
+def test_gds_adapter_still_rejects_unresolved_derived_selector(monkeypatch):
+    import numpy as np
+    from pijl_silicon.drc import parse_deck
+    from pijl_silicon.drc.engine import UnresolvedSelectorError
+    from pijl_silicon.pdk import gds_adapter as adapter
+
+    class Layout:
+        shapes = ()
+        top = "top"
+
+    class Library:
+        pass
+
+    monkeypatch.setattr(adapter, "flatten_gds", lambda library, top=None: Layout(), raising=False)
+    monkeypatch.setattr(adapter, "convert_to_dbu", lambda layout, target: layout, raising=False)
+    monkeypatch.setattr(adapter, "read", lambda source: Library(), raising=False)
+    with pytest.raises(UnresolvedSelectorError, match="not_a_real_magic_layer"):
+        adapter.gds_polygons(load("gf180mcu"), Library(),
+                             parse_deck("rule X width not_a_real_magic_layer 1\n"))
