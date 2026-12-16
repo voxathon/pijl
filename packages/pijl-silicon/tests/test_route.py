@@ -65,3 +65,53 @@ def test_unplaced_component_is_not_silently_routed():
     text = GF180_PLACED.replace("+ PLACED ( 15000 0 ) N", "+ UNPLACED")
     with pytest.raises(RouteError, match="u2 is not placed"):
         route(defio.parse(text), pdk.load("gf180mcu"))
+
+
+@pytest.mark.parametrize("family,macro,output,metal2", [
+    ("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__nand2_1", "ZN", "Metal2"),
+    ("sky130", "sky130_fd_sc_hd__nand2_1", "Y", "met2"),
+    ("ihp-sg13g2", "sg13g2_nand2_1", "Y", "Metal2"),
+])
+def test_real_default_via_connectivity_all_pdks(family, macro, output, metal2):
+    """A real LEF macro pin reaches a layer-2 top pin through a DEFAULT via."""
+    silicon_pdk = pdk.load(family)
+    placed = defio.parse(f"""VERSION 5.8 ;
+DESIGN via_slice ;
+UNITS DISTANCE MICRONS 1000 ;
+DIEAREA ( 0 0 ) ( 40000 20000 ) ;
+COMPONENTS 1 ;
+- u1 {macro} + PLACED ( 0 0 ) N ;
+END COMPONENTS
+PINS 1 ;
+- out + NET n1 + DIRECTION OUTPUT + LAYER {metal2} + PLACED ( 15000 8000 ) N ;
+END PINS
+NETS 1 ;
+- n1 ( u1 {output} ) ( PIN out ) + USE SIGNAL ;
+END NETS
+END DESIGN
+""")
+    result = route(placed, silicon_pdk)
+    assert result.metrics["routed_nets"] == 1
+    assert result.metrics["via_count"] == 1
+    via = result.nets[0].vias[0]
+    lower_index = next(i for i, layer in enumerate(result.layers) if layer.name == via.lower)
+    upper_index = next(i for i, layer in enumerate(result.layers) if layer.name == via.upper)
+    assert upper_index == lower_index + 1
+    assert any(p.x == via.x and p.y == via.y for p in result.nets[0].points)
+    assert result.layers[result.nets[0].points[-1].layer].name == via.upper
+    assert result.nets[0].points[-1].x == 15000
+    assert result.nets[0].points[-1].y == 8000
+    reread = defio.parse(defio.dumps(result.document))
+    assert reread.nets[0].connections == [("u1", output), ("PIN", "out")]
+    assert route(placed, silicon_pdk).json() == result.json()
+
+
+def test_disconnected_point_list_is_rejected():
+    """Regression for connectivity, independent of the path constructor."""
+    from pijl_silicon.route import Point, RoutedNet, _connectivity
+    net = RoutedNet("n", (("a", "A"), ("b", "B")),
+                    (Point(0, 0, 0), Point(1, 0, 0)))
+    pins = {("a", "A"): [Point(0, 0, 0)],
+            ("b", "B"): [Point(1, 0, 0)]}
+    with pytest.raises(RouteError, match="disconnected terminals"):
+        _connectivity([net], pins)
