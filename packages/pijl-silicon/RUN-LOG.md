@@ -1,3 +1,43 @@
+## 2026-12-16 — sequential complete-suite evidence on exact main 7a1640a800 (silicon-core/b0db, IN PROGRESS)
+
+* **Fixed baseline:** every collection and test chunk in this entry uses exact main
+  `7a1640a8001ec28dd4b1d2d92a18d0aef46fc74e`, with repository root as the
+  working directory, `PDK_ROOT=/opt/pdks` and corrected
+  `PYTHONPATH=packages/pijl-silicon/src`. Chunks run sequentially in one
+  worktree; no test is deselected, skipped, edited or loosened. The complete
+  inventory command `PDK_ROOT=/opt/pdks PYTHONPATH=packages/pijl-silicon/src uv
+  run --no-project --with numpy --with pytest python -m pytest --collect-only
+  -q packages/pijl-silicon/tests` returned **RC0, 458 tests collected in
+  1.35s**. There are 17 per-file chunks to run. An earlier `/usr/bin/time`
+  wrapper probe did not launch pytest (`/usr/bin/time` absent, shell RC127);
+  it is not a test result. Elapsed below gives pytest's reported duration and
+  the independently measured whole-command shell duration (includes uv startup).
+* `test_cellgen.py`: exact command `PDK_ROOT=/opt/pdks
+  PYTHONPATH=packages/pijl-silicon/src uv run --no-project --with numpy --with
+  pytest python -m pytest -q packages/pijl-silicon/tests/test_cellgen.py`
+  returned **RC0; 10 passed, 0 failed, 0 skipped, 0 xfailed; 121.94s pytest /
+  128s shell**.
+* `test_cells.py`: exact command `PDK_ROOT=/opt/pdks
+  PYTHONPATH=packages/pijl-silicon/src uv run --no-project --with numpy --with
+  pytest python -m pytest -q packages/pijl-silicon/tests/test_cells.py`
+  returned **RC0; 20 passed, 0 failed, 0 skipped, 0 xfailed; 104.03s pytest /
+  112s shell**.
+* `test_cli.py`: exact command `PDK_ROOT=/opt/pdks
+  PYTHONPATH=packages/pijl-silicon/src uv run --no-project --with numpy --with
+  pytest python -m pytest -q packages/pijl-silicon/tests/test_cli.py` returned
+  **RC1; 20 passed, 1 failed, 0 skipped, 0 xfailed; 100.49s pytest / 151s
+  shell**. RED: `test_root_command_delegates_without_opening_a_project` raised
+  `ModuleNotFoundError: No module named 'pijl'` at line 105. No test or
+  environment correction is applied within this fixed-baseline evidence run.
+* `test_def.py`: exact command `PDK_ROOT=/opt/pdks
+  PYTHONPATH=packages/pijl-silicon/src uv run --no-project --with numpy --with
+  pytest python -m pytest -q packages/pijl-silicon/tests/test_def.py` returned
+  **RC0; 7 passed, 0 failed, 0 skipped, 0 xfailed; 15.46s pytest / 17s shell**.
+* **Suite remains IN PROGRESS and RED:** 57/458 collected tests have completed
+  in four chunks: 50 passed and 1 failed, with 401 not yet run. Stage 0 is not
+  green. No full-suite total is claimed yet; every later RED/timeout will be
+  recorded unchanged.
+
 ## 2026-12-16 — current-main ledger and GF180 raw-CIF adapter handoff (silicon-core/bb5d)
 
 * **Bookkeeping baseline and suite attempt:** the corrected full-package command
