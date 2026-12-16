@@ -413,3 +413,16 @@ def test_raw_names_are_not_expanded_as_derived_magic_aliases():
     # stream into a raw NWELL input or vice versa.
     assert resolver._raw("NWELL").tolist() == [[0, 0, 1000, 1000]]
     assert resolver._raw("NPLUS").size == 0
+
+
+@pytest.mark.slow
+def test_source_cache_reuses_syntax_not_cell_geometry():
+    from pijl_silicon.drc.source_cache import clear, resolve
+    clear()
+    spec = drc.derived.source_spec("gf180mcu", "/opt/pdks")
+    first = resolve(spec, {"NWELL": [(0, 0, 1000, 1000)], "NWELLTXT": [], "BJTDEF": [], "BJTDRC": []}, ("nwell",))
+    assert first.selector("nwell").tolist() == [[0, 0, 1000, 1000]]
+    second = resolve(spec, {"NWELL": [(0, 0, 500, 500)], "NWELLTXT": [], "BJTDEF": [], "BJTDRC": []}, ("nwell",))
+    assert second.selector("nwell").tolist() == [[0, 0, 500, 500]]
+    assert first.selector("nwell").tolist() == [[0, 0, 1000, 1000]]
+    clear()

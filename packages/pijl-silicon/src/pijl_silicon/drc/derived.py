@@ -414,6 +414,33 @@ class DerivedLayerResolver:
         self.evaluating: set[str] = set()
         self.evaluated: set[str] = set()
 
+    def with_geometry(self, raw_geometry: Mapping[str, Any]) -> "DerivedLayerResolver":
+        """Reuse parsed installed declarations with a fresh geometry binding.
+
+        The source parser is deterministic and immutable after construction;
+        all per-cell arrays, evaluation caches and pending declarations belong
+        to the returned resolver. This is used by ``source_cache``.
+        """
+        clone = object.__new__(DerivedLayerResolver)
+        clone.spec = self.spec
+        clone.contacts = self.contacts
+        clone.aliases = self.aliases
+        clone.raw_identities = self.raw_identities
+        clone.gds_type_aliases = self.gds_type_aliases
+        clone.definitions = self.definitions
+        clone.definition_sequences = self.definition_sequences
+        clone.definition_order = self.definition_order
+        clone.ignored_sources = self.ignored_sources
+        clone.label_sources = self.label_sources
+        clone.derived_synonyms = self.derived_synonyms
+        clone.source_hashes = self.source_hashes
+        clone.raw_geometry = {}
+        clone._pending_raw = dict(raw_geometry)
+        clone.geometry = {}
+        clone.evaluating = set()
+        clone.evaluated = set()
+        return clone
+
     @property
     def raw_sources(self) -> tuple[str, ...]:
         return tuple(sorted(set(self.raw_identities) | set(self.definitions)))
