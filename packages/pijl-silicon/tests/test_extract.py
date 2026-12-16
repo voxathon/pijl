@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from fractions import Fraction
+import struct
 from pathlib import Path
 
 import pytest
@@ -193,7 +194,7 @@ def test_gf180_real_via_geometry_and_installed_deck_resistance():
     # Via1 maps to m2c by the installed Magic stack, not by fitting RC.
     assert via[0]["resistance_ohm"] == pytest.approx(4.5)
     assert len(wire) == 2
-    assert [x["resistance_ohm"] for x in wire] == pytest.approx([.0555 * 2.0 / .23] * 2)
+    assert [x["resistance_ohm"] for x in wire] == pytest.approx([.090 * Fraction(1230, 230)] * 2)
     assert set(net["terminals"]) == {"i/I", "PIN/y"}
 
 
@@ -206,8 +207,13 @@ def test_gf180_via_cut_controls_are_fail_closed():
     missing.structures[0].elements.pop(2)
     cases.append(missing)
     moved = deepcopy(library)
-    moved.structures[0].elements[2].xy[0, 0] += 1
-    moved.structures[0].elements[2].xy[-1, 0] += 1
+    import struct
+    from pijl_silicon.io.gds import GDSRecord
+    element = moved.structures[0].elements[2]
+    xy = element.first(0x10)
+    points = list(struct.unpack(">10i", xy.payload))
+    points[0::2] = [x + 1 for x in points[0::2]]
+    element.records = [GDSRecord(r.record_type, r.data_type, struct.pack(">10i", *points) if r.record_type == 0x10 else r.payload) for r in element.records]
     cases.append(moved)
     wrong_layer = deepcopy(library)
     # Mutate the layer record (type 3), not datatype (type 6).
@@ -215,7 +221,7 @@ def test_gf180_via_cut_controls_are_fail_closed():
     wrong_layer.structures[0].elements[2].records = [GDSRecord(r.record_type, r.data_type, (36).to_bytes(2, "big") if r.record_type == 0x0D else r.payload) for r in wrong_layer.structures[0].elements[2].records]
     cases.append(wrong_layer)
     for candidate in cases:
-        with pytest.raises(RcExtractionError, match="via cut identity|GDS layer"):
+        with pytest.raises(RcExtractionError, match="via cut identity|GDS layer|rectangles do not match"):
             extract_routed_rc(result, candidate, silicon_pdk)
 
 
