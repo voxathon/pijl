@@ -962,8 +962,8 @@ Circuits match uniquely.
         self.assertFalse(result["mismatch_valid"])
 
 
-def test_sta_clkinv_candidate_arcs_are_keyed_by_output_transition():
-    """The ngspice deck and measurements are indexed by output transition."""
+def test_sta_clkinv_and_falling_edge_dff_use_independent_edge_rules():
+    """Output-edge keys do not determine CLKN's falling-edge direction."""
     import sta_ngspice
     thresholds = {
         "input_threshold_pct_rise": 50, "input_threshold_pct_fall": 50,
@@ -1004,6 +1004,44 @@ def test_sta_clkinv_candidate_arcs_are_keyed_by_output_transition():
     result = sta_ngspice.compare(candidate, reference, "clkinv")
     assert result["candidate_valid"] and result["oracle_valid"]
     assert result["comparison_complete"] and result["agree"], result
+    assert result["tolerance"] == {"relative": 0.10, "absolute_s": 5e-12,
+        "note": "comparison tolerance only; not a foundry accuracy or stage-pass criterion"}
+
+    dff_spec = sta_ngspice.SPECS["dffnq"]
+    dff_arcs = []
+    dff_measurements = {}
+    for output_edge, delay, slew in (("rise", 51e-12, 52e-12),
+                                     ("fall", 71e-12, 72e-12)):
+        dff_arcs.append({
+            "cell": dff_spec["cell"],
+            "from": f"{dff_spec['instance']}.{dff_spec['input']}",
+            "to": f"{dff_spec['instance']}.{dff_spec['output']}",
+            "input_transition": "fall", "output_transition": output_edge,
+            "delay_s": delay, "output_slew_s": slew, "extrapolated": [],
+        })
+        dff_measurements[output_edge] = {
+            "delay_s": delay, "output_slew_s": slew,
+        }
+    dff_candidate = {
+        "format": "pijl-silicon-sta", "version": 1,
+        "design": dff_spec["design"],
+        "library": str(sta_ngspice.source_paths(Path("/opt/pdks"))[1]),
+        "thresholds": thresholds,
+        "net_loads_f": {dff_spec["output_port"]: dff_spec["load_f"]},
+        "pins": {"clk": {edge: {"slew_s": 20e-12}
+                         for edge in ("rise", "fall")}},
+        "arc_delays": dff_arcs,
+    }
+    parsed, errors = sta_ngspice._candidate_arcs(dff_candidate, "dffnq")
+    assert errors == []
+    assert set(parsed) == {"rise", "fall"}
+    result = sta_ngspice.compare(dff_candidate, {
+        "oracle_valid": True, "errors": [],
+        "measurements": dff_measurements,
+    }, "dffnq")
+    assert result["candidate_valid"] and result["oracle_valid"]
+    assert result["comparison_complete"] and len(result["comparisons"]) == 4
+    assert result["agree"], result
     assert result["tolerance"] == {"relative": 0.10, "absolute_s": 5e-12,
         "note": "comparison tolerance only; not a foundry accuracy or stage-pass criterion"}
 
