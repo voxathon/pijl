@@ -405,11 +405,15 @@ class _Engine:
             for load in loads:
                 delay = self.wire_delays.get((net, load), 0.0)
                 if delay:
-                    self.arcs.append({"from": driver, "to": load,
-                                      "input_transition": "rise", "output_transition": "rise",
-                                      "delay_s": delay, "slew_s": None, "arrival_s": 0.0,
-                                      "timing_type": ("distributed_elmore_wire" if net in self.distributed_parasitics
-                                                      else "lumped_elmore_wire")})
+                    for wire_transition in ("rise", "fall"):
+                        source_value = source.get(wire_transition)
+                        if source_value is not None:
+                            self.arcs.append({"from": driver, "to": load,
+                                              "input_transition": wire_transition, "output_transition": wire_transition,
+                                              "delay_s": delay, "slew_s": source_value.slew,
+                                              "arrival_s": source_value.arrival + delay,
+                                              "timing_type": ("distributed_elmore_wire" if net in self.distributed_parasitics
+                                                              else "lumped_elmore_wire")})
                 values = {}
                 for transition in ("rise", "fall"):
                     value = source.get(transition)
@@ -539,6 +543,16 @@ class _Engine:
                     setup, arc, extrapolated = max(setup_values, key=lambda item: item[0])
                     latch = self._latch(cell)
                     required_period = None if latch else path["arrival_s"] + setup
+                    self.arcs.append({"cell": kind, "from": f"{cell}.{arc.related_pin}",
+                                      "to": node, "input_transition": transition,
+                                      "output_transition": transition, "delay_s": setup,
+                                      "slew_s": self.clock_slew, "arrival_s": path["arrival_s"] + setup,
+                                      "timing_type": arc.timing_type, "conditional": arc.conditional,
+                                      "extrapolated": list(extrapolated), "constraint": True})
+                    if extrapolated:
+                        self.diagnostic("table_extrapolation", "Liberty setup lookup extrapolated beyond its characterized axes",
+                                        cell=kind, output=data_pin, related_pin=arc.related_pin,
+                                        axes=list(extrapolated))
                     path.update(setup_s=setup, required_period_s=required_period,
                                 slack_s=None if clock_period is None or latch else clock_period - path["arrival_s"] - setup,
                                 setup_extrapolated=list(extrapolated), setup_conditional=arc.conditional,
@@ -582,7 +596,7 @@ class _Engine:
             "cartoon_paths": [path for path in candidates if path["contains_cartoon"]],
             "diagnostics": [unique_diagnostics[key] for key in sorted(unique_diagnostics)],
             "arcs": sorted(unique_arcs.values(), key=lambda item: json.dumps(item, sort_keys=True)),
-            "arc_delays": [{key: value for key, value in arc.items() if key in {"cell", "from", "to", "input_transition", "output_transition", "delay_s", "timing_type"}} | {"output_slew_s": arc["slew_s"]} for arc in sorted(unique_arcs.values(), key=lambda item: json.dumps(item, sort_keys=True))],
+            "arc_delays": [{key: value for key, value in arc.items() if key in {"cell", "from", "to", "input_transition", "output_transition", "delay_s", "timing_type", "extrapolated", "conditional", "constraint"}} | {"output_slew_s": arc["slew_s"]} for arc in sorted(unique_arcs.values(), key=lambda item: json.dumps(item, sort_keys=True))],
         }
 
 
