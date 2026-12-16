@@ -4,6 +4,21 @@ Newest entries first. This is the hand-off for a tired human: what works, what
 does not, and what still needs an independent check. Only the outside proctor
 may write `PROCTOR SIGN-OFF` entries.
 
+## Integration follow-up 2026-12-16 04:59 local
+
+* Main advanced to `bc34986ab7`, integrating drc/4ced `3d4e4c25ca`; the GF
+  `alldiffmv` correction is therefore now landed, with independently reproduced
+  24 DRC tests passed. Derived sky130/IHP selectors remain under development.
+  Oracle/ab25 `9d570c7565` independently resolved OQ-009: the old GF known-error
+  box used the wrong lambda scale. Its corrected real Magic controls are three
+  clean NAND2 cells and three detected minimum-area violations, with 18 oracle
+  tests passing; this tip was pending integration at this entry's timestamp.
+* Integrator's focused run reported CLI **10 passed** after supplying root
+  runtime dependencies. An earlier 63-pass/1-fail invocation was an environment
+  error (root `src` absent, so `pijl` could not import), not a product failure.
+  The complete unfiltered regression has not yet been reported; do not infer it
+  from these focused checks.
+
 ## Core closeout 2026-12-16 05:00 local — integrated main `93db6a81eb`
 
 * Integration landed designs `9b7409f719` as `33ade3e9b8`, core `bc045065f1`
