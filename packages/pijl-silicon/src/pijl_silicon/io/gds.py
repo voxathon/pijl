@@ -391,5 +391,216 @@ def semantic_snapshot(library: GDSLibrary) -> dict:
 __all__ = [
     "GDSError", "GDSRecord", "GDSElement", "GDSStructure", "GDSLibrary",
     "read", "write", "loads", "dumps", "iter_records", "decode_real8",
-    "encode_real8", "semantic_snapshot",
+    "encode_real8", "semantic_snapshot", "FlattenedShape",
+    "FlattenedLayout", "flatten_gds", "convert_to_dbu",
 ]
+
+# ---------------------------------------------------------------------------
+# Hierarchical semantic traversal.  The lossless stream model above is the
+# source of truth; these immutable records are placed views over it.
+
+from fractions import Fraction
+from types import MappingProxyType
+from typing import Mapping
+
+
+@dataclass(frozen=True, slots=True)
+class FlattenedShape:
+    """One placed geometry element, in the source library's integer DBU.
+
+    ``path`` names structures from the requested top through the leaf.  Array
+    members have deterministic ``[row,column]`` suffixes on the reference.
+    ``properties`` is immutable and retains repeated PROPATTR values.
+    """
+
+    layer: int
+    datatype: int
+    points: np.ndarray
+    path: tuple[str, ...]
+    properties: Mapping[int, tuple[str, ...]]
+    kind: str
+    width: int | None = None
+    text: str | None = None
+
+    def __post_init__(self) -> None:
+        points = np.array(self.points, dtype=np.int64, copy=True)
+        if points.ndim != 2 or points.shape[1] != 2:
+            raise GDSError("flattened points must have shape (N, 2)")
+        points.setflags(write=False)
+        object.__setattr__(self, "points", points)
+        object.__setattr__(self, "properties", MappingProxyType({
+            int(key): tuple(values) for key, values in self.properties.items()
+        }))
+
+    @property
+    def identity(self) -> tuple[int, int]:
+        return self.layer, self.datatype
+
+
+@dataclass(frozen=True, slots=True)
+class FlattenedLayout:
+    """Deterministic traversal result; coordinates remain in source DBU."""
+
+    shapes: tuple[FlattenedShape, ...]
+    units: tuple[float, float]
+    dbu_per_um: Fraction
+    top: str
+
+
+def _element_real(element: GDSElement, record_type: int, default: float) -> float:
+    rec = element.first(record_type)
+    return float(rec.values()[0]) if rec is not None else default
+
+
+def _ref_matrix(element: GDSElement) -> np.ndarray:
+    angle = math.radians(_element_real(element, ANGLE, 0.0))
+    mag = _element_real(element, MAG, 1.0)
+    if not math.isfinite(angle) or not math.isfinite(mag) or mag <= 0:
+        raise GDSError(f"{element.kind_name} has invalid MAG/ANGLE")
+    c, s = math.cos(angle) * mag, math.sin(angle) * mag
+    matrix = np.array([[c, -s], [s, c]], dtype=float)
+    trans = element.first(STRANS)
+    if trans is not None and int(trans.values()[0]) & 0x8000:
+        matrix = matrix @ np.array([[1.0, 0.0], [0.0, -1.0]])
+    return matrix
+
+
+def _exact_points(values: np.ndarray) -> np.ndarray:
+    if not np.all(np.isfinite(values)):
+        raise GDSError("non-finite transformed GDS coordinate")
+    rounded = np.rint(values)
+    if not np.allclose(values, rounded, rtol=0.0, atol=1e-7):
+        raise GDSError("GDS transform produces fractional database coordinates")
+    limit = np.iinfo(np.int64)
+    if np.any(rounded < limit.min) or np.any(rounded > limit.max):
+        raise GDSError("transformed GDS coordinate exceeds int64")
+    return rounded.astype(np.int64)
+
+
+def _top_structure(library: GDSLibrary) -> str:
+    referenced = {element.sname for structure in library.structures
+                  for element in structure.elements if element.sname is not None}
+    candidates = [structure.name for structure in library.structures
+                  if structure.name not in referenced]
+    if len(candidates) != 1:
+        raise GDSError(f"expected one unreferenced GDS top structure, found {len(candidates)}")
+    return candidates[0]
+
+
+def flatten_gds(library: GDSLibrary, top: str | None = None, *,
+                include_text: bool = False) -> FlattenedLayout:
+    """Place all geometry under ``top`` without changing its database units.
+
+    Missing references, recursion, malformed arrays and transforms which do
+    not land on the source database grid are errors.  No layer or datatype is
+    filtered, defaulted or combined.  Text and nodes are annotations and are
+    excluded unless explicitly requested.
+    """
+    if top is None:
+        top = _top_structure(library)
+    names = [structure.name for structure in library.structures]
+    if len(names) != len(set(names)):
+        raise GDSError("duplicate GDS structure name")
+    user_unit, db_unit = library.units
+    if not (math.isfinite(user_unit) and math.isfinite(db_unit)
+            and user_unit > 0 and db_unit > 0):
+        raise GDSError("GDS UNITS must be finite and positive")
+    structures = {structure.name: structure for structure in library.structures}
+    shapes: list[FlattenedShape] = []
+
+    def walk(structure: GDSStructure, matrix: np.ndarray, offset: np.ndarray,
+             path: tuple[str, ...], ancestors: tuple[str, ...]) -> None:
+        if structure.name in ancestors:
+            raise GDSError("recursive GDS structure reference: " +
+                           " -> ".join(ancestors + (structure.name,)))
+        next_ancestors = ancestors + (structure.name,)
+        for element in structure.elements:
+            if element.kind in (SREF, AREF):
+                child_name = element.sname
+                if child_name is None:
+                    raise GDSError(f"{element.kind_name} without SNAME")
+                try:
+                    child = structures[child_name]
+                except KeyError as exc:
+                    raise GDSError(f"missing GDS structure {child_name!r}") from exc
+                xy = element.xy
+                if len(xy) != (1 if element.kind == SREF else 3):
+                    raise GDSError(f"{element.kind_name} has wrong XY count")
+                combined = matrix @ _ref_matrix(element)
+                if element.kind == SREF:
+                    placements = ((xy[0].astype(float), child_name),)
+                else:
+                    colrow = element.first(COLROW)
+                    if colrow is None or len(colrow.values()) != 2:
+                        raise GDSError("AREF without two COLROW values")
+                    columns, rows = (int(value) for value in colrow.values())
+                    if columns <= 0 or rows <= 0:
+                        raise GDSError("AREF COLROW values must be positive")
+                    origin = xy[0].astype(float)
+                    # GDS AREF endpoint deltas are divided by the count (not
+                    # count-1), before the reference transform is applied.
+                    column_step = (xy[1] - origin) / columns
+                    row_step = (xy[2] - origin) / rows
+                    placements = tuple(
+                        (origin + col * column_step + row * row_step,
+                         f"{child_name}[{row},{col}]")
+                        for row in range(rows) for col in range(columns)
+                    )
+                for origin, instance_path in placements:
+                    placed_origin = _exact_points(offset + matrix @ origin)
+                    walk(child, combined, placed_origin,
+                         path + (instance_path,), next_ancestors)
+                continue
+            if element.kind not in (BOUNDARY, PATH, BOX, TEXT, NODE):
+                continue
+            if element.kind in (TEXT, NODE) and not include_text:
+                continue
+            if element.layer is None or element.datatype is None:
+                raise GDSError(f"{element.kind_name} lacks LAYER/DATATYPE")
+            points = _exact_points(element.xy.astype(float) @ matrix.T + offset)
+            properties = {key: tuple(values) for key, values in element.properties.items()}
+            text_record = element.first(STRING) if element.kind == TEXT else None
+            shapes.append(FlattenedShape(
+                element.layer, element.datatype, points, path, properties,
+                element.kind_name.lower(), element.width,
+                None if text_record is None else text_record.text(),
+            ))
+
+    try:
+        root = structures[top]
+    except KeyError as exc:
+        raise GDSError(f"missing GDS top structure {top!r}") from exc
+    walk(root, np.eye(2), np.zeros(2), (top,), ())
+    # Decimal representations of GDS UNITS retain their intended decimal
+    # values instead of introducing a binary-float factor into exact scaling.
+    dbu_per_um = Fraction(1, 1_000_000) / Fraction(str(db_unit))
+    return FlattenedLayout(tuple(shapes), (user_unit, db_unit), dbu_per_um, top)
+
+def convert_to_dbu(layout: FlattenedLayout,
+                   target_dbu_per_um: int | float | Fraction) -> FlattenedLayout:
+    """Exactly rescale a flattened layout, rejecting fractional output DBU."""
+    target = (Fraction(str(target_dbu_per_um))
+              if isinstance(target_dbu_per_um, float) else Fraction(target_dbu_per_um))
+    if target <= 0:
+        raise GDSError("target DBU per micrometre must be positive")
+    scale = layout.dbu_per_um / target
+    converted: list[FlattenedShape] = []
+    for shape in layout.shapes:
+        values = [[Fraction(int(x)) * scale, Fraction(int(y)) * scale]
+                  for x, y in shape.points]
+        if any(value.denominator != 1 for point in values for value in point):
+            raise GDSError("unit conversion produces fractional database coordinates")
+        points = np.asarray([[int(value) for value in point] for point in values],
+                            dtype=np.int64).reshape((-1, 2))
+        width = None
+        if shape.width is not None:
+            scaled_width = Fraction(shape.width) * scale
+            if scaled_width.denominator != 1:
+                raise GDSError("unit conversion produces fractional path width")
+            width = int(scaled_width)
+        converted.append(FlattenedShape(shape.layer, shape.datatype, points,
+                                        shape.path, shape.properties,
+                                        shape.kind, width, shape.text))
+    return FlattenedLayout(tuple(converted),
+                           (float(1 / target), float(Fraction(1, 1_000_000) / target)),
+                           target, layout.top)

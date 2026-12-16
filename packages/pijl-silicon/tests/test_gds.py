@@ -1,3 +1,4 @@
+import numpy as np
 """GDS stream tests, including all three installed PDK cell libraries."""
 import os
 from pathlib import Path
@@ -91,3 +92,169 @@ def test_installed_cell_libraries_lossless_and_second_pass_stable(path, tmp_path
     # Explicitly exercise Path/Windows-safe fspath handling, not byte paths.
     reread = gds.read(output)
     assert reread.name == first.name
+
+
+def rec(kind, data_type=0, payload=b""):
+    return gds.GDSRecord(kind, data_type, payload)
+
+
+def xy(points):
+    return rec(gds.XY, 3, b"".join(int(v).to_bytes(4, "big", signed=True)
+                                  for point in points for v in point))
+
+
+def boundary(points, layer=1, datatype=2):
+    return gds.GDSElement([rec(gds.BOUNDARY), rec(gds.LAYER, 2, layer.to_bytes(2, "big")),
+                           rec(gds.DATATYPE, 2, datatype.to_bytes(2, "big")),
+                           xy(points), rec(gds.ENDEL)])
+
+
+def reference(name, points, kind=gds.SREF, **records):
+    data = [rec(kind), rec(gds.SNAME, 6, name.encode("ascii"))]
+    for key, value in records.items():
+        if key == "strans":
+            data.append(rec(gds.STRANS, 1, int(value).to_bytes(2, "big")))
+        elif key == "angle":
+            data.append(rec(gds.ANGLE, 5, gds.encode_real8(value)))
+        elif key == "mag":
+            data.append(rec(gds.MAG, 5, gds.encode_real8(value)))
+        elif key == "colrow":
+            data.append(rec(gds.COLROW, 2, b"".join(int(v).to_bytes(2, "big") for v in value)))
+    data.extend([xy(points), rec(gds.ENDEL)])
+    return gds.GDSElement(data)
+
+
+def units_record(user=0.001, meters=1e-9):
+    return rec(gds.UNITS, 5, gds.encode_real8(user) + gds.encode_real8(meters))
+
+
+def test_flatten_nested_sref_aref_and_exact_unit_conversion():
+    child = gds.GDSStructure("child", elements=[
+        boundary([(0, 0), (10, 0), (10, 5), (0, 5), (0, 0)]),
+        gds.GDSElement([rec(gds.PATH), rec(gds.LAYER, 2, b"\0\4"),
+                        rec(gds.DATATYPE, 2, b"\0\1"), rec(gds.WIDTH, 3, (6).to_bytes(4, "big")),
+                        xy([(0, 0), (2, 2)]), rec(gds.ENDEL)]),
+    ])
+    middle = gds.GDSStructure("middle", elements=[
+        reference("child", [(20, 30)], strans=0x8000, angle=90),
+        reference("child", [(0, 0), (20, 0), (0, 30)], kind=gds.AREF, colrow=(2, 3)),
+    ])
+    top = gds.GDSStructure("top", elements=[reference("middle", [(100, 200)])])
+    library = gds.GDSLibrary(prefix=[units_record()], structures=[child, middle, top])
+    flat = gds.flatten_gds(library)
+    assert flat.top == "top"
+    assert flat.dbu_per_um == 1000
+    assert len(flat.shapes) == 14
+    reflected = flat.shapes[0]
+    np.testing.assert_array_equal(reflected.points,
+        [(120, 230), (120, 240), (125, 240), (125, 230), (120, 230)])
+    assert reflected.path == ("top", "middle", "child")
+    assert reflected.identity == (1, 2)
+    assert not reflected.points.flags.writeable
+    with pytest.raises(TypeError):
+        reflected.properties[1] = ("no",)
+    arrays = [s for s in flat.shapes if s.kind == "boundary"][1:]
+    assert len(arrays) == 6
+    assert arrays[-1].path == ("top", "middle", "child[2,1]")
+    np.testing.assert_array_equal(arrays[-1].points[0], (110, 220))
+    paths = [s for s in flat.shapes if s.kind == "path"]
+    assert len(paths) == 7 and all(s.width == 6 for s in paths)
+
+    nm = gds.convert_to_dbu(flat, 1000)
+    assert nm.dbu_per_um == 1000
+    assert nm.shapes[0].points.tolist() == reflected.points.tolist()
+    # Use integral odd-free input for exact scaling assertions; arbitrary odd
+    # source DBU must be rejected rather than silently rounded below.
+    with pytest.raises(gds.GDSError, match="fractional"):
+        gds.convert_to_dbu(flat, 2000)
+
+
+def test_flatten_rejects_fractional_mag_cycles_missing_and_ambiguous_top():
+    child = gds.GDSStructure("child", elements=[boundary([(0, 0), (1, 0), (1, 1), (0, 0)])])
+    top = gds.GDSStructure("top", elements=[reference("child", [(0, 0)], mag=0.5)])
+    with pytest.raises(gds.GDSError, match="fractional"):
+        gds.flatten_gds(gds.GDSLibrary(prefix=[units_record()], structures=[child, top]))
+    top.elements = [reference("child", [(0, 0)])]
+    child.elements.append(reference("top", [(0, 0)]))
+    with pytest.raises(gds.GDSError, match="recursive"):
+        gds.flatten_gds(gds.GDSLibrary(prefix=[units_record()], structures=[child, top]), "top")
+    child.elements = []
+    top.elements = [reference("missing", [(0, 0)])]
+    with pytest.raises(gds.GDSError, match="missing"):
+        gds.flatten_gds(gds.GDSLibrary(prefix=[units_record()], structures=[child, top]), "top")
+    with pytest.raises(gds.GDSError, match="one unreferenced"):
+        gds.flatten_gds(gds.GDSLibrary(prefix=[units_record()], structures=[child, top]))
+
+
+def test_flatten_preserves_annotations_properties_and_real_library_identities():
+    prop = gds.GDSElement([rec(gds.BOUNDARY), rec(gds.LAYER, 2, b"\0\7"),
+                           rec(gds.DATATYPE, 2, b"\0\3"), xy([(0,0), (1,0), (1,1), (0,0)]),
+                           rec(gds.PROPATTR, 2, b"\0\2"),
+                           rec(gds.PROPVALUE, 6, b"one"), rec(gds.PROPATTR, 2, b"\0\2"),
+                           rec(gds.PROPVALUE, 6, b"two"), rec(gds.ENDEL)])
+    text = gds.GDSElement([rec(gds.TEXT), rec(gds.LAYER, 2, b"\0\7"),
+                           rec(gds.TEXTTYPE, 2, b"\0\4"), xy([(3,4)]),
+                           rec(gds.STRING, 6, b"label"), rec(gds.ENDEL)])
+    top = gds.GDSStructure("top", elements=[prop, text])
+    library = gds.GDSLibrary(prefix=[units_record()], structures=[top])
+    assert len(gds.flatten_gds(library).shapes) == 1
+    annotated = gds.flatten_gds(library, include_text=True)
+    assert annotated.shapes[0].properties == {2: ("one", "two")}
+    assert annotated.shapes[1].text == "label"
+    assert annotated.shapes[1].identity == (7, 4)
+
+    # Real PDK identity coverage: every geometry record is inventoried; no
+    # datatype-only or label layer is discarded by semantic traversal.
+    for path in PDK_GDS:
+        if not path.is_file():
+            continue
+        lib = gds.read(path)
+        counts = {}
+        for structure in lib.structures:
+            if structure.references:
+                continue
+            expected = sum(e.kind in (gds.BOUNDARY, gds.PATH, gds.BOX)
+                           for e in structure.elements)
+            flat = gds.flatten_gds(lib, structure.name)
+            assert len(flat.shapes) == expected
+            assert all(shape.kind in ("boundary", "path", "box") for shape in flat.shapes)
+            for shape in flat.shapes:
+                counts[shape.identity] = counts.get(shape.identity, 0) + 1
+        assert counts
+
+
+def test_flatten_array_endpoints_use_gds_count_division():
+    child = gds.GDSStructure("child", elements=[boundary([(0, 0), (2, 0), (2, 2), (0, 0)])])
+    # With 2 columns and 2 rows, corners (0,0), (8,0), (0,6) mean column
+    # spacing 4 and row spacing 3, not endpoint-minus-origin over count-1.
+    top = gds.GDSStructure("top", elements=[reference(
+        "child", [(0, 0), (8, 0), (0, 6)], kind=gds.AREF, colrow=(2, 2))])
+    flat = gds.flatten_gds(gds.GDSLibrary(prefix=[units_record()], structures=[child, top]))
+    assert [shape.points[0].tolist() for shape in flat.shapes] == [[0, 0], [4, 0], [0, 3], [4, 3]]
+
+
+def test_exact_conversion_fractional_units_and_odd_coordinate():
+    even = gds.GDSStructure("top", elements=[boundary([(0, 0), (4, 0), (4, 2), (0, 0)])])
+    library = gds.GDSLibrary(prefix=[units_record()], structures=[even])
+    half_nm = gds.convert_to_dbu(gds.flatten_gds(library), 2000)
+    assert half_nm.shapes[0].points.tolist() == [[0, 0], [2, 0], [2, 1], [0, 0]]
+    assert half_nm.units == (0.0005, 5e-10)
+    odd = gds.GDSStructure("top", elements=[boundary([(0, 0), (3, 0), (3, 1), (0, 0)])])
+    odd_flat = gds.flatten_gds(gds.GDSLibrary(prefix=[units_record()], structures=[odd]))
+    with pytest.raises(gds.GDSError, match="fractional"):
+        gds.convert_to_dbu(odd_flat, 2000)
+    with pytest.raises(gds.GDSError, match="positive"):
+        gds.convert_to_dbu(odd_flat, 0)
+
+
+def test_flatten_rejects_nonpositive_magnification_and_bad_arrays():
+    child = gds.GDSStructure("child", elements=[boundary([(0, 0), (2, 0), (2, 2), (0, 0)])])
+    top = gds.GDSStructure("top", elements=[reference("child", [(0, 0)], mag=0)])
+    library = gds.GDSLibrary(prefix=[units_record()], structures=[child, top])
+    with pytest.raises(gds.GDSError, match="invalid MAG"):
+        gds.flatten_gds(library)
+    top.elements = [reference("child", [(0, 0), (4, 0), (0, 4)], kind=gds.AREF, colrow=(0, 1))]
+    with pytest.raises(gds.GDSError, match="positive"):
+        gds.flatten_gds(library)
+    with pytest.raises(gds.GDSError, match="missing GDS top"):
+        gds.flatten_gds(library, "absent")

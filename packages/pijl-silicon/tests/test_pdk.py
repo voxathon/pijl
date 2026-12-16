@@ -60,3 +60,58 @@ def test_pdk_deck_resolution_is_explicit():
     assert layers == {"m1": (34, 0)}
     with pytest.raises(ValueError, match="comp_mv"):
         pdk.deck_layers(parse_deck("rule D width comp_mv 300\n"))
+
+
+
+def test_gds_adapter_preserves_identity_and_rejects_derived_selector(monkeypatch):
+    import numpy as np
+    from pijl_silicon.drc import parse_deck
+    from pijl_silicon.pdk import gds_adapter as adapter
+
+    class Shape:
+        def __init__(self, layer, datatype, points):
+            self.layer, self.datatype, self.points = layer, datatype, np.asarray(points)
+            self.kind, self.path = "boundary", ("top",)
+
+    class Layout:
+        shapes = (Shape(34, 0, [(0, 0), (230, 0), (230, 300), (0, 300), (0, 0)]),
+                  Shape(112, 1, [(0, 0), (10, 0), (10, 10), (0, 10)]))
+        top = "top"
+
+    class Library:
+        pass
+
+    monkeypatch.setattr(adapter, "flatten_gds", lambda library, top=None: Layout(), raising=False)
+    monkeypatch.setattr(adapter, "convert_to_dbu", lambda layout, target: layout, raising=False)
+    monkeypatch.setattr(adapter, "read", lambda source: Library(), raising=False)
+    value = adapter.gds_polygons(load("gf180mcu"), Library(),
+                                 parse_deck("rule M1 width m1 230\n"))
+    assert value.polygons["m1"] == ([0, 0, 230, 300],)
+    assert value.ignored_identities == ((112, 1, 1),)
+    assert value.dbu_per_um == 1000
+    with pytest.raises(ValueError, match="comp_mv"):
+        adapter.gds_polygons(load("gf180mcu"), Library(),
+                             parse_deck("rule D width comp_mv 300\n"))
+
+
+
+@pytest.mark.parametrize("name,module_name", [
+    ("gf180mcu", "gf180mcu"), ("sky130", "sky130"), ("ihp-sg13g2", "ihp_sg13g2"),
+])
+def test_real_pdk_flatten_nm_and_unmapped_inventories(name, module_name):
+    import importlib
+    from pijl_silicon.io import gds
+    from pijl_silicon.pdk.gds_adapter import gds_polygons
+
+    pdk = load(name)
+    library = gds.read(pdk.cell_gds_path)
+    cell = library.structures[0].name
+    converted = gds.convert_to_dbu(gds.flatten_gds(library, top=cell), 1000)
+    assert converted.dbu_per_um == 1000
+    assert converted.shapes
+    assert all(shape.points.dtype.name == "int64" for shape in converted.shapes)
+    # Full vendor decks contain derived Magic paint identities. They must stop
+    # adaptation, not disappear into an apparently clean geometry set.
+    module = importlib.import_module(f"pijl_silicon.drc.{module_name}")
+    with pytest.raises(ValueError, match="deck layers lack source-backed GDS mappings"):
+        gds_polygons(pdk, library, module.deck(), top=cell)
