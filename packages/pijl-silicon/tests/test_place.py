@@ -302,8 +302,10 @@ def test_utilization_controls_real_core_capacity_without_overlaps(pdk_name, targ
 
 @pytest.mark.slow
 @pytest.mark.parametrize("pdk_name", ["gf180mcu", "sky130", "ihp-sg13g2"])
-def test_real_ladder_optimizer_reduces_hpwl_and_both_congestion_metrics(pdk_name):
-    design = json.loads((ROOT / "designs/ripple_adder_8/v2" / f"{pdk_name}.json").read_text())
+@pytest.mark.parametrize("design_name", ["ripple_adder_4", "ripple_adder_8", "mux_tree", "decoder"])
+def test_real_ladder_optimizer_reduces_hpwl_and_both_congestion_metrics(pdk_name, design_name):
+    version = "v3" if design_name in {"mux_tree", "decoder"} else "v2"
+    design = json.loads((ROOT / "designs" / design_name / version / f"{pdk_name}.json").read_text())
     result = place(load(pdk_name), design, seed=23, iterations=200)
     initial, final = result.history[0], result.history[-1]
     assert final["hpwl_2x_dbu"] < initial["hpwl_2x_dbu"]
@@ -327,3 +329,13 @@ def test_congestion_is_exact_fixed_point_and_rejects_invalid_bins():
     for bins in (0, -1, True, 1.5):
         with pytest.raises(ValueError, match="positive integer"):
             congestion(result, bins=bins)
+
+
+@pytest.mark.slow
+def test_seeded_joint_optimizer_output_is_byte_reproducible():
+    design = json.loads((ROOT / "designs/ripple_adder_4/v2/gf180mcu.json").read_text())
+    first = place(load("gf180mcu"), design, seed=31, iterations=50)
+    again = place(load("gf180mcu"), design, seed=31, iterations=50)
+    assert first.history[-1]["hpwl_2x_dbu"] != first.history[0]["hpwl_2x_dbu"]
+    assert first.dumps_json() == again.dumps_json()
+    assert first.dumps_def() == again.dumps_def()
