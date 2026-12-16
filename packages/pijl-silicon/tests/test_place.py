@@ -119,7 +119,8 @@ def test_enabled_registers_use_real_cells_and_explicit_feedback():
 def test_validity_diagnostics_are_structured_and_counted():
     result = place(load("gf180mcu"), ladder("full_adder"), iterations=0)
     mutable = list(result.cells)
-    mutable[1] = replace(mutable[1], x=mutable[0].x, y=mutable[0].y)
+    mutable[1] = replace(mutable[1], x=mutable[0].x, y=mutable[0].y,
+                         orientation=mutable[0].orientation)
     result.cells = tuple(mutable)
     report = validity(result)
     assert report["errors"]
