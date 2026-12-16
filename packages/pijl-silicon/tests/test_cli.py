@@ -1,4 +1,6 @@
 import json
+import sys
+from unittest.mock import patch
 
 from pijl_silicon.cli import main
 
@@ -28,3 +30,11 @@ def test_unknown_pdk_is_rejected(capsys):
 def test_unimplemented_command_is_honest(capsys):
     assert main(["drc", "x.gds", "--pdk", "sky130"]) == 1
     assert "not implemented" in capsys.readouterr().err
+
+
+def test_root_command_delegates_without_opening_a_project(capsys):
+    from pijl.cli import main as root_main
+
+    with patch.dict(sys.modules):
+        assert root_main(["silicon", "score", "inverter.json", "--pdk", "gf180mcu"]) == 0
+    assert json.loads(capsys.readouterr().out)["pdk"] == "gf180mcu"
