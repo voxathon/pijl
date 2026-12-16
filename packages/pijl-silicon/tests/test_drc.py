@@ -121,3 +121,12 @@ def test_area_connected_union_not_rectangle_sum():
     # despite each individually being below a 200000 limit.
     d = drc.check("rule A area m 200000\n", {"m": [[0, 0, 300, 400], [300, 0, 600, 400]]})
     assert d["ok"] is True
+
+
+def test_gf180mcu_source_deck_has_core_rules():
+    from pijl_silicon.drc import GF180MCU_DECK, gf180mcu_deck
+    assert len(GF180MCU_DECK.rules) == 53
+    assert GF180MCU_DECK.rules[0].name == "NW.1a"
+    assert gf180mcu_deck().as_dict() == GF180MCU_DECK.as_dict()
+    r = drc.check(GF180MCU_DECK, {"m1": [[0, 0, 200, 500]]})
+    assert r["violations"][0]["rule"] == "M1.1"
