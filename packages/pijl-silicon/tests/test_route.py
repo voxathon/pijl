@@ -1,10 +1,13 @@
 """Focused real-PDK routing vertical slice and deterministic failure tests."""
 from importlib import import_module
+from pathlib import Path
 
 import pytest
 
+slow = pytest.mark.slow
+
 from pijl_silicon import pdk
-from pijl_silicon.route import RouteError, route, route_file
+from pijl_silicon.route import RouteError, RoutingLayer, Point, route, route_file
 
 
 defio = import_module("pijl_silicon.io.def")
@@ -24,6 +27,7 @@ END DESIGN
 """
 
 
+@slow
 def test_gf180_real_lef_two_pin_route_and_outputs(tmp_path):
     silicon_pdk = pdk.load("gf180mcu")
     placed = defio.parse(GF180_PLACED)
@@ -65,3 +69,194 @@ def test_unplaced_component_is_not_silently_routed():
     text = GF180_PLACED.replace("+ PLACED ( 15000 0 ) N", "+ UNPLACED")
     with pytest.raises(RouteError, match="u2 is not placed"):
         route(defio.parse(text), pdk.load("gf180mcu"))
+
+
+@pytest.mark.parametrize("family,macro,output,metal2", [
+    ("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__nand2_1", "ZN", "Metal2"),
+    ("sky130", "sky130_fd_sc_hd__nand2_1", "Y", "met2"),
+    ("ihp-sg13g2", "sg13g2_nand2_1", "Y", "Metal2"),
+])
+@slow
+def test_real_default_via_connectivity_all_pdks(family, macro, output, metal2):
+    """A real LEF macro pin reaches a layer-2 top pin through a DEFAULT via."""
+    silicon_pdk = pdk.load(family)
+    placed = defio.parse(f"""VERSION 5.8 ;
+DESIGN via_slice ;
+UNITS DISTANCE MICRONS 1000 ;
+DIEAREA ( 0 0 ) ( 40000 20000 ) ;
+COMPONENTS 1 ;
+- u1 {macro} + PLACED ( 0 0 ) N ;
+END COMPONENTS
+PINS 1 ;
+- out + NET n1 + DIRECTION OUTPUT + LAYER {metal2} + PLACED ( 15120 7840 ) N ;
+END PINS
+NETS 1 ;
+- n1 ( u1 {output} ) ( PIN out ) + USE SIGNAL ;
+END NETS
+END DESIGN
+""")
+    result = route(placed, silicon_pdk)
+    assert result.metrics["routed_nets"] == 1
+    expected_vias = 2 if family == "sky130" else 1
+    assert result.metrics["via_count"] == expected_vias
+    assert len(result.nets[0].vias) == expected_vias
+    via = result.nets[0].vias[0]
+    lower_index = next(i for i, layer in enumerate(result.layers) if layer.name == via.lower)
+    upper_index = next(i for i, layer in enumerate(result.layers) if layer.name == via.upper)
+    assert upper_index == lower_index + 1
+    assert any(p.x == via.x and p.y == via.y for p in result.nets[0].points)
+    assert result.layers[result.nets[0].points[-1].layer].name == result.nets[0].vias[-1].upper
+    assert result.nets[0].points[-1].x == 15120
+    assert result.nets[0].points[-1].y == 7840
+    reread = defio.parse(defio.dumps(result.document))
+    assert reread.nets[0].connections == [("u1", output), ("PIN", "out")]
+    assert route(placed, silicon_pdk).json() == result.json()
+
+
+def test_disconnected_point_list_is_rejected():
+    """Regression for connectivity, independent of the path constructor."""
+    from pijl_silicon.route import Point, RoutedNet, _connectivity
+    net = RoutedNet("n", (("a", "A"), ("b", "B")),
+                    (Point(0, 0, 0), Point(1, 0, 0)))
+    pins = {("a", "A"): [Point(0, 0, 0)],
+            ("b", "B"): [Point(1, 0, 0)]}
+    with pytest.raises(RouteError, match="disconnected terminals"):
+        _connectivity([net], pins)
+
+
+@slow
+def test_routed_gds_has_real_cells_tracks_vias_and_json(tmp_path):
+
+    silicon_pdk = pdk.load("gf180mcu")
+    placed = defio.parse(GF180_PLACED)
+    placed_path = tmp_path / "placed.def"
+    placed_path.write_text(GF180_PLACED)
+    # The real PDK GDS is supplied by its normal cell_gds_path; synthetic
+    # local routes are written independently and contain actual cell refs.
+    out = route_file(placed_path, silicon_pdk, def_output=tmp_path / "routed.def",
+                     json_output=tmp_path / "routed.json", gds_output=tmp_path / "routed.gds")
+    from pijl_silicon.io import gds
+    library = gds.read(tmp_path / "routed.gds")
+    top = library.structure(out.document.design)
+    assert any(el.sname for el in top.elements if el.kind == gds.SREF)
+    import json
+    data = json.loads((tmp_path / "routed.json").read_text())
+    assert data["metrics"]["gds_output"] == "routed.gds"
+    assert data["metrics"]["drc"] == {"ours": None, "oracle": None, "agree": None}
+
+
+def test_unmapped_gds_route_layer_fails():
+    from pijl_silicon.route.gds import mappings
+    with pytest.raises(KeyError, match="no exact GDS mapping"):
+        mappings(pdk.load("gf180mcu"))("UnmappedLayer")
+
+
+def test_grid_astar_detours_around_obstacle_and_fails_closed():
+    from pijl_silicon.route.grid import route_two
+    layer = RoutingLayer("m1", 0, "HORIZONTAL", 1, 0, 0.2, 0)
+    start, end = Point(0, 0, 0), Point(0, 3000, 0)
+    path = route_two(start, end, (layer,), {}, 1000,
+                     (0, 0, 3000, 3000), {0: [(1200, -100, 1800, 100)]})
+    assert path[0] == start and path[-1] == end
+    assert any(p.y != 0 for p in path)
+    with pytest.raises(ValueError, match="no obstruction-free route"):
+        route_two(start, end, (layer,), {}, 1000, (0, 0, 3000, 3000),
+                  {0: [(1200, -5000, 1800, 5000)]})
+
+
+def test_grid_overlap_does_not_collapse_x_interval():
+    from pijl_silicon.route.grid import overlap
+    assert overlap((1200, -100, 1800, 100), (-100, -100, 100, 1100)) is False
+    assert overlap((0, 0, 100, 100), (50, 50, 60, 60)) is True
+
+
+def test_top_pin_uses_normalized_def_placement_fields():
+    """Place-style PINS with normalized placement are accepted by route I/O."""
+    from importlib import import_module
+    from pijl_silicon.route import _top_pin_geometry
+    from pijl_silicon.route import RoutingLayer
+    d = defio.parse("""VERSION 5.8 ;
+DESIGN p ;
+UNITS DISTANCE MICRONS 1000 ;
+DIEAREA ( 0 0 ) ( 10000 10000 ) ;
+PINS 1 ;
+- a + NET n + DIRECTION INPUT + USE SIGNAL
+  + LAYER Metal1 ( 0 0 ) ( 100 200 )
+  + PLACED ( 3000 4000 ) N ;
+END PINS
+END DESIGN
+""")
+    pin = d.pins[0]
+    point, rect = _top_pin_geometry(pin, (RoutingLayer("Metal1", 0, "HORIZONTAL", 1, 0, .2, .2),), 1000)
+    assert point == Point(0, 3000, 4000)
+    assert rect == (0, 0, 100, 200)
+
+
+def test_same_net_pin_ownership_does_not_turn_foreign_pin_into_access():
+    """A pin's own net may cross its pin; a different net may not."""
+    from pijl_silicon.route import RoutingLayer, RouteBox
+    from pijl_silicon.route.grid import route_two
+    layers = (RoutingLayer("m1", 0, "HORIZONTAL", 1, 0, .2, 0),)
+    own = RouteBox(0, 0, 1000, 1000, "n1")
+    foreign = RouteBox(0, 0, 1000, 1000, "n2")
+    try:
+        route_two(Point(0, 500, 500), Point(0, 1500, 500), layers, {}, 1000,
+                  (0, 0, 2000, 2000), {0: [own]}, net="n1")
+    except ValueError:
+        raise AssertionError("same-net pin must be traversable")
+    with pytest.raises(ValueError):
+        route_two(Point(0, 500, 500), Point(0, 1500, 500), layers, {}, 1000,
+                  (0, 0, 2000, 2000), {0: [foreign]}, net="n1")
+
+
+def test_terminal_access_does_not_exempt_remote_part_of_wire():
+    """A source endpoint must not whitelist its whole outgoing segment."""
+    from pijl_silicon.route.grid import route_two
+    layer = RoutingLayer("M1", 0, "HORIZONTAL", 1.0, 0.0, 0.2, 0.2)
+    start = Point(0, 500, 1000)
+    end = Point(0, 500, 2500)
+    terminal = (450, 950, 550, 1050)
+    remote_blockers = [(1500, 950, 1600, 1050)]
+    with pytest.raises(ValueError):
+        route_two(start, end, (layer,), {}, 1000, (0, 950, 3500, 1050),
+                  {0: remote_blockers}, [(0, terminal)])
+
+
+@pytest.mark.parametrize("family,layer,spacing", [
+    ("gf180mcu", "Metal1", 0.23),
+    ("sky130", "met1", 0.14),
+    ("ihp-sg13g2", "Metal1", 0.18),
+])
+def test_real_routing_layer_spacing_is_not_zero(family, layer, spacing):
+    from pijl_silicon.route import _layer_models
+    model = next(x for x in _layer_models(pdk.load(family)) if x.name == layer)
+    assert model.spacing == spacing
+
+
+def test_rectangle_overlap_uses_both_y_intervals():
+    from pijl_silicon.route.grid import overlap
+    assert not overlap((-230, 3690, 1420, 4150), (-460, 6780, 4940, 8900))
+    assert overlap((10, 20, 30, 40), (0, 0, 100, 100))
+    assert not overlap((0, 0, 10, 10), (10, 0, 20, 10))
+
+
+@slow
+def test_real_place_to_route_def_json_gds_cli_model(tmp_path):
+    """Regression for actual place units and multi-statement Metal1 PINS."""
+    import json
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text
+    source = Path(__file__).parents[1] / "designs/inverter/v1/generic.json"
+    silicon_pdk = pdk.load("gf180mcu")
+    placed = defio.parse(text(place(silicon_pdk, json.loads(source.read_text()))))
+    assert placed.units_per_micron == 2000
+    result = route_file(placed, silicon_pdk, def_output=tmp_path / "routed.def",
+                        json_output=tmp_path / "routed.json", gds_output=tmp_path / "routed.gds")
+    assert result.metrics["routed_nets"] == 2
+    assert result.metrics["unrouted_nets"] == 0
+    assert result.metrics["drc"]["agree"] is None
+    assert result.metrics["lvs"]["pass"] is None
+    assert (tmp_path / "routed.gds").stat().st_size > 0
+    assert {n.name for n in result.nets} == {"__port/inverter/1/0", "__port/inverter/2/0"}
+    assert all(n.points[0].layer == n.points[-1].layer == 0 for n in result.nets)
+    assert defio.read(tmp_path / "routed.def").pins[0].value("LAYER") == "Metal1"

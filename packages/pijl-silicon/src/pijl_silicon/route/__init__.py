@@ -23,7 +23,7 @@ from typing import Iterable, Mapping, Sequence
 from importlib import import_module
 
 def_io = import_module("pijl_silicon.io.def")
-from .io import lef as lef_io
+from ..io import lef as lef_io
 
 
 class RouteError(ValueError):
@@ -41,7 +41,7 @@ class RoutingLayer:
     spacing: float
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, order=True)
 class Point:
     layer: int
     x: int
@@ -64,6 +64,20 @@ class RoutedNet:
     connections: tuple[tuple[str, str], ...]
     points: tuple[Point, ...] = ()
     vias: tuple[Via, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class RouteBox:
+    """A routed wire/via rectangle owned by one logical net."""
+    x0: int
+    y0: int
+    x1: int
+    y1: int
+    net: str | None = None
+
+    @property
+    def box(self) -> tuple[int, int, int, int]:
+        return (self.x0, self.y0, self.x1, self.y1)
 
 
 @dataclass(slots=True)
@@ -104,7 +118,7 @@ class RouteResult:
 
 def _statement_text(keyword: str, *args: object) -> def_io.Statement:
     """Build one statement using the shared DEF token representation."""
-    from .io.syntax import Token
+    from ..io.syntax import Token
     values = [keyword, *(str(x) for x in args), ";"]
     return def_io.Statement(items=[Token(x) for x in values])
 
@@ -158,7 +172,7 @@ def _replace_net(doc: def_io.DEFDocument, net: def_io.DEFNet,
 
 def _point_tokens(point: Point, previous: Point,
                   layers: Sequence[RoutingLayer]) -> list[object]:
-    from .io.syntax import Token
+    from ..io.syntax import Token
     x = "*" if point.x == previous.x else str(point.x)
     y = "*" if point.y == previous.y else str(point.y)
     return [Token("("), Token(x), Token(y), Token(")")]
@@ -188,7 +202,7 @@ def _layer_models(pdk) -> tuple[RoutingLayer, ...]:
             while j < len(lines) and lines[j].strip() != "END " + name:
                 body.append(lines[j].strip())
                 j += 1
-            if any(x.startswith("TYPE ROUTING") for x in body):
+            if any(x.split()[:2] == ["TYPE", "ROUTING"] for x in body):
                 def value(key: str, default: str | None = None) -> str | None:
                     for line in body:
                         bits = line.split()
@@ -196,12 +210,37 @@ def _layer_models(pdk) -> tuple[RoutingLayer, ...]:
                             return bits[1]
                     return default
                 direction = value("DIRECTION")
-                pitch = value("PITCH")
-                offset = value("OFFSET", "0")
+                pitches = _technology_values(body, "PITCH")
+                offsets = _technology_values(body, "OFFSET") or ["0"]
                 width = value("WIDTH", value("MINWIDTH"))
-                spacing = value("SPACING", "0")
-                if direction not in {"HORIZONTAL", "VERTICAL"} or pitch is None or width is None:
+                spacing = value("SPACING")
+                if spacing is None:
+                    # Modern sky130/IHP LEF uses a width-dependent table and
+                    # comments out the legacy scalar rule.  The router uses a
+                    # fixed default width, so select that row's minimum entry
+                    # conservatively (wide-wire RANGE rules are additional).
+                    table_rows = []
+                    for line in body:
+                        bits = line.rstrip(";").split()
+                        if bits and bits[0] == "WIDTH" and len(bits) >= 3:
+                            try:
+                                row = [float(x) for x in bits[1:]]
+                            except ValueError:
+                                continue
+                            table_rows.append(row)
+                    candidates = [row for row in table_rows if row[0] <= float(width)]
+                    if not candidates:
+                        raise RouteError(f"routing layer {name} lacks a spacing rule")
+                    spacing = str(min(candidates[-1][1:]))
+                if (direction not in {"HORIZONTAL", "VERTICAL"} or not pitches
+                        or width is None):
                     raise RouteError(f"incomplete routing layer {name} in {pdk.tech_lef_path}")
+                # LEF permits separate X and Y values (IHP uses both).  A
+                # horizontal layer's tracks vary in Y, hence its Y pitch is
+                # the second value; a vertical layer uses the X pitch.
+                axis = 1 if direction == "HORIZONTAL" else 0
+                pitch = pitches[min(axis, len(pitches) - 1)]
+                offset = offsets[min(axis, len(offsets) - 1)]
                 models.append(RoutingLayer(name, len(models), direction,
                                            float(pitch), float(offset), float(width),
                                            float(spacing)))
@@ -210,6 +249,15 @@ def _layer_models(pdk) -> tuple[RoutingLayer, ...]:
     if len(models) < 2:
         raise RouteError(f"technology {pdk.tech_lef_path} has fewer than two routing layers")
     return tuple(models)
+
+
+def _technology_values(body: Sequence[str], key: str) -> list[str]:
+    """Values of one simple technology-LEF statement, without its semicolon."""
+    for line in body:
+        bits = line.rstrip(";").split()
+        if bits and bits[0].upper() == key:
+            return bits[1:]
+    return []
 
 
 def _macro_geometry(pdk) -> dict[str, object]:
@@ -278,6 +326,20 @@ def _grid_nearest(value: int, pitch: float, offset: float, unit: int) -> int:
     return int(round(base + round((value - base) / step) * step))
 
 
+def _grid_values(x0: int, x1: int, pitch: float, offset: float, unit: int,
+                 vertical: bool) -> list[int]:
+    """Exact integer DBU track coordinates contained in a rectangle axis."""
+    del vertical  # documents which preferred-direction axis is being sampled
+    step = pitch * unit
+    base = offset * unit
+    if step <= 0:
+        raise RouteError("routing pitch must be positive")
+    import math
+    first = math.ceil((x0 - base) / step)
+    last = math.floor((x1 - base) / step)
+    return [int(round(base + index * step)) for index in range(first, last + 1)]
+
+
 def _interleave(a: int, b: int) -> range:
     step = 1 if b >= a else -1
     return range(a, b + step, step)
@@ -291,16 +353,18 @@ def _candidate_points(rects: Sequence[tuple[int, tuple[int, int, int, int], int]
         layer = layers[layer_index]
         x0, y0, x1, y1 = box
         if layer.direction == "HORIZONTAL":
-            y = _grid_nearest((y0 + y1) // 2, layer.pitch, layer.offset, unit)
-            # Keep the endpoint inside the actual pin rectangle, not just at
-            # its rounded centre (important for narrow I/O pins).
-            if not y0 <= y <= y1:
-                y = min(max(y, y0), y1)
+            tracks = _grid_values(y0, y1, layer.pitch, layer.offset, unit, False)
+            if not tracks:
+                # A pin too narrow for a centre track is not silently routed
+                # off-grid.  An upper-layer access may resolve this later.
+                continue
+            y = tracks[len(tracks) // 2]
             x = (x0 + x1) // 2
         else:
-            x = _grid_nearest((x0 + x1) // 2, layer.pitch, layer.offset, unit)
-            if not x0 <= x <= x1:
-                x = min(max(x, x0), x1)
+            tracks = _grid_values(x0, x1, layer.pitch, layer.offset, unit, True)
+            if not tracks:
+                continue
+            x = tracks[len(tracks) // 2]
             y = (y0 + y1) // 2
         out.append(Point(layer_index, x, y))
     return out
@@ -355,16 +419,12 @@ def _via_models(pdk, layers: Sequence[RoutingLayer]) -> dict[tuple[int, int], Vi
             # Area in integer nanometres avoids float ordering surprises.
             area = sum(round((r[2]-r[0])*1e6) * round((r[3]-r[1])*1e6) for _, r in rects)
             model = ViaGeometry(name, low, high, next(iter(cuts)), tuple(rects))
-            found.setdefault(key, []).append(model)
-            model_area[id(model)] = area
+            found.setdefault(key, []).append((area, model))  # type: ignore[arg-type]
         i = j + 1
     result = {}
     for key, candidates in found.items():
-        result[key] = min(candidates, key=lambda v: (model_area[id(v)], v.name))
+        result[key] = min(candidates, key=lambda item: (item[0], item[1].name))[1]
     return result
-
-
-model_area: dict[int, int] = {}
 
 
 def _orthogonal_path(start: Point, end: Point, layers: Sequence[RoutingLayer],
@@ -381,28 +441,24 @@ def _orthogonal_path(start: Point, end: Point, layers: Sequence[RoutingLayer],
         if end != mid:
             path.append(end)
         return path, []
-    # Prefer the lower layer for the horizontal leg and upper for vertical.
-    # This makes the transition deterministic and gives one explicit via.
+    # Use the lower layer for its preferred-direction leg, then climb one
+    # adjacent layer at a time at the bend, and finish on the upper layer.
+    # This also handles a direct pin-to-pin span of several layers without
+    # inventing a non-existent skip via.
     low, high = sorted((start, end), key=lambda p: p.layer)
     if layers[low.layer].direction == "HORIZONTAL":
-        cross = Point(low.layer, high.x, low.y)
-        high_start = Point(high.layer, high.x, low.y)
+        cross_low = Point(low.layer, high.x, low.y)
     else:
-        cross = Point(low.layer, low.x, high.y)
-        high_start = Point(high.layer, low.x, high.y)
-    path = [start]
-    # ``start`` may be the high endpoint; construct low-to-high then reverse.
-    low_path = [low]
-    if cross != low:
-        low_path.append(cross)
-    high_path = [high_start]
-    if high != high_start:
-        high_path.append(high)
-    path = low_path + high_path
+        cross_low = Point(low.layer, low.x, high.y)
+    low_path = [low] if cross_low == low else [low, cross_low]
+    ladder = [Point(layer, cross_low.x, cross_low.y)
+              for layer in range(low.layer + 1, high.layer + 1)]
+    high_path = [] if ladder[-1] == high else [high]
+    path = low_path + ladder + high_path
     if start is high:
         path = list(reversed(path))
-    via = high_start
-    return path, [via]
+    vias = ladder
+    return path, vias
 
 
 def _merge_path(a: Sequence[Point], b: Sequence[Point]) -> list[Point]:
@@ -431,35 +487,161 @@ def _route_two(start: Point, end: Point, layers: Sequence[RoutingLayer]) -> tupl
 
 
 def _connectivity(nets: Iterable[RoutedNet], pin_points: Mapping[tuple[str, str], Sequence[Point]]) -> None:
-    """Validate graph connectivity across same-layer segments and vias."""
+    """Prove terminal connectivity in the emitted segment/via graph.
+
+    Merely appearing somewhere in a net's point list is not sufficient: a
+    disconnected path fragment could otherwise pass.  Every same-layer edge
+    and every explicit via joins a union-find component, and all terminals
+    must finish in the source terminal's component.
+    """
     for net in nets:
         expected = {c for c in net.connections if c in pin_points}
         if not expected:
             continue
-        if len(net.points) < 1:
+        if not net.points:
             raise RouteError(f"net {net.name} has no routed path")
-        # Endpoints are legal only at declared pins or at a path vertex.  This
-        # check is deliberately based on actual emitted points, not bounding
-        # boxes or an optimistic connection count.
-        represented = set()
-        for connection in expected:
-            if any(any(p == q for q in net.points) for p in pin_points[connection]):
-                represented.add(connection)
-        if represented != expected:
-            missing = sorted(expected - represented)
+        parent: dict[Point, Point] = {p: p for p in net.points}
+
+        def find(p: Point) -> Point:
+            root = p
+            while parent[root] != root:
+                root = parent[root]
+            while parent[p] != p:
+                parent[p], p = root, parent[p]
+            return root
+
+        def union(a: Point, b: Point) -> None:
+            if a not in parent or b not in parent:
+                raise RouteError(f"net {net.name} references an absent route vertex")
+            ra, rb = find(a), find(b)
+            if ra != rb:
+                # Point has a total deterministic ordering; always attach the
+                # larger root so diagnostics do not depend on set iteration.
+                if rb < ra:
+                    ra, rb = rb, ra
+                parent[rb] = ra
+
+        for a, b in zip(net.points, net.points[1:]):
+            if a.layer == b.layer:
+                if a.x != b.x and a.y != b.y:
+                    raise RouteError(f"net {net.name} has a diagonal route edge")
+                union(a, b)
+        for via in net.vias:
+            # Layer numbers are not serialized in Via; derive them from the
+            # upper endpoint used by the path, which is unique at each via.
+            transitions = [(a, b) for a, b in zip(net.points, net.points[1:])
+                           if a.layer != b.layer and a.x == via.x and a.y == via.y]
+            if not transitions:
+                raise RouteError(f"net {net.name} has no path transition for via {via.name}")
+            for a, b in transitions:
+                union(a, b)
+        represented: dict[tuple[str, str], Point] = {}
+        for connection in sorted(expected):
+            for point in pin_points[connection]:
+                if point in parent:
+                    represented[connection] = point
+                    break
+        missing = sorted(expected - represented.keys())
+        if missing:
             raise RouteError(f"net {net.name} is open at {missing}")
-        if net.points[-1].layer < 0:
-            raise RouteError(f"invalid layer on net {net.name}")
+        roots = {find(point) for point in represented.values()}
+        if len(roots) != 1:
+            raise RouteError(f"net {net.name} has disconnected terminals")
+
+
+def _top_pin_geometry(pin, layers: Sequence[RoutingLayer], unit: int):
+    """Return the placed top-level pin point and its real DEF rectangle.
+
+    An explicit RECT is retained.  The common placed-point form denotes a
+    square of the declared WIDTH (or routing WIDTH), not a zero-area pin.
+    """
+    words = def_io.DEFDocument._words(pin.statement)
+    placement = getattr(pin, "placement", None)
+    if placement is None:
+        # DEFPin in older I/O revisions has no placement property.  Reuse the
+        # established component parser on this already-normalized statement,
+        # rather than looking for a particular generated-DEF layout.
+        try:
+            placement = def_io.DEFComponent(pin.statement).placement
+        except (AttributeError, ValueError) as exc:
+            raise RouteError(f"bad top-level pin placement {pin.name}") from exc
+    if placement is not None:
+        if placement.status not in {"PLACED", "FIXED"} or placement.x is None or placement.y is None:
+            raise RouteError(f"top-level pin {pin.name} lacks PLACED/FIXED geometry")
+        x, y = placement.x, placement.y
+    else:
+        # DEFComponent's parser requires a macro token, unlike PINS.  Parse
+        # the normalized DEF placement tuple through the same primitive.
+        status = next((word for word in ("PLACED", "FIXED") if word in words), None)
+        if status is None:
+            raise RouteError(f"top-level pin {pin.name} lacks PLACED/FIXED geometry")
+        try:
+            at = words.index("(", words.index(status))
+            x, y = int(words[at + 1]), int(words[at + 2])
+        except (ValueError, IndexError) as exc:
+            raise RouteError(f"bad top-level pin placement {pin.name}") from exc
+    layer_name = pin.value("LAYER") or layers[0].name
+    layer_by_name = {layer.name: layer.index for layer in layers}
+    if layer_name not in layer_by_name:
+        raise RouteError(f"top-level pin {pin.name} uses unknown routing layer {layer_name}")
+    layer = layers[layer_by_name[layer_name]]
+    rect = None
+    if "LAYER" in words:
+        at = words.index("LAYER") + 1
+        numbers = []
+        for word in words[at + 1:]:
+            try:
+                numbers.append(int(word))
+            except ValueError:
+                pass
+            if len(numbers) == 4:
+                break
+        if len(numbers) == 4:
+            rect = (min(numbers[0], numbers[2]), min(numbers[1], numbers[3]),
+                    max(numbers[0], numbers[2]), max(numbers[1], numbers[3]))
+    if rect is None:
+        width = pin.value("WIDTH")
+        half = max(1, int(round(float(width) * unit)) if width is not None
+                   else round(layer.width * unit)) / 2
+        rect = (int(round(x - half)), int(round(y - half)),
+                int(round(x + half)), int(round(y + half)))
+    return Point(layer.index, x, y), rect
+
+
+def _path_geometry(net: RoutedNet, layers: Sequence[RoutingLayer],
+                   via_defs: Mapping[tuple[int, int], ViaGeometry],
+                   unit: int) -> list[RouteBox]:
+    """Measure emitted wires and via enclosures for subsequent-net blockers."""
+    by_name = {layer.name.lower(): layer.index for layer in layers}
+    out: list[RouteBox] = []
+    for a, b in zip(net.points, net.points[1:]):
+        if a.layer != b.layer or a == b:
+            continue
+        half = max(1, round(layers[a.layer].width * unit)) / 2
+        out.append(RouteBox(int(round(min(a.x, b.x) - half)),
+                            int(round(min(a.y, b.y) - half)),
+                            int(round(max(a.x, b.x) + half)),
+                            int(round(max(a.y, b.y) + half)), net.name))
+    for via in net.vias:
+        model = next((m for m in via_defs.values() if m.name == via.name), None)
+        if model is None:
+            raise RouteError(f"no unique geometry for via {via.name}")
+        for name, rect in model.rectangles:
+            if name.lower() not in by_name:
+                continue
+            x0, y0, x1, y1 = rect
+            out.append(RouteBox(via.x + round(x0 * unit), via.y + round(y0 * unit),
+                                via.x + round(x1 * unit), via.y + round(y1 * unit), net.name))
+    return out
 
 
 def route(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, seed: int = 0) -> RouteResult:
-    """Route a placed DEF document using the selected real PDK.
+    """Route placed DEF on real LEF tracks, pins, OBS and fixed vias.
 
-    ``placed`` may be a parsed document or a path accepted by the existing
-    DEF reader.  Every component must have a placement and every routed net
-    must have at least two known pin connections.  ``seed`` is recorded and
-    used only as a deterministic tie-break rotation; it never changes PDK
-    versions or silently drops a net.
+    Nets are routed in source order.  Every prior net and every non-terminal
+    cell rectangle is a spacing-expanded blocker; only the current net's own
+    terminal rectangles are whitelisted at its endpoints.  Failure is explicit
+    and no partial or electrically shorted route is returned.
     """
     if not isinstance(placed, def_io.DEFDocument):
         placed = def_io.read(placed)
@@ -469,34 +651,44 @@ def route(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, seed: int
     if not doc.components:
         raise RouteError("placed DEF has no COMPONENTS")
     unit = doc.units_per_micron
-    if not unit:
-        raise RouteError("placed DEF has no distance units")
+    if not unit or doc.die_area is None:
+        raise RouteError("placed DEF requires distance units and DIEAREA")
     layers = _layer_models(pdk)
     macros = _macro_geometry(pdk)
-    pin_rects = _pin_rectangles(pdk, doc, macros)
-    # DEF PINS may carry their own LEF-like geometry, but standard-cell DEF
-    # usually has only NET/DIRECTION.  Such pins are explicit blockers, not
-    # implicit coordinates at the die origin.
-    pin_points: dict[tuple[str, str], list[Point]] = {}
+    try:
+        from .geometry import macro_geometry, pin_access
+        geometry = macro_geometry(doc, macros, {x.name: x.index for x in layers})
+    except ValueError as exc:
+        raise RouteError(str(exc)) from exc
+    pin_rects = geometry.pins
+    blockers: dict[int, list] = {i: [RouteBox(*box) for box in v]
+                                  for i, v in geometry.blockers.items()}
+    terminal_nets: dict[tuple[str, str], str] = {}
+    for routed_net in doc.nets:
+        for terminal in routed_net.connections:
+            previous = terminal_nets.get(terminal)
+            if previous is not None and previous != routed_net.name:
+                raise RouteError(f"terminal {terminal} belongs to nets {previous} and {routed_net.name}")
+            terminal_nets[terminal] = routed_net.name
+    # Pins of every cell block foreign nets, including pins absent from NETS.
     for key, rects in pin_rects.items():
-        candidates = _candidate_points(rects, layers, unit)
-        if candidates:
-            pin_points[key] = candidates
+        for layer, box in rects:
+            blockers.setdefault(layer, []).append(RouteBox(*box, terminal_nets.get(key)))
+    accesses = {key: pin_access(rects, layers, unit, Point)
+                for key, rects in pin_rects.items()}
+    pin_points = {key: [a.point for a in value] for key, value in accesses.items() if value}
+    top_rects: dict[tuple[str, str], list[tuple[int, tuple[int, int, int, int]]]] = {}
     for pin in doc.pins:
-        # Support ``+ PLACED (x y)`` as a deterministic pin anchor.  A pin
-        # without a placement is unroutable and must be reported.
-        words = def_io.DEFDocument._words(pin.statement)
-        if "PLACED" not in words and "FIXED" not in words:
-            raise RouteError(f"top-level pin {pin.name} lacks PLACED/FIXED geometry")
-        try:
-            i = words.index("(", words.index("PLACED") if "PLACED" in words else words.index("FIXED"))
-            x, y = int(words[i + 1]), int(words[i + 2])
-        except (ValueError, IndexError) as exc:
-            raise RouteError(f"bad top-level pin placement {pin.name}") from exc
-        pin_points[("PIN", pin.name)] = [Point(0, x, y)]
+        point, rect = _top_pin_geometry(pin, layers, unit)
+        key = ("PIN", pin.name)
+        pin_points[key] = [point]
+        top_rects[key] = [(point.layer, rect)]
+        blockers.setdefault(point.layer, []).append(RouteBox(*rect, terminal_nets.get(key)))
+    via_defs = _via_models(pdk, layers)
     nets: list[RoutedNet] = []
     total_length = 0
     total_vias = 0
+    from .grid import route_two
     for net in doc.nets:
         if net.routed_layers:
             raise RouteError(f"net {net.name} already contains routing; route expects placed DEF")
@@ -506,49 +698,74 @@ def route(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, seed: int
         unknown = [c for c in connections if c not in pin_points]
         if unknown:
             raise RouteError(f"net {net.name} has no routing pin geometry for {unknown}")
-        # Stable terminal order: source DEF order is semantic and deterministic;
-        # seed selects a rotation without making a process-randomized choice.
         ordered = list(connections)
-        if len(ordered) > 1:
-            shift = seed % len(ordered)
-            ordered = ordered[shift:] + ordered[:shift]
+        shift = seed % len(ordered)
+        ordered = ordered[shift:] + ordered[:shift]
+        access = []
+        for connection in ordered:
+            for layer, box in pin_rects.get(connection, top_rects.get(connection, ())):
+                access.append((layer, box))
         start = pin_points[ordered[0]][0]
         path: list[Point] = []
         vias: list[Point] = []
         for connection in ordered[1:]:
-            candidates = pin_points[connection]
             best = None
-            for candidate in candidates:
-                trial, tv = _route_two(start, candidate, layers)
-                score = (sum(abs(b.x - a.x) + abs(b.y - a.y)
-                             for a, b in zip(trial, trial[1:])), len(tv), candidate.layer,
-                         candidate.x, candidate.y)
-                if best is None or score < best[0]:
-                    best = (score, trial, tv)
-            assert best is not None
+            # Try every source access as well as every target rectangle.  This
+            # is essential for upper-layer pins and multi-port output shapes.
+            starts = pin_points[ordered[0]] if not path else [path[-1]]
+            for source in starts:
+                for candidate in pin_points[connection]:
+                    try:
+                        trial = route_two(source, candidate, layers, via_defs, unit,
+                                          doc.die_area, blockers, access, net=net.name)
+                    except ValueError:
+                        continue
+                    tv = [Point(max(a.layer, b.layer), a.x, a.y)
+                          for a, b in zip(trial, trial[1:]) if a.layer != b.layer]
+                    score = (sum(abs(b.x - a.x) + abs(b.y - a.y)
+                                 for a, b in zip(trial, trial[1:])), len(tv),
+                             candidate.layer, candidate.x, candidate.y,
+                             source.layer, source.x, source.y)
+                    if best is None or score < best[0]:
+                        best = (score, trial, tv)
+            if best is None:
+                raise RouteError(f"net {net.name} cannot reach {connection} without crossing LEF OBS, another pin, or a prior net")
             path = _merge_path(path, best[1])
             vias.extend(best[2])
-            start = best[1][-1]
-        # Every layer transition must be represented by a via; this catches
-        # future changes to the path constructor rather than hiding them.
-        for a, b in zip(path, path[1:]):
-            if a.layer != b.layer and a.x == b.x and a.y == b.y:
-                if not any(v.x == a.x and v.y == a.y for v in vias):
-                    vias.append(Point(max(a.layer, b.layer), a.x, a.y))
         via_models: list[Via] = []
-        via_defs = _via_models(pdk, layers)
         for v in sorted(set(vias), key=lambda p: (p.layer, p.x, p.y)):
-            lower = layers[v.layer - 1]
-            upper = layers[v.layer]
+            lower, upper = layers[v.layer - 1], layers[v.layer]
             try:
                 via_def = via_defs[(v.layer - 1, v.layer)]
             except KeyError as exc:
                 raise RouteError(f"no fixed DEFAULT via for {lower.name}/{upper.name}") from exc
             via_models.append(Via(via_def.name, lower.name, upper.name, via_def.cut, v.x, v.y))
-            total_vias += 1
+        routed = RoutedNet(net.name, connections, tuple(path), tuple(via_models))
+        total_vias += len(via_models)
         total_length += sum(abs(b.x - a.x) + abs(b.y - a.y)
                             for a, b in zip(path, path[1:]) if a.layer == b.layer)
-        routed = RoutedNet(net.name, connections, tuple(path), tuple(via_models))
+        for shape in _path_geometry(routed, layers, via_defs, unit):
+            layer_indices = {p.layer for p in path}
+            # Find the exact layer from the via/wire rectangle by regenerating
+            # per-layer geometry below; ownership alone is not sufficient.
+            del layer_indices
+        # Index each wire and via rectangle on its actual routing layer.
+        for a, b in zip(path, path[1:]):
+            if a.layer == b.layer and a != b:
+                half = max(1, round(layers[a.layer].width * unit)) / 2
+                blockers.setdefault(a.layer, []).append(RouteBox(
+                    int(round(min(a.x, b.x) - half)), int(round(min(a.y, b.y) - half)),
+                    int(round(max(a.x, b.x) + half)), int(round(max(a.y, b.y) + half)), net.name))
+        by_name = {layer.name.lower(): layer.index for layer in layers}
+        for via in via_models:
+            model = next(m for m in via_defs.values() if m.name == via.name)
+            for name, rect in model.rectangles:
+                if name.lower() not in by_name:
+                    continue
+                x0, y0, x1, y1 = rect
+                blockers[by_name[name.lower()]].append(RouteBox(
+                    via.x + round(x0 * unit), via.y + round(y0 * unit),
+                    via.x + round(x1 * unit), via.y + round(y1 * unit), net.name))
         nets.append(routed)
         _replace_net(doc, net, path, layers, via_models)
     result = RouteResult(doc, pdk.name, seed, tuple(nets), layers,
@@ -559,18 +776,22 @@ def route(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, seed: int
                           "unrouted_nets": 0,
                           "drc": {"ours": None, "oracle": None, "agree": None},
                           "lvs": {"pass": None},
-                          "routing_algorithm": "deterministic-gridded-manhattan-v1"})
+                          "routing_algorithm": "obstruction-aware-gridded-astar-v2"})
     _connectivity(result.nets, pin_points)
     return result
 
-
 def route_file(placed: os.PathLike[str] | str, pdk, *, seed: int = 0,
                def_output: os.PathLike[str] | str | None = None,
-               json_output: os.PathLike[str] | str | None = None) -> RouteResult:
+               json_output: os.PathLike[str] | str | None = None,
+               gds_output: os.PathLike[str] | str | None = None) -> RouteResult:
     """Convenience file adapter used by the CLI owner and integration tests."""
     result = route(placed, pdk, seed=seed)
     if def_output is not None:
         def_io.write(result.document, def_output)
+    if gds_output is not None:
+        from .gds import write_routed_gds
+        write_routed_gds(result, gds_output, pdk)
+        result.metrics["gds_output"] = Path(gds_output).name
     if json_output is not None:
         Path(json_output).write_text(result.json(), encoding="utf-8", newline="\n")
     return result

@@ -1,0 +1,681 @@
+"""Deterministic rise/fall static timing graph for pijl cell netlists."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+import json
+import math
+from pathlib import Path
+from typing import Any, Iterable
+
+from .model import Arc, TimingError, TimingLibrary, load_for_pdk
+from .parasitics import RCNetwork, read_parasitics
+
+_CARTOONS = {
+    "AND": (("a", "b"), ("out",)), "BUF": (("a",), ("out",)),
+    "NAND": (("a", "b"), ("out",)), "NOT": (("a",), ("out",)),
+    "OR": (("a", "b"), ("out",)), "TRI": (("a", "en"), ("out",)),
+    "XOR": (("a", "b"), ("out",)),
+}
+
+
+def _finite(value: Any, name: str, *, nonnegative: bool = True) -> float:
+    if isinstance(value, bool):
+        raise TimingError(f"{name} must be a finite number")
+    try:
+        result = float(value)
+    except (TypeError, ValueError) as exc:
+        raise TimingError(f"{name} must be a finite number") from exc
+    if not math.isfinite(result) or (nonnegative and result < 0):
+        raise TimingError(f"{name} must be {'nonnegative and ' if nonnegative else ''}finite")
+    return result
+
+
+def _ports(values: Iterable[Any]) -> tuple[str, ...]:
+    result = []
+    for value in values:
+        name = value.get("name") if isinstance(value, dict) else value
+        if not isinstance(name, str) or not name:
+            raise TimingError("top-level ports need nonempty names")
+        result.append(name)
+    return tuple(result)
+
+
+def _ref_name(ref: dict[str, Any]) -> str:
+    cell, pin = ref.get("cell"), ref.get("pin")
+    if not isinstance(pin, str) or not pin:
+        raise TimingError(f"invalid net endpoint {ref!r}")
+    return f"{cell}.{pin}" if cell is not None else pin
+
+
+@dataclass(frozen=True, slots=True)
+class Netlist:
+    name: str
+    cells: dict[str, str]
+    cell_pins: dict[str, tuple[tuple[str, ...], tuple[str, ...]]]
+    inputs: tuple[str, ...]
+    outputs: tuple[str, ...]
+    # net -> (driver node or None, sorted load nodes)
+    nets: dict[str, tuple[str | None, tuple[str, ...]]]
+    cartoons: frozenset[str]
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any], library: TimingLibrary | None = None) -> "Netlist":
+        if not isinstance(data, dict):
+            raise TimingError("netlist must be a JSON object")
+        cells: dict[str, str] = {}
+        pins: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {}
+        cartoons: set[str] = set()
+        for item in data.get("cells", ()):
+            name, kind = item.get("id"), item.get("kind")
+            if not isinstance(name, str) or not name or name in cells:
+                raise TimingError(f"invalid or duplicate cell id {name!r}")
+            if not isinstance(kind, str) or not kind:
+                raise TimingError(f"{name}: cell kind is required")
+            cells[name] = kind
+            if kind in _CARTOONS:
+                cartoons.add(name)
+                ins, outs = _CARTOONS[kind]
+            else:
+                declared = item.get("pins") or {}
+                ins = tuple(declared.get("ins", ()))
+                outs = tuple(declared.get("outs", ()))
+            pins[name] = (tuple(ins), tuple(outs))
+        if library is not None:
+            for name, kind in cells.items():
+                if name in cartoons:
+                    continue
+                cell = library.cell(kind)
+                pins[name] = (tuple(pin for pin, group in cell.pins.items() if group.get("direction") == "input"),
+                              tuple(pin for pin, group in cell.pins.items() if group.get("direction") == "output"))
+        inputs, outputs = _ports(data.get("inputs", ())), _ports(data.get("outputs", ()))
+        nets: dict[str, tuple[str | None, tuple[str, ...]]] = {}
+        for item in data.get("nets", ()):
+            name = item.get("name")
+            if not isinstance(name, str) or not name or name in nets:
+                raise TimingError(f"invalid or duplicate net name {name!r}")
+            drivers = [_ref_name(ref) for ref in item.get("drivers", ())]
+            loads = tuple(sorted({_ref_name(ref) for ref in item.get("loads", ())}))
+            if len(drivers) > 1:
+                raise TimingError(f"{name}: multiple drivers require a resolved driver model")
+            nets[name] = (drivers[0] if drivers else None, loads)
+        return cls(str(data.get("name") or "design"), cells, pins, inputs, outputs,
+                   nets, frozenset(cartoons))
+
+    @classmethod
+    def read(cls, path: str | Path, library: TimingLibrary | None = None) -> "Netlist":
+        with open(path, encoding="utf-8") as stream:
+            return cls.from_dict(json.load(stream), library)
+
+
+@dataclass(slots=True)
+class Transition:
+    arrival: float
+    slew: float
+    predecessor: dict[str, Any] | None = None
+    cartoon: bool = False
+
+
+@dataclass(slots=True)
+class PinState:
+    rise: Transition | None = None
+    fall: Transition | None = None
+
+    def get(self, transition: str) -> Transition | None:
+        return self.rise if transition == "rise" else self.fall
+
+    def set(self, transition: str, value: Transition) -> None:
+        if transition == "rise":
+            self.rise = value
+        else:
+            self.fall = value
+
+
+@dataclass(slots=True)
+class _Engine:
+    netlist: Netlist
+    library: TimingLibrary
+    parasitics: dict[str, tuple[float, float]]
+    distributed_parasitics: dict[str, RCNetwork]
+    input_slew: dict[str, float]
+    output_loads: dict[str, float]
+    clock_slew: float
+    states: dict[str, PinState] = field(default_factory=dict)
+    arcs: list[dict[str, Any]] = field(default_factory=list)
+    diagnostics: list[dict[str, Any]] = field(default_factory=list)
+    net_loads: dict[str, float] = field(default_factory=dict)
+    wire_delays: dict[tuple[str, str], float] = field(default_factory=dict)
+
+    def diagnostic(self, code: str, message: str, **details: Any) -> None:
+        self.diagnostics.append({"code": code, "message": message, **details})
+
+    def output_net(self, node: str) -> str | None:
+        found = [name for name, (driver, _) in self.netlist.nets.items() if driver == node]
+        if len(found) > 1:
+            raise TimingError(f"{node}: drives more than one net")
+        return found[0] if found else None
+
+    def driver_net(self, node: str) -> str | None:
+        found = [name for name, (_, loads) in self.netlist.nets.items() if node in loads]
+        if len(found) > 1:
+            raise TimingError(f"{node}: is loaded by more than one net")
+        return found[0] if found else None
+
+    def calculate_loads(self) -> None:
+        for name, (driver, loads) in self.netlist.nets.items():
+            resistance, wire_cap = self.parasitics.get(name, (0.0, 0.0))
+            distributed = self.distributed_parasitics.get(name)
+            load = wire_cap
+            if distributed is not None:
+                load = distributed.total_capacitance_f
+            for node in loads:
+                if "." not in node:
+                    capacitance = self.output_loads.get(node, 0.0)
+                else:
+                    cell_name, pin = node.rsplit(".", 1)
+                    capacitance = (0.0 if cell_name in self.netlist.cartoons else
+                                   self.library.pin_capacitance(self.netlist.cells[cell_name], pin))
+                load += capacitance
+                if distributed is not None:
+                    terminal = distributed.terminals.get(node)
+                    if terminal is not None:
+                        base, path_resistance = distributed.delays[node]
+                        self.wire_delays[(name, node)] = base + path_resistance * capacitance
+                else:
+                    self.wire_delays[(name, node)] = resistance * (capacitance + wire_cap / 2.0)
+            self.net_loads[name] = load
+            if driver is None and name not in self.parasitics:
+                pass
+
+    def dependencies(self) -> tuple[dict[str, set[str]], dict[str, set[str]]]:
+        forward = {name: set() for name in self.netlist.cells}
+        reverse = {name: set() for name in self.netlist.cells}
+        for driver, loads in self.netlist.nets.values():
+            if driver is None or "." not in driver:
+                continue
+            source = driver.rsplit(".", 1)[0]
+            if self._sequential(source):
+                continue
+            for load in loads:
+                if "." not in load:
+                    continue
+                target = load.rsplit(".", 1)[0]
+                if source != target and not self._sequential(target):
+                    forward[source].add(target)
+                    reverse[target].add(source)
+                elif source == target:
+                    forward[source].add(target)
+        return forward, reverse
+
+    def _sequential(self, cell: str) -> bool:
+        return cell not in self.netlist.cartoons and self.library.is_sequential(self.netlist.cells[cell])
+
+    def _latch(self, cell: str) -> bool:
+        return self._sequential(cell) and self.library.is_latch(self.netlist.cells[cell])
+
+    def loop_components(self, forward: dict[str, set[str]]) -> list[list[str]]:
+        # Tarjan SCC: loops are removed as whole components, never broken at an
+        # arbitrary edge.  Sorting makes component and diagnostic order stable.
+        index = 0
+        indices: dict[str, int] = {}
+        low: dict[str, int] = {}
+        stack: list[str] = []
+        on_stack: set[str] = set()
+        components: list[list[str]] = []
+
+        def visit(node: str) -> None:
+            nonlocal index
+            indices[node] = low[node] = index
+            index += 1
+            stack.append(node)
+            on_stack.add(node)
+            for target in sorted(forward[node]):
+                if target not in indices:
+                    visit(target)
+                    low[node] = min(low[node], low[target])
+                elif target in on_stack:
+                    low[node] = min(low[node], indices[target])
+            if low[node] == indices[node]:
+                component = []
+                while True:
+                    member = stack.pop()
+                    on_stack.remove(member)
+                    component.append(member)
+                    if member == node:
+                        break
+                component.sort()
+                if len(component) > 1 or component[0] in forward[component[0]]:
+                    components.append(component)
+
+        for node in sorted(forward):
+            if node not in indices:
+                visit(node)
+        components.sort()
+        return components
+
+    def _arc_candidates(self, cell: str, output: str, related: str,
+                        launch: PinState, load: float, launch_slew: float | None = None,
+                        base_arrival: float | None = None, wire_delay: float = 0.0) -> list[tuple[str, Transition, Arc, tuple[str, ...]]]:
+        kind = self.netlist.cells[cell]
+        candidates = []
+        for arc in self.library.arcs.get((kind, output), ()):
+            if arc.related_pin != related or not arc.propagating:
+                continue
+            input_transitions = ("rise", "fall")
+            if arc.timing_type == "rising_edge":
+                input_transitions = ("rise",)
+            elif arc.timing_type == "falling_edge":
+                input_transitions = ("fall",)
+            for input_transition in input_transitions:
+                source = launch.get(input_transition)
+                if source is None:
+                    continue
+                if launch_slew is None:
+                    input_slew = source.slew
+                    arrival = source.arrival
+                    cartoon = source.cartoon
+                else:
+                    input_slew = launch_slew
+                    arrival = base_arrival if base_arrival is not None else 0.0
+                    cartoon = False
+                senses = ({"positive_unate": {"rise": "rise", "fall": "fall"},
+                           "negative_unate": {"rise": "fall", "fall": "rise"}}
+                          .get(arc.sense, {"rise": "rise", "fall": "rise"}))
+                output_transitions = {senses[input_transition]}
+                if arc.sense not in {"positive_unate", "negative_unate"}:
+                    output_transitions = {"rise", "fall"}
+                for output_transition in sorted(output_transitions):
+                    delay_table = arc.delay.get(f"cell_{output_transition}")
+                    if delay_table is None:
+                        continue
+                    delay = self.library.table_seconds(delay_table, input_slew, load)
+                    transition_table = arc.transition.get(f"{output_transition}_transition")
+                    transition = (self.library.table_seconds(transition_table, input_slew, load)
+                                  if transition_table is not None else None)
+                    extrapolated = tuple(sorted(set(delay.extrapolated) |
+                                                (set(transition.extrapolated) if transition else ())))
+                    predecessor = {
+                        "previous": source.predecessor,
+                        "from": f"{cell}.{related}", "to": f"{cell}.{output}",
+                        "input_transition": input_transition,
+                        "output_transition": output_transition,
+                        "delay_s": delay.value, "cell": kind,
+                        "timing_type": arc.timing_type, "conditional": arc.conditional,
+                        "extrapolated": list(extrapolated),
+                    }
+                    value = Transition(arrival + delay.value + wire_delay,
+                                       transition.value if transition else input_slew,
+                                       predecessor, cartoon or cell in self.netlist.cartoons)
+                    candidates.append((output_transition, value, arc, extrapolated))
+        return candidates
+
+    def _choose(self, state: PinState, candidates: list[tuple[str, Transition, Arc, tuple[str, ...]]]) -> None:
+        for transition, value, arc, extrapolated in sorted(candidates, key=lambda item: (item[0], -item[1].arrival, str(item[1].predecessor))):
+            previous = state.get(transition)
+            if previous is None or value.arrival > previous.arrival:
+                state.set(transition, value)
+            if previous is None or value.arrival > previous.arrival:
+                self.arcs.append({"cell": arc.cell, **{k: v for k, v in value.predecessor.items() if k != "previous"},
+                                  "arrival_s": value.arrival, "slew_s": value.slew})
+            if extrapolated:
+                self.diagnostic("table_extrapolation", "Liberty lookup extrapolated beyond its characterized axes",
+                                cell=arc.cell, output=arc.output, related_pin=arc.related_pin,
+                                axes=list(extrapolated))
+            if arc.conditional:
+                self.diagnostic("conditional_arc", "Conditional Liberty arc included conservatively; Boolean condition was not evaluated",
+                                cell=arc.cell, output=arc.output, related_pin=arc.related_pin)
+
+    def initialize(self) -> None:
+        for port in self.netlist.inputs:
+            self.states[port] = PinState(Transition(0.0, self.input_slew.get(port, self.input_slew.get("*", 0.0))),
+                                         Transition(0.0, self.input_slew.get(port, self.input_slew.get("*", 0.0))))
+        for cell, kind in sorted(self.netlist.cells.items()):
+            if not self._sequential(cell):
+                continue
+            for output in self.netlist.cell_pins[cell][1]:
+                state = PinState()
+                launch = PinState(Transition(0.0, self.clock_slew), Transition(0.0, self.clock_slew))
+                related_pins = sorted({arc.related_pin for arc in self.library.arcs.get((kind, output), ())
+                                       if arc.sequential_launch})
+                net = self.output_net(f"{cell}.{output}")
+                load = self.net_loads.get(net, 0.0) if net else 0.0
+                for related in related_pins:
+                    candidates = self._arc_candidates(cell, output, related, launch, load,
+                                                      launch_slew=self.clock_slew, base_arrival=0.0)
+                    self._choose(state, candidates)
+                self.states[f"{cell}.{output}"] = state
+                if not related_pins:
+                    self.diagnostic("missing_clock_to_q", f"{cell}.{output}: no sequential launch arc", cell=cell, pin=output)
+
+    def propagate_cell(self, cell: str) -> None:
+        kind = self.netlist.cells[cell]
+        if cell in self.netlist.cartoons:
+            self.diagnostic("cartoon_no_real_delay", f"{cell}: generic Boolean cell has zero real delay", cell=cell)
+            ins, outs = self.netlist.cell_pins[cell]
+            for output in outs:
+                net = self.output_net(f"{cell}.{output}")
+                candidates = []
+                for related in ins:
+                    state = self.states.get(f"{cell}.{related}")
+                    if state is None:
+                        continue
+                    for transition in ("rise", "fall"):
+                        source = state.get(transition)
+                        if source is None:
+                            continue
+                        wire = self.wire_delays.get((net, f"{cell}.{related}"), 0.0) if net else 0.0
+                        for output_transition in ("rise", "fall"):
+                            predecessor = {"from": f"{cell}.{related}", "to": f"{cell}.{output}",
+                                           "input_transition": transition, "output_transition": output_transition,
+                                           "delay_s": 0.0, "cell": kind, "timing_type": "cartoon",
+                                           "conditional": False, "extrapolated": []}
+                            candidates.append((output_transition, Transition(source.arrival, source.slew, predecessor, True), None, ()))
+                state = PinState()
+                for output_transition, value, _, _ in candidates:
+                    previous = state.get(output_transition)
+                    if previous is None or value.arrival > previous.arrival:
+                        state.set(output_transition, value)
+                self.states[f"{cell}.{output}"] = state
+            return
+        for output in self.netlist.cell_pins[cell][1]:
+            net = self.output_net(f"{cell}.{output}")
+            load = self.net_loads.get(net, 0.0) if net else 0.0
+            state = PinState()
+            related_pins = sorted({arc.related_pin for arc in self.library.arcs.get((kind, output), ())
+                                   if arc.propagating and (self._latch(cell) or not arc.sequential_launch)})
+            for related in related_pins:
+                source_node = f"{cell}.{related}"
+                source = self.states.get(source_node)
+                if source is None:
+                    continue
+                input_net = self.driver_net(source_node)
+                wire = self.wire_delays.get((input_net, source_node), 0.0) if input_net else 0.0
+                candidates = self._arc_candidates(cell, output, related, source, load, wire_delay=wire)
+                self._choose(state, candidates)
+            if not related_pins:
+                self.diagnostic("missing_timing_arc", f"{cell}.{output}: no combinational propagation arc", cell=cell, pin=output)
+            self.states[f"{cell}.{output}"] = state
+
+    def propagate_nets(self) -> None:
+        for net, (driver, loads) in self.netlist.nets.items():
+            if driver is None:
+                continue
+            source = self.states.get(driver)
+            if source is None:
+                continue
+            for load in loads:
+                delay = self.wire_delays.get((net, load), 0.0)
+                if delay:
+                    for wire_transition in ("rise", "fall"):
+                        source_value = source.get(wire_transition)
+                        if source_value is not None:
+                            self.arcs.append({"from": driver, "to": load,
+                                              "input_transition": wire_transition, "output_transition": wire_transition,
+                                              "delay_s": delay, "slew_s": source_value.slew,
+                                              "arrival_s": source_value.arrival + delay,
+                                              "timing_type": ("distributed_elmore_wire" if net in self.distributed_parasitics
+                                                              else "lumped_elmore_wire")})
+                values = {}
+                for transition in ("rise", "fall"):
+                    value = source.get(transition)
+                    if value is None:
+                        continue
+                    predecessor = None
+                    if delay:
+                        predecessor = {"from": driver, "to": load, "input_transition": transition,
+                                       "output_transition": transition, "delay_s": delay,
+                                       "cell": None, "timing_type": ("distributed_elmore_wire" if net in self.distributed_parasitics
+                                           else "lumped_elmore_wire"),
+                                       "conditional": False, "extrapolated": []}
+                        if value.predecessor:
+                            predecessor["previous"] = value.predecessor
+                    values[transition] = Transition(value.arrival + delay, value.slew,
+                                                    predecessor or value.predecessor, value.cartoon)
+                existing = self.states.get(load, PinState())
+                for transition, value in values.items():
+                    previous = existing.get(transition)
+                    if previous is None or value.arrival >= previous.arrival:
+                        existing.set(transition, value)
+                self.states[load] = existing
+            for output in self.netlist.outputs:
+                if net == output and output not in loads:
+                    existing_output = self.states.get(output, PinState())
+                    for transition in ("rise", "fall"):
+                        value = source.get(transition)
+                        if value is not None:
+                            existing_output.set(transition, value)
+                    self.states[output] = existing_output
+
+    def run(self, clock_period: float | None) -> dict[str, Any]:
+        self.calculate_loads()
+        forward, reverse = self.dependencies()
+        loops = self.loop_components(forward)
+        looped = {cell for component in loops for cell in component}
+        for component in loops:
+            self.diagnostic("combinational_loop", "Combinational loop detected; no arbitrary loop edge was broken",
+                            cells=component)
+        self.initialize()
+        remaining = {node: len([item for item in reverse[node] if item not in looped])
+                     for node in self.netlist.cells if node not in looped and (not self._sequential(node) or self._latch(node))}
+        ready = sorted(node for node, count in remaining.items() if count == 0)
+        processed = []
+        while ready:
+            node = ready.pop(0)
+            self.propagate_cell(node)
+            processed.append(node)
+            for target in sorted(forward[node]):
+                if target not in remaining:
+                    continue
+                remaining[target] -= 1
+                if remaining[target] == 0:
+                    ready.append(target)
+                    ready.sort()
+        self.propagate_nets()
+        # Net propagation is done after all cell delays because each net has one
+        # source; all predecessor states are then final.  Re-evaluate combinational
+        # cells once in topological order to consume their newly propagated inputs.
+        for _ in range(len(processed) + 1):
+            for node in processed:
+                self.propagate_cell(node)
+            self.propagate_nets()
+        return self.report(clock_period, loops)
+
+    def _path(self, final: Transition | None, endpoint: str, transition: str) -> dict[str, Any] | None:
+        if final is None:
+            return None
+        arcs = []
+        seen = set()
+        current = final.predecessor
+        while current is not None and id(current) not in seen:
+            seen.add(id(current))
+            arcs.append({key: value for key, value in current.items() if key != "previous"})
+            current = current.get("previous")
+        arcs.reverse()
+        start = arcs[0]["from"] if arcs else endpoint
+        launch_delay = sum(arc["delay_s"] for arc in arcs if arc["timing_type"] in {"rising_edge", "falling_edge"})
+        # Include net/wire arcs that precede the first recorded cell arc.
+        start = arcs[0]["from"] if arcs else endpoint
+        return {"startpoint": start, "endpoint": endpoint, "transition": transition,
+                "arrival_s": final.arrival, "slew_s": final.slew,
+                "contains_cartoon": final.cartoon, "cartoon": final.cartoon, "launch_delay_s": launch_delay, "arcs": arcs}
+
+    def report(self, clock_period: float | None, loops: list[list[str]]) -> dict[str, Any]:
+        pin_report = {}
+        for node in sorted(self.states):
+            state = self.states[node]
+            pin_report[node] = {transition: (None if state.get(transition) is None else {
+                "arrival_s": state.get(transition).arrival,
+                "slew_s": state.get(transition).slew,
+            }) for transition in ("rise", "fall")}
+        candidates = []
+        for node, state in self.states.items():
+            for transition in ("rise", "fall"):
+                path = self._path(state.get(transition), node, transition)
+                if path is not None:
+                    candidates.append(path)
+        output_candidates = [path for path in candidates if path["endpoint"] in self.netlist.outputs]
+        candidates = output_candidates or candidates
+        candidates.sort(key=lambda path: (-path["arrival_s"], path["endpoint"], path["transition"]))
+        sequential_paths = []
+        for cell, kind in sorted(self.netlist.cells.items()):
+            if not self._sequential(cell):
+                continue
+            for data_pin in self.netlist.cell_pins[cell][0]:
+                node = f"{cell}.{data_pin}"
+                setup_arcs = [arc for (arc_cell, output), arcs in self.library.arcs.items()
+                              if arc_cell == kind and output == data_pin for arc in arcs
+                              if arc.timing_type.startswith("setup")]
+                if not setup_arcs:
+                    continue
+                state = self.states.get(node, PinState())
+                for transition in ("rise", "fall"):
+                    path = self._path(state.get(transition), node, transition)
+                    if path is None:
+                        continue
+                    setup_values = []
+                    for arc in setup_arcs:
+                        table = arc.constraint.get(f"{transition}_constraint")
+                        if table is None:
+                            continue
+                        lookup = self.library.table_seconds(table, path["slew_s"], self.clock_slew)
+                        setup_values.append((lookup.value, arc, lookup.extrapolated))
+                    if not setup_values:
+                        continue
+                    setup, arc, extrapolated = max(setup_values, key=lambda item: item[0])
+                    latch = self._latch(cell)
+                    required_period = None if latch else path["arrival_s"] + setup
+                    self.arcs.append({"cell": kind, "from": f"{cell}.{arc.related_pin}",
+                                      "to": node, "input_transition": transition,
+                                      "output_transition": transition, "delay_s": setup,
+                                      "slew_s": self.clock_slew, "arrival_s": path["arrival_s"] + setup,
+                                      "timing_type": arc.timing_type, "conditional": arc.conditional,
+                                      "extrapolated": list(extrapolated), "constraint": True})
+                    if extrapolated:
+                        self.diagnostic("table_extrapolation", "Liberty setup lookup extrapolated beyond its characterized axes",
+                                        cell=kind, output=data_pin, related_pin=arc.related_pin,
+                                        axes=list(extrapolated))
+                    path.update(setup_s=setup, required_period_s=required_period,
+                                slack_s=None if clock_period is None or latch else clock_period - path["arrival_s"] - setup,
+                                setup_extrapolated=list(extrapolated), setup_conditional=arc.conditional,
+                                latch=latch,
+                                timing_assumption=("transparent latch: no time borrowing/window constraints; arrival+setup is not a max-clock bound" if latch else None))
+                    sequential_paths.append(path)
+        bounded_sequential_paths = [path for path in sequential_paths if path["required_period_s"] is not None]
+        bounded_sequential_paths.sort(key=lambda path: (-path["required_period_s"], path["endpoint"], path["transition"]))
+        critical = bounded_sequential_paths[0] if bounded_sequential_paths else (candidates[0] if candidates else None)
+        required = bounded_sequential_paths[0]["required_period_s"] if bounded_sequential_paths else None
+        unique_arcs = {}
+        for arc in self.arcs:
+            key = (arc.get("from"), arc.get("to"), arc.get("input_transition"), arc.get("output_transition"), arc.get("timing_type"))
+            previous = unique_arcs.get(key)
+            if previous is None or arc["arrival_s"] > previous["arrival_s"]:
+                unique_arcs[key] = arc
+        unique_diagnostics = {json.dumps(item, sort_keys=True): item for item in self.diagnostics}
+        return {
+            "format": "pijl-silicon-sta", "version": 1, "design": self.netlist.name,
+            "library": str(self.library.path), "corner": self.library.name,
+            "units": {"time": "s", "capacitance": "F", "resistance": "ohm"},
+            "thresholds": self.library.thresholds,
+            "liberty_interpolation": "bilinear_in_table_order_with_explicit_extrapolation",
+            "load_model": ("extracted_distributed_elmore_rc" if self.distributed_parasitics and not self.parasitics
+                           else "extracted_mixed_rc" if self.distributed_parasitics
+                           else "extracted_lumped_rc" if self.parasitics else "fanout"),
+            "rc_assumption": ("Distributed rooted RC trees; driver sees total C and each receiver adds shared-path-R times downstream-C Elmore delay. No dynamic RC solver or inductance is implied."
+                              if self.distributed_parasitics else
+                              "Lumped net R/C; driver sees total C and each sink adds R*(sink_C+wire_C/2) Elmore delay. No distributed topology is implied."
+                              if self.parasitics else None),
+            "clock_period_s": clock_period,
+            "max_clock_period_s": required,
+            "max_clock_frequency_hz": None if not required or required <= 0 else 1.0 / required,
+            "max_clock_hz": None if not required or required <= 0 else 1.0 / required,
+            "critical_path": critical, "sequential_paths": sequential_paths,
+            "paths": sequential_paths, "timing_corner": self.library.name.split("__")[-1],
+            "longest_paths": candidates[:20], "pins": pin_report,
+            "net_loads_f": {key: self.net_loads[key] for key in sorted(self.net_loads)},
+            "combinational_loops": [{"cells": component, "real_delay": not any(cell in self.netlist.cartoons for cell in component)} for component in loops],
+            "cartoon_cells": sorted(self.netlist.cartoons),
+            "cartoon_paths": [path for path in candidates if path["contains_cartoon"]],
+            "diagnostics": [unique_diagnostics[key] for key in sorted(unique_diagnostics)],
+            "arcs": sorted(unique_arcs.values(), key=lambda item: json.dumps(item, sort_keys=True)),
+            "arc_delays": [{key: value for key, value in arc.items() if key in {"cell", "from", "to", "input_transition", "output_transition", "delay_s", "timing_type", "extrapolated", "conditional", "constraint"}} | {"output_slew_s": arc["slew_s"]} for arc in sorted(unique_arcs.values(), key=lambda item: json.dumps(item, sort_keys=True))],
+        }
+
+
+def _mapping(value: float | dict[str, Any] | None, name: str) -> dict[str, float]:
+    if value is None:
+        return {}
+    if isinstance(value, dict):
+        return {str(key): _finite(item, f"{name}[{key!r}]") for key, item in value.items()}
+    return {"*": _finite(value, name)}
+
+
+def _parasitics(value: Any) -> tuple[dict[str, tuple[float, float]], dict[str, RCNetwork]]:
+    networks = read_parasitics(value)
+    lumped, distributed = {}, {}
+    for name, network in networks.items():
+        if network.model == "distributed_elmore":
+            distributed[name] = network
+        else:
+            resistance = network.delays["$wire"][0]
+            lumped[name] = (resistance, network.total_capacitance_f)
+    return lumped, distributed
+
+
+def analyze(netlist: Netlist | dict[str, Any] | str | Path, pdk: Any, *,
+            parasitics: Any = None, clock_period_s: float | None = None,
+            input_slew_s: float | dict[str, Any] = 0.0,
+            output_loads_f: float | dict[str, Any] = 0.0,
+            clock_slew_s: float | None = None) -> dict[str, Any]:
+    """Run deterministic STA; all arguments and returned electrical values are SI.
+
+    ``pdk`` is a loaded PDK or canonical PDK name.  ``parasitics`` accepts the
+    extractor mapping ``net -> {resistance_ohm, capacitance_farad}`` or a list
+    of such records with ``name``.  No missing timing/RC value is replaced by a
+    characterized-looking nonzero number.
+    """
+    library = pdk if isinstance(pdk, TimingLibrary) else load_for_pdk(pdk)
+    if isinstance(netlist, Netlist):
+        design = netlist
+    elif isinstance(netlist, (str, Path)):
+        design = Netlist.read(netlist, library)
+    else:
+        design = Netlist.from_dict(netlist, library)
+    input_slew = _mapping(input_slew_s, "input_slew_s")
+    output_load = _mapping(output_loads_f, "output_loads_f")
+    if clock_slew_s is None:
+        clock_slew = input_slew.get("*", 0.0)
+    else:
+        clock_slew = _finite(clock_slew_s, "clock_slew_s")
+    period = None if clock_period_s is None else _finite(clock_period_s, "clock_period_s")
+    if period is not None and period <= 0:
+        raise TimingError("clock_period_s must be positive")
+    unknown_outputs = sorted(set(output_load) - set(design.outputs) - {"*"})
+    if unknown_outputs:
+        raise TimingError(f"output_loads_f references unknown outputs: {', '.join(unknown_outputs)}")
+    lumped, distributed = _parasitics(parasitics)
+    engine = _Engine(design, library, lumped, distributed, input_slew,
+                     {key: value for key, value in output_load.items() if key != "*"}, clock_slew)
+    for name, net in distributed.items():
+        driver, loads = design.nets.get(name, (None, ()))
+        terminals = set(net.terminals)
+        required = ({driver} if driver is not None else set()) | {node for node in loads if "." in node}
+        missing = sorted(required - terminals)
+        extra = sorted(terminals - required - set(loads))
+        if missing or extra:
+            raise TimingError(f"distributed parasitic net {name!r} terminal mapping mismatch: missing={missing}, extra={extra}")
+    if "*" in output_load:
+        engine.output_loads = {name: output_load["*"] for name in design.outputs}
+    unknown_nets = sorted((set(engine.parasitics) | set(engine.distributed_parasitics)) - set(design.nets))
+    if unknown_nets:
+        raise TimingError(f"parasitics reference unknown nets: {', '.join(unknown_nets)}")
+    return engine.run(period)
+
+
+def dumps(report: dict[str, Any]) -> str:
+    return json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n"
+
+
+def analyze_file(netlist: str | Path, pdk: Any, **kwargs: Any) -> dict[str, Any]:
+    return analyze(netlist, pdk, **kwargs)
+
+
+__all__ = ["Netlist", "analyze", "analyze_file", "dumps"]

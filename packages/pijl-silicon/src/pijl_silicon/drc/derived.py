@@ -110,7 +110,7 @@ def _parse_gds_type_aliases(text: str) -> dict[str, tuple[str, ...]]:
     return result
 
 
-def _parse_calma(text: str) -> dict[str, Raw]:
+def _parse_calma(text: str, section: str = "cifoutput", style: str | None = None) -> dict[str, Raw]:
     """Parse the first (base) variant of each installed GDS section.
 
     In addition to the primary ``layer`` name, its other names and ``labels``
@@ -122,6 +122,7 @@ def _parse_calma(text: str) -> dict[str, Raw]:
     aliases: list[str] = []
     in_style = False
     in_base = True
+    target_section = section
     section = ""
     for lineno, line in enumerate(text.splitlines(), 1):
         if not line[:1].isspace():
@@ -136,10 +137,11 @@ def _parse_calma(text: str) -> dict[str, Raw]:
         if not words:
             continue
         keyword = words[0]
-        if section != "cifoutput":
+        if section != target_section:
             continue
         if keyword == "style":
-            in_style = not (len(words) > 1 and words[1] == "wafflefill")
+            in_style = (not (len(words) > 1 and words[1] == "wafflefill") and
+                        (style is None or words[1] == style))
             in_base = True
             names, aliases = [], []
         elif keyword == "variants":
@@ -150,11 +152,14 @@ def _parse_calma(text: str) -> dict[str, Raw]:
                 in_style = False
             in_base = values in {"*", "()"}
             names, aliases = [], []
-        elif keyword == "layer":
+        elif keyword in {"layer", "templayer"}:
             if not in_style:
                 continue
             names = list(words[1:])
-            aliases = list(words[1:])
+            # A trailing ``calma NAME ...`` maps the raw operand names,
+            # never the temporary destination itself.  Do not inherit a
+            # preceding layer's destination into such a mapping.
+            aliases = []
         elif keyword == "labels":
             if not in_style:
                 continue
@@ -169,7 +174,10 @@ def _parse_calma(text: str) -> dict[str, Raw]:
                 declared, number, datatype = words[1:-2], words[-2], words[-1]
             else:
                 raise ValueError(f"GDS line {lineno}: expected calma names number datatype")
-            if datatype != "*":
+            if datatype == "*":
+                for name in dict.fromkeys(declared + aliases):
+                    result[name] = None
+            else:
                 identity = (int(number), int(datatype))
                 for name in dict.fromkeys(declared + aliases):
                     if name in result and result[name] != identity:
@@ -195,6 +203,7 @@ class _CifParser:
         self.definitions: dict[str, list[CifDefinition]] = {}
         self.raw_sources: set[str] = set()
         self.ignored_sources: set[str] = set()
+        self.label_sources: set[str] = set()
         self._parse(text)
 
     def _parse(self, text: str) -> None:
@@ -252,7 +261,13 @@ class _CifParser:
             if keyword == "ignore":
                 self.ignored_sources.update(s for word in words[1:] for s in word.split(",") if s)
                 continue
-            if keyword in {"labels", "boundary", "mask-hints", "calma"}:
+            if keyword == "labels":
+                if len(words) > 1:
+                    self.label_sources.update(
+                        source for word in words[1:] for source in word.split(",") if source
+                    )
+                continue
+            if keyword in {"boundary", "mask-hints", "calma"}:
                 continue
             if keyword == "not-square":
                 current["ops"].append((keyword, ()))
@@ -292,8 +307,22 @@ class DerivedLayerResolver:
         self.source_hashes = {p.name: _sha(p) for p in (spec.tech, spec.cifin, spec.calma)}
         self.contacts = magic_contacts(tech_text)
         self.aliases = magic_aliases(tech_text)
-        self.raw_identities = _parse_calma(calma_text)
+        self.output_identities = _parse_calma(calma_text, "cifoutput")
+        self.raw_identities = _parse_calma(cifin_text, "cifinput", spec.style)
+        self.wildcard_sources = {name for name, identity in self.raw_identities.items()
+                                 if identity is None}
+        self.raw_identities = {name: identity for name, identity in self.raw_identities.items()
+                               if identity is not None}
         self.gds_type_aliases = _parse_gds_type_aliases(calma_text)
+        # The GDS file explicitly declares all CIF sources on its types rows,
+        # including names absent from the ``calma`` section (e.g. METnTXT).
+        for source, spellings in self.gds_type_aliases.items():
+            if source in self.raw_identities:
+                continue
+            for target in (source, *spellings):
+                if target in self.raw_identities:
+                    self.raw_identities[source] = self.raw_identities[target]
+                    break
         # GF180 CIF uses short source names while its GDS section names the
         # corresponding vendor layers COMP/METALn.  Bind only those exact
         # source aliases; all other unknown names remain hard errors.
@@ -304,10 +333,29 @@ class DerivedLayerResolver:
                                   *(('VIA%d' % n, 'VIA%d' % n) for n in range(1, 6))):
                 if vendor in self.raw_identities:
                     self.raw_identities.setdefault(alias, self.raw_identities[vendor])
-                    
-                    if vendor in raw_geometry:
-                        raw_geometry.setdefault(alias, raw_geometry[vendor])
+                # CALMA input names are DIFF/POLY/MET1 while the GDS output
+                # names are COMP/POLY2/METAL1.  Both spellings refer to the
+                # same source identity; preserve the caller's geometry.
+                if vendor in raw_geometry:
+                    raw_geometry.setdefault(alias, raw_geometry[vendor])
+                if alias in raw_geometry:
+                    raw_geometry.setdefault(vendor, raw_geometry[alias])
         parser = _CifParser(cifin_text, spec.style)
+        # Magic ``active`` declarations are in its compose section.  They
+        # spell the same physical paint type, not independent source layers.
+        # Bind only alternatives with an installed CIF input definition.
+        self.derived_synonyms: dict[str, str] = {}
+        # Magic active spellings identify the same physical CIF paint.
+        for line in _section(tech_text, "types"):
+            words = shlex.split(line, comments=True)
+            if not words or words[0] != "active":
+                continue
+            names = words[1].split(",")
+            for alias in names:
+                for target in names:
+                    if alias != target and target in parser.definitions:
+                        self.derived_synonyms.setdefault(alias, target)
+                        break
         # GDS ``types`` rows declare the short CIF source aliases explicitly.
         # Bind each short spelling to the same raw geometry as its first
         # canonical name, retaining every supplied spelling for diagnostics.
@@ -322,24 +370,89 @@ class DerivedLayerResolver:
             if source in raw_geometry:
                 for alias in spellings:
                     raw_geometry.setdefault(alias, raw_geometry[source])
+            for alias in spellings:
+                if alias in raw_geometry:
+                    raw_geometry.setdefault(source, raw_geometry[alias])
             if target in self.raw_identities:
                 self.raw_identities.setdefault(source, self.raw_identities[target])
         definitions = parser.base()
+        if spec.family in {"gf180mcuD", "sky130", "ihp-sg13g2"}:
+            # Installed aliases refer to physical Magic tile names; CIF uses
+            # abbreviations such as ndif/mvndif and met1. These are explicit
+            # style-name bindings, never geometry invented from a prefix.
+            for long_name, short_names in {
+                "ndiff": ("ndif",), "pdiff": ("pdif",),
+                "mvndiff": ("mvndif",), "mvpdiff": ("mvpdif",),
+                "m1": ("met1", "metal1"), "m2": ("met2", "metal2"),
+                "m3": ("met3", "metal3"), "m4": ("met4", "metal4"),
+                "m5": ("met5", "metal5"), "poly": ("poly",),
+                "locali": ("li",),
+            }.items():
+                if long_name in parser.definitions:
+                    for short_name in short_names:
+                        parser.definitions.setdefault(short_name, parser.definitions[long_name])
         self.definitions: dict[str, CifDefinition] = {}
+        self.definition_sequences: dict[str, tuple[CifDefinition, ...]] = {}
         self.definition_order: list[str] = []
         for definition in definitions:
-            # Repeated CIF layer definitions are sequential overrides.  Magic
-            # reads them in file order; the last base definition wins.
+            # Repeated CIF layer declarations contribute additional paint to
+            # the same Magic type. They are not overrides. Keep source order
+            # and evaluate each declaration independently before unioning.
+            self.definition_sequences.setdefault(definition.name, []).append(definition)  # type: ignore[union-attr]
             self.definitions[definition.name] = definition
             if definition.name not in self.definition_order:
                 self.definition_order.append(definition.name)
+        self.definition_sequences = {name: tuple(seq) for name, seq in self.definition_sequences.items()}
         # CIF contact names can be referenced by Magic's type aliases even
         # when no standalone CIF layer declaration exists.
         for alias, target in {"via1": "m1c", "via2": "m2c", "via3": "m3c", "via4": "m4c"}.items():
             if alias not in self.definitions and target in self.definitions:
                 self.definitions[alias] = self.definitions[target]
         self.operations = sorted({op for d in self.definitions.values() for op, _ in d.operations})
+        # ``copyup`` has two operand forms in Magic.  ``copyup foo`` in a
+        # declaration with no sources copies the accumulated paint of foo;
+        # this is how x...check forwarders work.  In a sourced declaration it
+        # copies the current local result into foo.  A self-copy therefore
+        # contributes the pre-copy result once, not the copied plane twice.
+        # CALMA destinations alter a parent raw plane and require hierarchy.
+        self.check_copyups: dict[str, tuple[tuple[str, int, int, bool], ...]] = {}
+        self.copyup_declarations: list[tuple[str, int, int, tuple[str, ...], bool]] = []
+        self.check_definitions: dict[str, CifDefinition] = {}
+        self.copyup_declarations: list[tuple[str, int, int, tuple[str, ...], bool]] = []
+        for definition in definitions:
+            for index, (operation, operands) in enumerate(definition.operations):
+                if operation != "copyup":
+                    continue
+                bare_operand = not definition.sources
+                for operand in operands:
+                    if operand not in self.raw_identities:
+                        self.check_definitions.setdefault(operand, CifDefinition(
+                            operand, definition.lineno, (), (), True
+                        ))
+                    self.check_copyups.setdefault(operand, tuple())
+                    self.check_copyups[operand] += ((definition.name, definition.lineno, index, bare_operand),)
+                    self.copyup_declarations.append((definition.name, definition.lineno, index,
+                                                     tuple(operands), bare_operand))
+        self.check_copyups = {name: tuple(entries) for name, entries in self.check_copyups.items()}
+        # CIFtech adds each contact residue to the contact's CIF paint mask.
+        # Project raw contact cuts through the copied-up active residue plane
+        # used by the installed contact predicates.  This is an input-side
+        # residue projection, not a claim that an ordinary active contact is
+        # an LDD device.  GF180 ldndc has no standalone CIF declaration; its
+        # active residue is nevertheless the mvndifcheck plane at CONTACT.
+        self.contact_residues: dict[str, str] = {}
+        self.contact_cuts: dict[str, str] = {}
+        if spec.family == "gf180mcuD":
+            for contact, check_plane in (("ldndc", "mvndifcheck"),
+                                         ("ldpdc", "mvpdifcheck")):
+                if contact in self.contacts and check_plane in self.check_definitions:
+                    residue = self.contacts[contact][0]
+                    if residue not in self.definitions:
+                        self.contact_residues[residue] = check_plane
+                if contact in self.contacts and contact not in self.definitions:
+                    self.contact_cuts[contact] = "CONT"
         self.ignored_sources = parser.ignored_sources
+        self.label_sources = parser.label_sources
         # Magic's aliases table uses physical type names; these are aliases of
         # CIF output definitions, not raw GDS labels.  Only exact explicit
         # installed aliases are accepted, never prefix-based inference.
@@ -357,22 +470,91 @@ class DerivedLayerResolver:
                 if target not in self.definitions:
                     self.definitions[target] = CifDefinition(target, 0, ("NWELL" if target == "nwelcheck" else "THKOX",), (), True)
 
+        if spec.family == "gf180mcuD":
+            for alias, target in (("ndif", "ndiff"), ("pdif", "pdiff"),
+                                  ("mvndif", "mvndiff"), ("mvpdif", "mvpdiff"),
+                                  
+                                  ("met1", "m1"), ("met2", "m2"),
+                                  ("met3", "m3"), ("met4", "m4"), ("met5", "m5")):
+                self.derived_synonyms[alias] = target
+            # The DRC deck calls the via/contact paint by its GDS name. The
+            # CIF contact name differs (m1c for v1, m2c for v2, etc.).
+            for alias, target in (("via1", "m2c"), ("via2", "m3c")):
+                self.derived_synonyms[alias] = target
         self.raw_geometry: dict[str, np.ndarray] = {}
         self._pending_raw = dict(raw_geometry)
         self.geometry: dict[str, np.ndarray] = {}
         self.evaluating: set[str] = set()
         self.evaluated: set[str] = set()
+        self.hierarchical = False
+        self.incoming_copyups: set[str] = set()
+
+    def with_geometry(self, raw_geometry: Mapping[str, Any]) -> "DerivedLayerResolver":
+        """Reuse parsed installed declarations with a fresh geometry binding.
+
+        The source parser is deterministic and immutable after construction;
+        all per-cell arrays, evaluation caches and pending declarations belong
+        to the returned resolver. This is used by ``source_cache``.
+        """
+        clone = object.__new__(DerivedLayerResolver)
+        clone.spec = self.spec
+        clone.contacts = self.contacts
+        clone.aliases = self.aliases
+        clone.raw_identities = self.raw_identities
+        clone.wildcard_sources = self.wildcard_sources
+        clone.gds_type_aliases = self.gds_type_aliases
+        clone.definitions = self.definitions
+        clone.definition_sequences = self.definition_sequences
+        clone.definition_order = self.definition_order
+        clone.check_copyups = self.check_copyups
+        clone.copyup_declarations = self.copyup_declarations
+        clone.check_definitions = self.check_definitions
+        clone.contact_residues = self.contact_residues
+        clone.contact_cuts = self.contact_cuts
+        clone.ignored_sources = self.ignored_sources
+        clone.output_identities = self.output_identities
+        clone.label_sources = self.label_sources
+        clone.derived_synonyms = self.derived_synonyms
+        clone.source_hashes = self.source_hashes
+        clone.raw_geometry = {}
+        clone._pending_raw = dict(raw_geometry)
+        clone.geometry = {}
+        clone.evaluating = set()
+        clone.evaluated = set()
+        clone.hierarchical = False
+        clone.incoming_copyups = set()
+        return clone
 
     @property
     def raw_sources(self) -> tuple[str, ...]:
         return tuple(sorted(set(self.raw_identities) | set(self.definitions)))
 
     def _raw(self, name: str) -> np.ndarray:
+        # Magic aliases describe derived paint; raw CIF names are only their
+        # own CALMA streams.  Never expand ``nwell`` to NPLUS here.
         if name in self.ignored_sources or (name in self._pending_raw and self._pending_raw[name] is None):
             return parse_rects([])
+        if name in self.wildcard_sources:
+            supplied = self.raw_geometry.get(name, self._pending_raw.get(name, ()))
+            if len(supplied):
+                raise UnresolvedSelectorError(
+                    f"wildcard GDS layer {name!r} has no unique datatype; "
+                    "supplying geometry is ambiguous")
+            self._pending_raw[name] = None
+            self.raw_geometry[name] = parse_rects([])
+            return self.raw_geometry[name]
         if name in self.raw_geometry:
             return self.raw_geometry[name]
+        if name not in self._pending_raw and name in self.raw_identities:
+            # A declared CALMA stream absent from a particular cell is empty.
+            # This does not declare syntax such as METnRES that has no CALMA.
+            self._pending_raw[name] = self.raw_identities[name]
         if name not in self._pending_raw:
+            # CIF ``labels`` can name an optional stream not present in the
+            # installed GDS ``calma`` inventory.  With no declared identity it
+            # cannot match a GDS shape, so its empty plane is deterministic.
+            if name in self.label_sources:
+                return parse_rects([])
             raise UnresolvedSelectorError(f"raw GDS layer {name!r} required by Magic CIF input was not declared")
         geometry = self._pending_raw.pop(name)
         if geometry is None:
@@ -391,8 +573,12 @@ class DerivedLayerResolver:
         return result
 
     def _source(self, name: str) -> np.ndarray:
+        if name in self.check_definitions:
+            return self._evaluate_check(name)
         if name in self.definitions:
             return self.evaluate(name)
+        # Check that a raw name really has a CALMA declaration; Magic alias
+        # expansion is applied by selector(), never by this raw lookup.
         return self._raw(name)
 
     def _merge(self, rectangles: Iterable[np.ndarray]) -> np.ndarray:
@@ -456,36 +642,158 @@ class DerivedLayerResolver:
         amount = -amount
         return self._and(rects - np.array([-amount, -amount, amount, amount]), rects)
 
+    def _evaluate_check(self, name: str, *, export: bool = False) -> np.ndarray:
+        """Evaluate a flattened copyup check plane from its local operand.
+
+        The x-forwarder has no ordinary CIF sources.  The synthetic definition
+        therefore evaluates its own operations (normally none) over the local
+        result of the copyup statement, then merges all direct contributors.
+        This is not a hierarchy claim: only flattened local geometry is used.
+        """
+        if name in self.geometry:
+            return self.geometry[name]
+        if self.hierarchical and not export:
+            return parse_rects([])
+        if name in self.evaluating:
+            if name in self.incoming_copyups:
+                return parse_rects([])
+            raise ValueError(f"cyclic Magic copyup check plane: {name}")
+        definition = self.check_definitions.get(name)
+        if definition is None and self.hierarchical and name in self.check_copyups:
+            definition = CifDefinition(name, 0, (), (), True)
+        if definition is None:
+            raise UnresolvedSelectorError(f"copyup check plane {name!r} has no local source definition")
+        self.evaluating.add(name)
+        try:
+            # Forwarders have no sources; their source is the preceding
+            # temporary's result.  Find the actual copyup contributor and
+            # execute the source declaration up to (not including) copyup.
+            pieces: list[np.ndarray] = []
+            for source_name, lineno, index, bare_operand in self.check_copyups.get(name, ()):
+                source_definition = self.definitions[source_name]
+                for current in self.definition_sequences.get(source_name, (source_definition,)):
+                    if current.lineno != lineno:
+                        continue
+                    if name in current.sources:
+                        # ``templayer xfoo foo; copyup foo`` forwards foo's
+                        # accumulated paint to the parent.  It is not a new
+                        # local contribution to foo itself.
+                        continue
+                    if bare_operand:
+                        # A bare forwarder exports accumulated source paint,
+                        # including child copyups received by this cell.
+                        pieces.append(self._source(source_name))
+                        continue
+                    result = self._merge(self._source(s) for s in current.sources)
+                    for operation, operand in current.operations[:index]:
+                        result = self._apply_operation(result, operation, operand, current)
+                    if self.hierarchical:
+                        # Magic paints the generated plane into the parent,
+                        # not into this cell.  Keep this only in the private
+                        # generator view, never in the cell's check view.
+                        self.geometry[source_name] = parse_rects([])
+                    pieces.append(result)
+            if not pieces:
+                if self.hierarchical:
+                    return parse_rects([])
+                raise UnresolvedSelectorError(f"copyup check plane {name!r} has no flattened local contribution")
+            result = self._merge(pieces)
+            self.geometry[name] = result
+            self.evaluated.add(name)
+            return result
+        finally:
+            self.evaluating.remove(name)
+
+    def _apply_operation(self, result: np.ndarray, operation: str, operand: Any,
+                         current: CifDefinition) -> np.ndarray:
+        if operation == "or":
+            return self._merge([result, *(self._source(s) for s in operand)])
+        if operation == "and":
+            return self._and(result, self._merge(self._source(s) for s in operand))
+        if operation == "and-not":
+            return self._subtract(result, self._merge(self._source(s) for s in operand))
+        if operation == "grow":
+            return self._grow(result, int(operand))
+        if operation == "shrink":
+            return self._grow(result, -int(operand))
+        if operation == "copyup":
+            return result
+        raise UnresolvedSelectorError(
+            f"CIF {operation} at line {current.lineno} for {current.name} is not implemented")
+
     def evaluate(self, name: str) -> np.ndarray:
+        if name in self.check_definitions:
+            return self._evaluate_check(name)
         if name in self.ignored_sources:
             return parse_rects([])
         if name in self.geometry:
             return self.geometry[name]
         definition = self.definitions.get(name)
+        if definition is None and name in self.contact_cuts:
+            result = self._source(self.contact_cuts[name])
+            self.geometry[name] = result
+            return result
+        if definition is None and name in self.contact_residues:
+            # Raw CONTACT is intersected with the already-derived active
+            # residue; CONTACT itself is never grown into a contact marker.
+            result = self._and(self._source("CONT"), self._source(self.contact_residues[name]))
+            self.geometry[name] = result
+            return result
+        if definition is None and name in self.derived_synonyms:
+            target = self.derived_synonyms[name]
+            result = self.evaluate(target)
+            self.geometry[name] = result
+            return result
         if definition is None:
-            raise UnresolvedSelectorError(f"no base CIF definition for {name!r}")
+            if name in self.aliases:
+                # Aliases are unions of Magic paint types, not CIF sources.
+                # Expand them recursively (including * type/contact synonyms)
+                # exactly as a DRC selector does.
+                if name in self.evaluating:
+                    raise ValueError(f"cyclic Magic alias: {name}")
+                self.evaluating.add(name)
+                try:
+                    result = self._merge(
+                        self.evaluate(expanded)
+                        for alias in self.aliases[name]
+                        for expanded in self.expand(alias)
+                    )
+                    self.geometry[name] = result
+                    self.evaluated.add(name)
+                    return result
+                finally:
+                    self.evaluating.remove(name)
+            raise UnresolvedSelectorError(f"no base CIF definition or Magic alias for {name!r}")
         if name in self.evaluating:
             raise ValueError(f"cyclic CIF definition: {name}")
         self.evaluating.add(name)
         try:
-            result = self._merge(self._source(s) for s in definition.sources)
-            for operation, operand in definition.operations:
-                if operation == "or":
-                    result = self._merge([result, *(self._source(s) for s in operand)])
-                elif operation == "and":
-                    result = self._and(result, self._merge(self._source(s) for s in operand))
-                elif operation == "and-not":
-                    result = self._subtract(result, self._merge(self._source(s) for s in operand))
-                elif operation == "grow":
-                    result = self._grow(result, int(operand))
-                elif operation == "shrink":
-                    result = self._grow(result, -int(operand))
-                elif operation == "copyup":
-                    # A flattened top has no parent hierarchy to copy into.
-                    pass
-                else:
-                    raise UnresolvedSelectorError(
-                        f"CIF {operation} at line {definition.lineno} for {name} is not implemented")
+            contributions = []
+            for current in self.definition_sequences.get(name, (definition,)):
+                result = self._merge(self._source(s) for s in current.sources)
+                for operation, operand in current.operations:
+                    if operation == "or":
+                        result = self._merge([result, *(self._source(s) for s in operand)])
+                    elif operation == "and":
+                        result = self._and(result, self._merge(self._source(s) for s in operand))
+                    elif operation == "and-not":
+                        result = self._subtract(result, self._merge(self._source(s) for s in operand))
+                    elif operation == "grow":
+                        result = self._grow(result, int(operand))
+                    elif operation == "shrink":
+                        result = self._grow(result, -int(operand))
+                    elif operation == "copyup":
+                        # Keep local source paint.  Raw destinations require
+                        # hierarchy, but their operands are still source-backed
+                        # local contributions to this declaration.  Parent-cell
+                        # copies cannot be fabricated in a flattened resolver;
+                        # the report lists every such destination explicitly.
+                        pass
+                    else:
+                        raise UnresolvedSelectorError(
+                            f"CIF {operation} at line {current.lineno} for {name} is not implemented")
+                contributions.append(result)
+            result = self._merge(contributions)
             self.geometry[name] = result
             self.evaluated.add(name)
             return result
@@ -501,7 +809,21 @@ class DerivedLayerResolver:
                 if any(r in bases for r in residues):
                     out.append(contact)
             return tuple(out)
-        return self.aliases.get(name, (name,))
+        if name in self.aliases:
+            expanded: list[str] = []
+            seen: set[str] = set()
+            def visit(alias: str) -> None:
+                if alias in seen:
+                    return
+                seen.add(alias)
+                if alias.startswith("*") or alias not in self.aliases:
+                    expanded.extend(self.expand(alias))
+                else:
+                    for child in self.aliases[alias]:
+                        visit(child)
+            visit(name)
+            return tuple(expanded)
+        return (name,)
 
     @property
     def type_synonyms(self) -> dict[str, tuple[str, ...]]:
@@ -544,15 +866,22 @@ class DerivedLayerResolver:
                 resolved.append(selector)
             except (ValueError, KeyError, TypeError) as exc:
                 unresolved[selector] = str(exc)
+        hierarchy_copyups = sorted(
+            name for name in self.check_copyups if name not in self.check_definitions
+        )
         return {"family": self.spec.family, "source_sha256": dict(self.source_hashes),
                 "cif_definitions": len(self.definitions), "raw_identities": len(self.raw_identities),
                 "aliases": len(self.aliases), "contacts": len(self.contacts),
+                "copyup_check_planes": sorted(self.check_definitions),
+                "copyup_hierarchy_destinations": hierarchy_copyups,
+                "contact_residues": dict(sorted(self.contact_residues.items())),
+                "contact_cuts": dict(sorted(self.contact_cuts.items())),
                 "resolved": resolved, "unresolved": unresolved}
 
-    def resolve_deck(self, deck: Any) -> dict[str, np.ndarray]:
+    def resolve_deck(self, deck: Any, *, allow_unused: bool = False) -> dict[str, np.ndarray]:
         selectors = sorted({selector for rule in deck.rules for selector in rule.layers})
         result = {selector: self.selector(selector) for selector in selectors}
-        if self._pending_raw:
+        if self._pending_raw and not allow_unused:
             extra = sorted(self._pending_raw)
             if any(name in self.raw_identities for name in extra):
                 raise ValueError(f"unused raw geometry declarations: {extra}")

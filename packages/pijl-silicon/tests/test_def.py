@@ -74,3 +74,116 @@ def test_unknown_section_and_extensions_are_retained():
 def test_unterminated_input_is_rejected():
     with pytest.raises(defio.DEFError, match="unterminated"):
         defio.parse("DESIGN bad ;\nNETS 1 ;\n- n ( u A )\n")
+
+
+def test_pin_physical_statements_are_one_logical_statement():
+    """The place writer's actual multi-line PINS spelling keeps geometry.
+
+    DEF permits each ``+`` attribute to have its own semicolon.  Those
+    semicolons do not end the named pin.  Keep every token in the same
+    semantic statement so routing can see the layer and placement.
+    """
+    text = """VERSION 5.8 ;
+DESIGN inverter ;
+UNITS DISTANCE MICRONS 2000 ;
+DIEAREA ( 0 0 ) ( 6720 7840 ) ;
+COMPONENTS 1 ;
+- inverter/3 gf180mcu_fd_sc_mcu7t5v0__inv_1 + PLACED ( 0 0 ) N ;
+END COMPONENTS
+PINS 2 ;
+- a + NET input_net + DIRECTION INPUT + USE SIGNAL ;
++ LAYER Metal1 ( 0 0 ) ( 1 1 ) ;
++ PLACED ( 0 3920 ) N ;
+- y + NET output_net + DIRECTION OUTPUT + USE SIGNAL ;
++ LAYER Metal1 ( 0 0 ) ( 1 1 ) ;
++ PLACED ( 6720 3920 ) N ;
+END PINS
+NETS 2 ;
+- input_net ( PIN a ) ( inverter/3 I ) ;
+- output_net ( PIN y ) ( inverter/3 ZN ) ;
+END NETS
+END DESIGN
+"""
+    first = defio.parse(text)
+    assert len(first.pins) == 2
+    assert [pin.value("LAYER") for pin in first.pins] == ["Metal1", "Metal1"]
+    assert [defio.DEFDocument._words(pin.statement)[-6:]
+            for pin in first.pins] == [
+        ["PLACED", "(", "0", "3920", ")", "N"],
+        ["PLACED", "(", "6720", "3920", ")", "N"],
+    ]
+    once = defio.dumps(first)
+    second = defio.parse(once)
+    assert defio.semantic_snapshot(second) == defio.semantic_snapshot(first)
+    assert defio.dumps(second) == once
+    assert once.count("+ PLACED") == 3  # one component plus two top pins
+
+
+def test_pin_continuation_comments_and_unknown_attributes_are_retained():
+    text = """DESIGN x ;
+PINS 1 ;
+- a + NET n + USE SIGNAL ;
+# geometry belongs to a, not an anonymous pin
++ LAYER Metal1 ( 0 0 ) ( 1 1 ) ;
++ PLACED ( 0 10 ) N ;
++ PROPERTY custom 9 ;
+END PINS
+NETS 1 ;
+- n ( PIN a ) + USE SIGNAL ;
+END NETS
+END DESIGN
+"""
+    first = defio.parse(text)
+    pin = first.pins[0]
+    assert pin.value("LAYER") == "Metal1"
+    assert pin.value("PROPERTY") == "custom"
+    assert len(first.pins) == 1
+    once = defio.dumps(first)
+    assert "# geometry belongs to a, not an anonymous pin" in once
+    second = defio.parse(once)
+    assert defio.semantic_snapshot(first) == defio.semantic_snapshot(second)
+    assert defio.dumps(second) == once
+
+
+def test_actual_place_output_keeps_pin_geometry_through_route(tmp_path):
+    """Regression: real ``pijl silicon place --def`` followed by route.
+
+    Placement writes each pin's ``+ LAYER``/``+ PLACED`` as its own
+    semicolon-terminated physical statement, matching real DEF files.  The
+    parsed pins must expose that geometry and the router must consume it.
+    """
+    import json
+    from pathlib import Path
+    from pijl_silicon.pdk import load
+    from pijl_silicon.place import place
+    from pijl_silicon.route import route_file
+
+    family = "gf180mcu"
+    silicon_pdk = load(family)
+    design = json.loads(
+        (Path(__file__).parents[1] / "designs/inverter/v1/generic.json").read_text()
+    )
+    placed = place(silicon_pdk, design, seed=0)
+    raw = placed.dumps_def()
+    assert raw.count("+ LAYER ") == len(placed.pins)
+    assert raw.count("+ PLACED (") == len(placed.pins) + len(placed.cells)
+    placed_path = tmp_path / "placed.def"
+    placed.write_def(placed_path)
+
+    document = defio.read(placed_path)
+    assert len(document.pins) == len(placed.pins)
+    for pin in document.pins:
+        assert pin.value("LAYER") == "Metal1"
+        words = defio.DEFDocument._words(pin.statement)
+        assert "PLACED" in words
+
+    routed_def = tmp_path / "routed.def"
+    report = route_file(placed_path, silicon_pdk, seed=0,
+                        def_output=routed_def)
+    assert report.metrics["routed_nets"] == len(placed.nets)
+    assert report.metrics["unrouted_nets"] == 0
+    routed = defio.read(routed_def)
+    assert len(routed.pins) == len(placed.pins)
+    assert all("PLACED" in defio.DEFDocument._words(p.statement)
+               for p in routed.pins)
+    assert defio.dumps(defio.parse(defio.dumps(routed))) == defio.dumps(routed)
