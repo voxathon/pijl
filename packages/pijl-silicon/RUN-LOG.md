@@ -1,3 +1,26 @@
+## 2026-12-16 — core CLI real-PDK smoke and interoperability blocker (silicon-core/eb53)
+
+* Additional fast combined regression on branch after the STA adapter:
+  `pytest -q -m 'not slow' tests/test_cli.py tests/test_pdk.py tests/test_drc.py
+  tests/test_route.py tests/test_place.py tests/test_extract.py tests/test_sim.py`
+  gave **68 passed, 26 deselected in 111.40s** (same uv/PYTHONPATH command
+  recorded below). This is not the pending unfiltered suite total.
+* Real-PDK smoke on current branch: `pijl silicon place
+  designs/full_adder/v1/generic.json --pdk gf180mcu --seed 7 --json
+  /tmp/core-place.json` succeeded and emitted a 7,736-byte placement report;
+  `pijl silicon sta ... --output /tmp/core-sta.json` succeeded and emitted a
+  15,399-byte timing report. These are backend-JSON checks, not physical
+  correctness or oracle agreement.
+* The subsequent `place --def ...` → `route ... --def/--json/--gds` smoke
+  failed honestly: `route: top-level pin a lacks PLACED/FIXED geometry`.
+  Place's text writer emits `+ PLACED`, but the lossless DEF reader normalizes
+  it into structured pin placement fields; route currently searches the raw
+  statement words. This blocks a default placement-to-route CLI smoke and is
+  assigned to the route/DEF owners for a real API-level fix, not worked around
+  by editing generated DEF. Unit-level route fixtures still pass; no route
+  GDS is claimed from this failed smoke. OQ-012 remains open on main
+  `622c0f3f1a`.
+
 ## 2026-12-16 — stage-0 evidence reconciliation (silicon-core/eb53)
 
 * Current observed main tip: `622c0f3f1a`. Independent Stage-0 audit found no
