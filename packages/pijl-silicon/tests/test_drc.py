@@ -348,3 +348,39 @@ def test_sky130_gds_types_bind_short_cif_source_names():
     resolver = DerivedLayerResolver(spec, {"LI1": [(0, 0, 100, 100)], "LI1RES": None})
     np.testing.assert_array_equal(resolver._raw("LI"), resolver._raw("LI1"))
     assert resolver._raw("LIRES").size == 0
+
+
+@pytest.mark.slow
+def test_public_narrow_resolver_exposes_route_metrics_and_real_raw_identity():
+    deck = drc.parse_deck(
+        "rule M1.1 width m1 230\n"
+        "rule M1.2 spacing m1 m1 230 touching_ok\n"
+        "rule M1.3 area m1 144400 230\n"
+    )
+    result = drc.resolve_layers(
+        "gf180mcu", "/opt/pdks",
+        {"METAL1": [(0, 0, 230, 1000)], "MET1TXT": [], "MET1RES": []},
+        deck,
+    )
+    assert result.metrics["resolved_selector_count"] == 1
+    assert result.metrics["layer_counts"] == {"m1": 1}
+    assert result.metrics["rule_count"] == 3
+    assert result.metrics["covered_rule_count"] == 3
+    assert result.metrics["rule_counts_by_kind"] == {"area": 1, "spacing": 1, "width": 1}
+    assert result.metrics["dbu_per_um"] == 1000
+    assert len(result.metrics["source_sha256"]) == 3
+    assert result.as_dict()["layers"]["m1"] == [[0, 0, 230, 1000]]
+
+
+@pytest.mark.slow
+def test_public_narrow_resolver_keeps_unknown_selectors_visible():
+    result = drc.resolve_layers(
+        "gf180mcu", "/opt/pdks",
+        {"METAL1": [(0, 0, 230, 1000)], "MET1TXT": [], "MET1RES": []},
+        drc.parse_deck("rule M1 width m1 230\nrule DIFF width comp 220\n"),
+    )
+    assert result.metrics["resolved_selector_count"] == 1
+    assert result.metrics["unresolved_selector_count"] == 1
+    assert result.metrics["covered_rule_count"] == 1
+    assert "comp" in result.unresolved
+    assert "m1" in result.layers
