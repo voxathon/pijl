@@ -137,17 +137,11 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
         # one-track increments.  Special endpoint coordinates may be linked
         # along the preferred axis to reach a pin.
         if layers[layer].direction == "HORIZONTAL":
-            for j in (yi[y] - 1, yi[y] + 1):
-                if 0 <= j < len(ys):
-                    moves.append((layer, x, ys[j]))
-            if True:
-                moves.extend((layer, q, y) for q in xs if q != x)
+            moves.extend((layer, x, q) for q in ys if q != y)
+            moves.extend((layer, q, y) for q in xs if q != x)
         else:
-            for i in (xi[x] - 1, xi[x] + 1):
-                if 0 <= i < len(xs):
-                    moves.append((layer, xs[i], y))
-            if True:
-                moves.extend((layer, x, q) for q in ys if q != y)
+            moves.extend((layer, q, y) for q in xs if q != x)
+            moves.extend((layer, x, q) for q in ys if q != y)
         moves.extend(((layer - 1, x, y), (layer + 1, x, y)))
         for q in moves:
             if not 0 <= q[0] < len(layers):

@@ -643,11 +643,19 @@ def route(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, seed: int
     except ValueError as exc:
         raise RouteError(str(exc)) from exc
     pin_rects = geometry.pins
-    blockers: dict[int, list] = {i: list(v) for i, v in geometry.blockers.items()}
+    blockers: dict[int, list] = {i: [RouteBox(*box) for box in v]
+                                  for i, v in geometry.blockers.items()}
+    terminal_nets: dict[tuple[str, str], str] = {}
+    for routed_net in doc.nets:
+        for terminal in routed_net.connections:
+            previous = terminal_nets.get(terminal)
+            if previous is not None and previous != routed_net.name:
+                raise RouteError(f"terminal {terminal} belongs to nets {previous} and {routed_net.name}")
+            terminal_nets[terminal] = routed_net.name
     # Pins of every cell block foreign nets, including pins absent from NETS.
-    for rects in pin_rects.values():
+    for key, rects in pin_rects.items():
         for layer, box in rects:
-            blockers.setdefault(layer, []).append(box)
+            blockers.setdefault(layer, []).append(RouteBox(*box, terminal_nets.get(key)))
     accesses = {key: pin_access(rects, layers, unit, Point)
                 for key, rects in pin_rects.items()}
     pin_points = {key: [a.point for a in value] for key, value in accesses.items() if value}
@@ -657,7 +665,7 @@ def route(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, seed: int
         key = ("PIN", pin.name)
         pin_points[key] = [point]
         top_rects[key] = [(point.layer, rect)]
-        blockers.setdefault(point.layer, []).append(rect)
+        blockers.setdefault(point.layer, []).append(RouteBox(*rect, terminal_nets.get(key)))
     via_defs = _via_models(pdk, layers)
     nets: list[RoutedNet] = []
     total_length = 0
