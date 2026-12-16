@@ -120,6 +120,17 @@ def split_drive(name: str) -> tuple[str, int]:
         raise ValueError(f"cell name has no trailing drive index: {name!r}")
     return match.group("base"), int(match.group("drive"))
 
+def _is_physical_only(cell: Any) -> bool:
+    if _memory(cell) is not None:
+        return False
+    if any(p.function is not None for p in _pin_models(cell)):
+        return False
+    group = _cell_group(cell)
+    # Some integration clock-gate/latch models use statetable rather than
+    # ff/latch groups. Keep those logic cells; fillers/diodes/decaps do not.
+    return group.first("statetable") is None and group.get("cell_footprint") != "dlclkp"
+
+
 def _library_prefix(cell_names: list[str]) -> str:
     """Return the common prefix ending in ``__`` (if present)."""
     if cell_names and "__" in cell_names[0]:
@@ -183,7 +194,7 @@ def build_parts(library_name: str, cells: list[Any], macros: dict[str, Any]) -> 
     prefix = _library_prefix([cell.name for cell in cells])
     families: dict[str, list[tuple[Any, int, str]]] = {}
     for cell in cells:
-        if _DRIVE.match(cell.name) is None:
+        if _DRIVE.match(cell.name) is None or _is_physical_only(cell):
             # Fillers, taps, endcaps and other physical-only cells have no
             # logic part, but remain available through the PDK LEF/GDS data.
             continue

@@ -107,8 +107,8 @@ def test_drive_split_requires_suffix():
 def test_mismatched_family_pins_are_not_silently_merged():
     root = parse('''
       library(t) {
-        cell(t__x_1) { pin(A) { direction : input; } }
-        cell(t__x_2) { pin(B) { direction : input; } }
+        cell(t__x_1) { pin(A) { direction : input; } pin(Y) { function : "A"; } }
+        cell(t__x_2) { pin(B) { direction : input; } pin(Y) { function : "B"; } }
       }
     ''')
     lib = root.first("library")
@@ -157,17 +157,17 @@ def test_gf180mcu_nand2_and_dffq_vertical_slice():
 @pytest.mark.parametrize(
     ("lib", "lef", "families", "sequential"),
     [
-        (LIB, LEF, 63, 16),
+        (LIB, LEF, 61, 16),
         (
             Path("/opt/pdks/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib"),
             Path("/opt/pdks/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef"),
-            157,
+            153,
             31,
         ),
         (
             Path("/opt/pdks/ihp-sg13g2/libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_typ_1p20V_25C.lib"),
             Path("/opt/pdks/ihp-sg13g2/libs.ref/sg13g2_stdcell/lef/sg13g2_stdcell.lef"),
-            45,
+            43,
             10,
         ),
     ],
