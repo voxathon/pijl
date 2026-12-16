@@ -89,14 +89,15 @@ class Design:
     dependencies: tuple[str, ...] = ()
     vectors: str = "exhaustive"
     count: int = 0
+    truth: Any = None
 
 
 DESIGNS: list[Design] = []
 
 
-def design(name: str, title: str, description: str, dependencies=(), vectors="exhaustive", count=0):
+def design(name: str, title: str, description: str, dependencies=(), vectors="exhaustive", count=0, truth=None):
     def register(builder):
-        DESIGNS.append(Design(name, title, description, builder, tuple(dependencies), vectors, count))
+        DESIGNS.append(Design(name, title, description, builder, tuple(dependencies), vectors, count, truth))
         return builder
 
     return register
@@ -133,7 +134,15 @@ def half_adder():
     return b
 
 
-@design("full_adder", "full adder", "Two half-adder macros plus an OR carry combine.", ("half_adder",))
+def full_adder_truth(case):
+    total = case["a"] + case["b"] + case["cin"]
+    return {"sum": total & 1, "cout": int(total >= 2)}
+
+
+@design(
+    "full_adder", "full adder", "Two half-adder macros plus an OR carry combine.",
+    ("half_adder",), truth=full_adder_truth,
+)
 def full_adder():
     b = Board()
     a, c, ci = b.input("a"), b.input("b"), b.input("cin")
@@ -288,7 +297,7 @@ def export_netlist(path: Path, project: Path, name: str, pdk: str = "generic") -
         return n
 
     # A two-pass flatten: create primitive cells and nets, then resolve unions.
-    def flatten(macro, instance: str) -> None:
+    def flatten(macro, instance: str, is_top: bool = False) -> None:
         body = macro.body
         types = {uid: engine.catalog.get(data[0]) for uid, data in body.parts.items()}
         layouts = {uid: layout_of(t, body.parts[uid][4]) for uid, t in types.items()}
@@ -304,8 +313,9 @@ def export_netlist(path: Path, project: Path, name: str, pdk: str = "generic") -
                 for lane in range(width):
                     private = f"__port/{instance}/{uid}/{lane}"
                     pins[(instance, uid, 0 if kind == "OUT" else 1, lane)] = private
-                    terminal = {"pin": f"{port_name}[{lane}]" if lane else port_name}
-                    net(private)["loads" if kind == "OUT" else "drivers"].append(terminal)
+                    if is_top:
+                        terminal = {"pin": port_name if width == 1 else f"{port_name}[{lane}]"}
+                        net(private)["loads" if kind == "OUT" else "drivers"].append(terminal)
             elif kind.startswith(MACRO):
                 mt = macro_body(kind[len(MACRO):])
                 child = f"{instance}/{uid}"
@@ -331,7 +341,7 @@ def export_netlist(path: Path, project: Path, name: str, pdk: str = "generic") -
                 add_end(s, n, layouts, instance, body.parts, body)
                 add_end(d, n, layouts, instance, body.parts, body)
 
-    flatten(top, name)
+    flatten(top, name, is_top=True)
     # Union-find above is intentionally resolved before final references are emitted.
     canonical = {n: root_of(n) for n in list(nets)}
     for n in list(nets):
@@ -349,8 +359,8 @@ def export_netlist(path: Path, project: Path, name: str, pdk: str = "generic") -
         "name": name,
         "pdk": pdk,
         "source": "macro.json",
-        "inputs": [{"name": n, "width": 1} for n in top.ins],
-        "outputs": [{"name": n, "width": 1} for n in top.outs],
+        "inputs": [{"name": n, "width": layout_of(top, {}).widths[i]} for i, n in enumerate(top.ins)],
+        "outputs": [{"name": n, "width": layout_of(top, {}).widths[len(top.ins) + i]} for i, n in enumerate(top.outs)],
         "cells": sorted(cells, key=lambda c: c["id"]),
         "nets": out_nets,
     }
@@ -366,10 +376,14 @@ def eval_netlist(doc: dict, inputs: dict[str, int]) -> dict[str, int]:
         for d in n["drivers"]:
             drivers[n["name"]] = drivers.get(n["name"], []) + [d]
     for d in doc["inputs"]:
-        for n in doc["nets"]:
-            for p in n["drivers"]:
-                if p.get("pin") == d["name"]:
-                    values[n["name"]] = inputs[d["name"]]
+        for lane in range(d["width"]):
+            terminal = d["name"] if d["width"] == 1 else f"{d['name']}[{lane}]"
+            matches = [n for n in doc["nets"] if any(
+                p.get("pin") == terminal and "cell" not in p for p in n["drivers"]
+            )]
+            if len(matches) != 1:
+                raise AssertionError(f"input {terminal} has {len(matches)} nets")
+            values[matches[0]["name"]] = (inputs[d["name"]] >> lane) & 1
     cells = {c["id"]: c for c in doc["cells"]}
     cell_outputs = {c["id"]: {p: "X" for p in c["pins"]["outs"]} for c in doc["cells"]}
     for _ in range(max(8, len(cells) * 2 + 2)):
@@ -411,10 +425,19 @@ def eval_netlist(doc: dict, inputs: dict[str, int]) -> dict[str, int]:
         raise AssertionError("netlist did not settle")
     result = {}
     for p in doc["outputs"]:
-        matches = [n for n in doc["nets"] if any(l.get("pin") == p["name"] for l in n["loads"])]
-        if len(matches) != 1:
-            raise AssertionError(f"output {p['name']} has {len(matches)} nets")
-        result[p["name"]] = values.get(matches[0]["name"], "Z")
+        lanes = []
+        for lane in range(p["width"]):
+            terminal = p["name"] if p["width"] == 1 else f"{p['name']}[{lane}]"
+            matches = [n for n in doc["nets"] if any(
+                l.get("pin") == terminal and "cell" not in l for l in n["loads"]
+            )]
+            if len(matches) != 1:
+                raise AssertionError(f"output {terminal} has {len(matches)} nets")
+            lanes.append(values.get(matches[0]["name"], "Z"))
+        result[p["name"]] = lanes[0] if p["width"] == 1 else (
+            sum(v << lane for lane, v in enumerate(lanes))
+            if all(isinstance(v, int) for v in lanes) else "X"
+        )
     return result
 
 
@@ -442,6 +465,9 @@ def check_one(d: Design, project: Path) -> int:
         got = {k: str(v) for k, v in h.read().items()}
         want = {k: str(v) for k, v in eval_netlist(doc, case).items()}
         assert got == want, (d.name, case, got, want)
+        if d.truth is not None:
+            reference = {k: str(v) for k, v in d.truth(case).items()}
+            assert got == reference, (d.name, case, got, reference)
     return len(cases)
 
 
@@ -453,13 +479,16 @@ def main() -> int:
     args = ap.parse_args()
     if not (args.write or args.check):
         ap.error("choose --write or --check")
+    if args.write and not args.design:
+        ap.error("--write requires an explicit --design (dependencies are generated but never written)")
+    all_defs = {d.name: d for d in DESIGNS}
     if args.design:
         selected = set(args.design)
         unknown = selected - {d.name for d in DESIGNS}
         if unknown:
             ap.error(f"unknown designs: {sorted(unknown)}")
         DESIGNS[:] = [d for d in DESIGNS if d.name in selected]
-    defs = {d.name: d for d in DESIGNS}
+    defs = all_defs
     with tempfile.TemporaryDirectory(prefix="pijl-ladder-") as tmp:
         root = Path(tmp)
         make_project(root, defs)
