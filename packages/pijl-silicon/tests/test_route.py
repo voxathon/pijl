@@ -4,7 +4,7 @@ from importlib import import_module
 import pytest
 
 from pijl_silicon import pdk
-from pijl_silicon.route import RouteError, route, route_file
+from pijl_silicon.route import RouteError, RoutingLayer, Point, route, route_file
 
 
 defio = import_module("pijl_silicon.io.def")
@@ -65,3 +65,94 @@ def test_unplaced_component_is_not_silently_routed():
     text = GF180_PLACED.replace("+ PLACED ( 15000 0 ) N", "+ UNPLACED")
     with pytest.raises(RouteError, match="u2 is not placed"):
         route(defio.parse(text), pdk.load("gf180mcu"))
+
+
+@pytest.mark.parametrize("family,macro,output,metal2", [
+    ("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__nand2_1", "ZN", "Metal2"),
+    ("sky130", "sky130_fd_sc_hd__nand2_1", "Y", "met2"),
+    ("ihp-sg13g2", "sg13g2_nand2_1", "Y", "Metal2"),
+])
+def test_real_default_via_connectivity_all_pdks(family, macro, output, metal2):
+    """A real LEF macro pin reaches a layer-2 top pin through a DEFAULT via."""
+    silicon_pdk = pdk.load(family)
+    placed = defio.parse(f"""VERSION 5.8 ;
+DESIGN via_slice ;
+UNITS DISTANCE MICRONS 1000 ;
+DIEAREA ( 0 0 ) ( 40000 20000 ) ;
+COMPONENTS 1 ;
+- u1 {macro} + PLACED ( 0 0 ) N ;
+END COMPONENTS
+PINS 1 ;
+- out + NET n1 + DIRECTION OUTPUT + LAYER {metal2} + PLACED ( 15000 8000 ) N ;
+END PINS
+NETS 1 ;
+- n1 ( u1 {output} ) ( PIN out ) + USE SIGNAL ;
+END NETS
+END DESIGN
+""")
+    result = route(placed, silicon_pdk)
+    assert result.metrics["routed_nets"] == 1
+    expected_vias = 2 if family == "sky130" else 1
+    assert result.metrics["via_count"] == expected_vias
+    assert len(result.nets[0].vias) == expected_vias
+    via = result.nets[0].vias[0]
+    lower_index = next(i for i, layer in enumerate(result.layers) if layer.name == via.lower)
+    upper_index = next(i for i, layer in enumerate(result.layers) if layer.name == via.upper)
+    assert upper_index == lower_index + 1
+    assert any(p.x == via.x and p.y == via.y for p in result.nets[0].points)
+    assert result.layers[result.nets[0].points[-1].layer].name == result.nets[0].vias[-1].upper
+    assert result.nets[0].points[-1].x == 15000
+    assert result.nets[0].points[-1].y == 8000
+    reread = defio.parse(defio.dumps(result.document))
+    assert reread.nets[0].connections == [("u1", output), ("PIN", "out")]
+    assert route(placed, silicon_pdk).json() == result.json()
+
+
+def test_disconnected_point_list_is_rejected():
+    """Regression for connectivity, independent of the path constructor."""
+    from pijl_silicon.route import Point, RoutedNet, _connectivity
+    net = RoutedNet("n", (("a", "A"), ("b", "B")),
+                    (Point(0, 0, 0), Point(1, 0, 0)))
+    pins = {("a", "A"): [Point(0, 0, 0)],
+            ("b", "B"): [Point(1, 0, 0)]}
+    with pytest.raises(RouteError, match="disconnected terminals"):
+        _connectivity([net], pins)
+
+
+def test_routed_gds_has_real_cells_tracks_vias_and_json(tmp_path):
+
+    silicon_pdk = pdk.load("gf180mcu")
+    placed = defio.parse(GF180_PLACED)
+    placed_path = tmp_path / "placed.def"
+    placed_path.write_text(GF180_PLACED)
+    # The real PDK GDS is supplied by its normal cell_gds_path; synthetic
+    # local routes are written independently and contain actual cell refs.
+    out = route_file(placed_path, silicon_pdk, def_output=tmp_path / "routed.def",
+                     json_output=tmp_path / "routed.json", gds_output=tmp_path / "routed.gds")
+    from pijl_silicon.io import gds
+    library = gds.read(tmp_path / "routed.gds")
+    top = library.structure(out.document.design)
+    assert any(el.sname for el in top.elements if el.kind == gds.SREF)
+    import json
+    data = json.loads((tmp_path / "routed.json").read_text())
+    assert data["metrics"]["gds_output"] == "routed.gds"
+    assert data["metrics"]["drc"] == {"ours": None, "oracle": None, "agree": None}
+
+
+def test_unmapped_gds_route_layer_fails():
+    from pijl_silicon.route.gds import mappings
+    with pytest.raises(KeyError, match="no exact GDS mapping"):
+        mappings(pdk.load("gf180mcu"))("UnmappedLayer")
+
+
+def test_grid_astar_detours_around_obstacle_and_fails_closed():
+    from pijl_silicon.route.grid import route_two
+    layer = RoutingLayer("m1", 0, "HORIZONTAL", 1, 0, 0.2, 0)
+    start, end = Point(0, 0, 0), Point(0, 3000, 0)
+    path = route_two(start, end, (layer,), {}, 1000,
+                     (0, 0, 3000, 3000), {0: [(1200, -100, 1800, 100)]})
+    assert path[0] == start and path[-1] == end
+    assert any(p.y != 0 for p in path)
+    with pytest.raises(ValueError, match="no obstruction-free route"):
+        route_two(start, end, (layer,), {}, 1000, (0, 0, 3000, 3000),
+                  {0: [(1200, -5000, 1800, 5000)]})

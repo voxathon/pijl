@@ -23,7 +23,7 @@ from typing import Iterable, Mapping, Sequence
 from importlib import import_module
 
 def_io = import_module("pijl_silicon.io.def")
-from .io import lef as lef_io
+from ..io import lef as lef_io
 
 
 class RouteError(ValueError):
@@ -41,7 +41,7 @@ class RoutingLayer:
     spacing: float
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, order=True)
 class Point:
     layer: int
     x: int
@@ -104,7 +104,7 @@ class RouteResult:
 
 def _statement_text(keyword: str, *args: object) -> def_io.Statement:
     """Build one statement using the shared DEF token representation."""
-    from .io.syntax import Token
+    from ..io.syntax import Token
     values = [keyword, *(str(x) for x in args), ";"]
     return def_io.Statement(items=[Token(x) for x in values])
 
@@ -158,7 +158,7 @@ def _replace_net(doc: def_io.DEFDocument, net: def_io.DEFNet,
 
 def _point_tokens(point: Point, previous: Point,
                   layers: Sequence[RoutingLayer]) -> list[object]:
-    from .io.syntax import Token
+    from ..io.syntax import Token
     x = "*" if point.x == previous.x else str(point.x)
     y = "*" if point.y == previous.y else str(point.y)
     return [Token("("), Token(x), Token(y), Token(")")]
@@ -188,7 +188,7 @@ def _layer_models(pdk) -> tuple[RoutingLayer, ...]:
             while j < len(lines) and lines[j].strip() != "END " + name:
                 body.append(lines[j].strip())
                 j += 1
-            if any(x.startswith("TYPE ROUTING") for x in body):
+            if any(x.split()[:2] == ["TYPE", "ROUTING"] for x in body):
                 def value(key: str, default: str | None = None) -> str | None:
                     for line in body:
                         bits = line.split()
@@ -196,12 +196,19 @@ def _layer_models(pdk) -> tuple[RoutingLayer, ...]:
                             return bits[1]
                     return default
                 direction = value("DIRECTION")
-                pitch = value("PITCH")
-                offset = value("OFFSET", "0")
+                pitches = _technology_values(body, "PITCH")
+                offsets = _technology_values(body, "OFFSET") or ["0"]
                 width = value("WIDTH", value("MINWIDTH"))
                 spacing = value("SPACING", "0")
-                if direction not in {"HORIZONTAL", "VERTICAL"} or pitch is None or width is None:
+                if (direction not in {"HORIZONTAL", "VERTICAL"} or not pitches
+                        or width is None):
                     raise RouteError(f"incomplete routing layer {name} in {pdk.tech_lef_path}")
+                # LEF permits separate X and Y values (IHP uses both).  A
+                # horizontal layer's tracks vary in Y, hence its Y pitch is
+                # the second value; a vertical layer uses the X pitch.
+                axis = 1 if direction == "HORIZONTAL" else 0
+                pitch = pitches[min(axis, len(pitches) - 1)]
+                offset = offsets[min(axis, len(offsets) - 1)]
                 models.append(RoutingLayer(name, len(models), direction,
                                            float(pitch), float(offset), float(width),
                                            float(spacing)))
@@ -210,6 +217,15 @@ def _layer_models(pdk) -> tuple[RoutingLayer, ...]:
     if len(models) < 2:
         raise RouteError(f"technology {pdk.tech_lef_path} has fewer than two routing layers")
     return tuple(models)
+
+
+def _technology_values(body: Sequence[str], key: str) -> list[str]:
+    """Values of one simple technology-LEF statement, without its semicolon."""
+    for line in body:
+        bits = line.rstrip(";").split()
+        if bits and bits[0].upper() == key:
+            return bits[1:]
+    return []
 
 
 def _macro_geometry(pdk) -> dict[str, object]:
@@ -278,6 +294,20 @@ def _grid_nearest(value: int, pitch: float, offset: float, unit: int) -> int:
     return int(round(base + round((value - base) / step) * step))
 
 
+def _grid_values(x0: int, x1: int, pitch: float, offset: float, unit: int,
+                 vertical: bool) -> list[int]:
+    """Exact integer DBU track coordinates contained in a rectangle axis."""
+    del vertical  # documents which preferred-direction axis is being sampled
+    step = pitch * unit
+    base = offset * unit
+    if step <= 0:
+        raise RouteError("routing pitch must be positive")
+    import math
+    first = math.ceil((x0 - base) / step)
+    last = math.floor((x1 - base) / step)
+    return [int(round(base + index * step)) for index in range(first, last + 1)]
+
+
 def _interleave(a: int, b: int) -> range:
     step = 1 if b >= a else -1
     return range(a, b + step, step)
@@ -291,16 +321,18 @@ def _candidate_points(rects: Sequence[tuple[int, tuple[int, int, int, int], int]
         layer = layers[layer_index]
         x0, y0, x1, y1 = box
         if layer.direction == "HORIZONTAL":
-            y = _grid_nearest((y0 + y1) // 2, layer.pitch, layer.offset, unit)
-            # Keep the endpoint inside the actual pin rectangle, not just at
-            # its rounded centre (important for narrow I/O pins).
-            if not y0 <= y <= y1:
-                y = min(max(y, y0), y1)
+            tracks = _grid_values(y0, y1, layer.pitch, layer.offset, unit, False)
+            if not tracks:
+                # A pin too narrow for a centre track is not silently routed
+                # off-grid.  An upper-layer access may resolve this later.
+                continue
+            y = tracks[len(tracks) // 2]
             x = (x0 + x1) // 2
         else:
-            x = _grid_nearest((x0 + x1) // 2, layer.pitch, layer.offset, unit)
-            if not x0 <= x <= x1:
-                x = min(max(x, x0), x1)
+            tracks = _grid_values(x0, x1, layer.pitch, layer.offset, unit, True)
+            if not tracks:
+                continue
+            x = tracks[len(tracks) // 2]
             y = (y0 + y1) // 2
         out.append(Point(layer_index, x, y))
     return out
@@ -355,16 +387,12 @@ def _via_models(pdk, layers: Sequence[RoutingLayer]) -> dict[tuple[int, int], Vi
             # Area in integer nanometres avoids float ordering surprises.
             area = sum(round((r[2]-r[0])*1e6) * round((r[3]-r[1])*1e6) for _, r in rects)
             model = ViaGeometry(name, low, high, next(iter(cuts)), tuple(rects))
-            found.setdefault(key, []).append(model)
-            model_area[id(model)] = area
+            found.setdefault(key, []).append((area, model))  # type: ignore[arg-type]
         i = j + 1
     result = {}
     for key, candidates in found.items():
-        result[key] = min(candidates, key=lambda v: (model_area[id(v)], v.name))
+        result[key] = min(candidates, key=lambda item: (item[0], item[1].name))[1]
     return result
-
-
-model_area: dict[int, int] = {}
 
 
 def _orthogonal_path(start: Point, end: Point, layers: Sequence[RoutingLayer],
@@ -381,28 +409,24 @@ def _orthogonal_path(start: Point, end: Point, layers: Sequence[RoutingLayer],
         if end != mid:
             path.append(end)
         return path, []
-    # Prefer the lower layer for the horizontal leg and upper for vertical.
-    # This makes the transition deterministic and gives one explicit via.
+    # Use the lower layer for its preferred-direction leg, then climb one
+    # adjacent layer at a time at the bend, and finish on the upper layer.
+    # This also handles a direct pin-to-pin span of several layers without
+    # inventing a non-existent skip via.
     low, high = sorted((start, end), key=lambda p: p.layer)
     if layers[low.layer].direction == "HORIZONTAL":
-        cross = Point(low.layer, high.x, low.y)
-        high_start = Point(high.layer, high.x, low.y)
+        cross_low = Point(low.layer, high.x, low.y)
     else:
-        cross = Point(low.layer, low.x, high.y)
-        high_start = Point(high.layer, low.x, high.y)
-    path = [start]
-    # ``start`` may be the high endpoint; construct low-to-high then reverse.
-    low_path = [low]
-    if cross != low:
-        low_path.append(cross)
-    high_path = [high_start]
-    if high != high_start:
-        high_path.append(high)
-    path = low_path + high_path
+        cross_low = Point(low.layer, low.x, high.y)
+    low_path = [low] if cross_low == low else [low, cross_low]
+    ladder = [Point(layer, cross_low.x, cross_low.y)
+              for layer in range(low.layer + 1, high.layer + 1)]
+    high_path = [] if ladder[-1] == high else [high]
+    path = low_path + ladder + high_path
     if start is high:
         path = list(reversed(path))
-    via = high_start
-    return path, [via]
+    vias = ladder
+    return path, vias
 
 
 def _merge_path(a: Sequence[Point], b: Sequence[Point]) -> list[Point]:
@@ -431,25 +455,66 @@ def _route_two(start: Point, end: Point, layers: Sequence[RoutingLayer]) -> tupl
 
 
 def _connectivity(nets: Iterable[RoutedNet], pin_points: Mapping[tuple[str, str], Sequence[Point]]) -> None:
-    """Validate graph connectivity across same-layer segments and vias."""
+    """Prove terminal connectivity in the emitted segment/via graph.
+
+    Merely appearing somewhere in a net's point list is not sufficient: a
+    disconnected path fragment could otherwise pass.  Every same-layer edge
+    and every explicit via joins a union-find component, and all terminals
+    must finish in the source terminal's component.
+    """
     for net in nets:
         expected = {c for c in net.connections if c in pin_points}
         if not expected:
             continue
-        if len(net.points) < 1:
+        if not net.points:
             raise RouteError(f"net {net.name} has no routed path")
-        # Endpoints are legal only at declared pins or at a path vertex.  This
-        # check is deliberately based on actual emitted points, not bounding
-        # boxes or an optimistic connection count.
-        represented = set()
-        for connection in expected:
-            if any(any(p == q for q in net.points) for p in pin_points[connection]):
-                represented.add(connection)
-        if represented != expected:
-            missing = sorted(expected - represented)
+        parent: dict[Point, Point] = {p: p for p in net.points}
+
+        def find(p: Point) -> Point:
+            root = p
+            while parent[root] != root:
+                root = parent[root]
+            while parent[p] != p:
+                parent[p], p = root, parent[p]
+            return root
+
+        def union(a: Point, b: Point) -> None:
+            if a not in parent or b not in parent:
+                raise RouteError(f"net {net.name} references an absent route vertex")
+            ra, rb = find(a), find(b)
+            if ra != rb:
+                # Point has a total deterministic ordering; always attach the
+                # larger root so diagnostics do not depend on set iteration.
+                if rb < ra:
+                    ra, rb = rb, ra
+                parent[rb] = ra
+
+        for a, b in zip(net.points, net.points[1:]):
+            if a.layer == b.layer:
+                if a.x != b.x and a.y != b.y:
+                    raise RouteError(f"net {net.name} has a diagonal route edge")
+                union(a, b)
+        for via in net.vias:
+            # Layer numbers are not serialized in Via; derive them from the
+            # upper endpoint used by the path, which is unique at each via.
+            transitions = [(a, b) for a, b in zip(net.points, net.points[1:])
+                           if a.layer != b.layer and a.x == via.x and a.y == via.y]
+            if not transitions:
+                raise RouteError(f"net {net.name} has no path transition for via {via.name}")
+            for a, b in transitions:
+                union(a, b)
+        represented: dict[tuple[str, str], Point] = {}
+        for connection in sorted(expected):
+            for point in pin_points[connection]:
+                if point in parent:
+                    represented[connection] = point
+                    break
+        missing = sorted(expected - represented.keys())
+        if missing:
             raise RouteError(f"net {net.name} is open at {missing}")
-        if net.points[-1].layer < 0:
-            raise RouteError(f"invalid layer on net {net.name}")
+        roots = {find(point) for point in represented.values()}
+        if len(roots) != 1:
+            raise RouteError(f"net {net.name} has disconnected terminals")
 
 
 def route(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, seed: int = 0) -> RouteResult:
@@ -493,7 +558,11 @@ def route(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, seed: int
             x, y = int(words[i + 1]), int(words[i + 2])
         except (ValueError, IndexError) as exc:
             raise RouteError(f"bad top-level pin placement {pin.name}") from exc
-        pin_points[("PIN", pin.name)] = [Point(0, x, y)]
+        layer_name = pin.value("LAYER") or layers[0].name
+        layer_by_name = {layer.name: layer.index for layer in layers}
+        if layer_name not in layer_by_name:
+            raise RouteError(f"top-level pin {pin.name} uses unknown routing layer {layer_name}")
+        pin_points[("PIN", pin.name)] = [Point(layer_by_name[layer_name], x, y)]
     nets: list[RoutedNet] = []
     total_length = 0
     total_vias = 0
@@ -566,11 +635,16 @@ def route(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, seed: int
 
 def route_file(placed: os.PathLike[str] | str, pdk, *, seed: int = 0,
                def_output: os.PathLike[str] | str | None = None,
-               json_output: os.PathLike[str] | str | None = None) -> RouteResult:
+               json_output: os.PathLike[str] | str | None = None,
+               gds_output: os.PathLike[str] | str | None = None) -> RouteResult:
     """Convenience file adapter used by the CLI owner and integration tests."""
     result = route(placed, pdk, seed=seed)
     if def_output is not None:
         def_io.write(result.document, def_output)
+    if gds_output is not None:
+        from .gds import write_routed_gds
+        write_routed_gds(result, gds_output, pdk)
+        result.metrics["gds_output"] = Path(gds_output).name
     if json_output is not None:
         Path(json_output).write_text(result.json(), encoding="utf-8", newline="\n")
     return result
