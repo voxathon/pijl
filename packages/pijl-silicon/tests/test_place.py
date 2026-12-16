@@ -467,3 +467,47 @@ def test_newest_alu_artifacts_are_seeded_and_def_geometry_is_exact(pdk_name, ver
             "(", str(expected["x"]), str(expected["y"]), ")", "N"]
         assert pin.net == next(net["name"] for net in first.nets
                                if ("PIN", expected["name"]) in net["connections"])
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("pdk_name,drive,macro", [
+    ("gf180mcu", 2, "gf180mcu_fd_sc_mcu7t5v0__inv_2"),
+    ("sky130", 4, "sky130_fd_sc_hd__inv_4"),
+    ("ihp-sg13g2", 2, "sg13g2_inv_2"),
+])
+def test_physical_drive_selects_the_exact_mapped_variant(pdk_name, drive, macro):
+    design = ladder("inverter")
+    raw = design["cells"][0]
+    raw["physical"] = {"family": "inv", "drive": drive,
+                       "pin_map": {"a": "I" if pdk_name == "gf180mcu" else "A",
+                                   "out": "ZN" if pdk_name == "gf180mcu" else "Y"}}
+    raw["cell"] = macro
+    result = place(load(pdk_name), design, seed=47, iterations=0)
+    assert result.cells[0].cell.macro == macro
+    assert validity(result)["valid"]
+
+
+@pytest.mark.slow
+def test_physical_variant_disagreement_is_not_silently_rewritten():
+    design = ladder("inverter")
+    raw = design["cells"][0]
+    raw["physical"] = {"family": "inv", "drive": 2,
+                       "pin_map": {"a": "I", "out": "ZN"}}
+    raw["cell"] = "gf180mcu_fd_sc_mcu7t5v0__inv_1"
+    with pytest.raises(ValueError, match="disagrees with physical family/drive"):
+        place(load("gf180mcu"), design, iterations=0)
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("pdk_name", ["gf180mcu", "sky130", "ihp-sg13g2"])
+def test_exact_pdk_identity_is_required_for_mapped_cells(pdk_name):
+    design = ladder("inverter")
+    design["pdk"] = f"{pdk_name}-wrong-variant"
+    design["cells"][0]["kind"] = "NOT_A_GENERIC_CELL"
+    design["cells"][0]["cell"] = {
+        "gf180mcu": "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+        "sky130": "sky130_fd_sc_hd__inv_1",
+        "ihp-sg13g2": "sg13g2_inv_1",
+    }[pdk_name]
+    with pytest.raises(ValueError, match="no physical mapping"):
+        place(load(pdk_name), design, iterations=0)

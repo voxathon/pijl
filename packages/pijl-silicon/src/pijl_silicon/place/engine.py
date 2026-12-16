@@ -82,9 +82,20 @@ def cells_for(pdk, netlist: dict) -> tuple[Cell, ...]:
             if part is None:
                 raise ValueError(f"{pdk.name}: required cell family {family!r} is absent")
             variant = min(part["variants"], key=lambda v: (v["drive"], v["cell"]))
+            requested_drive = physical.get("drive")
+            if requested_drive is not None:
+                if isinstance(requested_drive, bool) or not isinstance(requested_drive, int):
+                    raise ValueError(f"{raw['id']}: physical drive must be an integer")
+                try:
+                    variant = next(v for v in part["variants"]
+                                   if v["drive"] == requested_drive)
+                except StopIteration as exc:
+                    raise ValueError(f"{pdk.name}: cell family {family!r} has no drive {requested_drive}") from exc
             macro = variant["cell"]
+            if raw.get("cell", macro) != macro:
+                raise ValueError(f"{raw['id']}: cell {raw['cell']!r} disagrees with physical family/drive {macro!r}")
             m = library.macro(macro)
-        elif pdk.name in netlist.get("pdk", "") or netlist.get("pdk") == pdk.name:
+        elif netlist.get("pdk") == pdk.name:
             macro = raw.get("cell", raw.get("macro"))
             if macro:
                 m = library.macro(macro)
