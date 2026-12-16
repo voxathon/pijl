@@ -956,6 +956,39 @@ VSS |VPW **Mismatch**
 
 
 class HierarchicalLVSDiagnosticTests(unittest.TestCase):
+    def test_wrapper_only_deletion_is_rejected_before_netgen(self):
+        module = load("netgen_controls")
+        wrapper = ("* unresolved wrapper\n.subckt inverter a y VDD VSS VNW VPW\n"
+                   "X0 a y VDD VNW VPW VSS child\n.ends inverter\n")
+        broken = wrapper.replace("X0 a y VDD VNW VPW VSS child\n", "")
+        result = module.device_edit_preflight(wrapper, broken, "inverter")
+        self.assertFalse(result["valid"])
+        self.assertTrue(result["one_instance_removed"])
+        self.assertFalse(result["nonzero_device_comparison_possible"])
+        self.assertEqual(result["original_instance_count"], 1)
+        self.assertEqual(result["edited_instance_count"], 0)
+        # Preserve the original diagnostic edit and its Not checked evidence;
+        # only the separate resolved-child diagnostic requires this preflight.
+        edited, removed, line = module.remove_one_device(wrapper, "inverter")
+        self.assertEqual(edited, broken)
+        self.assertIn("X0 a y", removed)
+        self.assertEqual(line, 3)
+
+    def test_leaf_deletion_preflight_requires_exactly_one_remaining_device(self):
+        module = load("netgen_controls")
+        child = (".subckt child I ZN VDD VNW VPW VSS\n"
+                 "X_i_0 ZN I VSS VPW nfet W=8.2e-07 L=6e-07\n"
+                 "X_i_1 ZN I VDD VNW pfet W=1.22e-06 L=5e-07\n.ends child\n")
+        broken = child.replace("X_i_0 ZN I VSS VPW nfet W=8.2e-07 L=6e-07\n", "")
+        result = module.device_edit_preflight(child, broken, "child")
+        self.assertTrue(result["valid"], result)
+        self.assertEqual(result["removed_instances"],
+                         ["X_i_0 ZN I VSS VPW nfet W=8.2e-07 L=6e-07"])
+        self.assertEqual(result["edited_instance_count"], 1)
+        self.assertFalse(module.device_edit_preflight(child, child, "child")["valid"])
+        altered = broken.replace("X_i_1", "X_injected")
+        self.assertFalse(module.device_edit_preflight(child, altered, "child")["valid"])
+
     def test_definition_first_reference_preserves_child_and_wrapper(self):
         module = load("hierarchical_lvs_diagnostic")
         wrapper = ("* wrapper comment\n.subckt inverter a y\n"

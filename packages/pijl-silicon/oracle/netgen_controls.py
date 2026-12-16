@@ -52,6 +52,39 @@ def subcircuit_span(text: str, cell: str) -> tuple[int, int]:
     return start, ends[0] + 1
 
 
+def device_edit_preflight(before: str, after: str, cell: str) -> dict[str, Any]:
+    """Prove an edit removes exactly one X instance and retains another.
+
+    A wrapper's sole X line is a cell instance, not a leaf transistor.  Its
+    deletion gives netgen a zero-device ``Not checked`` result, not a device
+    negative control.  This preflight does not decide the netgen verdict.
+    """
+    def instances(text: str) -> list[str]:
+        start, end = subcircuit_span(text, cell)
+        return [line.strip() for line in text.splitlines()[start + 1:end - 1]
+                if re.match(r"^\s*X\S+\s+", line, re.I)]
+
+    original = instances(before)
+    edited = instances(after)
+    removed = [line for line in original if line not in edited]
+    added = [line for line in edited if line not in original]
+    valid = (len(original) >= 2 and len(edited) == len(original) - 1
+             and len(removed) == 1 and not added)
+    return {
+        "original_instance_count": len(original),
+        "edited_instance_count": len(edited),
+        "removed_instances": removed,
+        "added_instances": added,
+        "one_instance_removed": len(removed) == 1 and not added
+                                and len(edited) == len(original) - 1,
+        "nonzero_device_comparison_possible": bool(edited),
+        "valid": valid,
+        "failure": None if valid else (
+            "negative edit must remove exactly one X instance and retain at least one"
+        ),
+    }
+
+
 def remove_one_device(text: str, cell: str) -> tuple[str, str, int]:
     """Remove the first transistor X line only from the requested subcircuit."""
     start, end = subcircuit_span(text, cell)

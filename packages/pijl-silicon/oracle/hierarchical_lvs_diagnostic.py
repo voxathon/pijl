@@ -19,7 +19,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from layout_verification import compare_netlists, paths, sha256, variant_root
-from netgen_controls import remove_one_device, subcircuit_span
+from netgen_controls import device_edit_preflight, remove_one_device, subcircuit_span
 
 SCHEMA = "pijl-silicon-hierarchical-lvs-diagnostic/v1"
 
@@ -69,6 +69,9 @@ def run(reference: Path, extracted: Path, family: str, cell: str,
         resolved_text, child_cell)
     broken = evidence / "one_leaf_device_open.cdl"
     broken.write_bytes(broken_text.encode("utf-8"))
+    edit_preflight = device_edit_preflight(resolved_text, broken_text, child_cell)
+    if not edit_preflight["valid"]:
+        raise ValueError("leaf negative edit did not retain a real device")
 
     positive_dir = evidence / "resolved_positive"
     negative_dir = evidence / "leaf_open_negative"
@@ -97,13 +100,15 @@ def run(reference: Path, extracted: Path, family: str, cell: str,
         "leaf_open_reference_sha256": sha256(broken),
         "leaf_open_removed_line": removed_line,
         "leaf_open_removed_instance": removed,
+        "leaf_open_edit_preflight": edit_preflight,
         "inputs_unchanged": before == after,
         "resolved_positive": positive,
         "leaf_open_negative": negative,
     }
     report["diagnostic_complete"] = bool(
-        report["inputs_unchanged"] and positive.get("valid")
-        and negative.get("mismatch_valid"))
+        report["inputs_unchanged"] and edit_preflight["valid"]
+        and positive.get("valid") and negative.get("mismatch_valid")
+        and not negative.get("not_checked_reported"))
     report["interpretation"] = {
         "placeholder_warning_is_not_physical_evidence": True,
         "resolved_child_matches_by_named_pins": positive.get("pin_lists_equivalent_reported"),
