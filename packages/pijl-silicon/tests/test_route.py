@@ -4,7 +4,7 @@ from importlib import import_module
 import pytest
 
 from pijl_silicon import pdk
-from pijl_silicon.route import RouteError, route, route_file
+from pijl_silicon.route import RouteError, RoutingLayer, Point, route, route_file
 
 
 defio = import_module("pijl_silicon.io.def")
@@ -143,3 +143,16 @@ def test_unmapped_gds_route_layer_fails():
     from pijl_silicon.route.gds import mappings
     with pytest.raises(KeyError, match="no exact GDS mapping"):
         mappings(pdk.load("gf180mcu"))("UnmappedLayer")
+
+
+def test_grid_astar_detours_around_obstacle_and_fails_closed():
+    from pijl_silicon.route.grid import route_two
+    layer = RoutingLayer("m1", 0, "HORIZONTAL", 1, 0, 0.2, 0)
+    start, end = Point(0, 0, 0), Point(0, 3000, 0)
+    path = route_two(start, end, (layer,), {}, 1000,
+                     (0, 0, 3000, 3000), {0: [(1200, -100, 1800, 100)]})
+    assert path[0] == start and path[-1] == end
+    assert any(p.y != 0 for p in path)
+    with pytest.raises(ValueError, match="no obstruction-free route"):
+        route_two(start, end, (layer,), {}, 1000, (0, 0, 3000, 3000),
+                  {0: [(1200, -5000, 1800, 5000)]})
