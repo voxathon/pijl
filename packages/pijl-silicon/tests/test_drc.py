@@ -296,6 +296,7 @@ def test_gf180_comp_mv_uses_source_layer_alldiffmv():
     assert [v["rule"] for v in result["violations"]] == ["DF.1a_mv"]
 
 
+@pytest.mark.slow
 def test_installed_gds_sources_include_cif_aliases_and_exclude_altfill():
     from pijl_silicon.drc.derived import _parse_calma, source_spec
 
@@ -311,6 +312,7 @@ def test_installed_gds_sources_include_cif_aliases_and_exclude_altfill():
     assert (67, 99) not in sky.values()
 
 
+@pytest.mark.slow
 def test_installed_gf180_selector_executes_raw_metal_difference():
     from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
 

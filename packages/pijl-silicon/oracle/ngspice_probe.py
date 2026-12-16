@@ -80,12 +80,22 @@ def make_deck(root: Path, family: str) -> str:
     variant = variant_root(root, family)
     spec = SPECS[family]
     lines = [f"pijl-silicon real {family} inverter functional compatibility probe"]
+    osdi_names = ("psp103", "psp103_nqs", "r3_cmc", "mosvar", "cap_cmomi", "cap_cmomf")
+    ihp_osdi = Path(os.environ.get("IHP_OSDI_ROOT", "/opt/ihp-osdi"))
+    osdi_paths = [ihp_osdi / f"{name}.osdi" for name in osdi_names]
+    if family == "ihp-sg13g2":
+        missing = [str(path) for path in osdi_paths if not path.is_file()]
+        if missing:
+            raise FileNotFoundError(f"missing IHP OSDI model libraries: {missing}")
     lines += [f".include {variant / relative}" for relative in spec["models"]]
     lines += [f".lib {variant / relative} {section}" for relative, section in spec["libs"]]
     lines += [f".include {cell_spice_path(root, family)}", spec["supplies"], f".param input_level={spec['vdd']}"]
     lines += [
-        "VIN in 0 {input_level}", spec["dut"], ".control", "op",
-        'echo ORACLE_HIGH_BEGIN', "print v(in) v(out)",
+        "VIN in 0 {input_level}", spec["dut"], ".control",
+        # ngspice 44.2 requires pre_osdi in the control section, before op.
+        # Top-level pre_osdi statements fail with "model name is not found".
+        *([f"pre_osdi {path}" for path in osdi_paths] if family == "ihp-sg13g2" else []),
+        "op", 'echo ORACLE_HIGH_BEGIN', "print v(in) v(out)",
         'echo ORACLE_HIGH_END', "alterparam input_level = 0", "reset", "op",
         'echo ORACLE_LOW_BEGIN', "print v(in) v(out)", 'echo ORACLE_LOW_END', ".endc",
     ]
