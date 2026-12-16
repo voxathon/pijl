@@ -1,0 +1,80 @@
+import os
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from pijl_silicon import drc  # noqa: E402
+
+
+def test_parse_rectnorm_and_empty():
+    a = drc.parse_rects([[10, 20, 0, 0], [0, 0, 0, 0]])
+    assert a.tolist() == [[0, 0, 10, 20]]
+
+
+def test_width_spacing_area_and_determinism():
+    deck = drc.parse_deck(
+        'rule M1.1 width metal1 230 "Metal1 width < %d (M1.1)"\n'
+        'rule M1.2 spacing metal1 metal1 230 touching_ok "Metal1 spacing"\n'
+        'rule M1.3 area metal1 144400 230 "Metal1 area"\n'
+    )
+    layers = {
+        "metal1": np.array([
+            [0, 0, 200, 1000],          # width 200 violation
+            [1000, 0, 1400, 400],       # width 400, area 160000 clean
+            [1500, 0, 1800, 400],       # 100 nm spacing violation
+        ])
+    }
+    r1 = drc.check(deck, layers)
+    r2 = drc.check(deck, layers)
+    assert r1 == r2
+    assert [v["rule"] for v in r1["violations"]] == ["M1.1", "M1.2", "M1.3"]
+    assert r1["violations"][0]["value"] == 200
+    assert r1["violations"][1]["value"] == 100
+    assert r1["violations"][2]["value"] == 120000
+    assert r1["ok"] is False
+
+
+def test_spacing_corner_and_touching_modes():
+    layers = {"a": np.array([[0, 0, 100, 100], [250, 250, 350, 350]])}
+    touching_ok = drc.parse_deck("rule R spacing a a 200 touching_ok\n")
+    assert drc.check(touching_ok, layers)["ok"] is True
+    touching_illegal = drc.parse_deck("rule R spacing a b 200 touching_illegal\n")
+    layers_touch = {"a": np.array([[0, 0, 100, 100]]),
+                    "b": np.array([[100, 0, 200, 100]])}
+    assert drc.check(touching_illegal, layers_touch)["violations"][0]["value"] == 0
+    layers_overlap = {"a": np.array([[0, 0, 150, 100]]),
+                      "b": np.array([[100, 0, 200, 100]])}
+    assert drc.check(touching_ok, layers_overlap)["ok"] is True
+
+
+def test_merge_layer_disjoint_and_surround_directional():
+    # Two abutting rectangles become one 400x400 shape, satisfying width.
+    layers = {"m1": np.array([[0, 0, 200, 400], [200, 0, 400, 400]]),
+              "v1": np.array([[100, 100, 200, 200]])}
+    deck = drc.parse_deck("rule W width m1 300\n")
+    assert drc.check(deck, layers)["ok"] is True
+    enc = drc.parse_deck("rule V surround v1 m1 60 40 directional\n")
+    assert drc.check(enc, layers)["ok"] is True
+    bad = {"m1": np.array([[95, 100, 205, 220]]), "v1": np.array([[100, 100, 200, 200]])}
+    assert drc.check(enc, bad)["ok"] is False
+
+
+def test_polygon_decomposition_and_alias():
+    # L shape: vertical 100x300 + horizontal 300x100, merged/exact strips.
+    poly = [[0, 0], [100, 0], [100, 300], [300, 300], [300, 400], [0, 400]]
+    rects = drc.rectangles_from_polygons({"poly": [poly]})
+    total = sum((r[2]-r[0])*(r[3]-r[1]) for r in rects)
+    assert total == 100 * 300 + 300 * 100
+    deck = drc.parse_deck("rule P width poly 100\n")
+    assert drc.check(deck, {"poly_2": rects})["ok"] is True
+
+
+def test_deck_roundtrip_text_and_json():
+    text = ('rule M1.1 width metal1 230 "Metal1 width < %d (M1.1)"\n'
+            'rule M1.2 spacing metal1 metal1 230 touching_ok "Metal1 spacing"\n')
+    d = drc.parse_deck(text, "x")
+    assert drc.parse_deck(drc.dump_deck(d), "x") == d
+    assert drc.Deck.from_dict(d.as_dict()) == d
