@@ -69,7 +69,7 @@ def _section(text: str, name: str) -> list[str]:
                 continue
             if active and stripped == "end":
                 break
-            if active:
+            if active and line.strip() not in {"", "end"}:
                 break
         elif active:
             out.append(line)
@@ -84,6 +84,30 @@ def magic_contacts(text: str) -> dict[str, tuple[str, ...]]:
             continue
         contacts[words[0]] = tuple(words[1:])
     return contacts
+
+
+def _parse_gds_type_aliases(text: str) -> dict[str, tuple[str, ...]]:
+    """Read GDS ``types`` rows as source-name aliases (never as geometry)."""
+    result: dict[str, tuple[str, ...]] = {}
+    active = False
+    for line in text.splitlines():
+        if not line[:1].isspace():
+            if line.strip() == "types":
+                active = True
+                continue
+            if active and line.strip() not in {"", "end"}:
+                break
+        elif active:
+            words = line.strip().split()
+            if len(words) >= 2 and words[0] not in {"#"}:
+                for source in words[1].split(","):
+                    if source:
+                        result.setdefault(source, tuple())
+                # One GDS source may be repeated with a second spelling.
+                for source in words[1].split(","):
+                    if source:
+                        result[source] = tuple(sorted(set(result[source]) | set(words[1].split(","))))
+    return result
 
 
 def _parse_calma(text: str) -> dict[str, Raw]:
@@ -269,6 +293,7 @@ class DerivedLayerResolver:
         self.contacts = magic_contacts(tech_text)
         self.aliases = magic_aliases(tech_text)
         self.raw_identities = _parse_calma(calma_text)
+        self.gds_type_aliases = _parse_gds_type_aliases(calma_text)
         # GF180 CIF uses short source names while its GDS section names the
         # corresponding vendor layers COMP/METALn.  Bind only those exact
         # source aliases; all other unknown names remain hard errors.
@@ -283,6 +308,22 @@ class DerivedLayerResolver:
                     if vendor in raw_geometry:
                         raw_geometry.setdefault(alias, raw_geometry[vendor])
         parser = _CifParser(cifin_text, spec.style)
+        # GDS ``types`` rows declare the short CIF source aliases explicitly.
+        # Bind each short spelling to the same raw geometry as its first
+        # canonical name, retaining every supplied spelling for diagnostics.
+        # GDS ``types`` rows declare short CIF source aliases explicitly.
+        # Use the already parsed mapping, not a second ad-hoc line parser.
+        for source, spellings in self.gds_type_aliases.items():
+            target = spellings[0]
+            if target == source and len(spellings) > 1:
+                target = spellings[1]
+            if target in raw_geometry:
+                raw_geometry.setdefault(source, raw_geometry[target])
+            if source in raw_geometry:
+                for alias in spellings:
+                    raw_geometry.setdefault(alias, raw_geometry[source])
+            if target in self.raw_identities:
+                self.raw_identities.setdefault(source, self.raw_identities[target])
         definitions = parser.base()
         self.definitions: dict[str, CifDefinition] = {}
         self.definition_order: list[str] = []
@@ -292,6 +333,11 @@ class DerivedLayerResolver:
             self.definitions[definition.name] = definition
             if definition.name not in self.definition_order:
                 self.definition_order.append(definition.name)
+        # CIF contact names can be referenced by Magic's type aliases even
+        # when no standalone CIF layer declaration exists.
+        for alias, target in {"via1": "m1c", "via2": "m2c", "via3": "m3c", "via4": "m4c"}.items():
+            if alias not in self.definitions and target in self.definitions:
+                self.definitions[alias] = self.definitions[target]
         self.operations = sorted({op for d in self.definitions.values() for op, _ in d.operations})
         self.ignored_sources = parser.ignored_sources
         # Magic's aliases table uses physical type names; these are aliases of
@@ -312,8 +358,7 @@ class DerivedLayerResolver:
                     self.definitions[target] = CifDefinition(target, 0, ("NWELL" if target == "nwelcheck" else "THKOX",), (), True)
 
         self.raw_geometry: dict[str, np.ndarray] = {}
-        self._pending_raw = {name: self.raw_identities[name] if value is None else value
-                          for name, value in raw_geometry.items()}
+        self._pending_raw = dict(raw_geometry)
         self.geometry: dict[str, np.ndarray] = {}
         self.evaluating: set[str] = set()
         self.evaluated: set[str] = set()

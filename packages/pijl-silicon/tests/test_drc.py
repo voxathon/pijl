@@ -337,3 +337,12 @@ def test_cif_ignore_and_copyup_directives_are_source_backed():
     assert "copyup" in resolver.operations
     # Flattened layouts have no parent plane; copyup does not alter local data.
     assert resolver.selector("EFUSE").size == 0
+
+
+def test_sky130_gds_types_bind_short_cif_source_names():
+    from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
+
+    spec = source_spec("sky130", "/opt/pdks")
+    resolver = DerivedLayerResolver(spec, {"LI1": [(0, 0, 100, 100)], "LI1RES": None})
+    np.testing.assert_array_equal(resolver._raw("LI"), resolver._raw("LI1"))
+    assert resolver._raw("LIRES").size == 0
