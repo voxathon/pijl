@@ -1,4 +1,0 @@
-* Independent diagnostic logical wrapper, generated from mapped inverter design.
-.SUBCKT inverter a y VDD VSS
-X0 y a VDD VSS sg13g2_inv_1
-.ENDS inverter

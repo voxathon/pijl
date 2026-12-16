@@ -1,4 +1,0 @@
-* Independent diagnostic wrapper matching Magic's actual extracted port names.
-.SUBCKT inverter a y VPWR VGND VPB VNB
-X0 a VGND VNB VPB VPWR y sky130_fd_sc_hd__inv_1
-.ENDS inverter

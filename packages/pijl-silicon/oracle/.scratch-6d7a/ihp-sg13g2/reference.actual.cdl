@@ -1,4 +1,0 @@
-* Independent diagnostic wrapper matching Magic's actual extracted port order.
-.SUBCKT inverter a y VSS VDD
-X0 y a VDD VSS sg13g2_inv_1
-.ENDS inverter
