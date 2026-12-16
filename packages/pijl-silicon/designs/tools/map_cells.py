@@ -175,7 +175,7 @@ def mapped(generic: dict, pdk_name: str) -> dict:
         "version": VERSION,
         "name": generic["name"],
         "pdk": pdk_name,
-        "source": "../v1/generic.json",
+        "source": generic.get("source", "../v1/generic.json"),
         "source_version": 1,
         "mapping_version": 2,
         "inputs": generic["inputs"],
@@ -267,12 +267,12 @@ def check_structure(doc: dict, generic: dict, pdk_name: str) -> None:
                                   cell["physical"]["pin_map"].items()}
                     for cell in doc["cells"]}
     logical_nets = _mapped_nets(doc["nets"], reverse_maps)
-    if logical_nets != expected_generic["nets"]:
-        raise AssertionError("mapped logical connectivity differs")
     expected_generic = generic
     if any(cell.get("kind") == "REG" for cell in generic["cells"]):
         from pijl_silicon.place.engine import _expand_registers
         expected_generic = _expand_registers(load_pdk(pdk_name), generic)
+    if logical_nets != expected_generic["nets"]:
+        raise AssertionError("mapped logical connectivity differs")
     if len(doc["cells"]) != len(expected_generic["cells"]):
         raise AssertionError("mapped cell count differs")
     generic_by_id = {cell["id"]: cell for cell in expected_generic["cells"]}
@@ -316,9 +316,15 @@ def main(argv: list[str] | None = None) -> int:
     for name in names:
         generic_path = ROOT / name / "v1" / "generic.json"
         path = ROOT / name / "v2" / f"{args.pdk}.json"
+        normalized_path = ROOT / name / "v2" / "generic.normalized.json"
+        if normalized_path.is_file():
+            generic_path = normalized_path
+            path = ROOT / name / "v3" / f"{args.pdk}.json"
         if args.check and not path.is_file():
             raise FileNotFoundError(path)
         generic = json.loads(generic_path.read_text())
+        original = (json.loads((ROOT / name / "v1" / "generic.json").read_text())
+                    if generic_path == normalized_path else None)
         doc = mapped(generic, args.pdk)
         text = dumps(doc)
         if path.exists() and path.read_text() != text:
@@ -330,6 +336,15 @@ def main(argv: list[str] | None = None) -> int:
         else:
             path.read_text()
         check_structure(doc, generic, args.pdk)
+        if original is not None:
+            # Normalization preserves every directed logical connection.
+            from normalize_nets import edges
+            reverse = {cell["id"]: {actual: logical for logical, actual in
+                                     cell["physical"]["pin_map"].items()}
+                       for cell in doc["cells"]}
+            logical_nets = _mapped_nets(doc["nets"], reverse)
+            if edges(logical_nets) != edges(original["nets"]):
+                raise AssertionError(f"{name}: normalized mapping changed directed edges")
         total_vectors += _check_functions(doc, args.pdk)
         exported.append(str(path.relative_to(ROOT)))
     print(json.dumps({"designs": len(names), "liberty_function_vectors": total_vectors,
