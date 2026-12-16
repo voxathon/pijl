@@ -260,3 +260,54 @@ def test_real_place_to_route_def_json_gds_cli_model(tmp_path):
     assert {n.name for n in result.nets} == {"__port/inverter/1/0", "__port/inverter/2/0"}
     assert all(n.points[0].layer == n.points[-1].layer == 0 for n in result.nets)
     assert defio.read(tmp_path / "routed.def").pins[0].value("LAYER") == "Metal1"
+
+
+def test_pin_without_track_has_offgrid_entry_but_no_offgrid_via():
+    """sky130 li1 pins between tracks get a wire-only electrical entry."""
+    from pijl_silicon.route import ViaGeometry
+    from pijl_silicon.route.geometry import pin_access
+    from pijl_silicon.route.grid import route_two
+    li1 = RoutingLayer("li1", 0, "VERTICAL", .46, .23, .17, .17)
+    met1 = RoutingLayer("met1", 1, "HORIZONTAL", .34, .17, .14, .14)
+    access = pin_access(((0, (640, 2150, 1300, 2630)),), (li1, met1), 2000, Point)
+    assert access[0].point == Point(0, 970, 2390)
+    via = ViaGeometry("mcon", "li1", "met1", "mcon_cut", (
+        ("li1", (-.085, -.085, .085, .085)),
+        ("met1", (-.085, -.085, .085, .085)),
+        ("mcon_cut", (-.06, -.06, .06, .06)),
+    ))
+    path = route_two(access[0].point, Point(1, 1380, 1190),
+                     (li1, met1), {(0, 1): via}, 2000,
+                     (0, 0, 4600, 5440), {}, [(0, access[0].box)])
+    assert path[0] == access[0].point
+    assert path[-1] == Point(1, 1380, 1190)
+    for a, b in zip(path, path[1:]):
+        if a.layer != b.layer:
+            assert (a.x - 460) % 920 == 0
+            assert (a.y - 340) % 680 == 0
+
+
+@slow
+@pytest.mark.parametrize("seed", [0, 23])
+def test_real_sky130_between_track_li1_pins_route(seed):
+    """The actual place writer's li1-only inv_1 pins remain routable."""
+    import json
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text
+    source = Path(__file__).parents[1] / "designs/inverter/v1/generic.json"
+    silicon_pdk = pdk.load("sky130")
+    placed = defio.parse(text(place(silicon_pdk, json.loads(source.read_text()), seed=seed)))
+    result = route(placed, silicon_pdk, seed=seed)
+    assert result.metrics["routed_nets"] == 2
+    assert result.metrics["unrouted_nets"] == 0
+    assert result.metrics["drc"]["agree"] is None
+    assert result.metrics["lvs"]["pass"] is None
+    assert {n.name for n in result.nets} == {"__port/inverter/1/0", "__port/inverter/2/0"}
+    for net in result.nets:
+        for via in net.vias:
+            for name in (via.lower, via.upper):
+                layer = next(x for x in result.layers if x.name == name)
+                coordinate = via.x if layer.direction == "VERTICAL" else via.y
+                step = round(layer.pitch * placed.units_per_micron)
+                base = round(layer.offset * placed.units_per_micron)
+                assert (coordinate - base) % step == 0
