@@ -1443,3 +1443,33 @@ counters empty, `agreement=true`, and `passed=true`; report SHA-256 is
 `12fcc37b7c0c1ab55a9c561cecf94d707b92a93f90a5243e8a031d9b089f985d`.
 This is a one-cell full-translated-deck comparison. It is not library-wide
 coverage, an all-rules ladder pass, or a physical stage/fixture/sign-off claim.
+
+## OQ-004 continuation — exact EXTRACT/0ef8 public-port audit
+
+Independent consumption of the posted ready source `6af6536e5d` regenerated
+both actual routed wrappers from `designs/inverter/v1/generic.json`. The GDS
+artifacts are unchanged: sky130
+`a3bc2038a6a1d0f9dfabe1ef4ab6d811e243241ae9419e7c240eb5633907372b` and IHP
+`4e8080564854aefa80c240e8f65709bfedfd102feb2ea3b8006d4151a7cb9717`.
+The candidate extraction now selects only top/public labels: sky130 ports are
+`('VGND','VPWR','y','a','VNB','VPB')` (extract JSON SHA-256
+`91250ba7430d3d4801fc30bdade47863dea74a70f5e4b895249439664f13fae8`),
+and IHP ports are `('VSS','VDD','y','a')` (extract JSON SHA-256
+`bad788adbe62baf287d42f39302452efe1f28acb024de90b09596d236f591d51`).
+This removes the former child-internal `Y`,`A` from the declared top port list.
+Both probes have two real devices and complete directed RC coverage with
+coupling capacitance explicitly absent; no independent RC accuracy result is
+implied.
+
+Independent Magic import diagnostics find exactly the same public text-name
+sets: sky130 `VGND,VNB,VPB,VPWR,a,y` and IHP `VDD,VSS,a,y`. Magic still reports
+missing uppercase `A,Y` because the generated top text remains lowercase;
+sky130 also retains three importable `VNB` labels. Strict verification remains
+sky130 RED (`drc_clean=false`, 16 DRC reasons, `lvs_match=false`). IHP's
+unchanged named-pin LVS comparison still passes and maps `a|A`, `y|Y` with the
+power pins, so `layout_text_diagnostic.port_contract_met=false` is retained as
+an independent text-contract warning rather than used to negate a completed
+netgen result. The candidate public-port/alias change therefore agrees with
+the independent Magic import on available labels, but does not repair route
+text naming, sky DRC16, or strict sky LVS. Generated GDS/reports were removed;
+none is a frozen fixture.
