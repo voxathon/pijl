@@ -8,6 +8,7 @@ def test_three_real_pdks_only():
     assert available() == ("gf180mcu", "ihp-sg13g2", "sky130")
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("name", available())
 def test_installed_pins_and_files(name):
     pdk = load(name, root="/opt/pdks")
@@ -43,6 +44,7 @@ def test_explicit_root_does_not_use_process_environment(monkeypatch, tmp_path):
     assert load("sky130", root=tmp_path).pdk_root == tmp_path / "sky130A"
 
 
+@pytest.mark.slow
 def test_core_gds_layer_identity_is_explicit():
     from pijl_silicon.pdk.layers import gds_layers, layer_name, named_layers
     gf = {v.name: v.key for v in gds_layers("gf180mcu")}
@@ -53,6 +55,7 @@ def test_core_gds_layer_identity_is_explicit():
     assert {v.name: v.key for v in gds_layers("ihp-sg13g2")}["m6"] == (126, 0)
 
 
+@pytest.mark.slow
 def test_pdk_deck_resolution_is_explicit():
     from pijl_silicon.drc import parse_deck
     pdk = load("gf180mcu")
@@ -95,6 +98,7 @@ def test_gds_adapter_preserves_identity_and_rejects_derived_selector(monkeypatch
 
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("name,module_name", [
     ("gf180mcu", "gf180mcu"), ("sky130", "sky130"), ("ihp-sg13g2", "ihp_sg13g2"),
 ])
@@ -115,3 +119,15 @@ def test_real_pdk_flatten_nm_and_unmapped_inventories(name, module_name):
     module = importlib.import_module(f"pijl_silicon.drc.{module_name}")
     with pytest.raises(ValueError, match="deck layers lack source-backed GDS mappings"):
         gds_polygons(pdk, library, module.deck(), top=cell)
+
+
+@pytest.mark.slow
+def test_pdk_parse_cache_reuses_identical_file_and_honours_bypass(monkeypatch):
+    from pijl_silicon.pdk import cache
+    cache.clear()
+    pdk = load("gf180mcu")
+    first = cache.read_lef(pdk.cell_lef_path)
+    assert cache.read_lef(pdk.cell_lef_path) is first
+    monkeypatch.setenv("PIJL_SILICON_PDK_CACHE", "0")
+    assert cache.read_lef(pdk.cell_lef_path) is not first
+    cache.clear()
