@@ -200,6 +200,9 @@ class _Engine:
     def _sequential(self, cell: str) -> bool:
         return cell not in self.netlist.cartoons and self.library.is_sequential(self.netlist.cells[cell])
 
+    def _latch(self, cell: str) -> bool:
+        return self._sequential(cell) and self.library.is_latch(self.netlist.cells[cell])
+
     def loop_components(self, forward: dict[str, set[str]]) -> list[list[str]]:
         # Tarjan SCC: loops are removed as whole components, never broken at an
         # arbitrary edge.  Sorting makes component and diagnostic order stable.
@@ -369,7 +372,7 @@ class _Engine:
             load = self.net_loads.get(net, 0.0) if net else 0.0
             state = PinState()
             related_pins = sorted({arc.related_pin for arc in self.library.arcs.get((kind, output), ())
-                                   if arc.propagating and not arc.sequential_launch})
+                                   if arc.propagating and (self._latch(cell) or not arc.sequential_launch)})
             for related in related_pins:
                 source_node = f"{cell}.{related}"
                 source = self.states.get(source_node)
@@ -439,7 +442,7 @@ class _Engine:
                             cells=component)
         self.initialize()
         remaining = {node: len([item for item in reverse[node] if item not in looped])
-                     for node in self.netlist.cells if node not in looped and not self._sequential(node)}
+                     for node in self.netlist.cells if node not in looped and (not self._sequential(node) or self._latch(node))}
         ready = sorted(node for node, count in remaining.items() if count == 0)
         processed = []
         while ready:
@@ -525,13 +528,18 @@ class _Engine:
                     if not setup_values:
                         continue
                     setup, arc, extrapolated = max(setup_values, key=lambda item: item[0])
-                    path.update(setup_s=setup, required_period_s=path["arrival_s"] + setup,
-                                slack_s=None if clock_period is None else clock_period - path["arrival_s"] - setup,
-                                setup_extrapolated=list(extrapolated), setup_conditional=arc.conditional)
+                    latch = self._latch(cell)
+                    required_period = None if latch else path["arrival_s"] + setup
+                    path.update(setup_s=setup, required_period_s=required_period,
+                                slack_s=None if clock_period is None or latch else clock_period - path["arrival_s"] - setup,
+                                setup_extrapolated=list(extrapolated), setup_conditional=arc.conditional,
+                                latch=latch,
+                                timing_assumption=("transparent latch: no time borrowing/window constraints; arrival+setup is not a max-clock bound" if latch else None))
                     sequential_paths.append(path)
-        sequential_paths.sort(key=lambda path: (-path["required_period_s"], path["endpoint"], path["transition"]))
-        critical = sequential_paths[0] if sequential_paths else (candidates[0] if candidates else None)
-        required = sequential_paths[0]["required_period_s"] if sequential_paths else None
+        bounded_sequential_paths = [path for path in sequential_paths if path["required_period_s"] is not None]
+        bounded_sequential_paths.sort(key=lambda path: (-path["required_period_s"], path["endpoint"], path["transition"]))
+        critical = bounded_sequential_paths[0] if bounded_sequential_paths else (candidates[0] if candidates else None)
+        required = bounded_sequential_paths[0]["required_period_s"] if bounded_sequential_paths else None
         unique_arcs = {}
         for arc in self.arcs:
             key = (arc.get("from"), arc.get("to"), arc.get("input_transition"), arc.get("output_transition"), arc.get("timing_type"))
@@ -582,6 +590,8 @@ def _parasitics(value: Any) -> dict[str, tuple[float, float]]:
             raise TimingError("parasitics need net names and mapping values")
         resistance = item.get("resistance_ohm", item.get("r_ohm", 0.0))
         capacitance = item.get("capacitance_farad", item.get("c_farad", 0.0))
+        if resistance is None or capacitance is None:
+            raise TimingError(f"parasitics for net {name!r} are explicitly missing (null); extraction must provide measured R and C")
         result[name] = (_finite(resistance, f"{name} resistance"),
                         _finite(capacitance, f"{name} capacitance"))
     return result
@@ -599,9 +609,12 @@ def analyze(netlist: Netlist | dict[str, Any] | str | Path, pdk: Any, *,
     of such records with ``name``.  No missing timing/RC value is replaced by a
     characterized-looking nonzero number.
     """
-    design = netlist if isinstance(netlist, Netlist) else (Netlist.read(netlist) if isinstance(netlist, (str, Path)) else Netlist.from_dict(netlist))
     library = pdk if isinstance(pdk, TimingLibrary) else load_for_pdk(pdk)
-    if not isinstance(netlist, Netlist) and not isinstance(netlist, (str, Path)):
+    if isinstance(netlist, Netlist):
+        design = netlist
+    elif isinstance(netlist, (str, Path)):
+        design = Netlist.read(netlist)
+    else:
         design = Netlist.from_dict(netlist, library)
     input_slew = _mapping(input_slew_s, "input_slew_s")
     output_load = _mapping(output_loads_f, "output_loads_f")
