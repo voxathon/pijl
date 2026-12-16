@@ -436,7 +436,7 @@ def main(argv: list[str] | None = None) -> int:
         design = candidate_design(args.kind)
         kwargs = ({"input_slew_s": 20e-12} if args.kind == "clkinv"
                   else {"input_slew_s": {"clk": 20e-12}, "clock_slew_s": 20e-12})
-        report = analyze(design, "gf180mcu", output_loads_f={SPECS[args.kind]["output_port"]: 3.743e-15}, **kwargs)
+        report = analyze(design, "gf180mcu", output_loads_f={SPECS[args.kind]["output_port"]: SPECS[args.kind]["load_f"]}, **kwargs)
         import pijl_silicon.sta as sta_package
         source_hashes = {path.name: sha256(path) for path in sorted(Path(sta_package.__path__[0]).glob("*.py"))}
         report["oracle_candidate_provenance"] = {"commit": args.candidate_commit, "source_sha256": source_hashes}
