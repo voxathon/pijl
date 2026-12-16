@@ -89,7 +89,7 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
             xs, ys = [p[0] for p in values[:-1]], [p[1] for p in values[:-1]]
             if len(set(xs)) != 2 or len(set(ys)) != 2:
                 raise RcExtractionError("top-level route geometry is not an axis-aligned rectangle")
-            if any(point not in {(min(xs), min(ys)), (min(xs), max(ys)),
+            if any(tuple(point) not in {(min(xs), min(ys)), (min(xs), max(ys)),
                                  (max(xs), min(ys)), (max(xs), max(ys))}
                    for point in values[:-1]):
                 raise RcExtractionError("top-level route geometry is not an axis-aligned rectangle")
@@ -116,13 +116,58 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
         if key_name not in identities:
             raise RcExtractionError(f"no exact GDS identity for {layer.name}")
         boxes = canonical.get(routed.name, [])
-        if len(boxes) != len(points) - 1:
-            raise RcExtractionError(f"net {routed.name}: unsupported emitted geometry count")
         expected = []
         segments = []
+        via_geometry = {}
+        if routed.vias:
+            from ..route import _via_models
+            via_geometry = _via_models(pdk_object, result.layers)
+        # Consume every rectangle exactly once. Segment boxes are matched by
+        # centreline/order; remaining boxes are via cuts or via landing metal.
+        unused = list(boxes)
+        via_at = {}
+        for via in routed.vias:
+            matches = [model for (lo, hi), model in via_geometry.items()
+                       if model.name == via.name and model.cut == via.cut]
+            if len(matches) != 1:
+                raise RcExtractionError(f"net {routed.name}: unknown via master {via.name}")
+            model = matches[0]
+            cuts = 0
+            for layer_name, rect in model.rectangles:
+                def_to_nm = 1_000_000.0 / unit
+                if abs(def_to_nm - int(def_to_nm)) > 1e-9:
+                    raise RcExtractionError("via geometry is not on nanometre grid")
+                factor = int(def_to_nm)
+                # Coordinates come from LEF microns, unlike centreline DEF DBU.
+                target = tuple(nm(round((coord * 1e6 + (via.x if i % 2 == 0 else via.y)) * factor))
+                               for i, coord in enumerate(rect))
+                key_name = layer_name.lower() if layer_name.lower() in identities else layer_name
+                if key_name not in identities:
+                    if layer_name == via.cut:
+                        found = [i for i, (_, b) in enumerate(unused) if b == target]
+                        if len(found) != 1:
+                            raise RcExtractionError(f"net {routed.name}: via cut identity mismatch")
+                        expected.append(target); unused.pop(found[0]); cuts += 1
+                        continue
+                    raise RcExtractionError(f"net {routed.name}: no GDS mapping for via layer {layer_name}")
+                identity = identities[key_name]
+                found = [i for i, (ident, b) in enumerate(unused) if ident == identity and b == target]
+                if len(found) != 1:
+                    raise RcExtractionError(f"net {routed.name}: via landing identity mismatch")
+                expected.append(target); unused.pop(found[0])
+            if not cuts:
+                raise RcExtractionError(f"net {routed.name}: via has no cuts")
+            contact = process.via_aliases.get(via.cut)
+            resistance = None if process.via_contact_resistance_mohm is None else process.via_contact_resistance_mohm.get(contact)
+            if resistance is None:
+                raise RcExtractionError(f"net {routed.name}: no via resistance model for {via.cut}")
+            via_at[(via.x, via.y)] = (resistance / 1000.0) / cuts
         for a, b, (identity, box_gds) in zip(points, points[1:], boxes):
             if a.layer != b.layer:
-                raise RcExtractionError("unmodelled via at layer transition")
+                continue
+            if (identity, box_gds) not in unused:
+                raise RcExtractionError(f"net {routed.name}: segment rectangle missing or reused")
+            unused.remove((identity, box_gds))
             box_nm = tuple(nm(value) for value in box_gds)
             expected.append(box_nm)
             length_nm = (box_nm[2] - box_nm[0] if a.y == b.y
@@ -138,18 +183,24 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
             fringe_cap = process.perimeter_cap_af_um[key_name]
             resistance = sheet * length_um / width_um
             capacitance = (area_cap * length_um * width_um + fringe_cap * (2.0 * length_um + width_um)) * 1e-18
-            segments.append((resistance, capacitance))
-        expected_by_identity.setdefault(identity, []).extend(expected)
-
+            segments.append((a, b, resistance, capacitance))
+        if unused:
+            raise RcExtractionError(f"net {routed.name}: canonical rectangles are not attributed to segments/vias")
+        for identity_key, box_gds in boxes:
+            expected_by_identity.setdefault(identity_key, []).append(tuple(nm(value) for value in box_gds))
 
         ids = [f"{routed.name}:p{index}" for index in range(len(points))]
         node_caps = [0.0] * len(points)
         edges = []
-        for index, (resistance, capacitance) in enumerate(segments):
+        for index, (a, b, resistance, capacitance) in enumerate(segments):
             node_caps[index] += capacitance / 2.0
             node_caps[index + 1] += capacitance / 2.0
             edges.append({"from": ids[index], "to": ids[index + 1],
-                          "resistance_ohm": _number(resistance)})
+                          "resistance_ohm": _number(resistance), "kind": "wire"})
+            via_r = via_at.get((a.x, a.y))
+            if via_r is not None:
+                edges.append({"from": ids[index], "to": ids[index + 1],
+                              "resistance_ohm": _number(via_r), "kind": "via"})
         nodes = [{"id": node, "capacitance_farad": _number(cap)}
                  for node, cap in zip(ids, node_caps)]
         terminals = {f"{instance}/{pin}": node for (instance, pin), node in
@@ -162,9 +213,9 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
 
     return {"format": "pijl-silicon-extracted-rc", "version": 1,
             "model": "distributed_elmore", "status": "complete",
-            "coverage": {"pdk": family, "vias": False,
+            "coverage": {"pdk": family, "vias": any(n.vias for n in result.nets),
                          "coupling_capacitance": False,
-                         "geometry": "GDS-verified single-layer Manhattan routing"},
+                         "geometry": "GDS-verified two-terminal Manhattan routing"},
             "nets": records}
 
 

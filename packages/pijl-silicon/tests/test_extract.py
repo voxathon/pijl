@@ -118,7 +118,7 @@ def test_real_place_route_gds_rc_global_rectangle_identity(tmp_path):
     flat = convert_to_dbu(flatten_gds(library, result.document.design), Fraction(1000))
     routed_boxes = [shape.points for shape in flat.shapes
                     if shape.kind == "boundary" and shape.path == (flat.top,)]
-    assert any(min(int(point[1]) for point in points) <= 1_680_000 <=
+    assert any(min(int(point[1]) for point in points) <= 1680 <=
                max(int(point[1]) for point in points) for points in routed_boxes)
     data = extract_routed_rc(result, tmp_path / "routed.gds", process)
     assert data["model"] == "distributed_elmore"
