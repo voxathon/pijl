@@ -451,3 +451,62 @@ def test_setup_arc_export_and_extrapolation_are_explicit(gf_library):
                     and arc["input_transition"] == path["transition"]]
         assert len(matching) == 1
         assert matching[0]["delay_s"] == path["setup_s"]
+
+
+def test_vector_primary_input_lanes_and_output_coverage(gf_library):
+    design = netlist(
+        [("u0", GF), ("u1", GF)],
+        [net("a0_net", {"pin": "a[0]"}, [endpoint("u0", "I")]),
+         net("a1_net", {"pin": "a[1]"}, [endpoint("u1", "I")]),
+         net("y0_net", endpoint("u0", "ZN"), [{"pin": "y[0]"}]),
+         net("y1_net", endpoint("u1", "ZN"), [{"pin": "y[1]"}])],
+        ["a"], ["y"])
+    design["inputs"] = [{"name": "a", "width": 2}]
+    design["outputs"] = [{"name": "y", "width": 2}]
+    report = analyze(design, gf_library, input_slew_s={"a": 2e-11})
+    assert report["critical_path"]["arrival_s"] > 0
+    assert report["critical_path"]["endpoint"] in {"y[0]", "y[1]"}
+    assert report["critical_path"]["startpoint"] in {"u0.I", "u1.I"}
+    assert report["path_coverage"]["outputs_reachable"] == ["y"]
+    assert report["path_coverage"]["output_nodes_reachable"] == 2
+
+
+def test_partial_vector_output_coverage_is_not_complete(gf_library):
+    design = netlist(
+        [("u0", GF)],
+        [net("a0_net", {"pin": "a[0]"}, [endpoint("u0", "I")]),
+         net("y0_net", endpoint("u0", "ZN"), [{"pin": "y[0]"}]),
+         net("y1_net", None, [{"pin": "y[1]"}])],
+        ["a"], ["y"])
+    design["inputs"] = [{"name": "a", "width": 2}]
+    design["outputs"] = [{"name": "y", "width": 2}]
+    report = analyze(design, gf_library, input_slew_s={"a": 2e-11})
+    assert report["path_coverage"]["status"] == "incomplete"
+    assert report["path_coverage"]["outputs_reachable"] == []
+    assert report["path_coverage"]["outputs_partially_reachable"] == ["y"]
+    assert report["path_coverage"]["output_nodes_reachable"] == 1
+    assert report["path_coverage"]["output_nodes_total"] == 2
+
+
+@pytest.mark.slow
+def test_real_alu_v4_all_vector_outputs_are_timed():
+    report = analyze(Path(__file__).parent.parent / "designs/alu/v4/gf180mcu.json", "gf180mcu")
+    assert report["path_coverage"]["status"] == "complete"
+    assert report["path_coverage"]["outputs_reachable"] == ["cout", "result"]
+    assert report["path_coverage"]["output_nodes_reachable"] == 9
+    assert report["critical_path"]["arrival_s"] == pytest.approx(3.208948345932093e-08)
+    assert len(report["critical_path"]["arcs"]) == 22
+    assert sum(item["code"] == "table_extrapolation"
+               for item in report["diagnostics"]) == 11
+
+
+@pytest.mark.slow
+def test_real_register_file_v2_sequential_and_vector_output_paths():
+    report = analyze(Path(__file__).parent.parent / "designs/register_file/v2/gf180mcu.json", "gf180mcu")
+    assert report["path_coverage"]["status"] == "complete"
+    assert report["path_coverage"]["outputs_reachable"] == ["rd0", "rd1"]
+    assert report["path_coverage"]["output_nodes_reachable"] == 16
+    assert len(report["sequential_paths"]) == 512
+    assert report["critical_path"]["endpoint"].endswith(".SE")
+    assert report["critical_path"]["required_period_s"] > 0
+    assert report["max_clock_hz"] > 0

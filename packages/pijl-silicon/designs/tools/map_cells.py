@@ -159,11 +159,22 @@ def mapped(generic: dict, pdk_name: str) -> dict:
                     raise ValueError(f"{macro}: absent from Liberty")
                 if library.macro(macro).size is None:
                     raise ValueError(f"{macro}: missing LEF outline")
+                if pdk_name == "gf180mcu":
+                    pin_list = ["D", "SE", "SI", "CLK"]
+                elif pdk_name == "sky130":
+                    pin_list = ["D", "DE", "CLK"]
+                elif pdk_name == "ihp-sg13g2":
+                    pin_list = ["D", "SCE", "SCD", "CLK", "RESET_B"]
+                else:
+                    raise ValueError(f"{pdk_name}: no validated sequential pin list")
+                physical_map = dict(physical["pin_map"])
+                if pdk_name == "ihp-sg13g2":
+                    physical_map["reset_b"] = "RESET_B"
                 item = {"id": raw["id"], "kind": macro, "cell": macro,
                         "width": 1,
-                        "pins": {"ins": ["D", "SE", "SI", "CLK"], "outs": ["Q"]},
+                        "pins": {"ins": pin_list, "outs": ["Q"]},
                         "physical": {"family": physical["family"], "drive": 1,
-                                     "pin_map": physical["pin_map"]},
+                                     "pin_map": physical_map},
                         "source_generic_kind": "REG"}
                 cells.append(item)
                 logical_to_physical[raw["id"]] = physical["pin_map"]
@@ -173,6 +184,34 @@ def mapped(generic: dict, pdk_name: str) -> dict:
                 item = next(cell for cell in mapped_cells if cell["id"] == raw["id"])
                 cells.append(item)
                 logical_to_physical[raw["id"]] = item["physical"]["pin_map"]
+    if register_sources and pdk_name == "ihp-sg13g2":
+        # sdfrbpq has an asynchronous active-low reset absent from the generic
+        # enabled register.  Tie RESET_B inactive with a real library tie-high
+        # cell and a dedicated scalar net per flip-flop; never leave it floating.
+        tie_part = parts.get("comb:tiehi")
+        if tie_part is None:
+            raise ValueError("ihp-sg13g2: tiehi family required for sdfrbpq RESET_B")
+        tie_macro = min(tie_part["variants"], key=lambda item: (item["drive"], item["cell"]))["cell"]
+        tie_cell = cells_by_name[tie_macro]
+        tie_outputs = [name for name, group in tie_cell.pins.items() if group.get("direction") == "output"]
+        if len(tie_outputs) != 1 or library.macro(tie_macro).size is None:
+            raise ValueError("ihp-sg13g2: invalid tie-high cell")
+        tie_output = tie_outputs[0]
+        expanded_nets = result_nets = _mapped_nets(expanded["nets"], logical_to_physical)
+        for raw in expanded["cells"]:
+            if raw["kind"] != "REG":
+                continue
+            name = raw["id"]
+            tie_id = f"__place_reset_tiehi/{name}"
+            cells.append({"id": tie_id, "kind": tie_macro, "cell": tie_macro,
+                          "width": 1, "pins": {"ins": [], "outs": [tie_output]},
+                          "physical": {"family": "tiehi", "drive": 1,
+                                       "pin_map": {"out": tie_output}},
+                          "source_generic_kind": "TIEHI"})
+            result_nets.append({"name": f"__place_reset_inactive/{name}",
+                                "drivers": [{"cell": tie_id, "pin": tie_output}],
+                                "loads": [{"cell": name, "pin": "RESET_B"}],
+                                "source_nets": ["constant:ihp-sg13g2:sdfrbpq:RESET_B=1"]})
     result = {
         "format": FORMAT,
         "version": VERSION,
@@ -184,7 +223,8 @@ def mapped(generic: dict, pdk_name: str) -> dict:
         "inputs": generic["inputs"],
         "outputs": generic["outputs"],
         "cells": sorted(cells, key=lambda cell: cell["id"]),
-        "nets": _mapped_nets(expanded["nets"] if register_sources else generic["nets"], logical_to_physical),
+        "nets": (result_nets if register_sources and pdk_name == "ihp-sg13g2" else
+                 _mapped_nets(expanded["nets"] if register_sources else generic["nets"], logical_to_physical)),
     }
     return result
 
@@ -224,23 +264,52 @@ def _check_functions(doc: dict, pdk_name: str) -> int:
             if ff is None or ff.get("clocked_on") != "CLK":
                 raise AssertionError(f"{cell['kind']}: expected CLK flip-flop")
             next_tree = parse_expression(ff.get("next_state"))
-            # GF180 expansion: SI=external d, SE=en, D=Q.  After the
-            # active edge q_next therefore equals en ? d : q exactly.
+            # Scan-mux libraries use Q->D for hold; sky130's real enable
+            # flop instead uses D=external data and DE=en with internal hold.
             for en, data, q in itertools.product((False, True), repeat=3):
-                got = next_tree.evaluate({"D": q, "SE": en, "SI": data})
+                if pdk_name == "gf180mcu":
+                    values = {"D": q, "SE": en, "SI": data}
+                elif pdk_name == "sky130":
+                    values = {"D": data, "DE": en, "IQ": q}
+                elif pdk_name == "ihp-sg13g2":
+                    values = {"D": q, "SCE": en, "SCD": data}
+                else:
+                    raise AssertionError(pdk_name)
+                got = next_tree.evaluate(values)
                 want = data if en else q
                 if got != want:
                     raise AssertionError((cell["id"], en, data, q, got, want))
                 checks += 1
-            feedback = [net for net in doc["nets"]
-                        if f"__place_q_feedback/{cell['id']}" in net.get("source_nets", [])]
-            if len(feedback) != 1:
-                raise AssertionError(f"{cell['id']}: missing Q-to-D hold net")
-            net = feedback[0]
-            if not any(end.get("cell") == cell["id"] and end["pin"] == "Q"
-                       for end in net["drivers"]) or \
-               {"cell": cell["id"], "pin": "D"} not in net["loads"]:
-                raise AssertionError(f"{cell['id']}: wrong hold feedback")
+            if pdk_name != "sky130":
+                feedback = [net for net in doc["nets"]
+                            if f"__place_q_feedback/{cell['id']}" in net.get("source_nets", [])]
+                if len(feedback) != 1:
+                    raise AssertionError(f"{cell['id']}: missing Q-to-D hold net")
+                net = feedback[0]
+                if not any(end.get("cell") == cell["id"] and end["pin"] == "Q"
+                           for end in net["drivers"]) or \
+                   {"cell": cell["id"], "pin": "D"} not in net["loads"]:
+                    raise AssertionError(f"{cell['id']}: wrong hold feedback")
+            if pdk_name == "ihp-sg13g2":
+                reset_nets = [net for net in doc["nets"]
+                              if {"cell": cell["id"], "pin": "RESET_B"} in net["loads"]]
+                if len(reset_nets) != 1:
+                    raise AssertionError(f"{cell['id']}: missing inactive reset connection")
+                driver = reset_nets[0]["drivers"]
+                if len(driver) != 1:
+                    raise AssertionError(f"{cell['id']}: reset must have one tie-high driver")
+                tie = next(item for item in doc["cells"] if item["id"] == driver[0]["cell"])
+                function = cells_by_name[tie["kind"]].pins[driver[0]["pin"]].get("function")
+                if parse_expression(function).evaluate({}) is not True:
+                    raise AssertionError(f"{cell['id']}: reset is not tied inactive high")
+            continue
+        if source == "TIEHI":
+            lib_cell = cells_by_name[cell["kind"]]
+            output = cell["physical"]["pin_map"]["out"]
+            function = lib_cell.pins[output].get("function")
+            if not function or parse_expression(function).evaluate({}) is not True:
+                raise AssertionError(f"{cell['kind']}.{output} is not constant high")
+            checks += 1
             continue
         ins, outs, expected = LOGICAL[source]
         expected_tree = parse_expression(expected)
@@ -277,12 +346,23 @@ def check_structure(doc: dict, generic: dict, pdk_name: str) -> None:
         from normalize_nets import normalized
         expected_generic = normalized(_expand_registers(load_pdk(pdk_name), generic),
                                       "../v1/generic.json + place REG expansion")
+    if pdk_name == "ihp-sg13g2" and any(cell.get("kind") == "REG" for cell in generic["cells"]):
+        logical_nets = [net for net in logical_nets
+                        if not any(source.startswith("constant:ihp-sg13g2:sdfrbpq:RESET_B=1")
+                                   for source in net.get("source_nets", ()))]
     if logical_nets != expected_generic["nets"]:
         raise AssertionError("mapped logical connectivity differs")
-    if len(doc["cells"]) != len(expected_generic["cells"]):
+    expected_cell_count = len(expected_generic["cells"])
+    if pdk_name == "ihp-sg13g2" and any(cell.get("kind") == "REG" for cell in generic["cells"]):
+        expected_cell_count += sum(1 for cell in doc["cells"]
+                                   if cell["source_generic_kind"] == "TIEHI")
+    if len(doc["cells"]) != expected_cell_count:
         raise AssertionError("mapped cell count differs")
     generic_by_id = {cell["id"]: cell for cell in expected_generic["cells"]}
     cells = {cell["id"]: cell for cell in doc["cells"]}
+    if pdk_name == "ihp-sg13g2" and any(cell.get("kind") == "REG" for cell in generic["cells"]):
+        cells = {name: cell for name, cell in cells.items()
+                 if cell["source_generic_kind"] != "TIEHI"}
     if set(cells) != set(generic_by_id):
         raise AssertionError("mapped cell IDs differ")
     for name, cell in cells.items():
