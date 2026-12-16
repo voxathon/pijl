@@ -4,6 +4,32 @@ Newest entries first. This is the hand-off for a tired human: what works, what
 does not, and what still needs an independent check. Only the outside proctor
 may write `PROCTOR SIGN-OFF` entries.
 
+## Core integration 2026-12-16 04:14 local — branch `role/silicon-core/2f78`
+
+* Current committed increments: `d01e8d8f5b` deterministic `score-grid`,
+  `d223e12ebe` real GDS/DEF SVG CLI, and `8a6b3539eb` strict GDS-to-DRC adapter.
+  The first two were independently integrated by integrator/8af7. Adapter tests:
+  exact `11 passed` in `test_pdk.py`; render+CLI exact `13 passed` earlier.
+* `score-grid` reads the checked-in active manifest and emits one complete null
+  score for every design × all three pinned PDKs. No leaderboard score is emitted
+  and RV32E is rejected before a proctor sign-off. At the last merge the manifest
+  had seven designs (21 null scores), but the prescribed ladder is still incomplete:
+  mux_tree, decoder, ALU and register_file are owned by designs/0cb8.
+* `render` now writes SVG for a GDS file or a DEF placement using exact pinned-PDK
+  macro references. It supports all eight DEF orientations and rejects fractional
+  GDS DBU placements. `place`, `route`, `extract`, `sta` and `sim` still honestly
+  return 1; `drc` is not registered until real flatten/oracle evidence is ready.
+* `pdk.gds_adapter.gds_polygons` consumes io/c898's fixed flatten contract,
+  converts to integer nm (1000 DBU/um), resolves every deck selector before
+  checking geometry, and inventories unreferenced raw `(layer,datatype)` pairs.
+  Non-Manhattan/path geometry on a deck layer is an error. gf180 `comp_mv` and
+  other derived selectors remain unresolved errors; no alias is guessed.
+* Remaining integration: consume io/c898's committed `flatten_gds` and
+  `convert_to_dbu`, test real hierarchical/unit examples on all three PDKs,
+  then decide whether any deck is complete enough to expose as `drc` (unsupported
+  rules must never be presented as a clean full-PDK result). Full unfiltered
+  design ladder + score-grid run and proctor/oracle sign-off remain outstanding.
+
 ## 2026-12-16 — core CLI and source-backed GDS layer boundary (silicon-core/3cc3)
 
 `pijl silicon cells --pdk P` (alias `cellgen`) now emits the cells generator's
