@@ -480,14 +480,15 @@ def test_copyup_barediff_uses_uncovered_diffusion_not_raw_empty_plane():
 
 
 @pytest.mark.slow
-def test_copyup_into_raw_type_requires_real_hierarchy():
+def test_copyup_raw_destination_keeps_local_paint_and_reports_hierarchy():
     resolver = drc.derived.DerivedLayerResolver(
         drc.derived.source_spec("gf180mcu", "/opt/pdks"),
         {"DIFF": [(0, 0, 300, 300)], "POLY": [(0, 0, 300, 300)],
          "PPLUS": [], "NPLUS": []},
     )
-    with pytest.raises(ValueError, match="requires hierarchy"):
-        resolver.selector("gentrans")
+    # Local source paint is still usable for downstream selectors.  No parent
+    # DIFF copy is fabricated, and every raw destination remains listed.
+    assert resolver.selector("gentrans").tolist() == [[0, 0, 300, 300]]
     assert resolver.report()["copyup_hierarchy_destinations"] == [
         "CONT", "DIFF", "DIODE", "MET1", "NPLUS", "POLY", "PPLUS"
     ]
@@ -517,3 +518,62 @@ def test_gf180_input_sblk_is_not_unresolved_and_vendor_geometry_still_works():
     assert result.unresolved == {}
     assert result.layers["m1"].tolist() == [[0, 0, 230, 1000]]
     assert result.metrics["layer_counts"] == {"m1": 1}
+
+
+
+def test_real_cif_copyup_reaches_parent_not_child_and_grandparent():
+    from pijl_silicon.drc.hierarchy import resolve_hierarchy
+    root = {
+        ("root",): {},
+        ("root", "mid"): {},
+        ("root", "mid", "leaf"): {
+            "NWELL": [(1300, 2400, 2300, 3100)], "PWELLTXT": [], "BJTDEF": [], "BJTDRC": [],
+        },
+    }
+    report = resolve_hierarchy("gf180mcu", "/opt/pdks", root,
+                               selectors=["nwelcheck"], top="root")
+    cells = {cell.path: cell for cell in report.cells}
+    assert cells[("root",)].selectors["nwelcheck"].tolist() == [[1300, 2400, 2300, 3100]]
+    assert cells[("root", "mid")].selectors["nwelcheck"].tolist() == [[1300, 2400, 2300, 3100]]
+    assert cells[("root", "mid", "leaf")].selectors["nwelcheck"].size == 0
+    assert cells[("root", "mid")].copyups["nwelcheck"].tolist() == [[1300, 2400, 2300, 3100]]
+    assert cells[("root", "mid", "leaf")].copyups["nwelcheck"].tolist() == [[1300, 2400, 2300, 3100]]
+    assert report.layers["nwelcheck"].tolist() == [[1300, 2400, 2300, 3100]]
+    assert set(report.copyup_hierarchy_destinations) >= {"CONT", "DIFF", "DIODE"}
+
+
+def test_real_cif_copyup_does_not_leak_between_instances():
+    from pijl_silicon.drc.hierarchy import resolve_hierarchy
+    sources = {
+        ("root",): {},
+        ("root", "one"): {"NWELL": [(300, 100, 1300, 800)], "PWELLTXT": [], "BJTDEF": [], "BJTDRC": []},
+        ("root", "two"): {"NWELL": [(5000, 0, 6000, 700)], "PWELLTXT": [], "BJTDEF": [], "BJTDRC": []},
+    }
+    report = resolve_hierarchy("gf180mcu", "/opt/pdks", sources,
+                               selectors=["nwelcheck"], top="root")
+    assert report.layers["nwelcheck"].tolist() == [[300, 100, 1300, 800], [5000, 0, 6000, 700]]
+    assert report.layers["nwelcheck"].tolist() == [[300, 100, 1300, 800], [5000, 0, 6000, 700]]
+    assert all(not cell.unresolved for cell in report.cells)
+
+
+def test_real_cif_hierarchy_requires_one_root_and_explicit_paths():
+    from pijl_silicon.drc.hierarchy import resolve_hierarchy
+    with pytest.raises(ValueError, match="at least one cell"):
+        resolve_hierarchy("gf180mcu", "/opt/pdks", {}, selectors=["nwelcheck"])
+    with pytest.raises(ValueError, match="exactly one hierarchy root"):
+        resolve_hierarchy("gf180mcu", "/opt/pdks", {("a",): {}, ("b",): {}},
+                          selectors=["nwelcheck"])
+
+def test_gf180_active_varactor_synonyms_use_installed_cif_definition():
+    spec = drc.derived.source_spec("gf180mcu", "/opt/pdks")
+    raw = {"POLY2": [(0, 0, 2000, 1000)], "COMP": [(0, 0, 2000, 1000)],
+           "NPLUS": [(0, 0, 2000, 1000)], "NWELL": [(0, 0, 2000, 1000)],
+           "DUALGATE": [(0, 0, 2000, 1000)], "NWELLTXT": []}
+    resolver = drc.derived.DerivedLayerResolver(spec, raw)
+    assert resolver.derived_synonyms["mvnvaractor"] == "mvnvar"
+    expected = resolver.evaluate("mvnvar")
+    np.testing.assert_array_equal(resolver.evaluate("mvnvaractor"), expected)
+    # The whole alias still has a distinct, real unresolved member.
+    with pytest.raises(ValueError, match="ldndiff"):
+        resolver.evaluate("alldiffmv")
+    assert "ldndiff" not in resolver.geometry
