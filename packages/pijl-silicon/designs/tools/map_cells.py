@@ -72,6 +72,9 @@ def mapped(generic: dict, pdk_name: str) -> dict:
     _, liberty_cells = load_liberty(pdk.cell_lib_path)
     cells_by_name = {cell.name: cell for cell in liberty_cells}
     library = lef.read(pdk.cell_lef_path)
+    # The placement part index parses Liberty once, not once per instance.
+    from pijl_silicon.place.engine import _parts
+    parts = _parts(pdk)
     cells = []
     logical_to_physical = {}
     for raw in generic.get("cells", ()):
@@ -87,8 +90,6 @@ def mapped(generic: dict, pdk_name: str) -> dict:
             raise ValueError(f"{raw['id']}: incomplete physical pin map")
         # Reproduce placement's deterministic drive choice rather than naming
         # a drive in this exporter independently.
-        from pijl_silicon.place.engine import _parts
-        parts = _parts(pdk)
         part = parts.get("comb:" + physical["family"])
         if part is None:
             raise ValueError(f"{pdk_name}: missing family {physical['family']}")
