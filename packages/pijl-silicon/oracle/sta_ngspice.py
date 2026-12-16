@@ -317,11 +317,14 @@ def _candidate_arcs(report: Any, kind: str) -> tuple[dict[str, dict[str, float]]
     destination = f"{spec['instance']}.{spec['output']}"
     for arc in report.get("arc_delays", []):
         if arc.get("from") == prefix and arc.get("to") == destination and arc.get("cell") == spec["cell"]:
-            transition = (arc.get("input_transition") if kind == "clkinv"
-                          else arc.get("output_transition"))
-            expected_out = ("fall" if transition == "rise" else "rise") if kind == "clkinv" else transition
+            # Every reference deck and measurement is keyed by the *output*
+            # transition.  Keying an inverter by its input edge transposes
+            # both arcs and can hide the error when rise/fall values agree.
+            transition = arc.get("output_transition")
+            expected_in = (("fall" if transition == "rise" else "rise")
+                           if kind == "clkinv" else transition)
             if (transition not in ("rise", "fall") or transition in arcs
-                    or arc.get("output_transition") != expected_out):
+                    or arc.get("input_transition") != expected_in):
                 errors.append("duplicate or invalid candidate transition")
                 continue
             try:
