@@ -451,6 +451,30 @@ class DerivedLayerResolver:
         # source-faithful LDD input derivation is implemented.
         self.contact_residues: dict[str, str] = {}
         self.contact_cuts: dict[str, str] = {}
+        # These GF180 paints are drawn Magic types with no CIF-input layer,
+        # templayer, or CALMA input declaration.  GDS import therefore starts
+        # with an empty plane for each one.  Their only installed recipes are
+        # CIF-output ldbreak operations, which describe export from Magic
+        # paint and cannot be inverted into GDS geometry.  In particular,
+        # CONTACT is not evidence of ldndc/ldpdc paint.  Keep this inventory
+        # explicit: unrelated unknown Magic types must still fail closed.
+        self.drawn_only_input_layers: set[str] = set()
+        if spec.family == "gf180mcuD":
+            drawn_only = {"ldndiff", "ldpdiff", "ldndiffc", "ldpdiffc"}
+            for line in _section(tech_text, "types") + _section(tech_text, "contact"):
+                words = shlex.split(line, comments=True)
+                if not words or words[0] != "active":
+                    continue
+                names = tuple(words[1].split(","))
+                if names and names[0] in drawn_only:
+                    if any(name in parser.definitions or name in self.raw_identities
+                           or name in self.output_identities for name in names):
+                        raise ValueError(
+                            f"drawn-only GF180 input declaration unexpectedly has geometry: {names}"
+                        )
+                    self.drawn_only_input_layers.update(names)
+            if not drawn_only.issubset(self.drawn_only_input_layers):
+                raise ValueError("installed GF180 LDD type declarations are incomplete")
         self.ignored_sources = parser.ignored_sources
         self.label_sources = parser.label_sources
         # Magic's aliases table uses physical type names; these are aliases of
@@ -512,6 +536,7 @@ class DerivedLayerResolver:
         clone.check_definitions = self.check_definitions
         clone.contact_residues = self.contact_residues
         clone.contact_cuts = self.contact_cuts
+        clone.drawn_only_input_layers = self.drawn_only_input_layers
         clone.ignored_sources = self.ignored_sources
         clone.output_identities = self.output_identities
         clone.label_sources = self.label_sources
@@ -695,9 +720,14 @@ class DerivedLayerResolver:
                         self.geometry[source_name] = parse_rects([])
                     pieces.append(result)
             if not pieces:
-                if self.hierarchical:
-                    return parse_rects([])
-                raise UnresolvedSelectorError(f"copyup check plane {name!r} has no flattened local contribution")
+                # A check plane populated only by ``copyup`` can legitimately
+                # be empty in a flattened layout.  Unknown selectors are still
+                # rejected before reaching this source-backed definition; do
+                # not turn that distinction into fabricated child geometry.
+                result = parse_rects([])
+                self.geometry[name] = result
+                self.evaluated.add(name)
+                return result
             result = self._merge(pieces)
             self.geometry[name] = result
             self.evaluated.add(name)
@@ -730,6 +760,12 @@ class DerivedLayerResolver:
         if name in self.geometry:
             return self.geometry[name]
         definition = self.definitions.get(name)
+        if definition is None and name in self.drawn_only_input_layers:
+            # No installed input stream can carry this drawn-only Magic paint.
+            result = parse_rects([])
+            self.geometry[name] = result
+            self.evaluated.add(name)
+            return result
         if definition is None and name in self.derived_synonyms:
             target = self.derived_synonyms[name]
             result = self.evaluate(target)
@@ -845,6 +881,30 @@ class DerivedLayerResolver:
             if not part:
                 continue
             if "/" in part:
+                name, plane = part.rsplit("/", 1)
+                if plane == "a" and name in self.aliases:
+                    # A selector suffix restricts the generated paint to one
+                    # Magic plane.  It is not a CIF layer rename.
+                    chunks.append(self.evaluate(name))
+                    continue
+                if name in self.contacts and plane in {"m1", "metal1"}:
+                    # GDS CALMA contact imports are drawn contact tiles, not
+                    # CIF-output grow/shrink rectangles.  Magic preserves the
+                    # connected cut region on the metal plane; its /a residue
+                    # classification is the same contact's poly image.  The
+                    # CIF pc grow 145 / shrink 140 sequence is export paint
+                    # and must not be used as an imported contact enclosure.
+                    if name not in self.definition_sequences:
+                        raise UnresolvedSelectorError(
+                            f"contact image {part!r} has no CIF declaration")
+                    residues = self.contacts[name][:-1]
+                    if len(residues) != 1:
+                        raise UnresolvedSelectorError(
+                            f"contact image {part!r} has no unique residue plane")
+                    raw_name = self.contact_cif_sources.get(name, name)
+                    chunks.append(self._and(self._source(raw_name),
+                                            self.selector("*" + residues[0])))
+                    continue
                 # Magic's /a image is the contact's residue on the active
                 # plane, not an unclassified GDS cut.  The installed CIF
                 # sequence materializes each residue by classifying its cut

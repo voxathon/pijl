@@ -5,9 +5,13 @@ This is a design-artifact check, not a physical, timing, LVS, score or stage
 check.  Every output bit is traced through physical pins and nets.  Cells with
 ``source_generic_kind`` are independently evaluated from their installed
 Liberty ``function`` expressions.  Exhaustive whole-design truth tables are
-used only when the design has at most 20 combinational inputs; sequential
-register files instead require structural checks and per-cell next-state
-checks performed by ``map_cells.py``.
+used only when the design has at most 20 combinational inputs.  The sequential
+register file is checked over the generic ladder's exact 72 directed/seeded
+cycles: asynchronous reads before each rising edge and all state/readback after
+it must agree with the independent architectural reference.  Every flip-flop
+next state is evaluated from its installed Liberty ``ff`` group, not from the
+generic model.  This is deterministic temporal evidence, not an exhaustive
+state-space proof, transistor simulation, physical check or timing claim.
 """
 from __future__ import annotations
 
@@ -168,7 +172,28 @@ class MappedGraph:
                 bitset_bindings[name] = (ins, lambda values, mask, tree=tree: evaluate_bitset(tree, values, mask))
         return bindings, library, bitset_bindings
 
-    def evaluate(self, inputs: dict[tuple[str, int], int], bindings: dict, mask: int | None = None) -> dict[tuple[str, int], int]:
+
+    def net_value_for_validation(self, cell: str, pin: str,
+                                 inputs: dict[tuple[str, int], int], bindings: dict,
+                                 state: dict[str, int]) -> int:
+        """Return one settled physical input using a one-output probe graph."""
+        # A shallow document probe avoids duplicating recursive net evaluation.
+        net_name = self.load_net[(cell, pin)]
+        probe = dict(self.doc)
+        probe["outputs"] = list(self.doc["outputs"]) + [{"name": "__probe", "width": 1}]
+        probe["nets"] = [dict(net) for net in self.doc["nets"]]
+        for net in probe["nets"]:
+            net["loads"] = list(net["loads"])
+        probe["nets"] = [net for net in probe["nets"] if net["name"] != net_name]
+        source = next(net for net in self.doc["nets"] if net["name"] == net_name)
+        copied = dict(source)
+        copied["loads"] = list(source["loads"]) + [{"pin": "__probe"}]
+        probe["nets"].append(copied)
+        graph = MappedGraph(probe)
+        return graph.evaluate(inputs, bindings, state=state)[("__probe", 0)]
+
+    def evaluate(self, inputs: dict[tuple[str, int], int], bindings: dict, mask: int | None = None,
+                 state: dict[str, int] | None = None) -> dict[tuple[str, int], int]:
         cell_values: dict[tuple[str, str], int] = {}
         net_values: dict[str, int] = {}
         active: set[str] = set()
@@ -188,7 +213,13 @@ class MappedGraph:
                 if key not in cell_values:
                     cell = self.cells[raw["cell"]]
                     if cell["source_generic_kind"] == "REG":
-                        raise AssertionError("whole-design combinational evaluation reached REG")
+                        if state is None:
+                            raise AssertionError("whole-design combinational evaluation reached REG")
+                        if raw["pin"] != cell["physical"]["pin_map"]["q"]:
+                            raise AssertionError(f"{raw['cell']}: unexpected sequential output {raw['pin']}")
+                        cell_values[key] = state[raw["cell"]]
+                        values.append(cell_values[key])
+                        continue
                     ins, function = bindings[raw["cell"]]
                     args = {pin: net_value(self.load_net[(raw["cell"], pin)]) for pin in ins}
                     cell_values[key] = function(args) if mask is None else function(args, mask)
@@ -208,6 +239,100 @@ class MappedGraph:
         return result
 
 
+
+
+def packed_outputs(graph: MappedGraph, values: dict[tuple[str, int], int]) -> dict[str, int]:
+    return {name: sum(values[(name, lane)] << lane for lane in range(width))
+            for name, width in graph.outputs.items()}
+
+
+def scalar_inputs(doc: dict, case: dict[str, int]) -> dict[tuple[str, int], int]:
+    result = {}
+    for port in doc["inputs"]:
+        for lane in range(port["width"]):
+            result[(port["name"], lane)] = (case[port["name"]] >> lane) & 1
+    return result
+
+
+def next_register_states(graph: MappedGraph, inputs: dict[tuple[str, int], int],
+                         state: dict[str, int], bindings: dict, library: dict) -> dict[str, int]:
+    """Capture every DFF simultaneously from the pre-edge Liberty/network state."""
+    # Settle and validate the pre-edge network, including asynchronous outputs.
+    graph.evaluate(inputs, bindings, state=state)
+    following = {}
+    for name, cell in graph.cells.items():
+        if cell["source_generic_kind"] != "REG":
+            continue
+        lib_cell = library[cell["kind"]]
+        ff = lib_cell.group.first("ff")
+        if ff is None or ff.get("clocked_on") != cell["physical"]["pin_map"]["clk"]:
+            raise AssertionError(f"{name}: unsupported sequential clocking")
+        values = {pin: graph.net_value_for_validation(name, pin, inputs, bindings, state)
+                  for pin in cell["pins"]["ins"]}
+        values["IQ"] = state[name]
+        clear = ff.get("clear")
+        preset = ff.get("preset")
+        if clear and parse_expression(clear).evaluate(values):
+            value = 0
+        elif preset and parse_expression(preset).evaluate(values):
+            value = 1
+        else:
+            value = int(parse_expression(ff.get("next_state")).evaluate(values))
+        following[name] = value
+    return following
+
+
+def validate_register_file(graph: MappedGraph, bindings: dict, library: dict) -> dict:
+    if graph.doc["name"] != "register_file":
+        raise AssertionError("only the reviewed register-file stimulus is available")
+    from build_ladder import RegisterFileModel, register_file_vectors
+    cases = register_file_vectors(64)
+    registers = [name for name, cell in graph.cells.items() if cell["source_generic_kind"] == "REG"]
+    if len(registers) != 128:
+        raise AssertionError(f"expected 128 scalar registers, got {len(registers)}")
+    state = {name: 0 for name in registers}
+    word_ids = sorted({int(name.rsplit("/", 1)[1].split("[", 1)[0]) for name in registers})
+    if len(word_ids) != 16:
+        raise AssertionError(f"expected 16 register words, got {len(word_ids)}")
+    word_index = {word: index for index, word in enumerate(word_ids)}
+    reference = RegisterFileModel()
+    observations = 0
+    transitions = 0
+    writes = 0
+    for index, case in enumerate(cases):
+        low = dict(case, clk=0)
+        low_inputs = scalar_inputs(graph.doc, low)
+        got_low = packed_outputs(graph, graph.evaluate(low_inputs, bindings, state=state))
+        want_low = reference.read(low)
+        if got_low != want_low:
+            raise AssertionError(("pre-edge", index, case, got_low, want_low))
+        observations += 1
+        high = dict(case, clk=1)
+        high_inputs = scalar_inputs(graph.doc, high)
+        state = next_register_states(graph, high_inputs, state, bindings, library)
+        reference.edge(high)
+        transitions += len(state)
+        for name in registers:
+            # Mapped DFF IDs are the preserved generic register/bit IDs.
+            word, bit = (int(part) for part in name.rsplit("/", 1)[1].rstrip("]").split("["))
+            expected = (reference.words[word_index[word]] >> bit) & 1
+            if state[name] != expected:
+                raise AssertionError(("state-transition", index, name, state[name], expected))
+        writes += int(bool(case["we"]))
+        got_high = packed_outputs(graph, graph.evaluate(high_inputs, bindings, state=state))
+        want_high = reference.read(high)
+        if got_high != want_high:
+            raise AssertionError(("post-edge", index, case, got_high, want_high))
+        observations += 1
+    return {"cycles": len(cases), "whole_design_vectors": observations,
+            "state_bit_transitions_checked": transitions, "architectural_writes": writes,
+            "method": "72_cycle_liberty_next_state_vs_independent_architectural_reference",
+            "reference": "designs/tools/build_ladder.py:RegisterFileModel; register_file_vectors(64), seed 0",
+            "initial_state": "all 128 mapped flip-flops zero; generic architectural initial state",
+            "state_comparison": "all 128 mapped flip-flops compared to the architectural register after every edge",
+            "scope": "directed plus deterministic random temporal behavior; not exhaustive state-space or transistor-level proof"}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("artifacts", nargs="+")
@@ -223,7 +348,13 @@ def main() -> None:
         input_count = sum(graph.inputs.values())
         sequential = any(cell["source_generic_kind"] == "REG" for cell in doc["cells"])
         vectors = None
-        if not sequential and input_count <= args.exhaustive_input_limit:
+        method = None
+        sequential_report = None
+        if sequential:
+            sequential_report = validate_register_file(graph, bindings, _)
+            vectors = sequential_report["whole_design_vectors"]
+            method = sequential_report["method"]
+        elif input_count <= args.exhaustive_input_limit:
             vectors = 1 << input_count
             keys = [(name, lane) for name, width in graph.inputs.items() for lane in range(width)]
             # Evaluate every vector at once as exact integer bitsets.  Iterating
@@ -236,12 +367,14 @@ def main() -> None:
                 pattern = ((1 << block) - 1) << block
                 values[key] = sum(pattern << offset for offset in range(0, vectors, 2 * block))
             outputs = graph.evaluate(values, bitset_bindings, mask)
+            method = "exhaustive_liberty_evaluation"
             if any(value < 0 or value > mask for value in outputs.values()):
                 raise AssertionError("bit-parallel result escaped exact vector mask")
         report = {"artifact": artifact, "pdk": doc["pdk"], "input_bits": input_count,
                   "structural": structural, "liberty_evaluated_cells": len(bindings),
                   "whole_design_vectors": vectors,
-                  "whole_design_method": None if vectors is None else "exhaustive_liberty_evaluation",
+                  "whole_design_method": method,
+                  "sequential_temporal_validation": sequential_report,
                   "sequential_cell_validation": "map_cells.py" if sequential else None, "ok": True}
         reports.append(report)
         print(json.dumps(report, sort_keys=True), flush=True)

@@ -117,7 +117,7 @@ def test_area_connected_union_not_rectangle_sum():
 
 def test_gf180mcu_source_deck_has_core_rules():
     from pijl_silicon.drc import GF180MCU_DECK, gf180mcu_deck
-    assert len(GF180MCU_DECK.rules) == 53
+    assert len(GF180MCU_DECK.rules) == 58
     assert GF180MCU_DECK.rules[0].name == "NW.1a"
     assert gf180mcu_deck().as_dict() == GF180MCU_DECK.as_dict()
     r = drc.check(GF180MCU_DECK, {"m1": [[0, 0, 200, 500]]})
@@ -445,6 +445,17 @@ def test_copyup_nwell_check_plane_is_populated_from_local_source():
 
 
 @pytest.mark.slow
+def test_flattened_copyup_only_check_plane_is_source_backed_empty():
+    from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
+
+    resolver = DerivedLayerResolver(source_spec("gf180mcu", "/opt/pdks"), {})
+    # xnsubcheck sources nsubcheck and copies nsubcheck to itself.  In a flat
+    # cell there is no child contribution and no ordinary local declaration.
+    assert "nsubcheck" in resolver.check_definitions
+    assert resolver.selector("nsubcheck").shape == (0, 4)
+
+
+@pytest.mark.slow
 def test_copyup_check_planes_merge_source_contributions_without_cycles():
     resolver = drc.derived.DerivedLayerResolver(
         drc.derived.source_spec("sky130", "/opt/pdks"),
@@ -621,14 +632,27 @@ def test_gf180_wildcard_resdef_declares_absent_not_arbitrary_geometry():
         unknown.evaluate("and-not POLY2 UNKNOWN")
 
 
-def test_gf180_generic_comp_and_contact_names_remain_unresolved():
-    from pijl_silicon.drc.derived import DerivedLayerResolver, UnresolvedSelectorError, source_spec
+def test_gf180_curated_comp_and_contact_use_installed_drc_aliases():
+    from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
 
     resolver = DerivedLayerResolver(source_spec("gf180mcu", "/opt/pdks"), {})
-    for name in ("comp", "contact"):
-        with pytest.raises(UnresolvedSelectorError, match=name):
-            resolver.selector(name)
-    # Only the actual installed raw GDS/CIF identities are available.
+    by_name = {rule.name: rule for rule in drc.gf180mcu.deck().rules}
+    assert by_name["DF.1a_lv"].layers == ("alldifflv",)
+    assert by_name["DF.9_lv"].layers == ("alldifflv",)
+    assert by_name["CO.1"].layers == ("allcont",)
+    assert by_name["CO.2"].layers == ("allcont", "allcont")
+    assert by_name["CO.3"].layers == ("pc/a", "*poly")
+    assert [by_name[name].layers for name in
+            ("CO.4", "CO.4#2", "CO.4#3", "CO.4#4", "CO.4#5", "CO.4#6")] == [
+        ("ndc/a", "*ndiff"), ("nsc/a", "*nsd"),
+        ("pdc/a", "*pdiff"), ("psc/a", "*psd"),
+        ("ndic/a", "*ndiode"), ("pdic/a", "*pdiode"),
+    ]
+    translated = {rule.name: rule for rule in drc.gf180mcu.magic_deck().rules}
+    for name in ("CO.3", "CO.4", "CO.4#2", "CO.4#3", "CO.4#4", "CO.4#5", "CO.4#6"):
+        assert translated[name].layers == by_name[name].layers
+    # Enclosure uses each source contact's active image, never a union of
+    # unrelated contacts.  Raw CIF sources are not promoted into Magic aliases.
     assert resolver._source("DIFF").size == 0
     assert resolver._source("CONT").size == 0
 
@@ -648,11 +672,11 @@ def test_gf180_ldd_paint_is_not_fabricated_from_gds_contacts():
     assert resolver.selector("mvndiff").tolist() == [[0, 0, 1000, 1000]]
     assert resolver.selector("mvndc").size > 0
     for selector in ("ldndiff", "ldpdiff", "ldndc", "ldpdc"):
-        with pytest.raises(UnresolvedSelectorError, match=selector):
-            resolver.selector(selector)
+        assert resolver.selector(selector).shape == (0, 4)
+    assert resolver.selector("alldiffmv").tolist() == [[0, 0, 1000, 1000]]
 
 
-def test_gf180_ldd_unresolved_propagates_to_active_aliases():
+def test_gf180_ldd_empty_input_propagates_to_active_aliases():
     from pijl_silicon.drc.derived import DerivedLayerResolver, UnresolvedSelectorError, source_spec
 
     raw = {"COMP": [(0, 0, 1000, 1000)], "DUALGATE": [(0, 0, 1000, 1000)],
@@ -661,12 +685,11 @@ def test_gf180_ldd_unresolved_propagates_to_active_aliases():
     resolver = DerivedLayerResolver(source_spec("gf180mcu", "/opt/pdks"), raw)
     assert resolver.selector("mvndiff").size > 0
     assert resolver.selector("mvndc").size == 0
-    with pytest.raises(UnresolvedSelectorError, match="contact"):
-        resolver.selector("contact")
+    assert resolver.selector("alldiffmv").tolist() == [[0, 0, 1000, 1000]]
     with pytest.raises(UnresolvedSelectorError, match="comp"):
         resolver.selector("comp")
-    with pytest.raises(UnresolvedSelectorError, match="ldndiff"):
-        resolver.selector("alldiffmv")
+    with pytest.raises(UnresolvedSelectorError, match="contact"):
+        resolver.selector("contact")
 
 
 def test_overhang_and_surround_allow_exact_minimum_boundary():
@@ -701,3 +724,62 @@ def test_gf180_active_contact_image_classifies_raw_cut_by_residue():
                      {"pc/a": resolver.selector("pc/a"),
                       "*poly": resolver.selector("*poly")})["ok"] is True
 
+
+
+def test_directional_surround_uses_both_thresholds_as_alternatives():
+    rule = drc.Rule("CO.6", "surround", ("cut", "metal"), 55, 35, "directional")
+    cut = [(0, 0, 160, 260)]
+    # Exact (55,35) and (35,55) both satisfy one complete opposite-side pair.
+    for outer in ([(-55, -35, 215, 295)], [(-35, -55, 195, 315)]):
+        assert drc.check(drc.Deck("directional", (rule,)), {"cut": cut, "metal": outer})["ok"]
+    # Neither pair reaches its threshold.
+    assert not drc.check(drc.Deck("directional", (rule,)),
+                         {"cut": cut, "metal": [(-35, -34, 195, 294)]})["ok"]
+
+
+def test_triggered_overhang_ignores_channel_sides_and_checks_endcaps():
+    rule = drc.Rule("PL.4", "overhang", ("poly", "fet", "active"), 220)
+    # Vertical gate: exact 220 nm at top/bottom, no poly outside channel sides.
+    layers = {"fet": [(100, 100, 300, 500)],
+              "poly": [(150, -120, 250, 720)],
+              "active": [(100, -120, 300, 720)]}
+    deck = drc.Deck("triggered-overhang", (rule,))
+    assert drc.check(deck, layers)["ok"]
+    short = dict(layers, poly=[(150, -100, 250, 720)])
+    assert drc.check(deck, short)["ok"] is False
+    # Removing non-fet active removes the multi-plane trigger; this is not
+    # treated as permission to infer a generic four-sided enclosure.
+    assert drc.check(deck, dict(short, active=[]))["ok"]
+
+
+def test_gf180_metal_plane_contact_image_is_not_active_residue():
+    from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
+    raw = {"CONTACT": [(0, 0, 230, 1030)],
+           "POLY2": [(-130, -65, 360, 1095)],
+           "METAL1": [(-55, -35, 285, 1065)]}
+    resolver = DerivedLayerResolver(source_spec("gf180mcu", "/opt/pdks"), raw)
+    # Magic GDS import retains the classified cut on the metal plane.  The
+    # CIF-output grow/shrink recipe is not an imported contact enclosure.
+    assert resolver.selector("pc/m1").tolist() == [[0, 0, 230, 1030]]
+    metal = resolver.evaluate("m1")
+    # Enclose the generated metal-plane image at the two exact thresholds.
+    metal = np.concatenate([metal, np.array([[-305, -285, 535, 1315]])])
+    rule = drc.Rule("CO.6", "surround", ("pc/m1", "m1"), 55, 35, "directional")
+    assert drc.check(drc.Deck("gf180-co6", (rule,)),
+                     {"pc/m1": resolver.selector("pc/m1"), "m1": metal})["ok"]
+
+
+def test_gf180_metal_contact_image_uses_connected_imported_cuts():
+    from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
+
+    # Magic gds read of the real inverter saves these two classified cuts as
+    # one polycontact spanning [785,1415,1015,2115] nm.  The CIF-output grow
+    # 145 / shrink 140 recipe is not an imported metal-plane enclosure.
+    raw = {"CONTACT": [(790, 1420, 1010, 1640), (790, 1890, 1010, 2110)],
+           "POLY2": [(540, 1170, 1260, 2360)],
+           "METAL1": [(710, 1200, 1035, 2200)]}
+    resolver = DerivedLayerResolver(source_spec("gf180mcu", "/opt/pdks"), raw)
+    assert resolver.selector("pc/a").tolist() == [
+        [790, 1420, 1010, 1640], [790, 1890, 1010, 2110]]
+    assert resolver.selector("pc/m1").tolist() == [
+        [790, 1420, 1010, 1640], [790, 1890, 1010, 2110]]

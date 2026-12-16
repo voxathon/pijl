@@ -321,8 +321,12 @@ def _candidate_arcs(report: Any, kind: str) -> tuple[dict[str, dict[str, float]]
             # transition.  Keying an inverter by its input edge transposes
             # both arcs and can hide the error when rise/fall values agree.
             transition = arc.get("output_transition")
-            expected_in = (("fall" if transition == "rise" else "rise")
-                           if kind == "clkinv" else transition)
+            if kind == "clkinv":
+                expected_in = "fall" if transition == "rise" else "rise"
+            else:
+                # A falling-edge DFF launches on CLKN fall for both Q edges.
+                # The reference deck and measurements are keyed by Q edge.
+                expected_in = "fall"
             if (transition not in ("rise", "fall") or transition in arcs
                     or arc.get("input_transition") != expected_in):
                 errors.append("duplicate or invalid candidate transition")

@@ -225,6 +225,13 @@ def translate_magic_drc(text: str, *, scalefactor: int,
         if len(values) > 1:
             converted.append(values[1] * unit)
         rule_name = _rule_name(message, lineno, used)
+        if (kind == "overhang" and selectors[0].startswith("*poly")
+                and selectors[1] == "allfetsnonnat" and name.startswith("gf180mcu")):
+            # DRCtech.c:drcOverhang installs a multi-plane triggered check:
+            # non-fet active paint is required on the active plane.  Without
+            # this context a two-layer enclosure approximation would invent
+            # channel-side checks.  The resolver keeps the plane explicit.
+            selectors.append("allactivenonfet/a")
         rules.append(Rule(
             name=rule_name, kind=kind, layers=tuple(selectors),
             value=converted[0], value2=converted[1] if len(converted) > 1 else 0,

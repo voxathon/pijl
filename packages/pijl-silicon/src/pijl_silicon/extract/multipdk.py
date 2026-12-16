@@ -116,8 +116,9 @@ def extract_cmos(source, pdk, top):
             net_for_region[index] = net
     net_count = len(components)
     labels = {}
+    public_labels = {}
     label_layers = ({(68, 5): "metal1", (67, 5): "li1", (66, 5): "poly"} if sky else
-                    {(8, 25): "metal1", (5, 25): "poly"})
+                    {(8, 25): "metal1", (8, 2): "metal1", (5, 25): "poly"})
     for text in texts:
         kind = label_layers.get((text.layer, text.datatype))
         if kind is None or text.text is None:
@@ -128,6 +129,12 @@ def extract_cmos(source, pdk, top):
         if len(hits) != 1:
             raise ExtractionError(f"label {text.text!r} reaches {len(hits)} nets")
         labels.setdefault(hits[0], []).append(_label_net(text.text))
+        # A routed wrapper carries both the child pin and external port on
+        # one physical net.  Only text attached at the requested top level
+        # declares a public wrapper port; preserve the child spelling as an
+        # alias, exactly as the GF180 hierarchical extractor does.
+        if text.path == (layout.top,):
+            public_labels.setdefault(hits[0], []).append(_label_net(text.text))
     flattened = [label for values in labels.values() for label in values]
     if len(flattened) != len(set(flattened)):
         # Multiple identical texts on one physical net are ordinary redundant
@@ -135,7 +142,13 @@ def extract_cmos(source, pdk, top):
         if len(set(flattened)) != sum(len(set(values)) for values in labels.values()):
             raise ExtractionError("duplicate/conflicting physical net labels")
         labels = {net: sorted(set(values)) for net, values in labels.items()}
-    names = {net: (sorted(labels[net])[0] if net in labels else f"__net_{net}") for net in range(net_count)}
+    aliases = {net: sorted(set(values)) for net, values in labels.items()}
+    public = {net: sorted(set(values)) for net, values in public_labels.items()}
+    flattened = [label for values in aliases.values() for label in values]
+    if len(set(flattened)) != sum(len(values) for values in aliases.values()):
+        raise ExtractionError("one physical port label occurs on multiple nets")
+    names = {net: ((public.get(net) or aliases.get(net) or [f"__net_{net}"])[0])
+             for net in range(net_count)}
 
     def labels_of(mapping):
         return {label for values in mapping.values() for label in values}
@@ -208,12 +221,18 @@ def extract_cmos(source, pdk, top):
                               _um(y1-y0), _um(x1-x0), _um2(nonfet[left].area_nm2),
                               _um2(nonfet[right].area_nm2), _um(nonfet[left].perimeter_nm),
                               _um(nonfet[right].perimeter_nm)))
-    ports = tuple(dict.fromkeys(label for net in range(net_count) for label in labels.get(net, ())))
+    all_labels = sorted({label for values in public.values() for label in values})
+    ports = tuple(label for net in range(net_count) for label in public.get(net, ()))
     if sky:
+        # Well-marker labels are not attached to routing metal.  Keep the
+        # existing physical-cell behavior, but do not re-add child routing
+        # aliases (A/Y) as public ports on a routed wrapper.
         for text in texts:
-            if text.text in ("VPB", "VNB") and _label_net(text.text) not in ports:
+            if (text.text in ("VPB", "VNB") and text.path == (layout.top,)
+                    and _label_net(text.text) not in ports):
                 ports += (_label_net(text.text),)
-    nets = [{"name": names[net], "port": net in labels, "labels": sorted(labels.get(net, [])),
+    nets = [{"name": names[net], "port": names[net] in all_labels,
+             "labels": aliases.get(net, []),
              "resistance_ohm": None, "capacitance_farad": None} for net in range(net_count)]
     diagnostics = {"device_count": len(devices), "wire_rc": "not_implemented",
                    "geometry_model": "sky130 LICON/LI1/MCON" if sky else "IHP CONT/Metal1",

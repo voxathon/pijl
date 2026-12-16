@@ -419,6 +419,51 @@ def test_sky130_li6_real_magic_oq010_regression():
         sys.path.remove(str(ORACLE))
 
 
+class CellDRCAgreementTests(unittest.TestCase):
+    """Agreement needs executed-rule evidence, not two zero totals."""
+
+    def test_zero_zero_requires_complete_deck_and_matches_duplicate_ids(self):
+        import compare_cell_drc
+        from pijl_silicon.drc.engine import Deck, Rule
+
+        deck = Deck("control", [
+            Rule("CO.4", "surround", message="Diffusion overlap (CO.4)"),
+            Rule("CO.4#2", "surround", message="Diffusion overlap (CO.4)"),
+            Rule("CO.6", "surround", message="Metal overlap (CO.6)"),
+        ])
+        magic = {"valid": True, "reasons": [], "reason_ids": []}
+        ours = {"valid": True, "by_rule": {},
+                "executed_rules": ["CO.4", "CO.4#2", "CO.6"],
+                "unsupported_rules": []}
+        self.assertEqual(compare_cell_drc.agreement(deck, magic, ours),
+                         (True, "Complete deck executed; per-source-reason counts agree (including empty counts)."))
+        missing = dict(ours)
+        missing.pop("executed_rules")
+        self.assertIsNone(compare_cell_drc.agreement(deck, magic, missing)[0])
+        partial = dict(ours, executed_rules=["CO.4", "CO.4#2"])
+        self.assertIsNone(compare_cell_drc.agreement(deck, magic, partial)[0])
+
+    def test_reason_counts_and_unidentified_reasons_remain_strict(self):
+        import compare_cell_drc
+        from pijl_silicon.drc.engine import Deck, Rule
+
+        deck = Deck("control", [
+            Rule("CO.4", "surround", message="Diffusion overlap (CO.4)"),
+            Rule("CO.4#2", "surround", message="Diffusion overlap (CO.4)"),
+        ])
+        executed = [rule.name for rule in deck.rules]
+        magic = {"valid": True, "reasons": ["x (CO.4)"], "reason_ids": ["CO.4"]}
+        ours = {"valid": True, "by_rule": {"CO.4#2": 1},
+                "executed_rules": executed, "unsupported_rules": []}
+        self.assertIs(compare_cell_drc.agreement(deck, magic, ours)[0], True)
+        self.assertIs(compare_cell_drc.agreement(
+            deck, magic, dict(ours, by_rule={"CO.4#2": 2}))[0], False)
+        unidentified = dict(magic, reasons=["opaque error"], reason_ids=[])
+        self.assertIsNone(compare_cell_drc.agreement(deck, unidentified, ours)[0])
+        invalid = dict(ours, valid=False)
+        self.assertIsNone(compare_cell_drc.agreement(deck, magic, invalid)[0])
+
+
 @pytest.mark.slow
 def test_real_cell_drc_comparison_preserves_execution_blocker():
     """Magic can be valid while our full deck is not yet resolvable."""
@@ -659,6 +704,34 @@ class ArbitraryLayoutOracleTests(unittest.TestCase):
             "ihp-sg13g2": "sg13g2_inv_1",
         })
 
+    def test_non_gf_interface_comes_from_reference_not_assumed_wrapper(self):
+        module = load("layout_verification")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            reference = root / "reference.cdl"
+            reference.write_text(
+                ".subckt arbitrary alpha omega rail_high rail_low\n"
+                "X0 omega alpha rail_high rail_low arbitrary_child\n"
+                ".ends arbitrary\n", encoding="utf-8")
+            # A minimal valid GDS with no top TEXT is sufficient: diagnostics
+            # must report the reference's own missing ports on sky130 rather
+            # than raising the former non-GF unbound-local exception.
+            import struct
+            def rec(kind, dtype, payload=b""):
+                return struct.pack(">HBB", len(payload) + 4, kind, dtype) + payload
+            gds = root / "layout.gds"
+            gds.write_bytes(
+                rec(0x05, 0x02, b"\0" * 24)
+                + rec(0x06, 0x06, b"arbitrary\0") + rec(0x07, 0x00)
+                + rec(0x04, 0x00))
+            result = module.interface_diagnostics(
+                gds, reference, "sky130", "arbitrary")
+        self.assertEqual(result["reference_topology_diagnostic"]["ports"],
+                         ["alpha", "omega", "rail_high", "rail_low"])
+        self.assertEqual(result["layout_text_diagnostic"]["missing_ports"],
+                         ["alpha", "omega", "rail_high", "rail_low"])
+        self.assertFalse(result["layout_text_diagnostic"]["port_contract_met"])
+
 
 class LayoutContractDiagnosticTests(unittest.TestCase):
     """Small synthetic records test diagnostics, never fabricated LVS evidence."""
@@ -699,7 +772,16 @@ class LayoutContractDiagnosticTests(unittest.TestCase):
         self.assertEqual(report["missing_ports"], ["a"])
         self.assertEqual(report["non_importable_top_texts"][0]["texttype"], 0)
 
-    def test_gf_pin_text_and_duplicate_detection(self):
+    def test_sky_pin_boundaries_are_not_misreported_as_text_identity(self):
+        module = load("layout_diagnostics")
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "sky.gds"
+            self.gds(path, [(68, 16, "a"), (68, 5, "a")])
+            report = module.gds_report(path, "sky130", "inverter", ["a"])
+        self.assertEqual(report["non_importable_top_texts"][0]["texttype"], 16)
+        self.assertEqual(report["importable_top_texts"][0]["texttype"], 5)
+        self.assertEqual(report["missing_ports"], [])
+
         module = load("layout_diagnostics")
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "pin.gds"
@@ -925,8 +1007,8 @@ Circuits match uniquely.
         self.assertFalse(result["mismatch_valid"])
 
 
-def test_sta_clkinv_candidate_arcs_are_keyed_by_output_transition():
-    """The ngspice deck and measurements are indexed by output transition."""
+def test_sta_clkinv_and_falling_edge_dff_use_independent_edge_rules():
+    """Output-edge keys do not determine CLKN's falling-edge direction."""
     import sta_ngspice
     thresholds = {
         "input_threshold_pct_rise": 50, "input_threshold_pct_fall": 50,
@@ -967,6 +1049,44 @@ def test_sta_clkinv_candidate_arcs_are_keyed_by_output_transition():
     result = sta_ngspice.compare(candidate, reference, "clkinv")
     assert result["candidate_valid"] and result["oracle_valid"]
     assert result["comparison_complete"] and result["agree"], result
+    assert result["tolerance"] == {"relative": 0.10, "absolute_s": 5e-12,
+        "note": "comparison tolerance only; not a foundry accuracy or stage-pass criterion"}
+
+    dff_spec = sta_ngspice.SPECS["dffnq"]
+    dff_arcs = []
+    dff_measurements = {}
+    for output_edge, delay, slew in (("rise", 51e-12, 52e-12),
+                                     ("fall", 71e-12, 72e-12)):
+        dff_arcs.append({
+            "cell": dff_spec["cell"],
+            "from": f"{dff_spec['instance']}.{dff_spec['input']}",
+            "to": f"{dff_spec['instance']}.{dff_spec['output']}",
+            "input_transition": "fall", "output_transition": output_edge,
+            "delay_s": delay, "output_slew_s": slew, "extrapolated": [],
+        })
+        dff_measurements[output_edge] = {
+            "delay_s": delay, "output_slew_s": slew,
+        }
+    dff_candidate = {
+        "format": "pijl-silicon-sta", "version": 1,
+        "design": dff_spec["design"],
+        "library": str(sta_ngspice.source_paths(Path("/opt/pdks"))[1]),
+        "thresholds": thresholds,
+        "net_loads_f": {dff_spec["output_port"]: dff_spec["load_f"]},
+        "pins": {"clk": {edge: {"slew_s": 20e-12}
+                         for edge in ("rise", "fall")}},
+        "arc_delays": dff_arcs,
+    }
+    parsed, errors = sta_ngspice._candidate_arcs(dff_candidate, "dffnq")
+    assert errors == []
+    assert set(parsed) == {"rise", "fall"}
+    result = sta_ngspice.compare(dff_candidate, {
+        "oracle_valid": True, "errors": [],
+        "measurements": dff_measurements,
+    }, "dffnq")
+    assert result["candidate_valid"] and result["oracle_valid"]
+    assert result["comparison_complete"] and len(result["comparisons"]) == 4
+    assert result["agree"], result
     assert result["tolerance"] == {"relative": 0.10, "absolute_s": 5e-12,
         "note": "comparison tolerance only; not a foundry accuracy or stage-pass criterion"}
 

@@ -135,26 +135,91 @@ def _site(pdk):
     raise ValueError(f"{pdk.name}: no CORE site in LEF")
 
 
-def _pins(netlist, die, rows, site_width, site_height):
+def _pins(pdk, netlist, die, rows, site_width, site_height):
+    """Assign each top-level port a unique, routing-track boundary point.
+
+    Vertical boundary tracks use the same second-layer pitch/offset as the
+    established route backend. Rows provide an initial order, but are not a
+    capacity limit: dense designs continue up each side on the actual routing
+    grid. Coordinates are integer DBU and never share a terminal.
+    """
     x0, y0, x1, y1 = die
     ins = [(p["name"], p.get("width", 1)) for p in netlist.get("inputs", ())]
     outs = [(p["name"], p.get("width", 1)) for p in netlist.get("outputs", ())]
-    total = sum(w for _, w in ins) + sum(w for _, w in outs)
+    pitch, offset = _boundary_track(pdk)
+    y_values = []
+    y = _first_track(y0, pitch, offset)
+    while y <= y1:
+        y_values.append(y)
+        y += pitch
+    capacity = len(y_values)
+    ins_count = sum(width for _, width in ins)
+    outs_count = sum(width for _, width in outs)
+    if max(ins_count, outs_count) > capacity:
+        raise PlacementError(
+            f"die side has {capacity} routing tracks but needs "
+            f"{max(ins_count, outs_count)} top-level pins")
+    if not capacity and (ins_count or outs_count):
+        raise PlacementError("die has no routing track for top-level pins")
+
+    def positions(count):
+        # Centre a contiguous group on the row centreline when possible. The
+        # extra tracks around it are intentional: all pins remain distinct
+        # even when there are many more ports than standard-cell rows.
+        start = max(0, (capacity - count) // 2)
+        return y_values[start:start + count]
+
     pins = []
-    index = 0
-    for direction, ports in (("INPUT", ins), ("OUTPUT", outs)):
+    for direction, ports, x, count in (
+            ("INPUT", ins, x0, ins_count), ("OUTPUT", outs, x1, outs_count)):
+        ys = iter(positions(count))
         for name, width in ports:
             for lane in range(width):
                 label = name if width == 1 else f"{name}[{lane}]"
-                y = rows[index % len(rows)].y + site_height // 2 if rows else y0
-                x = x0 if direction == "INPUT" else x1
-                pins.append({"name": label, "direction": direction, "x": x, "y": y})
-                index += 1
-    if total and len(rows) < total:
-        # Reusing a side is legal for zero-area DEF port markers. Keep the
-        # assignment deterministic and report this compact boundary estimate.
-        pass
+                pins.append({"name": label, "direction": direction,
+                             "x": x, "y": next(ys)})
     return tuple(pins)
+
+
+def _boundary_track(pdk):
+    """Integer vertical-track pitch/offset from the installed technology LEF."""
+    lines = Path(pdk.tech_lef_path).read_text(encoding="utf-8").splitlines()
+    i = 0
+    while i < len(lines):
+        bits = lines[i].strip().split()
+        if len(bits) == 2 and bits[0].upper() == "LAYER":
+            name = bits[1]
+            body = []
+            j = i + 1
+            while j < len(lines) and not (lines[j].strip().startswith("END ") and lines[j].strip().split()[1:2] == [name]):
+                body.append(lines[j].strip())
+                j += 1
+            values = {b.split()[0].upper(): [v for v in b.split()[1:] if v != ";"]
+                      for b in body if b.split()}
+            if values.get("TYPE", [""])[0].upper() == "ROUTING":
+                direction = values.get("DIRECTION", [""])[0].upper()
+                pitch = values.get("PITCH", [])
+                offset = values.get("OFFSET", ["0"])
+                if direction and pitch:
+                    axis = 1 if direction == "HORIZONTAL" else 0
+                    pitch_value = float(pitch[min(axis, len(pitch) - 1)])
+                    offset_value = float(offset[min(axis, len(offset) - 1)])
+                    step = _um(pitch_value, 2000)
+                    base = _um(offset_value, 2000)
+                    if direction == "HORIZONTAL":
+                        # Metal1 pins are horizontal; Metal2 is the vertical
+                        # routing grid used by route.grid for via access.
+                        i = j + 1
+                        continue
+                    return step, base
+            i = j + 1
+        else:
+            i += 1
+    raise PlacementError(f"{pdk.name}: no vertical routing track for top-level pins")
+
+
+def _first_track(minimum, pitch, offset):
+    return offset + math.ceil(Fraction(minimum - offset, pitch)) * pitch
 
 
 def _expand_registers(pdk, netlist: dict) -> dict:
@@ -269,7 +334,7 @@ def initial_placement(netlist: dict, pdk, *, seed: int = 0) -> Placement:
         locations[c.name] = (offsets[target], target * sh, "FS" if target % 2 else "N")
         offsets[target] += c.width
     placed = tuple(PlacedCell(c, *locations[c.name]) for c in cells)
-    pins = _pins(netlist, die, rows, sw, sh)
+    pins = _pins(pdk, netlist, die, rows, sw, sh)
     nets = _nets(netlist, cells, pins)
     result = Placement(netlist.get("name", "design"), pdk.name, seed, 2000, sw, sh,
                        die, rows, placed, pins, nets, {}, ())
@@ -506,6 +571,10 @@ def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
         raise PlacementError("iterations must be a non-negative integer")
     try:
         initial = initial_placement(netlist, pdk, seed=seed)
+        # Keep the expanded (including per-bit REG) netlist for boundary-pin
+        # regeneration after a utilization resize.  Rebuilding from the raw
+        # netlist would lose REG lane names and feedback connectivity.
+        expanded = _expand_registers(pdk, netlist)
         # Utilization changes whole-site core capacity without overlaps.
         if utilization != 0.7:
             width = max((c.cell.width for c in initial.cells), default=initial.site_width)
@@ -517,6 +586,8 @@ def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
             initial.die_area = (0, 0, width, initial.die_area[3])
             initial.rows = tuple(Row(r.name, r.site, r.x, r.y, width // initial.site_width, r.orientation)
                                  for r in initial.rows)
+            initial.pins = _pins(pdk, expanded, initial.die_area, initial.rows,
+                                 initial.site_width, initial.site_height)
             initial.metrics = metrics(initial)
             initial.history = ({"iteration": 0, "hpwl_2x_dbu": hpwl(initial), **congestion(initial)},)
         return optimize(initial, iterations=iterations)
