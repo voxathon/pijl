@@ -247,3 +247,13 @@ def test_drc_input_and_output_failures_have_stable_nonzero_status(tmp_path, caps
 def test_sta_missing_input_is_honest(capsys):
     assert main(["sta", "missing.json", "--pdk", "gf180mcu"]) == 1
     assert "pijl silicon: sta:" in capsys.readouterr().err
+
+
+def test_sta_output_creates_missing_parent(tmp_path, monkeypatch, capsys):
+    design = tmp_path / "design.json"
+    design.write_text('{"cells":[],"nets":[]}', encoding="utf-8")
+    output = tmp_path / "new" / "nested" / "sta.json"
+    assert main(["sta", str(design), "--pdk", "gf180mcu", "--output", str(output)]) == 0
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert report["format"] == "pijl-silicon-sta"
+    assert capsys.readouterr().out == ""

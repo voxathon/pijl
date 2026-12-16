@@ -16,6 +16,8 @@ def _emit(text: str, output: Path | None = None) -> None:
     if output is None:
         print(text, end="" if text.endswith("\n") else "\n")
     else:
+        # CLI output paths are user-facing products, not pre-created temp files.
+        output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(text if text.endswith("\n") else text + "\n",
                           encoding="utf-8", newline="\n")
 
