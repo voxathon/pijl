@@ -199,10 +199,17 @@ def write_routed_gds(result, path, pdk):
         point,_rect = _top_pin_geometry(pin,result.layers,unit)
         x,y=point.x,point.y
         candidates=[(name,box) for name,box in route_boxes.get(pin.net,())
-                    if name.lower() in {"metal1","met1"} and _inside((x,y),box)]
+                    if ALIASES[pdk.name].get(name.lower(), name.lower()) in text_layers
+                    and _inside((x,y),box)]
         if not candidates:
             raise ValueError(f"DEF pin {pin.name} has no connected routed-metal label point")
-        layer_name,box=candidates[0]
+        # The DEF pin's actual routing layer is authoritative. Do not force a
+        # Metal2 top pin onto a Metal1 rectangle merely to find a label.
+        same_layer=[item for item in candidates
+                    if ALIASES[pdk.name].get(item[0].lower(), item[0].lower())
+                       == ALIASES[pdk.name].get(result.layers[point.layer].name.lower(),
+                                                result.layers[point.layer].name.lower())]
+        layer_name,box=(same_layer or candidates)[0]
         labels.append((pin.name,layer_name,x,y))
     # One label per physical supply net, at a connected top-cell rail centre.
     # Well/body supplies have no rail, so their own well PORT is sufficient.
