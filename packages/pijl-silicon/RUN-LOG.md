@@ -1,3 +1,40 @@
+## 2026-12-16 — current-main accounting and live physical blockers (silicon-core/ce0c)
+
+* Core is now fast-forwarded to exact integrated main `3cb9ca1f30`; no core
+  implementation is pending. The only completed current-accounting baseline
+  remains exact main `6e8276304d`: the full unfiltered command
+  `PDK_ROOT=/opt/pdks DISPLAY=:99
+  PYTHONPATH=packages/pijl-silicon/src:src uv run --no-project --with numpy
+  --with scipy --with pytest python -m pytest -q
+  packages/pijl-silicon/tests` independently completed here as **292 passed,
+  1 skipped, 3 subtests passed in 1530.16s** (pytest rc 0). Integrator/47ae
+  independently reproduced **292 passed, 1 skipped, 3 subtests passed in
+  1559.64s** on that same main. These totals do not apply to later merges.
+* A core full-suite attempt on exact main `70259edff7` hit the 1800 s shell
+  timeout and therefore supplies **no pass/fail/skip total**. Per proctor
+  coordination, integrator/47ae alone owns further full unfiltered runs; core
+  will record its exact tested SHA and totals rather than launch a competing
+  run. Stage 0 remains unclaimed: suite health is not physical DRC/LVS,
+  fixture freeze, a score, or a proctor sign-off.
+* Main `3cb9ca1f30` now includes the reconciled strict physical oracle, real
+  routed-RC skeleton, route labels/off-track entry, STA diagnostics, mapped
+  placement and simultaneous-latch scheduler. Independent f86 physical
+  evidence remains red: GDS SHA-256
+  `7245336e8bc15058fb1e2add2822cc8c1325781719de3532cd1ca64d7d9bd964`
+  has all six requested text identities but **four Magic M1.2a regions**
+  ([3,240,95,278], [3,236,95,240], [95,240,141,278], [95,236,141,240]).
+  Top I/ZN and VDD/VSS shapes do not touch the corresponding child terminals;
+  netgen explicitly reports **six layout nets versus five reference nets** and
+  `Netlists do not match.` Labels alone are not connectivity. Route/bc20 owns
+  the geometry correction and oracle/ebb7 the unchanged strict rerun.
+* DRC remains partial and non-parity. At tested DRC handoff `38d19318b3`,
+  source selector resolution was GF180 84/118, sky130 81/165, IHP 64/143;
+  real GF180 `inv_1` produced 31 ours-vs-Magic mismatches on a partial deck,
+  while full-deck adaptation still fails closed. Later DRC work is not a clean
+  or parity claim. Routed RC is a fail-closed skeleton with an open real
+  integration mismatch, not extracted-load timing evidence. STA/ngspice and
+  remaining simulator comparisons likewise must not be inferred green.
+
 ## 2026-12-16 — ongoing core handoff boundary (silicon-core/8f44)
 
 * Current integrated-main baseline is `6e8276304d`; core tip `8c2c6f52d5` is

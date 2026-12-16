@@ -434,23 +434,17 @@ class DerivedLayerResolver:
                     self.copyup_declarations.append((definition.name, definition.lineno, index,
                                                      tuple(operands), bare_operand))
         self.check_copyups = {name: tuple(entries) for name, entries in self.check_copyups.items()}
-        # CIFtech adds each contact residue to the contact's CIF paint mask.
-        # Project raw contact cuts through the copied-up active residue plane
-        # used by the installed contact predicates.  This is an input-side
-        # residue projection, not a claim that an ordinary active contact is
-        # an LDD device.  GF180 ldndc has no standalone CIF declaration; its
-        # active residue is nevertheless the mvndifcheck plane at CONTACT.
+        # GDS input does not create ldndiff/ldpdiff or ldndc/ldpdc.
+        # The installed CIF-input stream has no definitions for these four
+        # Magic types.  They are *drawn* LDD paints whose only installed
+        # source recipe is CIF-output generation (ldbreak/ldbreak1/ldbreak2
+        # and MVNSD/MVPSD).  Do not manufacture them by intersecting CONTACT
+        # with ordinary active check paint: that invents tiny active pieces
+        # under every ordinary contact and turns a DRC-clean cell into a
+        # diffusion violation.  They remain unresolved until an independent
+        # source-faithful LDD input derivation is implemented.
         self.contact_residues: dict[str, str] = {}
         self.contact_cuts: dict[str, str] = {}
-        if spec.family == "gf180mcuD":
-            for contact, check_plane in (("ldndc", "mvndifcheck"),
-                                         ("ldpdc", "mvpdifcheck")):
-                if contact in self.contacts and check_plane in self.check_definitions:
-                    residue = self.contacts[contact][0]
-                    if residue not in self.definitions:
-                        self.contact_residues[residue] = check_plane
-                if contact in self.contacts and contact not in self.definitions:
-                    self.contact_cuts[contact] = "CONT"
         self.ignored_sources = parser.ignored_sources
         self.label_sources = parser.label_sources
         # Magic's aliases table uses physical type names; these are aliases of
@@ -729,16 +723,6 @@ class DerivedLayerResolver:
         if name in self.geometry:
             return self.geometry[name]
         definition = self.definitions.get(name)
-        if definition is None and name in self.contact_cuts:
-            result = self._source(self.contact_cuts[name])
-            self.geometry[name] = result
-            return result
-        if definition is None and name in self.contact_residues:
-            # Raw CONTACT is intersected with the already-derived active
-            # residue; CONTACT itself is never grown into a contact marker.
-            result = self._and(self._source("CONT"), self._source(self.contact_residues[name]))
-            self.geometry[name] = result
-            return result
         if definition is None and name in self.derived_synonyms:
             target = self.derived_synonyms[name]
             result = self.evaluate(target)
