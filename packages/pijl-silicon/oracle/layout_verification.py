@@ -1,0 +1,269 @@
+#!/usr/bin/env python3
+"""Independent Magic DRC/extraction and netgen-lvs for an arbitrary GDS cell.
+
+The caller supplies the reference SPICE explicitly or selects an installed
+cell.  This module never infers schematic connectivity, rewrites a netlist,
+filters DRC reasons, or treats a zero exit status as success.  Positive and
+negative controls are separate cases and retain complete tool logs.
+
+``lvs_match`` requires netgen's explicit unique circuit/netlist match and
+completion.  Netgen 1.5.133 does not print a separate equivalent-pins line on
+these successful comparisons; that absence is reported rather than converted
+into a pin claim.  A removed-device reference is a negative control, not a
+normalized mismatch.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+from decimal import Decimal
+from typing import Sequence
+
+ROOT = Path(__file__).resolve().parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from environment import INSTALLED, sha256, variant_root  # noqa: E402
+from magic_drc import parse_result, script as drc_script  # noqa: E402
+from magic_probe import gds_path, magicrc_path  # noqa: E402
+
+DEFAULT_CELLS = {
+    "gf180mcu": "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+    "sky130": "sky130_fd_sc_hd__inv_1",
+    "ihp-sg13g2": "sg13g2_inv_1",
+}
+
+
+def paths(root: Path, family: str) -> dict[str, Path]:
+    variant = variant_root(root, family)
+    library = INSTALLED[family]["library"]
+    return {
+        "gds": gds_path(root, family),
+        "magicrc": magicrc_path(root, family),
+        "netgen": variant / "libs.tech" / "netgen" / f"{INSTALLED[family]['variant']}_setup.tcl",
+        "reference": variant / "libs.ref" / library / "spice" / f"{library}.spice",
+    }
+
+
+def reference_cell(gds: Path, family: str, cell: str, workspace: Path,
+                   *, magic: str, pdk_root: Path) -> Path:
+    """Read one installed SPICE cell without modifying its source."""
+    source = paths(pdk_root, family)["reference"]
+    if not source.is_file():
+        raise FileNotFoundError(source)
+    # netgen can read a monolithic library, but selecting a temporary copy
+    # avoids accidentally comparing a different same-named subcircuit.  Copy
+    # bytes verbatim, then point netgen at the requested cell in that library.
+    # Do not parse/reconstruct the circuit.  The source hash is retained.
+    destination = workspace / "installed_reference.spice"
+    shutil.copyfile(source, destination)
+    return destination
+
+
+def execute_magic(family: str, cell: str, gds: Path, reference: Path,
+                  workspace: Path, *, magic: str, pdk_root: Path) -> dict:
+    item = INSTALLED[family]
+    rcfile = magicrc_path(pdk_root, family)
+    if not Path(magic).is_file() or not rcfile.is_file() or not gds.is_file():
+        raise RuntimeError("required Magic, GDS or startup file is missing")
+    drc_source = drc_script(gds, cell, False)
+    extract_source = f'''gds read {{{gds.resolve()}}}
+load {{{cell}}}
+select top cell
+extract all
+ext2spice lvs
+ext2spice -o {{{workspace / 'top_magic_extract.spice'}}}
+puts "ORACLE_EXTRACT_END"
+quit -noprompt
+'''
+    command = [magic, "-dnull", "-noconsole", "-rcfile", str(rcfile)]
+    env = dict(os.environ, PDK_ROOT=str(variant_root(pdk_root, family).parent))
+    drc_run = subprocess.run(command, input=drc_source, text=True,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             cwd=workspace, env=env, timeout=300, check=False)
+    (workspace / "drc.log").write_text(drc_run.stdout, encoding="utf-8")
+    drc = parse_result(family, cell, False, command, drc_run.returncode,
+                       drc_run.stdout, str(gds), str(rcfile))
+    # Keep the raw stream separately from the parsed summary.
+    drc.pop("magic_output", None)
+    extract_run = subprocess.run(command, input=extract_source, text=True,
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                 cwd=workspace, env=env, timeout=300, check=False)
+    (workspace / "extract.log").write_text(extract_run.stdout, encoding="utf-8")
+    netlist = workspace / "top_magic_extract.spice"
+    extracted = netlist.exists() and re.search(
+        r"(?im)^\s*\.subckt\s+" + re.escape(cell) + r"(?:\s|$)",
+        netlist.read_text(encoding="utf-8", errors="replace")) is not None
+    return {
+        "drc": drc,
+        "extraction": {
+            "command": command,
+            "returncode": extract_run.returncode,
+            "log": str(workspace / "extract.log"),
+            "log_sha256": sha256(workspace / "extract.log"),
+            "log_tail": extract_run.stdout[-12000:],
+            "explicit_finish": "ORACLE_EXTRACT_END" in extract_run.stdout,
+            "explicit_write": 'exttospice finished.' in extract_run.stdout,
+            "netlist": str(netlist),
+            "netlist_sha256": sha256(netlist) if netlist.exists() else None,
+            "extracted_subcircuit": extracted,
+            "valid": extract_run.returncode == 0 and extracted
+                     and "ORACLE_EXTRACT_END" in extract_run.stdout
+                     and 'exttospice finished.' in extract_run.stdout,
+        },
+    }
+
+
+def _open_one_device(reference: Path, cell: str, destination: Path) -> dict:
+    """Remove one transistor instance in exactly the requested subcircuit."""
+    from netgen_controls import remove_one_device
+    text = reference.read_text(encoding="utf-8")
+    modified, removed, line_number = remove_one_device(text, cell)
+    destination.write_text(modified, encoding="utf-8")
+    return {
+        "reference_sha256": sha256(reference),
+        "control_sha256": sha256(destination),
+        "removed_line_number": line_number,
+        "removed_instance_line": removed,
+        "reference_unchanged": sha256(reference) == hashlib.sha256(
+            reference.read_bytes()).hexdigest(),
+    }
+
+
+def compare_netlists(reference: Path, extracted: Path, cell: str, family: str,
+                     workspace: Path, *, netgen: str, pdk_root: Path) -> dict:
+    setup = paths(pdk_root, family)["netgen"]
+    if not setup.is_file():
+        raise FileNotFoundError(setup)
+    script = workspace / "compare.tcl"
+    for path in (reference, extracted, setup):
+        if any(c in str(path) for c in "{}\n\r"):
+            raise ValueError("Tcl-unsafe oracle path")
+    # Tcl does not perform backslash-newline substitution inside a braced
+    # word.  The installed Debian netgen `lvs` proc splits that word as a
+    # filename/cell pair, so each source is its own ordinary braced argument.
+    script.write_text(
+        f'lvs {{{reference.resolve()} {cell}}} '
+        f'{{{extracted.resolve()} {cell}}} '
+        f'{{{setup}}} {{{workspace / "comp.out"}}}\nquit\n',
+        encoding="utf-8")
+    env = dict(os.environ, PDK_ROOT=str(variant_root(pdk_root, family).parent))
+    if family == "ihp-sg13g2":
+        env["PDK"] = family
+    run = subprocess.run([netgen, "-batch", "source", str(script)], cwd=workspace,
+                         env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                         stderr=subprocess.STDOUT, text=True, errors="replace",
+                         check=False)
+    raw = run.stdout
+    log = workspace / "netgen.log"
+    log.write_text(raw, encoding="utf-8")
+    circuit = "Circuits match uniquely." in raw
+    nets = "Netlists match uniquely." in raw
+    pins_reported = "Cell pin lists are equivalent." in raw
+    pin_mismatch = bool(re.search(r"(?im)^.*pin.*(?:mismatch|not equivalent)", raw))
+    return {
+        "command": [netgen, "-batch", "source", str(script)],
+        "returncode": run.returncode,
+        "script": str(script),
+        "setup": str(setup),
+        "log": str(log),
+        "log_sha256": sha256(log),
+        "log_tail": raw[-12000:],
+        "circuits_match_uniquely": circuit,
+        "netlists_match_uniquely": nets,
+        "pin_lists_equivalent_reported": pins_reported,
+        "pin_mismatch_reported": pin_mismatch,
+        "lvs_done": "LVS Done." in raw,
+        "valid": run.returncode == 0 and circuit and nets
+                 and not pin_mismatch and "LVS Done." in raw,
+    }
+
+
+def verify(gds: Path, reference: Path | None, family: str, cell: str,
+           evidence: Path, *, magic: str = "/usr/local/bin/magic",
+           netgen: str = "netgen-lvs", pdk_root: Path = Path("/opt/pdks"),
+           negative_control: bool = True) -> dict:
+    evidence = evidence.resolve()
+    evidence.mkdir(parents=True, exist_ok=True)
+    gds = gds.resolve()
+    work = evidence / "work"
+    work.mkdir(exist_ok=True)
+    if reference is None:
+        reference = reference_cell(gds, family, cell, work, magic=magic,
+                                   pdk_root=pdk_root)
+    reference = reference.resolve()
+    report = {
+        "schema": "pijl-silicon-layout-oracle/1",
+        "status": "compatibility-and-comparison-not-fixture",
+        "family": family,
+        "cell": cell,
+        "gds": {"path": str(gds), "sha256": sha256(gds)},
+        "reference": {"path": str(reference), "sha256": sha256(reference)},
+        "controls": {},
+    }
+    magic_result = execute_magic(family, cell, gds, reference, work,
+                                 magic=magic, pdk_root=pdk_root)
+    report.update(magic_result)
+    report["drc_clean"] = magic_result["drc"]["clean"]
+    if not magic_result["extraction"]["valid"]:
+        report["valid"] = False
+        report["failure"] = "Magic extraction did not complete with a subcircuit"
+        return report
+    extracted = Path(magic_result["extraction"]["netlist"])
+    positive_dir = evidence / "self_match"
+    positive_dir.mkdir(exist_ok=True)
+    report["controls"]["self_match"] = compare_netlists(
+        reference, extracted, cell, family, positive_dir, netgen=netgen,
+        pdk_root=pdk_root)
+    if negative_control:
+        negative_dir = evidence / "negative_control"
+        negative_dir.mkdir(exist_ok=True)
+        broken = negative_dir / "reference_open.spice"
+        report["controls"]["open_device_edit"] = _open_one_device(reference, cell, broken)
+        report["controls"]["open_device"] = compare_netlists(
+            broken, extracted, cell, family, negative_dir, netgen=netgen,
+            pdk_root=pdk_root)
+    positive = report["controls"]["self_match"]["valid"]
+    negative = report["controls"].get("open_device", {}).get("valid")
+    report["lvs_match"] = positive
+    report["negative_control_detected"] = negative is False if negative_control else None
+    report["valid"] = bool(report["drc_clean"] and positive and
+                           (negative is False if negative_control else True))
+    return report
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("family", choices=tuple(DEFAULT_CELLS))
+    parser.add_argument("--gds", type=Path)
+    parser.add_argument("--reference", type=Path)
+    parser.add_argument("--cell")
+    parser.add_argument("--pdk-root", type=Path,
+                        default=Path(os.environ.get("PDK_ROOT", "/opt/pdks")))
+    parser.add_argument("--evidence-dir", type=Path, required=True)
+    parser.add_argument("--json", type=Path)
+    parser.add_argument("--magic", default="/usr/local/bin/magic")
+    parser.add_argument("--netgen", default="netgen-lvs")
+    parser.add_argument("--no-negative-control", action="store_true")
+    args = parser.parse_args(argv)
+    cell = args.cell or DEFAULT_CELLS[args.family]
+    gds = args.gds or paths(args.pdk_root, args.family)["gds"]
+    report = verify(gds, args.reference, args.family, cell, args.evidence_dir,
+                    magic=args.magic, netgen=args.netgen, pdk_root=args.pdk_root,
+                    negative_control=not args.no_negative_control)
+    text = json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n"
+    if args.json:
+        args.json.write_text(text, encoding="utf-8")
+    print(text, end="")
+    return 0 if report["valid"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
