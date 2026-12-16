@@ -531,6 +531,31 @@ def test_gds_writer_still_rejects_unknown_cut_layer(tmp_path):
     assert not (tmp_path / "unknown.gds").exists()
 
 
+def test_equal_cost_astar_tie_breaks_toward_target():
+    """An endpoint-aligned detour must precede an equal-cost bend first.
+
+    This is the topology needed when a real LI terminal has no MCON track:
+    the aligned via track and LI escape remain available, while spending the
+    detour before the via creates an illegal non-enclosed contact beside it.
+    """
+    from pijl_silicon.route import ViaGeometry
+    from pijl_silicon.route.grid import route_two
+
+    layers = (
+        RoutingLayer("li1", 0, "VERTICAL", 1.0, 0.0, 0.1, 0.1),
+        RoutingLayer("met1", 1, "HORIZONTAL", 1.0, 0.0, 0.1, 0.1),
+    )
+    via = ViaGeometry("V", "li1", "met1", "cut", (("li1", (-0.1, -0.1, 0.1, 0.1)),
+                                   ("met1", (-0.1, -0.1, 0.1, 0.1))))
+    start, end = Point(1, 0, 0), Point(0, 2000, 1000)
+    path = route_two(start, end, layers, {(0, 1): via}, 1000,
+                     (0, 0, 3000, 2000), {},
+                     ((0, (2000, 0, 2000, 2000)),), net="n")
+    assert Point(1, 2000, 0) in path
+    assert path.index(Point(1, 2000, 0)) < path.index(Point(0, 2000, 0))
+    assert path[0] == start and path[-1] == end
+
+
 def test_unlisted_macro_power_pins_block_other_routes():
     """Implicit macro power rails are physical obstacles on real sky130 LEF."""
     placed = defio.parse("""VERSION 5.8 ;

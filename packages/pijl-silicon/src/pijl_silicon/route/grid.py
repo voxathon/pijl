@@ -170,10 +170,10 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
     serial = 0
     cost = {start: 0}
     parent = {start: None}
-    queue = [(0, 0, start)]
+    queue = [(0, 0, 0, start)]
     seen = set()
     while queue:
-        _, _, p = heapq.heappop(queue)
+        _, _, _, p = heapq.heappop(queue)
         if p in seen:
             continue
         seen.add(p)
@@ -224,5 +224,5 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
                 serial += 1
                 heuristic = (abs(q[1] - end[1]) + abs(q[2] - end[2])
                              + abs(q[0] - end[0]) * round(2 * layers[layer].pitch * unit))
-                heapq.heappush(queue, (new + heuristic, serial, q))
+                heapq.heappush(queue, (new + heuristic, heuristic, serial, q))
     raise ValueError(f"no obstruction-free route from {start} to {end}")
