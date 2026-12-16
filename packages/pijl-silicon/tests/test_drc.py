@@ -247,3 +247,36 @@ def test_explicit_selector_aliases_do_not_invent_missing_layers():
     assert result["violation_count"] == 0
     with pytest.raises(ValueError, match="unresolved"):
         drc.check(deck, layers, aliases={"allmetal": ("m1", "derived_m2")})
+
+
+def test_gf180_translated_snapshot_is_complete_and_explicit():
+    translated = drc.gf180mcu.magic_deck()
+    report = drc.gf180mcu.source_report()
+    assert len(translated.rules) == 133
+    assert len(drc.gf180mcu.unsupported_rules()) == 79
+    assert report["active_rules"] == 212
+    assert report["source_sha256"] == "5ea9e4d696a322a98622a0258bbbfb74e4b707a75c9f544df61375a3dab40a78"
+    assert any(r.kind == "overhang" for r in translated.rules)
+
+
+def test_magic_alias_parser_retains_plane_and_union_semantics():
+    from pijl_silicon.drc.magic import magic_aliases
+    text = """aliases
+ allm1 m1,rm1
+ allnwell nwell,rnwell,nbase
+ allpsub space/w,pwell,pbase
+
+cifinput
+"""
+    assert magic_aliases(text)["allm1"] == ("m1", "rm1")
+    assert magic_aliases(text)["allpsub"][0] == "space/w"
+
+
+
+def test_gf180_selector_report_does_not_alias_derived_geometry():
+    report = drc.gf180mcu.selector_binding_report()
+    assert report["raw"]["*m1"] == "m1"
+    assert "allnwell" in report["unresolved"]
+    assert "comp_mv" not in report["raw"]
+    assert "rnw" in report["unresolved"]
+    assert "nbase" not in drc.gf180mcu.raw_selector_identities()

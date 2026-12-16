@@ -98,6 +98,26 @@ def _rule_name(message: str, line: int, used: set[str]) -> str:
     return name
 
 
+
+def magic_aliases(text: str) -> dict[str, tuple[str, ...]]:
+    """Extract Magic aliases, retaining plane suffixes and unions."""
+    result: dict[str, tuple[str, ...]] = {}
+    active = False
+    for raw in text.splitlines():
+        stripped = raw.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if stripped == "aliases":
+            active = True
+            continue
+        if active and not raw[:1].isspace():
+            break
+        if active:
+            fields = stripped.split()
+            result[fields[0]] = tuple(fields[1].split(","))
+    return result
+
+
 def translate_magic_drc(text: str, *, scalefactor: int,
                         name: str = "magic.translated") -> Translation:
     """Translate supported DRC statements to integer nanometres.
