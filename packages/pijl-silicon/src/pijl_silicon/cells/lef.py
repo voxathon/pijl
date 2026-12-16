@@ -11,6 +11,7 @@ class Macro:
     width_um: float = 0.0
     height_um: float = 0.0
     directions: dict[str, str] = field(default_factory=dict)
+    uses: dict[str, str] = field(default_factory=dict)
 
 
 def read_macros(path: str | Path) -> dict[str, Macro]:
@@ -53,4 +54,6 @@ def read_macros(path: str | Path) -> dict[str, Macro]:
             pin = words[1]
         elif words[0] == "DIRECTION" and pin is not None:
             current.directions[pin] = words[1].upper()
+        elif words[0] == "USE" and len(words) == 2 and pin is not None:
+            current.uses[pin] = words[1].upper()
     return macros
