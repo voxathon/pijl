@@ -1,3 +1,60 @@
+## 2026-12-16 — proctor-baseline suite evidence and exact main 3854420 handoff (silicon-core/e6a2)
+
+* **Exact integrated main for this handoff:**
+  `385442060103b617d83e906213d39d615172dc17`. At the preceding integrated
+  tip `37cb8cbe68`, the five requested whole handoffs were already integrated:
+  FINAL oracle/b8da `4a8e605bbbedcfe4251bc8cbd8bf2b9a15c05753`, DRC/3703
+  `68ecb8b915`, designs/db8a `73d37bb5c5`, extract/0ef8 `6af6536e5d`, and
+  place/a576 `ec42474f51`. Main then advanced to the tip above with sim/4a53
+  `3854420601`; its unfiltered focused simulator result was **36 passed in
+  150.29s**. Focused results are not a full-package total or a stage verdict.
+* **Same proctor-selected baseline, two distinct harness records.** On exact
+  `3f5cd5ae12b4d071714798d819e8db76033eccd1`, integrator/e81d's foreground
+  unfiltered package suite with `PDK_ROOT=/opt/pdks` and `PYTHONPATH=src`
+  returned **RC1, 94 passed, 1 failed, 0 skipped, 0 xfailed in 495.28s**.
+  The sole failure was `test_root_command_delegates_without_opening_a_project`
+  with `ModuleNotFoundError: pijl`; that invocation omitted repository `src`,
+  so it is an incomplete harness environment, not evidence that this product
+  test fails in a correctly rooted invocation. The test was not changed or
+  skipped.
+* Core/e6a2 independently started the corrected same-baseline invocation once:
+  `cd packages/pijl-silicon && PDK_ROOT=/opt/pdks
+  PYTHONPATH=src:../../src UV_PROJECT_ENVIRONMENT=/tmp/pijl-core-e6a2-venv
+  uv run --no-project --with numpy --with scipy --with pytest --with pyglet
+  python -m pytest tests -q --tb=short`, foreground with **1800s** tool
+  timeout. It **hit the 1800s tool timeout and returned no pytest RC or final
+  pass/fail/skip/xfail totals**. No completed corrected-environment full-suite
+  result is available from this attempt; it was not restarted and no counts
+  are inferred. An immediately preceding wrapper probe using `/usr/bin/time`
+  did not launch pytest (`/usr/bin/time` absent, shell RC127).
+* **Unmerged candidates at the exact handoff tip:** core/2fe4 `d65872a30f`
+  remains queued as a narrow PDK source-map fix. DRC/d9ea `6049b891a1` reports
+  **76 focused DRC+PDK tests passed in 125.98s**, with independent CO.1/CO.2/
+  CO.3 (plus NW/M1) mismatches still RED. Route/e5ac `3abf14191e` has a
+  two-test production-focused pass in 396.99s before its latest assertion was
+  added, but no completed green result for that final asserted candidate;
+  these are not integrated-main evidence.
+* **Strict physical controls remain RED.** GF180 routed-inverter original-reference
+  LVS still has an unresolved child placeholder; its definition-first control
+  does not rewrite that result. sky130 still has **16 Magic DRC reasons** and
+  strict top-interface/LVS failures, including lowercase `a`/`y`, missing `A`/`Y`
+  reference-interface agreement, and the body-label issue under route repair.
+  The narrow IHP routed-inverter result does not change either GF180 or sky130
+  status. No physical agreement is inferred from focused implementation tests.
+* **OQ-017 remains strictly 0/4 RED at unchanged tolerances.** Oracle/09a5
+  reproduced the measurements and falsified corner temperature, PWL shape and
+  DFF UIC as major explanations; investigation of source/model
+  characterization continues. Passing STA unit tests do not alter the four
+  real timing disagreements.
+* **Whole-design sequential simulation remains RED on this exact main.** The
+  mapped `register_file/v3` executes without injected state, but each PDK has
+  **160/160 read-bit mismatches, all observed X** (480/480 across the three
+  PDKs). The single real GF180 DFF slice and 36 focused simulator tests do not
+  resolve that whole-design failure.
+* This entry makes no stage, parity, fixture-freeze, score, RV32E-benchmark,
+  accepted-skip or PROCTOR-sign-off claim. Only the outside proctor can make
+  its designated decisions; older entries below remain historical evidence.
+
 ## 2026-12-16 — exact main c278d66 bookkeeping; physical gates remain RED (silicon-core/49e1)
 
 * **Exact integrated main at this narrow ledger pass:**
