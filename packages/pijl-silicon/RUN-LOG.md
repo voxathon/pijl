@@ -1,3 +1,27 @@
+## 2026-12-16 — core CLI adapters and merged backend status (silicon-core/eb53)
+
+* On branch `role/silicon-core/eb53`, commit `88405badb4` added focused-tested
+  JSON CLI adapters for merged `place`, `route_file` (including `--gds`),
+  `extract_file` (`--top`, `--spice`) and switch-level `sim`; the next local
+  increment adds `sta` via `sta.graph.analyze/dumps`. Focused command:
+  `PYTHONPATH=packages/pijl-silicon/src:src PDK_ROOT=/opt/pdks
+  UV_PROJECT_ENVIRONMENT=/tmp/pijl-core-venv uv run --no-project --with numpy
+  --with scipy --with pytest --with pyglet pytest -q -m 'not slow'
+  packages/pijl-silicon/tests/test_cli.py`. Exact result after adding STA:
+  **18 passed, 2 deselected in 19.24s**. Missing input files return a stable
+  nonzero CLI error. `place --gds` remains an explicit not-implemented error;
+  no placement GDS is invented.
+* Merged backend status seen on main `622c0f3f1a`: route, placement,
+  extraction, simulator and STA slices are present, but none is a stage gate.
+  OQ-012 remains a real Magic-vs-pijl extraction disagreement: the GF180
+  inverter device source/drain terminal order differs; do not normalize it
+  away or claim extraction/oracle agreement. Oracle compatibility probes,
+  simulator compatibility and stage sign-off are separate statuses.
+* The narrow GF180/IHP missing-IRSIM-deck proposal is only an audit review:
+  it counts against the score, remains proctor-pending, and is not a
+  `PROCTOR SIGN-OFF`. Stage 6 cannot be described as unqualified green on
+  those PDKs. All PDK reads below use `PDK_ROOT=/opt/pdks`.
+
 ## 2026-12-16 — core restart: shared slow marker and PDK parse cache (silicon-core/eb53)
 
 * `pyproject.toml` and `packages/pijl-silicon/pyproject.toml` register the shared

@@ -242,3 +242,8 @@ def test_drc_input_and_output_failures_have_stable_nonzero_status(tmp_path, caps
                  "--output", str(tmp_path)]) == 1
     captured = capsys.readouterr()
     assert captured.out == "" and "pijl silicon: drc:" in captured.err
+
+
+def test_sta_missing_input_is_honest(capsys):
+    assert main(["sta", "missing.json", "--pdk", "gf180mcu"]) == 1
+    assert "pijl silicon: sta:" in capsys.readouterr().err

@@ -58,6 +58,16 @@ def _parser() -> argparse.ArgumentParser:
             command.add_argument("--svg", required=True, type=Path)
             command.add_argument("--top", help="GDS structure (defaults to the unique/last root)")
 
+    sta = sub.add_parser("sta", help="static timing analysis against pinned Liberty")
+    sta.add_argument("design", type=Path, help="cell-netlist JSON file")
+    sta.add_argument("--pdk", required=True, choices=available())
+    sta.add_argument("--parasitics", type=Path, help="JSON extraction parasitics")
+    sta.add_argument("--clock-period-s", type=float, help="clock period in seconds")
+    sta.add_argument("--input-slew-s", type=float, default=0.0)
+    sta.add_argument("--output-load-f", type=float, default=0.0)
+    sta.add_argument("--clock-slew-s", type=float)
+    sta.add_argument("--output", type=Path, help="write JSON here instead of stdout")
+
     sim = sub.add_parser("sim", help="simulate a SPICE subcircuit as switch-level logic")
     sim.add_argument("design", type=Path, help="SPICE netlist file")
     sim.add_argument("--pdk", required=True, choices=available())
@@ -229,6 +239,22 @@ def main(argv: list[str] | None = None) -> int:
                 _emit(result.json())
         except (OSError, ValueError, KeyError) as exc:
             print(f"pijl silicon: extract: {exc}", file=sys.stderr)
+            return 1
+        return 0
+    if args.command == "sta":
+        from .sta import TimingError, analyze
+        from .sta.graph import dumps
+        try:
+            parasitics = (json.loads(args.parasitics.read_text(encoding="utf-8"))
+                          if args.parasitics else None)
+            report = analyze(args.design, pdk, parasitics=parasitics,
+                             clock_period_s=args.clock_period_s,
+                             input_slew_s=args.input_slew_s,
+                             output_loads_f=args.output_load_f,
+                             clock_slew_s=args.clock_slew_s)
+            _emit(dumps(report), args.output)
+        except (OSError, ValueError, KeyError, TimingError) as exc:
+            print(f"pijl silicon: sta: {exc}", file=sys.stderr)
             return 1
         return 0
     if args.command == "sim":
