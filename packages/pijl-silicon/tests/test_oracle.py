@@ -1099,3 +1099,43 @@ def test_sta_clkinv_and_falling_edge_dff_use_independent_edge_rules():
     rows = [(0.0, 0.0, 1.8), (1e-12, 0.0, 0.9), (2e-12, 0.0, 0.0)]
     assert sta_ngspice.crossings(rows, 1, 0.0) == []
     assert sta_ngspice.crossings(rows, 2, 0.45) == [1.5e-12]
+
+
+def test_sta_waveform_diagnostic_preserves_official_reference_and_edges():
+    import sta_ngspice
+    import math
+    import sta_waveform_diagnostic as diagnostic
+    from pathlib import Path
+
+    official = sta_ngspice.make_deck(
+        Path("/opt/pdks"), "clkinv", "rise", Path("/tmp/official.dat")
+    )
+    for name in ("nominal", "slew10_90", "slew0_100"):
+        deck = diagnostic.control_deck(
+            official, "clkinv", "rise", name
+        )
+        assert float(next(line.split()[-1] for line in deck.splitlines() if line.startswith("CLOAD "))) == 3.743e-15
+        assert ".temp 25" not in deck
+        if name == "nominal":
+            assert deck == official
+        else:
+            assert deck != official
+            assert "PWL(" in deck
+    no_uic = diagnostic.control_deck(
+        sta_ngspice.make_deck(
+            Path("/opt/pdks"), "dffnq", "rise", Path("/tmp/uic.dat")
+        ),
+        "dffnq", "rise", "no-uic",
+    )
+    assert " uic\n" not in no_uic
+    # A falling output uses the last crossing after launch, not a later
+    # nonexistent rising crossing. The launch itself remains at 150 ps.
+    rows = [
+        (0.0, 1.8, 0.0), (100e-12, 1.8, 0.0),
+        (200e-12, 0.0, 0.0), (300e-12, 0.0, 1.8),
+    ]
+    measured = diagnostic.measure_fixed_launch(rows, "clkinv", "fall")
+    assert measured["input_50_s"] == 150e-12
+    assert measured["output_50_s"] == 250e-12
+    assert math.isclose(measured["delay_s"], 100e-12, abs_tol=1e-25)
+    assert math.isclose(measured["output_slew_s"], 20e-12, abs_tol=1e-25)
