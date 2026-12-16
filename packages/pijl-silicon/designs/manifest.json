@@ -164,6 +164,35 @@
         "vectors_kind": "11 directed + 512 deterministic random; seed 0"
       },
       "version": 1
+    },
+    {
+      "artifacts": {
+        "generic_netlist": "ripple_adder_32/v1/generic.json",
+        "macro": "ripple_adder_32/v1/macro.json"
+      },
+      "generic_netlist_sha256": "4f2dc6cf47a0aa6d7d02029007d2aa572cacaf93b8a9c3904d72571ba8709431",
+      "inputs": [
+        "a[31:0]",
+        "b[31:0]",
+        "cin"
+      ],
+      "ladder_step": 4,
+      "macro_sha256": "e98837e7ddb4da5d1208ab5bb1c768b6c1f25ba28b2fda0daa8aeb2018f57a16",
+      "name": "ripple_adder_32",
+      "outputs": [
+        "sum[31:0]",
+        "cout"
+      ],
+      "pdk_exports": [],
+      "status": "active",
+      "validation": {
+        "arithmetic_truth": "direct integer addition modulo 2^32",
+        "engine": "pijl.engine",
+        "independent_evaluator": "designs/tools/build_ladder.py:eval_netlist",
+        "vectors": 269,
+        "vectors_kind": "13 directed + 256 deterministic random; seed 0"
+      },
+      "version": 1
     }
   ],
   "format": "pijl-silicon-design-manifest",

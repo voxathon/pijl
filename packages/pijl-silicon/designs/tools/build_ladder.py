@@ -436,6 +436,7 @@ def eval_netlist(doc: dict, inputs: dict[str, int]) -> dict[str, int]:
             values[matches[0]["name"]] = (inputs[d["name"]] >> lane) & 1
     cells = {c["id"]: c for c in doc["cells"]}
     cell_outputs = {c["id"]: {p: "X" for p in c["pins"]["outs"]} for c in doc["cells"]}
+    cell_input_nets = {(load["cell"], load["pin"]): net["name"] for net in doc["nets"] for load in net["loads"] if "cell" in load}
     for _ in range(max(8, len(cells) * 2 + 2)):
         changed = False
         for n in doc["nets"]:
@@ -455,10 +456,8 @@ def eval_netlist(doc: dict, inputs: dict[str, int]) -> dict[str, int]:
         for c in doc["cells"]:
             args = []
             for p in c["pins"]["ins"]:
-                found = "Z"
-                for n in doc["nets"]:
-                    if any(l.get("cell") == c["id"] and l["pin"] == p for l in n["loads"]):
-                        found = values.get(n["name"], "Z")
+                net_name = cell_input_nets.get((c["id"], p))
+                found = values.get(net_name, "Z") if net_name is not None else "Z"
                 args.append(0 if found == "Z" else found)
             def inv(a): return "X" if a == "X" else 1 - a
             def op(a, b, kind):
