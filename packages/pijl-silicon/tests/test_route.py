@@ -327,10 +327,14 @@ def test_real_gf180_gds_has_six_source_backed_labels(tmp_path):
     output = tmp_path / "inverter.gds"
     write_routed_gds(result, output, silicon_pdk)
     top = read(output).structures[-1]
-    labels = {(e.first(25).values()[0].rstrip("\0"), e.layer,
-               e.first(22).values()[0]) for e in top.elements if e.kind == 12}
-    assert labels == {("a",34,10),("y",34,10),("VDD",34,10),
-                      ("VSS",34,10),("VNW",21,10),("VPW",204,10)}
+    labels = [(e.first(25).values()[0].rstrip("\0"), e.layer,
+               e.first(22).values()[0]) for e in top.elements if e.kind == 12]
+    # GDS text order is the hierarchical SPICE top-pin declaration order in
+    # Magic. The generic inverter's reference interface is a,y,VDD,VNW,VPW,VSS.
+    assert [name for name, _layer, _texttype in labels] == [
+        "a", "y", "VDD", "VNW", "VPW", "VSS"]
+    assert set(labels) == {("a",34,10),("y",34,10),("VDD",34,10),
+                           ("VSS",34,10),("VNW",21,10),("VPW",204,10)}
 
 def test_route_geometry_is_canonical_for_blockers_gds_and_extraction():
     """Route boxes retain layer identity and exact LEF-width centrelines."""
@@ -361,8 +365,60 @@ def test_net_gds_boxes_match_actual_emitted_route_rectangles():
     expected=[(ids[0],ids[1],box) for _net,ids,box in net_gds_boxes(result,silicon_pdk)]
     assert actual == expected
     assert [(net,box) for net,ids,box in net_gds_boxes(result,silicon_pdk)] == [
-        ("__port/inverter/1/0",(-57500,782500,57500,1037500)),
-        ("__port/inverter/1/0",(-57500,782500,493750,897500)),
-        ("__port/inverter/2/0",(1622500,782500,1737500,1037500)),
-        ("__port/inverter/2/0",(657500,782500,1737500,897500)),
+        ("__port/inverter/1/0",(-115,1565,115,2075)),
+        ("__port/inverter/1/0",(-115,1565,988,1795)),
+        ("__port/inverter/2/0",(3245,1565,3475,2075)),
+        ("__port/inverter/2/0",(1315,1565,3475,1795)),
     ]
+    # Known physical dimensions catch a shared helper/writer scale error.
+    # y=3360 DEF DBU at 2000 DBU/um is 1680 GDS units at 1 nm.
+    assert all(box[1] in {1565, 1795} for _net, _ids, box in net_gds_boxes(result,silicon_pdk))
+    # Old 38f4 emitted the polygons 1000x smaller than the labels: top labels
+    # sat in space and neither child I nor ZN overlapped its routed metal.
+    from pijl_silicon.route import _path_geometry, _via_models
+    from pijl_silicon.route.geometry import macro_geometry
+    from pijl_silicon.io import lef
+    library = lef.read(silicon_pdk.cell_lef_path)
+    macros = {m.name: m for m in library.macros}
+    geometry = macro_geometry(result.document, macros,
+                              {layer.name: layer.index for layer in result.layers})
+    layer_ids = {layer.name: layer for layer in silicon_pdk.gds_layers()}
+    m1_id = layer_ids["m1"].key
+    boxes = [(net, ids, box) for net, ids, box in net_gds_boxes(result, silicon_pdk)
+             if ids == m1_id]
+    def overlaps(a, b):
+        return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+    from pijl_silicon.route.gds import def_dbu_to_gds
+    for net in result.nets:
+        net_boxes = [box for name, ids, box in boxes if name == net.name]
+        for instance, pin in net.connections:
+            if (instance, pin) not in geometry.pins:
+                continue
+            pin_boxes = [
+                (def_dbu_to_gds(box[0], result.document.units_per_micron, 1e-9),
+                 def_dbu_to_gds(box[1], result.document.units_per_micron, 1e-9),
+                 def_dbu_to_gds(box[2], result.document.units_per_micron, 1e-9),
+                 def_dbu_to_gds(box[3], result.document.units_per_micron, 1e-9))
+                for layer_index, box in geometry.pins[(instance, pin)]
+                if result.layers[layer_index].name == "Metal1"]
+            assert any(overlaps(route_box, pin_box)
+                       for route_box in net_boxes for pin_box in pin_boxes), (net.name, instance, pin)
+    top = read(output).structures[-1]
+    text_points = {e.first(25).values()[0].rstrip("\0"): tuple(e.xy.ravel()[:2])
+                   for e in top.elements if e.kind == 12}
+    for pin, net_name in (("a", "__port/inverter/1/0"), ("y", "__port/inverter/2/0")):
+        x, y = text_points[pin]
+        assert any(name == net_name and box[0] <= x <= box[2] and box[1] <= y <= box[3]
+                   for name, ids, box in boxes), (pin, x, y)
+
+
+def test_def_to_gds_uses_source_database_unit_without_float_drift():
+    from pijl_silicon.route.gds import def_dbu_to_gds
+    assert def_dbu_to_gds(3360, 2000, 1e-9) == 1680
+    assert def_dbu_to_gds(1745, 2000, 1e-9) == 873
+    assert def_dbu_to_gds(-115, 2000, 1e-9) == -58
+    assert def_dbu_to_gds(115, 2000, 1e-9) == 58
+    assert def_dbu_to_gds(1, 1000, 1e-9) == 1
+    assert def_dbu_to_gds(1, 1000, 5e-10) == 2
+    with pytest.raises(ValueError, match="positive"):
+        def_dbu_to_gds(1, 0, 1e-9)

@@ -239,7 +239,7 @@ def mapped(generic: dict, pdk_name: str) -> dict:
         "version": VERSION,
         "name": generic["name"],
         "pdk": pdk_name,
-        "source": generic.get("source", "../v1/generic.json"),
+        "source": ("macro.json" if register_sources else "../v1/generic.json"),
         "source_version": 1,
         "mapping_version": 3 if register_sources else 2,
         "inputs": generic["inputs"],

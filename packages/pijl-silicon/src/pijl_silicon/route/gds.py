@@ -1,6 +1,7 @@
 """Assemble real PDK cell GDS and routed geometry without normalising cells."""
 from __future__ import annotations
 import struct
+from fractions import Fraction
 from pathlib import Path
 from ..io import gds as io
 from ..io import lef
@@ -90,20 +91,38 @@ def mappings(pdk):
             raise KeyError(f"no exact GDS mapping for routed layer {name}") from exc
     return resolve
 
-def net_gds_boxes(result, pdk):
+def def_dbu_to_gds(value: int, units_per_micron: int, gds_db_unit: float) -> int:
+    """Convert one DEF DBU coordinate to GDS database units exactly.
+
+    ``value / units_per_micron`` is micrometres; GDS coordinates are divided
+    by the library's database-unit size in metres.  A decimal-rational scale
+    avoids binary-float drift and uses one deterministic half-away-from-zero
+    rule for both positive and negative coordinates.
+    """
+    if units_per_micron <= 0 or gds_db_unit <= 0:
+        raise ValueError("DEF and GDS database units must be positive")
+    scale = Fraction(1, units_per_micron * 1_000_000) / Fraction(str(gds_db_unit))
+    scaled = abs(value * scale)
+    quotient, remainder = divmod(scaled.numerator, scaled.denominator)
+    rounded = quotient + int(2 * remainder >= scaled.denominator)
+    return rounded if value >= 0 else -rounded
+
+
+def net_gds_boxes(result, pdk, *, gds_db_unit: float | None = None):
     """Exact emitted GDS-unit rectangles attributed to each logical net.
 
     Returns ``(net_name, (gds_layer, datatype), (x0,y0,x1,y1))``.  This is
     the sole centreline/via-to-polygon conversion used by the writer and
     physical extraction; cell SREFs and text labels are not route rectangles.
+    Coordinates use the installed cell GDS library's actual ``UNITS`` record.
     """
     resolve=mappings(pdk)
     unit=result.document.units_per_micron
     via_models=_via_models(pdk,result.layers)
-    scale=1000000000//unit
+    if gds_db_unit is None:
+        _user, gds_db_unit = io.read(pdk.cell_gds_path).units
     def coord(value):
-        quotient,remainder=divmod(value,unit)
-        return quotient*scale+(remainder*scale+unit//2)//unit
+        return def_dbu_to_gds(value, unit, gds_db_unit)
     out=[]
     for net in result.nets:
         for box in _path_geometry(net,result.layers,via_models,unit):
@@ -116,7 +135,8 @@ def write_routed_gds(result, path, pdk):
     resolve=mappings(pdk)
     # Validate all mappings before creating an output file.
     used={l.name for n in result.nets for p in n.points for l in [result.layers[p.layer]]}
-    used |= {name for n in result.nets for v in n.vias for model in [next(m for m in result.vias.values() if m.name==v.name)] for name,_ in model.rectangles}
+    via_models = _via_models(pdk, result.layers)
+    used |= {name for model in via_models.values() for name, _ in model.rectangles}
     for name in sorted(used): resolve(name)
     library=lef.read(pdk.cell_lef_path)
     unit=result.document.units_per_micron
@@ -132,6 +152,12 @@ def write_routed_gds(result, path, pdk):
     # Power/body pins not present in placed DEF still need physical wrapper
     # labels for hierarchical LVS.  Their location comes only from actual
     # placed LEF PORT rectangles, never from a cell-name or coordinate guess.
+    # Track declaration order: Magic preserves GDS text order in .subckt.
+    # Physical power precedes body bias supplies in the standard-cell wrapper;
+    # placed DEF signal order is retained ahead of both groups.
+    supply_order = ("VDD", "VPWR", "VNW", "VPW", "VSS", "VGND")
+    port_order = [pin.name for pin in result.document.pins]
+    port_order.extend(name for name in supply_order if name not in port_order)
     supply=[]
     for comp in result.document.components:
         macro=macros[comp.macro]
@@ -165,6 +191,8 @@ def write_routed_gds(result, path, pdk):
         if name not in {pin.name for pin in result.document.pins}:
             if layer_name.lower() in {"nwell","pwell"}:
                 labels.append((name,layer_name,(box[0]+box[2])//2,(box[1]+box[3])//2))
+                if name not in port_order:
+                    port_order.append(name)
     for name in ("VDD","VSS","VPWR","VGND"):
         if any(item[0]==name for item in labels): continue
         candidates=[(layer,box) for pin_name,layer,box in supply if pin_name==name
@@ -172,6 +200,10 @@ def write_routed_gds(result, path, pdk):
         if candidates:
             layer_name,box=candidates[0]
             labels.append((name,layer_name,(box[0]+box[2])//2,(box[1]+box[3])//2))
+            if name not in port_order:
+                port_order.append(name)
+    order = {name: index for index, name in enumerate(port_order)}
+    labels.sort(key=lambda item: order[item[0]])
     for name,layer_name,x,y in labels:
         # Well text does not require a routing-layer mapping.  Metal names
         # are canonicalized through the exact source-backed alias table.
@@ -183,9 +215,7 @@ def write_routed_gds(result, path, pdk):
             raise ValueError(f"no installed Magic text mapping for {pdk.name} {pdk_layer}")
     source=io.read(pdk.cell_gds_path)
     user,db=source.units
-    gds_per_def=(1e-6/unit)/db
-    if gds_per_def<=0: raise ValueError("invalid DEF/GDS database units")
-    def coord(v): return int(round(v*gds_per_def))
+    def coord(v): return def_dbu_to_gds(v, unit, db)
     names={s.name for s in source.structures}
     elements=[]
     for comp in result.document.components:
@@ -201,10 +231,10 @@ def write_routed_gds(result, path, pdk):
             pdk_layer=layer_ids[resolve(layer_name)]
         lid,dt=text_layers[pdk_layer]
         elements.append(label(lid,dt,coord(x),coord(y),name))
-    for net_name,(lid,dt),box in net_gds_boxes(result,pdk):
+    for net_name,(lid,dt),box in net_gds_boxes(result,pdk,gds_db_unit=db):
         elements.append(boundary(lid,dt,box))
     top=io.GDSStructure(result.document.design,prefix=[rec(io.BGNSTR),rec(io.STRNAME,6,text(result.document.design))],elements=elements,suffix=[rec(io.ENDSTR)])
     out=io.GDSLibrary(prefix=source.prefix,structures=source.structures+[top],suffix=source.suffix)
     io.write(out,path)
 
-__all__=["write_routed_gds","net_gds_boxes","mappings","boundary","sref","label"]
+__all__=["write_routed_gds","net_gds_boxes","def_dbu_to_gds","mappings","boundary","sref","label"]

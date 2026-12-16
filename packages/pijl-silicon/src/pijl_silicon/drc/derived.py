@@ -403,6 +403,12 @@ class DerivedLayerResolver:
             if definition.name not in self.definition_order:
                 self.definition_order.append(definition.name)
         self.definition_sequences = {name: tuple(seq) for name, seq in self.definition_sequences.items()}
+        self.contact_cif_sources: dict[str, str] = {}
+        for contact in self.contacts:
+            sequence = self.definition_sequences.get(contact, ())
+            sources = {source for definition in sequence for source in definition.sources}
+            if len(sources) == 1:
+                self.contact_cif_sources[contact] = next(iter(sources))
         # CIF contact names can be referenced by Magic's type aliases even
         # when no standalone CIF layer declaration exists.
         for alias, target in {"via1": "m1c", "via2": "m2c", "via3": "m3c", "via4": "m4c"}.items():
@@ -493,6 +499,7 @@ class DerivedLayerResolver:
         clone = object.__new__(DerivedLayerResolver)
         clone.spec = self.spec
         clone.contacts = self.contacts
+        clone.contact_cif_sources = self.contact_cif_sources
         clone.aliases = self.aliases
         clone.raw_identities = self.raw_identities
         clone.wildcard_sources = self.wildcard_sources
@@ -837,6 +844,18 @@ class DerivedLayerResolver:
         for part in (p.strip() for p in selector.split(",")):
             if not part:
                 continue
+            if "/" in part:
+                # Magic's drawn contact tile on a residue plane is the raw
+                # contact cut, not the CIF derived layer named after it.
+                # pc/a in DRC therefore checks the cut against *poly; using
+                # the U-shaped grown pc CIF layer invents notch diagnostics.
+                name, plane = part.rsplit("/", 1)
+                if name in self.contacts and plane in {"a", "active"}:
+                    raw_name = self.contact_cif_sources.get(name, name)
+                    chunks.append(self._source(raw_name))
+                    continue
+                raise UnresolvedSelectorError(
+                    f"contact image {part!r} is not an active-plane drawn tile")
             for name in self.expand(part):
                 chunks.append(self.evaluate(name))
         return self._merge(chunks)
