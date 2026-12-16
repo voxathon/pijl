@@ -514,8 +514,10 @@ PDK_ROOT=/opt/pdks PYTHONPATH=src uv run --no-project --with pytest \
   --with numpy python -m pytest tests/test_oracle.py -q -m 'not slow'
 ```
 
-It reported 21 passed, 17 deselected after adding the six explicitly slow
-real-reference tests.  The real reference selection was then run unfiltered as
+It reported 23 passed, 17 deselected after the final candidate-schema
+strictness controls and the six explicitly slow real-reference tests.  The real reference selection was then run unfiltered as
 `... pytest tests/test_oracle.py -q -k real_ngspice_logical_reference_all_pdk_cells`
-and reported 6 passed, 32 deselected in 58.77 seconds.  No skipped fixture is
+and reported 6 passed, 32 deselected in 58.77 seconds.  A later real GF180
+inverter rerun after strictness fixes also retained agreement=true and empty
+mismatches/errors.  No skipped fixture is
 declared.
