@@ -699,3 +699,4 @@ def test_gf180_active_contact_image_uses_raw_cut_not_grown_cif_layer():
     assert drc.check(drc.Deck("gf180-cut-control", (rule,)),
                      {"pc/a": resolver.selector("pc/a"),
                       "*poly": resolver.selector("*poly")})["ok"] is True
+

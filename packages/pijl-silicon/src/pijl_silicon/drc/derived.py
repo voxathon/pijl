@@ -499,6 +499,7 @@ class DerivedLayerResolver:
         clone = object.__new__(DerivedLayerResolver)
         clone.spec = self.spec
         clone.contacts = self.contacts
+        clone.contact_cif_sources = self.contact_cif_sources
         clone.aliases = self.aliases
         clone.raw_identities = self.raw_identities
         clone.wildcard_sources = self.wildcard_sources
