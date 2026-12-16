@@ -138,9 +138,12 @@ def mapped(generic: dict, pdk_name: str) -> dict:
         logical_to_physical[raw["id"]] = physical["pin_map"]
     if register_sources:
         from pijl_silicon.place.engine import _expand_registers
+        from normalize_nets import normalized
         # Reuse the exact lane expansion and Q-to-D hold feedback used by
-        # placement.  Its output retains logical REG names for this pass.
-        expanded = _expand_registers(pdk, generic)
+        # placement. Coalesce its duplicated Q drivers into physical fanout
+        # nets before mapping; the original generic file is untouched.
+        expanded = normalized(_expand_registers(pdk, generic),
+                              "../v1/generic.json + place REG expansion")
         assert len(expanded["cells"]) == len(generic["cells"]) + sum(
             int(raw.get("width", 1)) - 1 for raw in register_sources.values())
         cells = []
@@ -181,7 +184,7 @@ def mapped(generic: dict, pdk_name: str) -> dict:
         "inputs": generic["inputs"],
         "outputs": generic["outputs"],
         "cells": sorted(cells, key=lambda cell: cell["id"]),
-        "nets": _mapped_nets(generic["nets"], logical_to_physical),
+        "nets": _mapped_nets(expanded["nets"] if register_sources else generic["nets"], logical_to_physical),
     }
     return result
 
@@ -230,12 +233,13 @@ def _check_functions(doc: dict, pdk_name: str) -> int:
                     raise AssertionError((cell["id"], en, data, q, got, want))
                 checks += 1
             feedback = [net for net in doc["nets"]
-                        if net["name"] == f"__place_q_feedback/{cell['id']}"]
+                        if f"__place_q_feedback/{cell['id']}" in net.get("source_nets", [])]
             if len(feedback) != 1:
                 raise AssertionError(f"{cell['id']}: missing Q-to-D hold net")
             net = feedback[0]
-            if net["drivers"] != [{"cell": cell["id"], "pin": "Q"}] or \
-               net["loads"] != [{"cell": cell["id"], "pin": "D"}]:
+            if not any(end.get("cell") == cell["id"] and end["pin"] == "Q"
+                       for end in net["drivers"]) or \
+               {"cell": cell["id"], "pin": "D"} not in net["loads"]:
                 raise AssertionError(f"{cell['id']}: wrong hold feedback")
             continue
         ins, outs, expected = LOGICAL[source]
@@ -270,7 +274,9 @@ def check_structure(doc: dict, generic: dict, pdk_name: str) -> None:
     expected_generic = generic
     if any(cell.get("kind") == "REG" for cell in generic["cells"]):
         from pijl_silicon.place.engine import _expand_registers
-        expected_generic = _expand_registers(load_pdk(pdk_name), generic)
+        from normalize_nets import normalized
+        expected_generic = normalized(_expand_registers(load_pdk(pdk_name), generic),
+                                      "../v1/generic.json + place REG expansion")
     if logical_nets != expected_generic["nets"]:
         raise AssertionError("mapped logical connectivity differs")
     if len(doc["cells"]) != len(expected_generic["cells"]):
