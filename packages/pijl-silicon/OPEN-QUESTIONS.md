@@ -125,3 +125,24 @@ This demonstrates the installed Magic extraction and netgen setup hooks on
 one cell per PDK; it does not compare pijl-silicon's future extractor, does
 not cover every standard cell, and is not an injected-short/open fixture or
 a proctor-approved golden fixture.
+
+## OQ-006 — Netgen negative control: removing one transistor is detected
+
+A temporary copy of the GF180MCU library SPICE was modified only in `/tmp` to
+remove this single nand2_1 device line (the installed PDK file was untouched):
+
+```
+X_i_1 net_0 A2 VSS VPW nfet_05v0 W=8.2e-07 L=6e-07
+```
+
+The same real netgen command/setup as OQ-002 compared the original four-device
+nand2_1 against the three-device copy. Netgen returned **exit 0** while
+explicitly reporting `Circuit 1 contains 4 devices, Circuit 2 contains 3
+devices. *** MISMATCH ***`, `8 nets` versus `7 nets. *** MISMATCH ***`, and
+`Result: Netlists do not match.`; its log reported `Netlists do not match.`
+and an unmatched `nfet_05v0_i_1`. `LVS Done.` still appeared.
+
+Therefore an oracle wrapper must never use process exit status or `LVS Done.`
+alone as a pass. The strict unique-match checks in `netgen_probe.py` and
+`magic_lvs_probe.py` reject this case. This is negative-control evidence only,
+not a checked-in or approved injected-short/open golden fixture.
