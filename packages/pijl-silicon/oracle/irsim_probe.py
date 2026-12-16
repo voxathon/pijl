@@ -91,10 +91,19 @@ def probe(pdk_root: Path, family: str, executable: str, evidence_dir: Path | Non
         commands = work / "inverter.cmd"
         netlist.write_text(NETLIST, encoding="utf-8")
         commands.write_text(COMMANDS, encoding="utf-8")
-        command = [executable, "-noconsole", str(parameter), str(netlist), f"-{commands}"]
+        # Debian's -noconsole wrapper substitutes irsimexec but also passes
+        # -noconsole through Tcl argv, where the parser rejects it.  Direct
+        # irsimexec avoids that wrapper inconsistency without modifying tools.
+        executable_path = Path(executable)
+        if executable_path.resolve() == Path("/usr/bin/irsim"):
+            interpreter = Path("/usr/lib/x86_64-linux-gnu/irsim/tcl/irsimexec")
+            if interpreter.is_file():
+                executable_path = interpreter
+        command = [str(executable_path), str(parameter), str(netlist), f"-{commands}"]
         result["command"] = command
         environment = os.environ.copy()
-        environment.pop("DISPLAY", None)
+        display_supplied = bool(environment.get("DISPLAY"))
+        result["display_supplied"] = display_supplied
         try:
             completed = subprocess.run(command, cwd=work, env=environment, text=True,
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30, check=False)
@@ -104,13 +113,19 @@ def probe(pdk_root: Path, family: str, executable: str, evidence_dir: Path | Non
             result.update(passed=False, failure=f"{type(error).__name__}: {error}")
             return result
         parsed = parse_output(output)
+        if "unknown electrical parameter: (device)" in output:
+            parsed.errors.append("Debian IRSIM rejects installed sky130 PRM device declarations")
+        if 'invalid command name "configuration"' in output:
+            parsed.errors.append("IRSIM sourced the sky130 PRM as Tcl instead of loading it as a parameter deck")
+        if not display_supplied and "no display name" not in output:
+            parsed.errors.append("no-display negative control did not expose a display failure")
         passed = (completed.returncode == 0 and parsed.high == ("1", "0")
                   and parsed.low == ("0", "1") and not parsed.errors)
         result.update(passed=passed, high=parsed.high, low=parsed.low,
             simulation_errors=parsed.errors,
             output_sha256=hashlib.sha256(output.encode()).hexdigest(), output=output[-30000:], output_tail=output[-20000:])
         if not passed:
-            result["failure"] = "no successful explicit command-file inverter simulation (Tk/no DISPLAY is not success)"
+            result["failure"] = "no successful explicit command-file inverter simulation (no explicit inverter result is not success)"
         if evidence_dir is not None:
             evidence_dir.mkdir(parents=True, exist_ok=True)
             (evidence_dir / "irsim.stdout.txt").write_text(output, encoding="utf-8")

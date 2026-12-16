@@ -147,45 +147,70 @@ alone as a pass. The strict unique-match checks in `netgen_probe.py` and
 `magic_lvs_probe.py` reject this case. This is negative-control evidence only,
 not a checked-in or approved injected-short/open golden fixture.
 
-## OQ-007 — IHP ngspice typical models require missing OSDI/OpenVAF support
+## OQ-007 — IHP ngspice OSDI execution path resolved with supplied binaries
 
-This is an observed installation limitation, not a skipped test or a substitute
-model. `PDK_ROOT=/opt/pdks python3 packages/pijl-silicon/oracle/ngspice_probe.py --all --evidence-dir /tmp/ngspice-final`
-returns 1 because one of three real-cell probes fails. The script requires
-actual opposite DC output voltages and rejects unknown-model/simulation errors;
-exit 0 alone is not sufficient. `python3 -m unittest -v packages/pijl-silicon/tests/test_oracle.py`
-=> 10 tests OK (includes this real three-PDK run).
+The environment now supplies ngspice 44.2 and six compiled model libraries in
+`/opt/ihp-osdi`: `psp103.osdi`, `psp103_nqs.osdi`, `r3_cmc.osdi`,
+`mosvar.osdi`, `cap_cmomi.osdi`, and `cap_cmomf.osdi`. On this ngspice build,
+`pre_osdi` must be a command in `.control`, before `op`. Top-level `pre_osdi`
+statements fail with `Error ... model name is not found`; no such statement is
+used by the probe.
+
+Exact probe:
+```
+PDK_ROOT=/opt/pdks python3 packages/pijl-silicon/oracle/ngspice_probe.py --all --evidence-dir /tmp/ngspice-final
+```
+now returns 0. It still requires actual opposite DC voltages and rejects
+unknown-model/simulation errors. All three installed inverter cells run:
 
 | family | deck SHA-256 | result and measured operating points |
 |---|---|---|
 | gf180mcu | `68042f2ac2da85ccd479c13e96dff9bf5cfb1f02814bae8f12644523ae106510` | PASS: `gf180mcu_fd_sc_mcu7t5v0__clkinv_1`, `in=1.8 out=1.787244e-08`, `in=0 out=1.8` |
 | sky130 | `3aea149fd2b76fd33f24fd06dbdfc2a5ed23d55a4dc0baa1a2f2514488a7388d` | PASS: `sky130_fd_sc_hd__clkinv_1`, `in=1.8 out=8.155827e-09`, `in=0 out=1.8` |
-| ihp-sg13g2 | `b2dc43ea95c2374cd9137f5f392730527431c95b6a6ef89fb65ba1121cf75854` | FAIL: no operating point; `Unknown model type psp103va`, `Unknown model type pspnqs103va`, `could not find a valid modelname` |
+| ihp-sg13g2 | `f57db7af4b2c5eb045f0dcd47541572d744e71f88e3ec7404f5862aed377a6d9` | PASS: `sg13g2_inv_1`, `in=1.2 out=6.032108e-08`, `in=0 out=1.2` |
 
-GF180MCU uses its installed `design.ngspice` and typical
-`sm141064.ngspice`; SKY130 uses `sky130.lib.spice` `tt`. IHP loads its real
-`cornerMOSlv.lib mos_tt`, `sg13g2_moslv_mod.lib`, and installed
-`sg13g2_stdcell.spice`. The model definition requires `psp103va`/`pspnqs103va`
-via OSDI `pre_osdi psp103*.osdi`. `find /opt/pdks -iname '*.osdi'` finds no
-files, and neither `openvaf` nor `openvaf-r` is on PATH. Do not replace these
-with another model or claim IHP ngspice compatibility. An external proctor or
-integrator must decide whether to provide the required binaries, without
-editing `$PDK_ROOT`.
+Raw IHP output includes `ORACLE_HIGH_BEGIN`, `v(in) = 1.200000e+00`,
+`v(out) = 6.032108e-08`, `ORACLE_HIGH_END`, followed after
+`alterparam input_level = 0`, `reset`, `op` by `ORACLE_LOW_BEGIN`,
+`v(in) = 0.000000e+00`, `v(out) = 1.200000e+00`, `ORACLE_LOW_END`, and
+`Note: Simulation executed from .control section`. Return code is zero.
+`python3 -m unittest -v packages/pijl-silicon/tests/test_oracle.py` => 18
+tests OK (including this real three-PDK run). This resolves only the operating
+point/model execution prerequisite, not stage-5 agreement or any sign-off.
 
-## OQ-008 — Debian IRSIM cannot initialize without a display
+## OQ-008 — IRSIM display path works, but Debian deck/invocation issues remain
 
-`PDK_ROOT=/opt/pdks python3 packages/pijl-silicon/oracle/irsim_probe.py --all`
-returns 1. GF180MCU and IHP have no real installed `.prm` parameter file and
-fail without substitutes. SKY130's real `sky130A_tt_nom_27.prm` is used with an
-explicit temporary inverter `.sim` and command file: `/usr/bin/irsim -noconsole
-<prm> <inverter.sim> -<inverter.cmd>`. It emits `application-specific
-initialization failed: no display name and no $DISPLAY environment variable`.
-The bare help invocation behaves identically. Neither is simulation success.
-The probe requires two actual `d` values `in=1 out=0` and `in=0 out=1`, after
-`s`, with no Tk/initialization error. No virtual X server is installed. Direct
-`tclsh` loading of `tclirsim.so` also fails with undefined `Tk_SetClassProcs`;
-no alternate simulator was substituted. A usable headless/X environment and
-real GF180/IHP parameter decks remain external prerequisites.
+With the host Xvfb, `DISPLAY=:99` removes the former Tk `no display name`
+failure. Without DISPLAY, the probe still records that error and fails; a
+process exit of zero or a GUI startup is never simulation success.
+
+GF180MCU and IHP remain blocked independently: neither pinned variant contains
+any `libs.tech/irsim/*.prm` deck. Do not fabricate or substitute decks.
+SKY130 does ship `sky130A_tt_nom_27.prm`, but Debian `irsim 9.7.104-1.1`
+cannot produce an explicit simulation with it in this installation:
+
+* `DISPLAY=:99 irsim -noconsole <prm> <inverter.sim> -<inverter.cmd>` selects
+  `irsimexec`, yet passes `-noconsole` in Tcl argv. The parser reports
+  `Unknown switch: -noconsole` and prints its usage; it then waits interactively
+  until timeout.
+* Invoking that installed interpreter directly avoids the wrapper inconsistency:
+  `DISPLAY=:99 /usr/lib/x86_64-linux-gnu/irsim/tcl/irsimexec <prm> <inverter.sim> -@<inverter.cmd>`
+  returns 1 with `Error in startup script: invalid command name
+  "configuration"` at PRM line 2 (the deck is sourced as Tcl).
+* Adding the parser's documented `-s` option reaches its PRM parser but reports
+  repeated `(sky130A_tt_nom_27.prm,20): unknown electrical parameter: (device)`
+  through the remaining `device nfet`/`device pfet` declarations, followed by
+  `Too many errors ...`. The file is installed read-only and unmodified.
+
+The probe uses the direct `irsimexec` path with `-@<cmd>` and records both the
+supplied display and raw failure. Exact command:
+```
+DISPLAY=:99 PDK_ROOT=/opt/pdks python3 packages/pijl-silicon/oracle/irsim_probe.py sky130 --evidence-dir /tmp/irsim-display
+```
+returns 1 with no `high` or `low` result and the raw `configuration` error.
+No successful switch-level check is claimed. A different-role reviewer has been
+requested on chatter for proposed GF180/IHP IRSIM skip entries; those proposals
+are not accepted skips and do not alter any freeze/sign-off gate.
 
 ## OQ-009 — GF180 Magic known-error zero was an oracle lambda-unit error (resolved)
 
@@ -358,3 +383,400 @@ is not currently a registered CLI subcommand. Consequently there is no real
 DRC-clean ladder artifact on which Magic and our DRC can be compared yet.
 Building a new hand-drawn test cell would not satisfy exact agreement on the
 checked-in ladder. This remains OPEN, with no fixture freeze or sign-off.
+
+## OQ-012 — GF180 inverter extraction: real Magic comparison exposes source/drain swap
+
+Added `oracle/extraction_probe.py`, which runs Magic extraction and the
+independent pijl-silicon extractor, parses both SPICE outputs, and compares
+model, ordered terminals and W/L without normalizing source/drain order.
+Against the exact `main` source at `d1f1d28` (extracted to `/tmp` for this
+probe), both executables completed and produced plausible subcircuits, but
+agreement is false:
+
+```
+Magic: X0 ZN I VSS VPW nfet_05v0 (W=0.82u, L=0.6u)
+       X1 ZN I VDD VNW pfet_05v0 (W=1.22u, L=0.5u)
+Ours:  XM0 VSS I ZN VPW nfet_05v0 (W=0.82u, L=0.6u)
+       XM1 VDD I ZN VNW pfet_05v0 (W=1.22u, L=0.5u)
+```
+
+Models and sizes match. The physical drain/source terminal order differs;
+the oracle intentionally does not reorder devices or hide this. This is open
+extraction evidence for the extraction role, not a fixture or sign-off. The
+checked-in regression runs real Magic and verifies preservation of that
+observed mismatch; it does not claim live extractor agreement.
+
+## OQ-013 — Candidate extraction fix independently agrees with Magic
+
+Re-ran `oracle/extraction_probe.py` against exact commit `2b3a997849`
+(`extract: orient MOS source at supply net like Magic`) exported by `git archive`
+to `/tmp/pijl-extract-candidate`, with Magic and the candidate extractor as
+separate real inputs. Result: `magic_valid=true`, `ours_valid=true`,
+`agree=true`, `mismatches=[]` for `gf180mcu_fd_sc_mcu7t5v0__inv_1`. Both
+devices match model, ordered terminals and W/L: NMOS `ZN I VSS VPW`, PMOS
+`ZN I VDD VNW`, W/L `0.82/0.6` and `1.22/0.5` microns. This is candidate-tip
+agreement evidence, not a fixture, stage completion, or sign-off. The negative
+regression preserving the previous terminal mismatch remains in place.
+
+## OQ-014 — No installed DEF source files in pinned Ciel cell-library trees
+
+An exhaustive `find /opt/pdks/ciel -type f \( -iname '*.def' -o -iname '*.def.gz' \)`
+returned no files, including all three pinned variants' `libs.ref` trees. The
+brief requires DEF reader/writer I/O and a stable second-pass round trip, but
+does not require a vendor DEF file to be present. Therefore a real installed
+DEF-file round-trip check is not applicable in this environment; no synthetic
+fixture or vendor-DEF claim is made. DEF tests should use explicitly labeled
+engine-generated inputs, and the CLI JSON/DEF contract remains required.
+
+## OQ-015: transistor-sim agreement protocol and exact-source six-cell result
+
+**Status: open evidence; no fixture freeze, benchmark, timing or stage claim.**
+The independent comparator is `oracle/sim_ngspice.py`; its strict shared-format
+implementation is `oracle/sim_contract.py`.  The comparison envelope is
+`pijl-silicon-simulation-agreement/1` and keeps `candidate_valid`,
+`oracle_valid` and `agree` distinct.  The candidate adapter consumes
+`pijl-silicon-sim-vectors/1`; it requires successful execution, convergence,
+ordered indices, exact input/output identities and the declared supply.  A
+malformed, unknown, dropped, reordered or unconverged candidate is not
+agreement.  Raw candidate output and oracle output/deck hashes are retained.
+No candidate engine is imported into the ngspice reference process.
+
+Logical references are independent DC operating points of the installed real
+cell subcircuits and typical foundry models.  The ordered input vectors are
+`0,1` for an inverter and `00,10,01,11` for a NAND2.  An output is logic 1 only
+at or above `0.9*VDD` and logic 0 only at or below `0.1*VDD`; the gap is an
+invalid indeterminate reference, never rounded to a bit.  The strict ngspice
+parser requires one complete, uniquely marked result block per requested
+vector, finite voltages for all inputs and output, the exact requested input
+voltages, and no model/fatal diagnostic.  IHP loads `psp103`, `psp103_nqs`,
+`r3_cmc`, `mosvar`, `cap_cmomi`, and `cap_cmomf` with `pre_osdi` from
+`/opt/ihp-osdi` in `.control`.
+
+The separate waveform contract accepts only non-empty strictly increasing
+unique `time_ns` samples with finite `volts`.  Candidate and oracle times must
+be exactly equal and the arrays equal length: no interpolation, retiming,
+decimation or reordering.  Absolute tolerance is
+`max(0.005 V, 0.01*VDD)`; every sample error and the maximum are retained.
+Non-finite/missing samples and external execution failure are invalid, not
+mismatches converted to passing samples.  Unit negative controls prove
+inverted bits, dropped/reordered vectors, X, duplicate JSON keys, missing and
+duplicate ngspice values, bad model diagnostics, time shifts, tolerance
+exceedance, non-finite values and failed reference execution cannot pass.
+
+Executed candidate source was exactly sim commit
+`989b1dcff1a44c0f40cd41448a710c31b92b9c96`, archived with:
+
+```
+git archive 989b1dcff1a44c0f40cd41448a710c31b92b9c96 \
+  packages/pijl-silicon/src packages/pijl-silicon/pdks.lock | \
+  tar -x -C /tmp/oracle-simrun/src
+cd /tmp/oracle-simrun/src/packages/pijl-silicon
+PDK_ROOT=/opt/pdks PYTHONPATH=src uv run --no-project --with numpy \
+  python -m pijl_silicon.sim CELL --pdk FAMILY --events EVENTS.json \
+  --pdk-root /opt/pdks > FAMILY-KIND-candidate.json
+```
+
+For each family/kind the comparator was then run from the package root:
+
+```
+PDK_ROOT=/opt/pdks python3 oracle/sim_ngspice.py compare FAMILY KIND \
+  /tmp/oracle-simrun/FAMILY-KIND-candidate.json \
+  --evidence /tmp/oracle-simrun/evidence > FAMILY-KIND-agreement.json
+```
+
+All six comparisons returned 0 with `candidate_valid=true`,
+`oracle_valid=true`, `agree=true`, `mismatches=[]`, and `errors=[]`.
+This does not imply agreement on other cells, X/Z semantics, hierarchy,
+sequential behavior or timing.  External reference health was independently
+checked by running all six references without any candidate.
+
+| family / kind | real ngspice rails for ordered vectors | candidate JSON SHA256 | deck SHA256 |
+|---|---|---|---|
+| gf180mcu / inv | 1.8, 1.079166e-08 V | e3a557f4d3d777e9f35ced660b31874795504f38c3d275ab1ec0e34d4a5a94c6 | c1811a1e7ab746696f0834d49d3d04560e9f3469e8ecaf9b512c90482dda4a65 |
+| gf180mcu / nand2 | 1.8, 1.8, 1.800001, 4.308528e-08 V | 2d839a527cc02e43123c3bebca2c9fd93e470ec86f79e111a1b903fc30ee0bf6 | 7a51298ccdeccf08aa41f0675e1b4947f5cc160b3605405d8640b1ea2d7aa153 |
+| sky130 / inv | 1.8, 2.706037e-09 V | 48e94a86c4cf674bb973af65cc02a606d0650969d42428695286217ad78ba1d7 | 32febf24f2e6bc7e6d6868dd356369bf37edd0bed4a6f3b2dd283126aaaa38c2 |
+| sky130 / nand2 | 1.8, 1.8, 1.8, 1.082413e-08 V | 9fe26017796b05854f81dbcde4406f21d52b12788a1ac4969b6eb7b1ba4227c8 | fad6ee94b9bdfba51eabe165cfc181ff50a83dcc037db700b70c3508bb167b0a |
+| ihp-sg13g2 / inv | 1.2, 6.032108e-08 V | 9ccef59c5a0d730249ad9f7e9249f621ba0d97a6227d3827320098a8e924d197 | 8202c962ec56cc03d62e7ab72d556716d822c907d2c17dc7a63fcfde6d4c7918 |
+| ihp-sg13g2 / nand2 | 1.2, 1.2, 1.200001, 2.412845e-07 V | 20b80dcd5acdd73880329c755908b33e0ee89df8e65663ed98c14356fed3182f | 3d6fad442dae65c3e5183b1800ddef9e4a2a2dd64d58ae95706e604e563a4e3b |
+
+Raw ngspice output SHA256 values, in the same row order, are
+`218e0899bf4a3480415b5dafcaf0bc87f6899aa14a21d1d637d3877510cd2d3d`,
+`ea45f8c9f6d1dd01925f404487cb2cb39a001e478ed1f52e2022f2fe21ced254`,
+`e963f1f93ef47016133393ec28f897739c83ece98938bd672e33674f38750f21`,
+`1601049460c7922e7335cfacaffa8fac34776a6ee714291c3467bf7ed16db814`,
+`65815f4564c1f8b100503b5a831122a2d1449b9055119c3c8eec429e5b6ce5a9`, and
+`a3d88a5f17b0d6de0de19f53854a2f530fb0f988d703c58149eff15046ba8f43`.
+These are execution records, not golden fixture files.  The focused fast
+oracle command was:
+
+```
+PDK_ROOT=/opt/pdks PYTHONPATH=src uv run --no-project --with pytest \
+  --with numpy python -m pytest tests/test_oracle.py -q -m 'not slow'
+```
+
+It reported 23 passed, 17 deselected after the final candidate-schema
+strictness controls and the six explicitly slow real-reference tests.  The real reference selection was then run unfiltered as
+`... pytest tests/test_oracle.py -q -k real_ngspice_logical_reference_all_pdk_cells`
+and reported 6 passed, 32 deselected in 58.77 seconds.  A later real GF180
+inverter rerun after strictness fixes also retained agreement=true and empty
+mismatches/errors.  No skipped fixture is
+declared.
+## OQ-016 — Arbitrary-layout Magic/netgen workflow validated; routed slice still open
+
+`oracle/layout_verification.py` runs Magic DRC and hierarchical LVS extraction
+on an installed cell or an explicit GDS/reference-SPICE pair, followed by
+Debian netgen-lvs. It requires both explicit netgen match markers and an
+explicit completed mismatch for the copied-reference one-device-open control.
+The installed reference is copied byte-for-byte and hashed; no PDK file is
+edited and no schematic connectivity is inferred from layout. This is oracle
+health evidence, not pijl-silicon agreement or a frozen fixture.
+
+Executed at `role/silicon-oracle/9786` commit `1250126f4b` with
+`PDK_ROOT=/opt/pdks`, for each installed `gf180mcu_fd_sc_mcu7t5v0__inv_1`,
+`sky130_fd_sc_hd__inv_1`, and `sg13g2_inv_1`:
+
+```sh
+python3 oracle/layout_verification.py FAMILY --cell CELL \
+  --evidence-dir EVIDENCE --json REPORT
+```
+
+All three commands returned 0; each report has `valid=true`,
+`drc_clean=true`, `lvs_match=true`, and `negative_control_detected=true`.
+The negative report has an explicit `Netlists do not match.` in both netgen
+stdout and `comp.out`, and `LVS Done.` Magic reported zero DRC messages for
+these three cells. Netgen 1.5.133 prints no separate successful
+pin-equivalence line in these runs, so the report explicitly has
+`pin_lists_equivalent_reported=false`; pin mismatch markers are not ignored.
+No routed design has passed or even reached this workflow. Actual CLI
+place→route is still blocked by multi-statement DEF PINS parsing and known
+terminal-escape failures owned by IO/route. Any future routed DRC/LVS result
+must be retained verbatim, including failure. Focused command:
+
+```sh
+PDK_ROOT=/opt/pdks PYTHONPATH=src uv run --no-project --with numpy --with pytest \
+  python -m pytest tests/test_oracle.py -q -m 'not slow'
+# 21 passed, 11 deselected in 0.94s
+```
+
+## OQ-017 — First real CLI-routed GF180 inverter reaches Magic; LVS not established
+
+On an independent `git archive role/silicon-io/7c09` at `847ead6e18` (including
+source, `pdks.lock`, and designs), real CLI place and route both returned 0 for
+`designs/inverter/v1/generic.json`, producing 2 routed and 0 unrouted nets and
+an `inverter` top GDS. Route JSON itself had `metrics.drc.oracle=null` and
+`metrics.lvs.pass=null`; that success is not physical-verification evidence.
+
+Independent oracle invocation (with actual generated paths substituted):
+
+```sh
+PDK_ROOT=/opt/pdks python3 oracle/layout_verification.py gf180mcu \
+  --cell inverter --gds GENERATED/routed.gds \
+  --reference COPIED_INSTALLED/gf180mcu_fd_sc_mcu7t5v0.spice \
+  --no-negative-control --evidence-dir EVIDENCE --json REPORT
+# exit 1
+```
+
+Magic completed DRC with zero messages and completed hierarchical extraction,
+but the extracted `inverter` subcircuit has no ports and its only standard-cell
+instance retains local VSS/VDD/I/ZN nodes. Netgen-lvs therefore stopped with
+`Cannot find cell inverter in file ...gf180mcu_fd_sc_mcu7t5v0.spice`; no LVS
+match was inferred. Magic also reported verbatim:
+`CIF file read warning: Input off lambda grid by 2/5; snapped to grid.`
+The oracle did not edit the GDS/reference, add labels, rename nets, flatten
+connectivity, or normalize this into a pass. Root cause and an actual
+routed-design LVS comparison remain open for route/IO. This supersedes only
+OQ-016's statement that no routed design had reached the workflow; it does
+not change the three installed-cell positive/negative control results.
+
+## OQ-018 — Integrated GF180 inverter has M1.1 DRC and no top ports
+
+At exact integrated main `bb4b8efde7` (route `600f0379c6`, hierarchical
+reference `da42a36701`), place and route both returned 0 and regenerated the
+same GDS independently. The oracle was run with `PDK_ROOT=/opt/pdks` and the
+actual checked-in hierarchical reference:
+
+```sh
+uv run --no-project --with numpy python -m pijl_silicon.cli \
+  place designs/inverter/v1/generic.json --pdk gf180mcu \
+  --def place.def --json place.json
+uv run --no-project --with numpy python -m pijl_silicon.cli \
+  route place.def --pdk gf180mcu --def route.def --json route.json \
+  --gds routed.gds
+python3 oracle/layout_verification.py gf180mcu --cell inverter \
+  --gds routed.gds --reference designs/inverter/v2/gf180mcu.reference.cdl \
+  --evidence-dir oracle-evidence --json oracle-evidence/report.json
+# exit 1
+```
+
+Artifact identities: routed GDS SHA-256
+`134b05737dfa796cb87e5b61de807c58dfce6b14d5d692b32ffe5549d505b1f8`;
+reference SHA-256
+`fc76be7778edad1f3552f139e0b08545f3ca17478a10dbe81808db074a8f2140`.
+The corrected report has `valid=false`, `drc_clean=false`,
+`lvs_match=false`, and `negative_control_detected=false`.
+
+Magic reports exactly two DRC regions, both `Metal1 width < 0.23um (M1.1)`:
+
+```text
+internal [23,359,46,382]   = [115,1795,230,1910] nm
+internal [626,359,649,382] = [3130,1795,3245,1910] nm
+```
+
+The routed top has four Metal1 drawing boundaries (`34/0`) and one
+`gf180mcu_fd_sc_mcu7t5v0__inv_1` SREF, but **zero GDS TEXT elements**. Its
+left/right signal rectangles are respectively DBU
+`(-115,1680)-(115,1960)` and `(3245,1680)-(3475,1960)`; their narrow ends
+produce the two M1.1 boxes. Magic's earlier raw warning is retained:
+`CIF file read warning: Input off lambda grid by 2/5; snapped to grid.`
+DRC=0 was therefore a property of the earlier artifact, not this one.
+
+The designs reference is a valid hierarchical wrapper with top interface
+`inverter a y VDD VSS VNW VPW` and child instance
+`X0 a y VDD VNW VPW VSS gf180mcu_fd_sc_mcu7t5v0__inv_1`. Netgen 1.5.133
+finds one corresponding child instance and six top nets, but its `comp.out`
+shows `a`, `y`, `VDD`, `VNW`, `VPW` as `(no matching pin)`, `VSS` as
+`(no pins) **Mismatch**`, and says it altered the cell pin lists to match.
+Unique instance/device counts do not establish LVS. The previous predicate
+searched only stdout for pin mismatches and incorrectly accepted this case;
+`aa147ae7b9` searches the comparison log, rejects missing pins and
+`Not checked.`, and has focused regressions. This is oracle correctness
+evidence, not agreement or a new fixture.
+
+The required artifact contract for route is:
+
+* top signal and rail text on connected Metal1 (`a`, `y`, `VDD`, `VSS` at
+  `34/10`, with the exact reference names, not only the DEF names);
+* body text on the corresponding top body geometry (`VNW` at `21/10`,
+  `VPW` at `204/10`), not on Metal1;
+* legal-width terminal entry geometry and retained raw grid diagnostics;
+* hierarchical child connectivity exposed at those ports without renaming
+  nets to force agreement.
+
+These identities are read from the installed GF180 `inv_1` GDS and CIF input
+rules. The current open-device control degenerates to zero devices and
+`Not checked.` on the unlabelled layout, so it is correctly not counted as a
+valid negative control. DRC/LVS and fixture freeze remain unclaimed.
+
+### Candidate follow-up: f86fb7e642 still fails, now with four M1.2a regions
+
+An independent `git archive` of route candidate
+`f86fb7e6425e4b54b9d8664078d86ecc5d0ae0d5`, using oracle merge
+`7e3e256c612306f953d9f379e6c125070b3b8151`, ran the same place/route/oracle
+commands above. Place and route returned 0. The generated GDS SHA-256 is
+`7245336e8bc15058fb1e2add2822cc8c1325781719de3532cd1ca64d7d9bd964`; the
+reference remains `fc76be7778edad1f3552f139e0b08545f3ca17478a10dbe81808db074a8f2140`.
+The strict oracle returned 1 with `drc_clean=false`, `lvs_match=false`, and
+`negative_control_detected=false`.
+
+The six requested text identities are now present without missing or duplicate
+names. Magic nevertheless reports four `Metal1 spacing < 0.23um (M1.2a)`
+regions, at internal boxes `[3,240,95,278]`, `[3,236,95,240]`,
+`[95,240,141,278]`, and `[95,236,141,240]`. This supersedes the candidate's
+local two-M1.1 description for these exact bytes; it is not a DRC pass.
+
+The independent LEF geometry check explains the netgen mismatch. With the
+inverter placed at `(0,0,N)` and DEF unit 1000, child VDD Metal1 is
+`(0,7240)-(4480,8440)` plus `(690,5060)-(1150,7240)`, and child VSS Metal1 is
+`(0,-600)-(4480,600)` plus `(490,600)-(950,2320)`. The emitted top VDD box
+`(1430,250)-(3360,3110)` and VSS box `(0,1180)-(872,2180)` touch neither
+respective child rail. Likewise, top `a` ends at x=115 while child I starts at
+x=1420, and top `y` starts at x=3245 while child ZN ends at x=3190. Labels on
+these disconnected rectangles are present but do not expose child terminals.
+
+Netgen therefore explicitly reports six layout nets versus five reference
+nets and `Netlists do not match.` The open-device control still has no
+elements and `Not checked.`, so it is not a valid negative control. The
+required correction is physical connection to child I/ZN/VDD/VSS geometry and
+legal inter-net spacing, not net renaming, flattening, or predicate changes.
+No physical-clean, fixture-freeze, or stage claim is made.
+
+## OQ-017: GF180 Liberty STA arcs do not agree with real ngspice references
+
+Independent execution evidence, not a frozen fixture, sign-off or Stage-5
+claim. Candidate was archived exact commit
+`30c1e3c73ea469110d9db8667dafbf850f158894`; comparator was exact committed
+`5155f2e64e`. Candidate `graph.py` SHA-256 is
+`28b25dc67c9cbef56685a261efb331219388e23c6b9d69b84a9c67adff7481df`; oracle
+script SHA-256 is in its report provenance. PDK root was `/opt/pdks` and no
+installed PDK file was edited. Source SHA-256 values: SPICE
+`0e126c5e10e45e705a83acfa47f6fd2c4ef0357e99c339dec43cdc16bfb13664`,
+Liberty `a846211df4953489abd9bca74dd2ae59cbc44b7d5643b99965d4dfd05f76287a`,
+`design.ngspice` `7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561`,
+`sm141064.ngspice` `69a7ab877344a6d477fdd11440457f64e7ad88a624504a737a161da463de8bc8`.
+
+Exact reproduction from `packages/pijl-silicon` (use a persistent writable
+`$WORK`; `/tmp` is cleared between sandbox calls):
+
+```sh
+git archive 30c1e3c73ea469110d9db8667dafbf850f158894 packages/pijl-silicon | tar -x -C "$WORK/candidate"
+git archive 5155f2e64e packages/pijl-silicon/oracle/sta_ngspice.py packages/pijl-silicon/oracle/environment.py | tar -x -C "$WORK/candidate"
+cd "$WORK/candidate/packages/pijl-silicon"
+PYTHONPATH=src PDK_ROOT=/opt/pdks uv run --no-project --with numpy \
+  python oracle/sta_ngspice.py candidate clkinv \
+  --candidate-commit 30c1e3c73ea469110d9db8667dafbf850f158894 > "$WORK/clkinv-candidate.json"
+PYTHONPATH=src PDK_ROOT=/opt/pdks uv run --no-project --with numpy \
+  python oracle/sta_ngspice.py candidate dffnq \
+  --candidate-commit 30c1e3c73ea469110d9db8667dafbf850f158894 > "$WORK/dffnq-candidate.json"
+PDK_ROOT=/opt/pdks python3 oracle/sta_ngspice.py compare clkinv \
+  "$WORK/clkinv-candidate.json" --candidate-commit 30c1e3c73ea469110d9db8667dafbf850f158894 \
+  --evidence-dir "$WORK/clkinv-reference" > "$WORK/clkinv-comparison.json"
+PDK_ROOT=/opt/pdks python3 oracle/sta_ngspice.py compare dffnq \
+  "$WORK/dffnq-candidate.json" --candidate-commit 30c1e3c73ea469110d9db8667dafbf850f158894 \
+  --evidence-dir "$WORK/dffnq-reference" > "$WORK/dffnq-comparison.json"
+```
+
+Both candidate invocations returned 0. Both comparisons returned 1 because
+`agree=false`; both had `candidate_valid=true`, `oracle_valid=true` and empty
+candidate errors. There are 8 compared metrics and **8 mismatches** at the
+unchanged criterion 10% of reference OR 5 ps. All values below are ps.
+Candidate output slew is the Liberty-table 30/70 interval times 0.5;
+reference output slew is the measured physical 30/70 interval times 0.5.
+Input physical 30/70 slew is 40 ps and derated table slew is 20 ps. Delays
+are 50% input to 50% output. Loads are clkinv ZN=3.743 fF and DFF Q=7.486 fF.
+
+| cell / transition | metric | candidate | ngspice | candidate-ngspice |
+|---|---:|---:|---:|---:|
+| clkinv I rise, ZN fall | delay | 180.222721 | 206.221163 | -25.998442 |
+| clkinv I rise, ZN fall | derated output slew | 241.853069 | 65.106558 | +176.746511 |
+| clkinv I fall, ZN rise | delay | 252.244898 | 152.660851 | +99.584047 |
+| clkinv I fall, ZN rise | derated output slew | 368.630771 | 42.742153 | +325.888617 |
+| dffnq CLKN fall, Q rise | delay | 2927.489076 | 1597.747706 | +1329.741370 |
+| dffnq CLKN fall, Q rise | derated output slew | 668.365407 | 134.462759 | +533.902648 |
+| dffnq CLKN fall, Q fall | delay | 2125.646563 | 1157.043013 | +968.603550 |
+| dffnq CLKN fall, Q fall | derated output slew | 368.753801 | 68.623525 | +300.130276 |
+
+All four raw ngspice commands returned 0. Candidate arcs had no
+extrapolation. Reference output waveforms had 6014 (clkinv) and 14013 (DFF)
+samples. DFF references use UIC and an initial real falling-clock capture to
+establish internal latch state, change D while low, then measure a second
+falling capture. Full-rail old/new Q validity gates passed. Raw artifacts and
+hashes (the evidence directory itself is not a committed frozen fixture):
+
+* clkinv rise/fall waveform SHA-256
+  `fa0275c61db0adce897f78ab89ae5409de6ee538cb0ecf448c57d9b55fe42187` /
+  `a8a99d768bfd23484f9b4d87eaa1392b4f52e8061e028e033bf88629917c5172`.
+* DFF rise/fall waveform SHA-256
+  `c6025a84f1448bf07d9a6ea9cea4fc8da694f387013b3f95c338572841d64751` /
+  `468cb9876e81912aaa41d0b05937444e0efefdfe39bead14cc8c55eea7512ca9`.
+* clkinv candidate/comparison SHA-256
+  `54172117b05ad3998cc9a2aaa38268253abab03f55e05fbbe59814f022d74b7a` /
+  `4f5c72188c5602c4357dbebcab86b6e78fd224597119637ddc72e67f1941ee88`.
+* DFF candidate/comparison SHA-256
+  `c00153769d0b181d731e88e075761a08a6bb54ab82f72c0af018283a7b4253d5` /
+  `df2cc60a21718e477564090d02802eb02a391253010e380ca900628e1da365bc`.
+
+Controls: `PDK_ROOT=/opt/pdks python3 oracle/sta_ngspice.py self-test`
+returned 0; identity, transition pairing, mismatch, non-finite, wrong-load,
+missing-arc and failed-oracle controls passed. Focused regression:
+`PYTHONPATH=packages/pijl-silicon/oracle PDK_ROOT=/opt/pdks uv run --no-project --with numpy --with pytest python -m pytest packages/pijl-silicon/tests/test_oracle.py -q --tb=short -k sta_ngspice`
+= **1 passed, 40 deselected in 0.46s**. This test is a control only, not the
+real agreement result. A broader existing test module run also had unrelated
+real-PDK failures/timeouts and is not claimed as passing.
+
+Rejected iterations remain evidence: an early DFF run used a fanout clkinv,
+so candidate `net_loads_f.q` was 11.229 fF against a 7.486 fF reference and
+was correctly rejected. Final DFF candidate is one cell with only the same
+7.486 fF Q capacitor. `clock_slew_s` alone left the exported clock input slew
+zero; final candidate supplies `input_slew_s={"clk":20e-12}` as well and the
+reported rise/fall slew is 20 ps. Setup time and maximum clock frequency were
+not characterized by this assignment and no such agreement is inferred.

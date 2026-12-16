@@ -78,8 +78,9 @@ def _logical_lines(text: str) -> list[tuple[int, str]]:
 
 
 def _selector(token: str) -> str:
-    # Plane suffixes (/a, /m1, ...) are Magic-internal implementation details,
-    # not distinct GDS layers.  Parentheses group a comma-separated selector.
+    # Plane suffixes (/a, /m1, ...) select a contact image and are retained:
+    # the active-plane contact tile has its raw-cut footprint, while the CIF
+    # layer of the same name may include grow/shrink operations.
     token = token.strip()
     if token.startswith("(") and ")" in token:
         token = token[1:token.index(")")]

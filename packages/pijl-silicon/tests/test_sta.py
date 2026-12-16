@@ -1,0 +1,543 @@
+"""Focused Stage-5 graph tests against installed typical Liberty tables.
+
+These are table/graph checks only: no ngspice agreement or stage-green claim.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from pijl_silicon.pdk import load
+from pijl_silicon.sta import TimingError, analyze, dumps, interpolate, read_timing_library
+from pijl_silicon.sta.graph import _parasitics
+
+GF = "gf180mcu_fd_sc_mcu7t5v0__clkinv_1"
+DFF = "gf180mcu_fd_sc_mcu7t5v0__dffnq_1"
+
+
+def netlist(cells, nets, inputs=(), outputs=()):
+    return {
+        "format": "pijl-silicon-cell-netlist", "version": 1, "name": "sta_test",
+        "pdk": "gf180mcu", "inputs": [{"name": n, "width": 1} for n in inputs],
+        "outputs": [{"name": n, "width": 1} for n in outputs],
+        "cells": [{"id": name, "kind": kind} for name, kind in cells],
+        "nets": nets,
+    }
+
+
+def net(name, driver, loads):
+    return {"name": name, "drivers": [driver] if driver else [], "loads": loads}
+
+
+def endpoint(cell, pin):
+    return {"cell": cell, "pin": pin, "lane": 0}
+
+
+@pytest.fixture(scope="module")
+def gf_library():
+    pdk = load("gf180mcu")
+    return read_timing_library(pdk.cell_lib_path)
+
+
+def test_bilinear_interpolation_and_extrapolation_are_explicit():
+    lookup = interpolate((0.0, 1.0), ((0.0, 2.0), (10.0, 12.0)), 0.25,
+                         (0.0, 2.0), 0.5)
+    assert lookup.value == pytest.approx(3.0)
+    assert lookup.extrapolated == ()
+    outside = interpolate((0.0, 1.0), ((0.0,), (1.0,)), 2.0)
+    assert outside.value == 2.0
+    assert outside.extrapolated == ("index_1",)
+
+
+@pytest.mark.slow
+def test_gf180_inverter_chain_uses_real_slew_load_tables(gf_library):
+    design = netlist(
+        [("u0", GF), ("u1", GF)],
+        [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
+         net("n1", endpoint("u0", "ZN"), [endpoint("u1", "I")]),
+         net("y", endpoint("u1", "ZN"), [{"pin": "y"}])],
+        ["a"], ["y"],
+    )
+    cap = 0.003743
+    # Exact hand interpolation of installed clkinv_1 at 0.02 ns and 3.743 fF.
+    arc = next(a for a in gf_library.arcs[(GF, "ZN")] if a.related_pin == "I")
+    table = arc.delay["cell_fall"]
+    fraction = (0.02 - table.index_1[0]) / (table.index_1[1] - table.index_1[0])
+    load_fraction = (cap - table.index_2[0]) / (table.index_2[1] - table.index_2[0])
+    expected_fall = ((table.values[0][0] * (1 - load_fraction) + table.values[0][1] * load_fraction) * (1 - fraction) +
+                     (table.values[1][0] * (1 - load_fraction) + table.values[1][1] * load_fraction) * fraction) * 1e-9
+    trans = arc.transition["fall_transition"]
+    expected_transition = ((trans.values[0][0] * (1 - load_fraction) + trans.values[0][1] * load_fraction) * (1 - fraction) +
+                           (trans.values[1][0] * (1 - load_fraction) + trans.values[1][1] * load_fraction) * fraction) * 1e-9
+    report = analyze(design, "gf180mcu", input_slew_s=0.02e-9,
+                     output_loads_f={"y": cap * 1e-12})
+    arcs = report["arc_delays"]
+    assert len(arcs) == 4  # both rise/fall transitions for each inverter
+    u0 = next(arc for arc in arcs if arc["cell"] == GF and arc["from"] == "u0.I" and arc["output_transition"] == "fall")
+    assert u0["delay_s"] == pytest.approx(expected_fall, rel=1e-12)
+    assert u0["output_slew_s"] == pytest.approx(expected_transition, rel=1e-12)
+    assert report["critical_path"]["arrival_s"] == pytest.approx(sum(arc["delay_s"] for arc in report["critical_path"]["arcs"]), rel=1e-12)
+    assert report["max_clock_hz"] is None
+    assert report["combinational_loops"] == []
+    assert report["cartoon_paths"] == []
+    assert all(d["code"] == "table_extrapolation" for d in report["diagnostics"])
+    assert report["timing_corner"] == "tt_025C_1v80"
+
+
+@pytest.mark.slow
+def test_gf180_dff_launch_setup_and_minimum_clock(gf_library):
+    design = netlist(
+        [("ff", DFF), ("u0", GF)],
+        [net("clk", {"pin": "clk"}, [endpoint("ff", "CLKN")]),
+         net("q", endpoint("ff", "Q"), [endpoint("u0", "I"), {"pin": "q"}]),
+         net("d", endpoint("u0", "ZN"), [endpoint("ff", "D")])],
+        ["clk"], ["q"],
+    )
+    q_cap = 2 * 0.003743  # u0.I pin plus external q load
+    launch_arc = next(a for a in gf_library.arcs[(DFF, "Q")] if a.sequential_launch and a.related_pin == "CLKN")
+    inv_cap = gf_library.pin_capacitance(DFF, "D")
+    inv_arc = next(a for a in gf_library.arcs[(GF, "ZN")] if a.related_pin == "I")
+    setup_arc = next(a for a in gf_library.arcs[(DFF, "D")] if a.timing_type == "setup_falling")
+    report = analyze(design, "gf180mcu", clock_slew_s=0.02e-9,
+                     output_loads_f={"q": 0.003743e-12})
+    assert len(report["paths"]) == 2  # worst rise and worst fall endpoint paths
+    path = report["critical_path"]
+    launch_transition = path["arcs"][0]["output_transition"]
+    inv_transition = path["arcs"][-1]["output_transition"]
+    launch = gf_library.table_seconds(launch_arc.delay[f"cell_{launch_transition}"], 0.02e-9, q_cap * 1e-12).value
+    launch_slew = gf_library.table_seconds(launch_arc.transition[f"{launch_transition}_transition"], 0.02e-9, q_cap * 1e-12).value
+    input_transition = path["arcs"][-1]["input_transition"]
+    inv_delay = gf_library.table_seconds(inv_arc.delay[f"cell_{inv_transition}"], launch_slew, inv_cap).value
+    inv_output_slew = gf_library.table_seconds(inv_arc.transition[f"{inv_transition}_transition"], launch_slew, inv_cap).value
+    setup = gf_library.table_seconds(setup_arc.constraint[f"{path["transition"]}_constraint"], inv_output_slew, 0.02e-9).value
+    assert path["launch_delay_s"] == pytest.approx(launch, rel=1e-12)
+    assert path["setup_s"] == pytest.approx(setup, rel=1e-12)
+    assert path["required_period_s"] == pytest.approx(launch + inv_delay + setup, rel=1e-12)
+    assert report["max_clock_hz"] == pytest.approx(1.0 / (launch + inv_delay + setup), rel=1e-12)
+    assert report["combinational_loops"] == []
+
+
+def test_cartoon_zero_delay_is_flagged_and_loop_not_broken():
+    cartoon = netlist(
+        [("u0", "NOT")],
+        [net("a", {"pin": "a"}, [endpoint("u0", "a")]),
+         net("y", endpoint("u0", "out"), [{"pin": "y"}])], ["a"], ["y"])
+    report = analyze(cartoon, "gf180mcu")
+    assert report["critical_path"]["arrival_s"] == 0.0
+    assert report["critical_path"]["contains_cartoon"] is True
+    assert report["critical_path"] in report["cartoon_paths"]
+    assert any(d["code"] == "cartoon_no_real_delay" for d in report["diagnostics"])
+
+    loop = netlist(
+        [("u0", "NOT"), ("u1", "NOT")],
+        [net("n0", endpoint("u1", "out"), [endpoint("u0", "a")]),
+         net("n1", endpoint("u0", "out"), [endpoint("u1", "a")])])
+    report = analyze(loop, "gf180mcu")
+    assert report["combinational_loops"] == [{"cells": ["u0", "u1"], "real_delay": False}]
+    assert report["critical_path"] is None
+    assert any(d["code"] == "combinational_loop" for d in report["diagnostics"])
+
+
+@pytest.mark.slow
+def test_missing_capacitance_and_unknown_cell_are_not_silent(gf_library):
+    design = netlist([("u0", GF)],
+                     [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
+                      net("y", endpoint("u0", "ZN"), [{"pin": "y"}])], ["a"], ["y"])
+    with pytest.raises(TimingError, match="absent"):
+        analyze(netlist([("u0", "not_a_real_cell")], design["nets"], ["a"], ["y"]), gf_library)
+    with pytest.raises(TimingError, match="output_loads_f"):
+        analyze(design, gf_library, output_loads_f={"other": 1e-15})
+
+
+@pytest.mark.slow
+def test_analyze_file_and_deterministic_json(tmp_path):
+    source = tmp_path / "real_clkinv.json"
+    source.write_text(json.dumps(netlist(
+        [("u0", GF)],
+        [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
+         net("y", endpoint("u0", "ZN"), [{"pin": "y"}])], ["a"], ["y"])), encoding="utf-8")
+    pdk = load("gf180mcu")
+    first = analyze(source, pdk)
+    second = analyze(source, pdk)
+    assert first == second
+    assert json.dumps(first, sort_keys=True) == json.dumps(second, sort_keys=True)
+    assert first["net_loads_f"]["y"] == 0.0
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    ("pdk_name", "lib_suffix", "inv", "ff", "inv_out", "inv_in"),
+    [
+        ("sky130", "sky130_fd_sc_hd__tt_025C_1v80.lib", "sky130_fd_sc_hd__inv_1", "sky130_fd_sc_hd__dfxtp_1", "Y", "A"),
+        ("ihp-sg13g2", "sg13g2_stdcell_typ_1p20V_25C.lib", "sg13g2_inv_1", "sg13g2_dfrbpq_1", "Y", "A"),
+    ],
+)
+def test_real_sky130_and_ihp_liberty_sequential_paths(pdk_name, lib_suffix, inv, ff, inv_out, inv_in):
+    library = read_timing_library(load(pdk_name).cell_lib_path)
+    assert library.path.name == lib_suffix
+    design = netlist(
+        [("ff", ff), ("u", inv)],
+        [net("clk", {"pin": "clk"}, [endpoint("ff", "CLK")]),
+         net("q", endpoint("ff", "Q"), [endpoint("u", inv_in), {"pin": "q"}]),
+         net("d", endpoint("u", inv_out), [endpoint("ff", "D")])],
+        ["clk"], ["q"],
+    )
+    report = analyze(design, pdk_name, clock_slew_s=0.02e-9,
+                     output_loads_f={"q": 1e-15})
+    path = report["critical_path"]
+    assert path["startpoint"] == "ff.CLK" and path["endpoint"] == "ff.D"
+    assert [arc["cell"] for arc in path["arcs"]] == [ff, inv]
+    assert len(report["paths"]) == 2
+    # Independently recompute launch, inverter delay and setup from installed tables.
+    q_cap = library.pin_capacitance(inv, inv_in) + 1e-15
+    d_cap = library.pin_capacitance(ff, "D")
+    launch_arc = next(a for a in library.arcs[(ff, "Q")] if a.sequential_launch and a.related_pin == "CLK")
+    inv_arc = next(a for a in library.arcs[(inv, inv_out)] if a.related_pin == inv_in)
+    lt, it = path["arcs"][0]["output_transition"], path["arcs"][-1]["output_transition"]
+    launch = library.table_seconds(launch_arc.delay[f"cell_{lt}"], 0.02e-9, q_cap).value
+    launch_slew = library.table_seconds(launch_arc.transition[f"{lt}_transition"], 0.02e-9, q_cap).value
+    inv_delay = library.table_seconds(inv_arc.delay[f"cell_{it}"], launch_slew, d_cap).value
+    inv_slew = library.table_seconds(inv_arc.transition[f"{it}_transition"], launch_slew, d_cap).value
+    setup_arc = next(a for a in library.arcs[(ff, "D")] if a.timing_type.startswith("setup"))
+    setup = library.table_seconds(setup_arc.constraint[f"{path['transition']}_constraint"], inv_slew, 0.02e-9).value
+    assert path["launch_delay_s"] == pytest.approx(launch, rel=1e-12)
+    assert path["required_period_s"] == pytest.approx(launch + inv_delay + setup, rel=1e-12)
+    assert report["max_clock_hz"] == pytest.approx(1.0 / (launch + inv_delay + setup), rel=1e-12)
+
+
+@pytest.mark.slow
+def test_extracted_null_rc_is_explicit_error_not_zero(gf_library):
+    design = netlist([("u", GF)], [net("a", {"pin": "a"}, [endpoint("u", "I")]),
+                                   net("y", endpoint("u", "ZN"), [{"pin": "y"}])], ["a"], ["y"])
+    with pytest.raises(TimingError, match="explicitly missing"):
+        analyze(design, gf_library, parasitics={"y": {"resistance_ohm": None, "capacitance_farad": 1e-15}})
+
+
+@pytest.mark.slow
+def test_real_latch_data_arcs_are_retained_and_max_clock_is_not_invented():
+    library = read_timing_library(load("gf180mcu").cell_lib_path)
+    cell = "gf180mcu_fd_sc_mcu7t5v0__latq_1"
+    design = netlist([("l", cell)], [net("d", {"pin": "d"}, [endpoint("l", "D")]),
+                                     net("q", endpoint("l", "Q"), [{"pin": "q"}])], ["d"], ["q"])
+    report = analyze(design, library, input_slew_s=0.02e-9, output_loads_f={"q": 1e-15})
+    path = report["critical_path"]
+    assert path["startpoint"] == "l.D" and path["endpoint"] == "q"
+    assert path["arcs"][0]["timing_type"] == "combinational"
+    arc = next(a for a in library.arcs[(cell, "Q")] if a.related_pin == "D")
+    table = arc.delay[f"cell_{path['transition']}"]
+    expected = library.table_seconds(table, 0.02e-9, 1e-15).value
+    assert path["arrival_s"] == pytest.approx(expected, rel=1e-12)
+    assert len(report["paths"]) == 2
+    assert all(p["latch"] and p["required_period_s"] is None for p in report["paths"])
+    assert report["max_clock_hz"] is None
+    assert all("time borrowing" in p["timing_assumption"] for p in report["paths"])
+
+
+@pytest.mark.slow
+def test_lumped_rc_preserves_cell_and_wire_arcs_and_fanout(gf_library):
+    design = netlist(
+        [("u0", GF), ("u1", GF), ("u2", GF)],
+        [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
+         net("n", endpoint("u0", "ZN"), [endpoint("u1", "I"), endpoint("u2", "I")]),
+         net("y", endpoint("u1", "ZN"), [{"pin": "y"}])],
+        ["a"], ["y"],
+    )
+    parasitics = {"n": {"resistance_ohm": 100.0, "capacitance_farad": 2e-15}}
+    report = analyze(design, gf_library, input_slew_s=0.02e-9,
+                     parasitics=parasitics, output_loads_f={"y": 1e-15})
+    expected_fanout = 2e-15 + 2 * gf_library.pin_capacitance(GF, "I")
+    assert report["net_loads_f"]["n"] == pytest.approx(expected_fanout)
+    expected_wire = 100.0 * (gf_library.pin_capacitance(GF, "I") + 1e-15)
+    path = report["critical_path"]
+    assert path["startpoint"] == "u0.I"
+    assert [arc["timing_type"] for arc in path["arcs"]] == ["combinational", "lumped_elmore_wire", "combinational"]
+    assert path["arcs"][1]["delay_s"] == pytest.approx(expected_wire, rel=1e-12)
+    assert path["arrival_s"] == pytest.approx(sum(arc["delay_s"] for arc in path["arcs"]), rel=1e-12)
+    # With n attached to both inputs, both loads receive exactly one wire delay.
+    assert report["pins"]["u1.I"][path["arcs"][1]["output_transition"]]["arrival_s"] == pytest.approx(
+        report["pins"]["u2.I"][path["arcs"][1]["output_transition"]]["arrival_s"])
+
+
+def test_public_dumps_export_and_canonical_determinism():
+    assert dumps({"b": 1, "a": 2}) == '{\n  "a": 2,\n  "b": 1\n}\n'
+    with pytest.raises(ValueError):
+        dumps({"bad": float("nan")})
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("design_name", ["inverter", "half_adder"])
+def test_real_generic_designs_are_explicit_cartoons_and_deterministic(design_name):
+    path = Path(__file__).parents[1] / "designs" / design_name / "v1" / "generic.json"
+    report = analyze(path, "gf180mcu")
+    assert report["critical_path"]["contains_cartoon"] is True
+    assert report["critical_path"]["arrival_s"] == 0.0
+    assert report["max_clock_hz"] is None
+    assert report["cartoon_cells"]
+    assert report["cartoon_paths"]
+    assert [d["code"] for d in report["diagnostics"]] == ["cartoon_no_real_delay"] * len(report["cartoon_cells"])
+    assert len({json.dumps(d, sort_keys=True) for d in report["diagnostics"]}) == len(report["diagnostics"])
+    assert dumps(report) == dumps(analyze(path, "gf180mcu"))
+
+
+@pytest.mark.slow
+def test_distributed_rc_tree_is_topology_sensitive_and_deterministic(gf_library):
+    design = netlist(
+        [("u0", GF), ("u1", GF), ("u2", GF)],
+        [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
+         net("n", endpoint("u0", "ZN"), [endpoint("u1", "I"), endpoint("u2", "I")]),
+         net("y", endpoint("u1", "ZN"), [{"pin": "y"}])], ["a"], ["y"])
+    pin_cap = gf_library.pin_capacitance(GF, "I")
+    rc = {"format": "pijl-silicon-extracted-rc", "version": 1,
+          "model": "distributed_elmore", "nets": [{
+              "name": "n", "root": "driver",
+              "nodes": [{"id": "driver", "capacitance_farad": 0.0},
+                        {"id": "stem", "capacitance_farad": 2e-15},
+                        {"id": "left", "capacitance_farad": 3e-15},
+                        {"id": "right", "capacitance_farad": 4e-15}],
+              "edges": [{"from": "driver", "to": "stem", "resistance_ohm": 100.0},
+                        {"from": "stem", "to": "left", "resistance_ohm": 20.0},
+                        {"from": "stem", "to": "right", "resistance_ohm": 30.0}],
+              "terminals": {"u0.ZN": "driver", "u1.I": "left", "u2.I": "right"}}]}
+    report = analyze(design, gf_library, input_slew_s=2e-11,
+                     output_loads_f={"y": 1e-15}, parasitics=rc)
+    assert report == analyze(design, gf_library, input_slew_s=2e-11,
+                             output_loads_f={"y": 1e-15}, parasitics=rc)
+    assert report["load_model"] == "extracted_distributed_elmore_rc"
+    assert report["net_loads_f"]["n"] == pytest.approx(9e-15 + 2 * pin_cap)
+    left = 100.0 * (9e-15 + 2 * pin_cap) + 20.0 * (3e-15 + pin_cap)
+    right = 100.0 * (9e-15 + 2 * pin_cap) + 30.0 * (4e-15 + pin_cap)
+    assert report["pins"]["u1.I"]["rise"]["arrival_s"] == pytest.approx(
+        report["pins"]["u0.ZN"]["rise"]["arrival_s"] + left)
+    assert report["pins"]["u2.I"]["rise"]["arrival_s"] == pytest.approx(
+        report["pins"]["u0.ZN"]["rise"]["arrival_s"] + right)
+    wire = next(a for a in report["arc_delays"]
+                if a["to"] == "u2.I" and a["timing_type"] == "distributed_elmore_wire")
+    assert wire["delay_s"] == pytest.approx(right)
+
+
+@pytest.mark.slow
+def test_distributed_rc_uses_external_load_at_mapped_node(gf_library):
+    design = netlist([("u0", GF)],
+                     [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
+                      net("y", endpoint("u0", "ZN"), [{"pin": "y"}])], ["a"], ["y"])
+    rc = {"format": "pijl-silicon-extracted-rc", "version": 1,
+          "model": "distributed_elmore", "nets": [{
+        "name": "y", "root": "r", "nodes": [{"id": "r", "capacitance_farad": 1e-15},
+                                                {"id": "p", "capacitance_farad": 0.0}],
+        "edges": [{"from": "r", "to": "p", "resistance_ohm": 50.0}],
+        "terminals": {"u0.ZN": "r", "y": "p"}}]}
+    report = analyze(design, gf_library, parasitics=rc, output_loads_f={"y": 2e-15})
+    assert report["net_loads_f"]["y"] == pytest.approx(3e-15)
+    wire_delay = next(a["delay_s"] for a in report["arc_delays"]
+                      if a["to"] == "y" and a["timing_type"] == "distributed_elmore_wire")
+    assert wire_delay == pytest.approx(50.0 * 3e-15)
+    assert report["critical_path"]["arcs"][-1]["delay_s"] == pytest.approx(150e-15)
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("mutation,message", [
+    (lambda rc: rc["nets"][0]["edges"].append({"from": "r", "to": "p", "resistance_ohm": 1}), "cycle"),
+    (lambda rc: rc["nets"][0].update(root="p"), "cycle"),
+    (lambda rc: rc["nets"][0]["terminals"].pop("u0.ZN"), "mapping mismatch"),
+    (lambda rc: rc["nets"][0]["terminals"].update({"u9.I": "p"}), "mapping mismatch"),
+    (lambda rc: rc["nets"][0]["nodes"].append({"id": "floating", "capacitance_farad": 1e-15}), "not a tree"),
+    (lambda rc: rc["nets"][0]["edges"][0].update(resistance_ohm=None), "missing/null resistance"),
+    (lambda rc: rc["nets"][0]["nodes"][1].update(capacitance_farad=float("nan")), "finite and nonnegative"),
+    (lambda rc: rc.update(nets=[rc["nets"][0], rc["nets"][0]]), "repeat net"),
+])
+def test_distributed_rc_rejects_invalid_topology_and_values(gf_library, mutation, message):
+    design = netlist([("u0", GF)],
+                     [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
+                      net("y", endpoint("u0", "ZN"), [{"pin": "y"}])], ["a"], ["y"])
+    rc = {"format": "pijl-silicon-extracted-rc", "version": 1,
+          "model": "distributed_elmore", "nets": [{
+        "name": "y", "root": "r", "nodes": [{"id": "r", "capacitance_farad": 1e-15},
+                                                {"id": "p", "capacitance_farad": 0.0}],
+        "edges": [{"from": "r", "to": "p", "resistance_ohm": 50.0}],
+        "terminals": {"u0.ZN": "r", "y": "p"}}]}
+    mutation(rc)
+    with pytest.raises(TimingError, match=message):
+        analyze(design, gf_library, parasitics=rc, output_loads_f={"y": 2e-15})
+
+
+@pytest.mark.slow
+def test_extraction_envelope_requires_complete_parasitics(gf_library):
+    design = netlist([("u0", GF)],
+                     [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
+                      net("y", endpoint("u0", "ZN"), [{"pin": "y"}])], ["a"], ["y"])
+    envelope = {"schema": 1, "parasitics": {"status": "not_implemented", "nets": []}}
+    with pytest.raises(TimingError, match="not 'complete'"):
+        analyze(design, gf_library, parasitics=envelope)
+    envelope["parasitics"] = {"status": "complete", "nets": [
+        {"name": "y", "resistance_ohm": 0.0, "capacitance_farad": 1e-15}]}
+    assert analyze(design, gf_library, parasitics=envelope)["net_loads_f"]["y"] == 1e-15
+
+
+@pytest.mark.slow
+def test_real_gf180_mapped_design_cli_json_round_trip(tmp_path):
+    source = tmp_path / "real_clkinv.json"
+    source.write_text(dumps(netlist([("u0", GF)],
+        [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
+         net("y", endpoint("u0", "ZN"), [{"pin": "y"}])], ["a"], ["y"])), encoding="utf-8")
+    output = tmp_path / "sta.json"
+    from pijl_silicon.cli import main
+    code = main(["sta", str(source), "--pdk", "gf180mcu", "--input-slew-s", "0.02e-9",
+                 "--output-load-f", "0.003743e-12", "--output", str(output)])
+    assert code == 0
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert report["format"] == "pijl-silicon-sta" and report["version"] == 1
+    assert report["design"] == "sta_test"
+    assert report["load_model"] == "fanout"
+    assert report["net_loads_f"]["y"] == pytest.approx(3.743e-15)
+    assert report["thresholds"]["delay_threshold_pct"] == 50.0
+    assert report["thresholds"]["slew_lower_threshold_pct_rise"] == 30.0
+    assert report["thresholds"]["slew_upper_threshold_pct_fall"] == 70.0
+    assert report["thresholds"]["source"] == "liberty_library_header"
+    assert report["critical_path"]["arcs"][0]["cell"] == GF
+    assert not any(d["code"] == "table_extrapolation" for d in report["diagnostics"])
+    assert dumps(report) == output.read_text(encoding="utf-8")
+
+
+@pytest.mark.slow
+def test_real_gf180_clkinv_exact_table_lookup_is_in_bounds(gf_library):
+    cell = "gf180mcu_fd_sc_mcu7t5v0__clkinv_1"
+    design = netlist([("u0", cell)],
+                     [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
+                      net("y", endpoint("u0", "ZN"), [{"pin": "y"}])], ["a"], ["y"])
+    report = analyze(design, gf_library, input_slew_s=0.02e-9,
+                     output_loads_f={"y": 0.003743e-12})
+    arc = report["critical_path"]["arcs"][0]
+    assert arc["extrapolated"] == []
+    assert not any(d["code"] == "table_extrapolation" for d in report["diagnostics"])
+    source_arc = next(a for a in gf_library.arcs[(cell, "ZN")] if a.related_pin == "I")
+    for transition in ("rise", "fall"):
+        delay = gf_library.table_seconds(source_arc.delay[f"cell_{transition}"], 0.02e-9, 3.743e-15)
+        slew = gf_library.table_seconds(source_arc.transition[f"{transition}_transition"], 0.02e-9, 3.743e-15)
+        assert delay.extrapolated == () and slew.extrapolated == ()
+        assert delay.value > 0 and slew.value > 0
+    assert report["liberty_interpolation"] == "bilinear_in_table_order_with_explicit_extrapolation"
+
+
+def test_mixed_lumped_and_distributed_records_are_explicitly_supported():
+    rc = {"nets": [
+        {"name": "a", "resistance_ohm": 5.0, "capacitance_farad": 1e-15},
+        {"name": "b", "root": "r", "nodes": [{"id": "r", "capacitance_farad": 2e-15}],
+         "edges": [], "terminals": {"u0.ZN": "r"}}]}
+    lumped, distributed = _parasitics(rc)
+    assert lumped == {"a": (5.0, 1e-15)}
+    assert set(distributed) == {"b"}
+    assert distributed["b"].total_capacitance_f == 2e-15
+
+
+@pytest.mark.slow
+def test_setup_arc_export_and_extrapolation_are_explicit(gf_library):
+    design = netlist(
+        [("ff", DFF), ("u0", GF)],
+        [net("clk", {"pin": "clk"}, [endpoint("ff", "CLKN")]),
+         net("a", {"pin": "a"}, []),
+         net("q", endpoint("ff", "Q"), [endpoint("u0", "I")]),
+         net("d", endpoint("u0", "ZN"), [endpoint("ff", "D")])], ["clk", "a"], ["q"])
+    report = analyze(design, gf_library, input_slew_s=2e-11,
+                     output_loads_f={"q": 3.743e-15}, clock_slew_s=2e-11)
+    setup_arcs = [arc for arc in report["arc_delays"] if arc.get("constraint")]
+    assert len(setup_arcs) == 2
+    assert {arc["timing_type"] for arc in setup_arcs} == {"setup_falling"}
+    assert all(arc["delay_s"] > 0 for arc in setup_arcs)
+    assert all("extrapolated" in arc for arc in setup_arcs)
+    for path in report["sequential_paths"]:
+        matching = [arc for arc in setup_arcs if arc["to"] == path["endpoint"]
+                    and arc["input_transition"] == path["transition"]]
+        assert len(matching) == 1
+        assert matching[0]["delay_s"] == path["setup_s"]
+
+
+def test_vector_primary_input_lanes_and_output_coverage(gf_library):
+    design = netlist(
+        [("u0", GF), ("u1", GF)],
+        [net("a0_net", {"pin": "a[0]"}, [endpoint("u0", "I")]),
+         net("a1_net", {"pin": "a[1]"}, [endpoint("u1", "I")]),
+         net("y0_net", endpoint("u0", "ZN"), [{"pin": "y[0]"}]),
+         net("y1_net", endpoint("u1", "ZN"), [{"pin": "y[1]"}])],
+        ["a"], ["y"])
+    design["inputs"] = [{"name": "a", "width": 2}]
+    design["outputs"] = [{"name": "y", "width": 2}]
+    report = analyze(design, gf_library, input_slew_s={"a": 2e-11})
+    assert report["critical_path"]["arrival_s"] > 0
+    assert report["critical_path"]["endpoint"] in {"y[0]", "y[1]"}
+    assert report["critical_path"]["startpoint"] in {"u0.I", "u1.I"}
+    assert report["path_coverage"]["outputs_reachable"] == ["y"]
+    assert report["path_coverage"]["output_nodes_reachable"] == 2
+
+
+def test_partial_vector_output_coverage_is_not_complete(gf_library):
+    design = netlist(
+        [("u0", GF)],
+        [net("a0_net", {"pin": "a[0]"}, [endpoint("u0", "I")]),
+         net("y0_net", endpoint("u0", "ZN"), [{"pin": "y[0]"}]),
+         net("y1_net", None, [{"pin": "y[1]"}])],
+        ["a"], ["y"])
+    design["inputs"] = [{"name": "a", "width": 2}]
+    design["outputs"] = [{"name": "y", "width": 2}]
+    report = analyze(design, gf_library, input_slew_s={"a": 2e-11})
+    assert report["path_coverage"]["status"] == "incomplete"
+    assert report["path_coverage"]["outputs_reachable"] == []
+    assert report["path_coverage"]["outputs_partially_reachable"] == ["y"]
+    assert report["path_coverage"]["output_nodes_reachable"] == 1
+    assert report["path_coverage"]["output_nodes_total"] == 2
+
+
+@pytest.mark.slow
+def test_real_alu_v4_all_vector_outputs_are_timed():
+    report = analyze(Path(__file__).parent.parent / "designs/alu/v4/gf180mcu.json", "gf180mcu")
+    assert report["path_coverage"]["status"] == "complete"
+    assert report["path_coverage"]["outputs_reachable"] == ["cout", "result"]
+    assert report["path_coverage"]["output_nodes_reachable"] == 9
+    assert report["critical_path"]["arrival_s"] == pytest.approx(3.208948345932093e-08)
+    assert len(report["critical_path"]["arcs"]) == 22
+    assert sum(item["code"] == "table_extrapolation"
+               for item in report["diagnostics"]) == 11
+
+
+@pytest.mark.slow
+def test_real_register_file_v2_sequential_and_vector_output_paths():
+    report = analyze(Path(__file__).parent.parent / "designs/register_file/v2/gf180mcu.json", "gf180mcu")
+    assert report["path_coverage"]["status"] == "complete"
+    assert report["path_coverage"]["outputs_reachable"] == ["rd0", "rd1"]
+    assert report["path_coverage"]["output_nodes_reachable"] == 16
+    assert len(report["sequential_paths"]) == 512
+    assert report["critical_path"]["endpoint"].endswith(".SE")
+    assert report["critical_path"]["required_period_s"] > 0
+    assert report["max_clock_hz"] > 0
+
+
+@pytest.mark.slow
+@pytest.mark.xfail(reason="extract/49b0 a7ca769: real GDS/RouteResult global rectangle identity mismatch", strict=True)
+def test_real_route_rc_producer_feeds_real_inverter_sta(tmp_path):
+    """Actual place→route→GDS→extract producer, not synthetic RC values."""
+    import importlib
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text
+    from pijl_silicon.route import route_file
+    from pijl_silicon.extract.rc import extract_routed_rc
+    from pijl_silicon import pdk
+
+    process = pdk.load("gf180mcu")
+    source = Path(__file__).parents[1] / "designs/inverter/v1/generic.json"
+    placed = importlib.import_module("pijl_silicon.io.def").parse(
+        text(place(process, json.loads(source.read_text()))))
+    result = route_file(placed, process, def_output=tmp_path / "routed.def",
+                        json_output=tmp_path / "routed.json",
+                        gds_output=tmp_path / "routed.gds")
+    extracted = extract_routed_rc(result, tmp_path / "routed.gds", process)
+    report = analyze(source, process, parasitics=extracted,
+                     input_slew_s=2e-11, output_loads_f={"y": 3.743e-15})
+    assert report["load_model"] == "extracted_distributed_elmore_rc"
+    assert report["load_limitations"]["topology"] == "distributed_rooted_rc_trees"
+    assert report["path_coverage"]["status"] == "complete"
+    assert report["critical_path"]["arrival_s"] > 0
+    wire_arcs = [arc for arc in report["critical_path"]["arcs"]
+                 if arc["timing_type"] == "distributed_elmore_wire"]
+    assert wire_arcs and all(arc["delay_s"] > 0 for arc in wire_arcs)
+    assert len(wire_arcs) == 2

@@ -16,6 +16,8 @@ def _emit(text: str, output: Path | None = None) -> None:
     if output is None:
         print(text, end="" if text.endswith("\n") else "\n")
     else:
+        # CLI output paths are user-facing products, not pre-created temp files.
+        output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(text if text.endswith("\n") else text + "\n",
                           encoding="utf-8", newline="\n")
 
@@ -28,6 +30,26 @@ def _parser() -> argparse.ArgumentParser:
         command.add_argument("design")
         command.add_argument("--pdk", required=True, choices=available())
         command.add_argument("--seed", type=int, default=0)
+        if name == "place":
+            command.add_argument("--json", dest="json_output", type=Path,
+                                 help="write placement report here (otherwise stdout)")
+            command.add_argument("--def", dest="def_output", type=Path,
+                                 help="write placed DEF here")
+            command.add_argument("--gds", dest="gds_output", type=Path,
+                                 help="write placed GDS here")
+        if name == "route":
+            command.add_argument("--json", dest="json_output", type=Path,
+                                 help="write route report here (otherwise stdout)")
+            command.add_argument("--def", dest="def_output", type=Path,
+                                 help="write routed DEF here")
+            command.add_argument("--gds", dest="gds_output", type=Path,
+                                 help="write routed GDS here")
+        if name == "extract":
+            command.add_argument("--json", dest="json_output", type=Path,
+                                 help="write extraction report here (otherwise stdout)")
+            command.add_argument("--spice", type=Path,
+                                 help="write extracted SPICE here")
+            command.add_argument("--top", help="GDS structure (defaults to the unique root)")
         if name == "drc":
             command.add_argument("--json", action="store_true",
                                  help="emit JSON (the default; retained for compatibility)")
@@ -37,6 +59,26 @@ def _parser() -> argparse.ArgumentParser:
         if name == "render":
             command.add_argument("--svg", required=True, type=Path)
             command.add_argument("--top", help="GDS structure (defaults to the unique/last root)")
+
+    sta = sub.add_parser("sta", help="static timing analysis against pinned Liberty")
+    sta.add_argument("design", type=Path, help="cell-netlist JSON file")
+    sta.add_argument("--pdk", required=True, choices=available())
+    sta.add_argument("--parasitics", type=Path, help="JSON extraction parasitics")
+    sta.add_argument("--clock-period-s", type=float, help="clock period in seconds")
+    sta.add_argument("--input-slew-s", type=float, default=0.0)
+    sta.add_argument("--output-load-f", type=float, default=0.0)
+    sta.add_argument("--clock-slew-s", type=float)
+    sta.add_argument("--output", type=Path, help="write JSON here instead of stdout")
+
+    sim = sub.add_parser("sim", help="simulate a SPICE subcircuit as switch-level logic")
+    sim.add_argument("design", type=Path, help="SPICE netlist file")
+    sim.add_argument("--pdk", required=True, choices=available())
+    sim.add_argument("--cell", help="subcircuit name (defaults to the first)")
+    sim.add_argument("--inputs", type=Path, help="JSON object of input values, or {inputs, supplies}")
+    sim.add_argument("--events", type=Path, help="JSON array of input objects for sequential events")
+    sim.add_argument("--reset", action="store_true", help="reset stored charge between events")
+    sim.add_argument("--json", dest="json_output", type=Path,
+                     help="write simulation report here (otherwise stdout)")
 
     grid = sub.add_parser(
         "score-grid", help="emit the checked-in design-manifest x PDK null grid",
@@ -157,6 +199,84 @@ def main(argv: list[str] | None = None) -> int:
             _emit(json.dumps(result, indent=2, sort_keys=True), args.output)
         except (OSError, ValueError, KeyError) as exc:
             print(f"pijl silicon: drc: {exc}", file=sys.stderr)
+            return 1
+        return 0
+    if args.command == "place":
+        import importlib
+        place_module = importlib.import_module("pijl_silicon.place")
+        # The package also owns the public place() API; load JSON at the file boundary.
+        try:
+            result = place_module.place(pdk, json.loads(Path(args.design).read_text(encoding="utf-8")), seed=args.seed)
+            if args.def_output is not None:
+                result.write_def(args.def_output)
+            if args.gds_output is not None:
+                # Physical placement view: no routes are invented; DEF is routed
+                # only by the route command, so place GDS is not yet emitted.
+                raise ValueError("place --gds is not implemented yet; use --def")
+            _emit(result.dumps_json(), args.json_output)
+        except (OSError, ValueError, KeyError) as exc:
+            print(f"pijl silicon: place: {exc}", file=sys.stderr)
+            return 1
+        return 0
+    if args.command == "route":
+        from .route import route_file
+        try:
+            result = route_file(args.design, pdk, seed=args.seed,
+                                def_output=args.def_output,
+                                json_output=args.json_output,
+                                gds_output=args.gds_output)
+            if args.json_output is None:
+                _emit(result.json())
+        except (OSError, ValueError, KeyError) as exc:
+            print(f"pijl silicon: route: {exc}", file=sys.stderr)
+            return 1
+        return 0
+    if args.command == "extract":
+        from .extract import extract_file
+        try:
+            result = extract_file(args.design, pdk, top=args.top,
+                                  spice_output=args.spice,
+                                  json_output=args.json_output)
+            if args.json_output is None:
+                _emit(result.json())
+        except (OSError, ValueError, KeyError) as exc:
+            print(f"pijl silicon: extract: {exc}", file=sys.stderr)
+            return 1
+        return 0
+    if args.command == "sta":
+        from .sta import TimingError, analyze
+        from .sta.graph import dumps
+        try:
+            parasitics = (json.loads(args.parasitics.read_text(encoding="utf-8"))
+                          if args.parasitics else None)
+            report = analyze(args.design, pdk, parasitics=parasitics,
+                             clock_period_s=args.clock_period_s,
+                             input_slew_s=args.input_slew_s,
+                             output_loads_f=args.output_load_f,
+                             clock_slew_s=args.clock_slew_s)
+            _emit(dumps(report), args.output)
+        except (OSError, ValueError, KeyError, TimingError) as exc:
+            print(f"pijl silicon: sta: {exc}", file=sys.stderr)
+            return 1
+        return 0
+    if args.command == "sim":
+        from .sim import read_spice, simulate, simulate_events
+        try:
+            netlist = read_spice(args.design)
+            cell = args.cell or next(iter(netlist.subcircuits))
+            graph = netlist.cell(cell)
+            inputs = json.loads(args.inputs.read_text(encoding="utf-8") if args.inputs else "{}")
+            events = json.loads(args.events.read_text(encoding="utf-8")) if args.events else None
+            if events is not None:
+                result = simulate_events(graph, events, supplies=inputs.get("supplies"),
+                                         reset=bool(args.reset))
+            else:
+                result = simulate(graph, inputs.get("inputs", inputs),
+                                  supplies=inputs.get("supplies"))
+            _emit(json.dumps(result.as_dict(), indent=2, sort_keys=True,
+                             ensure_ascii=False, allow_nan=False), args.json_output)
+        except (OSError, ValueError, KeyError) as exc:
+            print(f"pijl silicon: sim: {exc}", file=sys.stderr)
             return 1
         return 0
     if args.command == "score":

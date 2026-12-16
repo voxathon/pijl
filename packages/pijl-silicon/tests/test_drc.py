@@ -296,6 +296,7 @@ def test_gf180_comp_mv_uses_source_layer_alldiffmv():
     assert [v["rule"] for v in result["violations"]] == ["DF.1a_mv"]
 
 
+@pytest.mark.slow
 def test_installed_gds_sources_include_cif_aliases_and_exclude_altfill():
     from pijl_silicon.drc.derived import _parse_calma, source_spec
 
@@ -311,6 +312,7 @@ def test_installed_gds_sources_include_cif_aliases_and_exclude_altfill():
     assert (67, 99) not in sky.values()
 
 
+@pytest.mark.slow
 def test_installed_gf180_selector_executes_raw_metal_difference():
     from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
 
@@ -346,3 +348,355 @@ def test_sky130_gds_types_bind_short_cif_source_names():
     resolver = DerivedLayerResolver(spec, {"LI1": [(0, 0, 100, 100)], "LI1RES": None})
     np.testing.assert_array_equal(resolver._raw("LI"), resolver._raw("LI1"))
     assert resolver._raw("LIRES").size == 0
+
+
+@pytest.mark.slow
+def test_public_narrow_resolver_exposes_route_metrics_and_real_raw_identity():
+    deck = drc.parse_deck(
+        "rule M1.1 width m1 230\n"
+        "rule M1.2 spacing m1 m1 230 touching_ok\n"
+        "rule M1.3 area m1 144400 230\n"
+    )
+    result = drc.resolve_layers(
+        "gf180mcu", "/opt/pdks",
+        {"METAL1": [(0, 0, 230, 1000)], "MET1TXT": [], "MET1RES": []},
+        deck,
+    )
+    assert result.metrics["resolved_selector_count"] == 1
+    assert result.metrics["layer_counts"] == {"m1": 1}
+    assert result.metrics["rule_count"] == 3
+    assert result.metrics["covered_rule_count"] == 3
+    assert result.metrics["rule_counts_by_kind"] == {"area": 1, "spacing": 1, "width": 1}
+    assert result.metrics["dbu_per_um"] == 1000
+    assert len(result.metrics["source_sha256"]) == 3
+    assert result.as_dict()["layers"]["m1"] == [[0, 0, 230, 1000]]
+
+
+@pytest.mark.slow
+def test_public_narrow_resolver_keeps_unknown_selectors_visible():
+    result = drc.resolve_layers(
+        "gf180mcu", "/opt/pdks",
+        {"METAL1": [(0, 0, 230, 1000)], "MET1TXT": [], "MET1RES": []},
+        drc.parse_deck("rule M1 width m1 230\nrule DIFF width comp 220\n"),
+    )
+    assert result.metrics["resolved_selector_count"] == 1
+    assert result.metrics["unresolved_selector_count"] == 1
+    assert result.metrics["covered_rule_count"] == 1
+    assert "comp" in result.unresolved
+    assert "m1" in result.layers
+
+
+@pytest.mark.slow
+def test_repeated_cif_layer_declarations_union_paint():
+    # NWELL and PFET-derived nwell are separate installed declarations. Keeping
+    # only the last one silently discarded the drawn well.
+    result = drc.resolve_layers(
+        "gf180mcu", "/opt/pdks",
+        {"NWELL": [(0, 0, 1000, 1000)], "NWELLTXT": [],
+         "BJTDEF": [], "BJTDRC": []},
+        drc.parse_deck("rule N width nwell 100\n"),
+    )
+    assert "nwell" in result.layers
+    assert result.layers["nwell"].tolist() == [[0, 0, 1000, 1000]]
+    assert result.metrics["resolved_selector_count"] == 1
+
+
+@pytest.mark.slow
+def test_raw_names_are_not_expanded_as_derived_magic_aliases():
+    from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
+    import numpy as np
+    resolver = DerivedLayerResolver(
+        source_spec("gf180mcu", "/opt/pdks"),
+        {"NWELL": np.array([[0, 0, 1000, 1000]], dtype=np.int64)},
+    )
+    # Magic's ``nwell -> NWELL,NPLUS`` alias must not turn the NPLUS CIF
+    # stream into a raw NWELL input or vice versa.
+    assert resolver._raw("NWELL").tolist() == [[0, 0, 1000, 1000]]
+    assert resolver._raw("NPLUS").size == 0
+
+
+@pytest.mark.slow
+def test_source_cache_reuses_syntax_not_cell_geometry():
+    from pijl_silicon.drc.source_cache import clear, resolve
+    clear()
+    spec = drc.derived.source_spec("gf180mcu", "/opt/pdks")
+    first = resolve(spec, {"NWELL": [(0, 0, 1000, 1000)], "NWELLTXT": [], "BJTDEF": [], "BJTDRC": []}, ("nwell",))
+    assert first.selector("nwell").tolist() == [[0, 0, 1000, 1000]]
+    second = resolve(spec, {"NWELL": [(0, 0, 500, 500)], "NWELLTXT": [], "BJTDEF": [], "BJTDRC": []}, ("nwell",))
+    assert second.selector("nwell").tolist() == [[0, 0, 500, 500]]
+    assert first.selector("nwell").tolist() == [[0, 0, 1000, 1000]]
+    clear()
+
+
+@pytest.mark.slow
+def test_copyup_nwell_check_plane_is_populated_from_local_source():
+    """The x-forwarder is a check plane, not an empty raw GDS layer."""
+    result = drc.resolve_layers(
+        "gf180mcu", "/opt/pdks",
+        {"NWELL": [(0, 0, 1000, 700)], "NWELLTXT": [],
+         "BJTDEF": [], "BJTDRC": []},
+        drc.Deck("checks", ()),
+        selectors=("nwell", "nwelcheck"),
+    )
+    assert result.unresolved == {}
+    assert result.layers["nwell"].tolist() == [[0, 0, 1000, 700]]
+    # nwellarea copies its NWELL area before xnwelcheck forwards it.
+    assert result.layers["nwelcheck"].tolist() == [[0, 0, 1000, 700]]
+
+
+@pytest.mark.slow
+def test_copyup_check_planes_merge_source_contributions_without_cycles():
+    resolver = drc.derived.DerivedLayerResolver(
+        drc.derived.source_spec("sky130", "/opt/pdks"),
+        {"NWELL": [(0, 0, 1000, 1000)], "WELLTXT": [], "WELLPIN": [],
+         "PNPID": [], "DNWELL": [], "PWRES": []},
+    )
+    # xnwelcheck sources nwelcheck and copies nwelcheck to itself.  This must
+    # contribute the already-computed nwellarea, not recurse or erase it.
+    assert resolver.selector("nwelcheck").tolist() == [[0, 0, 1000, 1000]]
+    assert resolver.check_copyups["nwelcheck"] == (
+        ("nwellarea", 46, 0, False), ("xnwelcheck", 50, 0, False)
+    )
+    assert "nwelcheck" in resolver.check_definitions
+
+
+@pytest.mark.slow
+def test_copyup_barediff_uses_uncovered_diffusion_not_raw_empty_plane():
+    # Every unneeded mask is explicitly absent.  The two disjoint DIFF areas
+    # exercise both POLY exclusion and the no-implant/no-COREID predicate.
+    resolver = drc.derived.DerivedLayerResolver(
+        drc.derived.source_spec("sky130", "/opt/pdks"),
+        {"DIFF": [(0, 0, 300, 300), (500, 0, 800, 300)], "TAP": [],
+         "POLY": [(100, 0, 200, 300)], "PSDM": [], "NSDM": [],
+         "NWELL": [], "WELLTXT": [], "WELLPIN": [], "PNPID": [],
+         "COREID": [], "HVI": [], "HVT": [], "LVTN": [], "LVID": [],
+         "DNWELL": [], "PWRES": [], "DIFFTXT": [], "DIFFPIN": []},
+    )
+    # gendiff copies DIFF outside POLY into the non-CALMA barediff plane.
+    # This is a flattened local-copy result, not a claim about hierarchy.
+    assert resolver.selector("barediff").tolist() == [
+        [0, 0, 100, 300], [200, 0, 300, 300], [500, 0, 800, 300]
+    ]
+
+
+@pytest.mark.slow
+def test_copyup_raw_destination_keeps_local_paint_and_reports_hierarchy():
+    resolver = drc.derived.DerivedLayerResolver(
+        drc.derived.source_spec("gf180mcu", "/opt/pdks"),
+        {"DIFF": [(0, 0, 300, 300)], "POLY": [(0, 0, 300, 300)],
+         "PPLUS": [], "NPLUS": []},
+    )
+    # Local source paint is still usable for downstream selectors.  No parent
+    # DIFF copy is fabricated, and every raw destination remains listed.
+    assert resolver.selector("gentrans").tolist() == [[0, 0, 300, 300]]
+    assert resolver.report()["copyup_hierarchy_destinations"] == [
+        "CONT", "DIFF", "DIODE", "MET1", "NPLUS", "POLY", "PPLUS"
+    ]
+
+
+@pytest.mark.slow
+def test_cifinput_uses_installed_style_and_raw_operands_not_output_names():
+    gf = drc.derived.DerivedLayerResolver(drc.derived.source_spec("gf180mcu", "/opt/pdks"), {})
+    assert gf.raw_identities["SBLK"] == (49, 0)
+    assert gf.raw_identities["MET1RES"] == (110, 11)
+    assert gf.raw_identities["DIFF"] == (22, 0)
+    # COMP is an output namespace name, not the input CIF declaration.
+    assert "COMP" not in gf.raw_identities
+    assert gf.output_identities["COMP"] == (22, 0)
+    sky = drc.derived.DerivedLayerResolver(drc.derived.source_spec("sky130", "/opt/pdks"), {})
+    assert sky.raw_identities["RDL"] == (74, 20)
+    ihp = drc.derived.DerivedLayerResolver(drc.derived.source_spec("ihp-sg13g2", "/opt/pdks"), {})
+    assert ihp.raw_identities["SBLK"] == (28, 0)
+
+
+@pytest.mark.slow
+def test_gf180_input_sblk_is_not_unresolved_and_vendor_geometry_still_works():
+    deck = drc.parse_deck("rule M1.1 width m1 230\n")
+    result = drc.resolve_layers(
+        "gf180mcu", "/opt/pdks", {"METAL1": [(0, 0, 230, 1000)]}, deck
+    )
+    assert result.unresolved == {}
+    assert result.layers["m1"].tolist() == [[0, 0, 230, 1000]]
+    assert result.metrics["layer_counts"] == {"m1": 1}
+
+
+
+def test_real_cif_copyup_reaches_parent_not_child_and_grandparent():
+    from pijl_silicon.drc.hierarchy import resolve_hierarchy
+    root = {
+        ("root",): {},
+        ("root", "mid"): {},
+        ("root", "mid", "leaf"): {
+            "NWELL": [(1300, 2400, 2300, 3100)], "PWELLTXT": [], "BJTDEF": [], "BJTDRC": [],
+        },
+    }
+    report = resolve_hierarchy("gf180mcu", "/opt/pdks", root,
+                               selectors=["nwelcheck"], top="root")
+    cells = {cell.path: cell for cell in report.cells}
+    assert cells[("root",)].selectors["nwelcheck"].tolist() == [[1300, 2400, 2300, 3100]]
+    assert cells[("root", "mid")].selectors["nwelcheck"].tolist() == [[1300, 2400, 2300, 3100]]
+    assert cells[("root", "mid", "leaf")].selectors["nwelcheck"].size == 0
+    assert cells[("root", "mid")].copyups["nwelcheck"].tolist() == [[1300, 2400, 2300, 3100]]
+    assert cells[("root", "mid", "leaf")].copyups["nwelcheck"].tolist() == [[1300, 2400, 2300, 3100]]
+    assert report.layers["nwelcheck"].tolist() == [[1300, 2400, 2300, 3100]]
+    assert set(report.copyup_hierarchy_destinations) >= {"CONT", "DIFF", "DIODE"}
+
+
+def test_real_cif_copyup_does_not_leak_between_instances():
+    from pijl_silicon.drc.hierarchy import resolve_hierarchy
+    sources = {
+        ("root",): {},
+        ("root", "one"): {"NWELL": [(300, 100, 1300, 800)], "PWELLTXT": [], "BJTDEF": [], "BJTDRC": []},
+        ("root", "two"): {"NWELL": [(5000, 0, 6000, 700)], "PWELLTXT": [], "BJTDEF": [], "BJTDRC": []},
+    }
+    report = resolve_hierarchy("gf180mcu", "/opt/pdks", sources,
+                               selectors=["nwelcheck"], top="root")
+    assert report.layers["nwelcheck"].tolist() == [[300, 100, 1300, 800], [5000, 0, 6000, 700]]
+    assert report.layers["nwelcheck"].tolist() == [[300, 100, 1300, 800], [5000, 0, 6000, 700]]
+    assert all(not cell.unresolved for cell in report.cells)
+
+
+def test_real_cif_hierarchy_requires_one_root_and_explicit_paths():
+    from pijl_silicon.drc.hierarchy import resolve_hierarchy
+    with pytest.raises(ValueError, match="at least one cell"):
+        resolve_hierarchy("gf180mcu", "/opt/pdks", {}, selectors=["nwelcheck"])
+    with pytest.raises(ValueError, match="exactly one hierarchy root"):
+        resolve_hierarchy("gf180mcu", "/opt/pdks", {("a",): {}, ("b",): {}},
+                          selectors=["nwelcheck"])
+
+def test_gf180_active_varactor_synonyms_use_installed_cif_definition():
+    spec = drc.derived.source_spec("gf180mcu", "/opt/pdks")
+    raw = {"POLY2": [(0, 0, 2000, 1000)], "COMP": [(0, 0, 2000, 1000)],
+           "NPLUS": [(0, 0, 2000, 1000)], "NWELL": [(0, 0, 2000, 1000)],
+           "DUALGATE": [(0, 0, 2000, 1000)], "NWELLTXT": []}
+    resolver = drc.derived.DerivedLayerResolver(spec, raw)
+    assert resolver.derived_synonyms["mvnvaractor"] == "mvnvar"
+    np.testing.assert_array_equal(resolver.evaluate("mvnvaractor"), resolver.evaluate("mvnvar"))
+    resolver.selector("mvndiff,mvnsd,mvndiode,mvndiffres,hvnfet,mvnfet,"
+                      "mvnnfet,mvnvaractor,mvnndiode,mvncap,srammvndiff,srammvnfet")
+
+def test_gf180_absent_declared_resdef_is_empty_poly_is_source_backed():
+    raw = {"POLY2": [(0, 0, 1000, 1000)], "POLYTXT": [], "COMP": [],
+           "SBLK": [], "PLFUSE": [], "HRES": [], "RESDEF": []}
+    resolver = drc.derived.DerivedLayerResolver(drc.derived.source_spec("gf180mcu", "/opt/pdks"), raw)
+    assert resolver.evaluate("poly").tolist() == [[0, 0, 1000, 1000]]
+
+
+def test_gf180_via_uses_installed_cif_contact_plane():
+    resolver = drc.derived.DerivedLayerResolver(drc.derived.source_spec("gf180mcu", "/opt/pdks"),
+        {"VIA1": [(0, 0, 1000, 1000)]})
+    assert resolver.derived_synonyms["via1"] == "m2c"
+    # CIF grow 130 / shrink 130 restores the drawn 1000 nm square.
+    assert resolver.evaluate("via1").tolist() == [[0, 0, 1000, 1000]]
+
+
+def test_hierarchy_never_turns_unresolved_selectors_into_empty_layers():
+    from pijl_silicon.drc.hierarchy import resolve_hierarchy
+
+    result = resolve_hierarchy(
+        "gf180mcu", "/opt/pdks", {("top",): {"POLY2": [(0, 0, 1000, 1000)]}},
+        selectors=["poly", "not_an_installed_selector"],
+    )
+    assert "poly" in result.layers
+    assert result.layers["poly"].shape == (0, 4)  # resolved, genuinely empty
+    assert "not_an_installed_selector" in result.unresolved
+    assert "not_an_installed_selector" not in result.layers
+
+
+def test_gf180_wildcard_resdef_declares_absent_not_arbitrary_geometry():
+    from pijl_silicon.drc.derived import DerivedLayerResolver, UnresolvedSelectorError, source_spec
+
+    spec = source_spec("gf180mcu", "/opt/pdks")
+    raw = {"POLY2": [(0, 0, 1000, 1000)], "POLYTXT": [], "COMP": [],
+           "SBLK": [], "PLFUSE": [], "HRES": []}
+    resolver = DerivedLayerResolver(spec, raw)
+    assert "RESDEF" in resolver.wildcard_sources
+    assert resolver.evaluate("poly").tolist() == [[0, 0, 1000, 1000]]
+    # A wildcard is not permission to pretend datatype 0 (or 5) was supplied.
+    ambiguous = DerivedLayerResolver(spec, {**raw, "RESDEF": [(0, 0, 1000, 1000)]})
+    with pytest.raises(UnresolvedSelectorError, match="no unique datatype"):
+        ambiguous.evaluate("poly")
+    unknown = DerivedLayerResolver(spec, {"POLY2": [(0, 0, 1000, 1000)]})
+    with pytest.raises(UnresolvedSelectorError, match="UNKNOWN"):
+        unknown.evaluate("and-not POLY2 UNKNOWN")
+
+
+def test_gf180_generic_comp_and_contact_names_remain_unresolved():
+    from pijl_silicon.drc.derived import DerivedLayerResolver, UnresolvedSelectorError, source_spec
+
+    resolver = DerivedLayerResolver(source_spec("gf180mcu", "/opt/pdks"), {})
+    for name in ("comp", "contact"):
+        with pytest.raises(UnresolvedSelectorError, match=name):
+            resolver.selector(name)
+    # Only the actual installed raw GDS/CIF identities are available.
+    assert resolver._source("DIFF").size == 0
+    assert resolver._source("CONT").size == 0
+
+
+def test_gf180_ldd_paint_is_not_fabricated_from_gds_contacts():
+    from pijl_silicon.drc.derived import DerivedLayerResolver, UnresolvedSelectorError, source_spec
+
+    raw = {"COMP": [(0, 0, 1000, 1000)], "DUALGATE": [(0, 0, 1000, 1000)],
+           "NPLUS": [(0, 0, 1000, 1000)], "METAL1": [(0, 0, 1000, 1000)],
+           "CONTACT": [(200, 200, 400, 400)]}
+    resolver = DerivedLayerResolver(source_spec("gf180mcu", "/opt/pdks"), raw)
+    # CIF output generates LDD from drawn Magic paint and ldbreak masks.
+    # CIF input has no inverse declaration. An ordinary CONTACT cut is not
+    # evidence of LDD paint, and must not create contact-only active pieces.
+    assert resolver.contact_residues == {}
+    assert resolver.contact_cuts == {}
+    assert resolver.selector("mvndiff").tolist() == [[0, 0, 1000, 1000]]
+    assert resolver.selector("mvndc").size > 0
+    for selector in ("ldndiff", "ldpdiff", "ldndc", "ldpdc"):
+        with pytest.raises(UnresolvedSelectorError, match=selector):
+            resolver.selector(selector)
+
+
+def test_gf180_ldd_unresolved_propagates_to_active_aliases():
+    from pijl_silicon.drc.derived import DerivedLayerResolver, UnresolvedSelectorError, source_spec
+
+    raw = {"COMP": [(0, 0, 1000, 1000)], "DUALGATE": [(0, 0, 1000, 1000)],
+           "NPLUS": [(0, 0, 1000, 1000)], "METAL1": [(0, 0, 1000, 1000)],
+           "CONTACT": []}
+    resolver = DerivedLayerResolver(source_spec("gf180mcu", "/opt/pdks"), raw)
+    assert resolver.selector("mvndiff").size > 0
+    assert resolver.selector("mvndc").size == 0
+    with pytest.raises(UnresolvedSelectorError, match="contact"):
+        resolver.selector("contact")
+    with pytest.raises(UnresolvedSelectorError, match="comp"):
+        resolver.selector("comp")
+    with pytest.raises(UnresolvedSelectorError, match="ldndiff"):
+        resolver.selector("alldiffmv")
+
+
+def test_overhang_and_surround_allow_exact_minimum_boundary():
+    exact = drc.Deck("exact-minimum", (
+        _rule("overhang", ("poly", "gate"), 10),
+        _rule("surround", ("cut", "poly"), 5),
+    ))
+    # Poly ends 10 nm beyond the gate.  Contact is 5 nm inside poly on every
+    # side.  Both source rules say "< limit", so equality is legal.
+    layers = {"poly": [(-10, -10, 30, 30)], "gate": [(0, 0, 20, 20)],
+              "cut": [(5, 5, 15, 15)]}
+    assert drc.check(exact, layers)["ok"] is True
+    short = dict(layers, poly=[(-9, -10, 30, 30)])
+    assert any(v["rule"] == "directed" and v["kind"] == "overhang"
+               for v in drc.check(exact, short)["violations"])
+
+
+
+def test_gf180_active_contact_image_uses_raw_cut_not_grown_cif_layer():
+    from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
+
+    # Source pc = CONT and polycheck, grow 100, shrink 100.  The drawn pc/a
+    # tile is the cut; its grown CIF plane is a different representation.
+    raw = {"CONTACT": [(0, 0, 230, 1030)],
+           "POLY2": [(-130, -65, 360, 1095)]}
+    resolver = DerivedLayerResolver(source_spec("gf180mcu", "/opt/pdks"), raw)
+    assert resolver.selector("pc/a").tolist() == [[0, 0, 230, 1030]]
+    assert resolver.selector("pc").tolist() == [[0, 0, 230, 1030]]
+    rule = drc.Rule("CO.3", "surround", ("pc/a", "*poly"), 65)
+    assert drc.check(drc.Deck("gf180-cut-control", (rule,)),
+                     {"pc/a": resolver.selector("pc/a"),
+                      "*poly": resolver.selector("*poly")})["ok"] is True
+
