@@ -1523,3 +1523,50 @@ the PDK's actual Liberty characterization stimulus/model flow or a second
 independent characterization engine and reproduce the table trend. Until then,
 the installed Liberty and installed ngspice model data remain a documented
 mismatch, not permission to alter either numerical answer or weaken agreement.
+
+### GF180 original-reference netgen hierarchy diagnosis (oracle/cc95)
+
+On exact main `07359afe40`, with `PDK_ROOT=/opt/pdks`, the unchanged
+`layout_verification.py` command was run after deterministic placement and
+routing of `designs/inverter/v2/gf180mcu.json`:
+
+```
+python3 oracle/layout_verification.py gf180mcu --cell inverter \
+  --gds <scratch>/routed.gds \
+  --reference designs/inverter/v2/gf180mcu.reference.cdl \
+  --evidence-dir <scratch>/evidence --json <scratch>/report.json
+```
+
+The routed GDS SHA-256 was
+`854c0b53fdd6492410cb981efb9b7493b84726c183c98c1693d9e51a8e51be27`.
+Magic reported `drc_clean=true` and zero DRC reasons. Netgen exited zero but
+the strict report had `valid=false`, `lvs_match=false`,
+`negative_control_detected=false`; the original-reference comparison had
+`pin_mismatch_reported=true`, `missing_pin_reported=false`,
+`not_checked_reported=false`, and `mismatch_valid=false`. The comparison log
+SHA-256 was
+`f13b4acf20ea0b453e903c47ca3066b293e2dc0f214348548c3bd30e19026547`.
+
+The reference wrapper declares `a y VDD VSS VNW VPW` and contains only
+`X0 a y VDD VNW VPW VSS gf180mcu_fd_sc_mcu7t5v0__inv_1`; it does not define
+that child. Magic extraction declares the same wrapper order and contains the
+child instance; its child definition has two transistors. Netgen creates a
+placeholder for the undefined reference child, reports `Circuits match
+uniquely`, `Netlists match uniquely`, and `Cell pin lists are equivalent`, but
+prints extracted wrapper pins `VSS y a VDD VNW VPW` with pin mismatches. This
+is therefore unresolved hierarchical-reference/placeholder behavior, not
+proof of a routed connectivity defect and not justification to reorder the
+reference.
+
+The existing negative control removes the sole wrapper `X0` (line 7), leaving
+zero devices. Its edited reference SHA-256 was
+`286720d958f3b84053badefae3aa6a970c17a8c87e207fee8d565c184d24961e`; netgen
+reported `Circuit inverter contains no devices` and `Not checked`, with log
+SHA-256 `708823fe6f7da1ba88a68fae65d515dbdff8ecf9b0cd9ac8962d8961de0baabd`.
+The original reference remained unchanged (SHA-256
+`fc76be7778edad1f3552f139e0b08545f3ca17478a10dbe81808db074a8f2140`).
+A definition-first comparison and a negative control removing one real leaf
+transistor are required for meaningful hierarchy/device evidence; the
+original wrapper-only control must not be relabeled as a passing negative
+control. No reference, route, DRC, fixture, tolerance or strict predicate was
+changed by this diagnosis.
