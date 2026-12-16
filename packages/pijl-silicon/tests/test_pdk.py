@@ -30,3 +30,14 @@ def test_unknown_pdk():
 def test_lock_is_next_to_package():
     assert DEFAULT_LOCK.name == "pdks.lock"
     assert DEFAULT_LOCK.is_file()
+
+
+def test_missing_pin_is_an_error(tmp_path):
+    pdk = load("gf180mcu", root=tmp_path)
+    with pytest.raises(OSError, match="variant directory"):
+        pdk.require()
+
+
+def test_explicit_root_does_not_use_process_environment(monkeypatch, tmp_path):
+    monkeypatch.setenv("PDK_ROOT", "/definitely/not/the/pdk")
+    assert load("sky130", root=tmp_path).pdk_root == tmp_path / "sky130A"
