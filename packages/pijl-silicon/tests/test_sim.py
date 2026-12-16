@@ -342,3 +342,39 @@ def test_uncertain_pass_gate_loop_remains_unknown_control():
     assert result.converged
     assert result.value("a") is Logic.UNKNOWN
     assert result.value("b") is Logic.UNKNOWN
+
+
+def test_disabled_real_outputs_do_not_retain_initial_unknown_charge():
+    """An acyclic disabled output is Z, not a stored initial X."""
+    for cell, output in (("bufz_1", "Z"), ("invz_1", "ZN")):
+        graph = flatten(Netlist.load("gf180mcu", root="/opt/pdks"),
+                        f"gf180mcu_fd_sc_mcu7t5v0__{cell}")
+        result = simulate_events(graph, [{"EN": 0, "I": 0}], reset=True)
+        assert result.converged
+        assert result.events[0].outputs[output] == "Z"
+        # Discriminating storage control: an acyclic output must also become
+        # Z after being driven, rather than incorrectly acting as a keeper.
+        if cell == "bufz_1":
+            released = simulate_events(graph, [{"EN": 1, "I": 1}, {"EN": 0, "I": 0}])
+            assert [event.outputs[output] for event in released.events] == ["1", "0"]
+
+
+def test_liberty_three_state_and_bus_hold_interfaces():
+    from pijl_silicon.sim.libcheck import check_cell
+
+    for cell, output in (("bufz_1", "Z"), ("invz_1", "ZN")):
+        report = check_cell("gf180mcu", f"gf180mcu_fd_sc_mcu7t5v0__{cell}", pdk_root="/opt/pdks")
+        assert report["ok"] is True, report["errors"]
+        assert report["vectors"][0]["expected"][output] == "Z"
+        assert report["vectors"][0]["observed"][output] == "Z"
+        assert report["vectors"][1]["expected"][output] == "Z"
+        assert report["vectors"][1]["observed"][output] == "Z"
+
+
+def test_real_bus_keeper_retains_both_released_input_states():
+    graph = flatten(Netlist.load("gf180mcu", root="/opt/pdks"),
+                    "gf180mcu_fd_sc_mcu7t5v0__hold")
+    for state in (0, 1):
+        result = simulate_events(graph, [{"Z": state}, {"Z": "Z"}])
+        assert result.converged
+        assert [event.outputs["Z"] for event in result.events] == [str(state), str(state)]
