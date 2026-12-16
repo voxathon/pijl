@@ -461,14 +461,16 @@ def test_mapped_inverter_gds_resolves_via_and_text_layers(
     expected = [(ids[0], ids[1], box)
                 for _net, ids, box in net_gds_boxes(result, silicon_pdk)]
     assert actual == expected
-    for net in result.nets:
-        label = next(element for element in top.elements
-                     if element.kind == 12 and element.first(25).values()[0].rstrip("\0") == net.name)
-        assert (label.layer, label.datatype) == text_id
+    assert len(result.nets) == 2
+    labels = {element.first(25).values()[0].rstrip("\0"):
+              (element.layer, element.datatype)
+              for element in top.elements if element.kind == 12}
+    for pin in result.document.pins:
+        assert labels[pin.name] == text_id
 
     if cut is not None:
         source_ids = {layer.name: layer.key for layer in silicon_pdk.gds_layers()}
-        assert source_ids[cut.upper()] == cut_id
+        assert source_ids[cut] == cut_id
         expected_cuts = [box for _net, ids, box in net_gds_boxes(result, silicon_pdk)
                          if ids == cut_id]
         actual_cuts = [box for layer, datatype, box in actual
