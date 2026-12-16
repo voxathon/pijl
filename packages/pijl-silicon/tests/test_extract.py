@@ -162,6 +162,44 @@ def test_real_gf180_routed_wrapper_public_ports_and_child_aliases(tmp_path):
     assert len(rc["nets"]) == 2
 
 
+@pytest.mark.slow
+@pytest.mark.parametrize(("family", "expected_models"), [
+    ("sky130", ("sky130_fd_pr__nfet_01v8", "sky130_fd_pr__pfet_01v8_hvt")),
+    ("ihp-sg13g2", ("sg13_lv_nmos", "sg13_lv_pmos")),
+])
+def test_real_routed_wrapper_multipdk_public_ports_and_rc(tmp_path, family, expected_models):
+    """Actual route/GDS/RC/full-extraction slice, with child labels as aliases."""
+    import importlib
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text
+    from pijl_silicon.route import route_file
+    from pijl_silicon.extract.rc import extract_routed_rc
+    defio = importlib.import_module("pijl_silicon.io.def")
+    source = Path(__file__).parents[1] / "designs/inverter/v1/generic.json"
+    process = pdk.load(family)
+    placed = defio.parse(text(place(process, json.loads(source.read_text()))))
+    routed = route_file(placed, process, gds_output=tmp_path / "routed.gds")
+    assert routed.metrics["routed_nets"] == 2
+    assert routed.metrics["unrouted_nets"] == 0
+
+    result = extract(tmp_path / "routed.gds", process, top=routed.document.design)
+    assert tuple(d.model for d in result.devices) == expected_models
+    assert [d.terminals[:3] for d in result.devices] == [("y", "a", "VGND" if family == "sky130" else "VSS"),
+                                                          ("y", "a", "VPWR" if family == "sky130" else "VDD")]
+    assert set(result.ports) == ({"a", "y", "VGND", "VPWR", "VPB", "VNB"} if family == "sky130"
+                                 else {"a", "y", "VSS", "VDD"})
+    by_name = {net["name"]: net for net in result.nets}
+    assert by_name["a"]["labels"] == ["A", "a"]
+    assert by_name["y"]["labels"] == ["Y", "y"]
+    assert all(net["resistance_ohm"] is None for net in result.nets)
+
+    rc = extract_routed_rc(routed, tmp_path / "routed.gds", process)
+    assert rc["status"] == "complete"
+    assert rc["coverage"]["coupling_capacitance"] is False
+    assert len(rc["nets"]) == 2
+    assert all(edge["resistance_ohm"] > 0 for net in rc["nets"] for edge in net["edges"])
+
+
 def test_route_rc_rejects_any_unowned_top_rectangle():
     from pijl_silicon.extract.rc import RcExtractionError
     # The full real-output regression below proves identity succeeds only for
