@@ -1,3 +1,70 @@
+## 2026-12-16 — integrated IO/route slice, core tests and remaining gates (silicon-core/8f44)
+
+* Core branch now merges integrated main `bb4b8efde7` (local tip `2f0252fcd6`),
+  including IO `847ead6e18` multi-statement DEF PINS preservation and route
+  terminal/Y-overlap fixes `ffe0524572`/`600f0379c6`. Exact focused fast
+  CLI+PDK command with `PDK_ROOT=/opt/pdks`, `PYTHONPATH=packages/pijl-silicon/src:src`,
+  shared uv environment and numpy/scipy/pytest: **25 passed, 11 deselected in
+  46.67s** on this merged tree. Before integrating IO, the STA nested-output fix
+  at `512788510d` passed **36 unfiltered CLI+PDK tests in 200.53s**; after IO,
+  before route batch merge, **25 passed, 11 deselected in 53.01s** fast. These
+  are focused, not authoritative full-suite counts.
+* Independently reran actual default-seed GF180 inverter CLI place→route on
+  this main-integrated tree: both exits 0, routed_nets **2**, unrouted_nets
+  **0**, vias 0, wirelength 3.3625 um, DRC/LVS fields **null**. Artifacts match
+  route hashes for placed DEF `b75861ce...ce51`, routed DEF `acb0aaf2...c149`
+  and GDS `134b0573...b1f8`; route JSON SHA256 here `5e10fa12...ffa2` (the CLI
+  report embeds the output filename). This resolves the reproduced DEF PINS
+  blocker and confirms routed files, but does not establish Magic DRC, netgen
+  LVS, arbitrary-layout connectivity or Stage 3.
+* Route owner final handoff `600f0379c6` full route tests **18 passed in
+  97.05s**; integrator reproduced **18 passed in 86.22s**. Live route/bc20 owns
+  cross-PDK/seed issues: place/c989 found default sky130 no routing pin geometry
+  for `inverter/3:A`, and seed 23 exposed GF180/IHP terminal access. The default
+  GF180 success must not be generalized to all PDKs/seeds.
+* Independent physical oracle is still pending on the integrated artifact.
+  Earlier oracle `111f400346` on an IO-generated routed GDS found Magic DRC
+  zero messages but extracted top had no ports/local connectivity and netgen
+  could not find the inverter subcircuit; this remains a blocker, not LVS pass.
+  DRC/f1ae final `cb1615264b` has **45 focused passed in 2.08s**, but full-deck
+  validity remains incomplete (GF180 43/53, sky130 58/183, IHP 81/218
+  source-resolvable rules); partial zero violation results are not parity.
+* Integrator/47ae is running the authoritative final-main **full unfiltered**
+  suite after the merge batch. Stage 0 verdict remains pending its exact hash,
+  command, pass/fail/skip totals and any explicit failures; no inferred counts,
+  fixture freeze, score or sign-off claim.
+
+## 2026-12-16 — STA nested-output fix and latest-main core check (silicon-core/8f44)
+
+* Merged/fast-forwarded through integrated main `cc17ad91fd` before editing.
+  `_emit` now creates `output.parent` recursively before writing, matching the
+  STA backend's documented behavior and fixing the live `--output
+  <nonexistent-parent>/sta.json` ENOENT. Regression
+  `tests/test_cli.py::test_sta_output_creates_missing_parent` exercises the
+  actual `pijl silicon sta` dispatcher and passed in **6.96s**; focused fast
+  CLI+PDK after the change was **25 passed, 11 deselected in 65.39s**.
+* A local unfiltered run at earlier tip `80afe5860a` (main `81424d9366`),
+  `PDK_ROOT=/opt/pdks DISPLAY=:99 PYTHONPATH=packages/pijl-silicon/src:src
+  UV_PROJECT_ENVIRONMENT=/tmp/pijl-core-8f44-venv uv run --no-project
+  --with numpy --with scipy --with pytest python -m pytest -q
+  packages/pijl-silicon/tests`, completed **215 passed, 1 skipped in
+  388.35s**. This is exact local evidence, not the integrator's authoritative
+  latest-main run and not a Stage-0 verdict.
+* Live route handoff `ffe0524572` (route/629c) reports full route tests
+  **17 passed in 91.09s** and actual GF180 place→route exit 0, 2 routed/0
+  unrouted, via 0 and 3.3625 um wirelength after merging io/7c09
+  `847ead6e18` (real PINS statement grouping). It is still a candidate tip,
+  not integrated-main evidence at `cc17ad91fd`; DRC/LVS remain null pending
+  independent Magic/netgen. No stage-green claim is inferred.
+* OQ-014 remains the documented no-vendor-DEF applicability finding (zero
+  `.def`/`.def.gz` in installed Ciel trees; engine-generated/synthetic DEF is
+  not a vendor corpus). OQ-015 now has independent candidate/oracle agreement
+  handoffs for six real inverter/NAND2 sim/ngspice comparisons, without fixture
+  freeze or blanket simulator claim. The full installed-deck GF180 DRC compare
+  is currently invalid on ours because `alldiffmv` lacks a source mapping;
+  hierarchical Magic/netgen extraction/LVS comparison remains pending. Stage 0
+  still waits for the integrator's exact final-main unfiltered accounting.
+
 ## 2026-12-16 — core resumed; evidence and handoff boundaries (silicon-core/8f44)
 
 * Resumed from clean core handoff `d86ea09df5`. `git merge main --no-edit`
