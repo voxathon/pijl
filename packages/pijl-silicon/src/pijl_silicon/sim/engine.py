@@ -135,8 +135,10 @@ class SwitchSimulator:
 
     def _on(self, gates: np.ndarray) -> np.ndarray:
         return ((self._is_nmos & (gates == 1)) |
-                (self._is_pmos & (gates == 0)) |
-                ((gates != 0) & (gates != 1)))
+                (self._is_pmos & (gates == 0)))
+
+    def _uncertain(self, gates: np.ndarray) -> np.ndarray:
+        return (gates != 0) & (gates != 1) & (gates != 3)
 
     def _propagate(self, values: np.ndarray, sources: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Return values, strengths and source kinds for one complete update.
@@ -147,8 +149,11 @@ class SwitchSimulator:
         high = np.zeros(len(values), dtype=np.float64)
         low = np.zeros(len(values), dtype=np.float64)
         gate_values = self._last if self._last is not None else values
-        on = self._on(gate_values[self._g])
-        pending = [(i, INPUT_STRENGTH, int(values[i])) for i in range(len(values)) if sources[i]]
+        gate_levels = gate_values[self._g]
+        on = self._on(gate_levels)
+        uncertain = self._uncertain(gate_levels)
+        pending = [(i, INPUT_STRENGTH, int(values[i])) for i in range(len(values))
+                   if sources[i] and values[i] in (0, 1)]
         attenuation = np.minimum(self._conductance, 1.0)
         while pending:
             node, drive_strength, value = pending.pop()
@@ -163,6 +168,18 @@ class SwitchSimulator:
                 propagated = drive_strength * attenuation[device]
                 if propagated > 0:
                     pending.append((int(other), propagated, value))
+        # An X gate does not select a polarity.  If an uncertain channel
+        # connects a driven component to a node, retain both possible drives;
+        # a single 0 or 1 here would incorrectly manufacture logic state.
+        for device in np.flatnonzero(uncertain):
+            for node in (self._a[device], self._b[device]):
+                if sources[node]:
+                    continue
+                other = self._b[device] if self._a[device] == node else self._a[device]
+                if high[other] > 0 or low[other] > 0:
+                    possible = INPUT_STRENGTH * attenuation[device]
+                    high[node] = max(high[node], possible)
+                    low[node] = max(low[node], possible)
         strength = np.maximum(high, low)
         for node in range(len(values)):
             if sources[node]:
@@ -183,7 +200,7 @@ class SwitchSimulator:
         if unknown or missing:
             raise ValueError(f"{self.graph.name}: input mismatch; missing={sorted(missing)}, unknown={sorted(unknown)}")
         values = (self._stored.copy() if self._stored is not None
-                  else np.full(len(self._index), 3, dtype=np.int8))  # 0, 1, X=2, Z=3
+                  else np.full(len(self._index), 2, dtype=np.int8))  # 0, 1, X=2, Z=3
         sources = np.zeros(len(values), dtype=bool)
         normalized = {name: logic(value) for name, value in drive.items()}
         constants = dict(self._supply) | normalized
@@ -192,7 +209,15 @@ class SwitchSimulator:
             i = self._index[name]
             values[i] = code[value]
             sources[i] = value != "Z"
+        initial_values = values.copy()
+        initial_charge = (self._charge.copy() if self._charge is not None
+                          else np.zeros(len(values), dtype=np.float64))
         history: dict[bytes, int] = {}
+        # Charge retention also applies between relaxation iterations.  Without
+        # this, a node driven on one pass transiently becomes Z on the next,
+        # which can create artificial two-state oscillation in latch loops.
+        working_charge = (self._charge.copy() if self._charge is not None
+                          else np.zeros(len(values), dtype=np.float64))
         self._last = None
         error = None
         iterations = 0
@@ -204,17 +229,49 @@ class SwitchSimulator:
             history[key] = iterations
             self._last = values.copy()
             new_values, strength, _ = self._propagate(values.copy(), sources)
-            if self._charge is not None:
-                for i in range(len(values)):
-                    if strength[i] == 0 and self._charge[i] > 0:
-                        new_values[i] = values[i]
-                        strength[i] = self._charge[i]
+            for i in range(len(values)):
+                if strength[i] == 0 and working_charge[i] > 0 and values[i] != 3:
+                    new_values[i] = values[i]
+                    strength[i] = working_charge[i]
+            working_charge = strength.copy()
             if np.array_equal(new_values, values):
                 values = new_values
                 break
             values = new_values
         else:
             error = f"switch-level fixed point did not converge in {self.max_iterations} iterations"
+        if error is not None:
+            # Unit-delay switch simulators relax one node event at a time; a
+            # synchronous whole-network update can oscillate around a valid
+            # bistable latch state.  Retry deterministically in net order.
+            # A cycle in this relaxation remains a real convergence failure.
+            values = initial_values.copy()
+            working_charge = initial_charge.copy()
+            history = {}
+            error = None
+            for sweep in range(1, self.max_iterations + 1):
+                key = values.tobytes()
+                if key in history:
+                    error = f"switch-level event relaxation did not converge (cycle at sweep {history[key]})"
+                    break
+                history[key] = sweep
+                changed = False
+                for node in range(len(values)):
+                    if sources[node]:
+                        continue
+                    self._last = values.copy()
+                    updated, strengths, _ = self._propagate(values.copy(), sources)
+                    if strengths[node] == 0 and working_charge[node] > 0 and values[node] != 3:
+                        updated[node] = values[node]
+                        strengths[node] = working_charge[node]
+                    changed |= bool(updated[node] != values[node])
+                    values[node] = updated[node]
+                    working_charge[node] = strengths[node]
+                iterations += sweep
+                if not changed:
+                    break
+            else:
+                error = f"switch-level event relaxation did not converge in {self.max_iterations} sweeps"
         # The returned state is the last complete evaluation, never a partially
         # updated node list. Convergence requires the fixed-point comparison.
         converged = error is None
@@ -227,11 +284,10 @@ class SwitchSimulator:
             # Recompute strengths at the settled state for diagnostics. Values
             # are retained exactly; source kind identifies input vs network.
             settled, strengths, _ = self._propagate(values.copy(), sources)
-            if self._charge is not None:
-                for i in range(len(values)):
-                    if strengths[i] == 0 and self._charge[i] > 0:
-                        settled[i] = values[i]
-                        strengths[i] = self._charge[i]
+            for i in range(len(values)):
+                if strengths[i] == 0 and working_charge[i] > 0 and values[i] != 3:
+                    settled[i] = values[i]
+                    strengths[i] = working_charge[i]
             assert np.array_equal(settled, values)
             for name, i in self._index.items():
                 if not sources[i]:
@@ -240,7 +296,7 @@ class SwitchSimulator:
                     nodes[name] = NodeState(value, float(strengths[i]), kind)
         if converged:
             self._stored = values.copy()
-            self._charge = strengths.copy()
+            self._charge = working_charge.copy()
         outputs = {name: nodes[name].value for name in self._outputs}
         return Snapshot(0, dict(normalized), outputs, nodes, iterations, converged, error)
 
