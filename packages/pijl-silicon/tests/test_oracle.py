@@ -6,6 +6,7 @@ installed read-only PDK data. It is not a golden fixture or an LVS sign-off.
 from __future__ import annotations
 
 import base64
+import hashlib
 import importlib.util
 import json
 import os
@@ -465,26 +466,30 @@ class CellDRCAgreementTests(unittest.TestCase):
 
 
 @pytest.mark.slow
-def test_real_cell_drc_comparison_preserves_execution_blocker():
-    """Magic can be valid while our full deck is not yet resolvable."""
+@pytest.mark.parametrize("cell_name", [
+    "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+    "gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+])
+def test_real_cell_drc_comparison_agrees_after_raw_cif_selector_fix(cell_name):
+    """Real installed cells retain source-level DRC agreement after the fix."""
     import compare_cell_drc
 
     src = Path(__file__).resolve().parents[1] / "src"
     if str(src) not in sys.path:
         sys.path.insert(0, str(src))
     root = Path(os.environ.get("PDK_ROOT", "/opt/pdks"))
-    report = compare_cell_drc.compare(root, "gf180mcu", ["gf180mcu_fd_sc_mcu7t5v0__nand2_1"])
+    report = compare_cell_drc.compare(root, "gf180mcu", [cell_name])
+    cell = report["cells"][0]
     assert report["counts"]["cells"] == 1
     assert report["counts"]["magic_valid"] == 1
-    # Current-main blocker: assert the precise execution failure so this test
-    # cannot become a vacuous green if DRC later starts producing geometry.
-    assert report["counts"]["ours_errors"] == 1
-    cell = report["cells"][0]
-    assert cell["ours"]["error_type"] == "ValueError"
-    assert "alldiffmv" in cell["ours"]["error"]
-    assert cell["agreement"] is None
+    assert report["counts"]["ours_valid"] == 1
+    assert report["counts"]["ours_errors"] == 0
+    assert "error_type" not in cell["ours"]
+    assert cell["ours"]["by_rule"] == {}
+    assert cell["ours_rule_counts"] == {}
+    assert cell["agreement"] is True
     assert cell["magic"]["reasons"] == []
-
+    assert report["passed"] is True
 
 # --- Independent transistor simulation comparison contract -----------------
 from sim_contract import (
@@ -1041,6 +1046,71 @@ class GF180ResolvedReferenceV1Tests(unittest.TestCase):
             module.materialize(original, original, ORACLE / "must-not-exist.json",
                             pdk_root=Path("/opt/pdks"))
         self.assertEqual(original.read_bytes(), before)
+
+
+class GF180ResolvedControlsV1Tests(unittest.TestCase):
+    def test_committed_package_is_reproducible_and_preserves_all_sources(self):
+        module = load("gf180_resolved_controls_v1")
+        package = ORACLE.parent
+        source = ORACLE / "gf180_inverter_resolved_v1.reference.cdl"
+        original = package / "designs/inverter/v2/gf180mcu.reference.cdl"
+        committed = ORACLE / "gf180_inverter_resolved_controls_v1"
+        source_before = source.read_bytes()
+        original_before = original.read_bytes()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            provenance = module.materialize(
+                source, root / "controls", root / "provenance.json",
+                pdk_root=Path("/opt/pdks"))
+            self.assertEqual((root / "controls/positive.reference.cdl").read_bytes(),
+                             source_before)
+            self.assertEqual(
+                (root / "controls/positive.reference.cdl").read_bytes(),
+                (committed / "positive.reference.cdl").read_bytes())
+            self.assertEqual(
+                (root / "controls/child-device-open.reference.cdl").read_bytes(),
+                (committed / "child-device-open.reference.cdl").read_bytes())
+            self.assertTrue(provenance["source_unchanged"])
+            self.assertTrue(provenance["installed_library_unchanged"])
+            self.assertTrue(provenance["positive"]["source_bytes_preserved"])
+            self.assertEqual(provenance["negative"]["removed_line_number"], 3)
+            self.assertEqual(provenance["negative"]["removed_instance"],
+                             "X_i_0 ZN I VSS VPW nfet_05v0 W=8.2e-07 L=6e-07")
+            edit = provenance["negative"]["edit_preflight"]
+            self.assertTrue(edit["valid"])
+            self.assertEqual(edit["original_instance_count"], 2)
+            self.assertEqual(edit["edited_instance_count"], 1)
+            self.assertEqual(edit["added_instances"], [])
+        self.assertEqual(source.read_bytes(), source_before)
+        self.assertEqual(original.read_bytes(), original_before)
+
+    def test_committed_provenance_binds_exact_package_bytes(self):
+        committed = ORACLE / "gf180_inverter_resolved_controls_v1"
+        provenance = json.loads((committed / "provenance.json").read_text())
+        self.assertEqual(provenance["package_version"],
+                         "gf180mcu-inverter-resolved-controls/v1")
+        for key, name in (("positive", "positive.reference.cdl"),
+                          ("negative", "child-device-open.reference.cdl")):
+            digest = hashlib.sha256((committed / name).read_bytes()).hexdigest()
+            self.assertEqual(digest, provenance[key]["sha256"])
+        self.assertEqual(provenance["source_positive"]["reference_version"],
+                         "gf180mcu-inverter-resolved/v1")
+        self.assertEqual(provenance["installed_library"]["child_first_line"], 4894)
+        self.assertEqual(provenance["installed_library"]["child_last_line"], 4897)
+
+    def test_generator_refuses_to_replace_source_or_put_package_in_input(self):
+        module = load("gf180_resolved_controls_v1")
+        source = ORACLE / "gf180_inverter_resolved_v1.reference.cdl"
+        before = source.read_bytes()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            with self.assertRaisesRegex(ValueError, "distinct from inputs"):
+                module.materialize(source, source.parent, source,
+                                   pdk_root=Path("/opt/pdks"))
+            with self.assertRaisesRegex(ValueError, "over an input directory"):
+                module.materialize(source, source, root / "manifest.json",
+                                   pdk_root=Path("/opt/pdks"))
+        self.assertEqual(source.read_bytes(), before)
 
 
 class RoutedNetgenPredicateRegressionTests(unittest.TestCase):
