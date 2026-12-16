@@ -73,6 +73,12 @@ def test_collapses_drives_and_reads_lef_sizes(tmp_path: Path):
     lef.write_text('''
       MACRO test__nand2_1
         SIZE 5.600 BY 3.920 ;
+        PIN A1
+          DIRECTION INPUT ;
+        END A1
+        PIN A2
+          DIRECTION INPUT ;
+        END A2
         PIN ZN
           DIRECTION OUTPUT ;
         END ZN
@@ -261,3 +267,64 @@ def test_statetable_is_retained_in_generated_part():
     assert gate["state_table"]["inputs"] == ["CLKN", "E", "TE"]
     assert gate["state_table"]["state"] == ["IQ3", "IQN3"]
     assert len(gate["state_table"]["rows"]) == 4
+
+
+@pytest.mark.parametrize(
+    ("lib", "lef", "families"),
+    [
+        (
+            Path("/opt/pdks/gf180mcuA/libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__ff_n40C_3v60.lib"),
+            LEF,
+            61,
+        ),
+        (
+            Path("/opt/pdks/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ss_n40C_1v60.lib"),
+            Path("/opt/pdks/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef"),
+            153,
+        ),
+        (
+            Path("/opt/pdks/ihp-sg13g2/libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_slow_1p08V_125C.lib"),
+            Path("/opt/pdks/ihp-sg13g2/libs.ref/sg13g2_stdcell/lef/sg13g2_stdcell.lef"),
+            43,
+        ),
+    ],
+)
+def test_slow_and_fast_liberty_corners(lib, lef, families):
+    if not lib.exists() or not lef.exists():
+        pytest.skip("installed PDK corner required")
+    parts = generate(lib, lef)
+    assert len(parts) == families
+    assert [p["family"] for p in parts] == sorted({p["family"] for p in parts})
+    assert all(p["variants"] for p in parts)
+
+
+def test_all_installed_corner_function_and_size_outputs_are_equivalent():
+    root = Path("/opt/pdks/ihp-sg13g2/libs.ref/sg13g2_stdcell")
+    if not root.exists():
+        pytest.skip("installed IHP PDK required")
+    macros = read_macros(root / "lef/sg13g2_stdcell.lef")
+    expected = None
+    paths = sorted((root / "lib").glob("*.lib"))
+    assert len(paths) == 6
+    for path in paths:
+        library, cells = load(path)
+        parts = build_parts(library.name, cells, macros)
+        normalized = []
+        for part in parts:
+            data = part.to_dict()
+            data["library"] = "corner-independent"
+            normalized.append(data)
+        if expected is None:
+            expected = normalized
+        assert normalized == expected, path.name
+
+
+def test_lef_clock_and_power_use_classification():
+    if not LEF.exists():
+        pytest.skip("installed gf180mcu PDK required")
+    macros = read_macros(LEF)
+    dff = macros["gf180mcu_fd_sc_mcu7t5v0__dffq_1"]
+    assert dff.uses["CLK"] == "CLOCK"
+    assert dff.uses["VDD"] == "POWER"
+    assert dff.uses["VSS"] == "GROUND"
+    assert dff.directions["CLK"] == "INPUT"

@@ -292,6 +292,15 @@ def build_parts(library_name: str, cells: list[Any], macros: dict[str, Any]) -> 
             macro = macros.get(cell.name)
             if macro is None:
                 raise ValueError(f"{library_name}/{family}: no LEF macro for {cell.name}")
+            directions = getattr(macro, "directions", {})
+            uses = getattr(macro, "uses", {})
+            if directions:
+                signal_directions = {name: direction.lower() for name, direction in directions.items()
+                                     if uses.get(name, "SIGNAL") not in ("POWER", "GROUND")}
+                liberty_directions = {p.name: p.direction for p in _pin_models(cell)
+                                      if p.direction in ("input", "output", "inout")}
+                if signal_directions != liberty_directions:
+                    raise ValueError(f"{library_name}/{family}/{cell.name}: LEF and Liberty signal pins differ")
             variants.append(DriveVariant(drive, cell.name, macro.width_um, macro.height_um))
         variants.sort(key=lambda v: v.drive)
         memory = reference_memory
