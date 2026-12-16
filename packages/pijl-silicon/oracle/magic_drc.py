@@ -3,7 +3,9 @@
 
 Magic is a separate process.  A zero process status is never treated as a
 pass: Tcl END, loaded cell, technology and diagnostic counts are checked.
-Coordinates retain internal units and nm computed using Magic's own CIF scale.
+The known-error control uses explicit Magic internal units: ``box`` otherwise
+uses the technology-dependent lambda grid.  Coordinates retain internal units
+and nm computed using Magic's own CIF scale.
 """
 from __future__ import annotations
 import argparse, base64, json, os, re, subprocess, tempfile
@@ -13,6 +15,7 @@ from typing import Any, Sequence
 from environment import FAMILIES, INSTALLED, variant_root
 from magic_probe import gds_path, magicrc_path
 MARK = "PIJL_ORACLE_DRC_"
+NEGATIVE_BOX = (0, 0, 20, 10)
 class MagicDRCError(RuntimeError):
     pass
 
@@ -52,13 +55,18 @@ def script(gds: Path | None, top: str, negative: bool) -> str:
     if gds is not None:
         setup = f"gds read {{{gds}}}\nload {{{top}}}\n"
     else:
+        # Do not use lambda units here.  GF180's magicrc selects a lambda grid
+        # ten times coarser than sky130/IHP's, so the same numeric box would
+        # otherwise be a legal 1.0 x 0.5 um rectangle only on GF180.
         setup = f'''drc style drc(full)
 cellname rename (UNNAMED) {top}
 load {top}
+units internal
 box 0 0 20 10
 paint m1
 puts "{MARK}GEOMETRY [box values]"
 select top cell
+save {top}
 '''
     return f'''proc oracle_b64 {{s}} {{ return [binary encode base64 -maxlen 0 [encoding convertto utf-8 $s]] }}
 puts "{MARK}BEGIN"
@@ -134,6 +142,18 @@ def parse_result(family: str, top: str, negative: bool, command: list[str],
         raise MagicDRCError(f"count {count}, messages {len(messages)}, boxes {len(boxes)}")
     if _single(output, "LOADED") != top:
         raise MagicDRCError("wrong loaded cell")
+    extent = tuple(map(int, _single(output, "EXTENT").split()))
+    if len(extent) != 4:
+        raise MagicDRCError("invalid extent")
+    if negative:
+        geometry_text = _single(output, "GEOMETRY")
+        if not re.fullmatch(r"(?:-?\d+ ){3}-?\d+", geometry_text):
+            raise MagicDRCError(f"bad known-error geometry {geometry_text!r}")
+        geometry = tuple(map(int, geometry_text.split()))
+        if geometry != NEGATIVE_BOX or extent != NEGATIVE_BOX:
+            raise MagicDRCError(
+                f"known-error control was not the requested 20 x 10 internal-unit "
+                f"rectangle: geometry={geometry}, extent={extent}")
     violations = [{"message": m, "internal_box": list(b),
                    "box_nm": [str(Decimal(v) * scale * 1000) for v in b]}
                   for m, b in zip(messages, boxes)]
@@ -143,8 +163,7 @@ def parse_result(family: str, top: str, negative: bool, command: list[str],
             "gds": gds, "magicrc": rcfile, "cif_scale_um_per_internal_unit": str(scale),
             "drc_count": count, "clean": clean, "expected_clean": not negative,
             "passed": (not clean) if negative else clean, "loaded_marker": top,
-            "extent_internal": list(map(int, _single(output, "EXTENT").split())),
-            "violations": violations, "magic_output": output}
+            "extent_internal": list(extent), "violations": violations, "magic_output": output}
 
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)

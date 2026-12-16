@@ -191,6 +191,7 @@ class MagicDRCOracleTests(unittest.TestCase):
         encoded = base64.b64encode(message.encode()).decode()
         out = (f"PIJL_ORACLE_DRC_BEGIN\nPIJL_ORACLE_DRC_TECH sky130A\n"
                f"PIJL_ORACLE_DRC_CIF_SCALE 0.005\nPIJL_ORACLE_DRC_LOADED bad\n"
+               f"PIJL_ORACLE_DRC_GEOMETRY 0 0 20 10\n"
                f"PIJL_ORACLE_DRC_EXTENT 0 0 20 10\nPIJL_ORACLE_DRC_COUNT 1\n"
                f"PIJL_ORACLE_DRC_WHY_COUNT 1\nPIJL_ORACLE_DRC_WHY {encoded}\n"
                f"PIJL_ORACLE_DRC_BOX 0 0 20 10\nPIJL_ORACLE_DRC_END ok\n")
@@ -203,6 +204,23 @@ class MagicDRCOracleTests(unittest.TestCase):
         self.assertTrue(result["passed"])
         self.assertEqual(result["violations"][0]["box_nm"], ["0.000", "0.000", "100.000", "50.000"])
         self.assertEqual(result["violations"][0]["message"], message)
+
+    def test_negative_control_rejects_technology_dependent_lambda_extent(self):
+        module = load("magic_drc")
+        self.assertIn("units internal\nbox 0 0 20 10", module.script(None, "bad", True))
+        message = base64.b64encode(b"Metal1 minimum area (M1.3)").decode()
+        out = ("PIJL_ORACLE_DRC_TECH gf180mcuA\n"
+               "PIJL_ORACLE_DRC_CIF_SCALE 0.005\n"
+               "PIJL_ORACLE_DRC_GEOMETRY 0 0 200 100\n"
+               "PIJL_ORACLE_DRC_LOADED bad\n"
+               "PIJL_ORACLE_DRC_EXTENT 0 0 200 100\n"
+               "PIJL_ORACLE_DRC_COUNT 1\nPIJL_ORACLE_DRC_WHY_COUNT 1\n"
+               f"PIJL_ORACLE_DRC_WHY {message}\n"
+               "PIJL_ORACLE_DRC_BOX 0 0 200 100\nPIJL_ORACLE_DRC_END ok\n")
+        # Even a reported violation is invalid evidence if the requested
+        # 20 x 10 internal-unit control was actually created on lambda units.
+        with self.assertRaisesRegex(RuntimeError, "20 x 10 internal-unit"):
+            module.parse_result("gf180mcu", "bad", True, ["magic"], 0, out, None, "rc")
 
     def test_missing_end_marker_fails_even_with_zero_exit(self):
         parse_result = load("magic_drc").parse_result
