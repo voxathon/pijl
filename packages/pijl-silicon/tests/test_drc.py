@@ -577,3 +577,17 @@ def test_gf180_active_varactor_synonyms_use_installed_cif_definition():
     with pytest.raises(ValueError, match="ldndiff"):
         resolver.evaluate("alldiffmv")
     assert "ldndiff" not in resolver.geometry
+
+def test_gf180_absent_declared_resdef_is_empty_poly_is_source_backed():
+    raw = {"POLY2": [(0, 0, 1000, 1000)], "POLYTXT": [], "COMP": [],
+           "SBLK": [], "PLFUSE": [], "HRES": [], "RESDEF": []}
+    resolver = drc.derived.DerivedLayerResolver(drc.derived.source_spec("gf180mcu", "/opt/pdks"), raw)
+    assert resolver.evaluate("poly").tolist() == [[0, 0, 1000, 1000]]
+
+
+def test_gf180_via_uses_installed_cif_contact_plane():
+    resolver = drc.derived.DerivedLayerResolver(drc.derived.source_spec("gf180mcu", "/opt/pdks"),
+        {"VIA1": [(0, 0, 1000, 1000)]})
+    assert resolver.derived_synonyms["via1"] == "m2c"
+    # CIF grow 130 / shrink 130 restores the drawn 1000 nm square.
+    assert resolver.evaluate("via1").tolist() == [[0, 0, 1000, 1000]]
