@@ -29,7 +29,11 @@ def _parser() -> argparse.ArgumentParser:
         command.add_argument("--pdk", required=True, choices=available())
         command.add_argument("--seed", type=int, default=0)
         if name == "drc":
-            command.add_argument("--json", action="store_true")
+            command.add_argument("--json", action="store_true",
+                                 help="emit JSON (the default; retained for compatibility)")
+            command.add_argument("--top", help="GDS structure (defaults to the unique root)")
+            command.add_argument("--output", type=Path,
+                                 help="write JSON here instead of stdout")
         if name == "render":
             command.add_argument("--svg", required=True, type=Path)
             command.add_argument("--top", help="GDS structure (defaults to the unique/last root)")
@@ -100,6 +104,28 @@ def render_path(source, destination, structure=None, *, pdk) -> None:
         stream.write(text)
 
 
+
+def drc_path(source, *, pdk, structure=None):
+    """Run the merged PDK adapter/checker without relaxing selector errors.
+
+    This adapter deliberately does not catch an unresolved deck or unsupported
+    geometry and turn it into an empty violation set.  A successful return is
+    our DRC result only; it is not a Magic agreement or stage-1 claim.
+    """
+    from .drc.engine import check
+    from .drc.gf180mcu import deck as gf180mcu_deck
+    from .drc.ihp_sg13g2 import deck as ihp_sg13g2_deck
+    from .drc.sky130 import deck as sky130_deck
+    from .pdk.gds_adapter import gds_polygons
+
+    decks = {"gf180mcu": gf180mcu_deck, "sky130": sky130_deck,
+             "ihp-sg13g2": ihp_sg13g2_deck}
+    deck = decks[pdk.name]()
+    geometry = gds_polygons(pdk, source, deck, top=structure)
+    result = check(deck, geometry.polygons)
+    return {"input": str(source), "pdk": pdk.name, "top": geometry.top,
+            "geometry": geometry.as_dict(), **result}
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if args.command == "score-grid":
@@ -124,6 +150,14 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         _emit(json.dumps({"ok": True, "input": str(args.design),
                           "svg": str(args.svg), "pdk": pdk.name}))
+        return 0
+    if args.command == "drc":
+        try:
+            result = drc_path(args.design, pdk=pdk, structure=args.top)
+            _emit(json.dumps(result, indent=2, sort_keys=True), args.output)
+        except (OSError, ValueError, KeyError) as exc:
+            print(f"pijl silicon: drc: {exc}", file=sys.stderr)
+            return 1
         return 0
     if args.command == "score":
         _emit(json.dumps(null_score(args.design, pdk.name, args.seed), indent=2))
