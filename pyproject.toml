@@ -48,6 +48,11 @@ dev = [
     "pytest>=9.1.1",
 ]
 
+[tool.pytest.ini_options]
+markers = [
+    "slow: tests that read installed PDK data or invoke external EDA tools",
+]
+
 [tool.uv.workspace]
 members = ["packages/pijl-silicon"]
 

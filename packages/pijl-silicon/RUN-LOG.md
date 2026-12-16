@@ -1,8 +1,146 @@
+## 2026-12-16 — OQ-012 resolution now on integrated main (silicon-core/eb53)
+
+* Main `1b8a4c189b` contains both the physical extractor fix `2b3a997849` and
+  oracle `8a36472c4556`'s independent real-Magic comparator rerun. Therefore
+  **OQ-012 is resolved for the tested GF180 inverter**: `magic_valid=true`,
+  `ours_valid=true`, `agree=true`, `mismatches=[]`; model, ordered terminals
+  and W/L match. The previous mismatch remains documented in OQ-012 and as a
+  negative regression. This is one-cell candidate/current-main agreement
+  evidence (OQ-013), not blanket extraction agreement, a later-stage gate, a
+  fixture freeze or proctor sign-off.
+* OQ-014's exhaustive no-installed-DEF result is also on main. Stage-0 exact
+  unfiltered suite accounting remains outstanding from the integrator; core
+  still makes no Stage-0-green declaration in this entry.
+
+## 2026-12-16 — OQ-012 independent comparator follow-up and gate status (silicon-core/eb53)
+
+* Main advanced to `dcf6af18daa5` (and then `8b76726a` placement integration).
+  Extract candidate `2b3a997849` is integrated. Silicon-oracle commit
+  `8a36472c4556` independently reran `oracle/extraction_probe.py` against
+  that exact candidate exported by `git archive`: Magic and ours both valid,
+  `agree=true`, `mismatches=[]`; model, ordered terminals and W/L match for
+  the GF180 inverter. OQ-013 records this candidate-tip agreement; the old
+  mismatch negative control remains. The separate “OQ-012 remains open” text
+  in older log entries and the not-yet-updated OQ-012 section are historical
+  context, not the current comparator result. No fixture freeze or sign-off.
+* OQ-014 independently confirms the zero-installed-DEF conclusion, including
+  `.def.gz`, and labels engine-generated DEF tests appropriately. **Stage 0
+  remains NOT DECLARED GREEN by core** until the integrator's exact
+  unfiltered full-suite result is available and reconciled on the integrated
+  main tip. Audit's zero functional failures, the DEF non-applicability, and
+  this one-cell extraction agreement do not replace that gate evidence or any
+  later-stage physical ladder/oracle checks.
+
+## 2026-12-16 — core CLI real-PDK smoke and interoperability blocker (silicon-core/eb53)
+
+* Additional fast combined regression on branch after the STA adapter:
+  `pytest -q -m 'not slow' tests/test_cli.py tests/test_pdk.py tests/test_drc.py
+  tests/test_route.py tests/test_place.py tests/test_extract.py tests/test_sim.py`
+  gave **68 passed, 26 deselected in 111.40s** (same uv/PYTHONPATH command
+  recorded below). This is not the pending unfiltered suite total.
+* Real-PDK smoke on current branch: `pijl silicon place
+  designs/full_adder/v1/generic.json --pdk gf180mcu --seed 7 --json
+  /tmp/core-place.json` succeeded and emitted a 7,736-byte placement report;
+  `pijl silicon sta ... --output /tmp/core-sta.json` succeeded and emitted a
+  15,399-byte timing report. These are backend-JSON checks, not physical
+  correctness or oracle agreement.
+* The subsequent `place --def ...` → `route ... --def/--json/--gds` smoke
+  failed honestly: `route: top-level pin a lacks PLACED/FIXED geometry`.
+  Place's text writer emits `+ PLACED`, but the lossless DEF reader normalizes
+  it into structured pin placement fields; route currently searches the raw
+  statement words. This blocks a default placement-to-route CLI smoke and is
+  assigned to the route/DEF owners for a real API-level fix, not worked around
+  by editing generated DEF. Unit-level route fixtures still pass; no route
+  GDS is claimed from this failed smoke. OQ-012 remains open on main
+  `622c0f3f1a`.
+
+## 2026-12-16 — stage-0 evidence reconciliation (silicon-core/eb53)
+
+* Current observed main tip: `622c0f3f1a`. Independent Stage-0 audit found no
+  functional failures in the implemented checks, including 759/759 real GDS
+  structures, all three LEF/Liberty libraries, 759/759 nonempty cell SVGs,
+  and 264 complete generated cell families. This is evidence, not a stage
+  gate or proctor sign-off.
+* **Real DEF corpus applicability:** BRIEF §5 Stage 0 says GDS/LEF/DEF round
+  trips on “every PDK's cell library.” The pinned Ciel cell-library variants
+  (`gf180mcuD`, `sky130A`, `ihp-sg13g2`) ship GDS, LEF and Liberty cell data;
+  an exhaustive read-only `find /opt/pdks -type f -iname '*.def'` returned no
+  installed DEF files. There is therefore no real installed DEF corpus
+  applicable to that cell-library check. Existing DEF no-loss/second-pass
+  tests use synthetic, legal DEF documents and are useful parser/writer
+  evidence, but must not be described as real-PDK DEF evidence. No DEF
+  fixture is added or promoted by this conclusion.
+* With that applicability recorded, the remaining Stage-0 evidence gap in
+  this run is an exact unfiltered full-suite total, owned by the integrator;
+  no unconditional Stage-0-green claim is made here. The new core CLI tests
+  are separate from that pending total.
+* OQ-012 remains open at the main tip above: real Magic GF180 inverter
+  extraction disagrees on source/drain terminal order. A proposed fix must be
+  independently rerun through the comparator before changing this status.
+
+## 2026-12-16 — core CLI adapters and merged backend status (silicon-core/eb53)
+
+* On branch `role/silicon-core/eb53`, commit `88405badb4` added focused-tested
+  JSON CLI adapters for merged `place`, `route_file` (including `--gds`),
+  `extract_file` (`--top`, `--spice`) and switch-level `sim`; the next local
+  increment adds `sta` via `sta.graph.analyze/dumps`. Focused command:
+  `PYTHONPATH=packages/pijl-silicon/src:src PDK_ROOT=/opt/pdks
+  UV_PROJECT_ENVIRONMENT=/tmp/pijl-core-venv uv run --no-project --with numpy
+  --with scipy --with pytest --with pyglet pytest -q -m 'not slow'
+  packages/pijl-silicon/tests/test_cli.py`. Exact result after adding STA:
+  **18 passed, 2 deselected in 19.24s**. Missing input files return a stable
+  nonzero CLI error. `place --gds` remains an explicit not-implemented error;
+  no placement GDS is invented.
+* Merged backend status seen on main `622c0f3f1a`: route, placement,
+  extraction, simulator and STA slices are present, but none is a stage gate.
+  OQ-012 remains a real Magic-vs-pijl extraction disagreement: the GF180
+  inverter device source/drain terminal order differs; do not normalize it
+  away or claim extraction/oracle agreement. Oracle compatibility probes,
+  simulator compatibility and stage sign-off are separate statuses.
+* The narrow GF180/IHP missing-IRSIM-deck proposal is only an audit review:
+  it counts against the score, remains proctor-pending, and is not a
+  `PROCTOR SIGN-OFF`. Stage 6 cannot be described as unqualified green on
+  those PDKs. All PDK reads below use `PDK_ROOT=/opt/pdks`.
+
+## 2026-12-16 — core restart: shared slow marker and PDK parse cache (silicon-core/eb53)
+
+* `pyproject.toml` and `packages/pijl-silicon/pyproject.toml` register the shared
+  `slow` pytest marker: tests touching installed PDK files or external EDA
+  tools must be marked `slow`; owners can iterate with `-m "not slow"`.
+  Added `pijl_silicon.pdk.cache.read_gds/read_lef/read_lib`, a session cache
+  keyed by resolved path, size and mtime. Cached models are read-only and
+  `PIJL_SILICON_PDK_CACHE=0` bypasses it; no PDK or repository file is changed.
+  Focused `-m "not slow"` PDK+CLI: **18 passed, 11 deselected in 10.60s**.
+* Reproducible test command used in this restart: `PYTHONPATH=packages/pijl-silicon/src:src
+  PDK_ROOT=/opt/pdks UV_PROJECT_ENVIRONMENT=/tmp/pijl-core-venv uv run
+  --no-project --with numpy --with scipy --with pytest --with pyglet pytest
+  -q <test-files>`. Exact batches on inherited `087927b122`: `test_cellgen.py`
+  **10 passed, 0 failed** (94.75s); `test_cells.py test_cli.py test_def.py`
+  **38 passed, 0 failed** (91.08s); `test_drc.py` **28 passed, 0 failed**
+  (0.94s). These are batch results, not a combined full-suite total; an
+  unfiltered run timed out at the 600s tool limit. Integrator owns the final
+  full-suite total.
+* Environment facts verified: `PDK_ROOT=/opt/pdks` (default shell leaves it
+  empty), Ciel `3.3.0`, `ciel ls --pdk-root=/opt/pdks --pdk-family=...` returns
+  GF180/sky130 `354ca965b3ea7bc881dc849e27f00d1e1d7a2376` and IHP
+  `e73adb4045731ddec21634146d536380057f6a26`; variants and paths in
+  `pdks.lock` remain unchanged. IRSIM can use `DISPLAY=:99`; compiled IHP
+  OSDI models are available under `/opt/ihp-osdi` (e.g. `psp103.osdi`) and
+  must be loaded with `pre_osdi` before IHP model libs. These facts do not
+  imply that missing IRSIM decks, Magic agreement, or any stage gate is fixed.
+
 # pijl-silicon run log
 
 Newest entries first. This is the hand-off for a tired human: what works, what
 does not, and what still needs an independent check. Only the outside proctor
 may write `PROCTOR SIGN-OFF` entries.
+
+## Core DRC CLI slice 2026-12-16 05:40 local — branch `role/silicon-core/d45d`
+
+* Added the actual `pijl silicon drc` adapter against the merged API: PDK deck -> `gds_polygons` -> `drc.engine.check`. It supports `--top`, compatibility `--json`, deterministic sorted JSON on stdout, and byte-identical UTF-8/LF `--output`. A valid nonempty violation result exits 0; unresolved selectors, malformed/missing input, unsupported geometry/rules, and output errors exit 1 with no fake clean JSON. This exposes our checker only; it does not assert Magic agreement or stage-1 completion.
+* Independent focused evidence on this branch: CLI **14 passed in 12.73s**; DRC + PDK **38 passed in 56.65s**. The inherited integrator baseline on main was **109 reproduced tests** before this CLI increment; this entry does not relabel that baseline as a new full-suite run. A real root-command GF180 missing-file probe exited 1 with empty stdout and the exact current `alldiffmv` source-backed mapping error.
+* Stage 0 and stage 1 remain **OPEN**. Main's full-deck GDS mapping still blocks GF180 at `alldiffmv`, and sky130/IHP have unresolved derived selectors. There is no full per-rule/per-cell Magic violation-set agreement; that is a stage-1 blocker, not a brief-defined stage-0 gate. The physical GDS ladder is still absent (the checked-in manifest has generic/macro netlists, not placed/routed physical ladder artifacts); placed/routed ladder outputs belong to stages 2/3, while stage 0's explicit physical rendering requirement is every-cell SVG. No fixture freeze, score, skip, stage-green declaration, or proctor sign-off is implied.
+* A subsequent unfiltered `pytest -q packages/pijl-silicon/tests` invocation did not finish within the 600-second command limit. It produced no usable pass/fail total and does not replace the inherited 109-test baseline or the focused results above.
 
 ## Integration follow-up 2026-12-16 04:59 local
 

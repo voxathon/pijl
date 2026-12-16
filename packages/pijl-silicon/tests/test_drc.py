@@ -294,3 +294,135 @@ def test_gf180_comp_mv_uses_source_layer_alldiffmv():
     mv = drc.Deck("mv", (by_name["DF.1a_mv"],))
     result = drc.check(mv, {"alldiffmv": [(0, 0, 200, 500)]})
     assert [v["rule"] for v in result["violations"]] == ["DF.1a_mv"]
+
+
+@pytest.mark.slow
+def test_installed_gds_sources_include_cif_aliases_and_exclude_altfill():
+    from pijl_silicon.drc.derived import _parse_calma, source_spec
+
+    gf = _parse_calma(source_spec("gf180mcu", "/opt/pdks").calma.read_text())
+    sky = _parse_calma(source_spec("sky130", "/opt/pdks").calma.read_text())
+    assert gf["COMP"] == (22, 0)
+    assert gf["METAL1"] == (34, 0)
+    assert gf["VIA1"] == (35, 0)
+    assert sky["LI1"] == (67, 20)
+    assert sky["MET1"] == (68, 20)
+    # sky130A-GDS.tech explicitly marks these as the altfill variant.
+    assert sky["LI1FILL"] == (56, 28)
+    assert (67, 99) not in sky.values()
+
+
+@pytest.mark.slow
+def test_installed_gf180_selector_executes_raw_metal_difference():
+    from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
+
+    spec = source_spec("gf180mcu", "/opt/pdks")
+    resolver = DerivedLayerResolver(
+        spec,
+        {
+            "MET2": [(0, 0, 1000, 1000)],
+            "MET2RES": [(0, 0, 300, 1000)],
+            "MET2TXT": [],
+        },
+    )
+    # rm2 is (MET2 and MET2RES); m2 removes that part again.
+    np.testing.assert_array_equal(
+        resolver.selector("rm2"), np.asarray([(0, 0, 300, 1000)], dtype=np.int64)
+    )
+
+
+def test_cif_ignore_and_copyup_directives_are_source_backed():
+    from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
+
+    resolver = DerivedLayerResolver(source_spec("gf180mcu", "/opt/pdks"), {})
+    assert "EFUSE" in resolver.ignored_sources
+    assert "copyup" in resolver.operations
+    # Flattened layouts have no parent plane; copyup does not alter local data.
+    assert resolver.selector("EFUSE").size == 0
+
+
+def test_sky130_gds_types_bind_short_cif_source_names():
+    from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
+
+    spec = source_spec("sky130", "/opt/pdks")
+    resolver = DerivedLayerResolver(spec, {"LI1": [(0, 0, 100, 100)], "LI1RES": None})
+    np.testing.assert_array_equal(resolver._raw("LI"), resolver._raw("LI1"))
+    assert resolver._raw("LIRES").size == 0
+
+
+@pytest.mark.slow
+def test_public_narrow_resolver_exposes_route_metrics_and_real_raw_identity():
+    deck = drc.parse_deck(
+        "rule M1.1 width m1 230\n"
+        "rule M1.2 spacing m1 m1 230 touching_ok\n"
+        "rule M1.3 area m1 144400 230\n"
+    )
+    result = drc.resolve_layers(
+        "gf180mcu", "/opt/pdks",
+        {"METAL1": [(0, 0, 230, 1000)], "MET1TXT": [], "MET1RES": []},
+        deck,
+    )
+    assert result.metrics["resolved_selector_count"] == 1
+    assert result.metrics["layer_counts"] == {"m1": 1}
+    assert result.metrics["rule_count"] == 3
+    assert result.metrics["covered_rule_count"] == 3
+    assert result.metrics["rule_counts_by_kind"] == {"area": 1, "spacing": 1, "width": 1}
+    assert result.metrics["dbu_per_um"] == 1000
+    assert len(result.metrics["source_sha256"]) == 3
+    assert result.as_dict()["layers"]["m1"] == [[0, 0, 230, 1000]]
+
+
+@pytest.mark.slow
+def test_public_narrow_resolver_keeps_unknown_selectors_visible():
+    result = drc.resolve_layers(
+        "gf180mcu", "/opt/pdks",
+        {"METAL1": [(0, 0, 230, 1000)], "MET1TXT": [], "MET1RES": []},
+        drc.parse_deck("rule M1 width m1 230\nrule DIFF width comp 220\n"),
+    )
+    assert result.metrics["resolved_selector_count"] == 1
+    assert result.metrics["unresolved_selector_count"] == 1
+    assert result.metrics["covered_rule_count"] == 1
+    assert "comp" in result.unresolved
+    assert "m1" in result.layers
+
+
+@pytest.mark.slow
+def test_repeated_cif_layer_declarations_union_paint():
+    # NWELL and PFET-derived nwell are separate installed declarations. Keeping
+    # only the last one silently discarded the drawn well.
+    result = drc.resolve_layers(
+        "gf180mcu", "/opt/pdks",
+        {"NWELL": [(0, 0, 1000, 1000)], "NWELLTXT": [],
+         "BJTDEF": [], "BJTDRC": []},
+        drc.parse_deck("rule N width nwell 100\n"),
+    )
+    assert "nwell" in result.layers
+    assert result.layers["nwell"].tolist() == [[0, 0, 1000, 1000]]
+    assert result.metrics["resolved_selector_count"] == 1
+
+
+@pytest.mark.slow
+def test_raw_names_are_not_expanded_as_derived_magic_aliases():
+    from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
+    import numpy as np
+    resolver = DerivedLayerResolver(
+        source_spec("gf180mcu", "/opt/pdks"),
+        {"NWELL": np.array([[0, 0, 1000, 1000]], dtype=np.int64)},
+    )
+    # Magic's ``nwell -> NWELL,NPLUS`` alias must not turn the NPLUS CIF
+    # stream into a raw NWELL input or vice versa.
+    assert resolver._raw("NWELL").tolist() == [[0, 0, 1000, 1000]]
+    assert resolver._raw("NPLUS").size == 0
+
+
+@pytest.mark.slow
+def test_source_cache_reuses_syntax_not_cell_geometry():
+    from pijl_silicon.drc.source_cache import clear, resolve
+    clear()
+    spec = drc.derived.source_spec("gf180mcu", "/opt/pdks")
+    first = resolve(spec, {"NWELL": [(0, 0, 1000, 1000)], "NWELLTXT": [], "BJTDEF": [], "BJTDRC": []}, ("nwell",))
+    assert first.selector("nwell").tolist() == [[0, 0, 1000, 1000]]
+    second = resolve(spec, {"NWELL": [(0, 0, 500, 500)], "NWELLTXT": [], "BJTDEF": [], "BJTDRC": []}, ("nwell",))
+    assert second.selector("nwell").tolist() == [[0, 0, 500, 500]]
+    assert first.selector("nwell").tolist() == [[0, 0, 1000, 1000]]
+    clear()
