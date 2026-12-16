@@ -8,6 +8,7 @@ from, or normalized to, an analog voltage or an expected truth table.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -78,10 +79,25 @@ def candidate_vectors(family: str, cell: str, events: Iterable[dict[str, Any]],
         if snapshot.error:
             row["error"] = snapshot.error
         rows.append(row)
+    source = Path(Netlist.load(family, root=pdk_root).source or "")
+    source_report = {"path": str(source)}
+    if source.is_file():
+        source_report["sha256"] = hashlib.sha256(source.read_bytes()).hexdigest()
+    topology = []
+    for device in graph.devices:
+        topology.append({"name": device.name, "kind": device.kind,
+                         "source": device.source, "drain": device.drain,
+                         "gate": device.gate, "bulk": device.bulk,
+                         "model": device.model,
+                         "width_m": device.width_m, "length_m": device.length_m,
+                         "parameters": dict(sorted(device.parameters.items()))})
     return {
         "schema": VECTOR_SCHEMA,
         "pdk": family,
         "cell": cell,
+        "source": source_report,
+        "pins": list(graph.pin_order),
+        "transistors": topology,
         "supply_volts": supply,
         "inputs": list(graph.inputs),
         "outputs": list(graph.outputs),
