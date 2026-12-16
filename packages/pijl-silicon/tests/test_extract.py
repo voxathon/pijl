@@ -129,6 +129,39 @@ def test_real_place_route_gds_rc_global_rectangle_identity(tmp_path):
     assert all(node["capacitance_farad"] > 0 for n in data["nets"] for node in n["nodes"])
 
 
+@pytest.mark.slow
+def test_real_gf180_routed_wrapper_public_ports_and_child_aliases(tmp_path):
+    """The corrected routed GDS keeps child pin aliases without extra ports."""
+    import importlib
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text
+    from pijl_silicon.route import route_file
+    from pijl_silicon.extract.rc import extract_routed_rc
+    defio = importlib.import_module("pijl_silicon.io.def")
+    source = Path(__file__).parents[1] / "designs/inverter/v1/generic.json"
+    process = pdk.load("gf180mcu")
+    placed = defio.parse(text(place(process, json.loads(source.read_text()))))
+    routed = route_file(placed, process, gds_output=tmp_path / "routed.gds")
+    assert routed.metrics["unrouted_nets"] == 0
+
+    result = extract(tmp_path / "routed.gds", process, top=routed.document.design)
+    assert [(d.model, d.terminals) for d in result.devices] == [
+        ("nfet_05v0", ("y", "a", "VSS", "VPW")),
+        ("pfet_05v0", ("y", "a", "VDD", "VNW")),
+    ]
+    assert set(result.ports) == {"a", "y", "VDD", "VNW", "VPW", "VSS"}
+    by_name = {net["name"]: net for net in result.nets}
+    assert by_name["a"]["labels"] == ["I", "a"]
+    assert by_name["y"]["labels"] == ["ZN", "y"]
+    assert all(net["resistance_ohm"] is None for net in result.nets)
+
+    # The same actual artifact must also pass strict global route-rectangle
+    # identity and produce only measured deck-based routing parasitics.
+    rc = extract_routed_rc(routed, tmp_path / "routed.gds", process)
+    assert rc["status"] == "complete"
+    assert len(rc["nets"]) == 2
+
+
 def test_route_rc_rejects_any_unowned_top_rectangle():
     from pijl_silicon.extract.rc import RcExtractionError
     # The full real-output regression below proves identity succeeds only for
