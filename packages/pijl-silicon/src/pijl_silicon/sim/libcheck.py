@@ -59,9 +59,9 @@ def check_sequential_cell(
     graph = flatten(Netlist.load(family, root=pdk_root), cell)
     inputs = list(part.inputs)
     errors: list[Any] = []
-    if tuple(inputs) != tuple(graph.inputs):
+    if set(inputs) != set(graph.inputs) or len(inputs) != len(graph.inputs):
         return {"ok": False, "pdk": family, "cell": cell, "library": library.name,
-                "errors": [{"kind": "input-order", "liberty": inputs,
+                "errors": [{"kind": "input-pins", "liberty": inputs,
                             "transistor": list(graph.inputs)}], "vectors": [],
                 "initial_state": dict(initial_state)}
     normalized: list[dict[str, bool | int]] = []
@@ -122,9 +122,9 @@ def check_cell(family: str, cell: str, *, pdk_root: str | None = None) -> dict[s
         raise ValueError(f"{family}/{cell}: sequential cells require an explicit event reference")
     graph = flatten(Netlist.load(family, root=pdk_root), cell)
     inputs = list(part.inputs)
-    if tuple(inputs) != tuple(graph.inputs):
+    if set(inputs) != set(graph.inputs) or len(inputs) != len(graph.inputs):
         return {"ok": False, "pdk": family, "cell": cell,
-                "errors": [{"kind": "input-order", "liberty": inputs,
+                "errors": [{"kind": "input-pins", "liberty": inputs,
                             "transistor": list(graph.inputs)}], "vectors": []}
     events = [dict(zip(inputs, values)) for values in product((0, 1), repeat=len(inputs))]
     result = simulate_events(graph, events)
