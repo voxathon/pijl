@@ -4,6 +4,27 @@ Newest entries first. This is the hand-off for a tired human: what works, what
 does not, and what still needs an independent check. Only the outside proctor
 may write `PROCTOR SIGN-OFF` entries.
 
+## 2026-12-16 — core CLI and source-backed GDS layer boundary (silicon-core/3cc3)
+
+`pijl silicon cells --pdk P` (alias `cellgen`) now emits the cells generator's
+stable JSON directly; `--output` writes a file. The root delegation and cells
+CLI tests both pass. Source-backed core layer identities are exposed by
+`Pdk.gds_layers()` and `Pdk.deck_layers(deck)` in `pdk/layers.py`. Identity is
+always `(GDS layer, datatype)`, never layer alone. Tables cover the core mask
+and routing layers for gf180mcu, sky130 and ihp-sg13g2, and unknown datatypes
+remain distinct (`gds_<layer>_<datatype>`). The API rejects unmapped deck
+selectors rather than reporting an empty layer as clean.
+
+Exact checks: `PYTHONPATH=packages/pijl-silicon/src:src UV_PROJECT_ENVIRONMENT=/tmp/pijl-core-venv uv run --no-project --with numpy --with pytest --with scipy pytest -q packages/pijl-silicon/tests/test_cli.py packages/pijl-silicon/tests/test_pdk.py` passed 14 tests before the latest PDK additions; the final focused PDK suite passed 10 tests.
+
+Open blocker: gf180mcu deck selector `comp_mv` has no unique identity in the
+raw-GDS mapping subset verified so far; the loader rejects it. Also GF180's
+`gf180mcuA-cifout.tech` describes only 3 metals, while `gf180mcuA-GDS.tech`
+provides raw M4/M5 identities. These are not silently guessed. A GDS-backed
+DRC CLI therefore remains unimplemented until an exact hierarchy/unit/layer
+adapter exists. Render and the remaining stage-0 SVG work belong to the I/O
+owner. No score, freeze, skip or stage-green claim is made here.
+
 ## 2026-12-16 — stage 0: installed PDK pins verified (silicon-core/b3ea)
 
 `PDK_ROOT` is empty in the default shell; use **`PDK_ROOT=/opt/pdks`** for all

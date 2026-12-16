@@ -72,6 +72,26 @@ class Pdk:
                 "magic_gds", "netgen_setup", "ngspice_models", "cell_spice")
         return {key: self.path(key) for key in keys if key in self.record["files"]}
 
+    def gds_layers(self):
+        """Source-tracked core GDS ``(layer, datatype)`` identities."""
+        from .layers import gds_layers
+        return gds_layers(self.name)
+
+    def deck_layers(self, deck=None) -> dict[str, tuple[int, int]]:
+        """Resolve deck selectors to exact GDS identities, never layer alone."""
+        from .layers import named_layers
+        if deck is None:
+            return named_layers(self.name)
+        required = set()
+        for rule in deck.rules:
+            for selector in rule.selectors or rule.layers:
+                required.update(s.strip() for s in selector.split(",") if s.strip())
+        names = {v.name for v in self.gds_layers()}
+        missing = sorted(required - names)
+        if missing:
+            raise ValueError(f"{self.name}: deck layers lack source-backed GDS mappings: {', '.join(missing)}")
+        return {name: pair for name, pair in named_layers(self.name).items() if name in required}
+
     def require(self) -> None:
         """Verify every pinned input, without creating or changing any file."""
         if not self.pdk_root.is_dir():
