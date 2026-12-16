@@ -9,7 +9,15 @@ import sys
 
 from .cellgen import dumps as dump_parts, generate
 from .pdk import available, load
-from .score import null_score
+from .score import DEFAULT_MANIFEST, null_score, score_grid
+
+
+def _emit(text: str, output: Path | None = None) -> None:
+    if output is None:
+        print(text, end="" if text.endswith("\n") else "\n")
+    else:
+        output.write_text(text if text.endswith("\n") else text + "\n",
+                          encoding="utf-8", newline="\n")
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -25,6 +33,13 @@ def _parser() -> argparse.ArgumentParser:
         if name == "render":
             command.add_argument("--svg", required=True)
 
+    grid = sub.add_parser(
+        "score-grid", help="emit the checked-in design-manifest x PDK null grid",
+    )
+    grid.add_argument("manifest", nargs="?", type=Path, default=DEFAULT_MANIFEST)
+    grid.add_argument("--seed", type=int, default=0)
+    grid.add_argument("--output", type=Path, help="write JSON here instead of stdout")
+
     cells = sub.add_parser(
         "cells", aliases=["cellgen"],
         help="generate deterministic standard-cell family parts as JSON",
@@ -36,6 +51,14 @@ def _parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    if args.command == "score-grid":
+        try:
+            result = score_grid(args.manifest, available(), seed=args.seed)
+        except (OSError, ValueError, KeyError) as exc:
+            print(f"pijl silicon: score-grid: {exc}", file=sys.stderr)
+            return 1
+        _emit(json.dumps(result, indent=2), args.output)
+        return 0
     try:
         pdk = load(args.pdk)
         pdk.require()
@@ -43,15 +66,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"pijl silicon: {exc}", file=sys.stderr)
         return 2
     if args.command == "score":
-        print(json.dumps(null_score(args.design, pdk.name, args.seed), indent=2))
+        _emit(json.dumps(null_score(args.design, pdk.name, args.seed), indent=2))
         return 0
     if args.command in ("cells", "cellgen"):
         try:
-            text = dump_parts(generate(pdk.cell_lib_path, pdk.cell_lef_path))
-            if args.output is None:
-                print(text, end="")
-            else:
-                args.output.write_text(text, encoding="utf-8", newline="\n")
+            _emit(dump_parts(generate(pdk.cell_lib_path, pdk.cell_lef_path)), args.output)
         except (OSError, ValueError) as exc:
             print(f"pijl silicon: cells: {exc}", file=sys.stderr)
             return 1
