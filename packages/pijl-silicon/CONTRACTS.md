@@ -124,3 +124,12 @@ Designs are pijl macros + exported cell netlists under `designs/`, append-only: 
 The stage-1 adapter is `drc.check_layers(deck, shapes)`. `deck` is the parsed, readable rule deck (the DRC module owns its schema); `shapes` is an iterable or layer-keyed mapping of integer-DBU shape records carrying at least `gds_layer`, `gds_datatype`, and rectangle/polygon coordinates. The adapter returns the canonical violation objects described in §4. Neither side converts through micrometres. GDS database units come from the file being read; PDK pitch/width fields explicitly suffixed `_um` are floating metadata, not shape coordinates.
 
 Until the I/O and deck translators land, the CLI commands report their stage as unavailable through stderr/exit 1 where appropriate; `score` remains successful and null-filled. No command silently substitutes another PDK or an empty passing result.
+
+## PDK layer/deck boundary
+
+`PDK.gds_layers()` returns source-tracked core `(GDS layer, datatype)` pairs;
+`PDK.deck_layers(deck)` resolves a DRC deck and rejects unmapped selectors.
+GF180 names follow `gf180mcuA-GDS.tech` (raw vendor layers); its `cifout` file
+covers only the 3-metal stack, so it is not used to invent M4/M5 identities.
+Unknown datatypes remain `gds_<layer>_<datatype>` and must not be treated as
+mask drawing. DRC coordinates are integer nm after an explicit GDS unit check.

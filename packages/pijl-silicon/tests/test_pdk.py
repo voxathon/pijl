@@ -41,3 +41,13 @@ def test_missing_pin_is_an_error(tmp_path):
 def test_explicit_root_does_not_use_process_environment(monkeypatch, tmp_path):
     monkeypatch.setenv("PDK_ROOT", "/definitely/not/the/pdk")
     assert load("sky130", root=tmp_path).pdk_root == tmp_path / "sky130A"
+
+
+def test_core_gds_layer_identity_is_explicit():
+    from pijl_silicon.pdk.layers import gds_layers, layer_name, named_layers
+    gf = {v.name: v.key for v in gds_layers("gf180mcu")}
+    assert gf["m1"] == (34, 0)
+    assert gf["via4"] == (41, 0)
+    assert layer_name("gf180mcu", 34, 5) == "gds_34_5"
+    assert named_layers("sky130", [(68, 20)]) == {"m1": (68, 20)}
+    assert {v.name: v.key for v in gds_layers("ihp-sg13g2")}["m6"] == (126, 0)
