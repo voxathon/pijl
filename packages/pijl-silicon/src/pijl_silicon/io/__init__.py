@@ -3,6 +3,6 @@ import importlib
 
 # ``def`` is a Python keyword, so its module is exposed as ``def_``.
 def_ = importlib.import_module(__name__ + ".def")
-from . import gds, lef
+from . import gds, lef, lib
 
-__all__ = ["gds", "lef", "def_"]
+__all__ = ["gds", "lef", "def_", "lib"]
