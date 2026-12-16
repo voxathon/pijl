@@ -22,10 +22,8 @@ From the repository root, with Python 3.12 and uv:
 export UV_PROJECT_ENVIRONMENT=/tmp/pijl-designs-venv
 export PYTHONPATH=src
 uv run --no-project --with numpy --with scipy --with pyglet python \
-  packages/pijl-silicon/designs/tools/check_designs.py
-uv run --no-project --with numpy --with scipy --with pyglet python \
   packages/pijl-silicon/designs/tools/build_ladder.py --design inverter --check
-sha256sum -c packages/pijl-silicon/designs/manifest.sha256
+(cd packages/pijl-silicon/designs && sha256sum -c manifest.sha256)
 ```
 
 `--check` re-exports each selected checked-in macro and requires byte-for-byte

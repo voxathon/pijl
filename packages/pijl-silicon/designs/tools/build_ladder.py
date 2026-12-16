@@ -444,10 +444,17 @@ def check_one(d: Design, project: Path) -> int:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--write", action="store_true", help="create initial v1 files only; never overwrite")
-    ap.add_argument("--check", action="store_true", help="validate all checked-in files")
+    ap.add_argument("--check", action="store_true", help="validate checked-in files")
+    ap.add_argument("--design", action="append", help="only these designs (repeatable)")
     args = ap.parse_args()
     if not (args.write or args.check):
         ap.error("choose --write or --check")
+    if args.design:
+        selected = set(args.design)
+        unknown = selected - {d.name for d in DESIGNS}
+        if unknown:
+            ap.error(f"unknown designs: {sorted(unknown)}")
+        DESIGNS[:] = [d for d in DESIGNS if d.name in selected]
     defs = {d.name: d for d in DESIGNS}
     with tempfile.TemporaryDirectory(prefix="pijl-ladder-") as tmp:
         root = Path(tmp)

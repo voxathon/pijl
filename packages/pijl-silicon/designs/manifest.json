@@ -6,21 +6,38 @@
         "macro": "inverter/v1/macro.json"
       },
       "generic_netlist_sha256": "56f7d94bef44f930eb322787067a474c7dd8900735d8bbe49bcbf4818bd8d292",
-      "inputs": [
-        "a"
-      ],
+      "inputs": ["a"],
       "ladder_step": 1,
       "macro_sha256": "d70f109c0658d63b0a4dd08ed0759482d4ed7a584e4ae778494dfebf9a77cc9d",
       "name": "inverter",
-      "outputs": [
-        "y"
-      ],
+      "outputs": ["y"],
       "pdk_exports": [],
       "status": "active",
       "validation": {
         "engine": "pijl.engine",
         "independent_evaluator": "designs/tools/build_ladder.py:eval_netlist",
         "vectors": 2,
+        "vectors_kind": "exhaustive_binary"
+      },
+      "version": 1
+    },
+    {
+      "artifacts": {
+        "generic_netlist": "nand2/v1/generic.json",
+        "macro": "nand2/v1/macro.json"
+      },
+      "generic_netlist_sha256": "9e40f0f7dfddd82756bd7b86eeeeaf3cb541a66a32ec52ee6ce641125bd836dc",
+      "inputs": ["a", "b"],
+      "ladder_step": 2,
+      "macro_sha256": "4c9aff47e542b2725454417c0630c074bf93eb65d999c53cfcc22efc39d049f1",
+      "name": "nand2",
+      "outputs": ["y"],
+      "pdk_exports": [],
+      "status": "active",
+      "validation": {
+        "engine": "pijl.engine",
+        "independent_evaluator": "designs/tools/build_ladder.py:eval_netlist",
+        "vectors": 4,
         "vectors_kind": "exhaustive_binary"
       },
       "version": 1
