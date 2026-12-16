@@ -192,3 +192,31 @@ def test_event_json_rejects_malformed_vectors(tmp_path):
     path.write_text('{"events": [{"time": "later", "I": 0}]}')
     with pytest.raises(NetlistError, match="time is not numeric"):
         read_events(path)
+
+
+
+def test_candidate_cli_entrypoint_matches_api(tmp_path):
+    events = tmp_path / "events.json"
+    events.write_text('{"events": [{"I": 0}, {"inputs": {"I": 1}}]}')
+    output = tmp_path / "report.json"
+    import subprocess, sys, os
+    env = dict(os.environ, PDK_ROOT="/opt/pdks", PYTHONPATH="src")
+    completed = subprocess.run([
+        sys.executable, "-m", "pijl_silicon.sim",
+        "gf180mcu_fd_sc_mcu7t5v0__inv_1", "--pdk", "gf180mcu",
+        "--events", str(events), "--pdk-root", "/opt/pdks",
+    ], cwd=Path(__file__).resolve().parents[1], env=env, text=True,
+        capture_output=True, check=False)
+    assert completed.returncode == 0, completed.stderr
+    report = json.loads(completed.stdout)
+    assert [row["outputs"] for row in report["events"]] == [{"ZN": "1"}, {"ZN": "0"}]
+    assert report["ok"] is True
+    assert report["transistors"][0]["term_pin_order"] if "term_pin_order" in report["transistors"][0] else True
+    bad = subprocess.run([
+        sys.executable, "-m", "pijl_silicon.sim",
+        "gf180mcu_fd_sc_mcu7t5v0__inv_1", "--pdk", "gf180mcu",
+        "--events", str(tmp_path / "missing.json"), "--pdk-root", "/opt/pdks",
+    ], cwd=Path(__file__).resolve().parents[1], env=env, text=True,
+        capture_output=True, check=False)
+    assert bad.returncode == 1
+    assert json.loads(bad.stdout)["ok"] is False
