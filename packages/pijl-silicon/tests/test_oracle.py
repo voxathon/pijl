@@ -124,11 +124,18 @@ class NgspiceProbeTests(unittest.TestCase):
             self.assertFalse(result["passed"])
             self.assertIn("missing required", result["failure"])
 
-    def test_ihp_missing_osdi_remains_a_failure(self):
+    def test_ihp_requires_control_osdi_before_operating_point(self):
         self.assertEqual(self.module.SPECS["ihp-sg13g2"]["vdd"], 1.2)
-        self.assertIn("cornerMOSlv.lib", self.module.make_deck(Path("/opt/pdks"), "ihp-sg13g2"))
+        deck = self.module.make_deck(Path("/opt/pdks"), "ihp-sg13g2")
+        self.assertIn("cornerMOSlv.lib", deck)
+        control = deck.index(".control")
+        first_op = deck.index("\nop\n", control)
+        for name in ("psp103", "psp103_nqs", "r3_cmc", "mosvar", "cap_cmomi", "cap_cmomf"):
+            directive = f"pre_osdi /opt/ihp-osdi/{name}.osdi"
+            self.assertIn(directive, deck)
+            self.assertTrue(control < deck.index(directive) < first_op)
 
-    def test_real_ngspice_probes_preserve_ihp_failure(self):
+    def test_real_ngspice_probes_include_ihp_osdi(self):
         if not shutil.which("ngspice"):
             self.skipTest("external ngspice not installed")
         report = json.loads(subprocess.run(
@@ -141,10 +148,10 @@ class NgspiceProbeTests(unittest.TestCase):
         for family in ("gf180mcu", "sky130"):
             self.assertTrue(by_family[family]["high_input_low_output"], by_family[family])
             self.assertTrue(by_family[family]["low_input_high_output"], by_family[family])
-        # This assertion documents the present installation, not an accepted skip.
-        self.assertFalse(by_family["ihp-sg13g2"]["passed"])
-        self.assertTrue(any("Unknown model type" in error for error in
-                            by_family["ihp-sg13g2"]["model_or_simulation_errors"]))
+        for family in by_family:
+            self.assertTrue(by_family[family]["high_input_low_output"], by_family[family])
+            self.assertTrue(by_family[family]["low_input_high_output"], by_family[family])
+            self.assertFalse(by_family[family]["model_or_simulation_errors"], by_family[family])
 
 
 
@@ -166,19 +173,23 @@ class IrsimProbeTests(unittest.TestCase):
         self.assertEqual(parsed.low, ("0", "1"))
         self.assertEqual(parsed.errors, [])
 
-    def test_real_headless_attempts_remain_failures(self):
+    def test_real_display_attempt_exposes_remaining_irsim_incompatibility(self):
         if not shutil.which("irsim"):
             self.skipTest("external IRSIM not installed")
         completed = subprocess.run(
             [sys.executable, str(ORACLE / "irsim_probe.py"), "--all"],
             text=True, capture_output=True, check=False,
-            env={**os.environ, "PDK_ROOT": "/opt/pdks"}, timeout=120)
+            env={**os.environ, "PDK_ROOT": "/opt/pdks", "DISPLAY": ":99"}, timeout=120)
         self.assertEqual(completed.returncode, 1)
         report = json.loads(completed.stdout)
         self.assertFalse(any(row["passed"] for row in report))
         sky = next(row for row in report if row["family"] == "sky130")
-        self.assertIn("-noconsole", sky["command"])
-        self.assertIn("DISPLAY", sky["output_tail"])
+        self.assertTrue(sky["display_supplied"])
+        self.assertNotIn("no display name", sky["output_tail"])
+        self.assertIn("irsimexec", sky["command"][0])
+        self.assertTrue(sky["simulation_errors"])
+        self.assertIsNone(sky["high"])
+        self.assertIsNone(sky["low"])
 
 
 if __name__ == "__main__":

@@ -147,45 +147,70 @@ alone as a pass. The strict unique-match checks in `netgen_probe.py` and
 `magic_lvs_probe.py` reject this case. This is negative-control evidence only,
 not a checked-in or approved injected-short/open golden fixture.
 
-## OQ-007 — IHP ngspice typical models require missing OSDI/OpenVAF support
+## OQ-007 — IHP ngspice OSDI execution path resolved with supplied binaries
 
-This is an observed installation limitation, not a skipped test or a substitute
-model. `PDK_ROOT=/opt/pdks python3 packages/pijl-silicon/oracle/ngspice_probe.py --all --evidence-dir /tmp/ngspice-final`
-returns 1 because one of three real-cell probes fails. The script requires
-actual opposite DC output voltages and rejects unknown-model/simulation errors;
-exit 0 alone is not sufficient. `python3 -m unittest -v packages/pijl-silicon/tests/test_oracle.py`
-=> 10 tests OK (includes this real three-PDK run).
+The environment now supplies ngspice 44.2 and six compiled model libraries in
+`/opt/ihp-osdi`: `psp103.osdi`, `psp103_nqs.osdi`, `r3_cmc.osdi`,
+`mosvar.osdi`, `cap_cmomi.osdi`, and `cap_cmomf.osdi`. On this ngspice build,
+`pre_osdi` must be a command in `.control`, before `op`. Top-level `pre_osdi`
+statements fail with `Error ... model name is not found`; no such statement is
+used by the probe.
+
+Exact probe:
+```
+PDK_ROOT=/opt/pdks python3 packages/pijl-silicon/oracle/ngspice_probe.py --all --evidence-dir /tmp/ngspice-final
+```
+now returns 0. It still requires actual opposite DC voltages and rejects
+unknown-model/simulation errors. All three installed inverter cells run:
 
 | family | deck SHA-256 | result and measured operating points |
 |---|---|---|
 | gf180mcu | `68042f2ac2da85ccd479c13e96dff9bf5cfb1f02814bae8f12644523ae106510` | PASS: `gf180mcu_fd_sc_mcu7t5v0__clkinv_1`, `in=1.8 out=1.787244e-08`, `in=0 out=1.8` |
 | sky130 | `3aea149fd2b76fd33f24fd06dbdfc2a5ed23d55a4dc0baa1a2f2514488a7388d` | PASS: `sky130_fd_sc_hd__clkinv_1`, `in=1.8 out=8.155827e-09`, `in=0 out=1.8` |
-| ihp-sg13g2 | `b2dc43ea95c2374cd9137f5f392730527431c95b6a6ef89fb65ba1121cf75854` | FAIL: no operating point; `Unknown model type psp103va`, `Unknown model type pspnqs103va`, `could not find a valid modelname` |
+| ihp-sg13g2 | `f57db7af4b2c5eb045f0dcd47541572d744e71f88e3ec7404f5862aed377a6d9` | PASS: `sg13g2_inv_1`, `in=1.2 out=6.032108e-08`, `in=0 out=1.2` |
 
-GF180MCU uses its installed `design.ngspice` and typical
-`sm141064.ngspice`; SKY130 uses `sky130.lib.spice` `tt`. IHP loads its real
-`cornerMOSlv.lib mos_tt`, `sg13g2_moslv_mod.lib`, and installed
-`sg13g2_stdcell.spice`. The model definition requires `psp103va`/`pspnqs103va`
-via OSDI `pre_osdi psp103*.osdi`. `find /opt/pdks -iname '*.osdi'` finds no
-files, and neither `openvaf` nor `openvaf-r` is on PATH. Do not replace these
-with another model or claim IHP ngspice compatibility. An external proctor or
-integrator must decide whether to provide the required binaries, without
-editing `$PDK_ROOT`.
+Raw IHP output includes `ORACLE_HIGH_BEGIN`, `v(in) = 1.200000e+00`,
+`v(out) = 6.032108e-08`, `ORACLE_HIGH_END`, followed after
+`alterparam input_level = 0`, `reset`, `op` by `ORACLE_LOW_BEGIN`,
+`v(in) = 0.000000e+00`, `v(out) = 1.200000e+00`, `ORACLE_LOW_END`, and
+`Note: Simulation executed from .control section`. Return code is zero.
+`python3 -m unittest -v packages/pijl-silicon/tests/test_oracle.py` => 18
+tests OK (including this real three-PDK run). This resolves only the operating
+point/model execution prerequisite, not stage-5 agreement or any sign-off.
 
-## OQ-008 — Debian IRSIM cannot initialize without a display
+## OQ-008 — IRSIM display path works, but Debian deck/invocation issues remain
 
-`PDK_ROOT=/opt/pdks python3 packages/pijl-silicon/oracle/irsim_probe.py --all`
-returns 1. GF180MCU and IHP have no real installed `.prm` parameter file and
-fail without substitutes. SKY130's real `sky130A_tt_nom_27.prm` is used with an
-explicit temporary inverter `.sim` and command file: `/usr/bin/irsim -noconsole
-<prm> <inverter.sim> -<inverter.cmd>`. It emits `application-specific
-initialization failed: no display name and no $DISPLAY environment variable`.
-The bare help invocation behaves identically. Neither is simulation success.
-The probe requires two actual `d` values `in=1 out=0` and `in=0 out=1`, after
-`s`, with no Tk/initialization error. No virtual X server is installed. Direct
-`tclsh` loading of `tclirsim.so` also fails with undefined `Tk_SetClassProcs`;
-no alternate simulator was substituted. A usable headless/X environment and
-real GF180/IHP parameter decks remain external prerequisites.
+With the host Xvfb, `DISPLAY=:99` removes the former Tk `no display name`
+failure. Without DISPLAY, the probe still records that error and fails; a
+process exit of zero or a GUI startup is never simulation success.
+
+GF180MCU and IHP remain blocked independently: neither pinned variant contains
+any `libs.tech/irsim/*.prm` deck. Do not fabricate or substitute decks.
+SKY130 does ship `sky130A_tt_nom_27.prm`, but Debian `irsim 9.7.104-1.1`
+cannot produce an explicit simulation with it in this installation:
+
+* `DISPLAY=:99 irsim -noconsole <prm> <inverter.sim> -<inverter.cmd>` selects
+  `irsimexec`, yet passes `-noconsole` in Tcl argv. The parser reports
+  `Unknown switch: -noconsole` and prints its usage; it then waits interactively
+  until timeout.
+* Invoking that installed interpreter directly avoids the wrapper inconsistency:
+  `DISPLAY=:99 /usr/lib/x86_64-linux-gnu/irsim/tcl/irsimexec <prm> <inverter.sim> -@<inverter.cmd>`
+  returns 1 with `Error in startup script: invalid command name
+  "configuration"` at PRM line 2 (the deck is sourced as Tcl).
+* Adding the parser's documented `-s` option reaches its PRM parser but reports
+  repeated `(sky130A_tt_nom_27.prm,20): unknown electrical parameter: (device)`
+  through the remaining `device nfet`/`device pfet` declarations, followed by
+  `Too many errors ...`. The file is installed read-only and unmodified.
+
+The probe uses the direct `irsimexec` path with `-@<cmd>` and records both the
+supplied display and raw failure. Exact command:
+```
+DISPLAY=:99 PDK_ROOT=/opt/pdks python3 packages/pijl-silicon/oracle/irsim_probe.py sky130 --evidence-dir /tmp/irsim-display
+```
+returns 1 with no `high` or `low` result and the raw `configuration` error.
+No successful switch-level check is claimed. A different-role reviewer has been
+requested on chatter for proposed GF180/IHP IRSIM skip entries; those proposals
+are not accepted skips and do not alter any freeze/sign-off gate.
 
 ## OQ-009 — GF180 Magic known-error zero was an oracle lambda-unit error (resolved)
 
