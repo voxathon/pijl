@@ -656,3 +656,36 @@ These identities are read from the installed GF180 `inv_1` GDS and CIF input
 rules. The current open-device control degenerates to zero devices and
 `Not checked.` on the unlabelled layout, so it is correctly not counted as a
 valid negative control. DRC/LVS and fixture freeze remain unclaimed.
+
+### Candidate follow-up: f86fb7e642 still fails, now with four M1.2a regions
+
+An independent `git archive` of route candidate
+`f86fb7e6425e4b54b9d8664078d86ecc5d0ae0d5`, using oracle merge
+`7e3e256c612306f953d9f379e6c125070b3b8151`, ran the same place/route/oracle
+commands above. Place and route returned 0. The generated GDS SHA-256 is
+`7245336e8bc15058fb1e2add2822cc8c1325781719de3532cd1ca64d7d9bd964`; the
+reference remains `fc76be7778edad1f3552f139e0b08545f3ca17478a10dbe81808db074a8f2140`.
+The strict oracle returned 1 with `drc_clean=false`, `lvs_match=false`, and
+`negative_control_detected=false`.
+
+The six requested text identities are now present without missing or duplicate
+names. Magic nevertheless reports four `Metal1 spacing < 0.23um (M1.2a)`
+regions, at internal boxes `[3,240,95,278]`, `[3,236,95,240]`,
+`[95,240,141,278]`, and `[95,236,141,240]`. This supersedes the candidate's
+local two-M1.1 description for these exact bytes; it is not a DRC pass.
+
+The independent LEF geometry check explains the netgen mismatch. With the
+inverter placed at `(0,0,N)` and DEF unit 1000, child VDD Metal1 is
+`(0,7240)-(4480,8440)` plus `(690,5060)-(1150,7240)`, and child VSS Metal1 is
+`(0,-600)-(4480,600)` plus `(490,600)-(950,2320)`. The emitted top VDD box
+`(1430,250)-(3360,3110)` and VSS box `(0,1180)-(872,2180)` touch neither
+respective child rail. Likewise, top `a` ends at x=115 while child I starts at
+x=1420, and top `y` starts at x=3245 while child ZN ends at x=3190. Labels on
+these disconnected rectangles are present but do not expose child terminals.
+
+Netgen therefore explicitly reports six layout nets versus five reference
+nets and `Netlists do not match.` The open-device control still has no
+elements and `Not checked.`, so it is not a valid negative control. The
+required correction is physical connection to child I/ZN/VDD/VSS geometry and
+legal inter-net spacing, not net renaming, flattening, or predicate changes.
+No physical-clean, fixture-freeze, or stage claim is made.
