@@ -378,3 +378,44 @@ def test_real_bus_keeper_retains_both_released_input_states():
         result = simulate_events(graph, [{"Z": state}, {"Z": "Z"}])
         assert result.converged
         assert [event.outputs["Z"] for event in result.events] == [str(state), str(state)]
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    ("cell", "initial_state", "events", "expected"),
+    [
+        (
+            "gf180mcu_fd_sc_mcu7t5v0__latrnq_1", {"IQ2": 1, "IQN2": 0},
+            [{"D": 0, "E": 0, "RN": 0}, {"D": 0, "E": 0, "RN": 1},
+             {"D": 1, "E": 1, "RN": 1}, {"D": 1, "E": 0, "RN": 1}],
+            ["0", "0", "1", "1"],
+        ),
+        (
+            "gf180mcu_fd_sc_mcu7t5v0__latsnq_1", {"IQ2": 0, "IQN2": 1},
+            [{"D": 1, "E": 0, "SETN": 0}, {"D": 1, "E": 0, "SETN": 1},
+             {"D": 0, "E": 1, "SETN": 1}, {"D": 0, "E": 0, "SETN": 1}],
+            ["1", "1", "0", "0"],
+        ),
+        (
+            "gf180mcu_fd_sc_mcu7t5v0__latrsnq_1", {"IQ2": 0, "IQN2": 1},
+            [{"D": 1, "E": 0, "RN": 0, "SETN": 1},
+             {"D": 1, "E": 0, "RN": 1, "SETN": 0},
+             {"D": 1, "E": 0, "RN": 0, "SETN": 1},
+             {"D": 1, "E": 0, "RN": 1, "SETN": 1}],
+            ["0", "1", "0", "0"],
+        ),
+    ],
+)
+def test_real_latch_async_release_retains_state_and_allows_new_capture(
+    cell, initial_state, events, expected,
+):
+    """Real reset/preset latches keep state when their async input releases."""
+    from pijl_silicon.sim.libcheck import check_sequential_cell
+
+    report = check_sequential_cell(
+        "gf180mcu", cell, events, initial_state=initial_state, pdk_root="/opt/pdks",
+    )
+    assert [row["expected"]["Q"] for row in report["vectors"]] == expected
+    assert [row["observed"]["Q"] for row in report["vectors"]] == expected
+    assert report["errors"] == []
+    assert report["ok"] is True
