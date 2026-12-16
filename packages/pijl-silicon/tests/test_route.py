@@ -92,13 +92,15 @@ END DESIGN
 """)
     result = route(placed, silicon_pdk)
     assert result.metrics["routed_nets"] == 1
-    assert result.metrics["via_count"] == 1
+    expected_vias = 2 if family == "sky130" else 1
+    assert result.metrics["via_count"] == expected_vias
+    assert len(result.nets[0].vias) == expected_vias
     via = result.nets[0].vias[0]
     lower_index = next(i for i, layer in enumerate(result.layers) if layer.name == via.lower)
     upper_index = next(i for i, layer in enumerate(result.layers) if layer.name == via.upper)
     assert upper_index == lower_index + 1
     assert any(p.x == via.x and p.y == via.y for p in result.nets[0].points)
-    assert result.layers[result.nets[0].points[-1].layer].name == via.upper
+    assert result.layers[result.nets[0].points[-1].layer].name == result.nets[0].vias[-1].upper
     assert result.nets[0].points[-1].x == 15000
     assert result.nets[0].points[-1].y == 8000
     reread = defio.parse(defio.dumps(result.document))
