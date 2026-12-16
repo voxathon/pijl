@@ -117,7 +117,7 @@ def test_area_connected_union_not_rectangle_sum():
 
 def test_gf180mcu_source_deck_has_core_rules():
     from pijl_silicon.drc import GF180MCU_DECK, gf180mcu_deck
-    assert len(GF180MCU_DECK.rules) == 53
+    assert len(GF180MCU_DECK.rules) == 58
     assert GF180MCU_DECK.rules[0].name == "NW.1a"
     assert gf180mcu_deck().as_dict() == GF180MCU_DECK.as_dict()
     r = drc.check(GF180MCU_DECK, {"m1": [[0, 0, 200, 500]]})
@@ -641,9 +641,18 @@ def test_gf180_curated_comp_and_contact_use_installed_drc_aliases():
     assert by_name["DF.9_lv"].layers == ("alldifflv",)
     assert by_name["CO.1"].layers == ("allcont",)
     assert by_name["CO.2"].layers == ("allcont", "allcont")
-    assert by_name["CO.3"].layers == ("allcont", "poly")
-    assert by_name["CO.4"].layers == ("allcont", "alldifflv")
-    # The raw CIF sources are not promoted into either Magic alias.
+    assert by_name["CO.3"].layers == ("pc/a", "*poly")
+    assert [by_name[name].layers for name in
+            ("CO.4", "CO.4#2", "CO.4#3", "CO.4#4", "CO.4#5", "CO.4#6")] == [
+        ("ndc/a", "*ndiff"), ("nsc/a", "*nsd"),
+        ("pdc/a", "*pdiff"), ("psc/a", "*psd"),
+        ("ndic/a", "*ndiode"), ("pdic/a", "*pdiode"),
+    ]
+    translated = {rule.name: rule for rule in drc.gf180mcu.magic_deck().rules}
+    for name in ("CO.3", "CO.4", "CO.4#2", "CO.4#3", "CO.4#4", "CO.4#5", "CO.4#6"):
+        assert translated[name].layers == by_name[name].layers
+    # Enclosure uses each source contact's active image, never a union of
+    # unrelated contacts.  Raw CIF sources are not promoted into Magic aliases.
     assert resolver._source("DIFF").size == 0
     assert resolver._source("CONT").size == 0
 
