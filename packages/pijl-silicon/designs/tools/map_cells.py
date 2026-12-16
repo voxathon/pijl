@@ -303,6 +303,14 @@ def _check_functions(doc: dict, pdk_name: str) -> int:
                 if parse_expression(function).evaluate({}) is not True:
                     raise AssertionError(f"{cell['id']}: reset is not tied inactive high")
             continue
+        if source == "TIEHI":
+            lib_cell = cells_by_name[cell["kind"]]
+            output = cell["physical"]["pin_map"]["out"]
+            function = lib_cell.pins[output].get("function")
+            if not function or parse_expression(function).evaluate({}) is not True:
+                raise AssertionError(f"{cell['kind']}.{output} is not constant high")
+            checks += 1
+            continue
         ins, outs, expected = LOGICAL[source]
         expected_tree = parse_expression(expected)
         lib_cell = cells_by_name[cell["kind"]]
@@ -344,7 +352,11 @@ def check_structure(doc: dict, generic: dict, pdk_name: str) -> None:
                                    for source in net.get("source_nets", ()))]
     if logical_nets != expected_generic["nets"]:
         raise AssertionError("mapped logical connectivity differs")
-    if len(doc["cells"]) != len(expected_generic["cells"]):
+    expected_cell_count = len(expected_generic["cells"])
+    if pdk_name == "ihp-sg13g2" and any(cell.get("kind") == "REG" for cell in generic["cells"]):
+        expected_cell_count += sum(1 for cell in doc["cells"]
+                                   if cell["source_generic_kind"] == "TIEHI")
+    if len(doc["cells"]) != expected_cell_count:
         raise AssertionError("mapped cell count differs")
     generic_by_id = {cell["id"]: cell for cell in expected_generic["cells"]}
     cells = {cell["id"]: cell for cell in doc["cells"]}
