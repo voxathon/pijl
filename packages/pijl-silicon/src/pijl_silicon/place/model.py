@@ -147,23 +147,26 @@ def congestion(placement: Placement, bins: int = 8) -> dict[str, Any]:
 
 
 def validity(placement: Placement) -> dict[str, Any]:
-    errors: list[str] = []
+    errors: list[dict[str, Any]] = []
     x0, y0, x1, y1 = placement.die_area
+
+    def report(code: str, cell: str, message: str) -> None:
+        errors.append({"code": code, "cell": cell, "message": message})
     seen: set[str] = set()
     rectangles = []
     for p in placement.cells:
         c = p.cell
         if c.name in seen:
-            errors.append(f"duplicate component {c.name}")
+            report("duplicate_component", c.name, f"duplicate component {c.name}")
         seen.add(c.name)
         if p.x < x0 or p.y < y0 or p.x + c.width > x1 or p.y + c.height > y1:
-            errors.append(f"outside die: {c.name}")
+            report("outside_die", c.name, f"outside die: {c.name}")
         if (p.x - x0) % placement.site_width or (p.y - y0) % placement.site_height:
-            errors.append(f"off site: {c.name}")
+            report("off_site", c.name, f"off site: {c.name}")
         if c.width % placement.site_width or c.height != placement.site_height:
-            errors.append(f"illegal macro size: {c.name}")
+            report("illegal_macro_size", c.name, f"illegal macro size: {c.name}")
         if p.orientation not in {"N", "FS"}:
-            errors.append(f"unsupported orientation: {c.name}")
+            report("unsupported_orientation", c.name, f"unsupported orientation: {c.name}")
         rectangles.append((p.x, p.y, p.x + c.width, p.y + c.height, c.name))
     rectangles.sort(key=lambda r: (r[0], r[1], r[4]))
     for i, a in enumerate(rectangles):
@@ -171,11 +174,11 @@ def validity(placement: Placement) -> dict[str, Any]:
             if b[0] >= a[2]:
                 break
             if a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]:
-                errors.append(f"overlap: {a[4]} {b[4]}")
+                report("overlap", a[4], f"overlap: {a[4]} {b[4]}")
     occupied = sum(p.cell.width * p.cell.height for p in placement.cells)
     core = sum(r.count * placement.site_width * placement.site_height for r in placement.rows)
-    return {"valid": not errors, "errors": errors,
-            "overlaps": sum(e.startswith("overlap:") for e in errors),
-            "off_site": sum(e.startswith("off site:") for e in errors),
-            "outside_die": sum(e.startswith("outside die:") for e in errors),
-            "utilization": occupied / core if core else 0.0}
+    counts = {code: sum(e["code"] == code for e in errors)
+              for code in ("overlap", "off_site", "outside_die", "illegal_macro_size",
+                           "duplicate_component", "unsupported_orientation")}
+    return {"valid": not errors, "errors": errors, **counts,
+            "overlaps": counts["overlap"], "utilization": occupied / core if core else 0.0}

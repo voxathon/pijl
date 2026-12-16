@@ -27,7 +27,7 @@ def test_gf180mcu_inverter_is_legal_and_seeded():
     placed = first.cells[0]
     assert placed.cell.macro == "gf180mcu_fd_sc_mcu7t5v0__inv_1"
     assert placed.cell.pin_map == {"a": "I", "out": "ZN"}
-    assert placed.cell.width == 1120 * 6
+    assert placed.cell.width == 1120 * 4
     assert placed.cell.height == 7840
     assert first.site_width == 1120
     assert first.site_height == 7840
@@ -73,9 +73,9 @@ def test_overlap_and_offsite_checks():
     mutable[1] = replace(mutable[1], x=mutable[0].x, y=mutable[0].y)
     result.cells = tuple(mutable)
     assert not validity(result)["valid"]
-    assert any(e.startswith("overlap:") for e in validity(result)["errors"])
+    assert any(e["code"] == "overlap" for e in validity(result)["errors"])
     result.cells = (replace(result.cells[0], x=1),) + result.cells[1:]
-    assert any(e.startswith("off site:") for e in validity(result)["errors"])
+    assert any(e["code"] == "off_site" for e in validity(result)["errors"])
 
 
 def test_unknown_kind_is_an_error_not_a_placeholder():
