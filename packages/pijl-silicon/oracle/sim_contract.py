@@ -90,7 +90,7 @@ def validate_vectors(rows: Any, inputs: tuple[str, ...], output: str, label: str
         clean_inputs = {}
         for pin in inputs:
             state = supplied[pin]
-            if state not in ("0", "1"):
+            if type(state) is not str or state not in ("0", "1"):
                 raise ContractError(
                     f"{label}[{index}].inputs.{pin}: logical state must be '0' or '1', got {state!r}")
             clean_inputs[pin] = state
