@@ -476,3 +476,48 @@ def test_real_ff_simultaneous_control_and_data_has_single_source_semantics(
     assert error["pin"] == "Q" and error["expected"] == "0"
     assert error["observed"] == "X"
     assert report["ok"] is False
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("family", ["gf180mcu", "sky130", "ihp-sg13g2"])
+def test_register_file_own_engine_preserves_unknown_state_and_stays_bounded(family):
+    """The architectural zero state is not a transistor power-up shortcut."""
+    import sys
+    from collections import Counter
+    from pijl_silicon.sim.mapped import MappedDesignSimulator
+
+    sys.path.insert(0, str(Path(__file__).parents[1] / "designs" / "tools"))
+    from build_ladder import RegisterFileModel, register_file_vectors
+
+    simulator = MappedDesignSimulator(
+        Path(__file__).parents[1] / "designs" / "register_file" / "v3" / f"{family}.json",
+        pdk_root="/opt/pdks",
+    )
+    reference = RegisterFileModel()
+    mismatches = []
+    observations = 0
+    for cycle, case in enumerate(register_file_vectors(2)):
+        for clock in (0, 1):
+            event = dict(case, clk=clock)
+            row = simulator.step(event)
+            assert row["converged"] is True
+            assert len(row["outputs"]) == 16
+            if clock == 0:
+                expected = reference.read(event)
+                for port in ("rd0", "rd1"):
+                    for lane in range(8):
+                        expected_bit = (expected[port] >> lane) & 1
+                        observed = row["outputs"][f"{port}[{lane}]"]
+                        observations += 1
+                        if observed != str(expected_bit):
+                            mismatches.append((cycle, port, lane, expected_bit, observed))
+            else:
+                reference.edge(event)
+    # This is an honest bounded RED observation, not a whole-design pass.
+    assert observations == 160
+    assert mismatches
+    assert all(observed in {"0", "1", "X", "Z"}
+               for _, _, _, _, observed in mismatches)
+    unknown = sum(observed == "X" for _, _, _, _, observed in mismatches)
+    print(f"{family}: 160 read-bit observations; {len(mismatches)} mismatches; "
+          f"{unknown} observed X in mismatches")

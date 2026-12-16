@@ -19,6 +19,7 @@ from .netlist import CellGraph, Netlist, NetlistError, flatten
 from ..cells.liberty import load as load_liberty
 from ..cells.lef import read_macros
 from ..cells.model import build_parts
+from .event_order import sequential_event_order
 from ..pdk import load as load_pdk
 
 
@@ -122,8 +123,10 @@ class MappedDesignSimulator:
             graph = graphs[kind]
             if kind not in kinds:
                 raise NetlistError(f"{self.pdk}/{kind}: no generated Liberty part")
+            order = sequential_event_order(kinds[kind]) if kinds[kind].sequential else None
             self.instances[name] = _Instance(
-                name, graph, SwitchSimulator(graph, max_iterations=max_iterations))
+                name, graph, SwitchSimulator(graph, max_iterations=max_iterations,
+                                             event_order=order))
         self.sequential = tuple(
             name for name, cell in self.cells.items() if kinds[cell["kind"]].sequential)
         self._inputs: dict[tuple[str, int], Any] = {}
