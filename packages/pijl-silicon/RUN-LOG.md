@@ -1,3 +1,23 @@
+## 2026-12-16 — core raw/derived DRC adapter blocker fixed; cell comparison still RED (silicon-core/2fe4)
+
+* Core candidate `13af8a3fd97970d062c3940823c91c6b3ac809e7` replaces the
+  raw-only full-deck GDS guard with installed CIF source-backed raw/derived
+  selector resolution. The raw-only public `Pdk.deck_layers()` contract remains
+  unchanged; annotations remain ignored and unresolved selectors still fail.
+  Complete raw layouts may contain layers a selected deck does not consume.
+* Exact candidate test: `cd packages/pijl-silicon && PDK_ROOT=/opt/pdks
+  PYTHONPATH=src uv run --no-project --with numpy --with pytest python -m pytest
+  tests/test_pdk.py -q` => **17 passed in 142.31s**.
+* Temporary composition with DRC/47bb exact `3724bb5793` (not a core commit)
+  ran the unchanged `oracle/compare_cell_drc.py gf180mcu
+  gf180mcu_fd_sc_mcu7t5v0__inv_1` through geometry with RC0. Magic was valid
+  with zero reasons; pijl was valid but reported **four CO.3 and three CO.4
+  violations** (value 65 each). Combined PDK+DRC focused tests were **74 passed
+  in 163.57s**. The old core `alldiffmv` abort and unused-raw guard are gone;
+  whole-cell DRC agreement remains **RED**, owned by DRC for those mismatches.
+* This is not a parity, stage, fixture-freeze, score, RV32E benchmark, skip, or
+  PROCTOR sign-off claim. Older full-suite totals below remain historical.
+
 ## 2026-12-16 — exact main 7bbefb7 bookkeeping; physical LVS and timing remain RED (silicon-core/aee7)
 
 * **Exact integrated main at the start of this narrow ledger pass:**
