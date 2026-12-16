@@ -183,3 +183,66 @@ def test_ihp_deck_values_and_coverage():
     assert any("cifspacing" in reason for _, reason in unsupported_rules())
     assert drc.check(d, {"*m1": [[0, 0, 400, 400]]})["ok"] is True
     assert drc.check(d, {"*m1": [[0, 0, 100, 100]]})["ok"] is False
+
+
+def _rule(kind, layers, value, value2=0, qualifier="", option=""):
+    return drc.Rule("directed", kind, tuple(layers), value, value2, qualifier, "", selectors=(option,) if option else ())
+
+
+def test_directional_surround_requires_opposite_sides_only():
+    deck = drc.Deck("directional", (_rule("surround", ("cut", "metal"), 10, qualifier="directional"),))
+    both_x = {"cut": [(20, 20, 30, 30)], "metal": [(0, 20, 50, 30)]}
+    assert drc.check(deck, both_x)["violation_count"] == 0
+    only_one = {"cut": [(20, 20, 30, 30)], "metal": [(20, 20, 50, 30)]}
+    assert drc.check(deck, only_one)["violation_count"] > 0
+
+
+def test_surround_tests_only_boundary_touching_inner():
+    deck = drc.Deck("touching", (_rule("surround", ("cut", "metal"), 5),))
+    # An isolated narrow wire nowhere near the cut is not an enclosure error.
+    layers = {"cut": [(20, 20, 30, 30)],
+              "metal": [(15, 15, 35, 35), (100, 100, 101, 200)]}
+    assert drc.check(deck, layers)["violation_count"] == 0
+    bad = {"cut": [(20, 20, 30, 30)], "metal": [(18, 18, 35, 35)]}
+    assert drc.check(deck, bad)["violation_count"] > 0
+
+
+def test_overhang_rejects_short_contact_enclosure():
+    deck = drc.Deck("overhang", (_rule("overhang", ("metal", "cut"), 5),))
+    good = {"cut": [(20, 20, 30, 30)], "metal": [(15, 15, 35, 35)]}
+    bad = {"cut": [(20, 20, 30, 30)], "metal": [(18, 18, 35, 35)]}
+    assert drc.check(deck, good)["violation_count"] == 0
+    assert drc.check(deck, bad)["violation_count"] > 0
+
+
+def test_maxwidth_bend_qualifiers_are_distinct():
+    el = [(0, 0, 10, 30), (0, 20, 30, 30)]
+    bend_ok = drc.Deck("bend-ok", (_rule("maxwidth", ("metal",), 15, qualifier="bend_ok"),))
+    both = drc.Deck("both", (_rule("maxwidth", ("metal",), 15, qualifier="both"),))
+    assert drc.check(bend_ok, {"metal": el})["violation_count"] == 0
+    assert drc.check(both, {"metal": el})["violation_count"] > 0
+    wide = drc.Deck("wide", (_rule("maxwidth", ("metal",), 5, qualifier="bend_ok"),))
+    assert drc.check(wide, {"metal": [(0, 0, 100, 10)]})["violation_count"] > 0
+
+
+def test_widespacing_ignores_narrow_or_short_shapes():
+    deck = drc.Deck("wide-space", (_rule("widespacing", ("metal", "other"), 10, 20),))
+    layers = {"metal": [(0, 0, 20, 20)], "other": [(30, 0, 40, 20)]}
+    assert drc.check(deck, layers)["violation_count"] > 0
+    narrow = {"metal": [(0, 0, 5, 20)], "other": [(6, 0, 10, 20)]}
+    assert drc.check(deck, narrow)["violation_count"] == 0
+
+
+def test_exact_enclosure_options_remain_hard_errors():
+    deck = drc.Deck("exact", (_rule("extend", ("cut", "metal"), 5, option="exact_width"),))
+    with pytest.raises(ValueError, match="unsupported"):
+        drc.check(deck, {"cut": [(0, 0, 10, 10)], "metal": [(0, 0, 20, 20)]})
+
+
+def test_explicit_selector_aliases_do_not_invent_missing_layers():
+    deck = drc.Deck("aliases", (_rule("width", ("allmetal",), 10),))
+    layers = {"m1": [(0, 0, 20, 20)], "m2": [(0, 30, 20, 50)]}
+    result = drc.check(deck, layers, aliases={"allmetal": ("m1", "m2")})
+    assert result["violation_count"] == 0
+    with pytest.raises(ValueError, match="unresolved"):
+        drc.check(deck, layers, aliases={"allmetal": ("m1", "derived_m2")})
