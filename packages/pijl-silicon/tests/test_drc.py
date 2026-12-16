@@ -280,3 +280,17 @@ def test_gf180_selector_report_does_not_alias_derived_geometry():
     assert "comp_mv" not in report["raw"]
     assert "rnw" in report["unresolved"]
     assert "nbase" not in drc.gf180mcu.raw_selector_identities()
+
+
+def test_gf180_comp_mv_uses_source_layer_alldiffmv():
+    """The curated MV rules must use the layer present in installed Magic."""
+    deck = drc.gf180mcu.deck()
+    by_name = {rule.name: rule for rule in deck.rules}
+    assert by_name["DF.1a_mv"].layers == ("alldiffmv",)
+    assert by_name["DF.9_mv"].layers == ("alldiffmv",)
+    assert all("comp_mv" not in selector for rule in deck.rules for selector in rule.layers)
+    # Resolve this selector against already-derived geometry; do not invent
+    # a raw COMP identity for the high-voltage diffusion subset.
+    mv = drc.Deck("mv", (by_name["DF.1a_mv"],))
+    result = drc.check(mv, {"alldiffmv": [(0, 0, 200, 500)]})
+    assert [v["rule"] for v in result["violations"]] == ["DF.1a_mv"]
