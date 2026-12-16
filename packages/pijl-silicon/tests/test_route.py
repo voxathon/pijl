@@ -206,3 +206,16 @@ def test_same_net_pin_ownership_does_not_turn_foreign_pin_into_access():
     with pytest.raises(ValueError):
         route_two(Point(0, 500, 500), Point(0, 1500, 500), layers, {}, 1000,
                   (0, 0, 2000, 2000), {0: [foreign]}, net="n1")
+
+
+def test_terminal_access_does_not_exempt_remote_part_of_wire():
+    """A source endpoint must not whitelist its whole outgoing segment."""
+    from pijl_silicon.route.grid import route_two
+    layer = RoutingLayer("M1", 0, "HORIZONTAL", 1.0, 0.0, 0.2, 0.2)
+    start = Point(0, 500, 1000)
+    end = Point(0, 500, 2500)
+    terminal = (450, 950, 550, 1050)
+    remote_blockers = [(1500, 950, 1600, 1050)]
+    with pytest.raises(ValueError):
+        route_two(start, end, (layer,), {}, 1000, (0, 950, 3500, 1050),
+                  {0: remote_blockers}, [(0, terminal)])

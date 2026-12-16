@@ -42,18 +42,29 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
     lo_x, lo_y, hi_x, hi_y = die
     if not all(lo_x <= p[1] <= hi_x and lo_y <= p[2] <= hi_y for p in (start, end)):
         raise ValueError("route endpoint lies outside DIEAREA")
-    coords = {}
+    # Detailed-route vertices are intersections of the real preferred tracks.
+    # Horizontal routing may change X at any vertical-layer track, and vertical
+    # routing may change Y at any horizontal-layer track.  Keeping only die
+    # edges on the non-preferred axis makes ordinary two-bend detours
+    # impossible.  Terminal coordinates are additionally retained as access
+    # alignments; via_clear below still rejects off-grid via coordinates.
+    grid_x = {start[1], end[1]}
+    grid_y = {start[2], end[2]}
     for layer in layers:
         step = round(layer.pitch * unit)
         base = round(layer.offset * unit)
         if step <= 0:
             raise ValueError("nonpositive routing pitch")
-        xs = values(lo_x, hi_x, step, base) if layer.direction == "VERTICAL" else [lo_x, hi_x]
-        ys = values(lo_y, hi_y, step, base) if layer.direction == "HORIZONTAL" else [lo_y, hi_y]
-        for p in (start, end):
-            if p[0] == layer.index:
-                xs = sorted(set(xs + [p[1]]))
-                ys = sorted(set(ys + [p[2]]))
+        if layer.direction == "VERTICAL":
+            grid_x.update(values(lo_x, hi_x, step, base))
+        elif layer.direction == "HORIZONTAL":
+            grid_y.update(values(lo_y, hi_y, step, base))
+        else:
+            raise ValueError(f"unsupported routing direction {layer.direction}")
+    coords = {}
+    for layer in layers:
+        xs = sorted(grid_x)
+        ys = sorted(grid_y)
         coords[layer.index] = (xs, ys, {x: i for i, x in enumerate(xs)},
                                {y: i for i, y in enumerate(ys)})
     access = {(l, tuple(b)) for l, b in access}
@@ -64,33 +75,51 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
                 max(a[1], b[1]) + half, max(a[2], b[2]) + half)
 
     def clear_on_layer(layer, geometry, p, via=False):
+        # Only the part of a wire/via actually inside its terminal is exempt.
+        # Exempting the whole candidate whenever one endpoint is on a pin lets
+        # a long access wire cross unrelated OBS/pins without a spacing check.
+        own = []
+        if p in (start, end):
+            own = [raw for l, raw in access if l == layer
+                   and overlap(geometry, (raw[0], raw[1], raw[2], raw[3]))]
+        # A small deterministic intersection partition avoids subtracting the
+        # entire terminal (which could exempt geometry elsewhere on a large
+        # power shape).  Each part keeps its actual bounds for spacing tests.
+        xcuts = {geometry[0], geometry[2]}
+        ycuts = {geometry[1], geometry[3]}
+        for raw in own:
+            xcuts.update(x for x in (raw[0], raw[2]) if geometry[0] < x < geometry[2])
+            ycuts.update(y for y in (raw[1], raw[3]) if geometry[1] < y < geometry[3])
+        xs, ys = sorted(xcuts), sorted(ycuts)
+        parts = []
+        for x0, x1 in zip(xs, xs[1:]):
+            for y0, y1 in zip(ys, ys[1:]):
+                mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+                if not any(r[0] < mx < r[2] and r[1] < my < r[3] for r in own):
+                    parts.append((x0, y0, x1, y1))
+        # Degenerate wires have zero width in one axis.  Their centre line
+        # still needs checking; the interval partition above intentionally
+        # handles positive-width candidates separately.
+        if not parts and not own:
+            parts = [geometry]
         candidates = blockers.get(layer, ())
         if isinstance(candidates, dict):
             candidates = candidates.values()
-        for obstacle in candidates:
-            if owner(obstacle) is not None and owner(obstacle) == net:
-                continue
-            raw = box(obstacle)
-            if p in (start, end) and (layer, raw) in access:
-                continue
-            clearance = max(0, round(layers[layer].spacing * unit))
-            other = (raw[0] - clearance, raw[1] - clearance,
-                     raw[2] + clearance, raw[3] + clearance)
-            if overlap(geometry, other):
-                return False
+        clearance = max(0, round(layers[layer].spacing * unit))
+        for part in parts:
+            for obstacle in candidates:
+                if owner(obstacle) is not None and owner(obstacle) == net:
+                    continue
+                raw = box(obstacle)
+                other = (raw[0] - clearance, raw[1] - clearance,
+                         raw[2] + clearance, raw[3] + clearance)
+                if overlap(part, other):
+                    return False
         return True
 
     def edge_clear(a, b):
         geometry = wire_box(a, b)
-        # Access is endpoint-specific, not segment-specific.  A via/wire that
-        # happens to pass through the source pin must still clear its OBS and
-        # all foreign pins, while the first/last access segment can use the
-        # actual terminal rectangle.
-        for endpoint in (a, b):
-            if endpoint == a or endpoint == b:
-                if not clear_on_layer(a[0], geometry, endpoint):
-                    return False
-        return True
+        return clear_on_layer(a[0], geometry, a) and clear_on_layer(a[0], geometry, b)
 
     def via_clear(a, b):
         model = vias.get(tuple(sorted((a[0], b[0]))))
