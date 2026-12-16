@@ -786,7 +786,7 @@ def _missing_rays(inner: np.ndarray, outer: np.ndarray, distance: int) -> list[t
                     ys = [y]
                     for r in outer:
                         for yy in (int(r[1]), int(r[3])):
-                            if (yy - y) * outward > 0 and abs(yy - y) < distance:
+                            if (yy - y) * outward > 0 and abs(yy - y) <= distance:
                                 ys.append(yy)
                     ys.append(y + outward * distance)
                     ys = sorted(set(ys))
@@ -813,7 +813,7 @@ def _missing_rays(inner: np.ndarray, outer: np.ndarray, distance: int) -> list[t
                     xs = [x]
                     for r in outer:
                         for xx in (int(r[0]), int(r[2])):
-                            if (xx - x) * outward > 0 and abs(xx - x) < distance:
+                            if (xx - x) * outward > 0 and abs(xx - x) <= distance:
                                 xs.append(xx)
                     xs.append(x + outward * distance)
                     xs = sorted(set(xs))

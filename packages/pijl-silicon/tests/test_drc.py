@@ -668,3 +668,18 @@ def test_gf180_ldd_unresolved_propagates_to_active_aliases():
     with pytest.raises(UnresolvedSelectorError, match="ldndiff"):
         resolver.selector("alldiffmv")
 
+
+
+def test_overhang_and_surround_allow_exact_minimum_boundary():
+    exact = drc.Deck("exact-minimum", (
+        _rule("overhang", ("poly", "gate"), 10),
+        _rule("surround", ("cut", "poly"), 5),
+    ))
+    # Poly ends 10 nm beyond the gate.  Contact is 5 nm inside poly on every
+    # side.  Both source rules say "< limit", so equality is legal.
+    layers = {"poly": [(-10, -10, 30, 30)], "gate": [(0, 0, 20, 20)],
+              "cut": [(5, 5, 15, 15)]}
+    assert drc.check(exact, layers)["ok"] is True
+    short = dict(layers, poly=[(-9, -10, 30, 30)])
+    assert any(v["rule"] == "directed" and v["kind"] == "overhang"
+               for v in drc.check(exact, short)["violations"])
