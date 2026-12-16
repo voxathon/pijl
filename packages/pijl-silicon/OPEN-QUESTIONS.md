@@ -1061,3 +1061,104 @@ isolated as a netgen input-reader invocation defect and has a narrow invocation
 fix; the actual LVS/reference-interface problem remains RED and is not resolved
 by that fix. Focused unfiltered oracle suite: **57 passed, 1 skipped in
 152.48s**. No physical-clean, stage, fixture-freeze, score, or PROCTOR claim.
+
+## OQ-004 continuation — definition-first control isolates the five GF180 mismatch rows
+
+Execution evidence on `role/silicon-oracle/51b9`, not a modified original
+verdict, fixture, sign-off, or physical-clean claim. From
+`packages/pijl-silicon`, with `PDK_ROOT=/opt/pdks`, `PYTHONPATH=src`, and the
+unchanged place/route inputs, the commands recorded earlier in OQ-004 were
+rerun. Place and route returned 0 and the strict oracle returned 1. The GDS,
+reference, Magic extraction, and original `self_match/comp.out` hashes remained
+respectively `a93a638ca165f8843a6f18eaf04c050523a91ac5ff4113a85ad68835d2af92ae`,
+`fc76be7778edad1f3552f139e0b08545f3ca17478a10dbe81808db074a8f2140`,
+`95c90ce39ab39325ac53ea313f214af6c4c1d497bf1e2cefba00a8de445fb9ca`, and
+`f13b4acf20ea0b453e903c47ca3066b293e2dc0f214348548c3bd30e19026547`.
+Original `valid=false`, five `**Mismatch**` rows, `y |y`, and negative `Not
+checked` are therefore unchanged.
+
+The original netgen stdout says `Subcircuit ... not found in file ... Creating
+placeholder ...`. Its detailed table compares the wrapper pins, not resolved
+leaf connectivity. The installed SPICE library declares the child at line
+4894 as `.SUBCKT gf180mcu_fd_sc_mcu7t5v0__inv_1 I ZN VDD VNW VPW VSS`, while
+Magic emits the same named child interface in a different order, `VSS ZN I
+VDD VNW VPW VSS`. With a real definition netgen matches those pins by name;
+the five original rows are not evidence of five physical net swaps.
+
+Minimal independent reproduction:
+
+```sh
+PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 \
+python3 oracle/hierarchical_lvs_diagnostic.py gf180mcu \
+  --cell inverter --child-cell gf180mcu_fd_sc_mcu7t5v0__inv_1 \
+  --reference designs/inverter/v2/gf180mcu.reference.cdl \
+  --extracted <existing-magic-extract>/top_magic_extract.spice \
+  --evidence-dir <new-diagnostic-directory>
+```
+
+This diagnostic makes a temporary child-first file: one comment line for old
+netgen file-type discovery, the verbatim installed child definition, a blank
+line, then the unchanged wrapper bytes. It does not edit either input, the
+GDS, route/design sources, setup, or acceptance predicate. Input/library
+hashes before and after are equal and `inputs_unchanged=true`. The library
+SHA is `0e126c5e10e45e705a83acfa47f6fd2c4ef0357e99c339dec43cdc16bfb13664`.
+The diagnostic returned 0: resolved positive has `valid=true`, unique child
+and top matches, equivalent named pin lists, `LVS Done.`, and no mismatch or
+`Not checked`. Removing only child leaf `X_i_0 ZN I VSS VPW nfet_05v0 ...`
+from a second temporary copy gives a completed detailed mismatch with 1-vs-2
+devices and 4-vs-6 nets; unchanged strict `mismatch_valid=true`. This is
+scope-limited evidence that the routed GDS agrees with the *diagnostic
+resolved reference*, not a pass for the original reference command.
+Resolved/leaf-open comparison SHA-256 values are respectively
+`6bcc5051ac2acd9d4ef5a2ead300aed6dc77983e1faad1bc8a936869cd1d8f99` and
+`1377c52e5246b12f2b3c9a5b25b5e7aeab14961bb836390454f1c8619e976dde`.
+Their temporary reference SHA-256 values are
+`c3b9373b47bc1aa1a1da50e980113637ec90534719303142a54be2118cb107e2` and
+`913bd5e367524792aaec76e7d0b9ff97b1d63fd163d396ced675acf1574ca416`.
+
+The original negative control calls `_open_one_device(reference, cell)` with
+`cell=inverter`. Since the reference defines only the wrapper, that removes
+`X0`, its sole child instance, leaving zero devices and the observed `Not
+checked`. It never removes a leaf transistor. Actionable correction for a
+future reference/control producer: provide the installed child definition
+before the wrapper (or otherwise ensure netgen resolves it), and inject the
+negative fault into the named child rather than emptying the top. Do not
+relabel the original control as an open-device test.
+
+An additional fail-closed oracle defect was found during packaging: Debian
+netgen 1.5.133 can exit 0 after `Not logging data`/Tcl traceback with no
+comparison file. `mismatch_valid` now additionally requires a nonempty
+comparison log; partial stdout cannot prove that a negative control ran.
+Two initial diagnostic experiments also showed (a) appending a child after a
+forward reference still leaves a placeholder in this netgen and (b) a file
+starting directly with `.SUBCKT` may be rejected as unknown file type. These
+are tool-version observations, not permission to bypass resolution.
+
+## OQ-017 continuation — clkinv comparison arc key correction
+
+STA/bc7c independently identified that `_candidate_arcs` keyed clkinv candidate
+arcs by `input_transition`, whereas `make_deck` and every reference measurement
+are keyed by `output_transition`. An asymmetric synthetic regression was run
+before the correction: I-rise/ZN-fall had delay/slew 10/20 ps and
+I-fall/ZN-rise had 30/40 ps. The old parser returned rise=10/20 and fall=30/40
+and the focused test failed. The parser now keys both cell kinds by output
+transition and still checks clkinv's required inverted input transition. No
+tolerance, source identity, load, threshold, extrapolation, numeric-validity,
+or agreement predicate changed. After correction, output-based synthetic
+references rise=30/40 and fall=10/20 produce four completed comparisons and
+`agree=true` in that unit control. This is not a real timing agreement result;
+STA/bc7c's independent output-slew derating correction remains necessary.
+The narrow source/test fix is separately committed as `398fc54380`, based on
+main `7bbefb7cb9`. Its exact full unfiltered oracle suite result was 57
+passed, 1 skipped, 3 subtests in 210.74 s.
+
+Full unfiltered combined oracle validation on this branch after main
+`7bbefb7cb9` and STA commit `398fc54380`:
+`PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src uv run
+--no-project --with numpy --with pytest python -m pytest
+tests/test_oracle.py -q --tb=short` returned 59 passed, 1 skipped, 3
+subtests in 329.04 s. An intermediate invocation using a relative diagnostic
+output path hit netgen's `Not logging data` traceback; both controls were
+rejected as required. The committed diagnostic resolves only that artifact
+path before invocation. Repeating the packaged real control then completed
+with the hashes above.

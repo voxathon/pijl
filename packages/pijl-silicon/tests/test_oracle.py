@@ -617,6 +617,22 @@ class ArbitraryLayoutOracleTests(unittest.TestCase):
         self.assertFalse(bad["valid"])
         self.assertTrue(bad["mismatch_valid"])
 
+    def test_lvs_predicate_rejects_partial_stdout_as_negative_control(self):
+        module = load("layout_verification")
+        # Netgen 1.5.133 can exit zero after a Tcl error.  Its stdout may
+        # contain a mismatch sentence even though comparison never completed.
+        raw = ("Result: Netlists do not match.\nNot logging data.\n"
+               "    while executing\n\"netgen::log end\"\n")
+        for log in ("", "   \n"):
+            result = module.lvs_predicate(raw, log, 0)
+            self.assertFalse(result["comparison_log_present"])
+            self.assertFalse(result["mismatch_valid"])
+            self.assertFalse(result["valid"])
+        incomplete = module.lvs_predicate(
+            "Result: Netlists do not match.\n", "Netlists do not match.\n", 0)
+        self.assertTrue(incomplete["comparison_log_present"])
+        self.assertFalse(incomplete["mismatch_valid"])
+
     def test_lvs_predicate_preserves_pin_mismatch_and_no_false_pin_success(self):
         module = load("layout_verification")
         text = ("Port pin A mismatch.\nResult: Circuits match uniquely.\n"
@@ -840,6 +856,25 @@ VSS |VPW **Mismatch**
             self.assertTrue(result["netlists_match_uniquely"])
             self.assertEqual(result["comparison_log_tail"].count("**Mismatch**"), 5)
             self.assertIn("y |y", result["comparison_log_tail"])
+
+
+class HierarchicalLVSDiagnosticTests(unittest.TestCase):
+    def test_definition_first_reference_preserves_child_and_wrapper(self):
+        module = load("hierarchical_lvs_diagnostic")
+        wrapper = ("* wrapper comment\n.subckt inverter a y\n"
+                   "X0 x y child\n.ends inverter\n")
+        library = (".subckt other x y\nX0 x y leaf\n.ends\n"
+                   ".subckt child I ZN\nX_i_0 ZN I leaf\n.ends\n")
+        text, definition, line = module.definition_first_reference(
+            wrapper, library, "child")
+        self.assertEqual(line, 4)
+        self.assertEqual(definition,
+                         ".subckt child I ZN\nX_i_0 ZN I leaf\n.ends\n")
+        self.assertTrue(text.startswith("* Diagnostic only:"))
+        self.assertTrue(text.endswith(definition + "\n" + wrapper))
+        self.assertIn("X0 x y child", text)
+        with self.assertRaisesRegex(ValueError, "already defines"):
+            module.definition_first_reference(definition, library, "child")
 
 
 class RoutedNetgenPredicateRegressionTests(unittest.TestCase):
