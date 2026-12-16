@@ -33,8 +33,26 @@
   PYTHONPATH=packages/pijl-silicon/src uv run --no-project --with numpy --with
   pytest python -m pytest -q packages/pijl-silicon/tests/test_def.py` returned
   **RC0; 7 passed, 0 failed, 0 skipped, 0 xfailed; 15.46s pytest / 17s shell**.
-* **Suite remains IN PROGRESS and RED:** 57/458 collected tests have completed
-  in four chunks: 50 passed and 1 failed, with 401 not yet run. Stage 0 is not
+* `test_drc.py`: exact command `PDK_ROOT=/opt/pdks
+  PYTHONPATH=packages/pijl-silicon/src uv run --no-project --with numpy --with
+  pytest python -m pytest -q packages/pijl-silicon/tests/test_drc.py` returned
+  **RC0; 60 passed, 0 failed, 0 skipped, 0 xfailed; 3.41s pytest / 7s shell**.
+* `test_extract.py`: exact command `PDK_ROOT=/opt/pdks
+  PYTHONPATH=packages/pijl-silicon/src uv run --no-project --with numpy --with
+  pytest python -m pytest -q packages/pijl-silicon/tests/test_extract.py`
+  returned **RC1; 14 passed, 1 failed, 0 skipped, 0 xfailed; 686.12s pytest /
+  687s shell**. RED: the sky130 parameterized
+  `test_real_routed_wrapper_multipdk_public_ports_and_rc` observed device
+  terminals `('Y', 'A', ...)` where the test expects `('y', 'a', ...)` at line
+  187. The IHP parameter and all other extraction tests completed unchanged.
+* **Baseline directive note:** after these six chunks, one directive requested
+  a switch to `621684473f`; the next directive explicitly reinstated completion
+  on `7a1640a800`. The temporary merge `2000a75` was immediately reverted in
+  `35b378b`; the working tree is byte-identical to the evidence ledger commit
+  `4ff89f873b` before continuing. No result from another main tip is mixed
+  into this entry, and no previously recorded RED is discarded.
+* **Suite remains IN PROGRESS and RED:** 117/458 collected tests have completed
+  in six chunks: 110 passed and 2 failed, with 341 not yet run. Stage 0 is not
   green. No full-suite total is claimed yet; every later RED/timeout will be
   recorded unchanged.
 
