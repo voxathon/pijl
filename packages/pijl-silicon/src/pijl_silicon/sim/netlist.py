@@ -180,7 +180,10 @@ class CellGraph:
 
     @property
     def outputs(self) -> tuple[str, ...]:
-        return tuple(pin for pin in self.pins if pin not in self.power_nets and pin not in self.inputs)
+        gates = {d.gate for d in self.transistors}
+        channels = {d.drain for d in self.transistors} | {d.source for d in self.transistors}
+        return tuple(pin for pin in self.nodes
+                     if pin not in self.power_nets and (pin not in gates or pin in channels))
 
     def to_dict(self) -> dict[str, Any]:
         return {"name": self.name, "pins": list(self.pins), "nodes": list(self.nodes),

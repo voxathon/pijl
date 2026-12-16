@@ -114,7 +114,7 @@ class SwitchSimulator:
                 raise NetlistError(f"{graph.name}: no path to a logic supply: {name} must be 0 or 1")
             self._supply[name] = value
         supplied = set(self._supply)
-        self._inputs = tuple(name for name in graph.inputs if name not in supplied)
+        self._inputs = tuple(name for name in graph.inputs if name not in supplied and name not in self._outputs)
         self._last: np.ndarray | None = None
 
     @property
@@ -134,28 +134,23 @@ class SwitchSimulator:
                 ((gates != 0) & (gates != 1)))
 
     def _propagate(self, values: np.ndarray, sources: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """Return values, strengths and source kinds for one complete update."""
-        strength = np.zeros(len(values), dtype=np.float64)
-        high = np.zeros(len(values), dtype=bool)
-        low = np.zeros(len(values), dtype=bool)
-        on = self._on(self._last if self._last is not None else values)
+        """Return values, strengths and source kinds for one complete update.
+
+        Best 0 and best 1 strengths are tracked independently.  Discarding a
+        weaker opposite candidate would incorrectly erase contention and X.
+        """
+        high = np.zeros(len(values), dtype=np.float64)
+        low = np.zeros(len(values), dtype=np.float64)
+        gate_values = self._last if self._last is not None else values
+        on = self._on(gate_values[self._g])
         pending = [(i, INPUT_STRENGTH, int(values[i])) for i in range(len(values)) if sources[i]]
-        # Conductance is a resistance inverse: a narrow/long MOS attenuates a
-        # path more than a wide/short one. Paths multiply attenuations.
         attenuation = np.minimum(self._conductance, 1.0)
         while pending:
             node, drive_strength, value = pending.pop()
-            if value == 0:
-                if high[node] or (low[node] and drive_strength <= strength[node]):
-                    continue
-                low[node] = True
-            else:
-                if low[node] or (high[node] and drive_strength <= strength[node]):
-                    continue
-                high[node] = True
-            if drive_strength > strength[node]:
-                strength[node] = drive_strength
-                values[node] = value
+            best = low if value == 0 else high
+            if drive_strength <= best[node]:
+                continue
+            best[node] = drive_strength
             for device in np.flatnonzero(on & ((self._a == node) | (self._b == node))):
                 other = self._b[device] if self._a[device] == node else self._a[device]
                 if sources[other]:
@@ -163,11 +158,18 @@ class SwitchSimulator:
                 propagated = drive_strength * attenuation[device]
                 if propagated > 0:
                     pending.append((int(other), propagated, value))
-        # Equal opposing drivers make an unknown, including at equal strength
-        # after different resistive paths. A stronger winner remains definite.
-        for node in np.flatnonzero(high & low):
-            values[node] = 2
-        values[~sources & ~high & ~low] = 3
+        strength = np.maximum(high, low)
+        for node in range(len(values)):
+            if sources[node]:
+                continue
+            if high[node] == low[node] and high[node] > 0:
+                values[node] = 2
+            elif high[node] > low[node]:
+                values[node] = 1
+            elif low[node] > high[node]:
+                values[node] = 0
+            else:
+                values[node] = 3
         return values, strength, sources.astype(np.int8)
 
     def settle(self, drive: Mapping[str, bool | int | str]) -> Snapshot:

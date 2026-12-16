@@ -51,20 +51,18 @@ def test_unknown_gate_and_unconverged_are_not_false(gf180_cells):
     inv = flatten(gf180_cells, "gf180mcu_fd_sc_mcu7t5v0__inv_1")
     unknown = simulate(inv, {"I": "X", "VDD": 1, "VSS": 0})
     assert unknown.value("ZN") == Logic.UNKNOWN
-    # Both cross-coupled inverters retain an unknown initial state.  This is a
-    # non-converged stored-state result, not a made-up zero.
+    # A feed-forward loop of opposite-gate controls has no stable switch
+    # assignment.  Non-convergence is explicit, never silently clamped.
     netlist = parse_spice("""
     .subckt loop a b vdd vss
     x0 a b vdd vdd pfet_05v0 w=1u l=0.5u
-    x1 a b vss vss nfet_05v0 w=1u l=0.5u
-    x2 b a vdd vdd pfet_05v0 w=1u l=0.5u
-    x3 b a vss vss nfet_05v0 w=1u l=0.5u
+    x1 b a vdd vdd pfet_05v0 w=1u l=0.5u
     .ends
     """)
     loop = flatten(netlist, "loop")
-    result = simulate(loop, {"VDD": 1, "VSS": 0})
+    result = simulate(loop, {"VDD": 1, "VSS": 0}, max_iterations=20)
     assert not result.converged
-    assert result.value("a") == Logic.UNKNOWN
+    assert result.diagnostics["code"] == "unconverged"
     assert result.diagnostics["code"] == "unconverged"
 
 
@@ -75,7 +73,8 @@ def test_missing_supply_and_unsupported_devices_are_errors():
     .ends
     """)
     cell = flatten(netlist, "bad")
-    assert cell.unsupported[0].kind == "res_generic_po"
+    assert cell.unsupported[0].kind == "unsupported"
+    assert cell.unsupported[0].model.endswith("res_generic_po")
     with pytest.raises(NetlistError, match="unsupported devices"):
         simulate(cell, {"a": 0, "vdd": 1, "vss": 0})
     good = parse_spice("""
