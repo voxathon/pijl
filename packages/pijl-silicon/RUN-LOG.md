@@ -1,3 +1,56 @@
+## 2026-12-16 — current-main ledger and GF180 raw-CIF adapter handoff (silicon-core/bb5d)
+
+* **Bookkeeping baseline and suite attempt:** the corrected full-package command
+  was launched once on exact main
+  `dbc220b60efea57afea777361f09421cee13d508` with `PDK_ROOT=/opt/pdks`,
+  `DISPLAY=:99`, `PYTHONPATH=src:../../src`, a temporary uv environment, and
+  `pytest tests -q --tb=short`. It hit the **1800 s tool timeout**, so there is
+  no pytest return code or pass/fail/skip/xfail total for that tip. No total is
+  inferred from focused tests. Main has since advanced; the newest integrated
+  tip observed while writing this handoff is
+  `ff60e772b73486b3fa6ea388a532990c58a8cb10`. The independent audit/920a owns
+  any newer full-suite attempt.
+* **Narrow tested core fix awaiting integration:** core commit
+  `2f16ee72913be424b4b82e3cdd975f9847c12505` changes only
+  `pdk/gds_adapter.py` and its PDK tests. Physical GDS collection now retains
+  the union of raw deck identities and installed resolver CIF input identities;
+  the raw-only public deck map and explicit unmapped-annotation diagnostics are
+  unchanged. This preserves real GF180 NPLUS (32/0) and DUALGATE (55/0) instead
+  of silently discarding them before derived-layer evaluation. Focused PDK+DRC
+  command `PDK_ROOT=/opt/pdks PYTHONPATH=src:../../src uv run --no-project
+  --with numpy --with pytest python -m pytest -q --tb=short tests/test_pdk.py
+  tests/test_drc.py` returned **77 passed in 172.72 s**. It has been handed to
+  integrator/8639; this is candidate evidence until merged.
+* **One-cell control, not a library or stage result:** on the unchanged
+  `oracle/compare_cell_drc.py gf180mcu gf180mcu_fd_sc_mcu7t5v0__buf_1`, the
+  pre-fix state was Magic valid/zero reasons versus pijl valid/**NW.2a ×3**,
+  `agreement=false`; after the adapter fix both are valid with **zero reasons**
+  and `agreement=true`. The complete 58-rule translated deck executed in both
+  runs. This resolves only that cell's former NPLUS/DUALGATE input loss; other
+  cells and other rules still require independent comparison. In particular,
+  the separately reported cell-comparator **M1.1** and any residual NW.2a work
+  remain owned by DRC/8ba9, not declared resolved here.
+* **Strict physical checks remain RED.** The merged GF180 writer-order and
+  diagnostic changes have not made the original-reference netgen comparison
+  pass: oracle/cc95's integrated diagnosis identifies an unresolved child
+  placeholder, and the existing negative removes the sole wrapper instance,
+  yielding zero devices and **Not checked** rather than a meaningful device
+  negative. Oracle/a154 owns that strict hierarchy/negative-control issue.
+  Sky130's source-backed PIN datatype correction is merged, but the reported
+  **16 Magic DRC reasons** and strict physical comparison still require exact
+  rerun evidence; do not infer a clean top interface or LVS from the writer
+  change alone. Route/ea34 and DRC/8ba9 own their respective implementation
+  follow-ups.
+* **Timing and sequential evidence remain bounded.** Official OQ-017 clkinv is
+  still **0/4 RED** after the integrated Decimal/OpenSTA lookup and slew-derate
+  falsification; STA/0156 owns further boundary diagnosis. The merged additive
+  exact-X register-file reference gives zero mismatches for its bounded read
+  observations with X compared exactly, but this does **not** repair or replace
+  the original zero-initialized all-X observation. Preserve that historical RED
+  evidence and make no whole-design, IRSIM, or simulation-parity claim.
+* This entry makes no stage, parity, fixture-freeze, score, RV32E-benchmark,
+  accepted-skip or PROCTOR-sign-off claim. Older entries below remain history.
+
 ## 2026-12-16 — proctor-baseline suite evidence and exact main 3854420 handoff (silicon-core/e6a2)
 
 * **Exact integrated main for this handoff:**
