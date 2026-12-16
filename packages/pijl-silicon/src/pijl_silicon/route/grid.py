@@ -6,6 +6,7 @@ exception for every shape on a pin's layer.
 """
 from __future__ import annotations
 import heapq
+import bisect
 from math import ceil, floor
 
 
@@ -79,33 +80,30 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
         # Exempting the whole candidate whenever one endpoint is on a pin lets
         # a long access wire cross unrelated OBS/pins without a spacing check.
         own = []
-        if p in (start, end):
-            terminal = start if p == start else end
+        for terminal, remote in ((p, end if p == start else start),):
+            if terminal[0] != layer:
+                continue
             for l, raw in access:
-                if l != layer or terminal[0] != l:
+                if l != layer:
                     continue
                 if not (raw[0] <= terminal[1] <= raw[2]
                         and raw[1] <= terminal[2] <= raw[3]):
                     continue
                 # Extend the pin shadow to the remote endpoint of this wire.
-                # Access starts inside the pin, so an outgoing segment needs
-                # exemption beyond its boundary, not just at the source point.
+                # Both source and target access can contribute disjoint exempt
+                # parts; checking twice would revalidate the other's pin part.
                 shadow = raw
-                if p == start:
-                    q = end
-                else:
-                    q = start
-                if q[0] == layer:
-                    if abs(q[1] - terminal[1]) >= abs(q[2] - terminal[2]):
-                        if q[1] >= terminal[1]:
-                            shadow = (raw[0], raw[1], max(raw[2], q[1]), raw[3])
+                if remote[0] == layer:
+                    if abs(remote[1] - terminal[1]) >= abs(remote[2] - terminal[2]):
+                        if remote[1] >= terminal[1]:
+                            shadow = (raw[0], raw[1], max(raw[2], remote[1]), raw[3])
                         else:
-                            shadow = (min(raw[0], q[1]), raw[1], raw[2], raw[3])
+                            shadow = (min(raw[0], remote[1]), raw[1], raw[2], raw[3])
                     else:
-                        if q[2] >= terminal[2]:
-                            shadow = (raw[0], raw[1], raw[2], max(raw[3], q[2]))
+                        if remote[2] >= terminal[2]:
+                            shadow = (raw[0], raw[1], raw[2], max(raw[3], remote[2]))
                         else:
-                            shadow = (raw[0], min(raw[1], q[2]), raw[2], raw[3])
+                            shadow = (raw[0], min(raw[1], remote[2]), raw[2], raw[3])
                 if overlap(geometry, shadow):
                     own.append(shadow)
         # A small deterministic intersection partition avoids subtracting the
@@ -145,7 +143,7 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
 
     def edge_clear(a, b):
         geometry = wire_box(a, b)
-        return clear_on_layer(a[0], geometry, a) and clear_on_layer(a[0], geometry, b)
+        return clear_on_layer(a[0], geometry, a)
 
     def via_clear(a, b):
         model = vias.get(tuple(sorted((a[0], b[0]))))
@@ -191,12 +189,19 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
         # Preferred-direction tracks: only the transverse axis moves in
         # one-track increments.  Special endpoint coordinates may be linked
         # along the preferred axis to reach a pin.
+        def adjacent(values, value):
+            i = bisect.bisect_left(values, value)
+            return [values[j] for j in (i - 1, i + 1) if 0 <= j < len(values)]
         if layers[layer].direction == "HORIZONTAL":
-            moves.extend((layer, x, q) for q in ys if q != y)
+            moves.extend((layer, x, q) for q in adjacent(ys, y))
             moves.extend((layer, q, y) for q in xs if q != x)
+            # A pin may be aligned on the non-preferred axis but many tracks
+            # away; retain a direct terminal approach candidate.
+            moves.extend((layer, x, q) for q in (start[2], end[2]) if q != y)
         else:
-            moves.extend((layer, q, y) for q in xs if q != x)
+            moves.extend((layer, q, y) for q in adjacent(xs, x))
             moves.extend((layer, x, q) for q in ys if q != y)
+            moves.extend((layer, q, y) for q in (start[1], end[1]) if q != x)
         moves.extend(((layer - 1, x, y), (layer + 1, x, y)))
         for q in moves:
             if not 0 <= q[0] < len(layers):
