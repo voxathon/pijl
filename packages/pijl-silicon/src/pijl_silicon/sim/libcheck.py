@@ -129,13 +129,19 @@ def check_cell(family: str, cell: str, *, pdk_root: str | None = None) -> dict[s
     if part.sequential or part.state_table is not None:
         raise ValueError(f"{family}/{cell}: sequential cells require an explicit event reference")
     graph = flatten(Netlist.load(family, root=pdk_root), cell)
-    # Liberty inout pins (including bus_hold keepers) are externally driven
-    # signal ports for exhaustive vectors, not extra internal transistor pins.
+    # Liberty input/inout declarations define exhaustive stimulus.  A Liberty
+    # output can also feed internal MOS gates (sky130 dlymetal6s2s); that does
+    # not turn its driven port into an independent primary input.
     inputs = list(part.inputs) + list(part.inouts)
-    if set(inputs) != set(graph.inputs) or len(inputs) != len(graph.inputs):
+    missing = set(inputs) - set(graph.pins)
+    internal = set(graph.inputs) - set(inputs) - {
+        pin.name for pin in part.pins if pin.direction == "output"}
+    if missing or internal:
         return {"ok": False, "pdk": family, "cell": cell,
                 "errors": [{"kind": "input-pins", "liberty": inputs,
-                            "transistor": list(graph.inputs)}], "vectors": []}
+                            "transistor": list(graph.inputs),
+                            "missing": sorted(missing),
+                            "unaccounted": sorted(internal)}], "vectors": []}
     events = [dict(zip(inputs, values)) for values in product((0, 1), repeat=len(inputs))]
     # Every combinational vector is an independent truth-table query.  Charge
     # retained from a preceding vector is sequential stimulus, not a different

@@ -550,3 +550,16 @@ def test_mapped_single_real_ff_transports_clock_and_retains_charge():
     rows = [simulator.step(event) for event in events]
     assert [row["outputs"]["q"] for row in rows] == ["X", "0", "0", "1", "1", "0"]
     assert all(row["converged"] for row in rows)
+
+
+@pytest.mark.slow
+def test_real_sky130_metal_delay_output_gate_is_not_extra_input():
+    from pijl_silicon.sim.libcheck import check_cell
+
+    report = check_cell(
+        "sky130", "sky130_fd_sc_hd__dlymetal6s2s_1", pdk_root="/opt/pdks")
+    assert report["inputs"] == ["A"]
+    assert [row["expected"] for row in report["vectors"]] == [{"X": "0"}, {"X": "1"}]
+    assert [row["observed"]["X"] for row in report["vectors"]] == ["0", "1"]
+    assert report["errors"] == []
+    assert report["ok"] is True
