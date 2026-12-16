@@ -511,3 +511,20 @@ def test_exact_pdk_identity_is_required_for_mapped_cells(pdk_name):
     }[pdk_name]
     with pytest.raises(ValueError, match="no physical mapping"):
         place(load(pdk_name), design, iterations=0)
+
+
+@pytest.mark.slow
+def test_mapped_pin_must_exist_on_the_real_lef_macro():
+    design = ladder("inverter")
+    design["cells"][0]["physical"] = {
+        "family": "inv", "drive": 1, "pin_map": {"a": "NOT_A_REAL_PIN", "out": "ZN"}}
+    with pytest.raises(ValueError, match="has no mapped pin"):
+        place(load("gf180mcu"), design, iterations=0)
+
+
+@pytest.mark.slow
+def test_net_cannot_silently_drop_an_undeclared_top_terminal():
+    design = ladder("inverter")
+    design["nets"][0]["drivers"][0]["pin"] = "undeclared"
+    with pytest.raises(ValueError, match="undeclared top-level pin"):
+        place(load("gf180mcu"), design, iterations=0)
