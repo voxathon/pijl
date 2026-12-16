@@ -701,3 +701,46 @@ def test_gf180_active_contact_image_classifies_raw_cut_by_residue():
                      {"pc/a": resolver.selector("pc/a"),
                       "*poly": resolver.selector("*poly")})["ok"] is True
 
+
+
+def test_directional_surround_uses_both_thresholds_as_alternatives():
+    rule = drc.Rule("CO.6", "surround", ("cut", "metal"), 55, 35, "directional")
+    cut = [(0, 0, 160, 260)]
+    # Exact (55,35) and (35,55) both satisfy one complete opposite-side pair.
+    for outer in ([(-55, -35, 215, 295)], [(-35, -55, 195, 315)]):
+        assert drc.check(drc.Deck("directional", (rule,)), {"cut": cut, "metal": outer})["ok"]
+    # Neither pair reaches its threshold.
+    assert not drc.check(drc.Deck("directional", (rule,)),
+                         {"cut": cut, "metal": [(-35, -34, 195, 294)]})["ok"]
+
+
+def test_triggered_overhang_ignores_channel_sides_and_checks_endcaps():
+    rule = drc.Rule("PL.4", "overhang", ("poly", "fet", "active"), 220)
+    # Vertical gate: exact 220 nm at top/bottom, no poly outside channel sides.
+    layers = {"fet": [(100, 100, 300, 500)],
+              "poly": [(150, -120, 250, 720)],
+              "active": [(100, -120, 300, 720)]}
+    deck = drc.Deck("triggered-overhang", (rule,))
+    assert drc.check(deck, layers)["ok"]
+    short = dict(layers, poly=[(150, -100, 250, 720)])
+    assert drc.check(deck, short)["ok"] is False
+    # Removing non-fet active removes the multi-plane trigger; this is not
+    # treated as permission to infer a generic four-sided enclosure.
+    assert drc.check(deck, dict(short, active=[]))["ok"]
+
+
+def test_gf180_metal_plane_contact_image_is_not_active_residue():
+    from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
+    raw = {"CONTACT": [(0, 0, 230, 1030)],
+           "POLY2": [(-130, -65, 360, 1095)],
+           "METAL1": [(-55, -35, 285, 1065)]}
+    resolver = DerivedLayerResolver(source_spec("gf180mcu", "/opt/pdks"), raw)
+    # First installed pc declaration: CONT and POLY, and-not DIFF, and MET1,
+    # grow 145, shrink 140.  Its plane is metal1, not active.
+    assert resolver.selector("pc/m1").tolist() == [[-250, -250, 480, 1280]]
+    metal = resolver.evaluate("m1")
+    # Enclose the generated metal-plane image at the two exact thresholds.
+    metal = np.concatenate([metal, np.array([[-305, -285, 535, 1315]])])
+    rule = drc.Rule("CO.6", "surround", ("pc/m1", "m1"), 55, 35, "directional")
+    assert drc.check(drc.Deck("gf180-co6", (rule,)),
+                     {"pc/m1": resolver.selector("pc/m1"), "m1": metal})["ok"]

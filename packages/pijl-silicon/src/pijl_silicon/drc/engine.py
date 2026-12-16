@@ -829,14 +829,17 @@ def _missing_rays(inner: np.ndarray, outer: np.ndarray, distance: int) -> list[t
     return found
 
 
-def _outward_violations(inner: np.ndarray, outer: np.ndarray, distance: int,
-                        *, option: str = "") -> list[dict[str, Any]]:
-    if option:
-        raise ValueError(f"unsupported surround/overhang option: {option}")
-    if distance < 0:
-        raise ValueError("distance must be non-negative")
-    raw = _missing_rays(inner, outer, distance)
-    # Coalesce collinear adjacent markers.
+def _merge_spans(spans: Iterable[tuple[int, int]]) -> list[tuple[int, int]]:
+    out: list[tuple[int, int]] = []
+    for a, b in sorted(spans):
+        if out and a <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], b))
+        else:
+            out.append((a, b))
+    return out
+
+
+def _coalesce_missing_rays(raw: Iterable[tuple[int, int, int, int]]) -> list[dict[str, Any]]:
     horizontal: dict[int, list[tuple[int, int]]] = {}
     vertical: dict[int, list[tuple[int, int]]] = {}
     for x0, y0, x1, y1 in raw:
@@ -844,7 +847,7 @@ def _outward_violations(inner: np.ndarray, outer: np.ndarray, distance: int,
             horizontal.setdefault(y0, []).append((x0, x1))
         else:
             vertical.setdefault(x0, []).append((y0, y1))
-    merged: list[dict[str, Any]] = []
+    merged = []
     for fixed, spans in horizontal.items():
         for a, b in _merge_spans(spans):
             merged.append({"bbox": (a, fixed, b, fixed)})
@@ -854,14 +857,76 @@ def _outward_violations(inner: np.ndarray, outer: np.ndarray, distance: int,
     return merged
 
 
-def _merge_spans(spans: Iterable[tuple[int, int]]) -> list[tuple[int, int]]:
-    out: list[tuple[int, int]] = []
-    for a, b in sorted(spans):
-        if out and out[-1][1] >= a:
-            out[-1] = (out[-1][0], max(out[-1][1], b))
+def _intersect_layers(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    pieces = []
+    for ar in parse_rects(a):
+        for br in parse_rects(b):
+            box = (max(int(ar[0]), int(br[0])), max(int(ar[1]), int(br[1])),
+                   min(int(ar[2]), int(br[2])), min(int(ar[3]), int(br[3])))
+            if box[0] < box[2] and box[1] < box[3]:
+                pieces.append(box)
+    return _merge_layer(np.asarray(pieces, dtype=np.int64)) if pieces else parse_rects([])
+
+
+def _subtract_layers(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    pieces = [tuple(map(int, r)) for r in parse_rects(a)]
+    for br in parse_rects(b):
+        bx0, by0, bx1, by1 = map(int, br)
+        next_pieces = []
+        for ax0, ay0, ax1, ay1 in pieces:
+            ix0, iy0, ix1, iy1 = max(ax0,bx0), max(ay0,by0), min(ax1,bx1), min(ay1,by1)
+            if ix0 >= ix1 or iy0 >= iy1:
+                next_pieces.append((ax0,ay0,ax1,ay1)); continue
+            if ay0 < iy0: next_pieces.append((ax0,ay0,ax1,iy0))
+            if iy1 < ay1: next_pieces.append((ax0,iy1,ax1,ay1))
+            if ax0 < ix0: next_pieces.append((ax0,iy0,ix0,iy1))
+            if ix1 < ax1: next_pieces.append((ix1,iy0,ax1,iy1))
+        pieces = next_pieces
+    return _merge_layer(np.asarray(pieces,dtype=np.int64)) if pieces else parse_rects([])
+
+
+def _triggered_overhang_violations(a: np.ndarray, b: np.ndarray, distance: int,
+                                   trigger: np.ndarray) -> list[dict[str, Any]]:
+    """Multi-plane overhang triggered at fet/non-fet-active boundaries.
+
+    Magic installs the forward check at a boundary whose two sides contain
+    fet and non-fet active respectively.  Generate that exact boundary from
+    the two resolved active-plane layers; poly alone is not the trigger.
+    """
+    nonfet = _subtract_layers(trigger, b)
+    selected = []
+    for ray in _missing_rays(b, a, distance):
+        x0, y0, x1, y1 = ray
+        if y0 == y1:
+            y = y0
+            inward = 1 if _point_covered(b, (x0 + x1) / 2, y + 0.5) else -1
+            # Top/bottom boundary: fet inside the gate and non-fet active
+            # outside.  The poly edge must also exist in this neighborhood.
+            fet = _point_covered(b, (x0 + x1) / 2, y + inward * 0.5)
+            active = _point_covered(trigger, (x0 + x1) / 2, y - inward * 0.5)
+            poly = _point_covered(a, (x0 + x1) / 2, y - inward * 0.5)
+            if fet and active and poly:
+                selected.append(ray)
         else:
-            out.append((a, b))
-    return out
+            x = x0
+            inward = 1 if _point_covered(b, x + 0.5, (y0 + y1) / 2) else -1
+            fet = _point_covered(b, x + inward * 0.5, (y0 + y1) / 2)
+            active = _point_covered(trigger, x - inward * 0.5, (y0 + y1) / 2)
+            poly = _point_covered(a, x - inward * 0.5, (y0 + y1) / 2)
+            if fet and active and poly:
+                selected.append(ray)
+    return _coalesce_missing_rays(selected)
+
+
+
+def _outward_violations(inner: np.ndarray, outer: np.ndarray, distance: int,
+                        *, option: str = "") -> list[dict[str, Any]]:
+    if option:
+        raise ValueError(f"unsupported surround/overhang option: {option}")
+    if distance < 0:
+        raise ValueError("distance must be non-negative")
+    raw = _missing_rays(inner, outer, distance)
+    return _coalesce_missing_rays(raw)
 
 
 def check_overhang(a: np.ndarray, b: np.ndarray, distance: int, *, option: str = "") -> list[dict[str, Any]]:
@@ -873,22 +938,41 @@ def check_extend(a: np.ndarray, b: np.ndarray, distance: int, *, option: str = "
     return _outward_violations(a, b, distance, option=option)
 
 
-def check_directional_surround(inner: np.ndarray, outer: np.ndarray, distance: int) -> list[dict[str, Any]]:
-    """Require enclosure on both left/right or both top/bottom."""
+def check_directional_surround(inner: np.ndarray, outer: np.ndarray, distance: int,
+                               distance2: int = 0) -> list[dict[str, Any]]:
+    """Magic directional surround: complete one opposite-side pair.
+
+    The primary distance applies to left/right and the secondary to
+    bottom/top (DRCtech.c:drcSurround).  A pair is satisfied only when both
+    opposite sides meet its threshold; either pair may satisfy the rule.
+    """
+    if distance < 0 or distance2 < 0:
+        raise ValueError("distance must be non-negative")
+    second = distance if not distance2 else distance2
     out: list[dict[str, Any]] = []
     for comp in _components(inner):
-        geo = _shape_geometry(comp)
-        box = geo["bbox"]
-        x, y = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
-
-        def reach(dx: int, dy: int) -> int:
-            hit = 0
-            while hit < distance and _point_covered(outer, x + dx * (hit + 1), y + dy * (hit + 1)):
-                hit += 1
-            return hit
-        spans = (reach(-1, 0), reach(1, 0), reach(0, -1), reach(0, 1))
-        if not ((spans[0] >= distance and spans[1] >= distance) or
-                (spans[2] >= distance and spans[3] >= distance)):
+        box = _shape_geometry(comp)["bbox"]
+        x0, y0, x1, y1 = map(int, box)
+        # Magic's directional surround is evaluated on tile edges, not on a
+        # whole component's complete perimeter.  A qualifying side segment is
+        # sufficient for that side; touching rectangles may provide separate
+        # qualifying segments.  Requiring the entire long side would invent
+        # violations for segmented metal straps.
+        def side_covered(side: str, amount: int) -> bool:
+            for ox0, oy0, ox1, oy1 in parse_rects(outer):
+                ox0, oy0, ox1, oy1 = map(int, (ox0, oy0, ox1, oy1))
+                if side == "left" and ox0 <= x0 - amount and ox1 >= x0 and oy1 > y0 and oy0 < y1:
+                    return True
+                if side == "right" and ox1 >= x1 + amount and ox0 <= x1 and oy1 > y0 and oy0 < y1:
+                    return True
+                if side == "bottom" and oy0 <= y0 - amount and oy1 >= y0 and ox1 > x0 and ox0 < x1:
+                    return True
+                if side == "top" and oy1 >= y1 + amount and oy0 <= y1 and ox1 > x0 and ox0 < x1:
+                    return True
+            return False
+        horizontal = side_covered("left", distance) and side_covered("right", distance)
+        vertical = side_covered("bottom", second) and side_covered("top", second)
+        if not (horizontal or vertical):
             out.append({"bbox": box})
     return out
 
@@ -1007,7 +1091,7 @@ def check(deck: Deck | str, layers: Mapping[str, Any] | Iterable[tuple[str, Any]
         elif rule.kind == "surround":
             lb = _layer_rects(prepared, rule.layers[1]) if len(rule.layers) > 1 else np.empty((0, 4), dtype=np.int64)
             if rule.qualifier == "directional":
-                raw = check_directional_surround(la, lb, rule.value)
+                raw = check_directional_surround(la, lb, rule.value, rule.value2)
             else:
                 raw = _outward_violations(la, lb, rule.value)
                 if rule.value2:
@@ -1026,7 +1110,11 @@ def check(deck: Deck | str, layers: Mapping[str, Any] | Iterable[tuple[str, Any]
         elif rule.kind in {"overhang", "extend"}:
             lb = _layer_rects(prepared, rule.layers[1])
             fn = check_overhang if rule.kind == "overhang" else check_extend
-            raw = fn(la, lb, rule.value, option=(rule.selectors[0] if rule.selectors else rule.qualifier))
+            if rule.kind == "overhang" and len(rule.layers) > 2:
+                trigger = _layer_rects(prepared, rule.layers[2])
+                raw = _triggered_overhang_violations(la, lb, rule.value, trigger)
+            else:
+                raw = fn(la, lb, rule.value, option=(rule.selectors[0] if rule.selectors else rule.qualifier))
             found = [_diag(rule, d["bbox"], d.get("value")) for d in raw]
         diagnostics.extend(found)
         metrics.append({"rule": rule.name, "kind": rule.kind, "violations": len(found)})
