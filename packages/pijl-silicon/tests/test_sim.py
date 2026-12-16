@@ -552,6 +552,42 @@ def test_mapped_single_real_ff_transports_clock_and_retains_charge():
     assert all(row["converged"] for row in rows)
 
 
+def test_mapped_self_feedback_ff_publishes_new_q_and_samples_old_q():
+    from pijl_silicon.sim.mapped import MappedDesignSimulator
+
+    kind = "gf180mcu_fd_sc_mcu7t5v0__sdffq_1"
+    document = {
+        "design": "mapped-self-feedback-ff", "pdk": "gf180mcu",
+        "inputs": [{"name": name, "width": 1} for name in ("si", "se", "clk")],
+        "outputs": [{"name": "q", "width": 1}],
+        "cells": [{"id": "u", "kind": kind,
+                   "pins": {"ins": ["D", "SE", "SI", "CLK"], "outs": ["Q"]}}],
+        "nets": [
+            {"name": "si", "drivers": [{"pin": "si"}],
+             "loads": [{"cell": "u", "pin": "SI"}]},
+            {"name": "se", "drivers": [{"pin": "se"}],
+             "loads": [{"cell": "u", "pin": "SE"}]},
+            {"name": "clk", "drivers": [{"pin": "clk"}],
+             "loads": [{"cell": "u", "pin": "CLK"}]},
+            {"name": "q", "drivers": [{"cell": "u", "pin": "Q"}],
+             "loads": [{"pin": "q"}, {"cell": "u", "pin": "D"}]},
+        ],
+    }
+    simulator = MappedDesignSimulator(document, pdk_root="/opt/pdks")
+    events = [
+        {"si": 0, "se": 1, "clk": 0}, {"si": 0, "se": 1, "clk": 1},
+        {"si": 1, "se": 0, "clk": 0}, {"si": 1, "se": 0, "clk": 1},
+        {"si": 1, "se": 1, "clk": 0}, {"si": 1, "se": 1, "clk": 1},
+        {"si": 0, "se": 0, "clk": 0},
+    ]
+    rows = [simulator.step(event) for event in events]
+    # Independent edge behavior: scan-enable captures SI; disabled feedback D=Q
+    # holds the previous Q. Initial power-up state remains explicitly unknown.
+    assert [row["outputs"]["q"] for row in rows] == ["X", "0", "0", "0", "0", "1", "1"]
+    assert simulator.instances["u"].previous["D"] == "1"
+    assert all(row["converged"] for row in rows)
+
+
 @pytest.mark.slow
 def test_real_sky130_metal_delay_output_gate_is_not_extra_input():
     from pijl_silicon.sim.libcheck import check_cell
