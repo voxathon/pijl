@@ -4,6 +4,33 @@ Newest entries first. This is the hand-off for a tired human: what works, what
 does not, and what still needs an independent check. Only the outside proctor
 may write `PROCTOR SIGN-OFF` entries.
 
+## Core closeout 2026-12-16 05:00 local — integrated main `93db6a81eb`
+
+* Integration landed designs `9b7409f719` as `33ade3e9b8`, core `bc045065f1`
+  as `8ee9d669c0` (including io/c898 `1ccd757cfa`), DRC `e5f1de878b` as
+  `7a55e0137e`, and oracle `5fcb1620d7` as `93db6a81eb`. This entry records
+  closeout evidence; it is not a stage-green claim or a proctor sign-off.
+* Core independently ran PDK+CLI against this exact tree: **24 passed in
+  67.93s**. The checked-in active manifest now has 11 designs. Direct
+  `score_grid()` validation found exactly **33 unique design×PDK rows** (11 ×
+  gf180mcu/sky130/ihp-sg13g2), with null physical results. The actual root
+  command `python -m pijl silicon score-grid` also emitted 33 rows, and root
+  `... score inverter.json --pdk gf180mcu` emitted the canonical null score.
+* Current CLI capabilities are null `score`, manifest `score-grid`,
+  `cells`/`cellgen`, and GDS/DEF `render`. `drc`, `place`, `route`, `extract`
+  are parser placeholders that return 1; no incomplete DRC implementation is
+  exposed as a passing check. `sta` and `sim` are not registered. The strict
+  GDS hierarchy/unit adapter and real three-PDK flatten evidence are present.
+* Outstanding: main's deck adapter still rejects unresolved GF `comp_mv` and
+  derived sky130/IHP selectors. Live drc/4ced `3d4e4c25ca` fixes GF by the
+  source-backed `alldiffmv` mapping, but that follow-up is **not on main**;
+  sky130/IHP derived selectors still need exact resolution. Oracle positive
+  and negative controls are present, while live oracle/ab25 is investigating
+  OQ-009's GF Magic known-error zero; no oracle fixture is frozen. Integrator
+  combined-regression evidence is still pending and must be appended when
+  available. Earlier GDS whole-file timeout and all other historical caveats
+  below remain in force.
+
 ## Core integration 2026-12-16 04:44 local — real flatten and corrected IO
 
 * Core `c16cf68b2a` plus the merge of corrected IO `1ccd757cfa` has real
