@@ -135,14 +135,14 @@ def find_tools() -> dict[str, Any]:
     # available on PATH.
     candidates = {
         "magic": (os.environ.get("MAGIC"), shutil.which("magic"), "/usr/local/bin/magic"),
-        "netgen": (os.environ.get("NETGEN"), shutil.which("netgen"), shutil.which("netgen-lvs"), "/usr/lib/netgen/bin/netgen"),
+        "netgen": (os.environ.get("NETGEN"), shutil.which("netgen-lvs"), "/usr/bin/netgen-lvs", "/usr/lib/netgen/bin/netgen"),
         "ngspice": (os.environ.get("NGSPICE"), shutil.which("ngspice"), "/usr/bin/ngspice"),
         "irsim": (os.environ.get("IRSIM"), shutil.which("irsim"), "/usr/bin/irsim"),
     }
     result: dict[str, Any] = {}
     for name, choices in candidates.items():
         executable = next((str(c) for c in choices if c and Path(c).is_file() and os.access(c, os.X_OK)), None)
-        entry: dict[str, Any] = {"executable": executable, "path_lookup": shutil.which(name)}
+        entry: dict[str, Any] = {"executable": executable, "path_lookup": shutil.which("netgen-lvs" if name == "netgen" else name)}
         if executable:
             if name == "magic":
                 command = [executable, "-dnull", "-noconsole", "--version"]
