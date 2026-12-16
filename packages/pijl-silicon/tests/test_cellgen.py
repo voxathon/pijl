@@ -15,9 +15,9 @@ from pijl_silicon.cells.sequential import SequentialBehavior, validate_statetabl
 
 
 EXPECTED_COUNTS = {
-    "gf180mcu": {"parts": 61, "sequential": 18, "ff": 12, "latch": 4, "statetable": 2},
-    "sky130": {"parts": 153, "sequential": 33, "ff": 22, "latch": 9, "statetable": 2},
-    "ihp-sg13g2": {"parts": 43, "sequential": 12, "ff": 5, "latch": 5, "statetable": 2},
+    "gf180mcu": {"parts": 64, "sequential": 18, "ff": 12, "latch": 4, "statetable": 2},
+    "sky130": {"parts": 154, "sequential": 33, "ff": 22, "latch": 9, "statetable": 2},
+    "ihp-sg13g2": {"parts": 45, "sequential": 12, "ff": 5, "latch": 5, "statetable": 2},
 }
 
 

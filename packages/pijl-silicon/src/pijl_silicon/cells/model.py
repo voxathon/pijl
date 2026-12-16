@@ -260,11 +260,19 @@ def build_parts(library_name: str, cells: list[Any], macros: dict[str, Any]) -> 
     prefix = _library_prefix([cell.name for cell in cells])
     families: dict[str, list[tuple[Any, int, str]]] = {}
     for cell in cells:
-        if _DRIVE.match(cell.name) is None or _is_physical_only(cell):
+        if _is_physical_only(cell):
             # Fillers, taps, endcaps and other physical-only cells have no
             # logic part, but remain available through the PDK LEF/GDS data.
+            # Constant and hold cells do have Liberty behavior and are not
+            # physical-only merely because their names have no drive suffix.
             continue
-        base, drive = split_drive(cell.name)
+        if _DRIVE.match(cell.name) is None:
+            # Liberty tiehi/tielo/spare/hold cells are conventionally named
+            # without a strength. Represent their sole implementation as
+            # drive 1, preserving the one-family/variants API.
+            base, drive = cell.name, 1
+        else:
+            base, drive = split_drive(cell.name)
         family = _family_name(prefix, base)
         families.setdefault(family, []).append((cell, drive, base))
 
