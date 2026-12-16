@@ -383,3 +383,25 @@ is not currently a registered CLI subcommand. Consequently there is no real
 DRC-clean ladder artifact on which Magic and our DRC can be compared yet.
 Building a new hand-drawn test cell would not satisfy exact agreement on the
 checked-in ladder. This remains OPEN, with no fixture freeze or sign-off.
+
+## OQ-012 — GF180 inverter extraction: real Magic comparison exposes source/drain swap
+
+Added `oracle/extraction_probe.py`, which runs Magic extraction and the
+independent pijl-silicon extractor, parses both SPICE outputs, and compares
+model, ordered terminals and W/L without normalizing source/drain order.
+Against the exact `main` source at `d1f1d28` (extracted to `/tmp` for this
+probe), both executables completed and produced plausible subcircuits, but
+agreement is false:
+
+```
+Magic: X0 ZN I VSS VPW nfet_05v0 (W=0.82u, L=0.6u)
+       X1 ZN I VDD VNW pfet_05v0 (W=1.22u, L=0.5u)
+Ours:  XM0 VSS I ZN VPW nfet_05v0 (W=0.82u, L=0.6u)
+       XM1 VDD I ZN VNW pfet_05v0 (W=1.22u, L=0.5u)
+```
+
+Models and sizes match. The physical drain/source terminal order differs;
+the oracle intentionally does not reorder devices or hide this. This is open
+extraction evidence for the extraction role, not a fixture or sign-off. The
+checked-in regression runs real Magic and verifies preservation of that
+observed mismatch; it does not claim live extractor agreement.
