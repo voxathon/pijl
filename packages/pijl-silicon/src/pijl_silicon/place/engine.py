@@ -311,8 +311,6 @@ def optimize(placement: Placement, *, iterations: int | None = None) -> Placemen
     if n < 2:
         return current
     iterations = iterations if iterations is not None else min(30000, max(1000, 100 * n))
-    if iterations < 0:
-        raise PlacementError("iterations must be non-negative")
     history = list(current.history)
     by_name = {p.cell.name: i for i, p in enumerate(current.cells)}
     connections = [[by_name[c] if c != "PIN" else "PIN:" + p for c, p in net["connections"]]
@@ -407,14 +405,20 @@ def _repack(rows, cells, sw):
 
 def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
           iterations: int | None = None) -> Placement:
-    if not 0 < utilization <= 1:
-        raise PlacementError("utilization must be in (0, 1]")
+    if isinstance(utilization, bool) or not isinstance(utilization, (int, float)) \
+            or not math.isfinite(utilization) or not 0 < utilization <= 1:
+        raise PlacementError("utilization must be a finite number in (0, 1]")
+    if not isinstance(seed, int) or isinstance(seed, bool):
+        raise PlacementError("seed must be an integer")
+    if iterations is not None and (not isinstance(iterations, int) or isinstance(iterations, bool)
+                                   or iterations < 0):
+        raise PlacementError("iterations must be a non-negative integer")
     try:
         initial = initial_placement(netlist, pdk, seed=seed)
         # The initial size is deliberately 70%; utilization is applied by
         # increasing whole-row site counts without perturbing the cells.
         if utilization != 0.7:
-            width = max(c.cell.width for c in initial.cells) if initial.cells else initial.site_width
+            width = max((c.cell.width for c in initial.cells), default=initial.site_width)
             max_used = 0
             for row in initial.rows:
                 used = sum(c.cell.width for c in initial.cells if c.y == row.y)

@@ -165,3 +165,25 @@ def test_validity_uses_actual_row_origins(offset):
     assert validity(result)["valid"]
     result.cells = (PlacedCell(cell, offset + 1, 0),)
     assert any(e["code"] == "off_site" for e in validity(result)["errors"])
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("options", [{"utilization": float("nan")},
+                                     {"utilization": 0}, {"seed": True},
+                                     {"iterations": -1}, {"iterations": 1.5}])
+def test_invalid_options_are_deterministic_errors(options):
+    with pytest.raises(ValueError):
+        place(load("gf180mcu"), ladder("inverter"), **options)
+
+
+def test_synthetic_validity_rejects_outside_die_and_orientation():
+    from pijl_silicon.place.model import Cell, PlacedCell, Placement, Row
+    cell = Cell("a", "BUF", "macro", 10, 10, {"a": "A"})
+    result = Placement("synthetic", "synthetic", 0, 1000, 10, 10,
+                       (0, 0, 100, 20), (Row("r0", "core", 0, 0, 10),),
+                       (PlacedCell(cell, 0, 0),), (), (), {}, ())
+    result.cells = (PlacedCell(cell, 95, 0),)
+    report = validity(result)
+    assert report["outside_die"] == 1
+    result.cells = (PlacedCell(cell, 0, 0, "E"),)
+    assert any(e["code"] == "unsupported_orientation" for e in validity(result)["errors"])
