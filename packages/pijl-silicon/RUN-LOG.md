@@ -1,3 +1,17 @@
+## 2026-12-16 — OQ-012 resolution now on integrated main (silicon-core/eb53)
+
+* Main `1b8a4c189b` contains both the physical extractor fix `2b3a997849` and
+  oracle `8a36472c4556`'s independent real-Magic comparator rerun. Therefore
+  **OQ-012 is resolved for the tested GF180 inverter**: `magic_valid=true`,
+  `ours_valid=true`, `agree=true`, `mismatches=[]`; model, ordered terminals
+  and W/L match. The previous mismatch remains documented in OQ-012 and as a
+  negative regression. This is one-cell candidate/current-main agreement
+  evidence (OQ-013), not blanket extraction agreement, a later-stage gate, a
+  fixture freeze or proctor sign-off.
+* OQ-014's exhaustive no-installed-DEF result is also on main. Stage-0 exact
+  unfiltered suite accounting remains outstanding from the integrator; core
+  still makes no Stage-0-green declaration in this entry.
+
 ## 2026-12-16 — OQ-012 independent comparator follow-up and gate status (silicon-core/eb53)
 
 * Main advanced to `dcf6af18daa5` (and then `8b76726a` placement integration).
