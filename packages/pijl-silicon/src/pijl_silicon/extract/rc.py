@@ -81,11 +81,20 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
     for shape in layout.shapes:
         if shape.kind == "boundary" and shape.path == (layout.top,):
             key = (shape.layer, shape.datatype)
-            if len(shape.points) == 5:
-                values = shape.points.tolist()
-                xs, ys = [p[0] for p in values], [p[1] for p in values]
-                box = (min(xs), min(ys), max(xs), max(ys))
-                top_shapes.setdefault(key, []).append(box)
+            if key not in set(identities.values()):
+                raise RcExtractionError(f"unattributed top-level GDS layer {key}")
+            values = shape.points.tolist()
+            if len(values) != 5 or values[0] != values[-1]:
+                raise RcExtractionError("top-level route geometry is not a closed rectangle")
+            xs, ys = [p[0] for p in values[:-1]], [p[1] for p in values[:-1]]
+            if len(set(xs)) != 2 or len(set(ys)) != 2:
+                raise RcExtractionError("top-level route geometry is not an axis-aligned rectangle")
+            if any(point not in {(min(xs), min(ys)), (min(xs), max(ys)),
+                                 (max(xs), min(ys)), (max(xs), max(ys))}
+                   for point in values[:-1]):
+                raise RcExtractionError("top-level route geometry is not an axis-aligned rectangle")
+            box = (min(xs), min(ys), max(xs), max(ys))
+            top_shapes.setdefault(key, []).append(box)
 
     records = []
     # The writer emits one shared top-level geometry namespace.  Compare the
