@@ -12,18 +12,18 @@ from pathlib import Path
 import struct
 from typing import Iterable
 
-# Source: each installed *-cifin.tech.  Only PIN/TXT identities imported as
-# ports belong here.  In particular GF180 34/0 is drawing, not text.
+# Source: each installed *-cifin.tech.  Only identities explicitly declared
+# ``labels ... port`` satisfy this diagnostic.  A TXT identity is intentionally
+# omitted: Magic imports it as a node label, not a subcircuit port.  In
+# particular GF180 34/0 is drawing, not text, and sky130 MET1TXT 68/5 is not
+# MET1PIN 68/16.  sky130 substrate uses SUBPIN 122/16, not PWELLTXT 44/5.
 TEXT_LAYERS = {
     "gf180mcu": {"m1": (34, 10), "m2": (36, 10), "m3": (42, 10),
                  "m4": (46, 10), "m5": (81, 10),
                  "nwell": (21, 10), "pwell": (204, 10)},
-    # sky130A-cifin.tech MET*TXT: labels, not PIN boundaries.  The routed
-    # writer uses these identities and installed inv_1 has the same 68/5
-    # power labels.  GF180/IHP instead use PIN identities as above.
-    "sky130": {"m1": (68, 5), "m2": (69, 5), "m3": (70, 5),
-               "m4": (71, 5), "m5": (72, 5), "li1": (67, 5),
-               "nwell": (64, 5), "pwell": (44, 5)},
+    "sky130": {"m1": (68, 16), "m2": (69, 16), "m3": (70, 16),
+               "m4": (71, 16), "m5": (72, 16), "li1": (67, 16),
+               "nwell": (64, 16), "pwell": (122, 16)},
     "ihp-sg13g2": {"m1": (8, 2), "m2": (10, 2), "m3": (30, 2),
                    "m4": (50, 2), "m5": (67, 2)},
 }
@@ -135,14 +135,17 @@ def gds_report(path: Path, family: str, cell: str, ports: Iterable[str]) -> dict
     identities = set(layers.values())
     required = list(ports)
     top = [item for item in raw["texts"] if item["structure"] == cell]
+    accepted = [item for item in top
+                if (item["layer"], item["texttype"]) in identities]
     importable = [dict(item, accepted_layer_name=next(
         name for name, identity in layers.items()
         if identity == (item["layer"], item["texttype"])))
-        for item in top if (item["layer"], item["texttype"]) in identities]
+        for item in accepted]
+    accepted_ids = {id(item) for item in accepted}
     names = [item["text"] for item in importable]
     raw.update(family=family, accepted_port_text_layers=layers,
                top_text_count=len(top), importable_top_texts=importable,
-               non_importable_top_texts=[t for t in top if t not in importable],
+               non_importable_top_texts=[t for t in top if id(t) not in accepted_ids],
                required_ports=required,
                missing_ports=[p for p in required if p not in names],
                duplicate_importable_ports=sorted(
