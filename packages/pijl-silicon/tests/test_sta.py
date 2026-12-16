@@ -510,3 +510,34 @@ def test_real_register_file_v2_sequential_and_vector_output_paths():
     assert report["critical_path"]["endpoint"].endswith(".SE")
     assert report["critical_path"]["required_period_s"] > 0
     assert report["max_clock_hz"] > 0
+
+
+@pytest.mark.slow
+@pytest.mark.xfail(reason="extract/49b0 a7ca769: real GDS/RouteResult global rectangle identity mismatch", strict=True)
+def test_real_route_rc_producer_feeds_real_inverter_sta(tmp_path):
+    """Actual place→route→GDS→extract producer, not synthetic RC values."""
+    import importlib
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text
+    from pijl_silicon.route import route_file
+    from pijl_silicon.extract.rc import extract_routed_rc
+    from pijl_silicon import pdk
+
+    process = pdk.load("gf180mcu")
+    source = Path(__file__).parents[1] / "designs/inverter/v1/generic.json"
+    placed = importlib.import_module("pijl_silicon.io.def").parse(
+        text(place(process, json.loads(source.read_text()))))
+    result = route_file(placed, process, def_output=tmp_path / "routed.def",
+                        json_output=tmp_path / "routed.json",
+                        gds_output=tmp_path / "routed.gds")
+    extracted = extract_routed_rc(result, tmp_path / "routed.gds", process)
+    report = analyze(source, process, parasitics=extracted,
+                     input_slew_s=2e-11, output_loads_f={"y": 3.743e-15})
+    assert report["load_model"] == "extracted_distributed_elmore_rc"
+    assert report["load_limitations"]["topology"] == "distributed_rooted_rc_trees"
+    assert report["path_coverage"]["status"] == "complete"
+    assert report["critical_path"]["arrival_s"] > 0
+    wire_arcs = [arc for arc in report["critical_path"]["arcs"]
+                 if arc["timing_type"] == "distributed_elmore_wire"]
+    assert wire_arcs and all(arc["delay_s"] > 0 for arc in wire_arcs)
+    assert len(wire_arcs) == 2

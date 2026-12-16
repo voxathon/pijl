@@ -845,14 +845,21 @@ class DerivedLayerResolver:
             if not part:
                 continue
             if "/" in part:
-                # Magic's drawn contact tile on a residue plane is the raw
-                # contact cut, not the CIF derived layer named after it.
-                # pc/a in DRC therefore checks the cut against *poly; using
-                # the U-shaped grown pc CIF layer invents notch diagnostics.
+                # Magic's /a image is the contact's residue on the active
+                # plane, not an unclassified GDS cut.  The installed CIF
+                # sequence materializes each residue by classifying its cut
+                # with the corresponding check layer (for GF180 pc, the
+                # result is *poly).  Keeping every raw CONT as pc/a would
+                # invent poly contacts inside diffusion.
                 name, plane = part.rsplit("/", 1)
                 if name in self.contacts and plane in {"a", "active"}:
+                    residues = self.contacts[name][:-1]
+                    if len(residues) != 1:
+                        raise UnresolvedSelectorError(
+                            f"contact image {part!r} has no unique active-plane residue")
                     raw_name = self.contact_cif_sources.get(name, name)
-                    chunks.append(self._source(raw_name))
+                    chunks.append(self._and(self._source(raw_name),
+                                            self.selector("*" + residues[0])))
                     continue
                 raise UnresolvedSelectorError(
                     f"contact image {part!r} is not an active-plane drawn tile")

@@ -1,3 +1,53 @@
+## 2026-12-16 — exact main ae0e4af ledger; strict physical LVS remains RED (silicon-core/e7d5)
+
+* **Exact integrated main observed and merged by this handoff:**
+  `ae0e4afdf82a6ee66501d8bbc15a22e6a012adec`. This adds integrated
+  extraction/route (`b1697b13a5`), DRC fail-closed/source checks
+  (`0e71436e8b`), and sequential Liberty/simulator checks (`ae0e4afdf8`).
+  These are implementation increments, not a Stage-0 or later-stage verdict.
+  **Stage 0 remains NOT done:** the last completed full-package result is
+  still exact main `6e8276304d`, **292 passed, 1 skipped, 3 subtests passed
+  in 1530.16s** (integrator reproduction 1559.64s); it does not describe this
+  newer main. No new full-suite total is inferred from focused batches.
+* **Installed PDK facts rechecked read-only:** the shell's `PDK_ROOT` is
+  empty; use `PDK_ROOT=/opt/pdks`. Fresh `ciel ls --pdk-root=/opt/pdks
+  --pdk-family=<family>` commands for `gf180mcu`, `sky130`, and `ihp-sg13g2`
+  returned hashes `354ca965b3ea7bc881dc849e27f00d1e1d7a2376`,
+  `354ca965b3ea7bc881dc849e27f00d1e1d7a2376`, and
+  `e73adb4045731ddec21634146d536380057f6a26`, respectively. These match
+  `pdks.lock`, including selected variants gf180mcuA, sky130A and
+  ihp-sg13g2. `/opt/pdks` was not modified.
+* **Recent integrated focused evidence (not full-suite or stage evidence):**
+  extraction+route **34 passed in 333.89s** at `b1697b13a5`; DRC **52
+  passed** at `0e71436e8b`; sequential Liberty/simulator **19 passed** at
+  `ae0e4afdf8`. Extract/49b0's exact-main focused command
+  `PDK_ROOT=/opt/pdks PYTHONPATH=src uv run --no-project --with numpy --with
+  pytest python -m pytest tests/test_extract.py -q --tb=short` gave **9
+  passed in 152.72s**; its earlier exact-main extraction+route run was **34
+  passed in 258.12s**. Real-via coverage, multiterminal extraction,
+  cross-PDK routed-writer blockers, and oracle agreement remain open.
+* **Strict physical-LVS verdict is still RED.** Oracle/0d51's clean handoff
+  `78803bb92d` (including `d3429ba63a` and `25a84e331b`) is independent
+  evidence on exact main `fe6e199dcaa3edb9928d154ebbf12606b8e2f290`, an
+  ancestor of the current main; it was not yet integrated at the exact tip
+  above. On that tested artifact (GDS SHA-256 `a93a638c…`, reference
+  `fc76be77…`, extracted SPICE `95c90ce3…`), Magic DRC returned zero
+  violations, all six labels were present, and Magic connectivity joined I→a
+  and ZN→y. **Those passes are not LVS.** The direct positive netgen
+  invocation returned **RC=-6** (`*** buffer overflow detected ***`), with no
+  comparison log and `valid=false`. The isolated short-path diagnostic also
+  remains **strict `valid=false`**: it has `pin_mismatch_reported=true` and
+  six rows `a|VSS **Mismatch**`, `y|y`, `VDD|a **Mismatch**`,
+  `VNW|VDD **Mismatch**`, `VPW|VNW **Mismatch**`, `VSS|VPW **Mismatch**`.
+  RC0 and `Netlists match uniquely` do not override those mismatches. The
+  open-device negative remains `Not checked`, so overall oracle RC1/RED.
+  Do not infer a physical-clean result on newer main without a fresh strict
+  independent rerun.
+* No Stage-0/later-stage green, physical-clean, fixture freeze, score, RV32E
+  benchmark, accepted skip, or PROCTOR sign-off is claimed here. Older
+  entries below remain historical and must not be promoted to current-main
+  evidence.
+
 ## 2026-12-16 — fresh core ledger at 1603456; corrected route still strictly red (silicon-core/2d64)
 
 * **Exact integrated tip:** `1603456b66f934fff2695bc5de89f2235dc60cc2`.
