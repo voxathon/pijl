@@ -539,6 +539,7 @@ class _Engine:
             previous = unique_arcs.get(key)
             if previous is None or arc["arrival_s"] > previous["arrival_s"]:
                 unique_arcs[key] = arc
+        unique_diagnostics = {json.dumps(item, sort_keys=True): item for item in self.diagnostics}
         return {
             "format": "pijl-silicon-sta", "version": 1, "design": self.netlist.name,
             "library": str(self.library.path), "corner": self.library.name,
@@ -557,7 +558,7 @@ class _Engine:
             "combinational_loops": [{"cells": component, "real_delay": not any(cell in self.netlist.cartoons for cell in component)} for component in loops],
             "cartoon_cells": sorted(self.netlist.cartoons),
             "cartoon_paths": [path for path in candidates if path["contains_cartoon"]],
-            "diagnostics": sorted(self.diagnostics, key=lambda item: json.dumps(item, sort_keys=True)),
+            "diagnostics": [unique_diagnostics[key] for key in sorted(unique_diagnostics)],
             "arcs": sorted(unique_arcs.values(), key=lambda item: json.dumps(item, sort_keys=True)),
             "arc_delays": [{key: value for key, value in arc.items() if key in {"cell", "from", "to", "input_transition", "output_transition", "delay_s", "timing_type"}} | {"output_slew_s": arc["slew_s"]} for arc in sorted(unique_arcs.values(), key=lambda item: json.dumps(item, sort_keys=True))],
         }
