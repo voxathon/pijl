@@ -11,6 +11,7 @@ import pytest
 
 from pijl_silicon.pdk import load
 from pijl_silicon.sta import TimingError, analyze, dumps, interpolate, read_timing_library
+from pijl_silicon.sta.graph import _parasitics
 
 GF = "gf180mcu_fd_sc_mcu7t5v0__clkinv_1"
 DFF = "gf180mcu_fd_sc_mcu7t5v0__dffnq_1"
@@ -152,7 +153,7 @@ def test_missing_capacitance_and_unknown_cell_are_not_silent(gf_library):
 
 @pytest.mark.slow
 def test_analyze_file_and_deterministic_json(tmp_path):
-    source = tmp_path / "inverter.json"
+    source = tmp_path / "real_clkinv.json"
     source.write_text(json.dumps(netlist(
         [("u0", GF)],
         [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
@@ -372,3 +373,59 @@ def test_extraction_envelope_requires_complete_parasitics(gf_library):
     envelope["parasitics"] = {"status": "complete", "nets": [
         {"name": "y", "resistance_ohm": 0.0, "capacitance_farad": 1e-15}]}
     assert analyze(design, gf_library, parasitics=envelope)["net_loads_f"]["y"] == 1e-15
+
+
+@pytest.mark.slow
+def test_real_gf180_mapped_design_cli_json_round_trip(tmp_path):
+    source = tmp_path / "real_clkinv.json"
+    source.write_text(dumps(netlist([("u0", GF)],
+        [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
+         net("y", endpoint("u0", "ZN"), [{"pin": "y"}])], ["a"], ["y"])), encoding="utf-8")
+    output = tmp_path / "sta.json"
+    from pijl_silicon.cli import main
+    code = main(["sta", str(source), "--pdk", "gf180mcu", "--input-slew-s", "0.02e-9",
+                 "--output-load-f", "0.003743e-12", "--output", str(output)])
+    assert code == 0
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert report["format"] == "pijl-silicon-sta" and report["version"] == 1
+    assert report["design"] == "sta_test"
+    assert report["load_model"] == "fanout"
+    assert report["net_loads_f"]["y"] == pytest.approx(3.743e-15)
+    assert report["thresholds"]["delay_threshold_pct"] == 50.0
+    assert report["thresholds"]["slew_lower_threshold_pct_rise"] == 30.0
+    assert report["thresholds"]["slew_upper_threshold_pct_fall"] == 70.0
+    assert report["thresholds"]["source"] == "liberty_library_header"
+    assert report["critical_path"]["arcs"][0]["cell"] == GF
+    assert not any(d["code"] == "table_extrapolation" for d in report["diagnostics"])
+    assert dumps(report) == output.read_text(encoding="utf-8")
+
+
+@pytest.mark.slow
+def test_real_gf180_clkinv_exact_table_lookup_is_in_bounds(gf_library):
+    cell = "gf180mcu_fd_sc_mcu7t5v0__clkinv_1"
+    design = netlist([("u0", cell)],
+                     [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
+                      net("y", endpoint("u0", "ZN"), [{"pin": "y"}])], ["a"], ["y"])
+    report = analyze(design, gf_library, input_slew_s=0.02e-9,
+                     output_loads_f={"y": 0.003743e-12})
+    arc = report["critical_path"]["arcs"][0]
+    assert arc["extrapolated"] == []
+    assert not any(d["code"] == "table_extrapolation" for d in report["diagnostics"])
+    source_arc = next(a for a in gf_library.arcs[(cell, "ZN")] if a.related_pin == "I")
+    for transition in ("rise", "fall"):
+        delay = gf_library.table_seconds(source_arc.delay[f"cell_{transition}"], 0.02e-9, 3.743e-15)
+        slew = gf_library.table_seconds(source_arc.transition[f"{transition}_transition"], 0.02e-9, 3.743e-15)
+        assert delay.extrapolated == () and slew.extrapolated == ()
+        assert delay.value > 0 and slew.value > 0
+    assert report["liberty_interpolation"] == "bilinear_in_table_order_with_explicit_extrapolation"
+
+
+def test_mixed_lumped_and_distributed_records_are_explicitly_supported():
+    rc = {"nets": [
+        {"name": "a", "resistance_ohm": 5.0, "capacitance_farad": 1e-15},
+        {"name": "b", "root": "r", "nodes": [{"id": "r", "capacitance_farad": 2e-15}],
+         "edges": [], "terminals": {"u0.ZN": "r"}}]}
+    lumped, distributed = _parasitics(rc)
+    assert lumped == {"a": (5.0, 1e-15)}
+    assert set(distributed) == {"b"}
+    assert distributed["b"].total_capacitance_f == 2e-15

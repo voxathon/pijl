@@ -102,9 +102,9 @@ class Netlist:
                    nets, frozenset(cartoons))
 
     @classmethod
-    def read(cls, path: str | Path) -> "Netlist":
+    def read(cls, path: str | Path, library: TimingLibrary | None = None) -> "Netlist":
         with open(path, encoding="utf-8") as stream:
-            return cls.from_dict(json.load(stream))
+            return cls.from_dict(json.load(stream), library)
 
 
 @dataclass(slots=True)
@@ -622,7 +622,7 @@ def analyze(netlist: Netlist | dict[str, Any] | str | Path, pdk: Any, *,
     if isinstance(netlist, Netlist):
         design = netlist
     elif isinstance(netlist, (str, Path)):
-        design = Netlist.read(netlist)
+        design = Netlist.read(netlist, library)
     else:
         design = Netlist.from_dict(netlist, library)
     input_slew = _mapping(input_slew_s, "input_slew_s")

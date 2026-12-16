@@ -117,9 +117,18 @@ def interpolate(index_1: tuple[float, ...], values: tuple[tuple[float, ...], ...
     positions: list[tuple[int, float, bool]] = []
     extrapolated: list[str] = []
     for number, (axis, point) in enumerate(zip(axes, points), 1):
+        # Unit conversion (not physical extrapolation) can move an exact
+        # decimal endpoint by a few ulps.  Snap only at machine precision;
+        # genuine out-of-range requests remain visible in every lookup.
+        tolerance = 8.0 * math.ulp(max(abs(point), *(abs(item) for item in axis)))
+        if abs(point - axis[0]) <= tolerance:
+            point = axis[0]
+        elif abs(point - axis[-1]) <= tolerance:
+            point = axis[-1]
         if len(axis) == 1:
-            positions.append((0, 0.0, point != axis[0]))
-            if point != axis[0]:
+            outside = not math.isclose(point, axis[0], rel_tol=1e-14, abs_tol=tolerance)
+            positions.append((0, 0.0, outside))
+            if outside:
                 extrapolated.append(f"index_{number}")
             continue
         if point <= axis[0]:
