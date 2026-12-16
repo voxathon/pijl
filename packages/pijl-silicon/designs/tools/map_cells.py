@@ -412,6 +412,61 @@ def selected_designs(requested: list[str] | None) -> list[str]:
     return names
 
 
+def artifact_version(path: Path, doc: dict | None = None) -> int:
+    """Return the append-only directory version, with explicit overlay parity."""
+    if not path.parent.name.startswith("v"):
+        raise ValueError(f"artifact is not in a version directory: {path}")
+    directory_version = int(path.parent.name[1:])
+    if doc is not None and "artifact_version" in doc:
+        if doc["artifact_version"] != directory_version:
+            raise AssertionError(f"artifact_version differs from directory: {path}")
+    return directory_version
+
+
+def active_artifact(name: str, pdk_name: str) -> Path | None:
+    """Select exactly one highest-version active export deterministically."""
+    candidates = []
+    for path in (ROOT / name).glob(f"v*/{pdk_name}.json"):
+        doc = json.loads(path.read_text())
+        if doc.get("name") != name or doc.get("pdk") != pdk_name:
+            raise AssertionError(f"artifact identity differs: {path}")
+        candidates.append((artifact_version(path, doc), path))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda item: item[0])
+    return candidates[-1][1]
+
+
+def expected_export(base: dict, active_path: Path, active: dict) -> dict:
+    """Reproduce a mapped base plus a reviewed additive timing overlay.
+
+    v4 ALU metadata is additive and names its v3 mapped source.  Connectivity,
+    cells, ports and every mapped field are still regenerated and compared;
+    metadata is never used to excuse changed mapping bytes.
+    """
+    overlay_keys = {"artifact_version", "input_slew_s", "timing_metadata"}
+    if not overlay_keys.intersection(active):
+        return base
+    if set(active) - set(base) != overlay_keys:
+        raise AssertionError(f"unsupported additive fields in {active_path}")
+    source = (active_path.parent / active["source"]).resolve()
+    candidates = [path for path in active_path.parent.parent.glob(f"v*/{active['pdk']}.json")
+                  if path.resolve() == source]
+    if len(candidates) != 1 or artifact_version(candidates[0]) >= artifact_version(active_path):
+        raise AssertionError(f"overlay source is not an earlier mapped artifact: {active_path}")
+    source_doc = json.loads(source.read_text())
+    for key, value in source_doc.items():
+        if key not in {"source", "source_version", "artifact_version"} and active.get(key) != value:
+            raise AssertionError(f"overlay changed mapped field {key}: {active_path}")
+    expected = dict(base)
+    for key in overlay_keys:
+        if key in active:
+            expected[key] = active[key]
+    expected["source"] = active["source"]
+    expected["source_version"] = active["source_version"]
+    return expected
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pdk", required=True, choices=("gf180mcu", "sky130", "ihp-sg13g2"))
@@ -425,27 +480,34 @@ def main(argv: list[str] | None = None) -> int:
     exported = []
     for name in names:
         generic_path = ROOT / name / "v1" / "generic.json"
-        is_register_file = name == "register_file"
-        path = ROOT / name / ("v3" if is_register_file else "v2") / f"{args.pdk}.json"
         normalized_path = ROOT / name / "v2" / "generic.normalized.json"
         if normalized_path.is_file():
             generic_path = normalized_path
-            path = ROOT / name / "v3" / f"{args.pdk}.json"
-        if args.check and not path.is_file():
-            raise FileNotFoundError(path)
+        path = active_artifact(name, args.pdk)
+        if args.check and path is None:
+            raise FileNotFoundError(ROOT / name / "v*" / f"{args.pdk}.json")
         generic = json.loads(generic_path.read_text())
         original = (json.loads((ROOT / name / "v1" / "generic.json").read_text())
                     if generic_path == normalized_path else None)
         doc = mapped(generic, args.pdk)
+        if path is not None:
+            active = json.loads(path.read_text())
+            doc = expected_export(doc, path, active)
         text = dumps(doc)
-        if path.exists() and path.read_text() != text:
+        if path is not None and path.read_text() != text:
+            if not args.write:
+                raise AssertionError(f"append-only/stale active mapped export: {path}")
+            # A changed generator may only create the next version.  The old
+            # active file remains untouched and remains available for history.
+            path = ROOT / name / f"v{artifact_version(path) + 1}" / f"{args.pdk}.json"
+        if path is not None and path.exists() and path.read_text() != text:
             raise AssertionError(f"append-only/stale mapped export: {path}")
-        if args.write:
-            if not path.exists():
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(text, encoding="utf-8", newline="\n")
-        else:
-            path.read_text()
+        if args.write and (path is None or not path.exists()):
+            if path is None:
+                path = ROOT / name / "v2" / f"{args.pdk}.json"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8", newline="\n")
+        assert path is not None
         check_structure(doc, generic, args.pdk)
         if original is not None:
             # Normalization preserves every directed logical connection.
