@@ -3,7 +3,9 @@ from __future__ import annotations
 
 from collections import defaultdict
 from fractions import Fraction
+from pathlib import Path
 import math
+from functools import lru_cache
 from importlib import import_module
 
 import numpy as np
@@ -22,7 +24,7 @@ GENERIC_CELLS = {
         "OR": ("or2", {"a": "A1", "b": "A2", "out": "Z"}),
         "NAND": ("nand2", {"a": "A1", "b": "A2", "out": "ZN"}),
         "XOR": ("xor2", {"a": "A1", "b": "A2", "out": "Z"}),
-        "REG": ("dffq", {"d": "D", "en": "CLK", "clk": "CLK", "q": "Q"}),
+        "REG": ("sdffq", {"d": "D", "scan_d": "SI", "en": "SE", "clk": "CLK", "q": "Q"}),
     },
     "sky130": {
         "NOT": ("inv", {"a": "A", "out": "Y"}),
@@ -31,7 +33,7 @@ GENERIC_CELLS = {
         "OR": ("or2", {"a": "A", "b": "B", "out": "X"}),
         "NAND": ("nand2", {"a": "A", "b": "B", "out": "Y"}),
         "XOR": ("xor2", {"a": "A", "b": "B", "out": "X"}),
-        "REG": ("dfxtp", {"d": "D", "en": "CLK", "clk": "CLK", "q": "Q"}),
+        "REG": ("edfxtp", {"d": "D", "en": "DE", "clk": "CLK", "q": "Q"}),
     },
     "ihp-sg13g2": {
         "NOT": ("inv", {"a": "A", "out": "Y"}),
@@ -40,6 +42,9 @@ GENERIC_CELLS = {
         "OR": ("or2", {"a": "A", "b": "B", "out": "X"}),
         "NAND": ("nand2", {"a": "A", "b": "B", "out": "Y"}),
         "XOR": ("xor2", {"a": "A", "b": "B", "out": "X"}),
+        # SG13G2 stdcell has no enabled DFF: use its real scan-mux DFF,
+        # with Q feeding D (hold) and external data on the scan input.
+        "REG": ("sdfrbpq", {"d": "D", "scan_d": "SCD", "en": "SCE", "clk": "CLK", "q": "Q"}),
     },
 }
 
@@ -69,7 +74,17 @@ def cells_for(pdk, netlist: dict) -> tuple[Cell, ...]:
     cells = []
     for raw in sorted(netlist.get("cells", ()), key=lambda c: c["id"]):
         kind = raw["kind"]
-        if pdk.name in netlist.get("pdk", "") or netlist.get("pdk") == pdk.name:
+        physical = raw.get("physical")
+        if physical is not None:
+            family = physical["family"]
+            mapping = dict(physical["pin_map"])
+            part = parts.get("comb:" + family) or parts.get("ff:" + family)
+            if part is None:
+                raise ValueError(f"{pdk.name}: required cell family {family!r} is absent")
+            variant = min(part["variants"], key=lambda v: (v["drive"], v["cell"]))
+            macro = variant["cell"]
+            m = library.macro(macro)
+        elif pdk.name in netlist.get("pdk", "") or netlist.get("pdk") == pdk.name:
             macro = raw.get("cell", raw.get("macro"))
             if macro:
                 m = library.macro(macro)
@@ -138,7 +153,85 @@ def _pins(netlist, die, rows, site_width, site_height):
     return tuple(pins)
 
 
+def _expand_registers(pdk, netlist: dict) -> dict:
+    """Expand bused REGs into real per-bit sequential cells and explicit nets.
+
+    The generic REG is an enabled register.  GF180 (sdffq) and IHP
+    (sdfrbpq) have no dedicated enable pin, so their real scan-mux input is
+    the external data while Q feeds the normal D pin.  Sky130 uses the real
+    enable-pin flip-flop edfxtp.  No enable is ever left dangling.
+    """
+    if pdk.name not in GENERIC_CELLS or "REG" not in GENERIC_CELLS[pdk.name]:
+        raise ValueError(f"{pdk.name}: no REG mapping is defined")
+    registers = {raw["id"]: raw for raw in netlist.get("cells", ())
+                 if raw.get("kind") == "REG"}
+    expanded_cells = []
+    identities = {}
+    feedback_nets = []
+    for raw in netlist.get("cells", ()):
+        if raw.get("kind") != "REG":
+            expanded_cells.append(raw)
+            continue
+        width = int(raw.get("width", 1))
+        if width < 1:
+            raise ValueError(f"REG {raw['id']} has invalid width {width}")
+        family, mapping = GENERIC_CELLS[pdk.name]["REG"]
+        scan_mux = pdk.name in {"gf180mcu", "ihp-sg13g2"}
+        for lane in range(width):
+            name = raw["id"] if width == 1 else f"{raw['id']}[{lane}]"
+            item = dict(raw)
+            item["id"] = name
+            item["width"] = 1
+            item["physical"] = {"family": family, "pin_map": mapping}
+            expanded_cells.append(item)
+            identities[(raw["id"], lane)] = name
+            if scan_mux:
+                feedback_nets.append({"name": f"__place_q_feedback/{name}",
+                                      "drivers": [{"cell": name, "pin": "q"}],
+                                      "loads": [{"cell": name, "pin": "d"}]})
+    expanded_nets = []
+    for net in netlist.get("nets", ()):
+        copy = dict(net)
+        for key in ("drivers", "loads"):
+            ends = []
+            for end in net.get(key, ()):
+                cell = end.get("cell")
+                raw = registers.get(cell)
+                if raw is not None and int(raw.get("width", 1)) > 1:
+                    width = int(raw["width"])
+                    if end.get("pin") in {"d", "q"}:
+                        lane = int(end.get("lane", 0))
+                        if not 0 <= lane < width:
+                            raise ValueError(f"REG {cell} lane {lane} is out of range")
+                        new_end = dict(end)
+                        new_end["cell"] = identities[(cell, lane)]
+                        new_end["lane"] = 0
+                        ends.append(new_end)
+                    elif end.get("pin") in {"en", "clk"}:
+                        for lane in range(width):
+                            new_end = dict(end)
+                            new_end["cell"] = identities[(cell, lane)]
+                            new_end["lane"] = 0
+                            ends.append(new_end)
+                    else:
+                        raise ValueError(f"REG {cell}: unknown pin {end.get('pin')!r}")
+                elif raw is not None:
+                    new_end = dict(end)
+                    if end.get("pin") == "d":
+                        new_end["pin"] = "scan_d"
+                    ends.append(new_end)
+                else:
+                    ends.append(end)
+            copy[key] = ends
+        expanded_nets.append(copy)
+    result = dict(netlist)
+    result["cells"] = expanded_cells
+    result["nets"] = expanded_nets + feedback_nets
+    return result
+
+
 def initial_placement(netlist: dict, pdk, *, seed: int = 0) -> Placement:
+    netlist = _expand_registers(pdk, netlist)
     cells = cells_for(pdk, netlist)
     site_name, sw, sh = _site(pdk)
     if any(c.height != sh or c.width % sw for c in cells):
@@ -190,6 +283,8 @@ def _nets(netlist, cells, pins):
         connections = []
         for end in sorted(ends, key=lambda e: (e.get("cell", "PIN"), e.get("pin", ""), e.get("lane", 0))):
             if "cell" in end:
+                if end["cell"] not in by_name:
+                    raise ValueError(f"net {net.get('name')}: unknown cell {end['cell']}")
                 c = by_name[end["cell"]]
                 pin = c.pin_map.get(end["pin"], end["pin"])
                 connections.append((c.name, pin))

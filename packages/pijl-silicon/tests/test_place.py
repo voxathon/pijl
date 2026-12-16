@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.slow
+
 from pijl_silicon.pdk import load
 from pijl_silicon.place import place, validity
 from pijl_silicon.place.defout import text
@@ -85,9 +87,26 @@ def test_unknown_kind_is_an_error_not_a_placeholder():
         place(load("gf180mcu"), design)
 
 
-def test_no_fake_ihp_dff_mapping():
-    with pytest.raises(ValueError, match="REG"):
-        place(load("ihp-sg13g2"), ladder("register_file"))
+def test_enabled_registers_use_real_cells_and_explicit_feedback():
+    design = ladder("register_file")
+    design["cells"] = [c for c in design["cells"] if c["kind"] == "REG"][:1]
+    design["nets"] = []
+    expected = {"gf180mcu": "gf180mcu_fd_sc_mcu7t5v0__sdffq_1",
+                "sky130": "sky130_fd_sc_hd__edfxtp_1",
+                "ihp-sg13g2": "sg13g2_sdfrbpq_1"}
+    for name in expected:
+        result = place(load(name), design, iterations=0)
+        regs = [p for p in result.cells if p.cell.kind == "REG"]
+        assert len(regs) == 8
+        assert all(p.cell.macro == expected[name] for p in regs)
+        assert all(p.cell.pin_map["en"] in ("SE", "DE", "SCE") for p in regs)
+        feedback = [n for n in result.nets if n["name"].startswith("__place_q_feedback/")]
+        if name == "sky130":
+            assert not feedback
+        else:
+            assert len(feedback) == 8
+            assert all(len(n["connections"]) == 2 for n in feedback)
+        assert validity(result)["valid"]
 
 
 def test_validity_diagnostics_are_structured_and_counted():
