@@ -280,6 +280,92 @@ def decoder():
     return b
 
 
+def alu_truth(case):
+    a, b, op = case["a"], case["b"], case["op"]
+    mask = 0xFF
+    if op < 4:
+        values = (a & b, a | b, a ^ b, (~a) & mask)
+        return {"result": values[op], "cout": 0}
+    total = a + b if op == 4 else a + ((~b) & mask) + 1
+    return {"result": total & mask, "cout": (total >> 8) & 1}
+
+
+def alu_vectors(count=256):
+    rng = __import__("random").Random(0)
+    directed = [
+        (0, 0, 0), (0xFF, 0, 0), (0xAA, 0x55, 1),
+        (0xAA, 0x55, 2), (0xF0, 0x0F, 2), (0, 0xFF, 3),
+        (0, 0, 4), (0xFF, 1, 4), (0x7F, 1, 4),
+        (0x55, 0xAA, 4), (0, 0, 5), (0, 1, 5),
+        (1, 1, 5), (0x80, 1, 5), (0xFF, 0xFF, 5),
+    ]
+    cases = [{"a": a, "b": b, "op": op} for a, b, op in directed]
+    cases.extend({"a": rng.randrange(256), "b": rng.randrange(256), "op": rng.randrange(6)} for _ in range(count))
+    return cases
+
+
+@design(
+    "alu", "8-bit ALU",
+    "AND, OR, XOR, NOT-A, ADD and SUB selected by op=0..5; add/sub share a ripple adder and export carry.",
+    ("ripple_adder_8",), vectors="directed-plus-seeded-random", count=256, truth=alu_truth,
+)
+def alu():
+    b = Board()
+    a, c, op = b.input("a", 8), b.input("b", 8), b.input("op", 3)
+    result, cout = b.output("result", 8), b.output("cout")
+    widths = {}
+    a_split = b.part("SPLIT", width=8, pattern="1x8")
+    b_split = b.part("SPLIT", width=8, pattern="1x8")
+    op_split = b.part("SPLIT", width=3, pattern="1x3")
+    merge = b.part("SPLIT", width=8, pattern="1x8", flip=True)
+    for src, dst in ((a, a_split), (c, b_split), (op, op_split), (merge, result)):
+        b.wire(src, 0, dst, 0)
+        widths[max(b.wires)] = 3 if src == op else 8
+    arithmetic = b.part("macro:ripple_adder_8")
+    b.wire(a, 0, arithmetic, 0); widths[max(b.wires)] = 8
+    arithmetic_sum = b.part("SPLIT", width=8, pattern="1x8")
+    b.wire(arithmetic, 0, arithmetic_sum, 0); widths[max(b.wires)] = 8
+    is_sub = b.gate("AND", (op_split, 0), (op_split, 2))
+    arithmetic_b = b.part("SPLIT", width=8, pattern="1x8", flip=True)
+    b.wire(arithmetic_b, 0, arithmetic, 1); widths[max(b.wires)] = 8
+    b.wire(is_sub, 0, arithmetic, 2)
+    for i in range(8):
+        not_b = b.gate("NOT", (b_split, i))
+        not_sub = b.gate("NOT", (is_sub, 0))
+        b_and_not_sub = b.gate("AND", (b_split, i), (not_sub, 0))
+        not_b_and_sub = b.gate("AND", (not_b, 0), (is_sub, 0))
+        selected_b = b.gate("OR", (b_and_not_sub, 0), (not_b_and_sub, 0))
+        b.wire(selected_b, 0, arithmetic_b, i)
+
+        bit_ops = [
+            b.gate("AND", (a_split, i), (b_split, i)),
+            b.gate("OR", (a_split, i), (b_split, i)),
+            b.gate("XOR", (a_split, i), (b_split, i)),
+            b.gate("NOT", (a_split, i)),
+        ]
+        # A balanced four-way tree for op 0..3, selected by op[1:0].
+        pair0_lo = b.gate("AND", (bit_ops[0], 0), (b.gate("NOT", (op_split, 0)), 0))
+        pair0_hi = b.gate("AND", (bit_ops[1], 0), (op_split, 0))
+        pair0 = b.gate("OR", (pair0_lo, 0), (pair0_hi, 0))
+        pair1_lo = b.gate("AND", (bit_ops[2], 0), (b.gate("NOT", (op_split, 0)), 0))
+        pair1_hi = b.gate("AND", (bit_ops[3], 0), (op_split, 0))
+        pair1 = b.gate("OR", (pair1_lo, 0), (pair1_hi, 0))
+        not_op1 = b.gate("NOT", (op_split, 1))
+        logical_lo = b.gate("AND", (pair0, 0), (not_op1, 0))
+        logical_hi = b.gate("AND", (pair1, 0), (op_split, 1))
+        logical = b.gate("OR", (logical_lo, 0), (logical_hi, 0))
+        not_op2 = b.gate("NOT", (op_split, 2))
+        final_lo = b.gate("AND", (logical, 0), (not_op2, 0))
+        final_hi = b.gate("AND", (arithmetic_sum, i), (op_split, 2))
+        final = b.gate("OR", (final_lo, 0), (final_hi, 0))
+        b.wire(final, 0, merge, i)
+    # Carry is meaningful only for arithmetic opcodes, zero for all four logical ones.
+    carry = b.gate("AND", (arithmetic, 1), (op_split, 2))
+    b.wire(carry, 0, cout, 0)
+    from pijl.snapshot import Snapshot
+    return Snapshot(dict(b.parts), dict(b.wires), wire_widths=widths)
+
+
 # ---- pijl export: a real JSON load and macro pin resolution -----------------------
 
 
@@ -554,6 +640,8 @@ def check_one(d: Design, project: Path) -> int:
     h = Engine(project).harness(str(path))
     if d.vectors == "exhaustive":
         cases = [dict(zip(h.inputs, map(int, bits))) for bits in __import__("itertools").product((0, 1), repeat=len(h.inputs))]
+    elif d.name == "alu":
+        cases = alu_vectors(d.count)
     else:
         import random
         rng = random.Random(0)

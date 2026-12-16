@@ -259,6 +259,35 @@
         "vectors_kind": "exhaustive_binary"
       },
       "version": 1
+    },
+    {
+      "artifacts": {
+        "generic_netlist": "alu/v1/generic.json",
+        "macro": "alu/v1/macro.json"
+      },
+      "generic_netlist_sha256": "f35b65dab9eb58cdaa77cfebee6fc2b582b5d6f690300b17502fe6ac67c51a76",
+      "inputs": [
+        "a[7:0]",
+        "b[7:0]",
+        "op[2:0]"
+      ],
+      "ladder_step": 7,
+      "macro_sha256": "918735e87133ac084f3595558435f43000b29e0c269ff6d6f8b9253d1aeea2ac",
+      "name": "alu",
+      "outputs": [
+        "result[7:0]",
+        "cout"
+      ],
+      "pdk_exports": [],
+      "status": "active",
+      "validation": {
+        "arithmetic_truth": "designs/tools/build_ladder.py:alu_truth; op 0 AND, 1 OR, 2 XOR, 3 NOT-A, 4 ADD, 5 SUB",
+        "engine": "pijl.engine",
+        "independent_evaluator": "designs/tools/build_ladder.py:eval_netlist",
+        "vectors": 271,
+        "vectors_kind": "15 directed + 256 deterministic random; seed 0"
+      },
+      "version": 1
     }
   ],
   "format": "pijl-silicon-design-manifest",
