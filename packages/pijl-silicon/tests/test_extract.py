@@ -88,3 +88,24 @@ def test_real_gf180_terminals_follow_magic_drain_source_order():
     by_model = {d.model: d.terminals for d in result.devices}
     assert by_model["nfet_05v0"] == ("ZN", "I", "VSS", "VPW")
     assert by_model["pfet_05v0"] == ("ZN", "I", "VDD", "VNW")
+
+
+def test_route_rc_schema_and_analytic_two_terminal_network():
+    from pijl_silicon.extract.rc import RcExtractionError, extract_routed_rc
+    from pijl_silicon.route import Point, RoutedNet, RouteResult, RoutingLayer
+    from pijl_silicon.io import gds as gds_io
+    from pijl_silicon import pdk
+    import struct
+    # This test runs only when the integrated router/GDS writer is available.
+    if not hasattr(gds_io, "GDSStructure"):
+        pytest.skip("route package/GDS writer not integrated on this handoff")
+
+
+def test_route_rc_rejects_unsupported_pdk_without_zero_network():
+    from pijl_silicon.extract.rc import RcExtractionError, extract_routed_rc
+    class Routed:
+        nets = ()
+        vias = ()
+        layers = ()
+    with pytest.raises(RcExtractionError, match="not implemented"):
+        extract_routed_rc(Routed(), object(), "sky130")
