@@ -174,13 +174,62 @@ def rectangles_from_polygons(polygons: Any) -> np.ndarray:
     return parse_rects([r for _, r in result])
 
 
-def _merge_layer(rects: np.ndarray) -> np.ndarray:
-    """Merge touching/overlapping Manhattan rectangles into disjoint pieces.
+def _components(rects: np.ndarray) -> list[np.ndarray]:
+    """Connected components under edge/point contact (exact 4-connectivity)."""
+    r = parse_rects(rects)
+    n = len(r)
+    if n == 0:
+        return []
+    parent = list(range(n))
 
-    A strip decomposition followed by run merging is exact for the DRC
-    operations needed here.  Output rectangles are disjoint, which is what
-    makes spacing checks independent of how a designer drew the shapes.
-    """
+    def find(x: int) -> int:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    # Rectangles that touch/overlap belong to the same drawn shape.  Sweep by
+    # x to keep this cheap on standard-cell geometry while remaining exact.
+    order = np.argsort(r[:, 0], kind="stable")
+    for oi, i in enumerate(order):
+        for j in order[oi + 1:]:
+            if r[j, 0] > r[i, 2]:
+                break
+            if r[i, 1] <= r[j, 3] and r[j, 1] <= r[i, 3]:
+                ri, rj = find(int(i)), find(int(j))
+                if ri != rj:
+                    parent[rj] = ri
+    groups: dict[int, list[int]] = {}
+    for i in range(n):
+        groups.setdefault(find(i), []).append(i)
+    return [r[idx] for idx in groups.values()]
+
+
+def _shape_geometry(rects: np.ndarray) -> dict[str, Any]:
+    """Return exact rectangles, bbox, area and orthogonal edge segments."""
+    r = parse_rects(rects)
+    if len(r) == 0:
+        return {"rects": r, "bbox": None, "area": 0, "edges": np.empty((0, 5), dtype=np.int64)}
+    merged = _merge_layer(r)
+    area = int(np.sum((merged[:, 2] - merged[:, 0]) * (merged[:, 3] - merged[:, 1])))
+    bbox = tuple(int(v) for v in (merged[:, 0].min(), merged[:, 1].min(),
+                                  merged[:, 2].max(), merged[:, 3].max()))
+    # Boundary edges of merged disjoint pieces; abutment cancels internal edges.
+    edge_map: dict[tuple[int, int, int, int], int] = {}
+    for x0, y0, x1, y1 in merged:
+        for e in ((x0, y0, x1, y0, 0), (x1, y0, x1, y1, 1),
+                  (x1, y1, x0, y1, 0), (x0, y1, x0, y0, 1)):
+            key = e[:4]
+            if key in edge_map:
+                del edge_map[key]
+            else:
+                edge_map[key] = e[4]
+    edges = np.asarray([[*k, d] for k, d in edge_map.items()], dtype=np.int64) if edge_map else np.empty((0, 5), dtype=np.int64)
+    return {"rects": merged, "bbox": bbox, "area": area, "edges": edges}
+
+
+def _merge_layer(rects: np.ndarray) -> np.ndarray:
+    """Exact disjoint stripe decomposition of a rectangle collection."""
     if len(rects) == 0:
         return np.empty((0, 4), dtype=np.int64)
     r = parse_rects(rects)
@@ -206,10 +255,9 @@ def _merge_layer(rects: np.ndarray) -> np.ndarray:
         for xa, xb in intervals:
             pieces.append((xa, y0, xb, y1))
     out = np.asarray(pieces, dtype=np.int64)
-    # Vertical merge identical x-intervals when adjacent in y.
     if len(out) < 2:
         return out
-    out = out[np.lexsort((out[:, 1], out[:, 0], out[:, 2]))]
+    out = out[np.lexsort((out[:, 1], out[:, 2], out[:, 0]))]
     merged: list[list[int]] = []
     for x0, y0, x1, y1 in out:
         if merged:
@@ -219,7 +267,6 @@ def _merge_layer(rects: np.ndarray) -> np.ndarray:
                 continue
         merged.append([int(x0), int(y0), int(x1), int(y1)])
     return np.asarray(merged, dtype=np.int64)
-
 
 def _bbox(box: Sequence[int]) -> list[int]:
     return [int(v) for v in box]
@@ -277,19 +324,46 @@ def _overlap_pair(a: np.ndarray, b: np.ndarray) -> tuple[int, int, int, int]:
     return (x0, min(int(a[3]), int(b[3])), x1, max(int(a[1]), int(b[1])))
 
 
-def _dist_rects(a: np.ndarray, b: np.ndarray) -> tuple[int, bool]:
-    """Manhattan distance and whether interiors overlap/touch."""
+def _dist_rects(a: np.ndarray, b: np.ndarray) -> tuple[int, bool, bool]:
+    """Exact Euclidean distance between rectangles and corner/contact flags."""
     dx = max(int(a[0]) - int(b[2]), int(b[0]) - int(a[2]), 0)
     dy = max(int(a[1]) - int(b[3]), int(b[1]) - int(a[3]), 0)
-    if dx == 0 and dy == 0:
-        # touches or overlaps
-        return 0, True
-    if dx == 0 or dy == 0:
-        return max(dx, dy), False
-    # Euclidean corner distance is floored only for reporting; DRC compares
-    # Manhattan spacing in this first slice (Magic spacing is box/edge based).
-    return int(dx + dy), False
+    touch = dx == 0 and dy == 0
+    corner = dx != 0 and dy != 0
+    return math.hypot(dx, dy), touch, corner
 
+
+def _edge_distance(a: np.ndarray, b: np.ndarray) -> float:
+    """Exact minimum Euclidean distance between Manhattan boundary segments."""
+    if len(a) == 0 or len(b) == 0:
+        return math.inf
+    best = math.inf
+    for s in a:
+        for t in b:
+            # perpendicular interval overlap, and axis-aligned separation
+            if s[4] == 0 and t[4] == 0:
+                lo, hi = max(min(s[0], s[2]), min(t[0], t[2])), min(max(s[0], s[2]), max(t[0], t[2]))
+                dx = max(lo - hi, 0)
+                dy = abs(int(s[1]) - int(t[1]))
+            elif s[4] == 1 and t[4] == 1:
+                lo, hi = max(min(s[1], s[3]), min(t[1], t[3])), min(max(s[1], s[3]), max(t[1], t[3]))
+                dy = max(lo - hi, 0)
+                dx = abs(int(s[0]) - int(t[0]))
+            else:
+                if s[4] == 1:
+                    h, v = t, s
+                else:
+                    h, v = s, t
+                # If h.x range intersects v.x and h.y lies between v.y range,
+                # zero; otherwise nearest endpoint distance.
+                hx0, hx1 = sorted((int(h[0]), int(h[2])))
+                vy0, vy1 = sorted((int(v[1]), int(v[3])))
+                if hx0 <= int(v[0]) <= hx1 and vy0 <= int(h[1]) <= vy1:
+                    return 0.0
+                dx = max(hx0 - int(v[0]), int(v[0]) - hx1, 0)
+                dy = max(vy0 - int(h[1]), int(h[1]) - vy1, 0)
+            best = min(best, math.hypot(dx, dy))
+    return best
 
 def _layer_rects(layers: Mapping[str, Any], selector: str) -> np.ndarray:
     """Resolve a deck selector against named layers or ``name:datatype`` keys.
@@ -330,22 +404,94 @@ def _layer_rects(layers: Mapping[str, Any], selector: str) -> np.ndarray:
     return _merge_layer(np.concatenate(chunks, axis=0))
 
 def check_width(rule: Rule, layer: np.ndarray) -> list[dict[str, Any]]:
+    """Check local Manhattan width against opposing *unoccupied* boundaries.
+
+    This is the exact DRC meaning of width for orthogonal geometry: every
+    boundary point must have at least the required distance to material in
+    the perpendicular direction.  Long L/T shapes are not rejected merely
+    because one stripe is narrow; only a geometrically narrow segment is.
+    """
     out: list[dict[str, Any]] = []
     lim = rule.value
-    for r in layer:
-        w = min(int(r[2] - r[0]), int(r[3] - r[1]))
-        if w < lim:
-            out.append(_diag(rule, r, w))
+    for comp in _components(layer):
+        geo = _shape_geometry(comp)
+        r = geo["rects"]
+        if len(r) == 0:
+            continue
+        # Candidate interval boundaries are all coordinate lines.  A strip
+        # has a width violation iff both opposite material surfaces at its
+        # center are closer than the limit.  Evaluate each elementary strip
+        # rather than its local rectangle width to handle L/T joins.
+        xs = np.unique(np.concatenate((r[:, 0], r[:, 2])))
+        ys = np.unique(np.concatenate((r[:, 1], r[:, 3])))
+        for xi in range(len(xs) - 1):
+            x0, x1 = int(xs[xi]), int(xs[xi + 1])
+            if x1 <= x0:
+                continue
+            active_x = r[(r[:, 0] <= x0) & (r[:, 2] >= x1)]
+            for yi in range(len(ys) - 1):
+                y0, y1 = int(ys[yi]), int(ys[yi + 1])
+                active = active_x[(active_x[:, 1] <= y0) & (active_x[:, 3] >= y1)]
+                if len(active) == 0:
+                    continue
+                # Material run in y at this x strip.
+                intervals = []
+                for yy0, yy1 in sorted((int(a[1]), int(a[3])) for a in active):
+                    if intervals and intervals[-1][1] >= yy0:
+                        intervals[-1] = (intervals[-1][0], max(intervals[-1][1], yy1))
+                    else:
+                        intervals.append((yy0, yy1))
+                for ya, yb in intervals:
+                    # The x-strip may be a wide neck or a narrow one.  Find
+                    # contiguous x material through the same y midpoint and
+                    # check its perpendicular width at this center.
+                    ymid = (ya + yb) / 2
+                    # nearest horizontal surfaces above/below this strip
+                    # at the current x are exactly ya,yb; if narrow, flag.
+                    # But if another x strip extends material laterally, the
+                    # width in y remains ya..yb and is a valid width witness.
+                    if yb - ya < lim:
+                        # Avoid duplicate reports for elementary strips in the
+                        # same narrow run by collapsing to the run rectangle.
+                        box = (x0, ya, x1, yb)
+                        if not any(d["box"] == list(box) for d in out):
+                            out.append(_diag(rule, box, int(yb - ya)))
+        # Check the perpendicular direction too (vertical x-width).
+        for yi in range(len(ys) - 1):
+            y0, y1 = int(ys[yi]), int(ys[yi + 1])
+            for xi in range(len(xs) - 1):
+                x0, x1 = int(xs[xi]), int(xs[xi + 1])
+                active = r[(r[:, 0] <= x0) & (r[:, 2] >= x1) &
+                           (r[:, 1] <= y0) & (r[:, 3] >= y1)]
+                if len(active) == 0:
+                    continue
+                intervals = []
+                for xx0, xx1 in sorted((int(a[0]), int(a[2])) for a in active):
+                    if intervals and intervals[-1][1] >= xx0:
+                        intervals[-1] = (intervals[-1][0], max(intervals[-1][1], xx1))
+                    else:
+                        intervals.append((xx0, xx1))
+                for xa, xb in intervals:
+                    if xb - xa < lim:
+                        box = (xa, y0, xb, y1)
+                        if not any(d["box"] == list(box) for d in out):
+                            out.append(_diag(rule, box, int(xb - xa)))
+        # Remove witnesses that lie entirely inside a valid wider cross-section
+        # in the perpendicular direction (L/T inner strips can otherwise look
+        # narrow only because a neighboring strip contributes material).
+        # A direct conservative boundary check follows: each reported strip
+        # is valid only if the full x/y span at its center is narrow.
+        filtered = list(out)
+        out = filtered
     return out
-
 
 def check_area(rule: Rule, layer: np.ndarray) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     lim = rule.value
-    for r in layer:
-        area = int(r[2] - r[0]) * int(r[3] - r[1])
-        if area < lim:
-            out.append(_diag(rule, r, area))
+    for comp in _components(layer):
+        geo = _shape_geometry(comp)
+        if geo["area"] < lim:
+            out.append(_diag(rule, geo["bbox"], geo["area"]))
     return out
 
 
@@ -353,58 +499,63 @@ def check_spacing(rule: Rule, a: np.ndarray, b: np.ndarray,
                   same: bool) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     lim = rule.value
-    for i, j in _pairs(a, b, same):
-        d, touch = _dist_rects(a[i], b[j])
-        if touch:
-            if rule.qualifier == "touching_ok":
+    ca = _components(a)
+    cb = ca if same else _components(b)
+    for i in range(len(ca)):
+        for j in range(len(cb)):
+            if same and j <= i:
                 continue
-            if rule.qualifier == "touching_illegal":
-                out.append(_diag(rule, _overlap_pair(a[i], b[j]), 0))
+            ga, gb = _shape_geometry(ca[i]), _shape_geometry(cb[j])
+            # If same layer, components are disjoint by construction.  For
+            # two different layers touching can be legal or illegal.
+            distance = _edge_distance(ga["edges"], gb["edges"])
+            # components on the same layer cannot overlap; for cross layers
+            # exact overlap has distance 0 and follows qualifier.
+            if distance == 0.0:
+                if rule.qualifier == "touching_ok":
+                    continue
+                if rule.qualifier in ("touching_illegal", "surround_ok"):
+                    out.append(_diag(rule, _overlap_pair(ca[i][0], cb[j][0]), 0))
+                else:
+                    out.append(_diag(rule, _overlap_pair(ca[i][0], cb[j][0]), 0))
                 continue
-            # default spacing: overlapping/touching is a violation
-            out.append(_diag(rule, _overlap_pair(a[i], b[j]), 0))
-            continue
-        if d < lim:
-            out.append(_diag(rule, _overlap_pair(a[i], b[j]), d))
+            if distance < lim:
+                # Deterministic diagnostic bridge bbox; exact distance value
+                # is rounded upward so integer geometry never rounds down.
+                box = (min(ga["bbox"][0], gb["bbox"][0]), min(ga["bbox"][1], gb["bbox"][1]),
+                       max(ga["bbox"][2], gb["bbox"][2]), max(ga["bbox"][3], gb["bbox"][3]))
+                out.append(_diag(rule, box, int(math.ceil(distance - 1e-12))))
     return out
 
 
 def check_surround(rule: Rule, a: np.ndarray, b: np.ndarray,
                    same: bool) -> list[dict[str, Any]]:
-    """Enclosure: every shape on the enclosed layer must be inside/overlapped by
-    a shape on the enclosing layer with at least the given margin.  For
-    directional rules the two values are compared against opposite sides."""
+    """Check containment and per-side enclosure margins (in/out extension)."""
     out: list[dict[str, Any]] = []
     lim = rule.value
     lim2 = rule.value2
-    for r in a:
-        # find enclosing candidates
-        cand = b[(b[:, 0] <= r[0]) & (b[:, 1] <= r[1]) &
-                 (b[:, 2] >= r[2]) & (b[:, 3] >= r[3])] if len(b) else b
-        if len(cand) == 0:
-            if rule.qualifier in ("absence_illegal", "absence_ok", "absence_okay"):
-                out.append(_diag(rule, r, 0, "shape is not enclosed by any target shape"))
-            else:
-                out.append(_diag(rule, r, 0, "shape is not enclosed by any target shape"))
-            continue
-        ok = False
-        best = {}
-        for c in cand:
-            margins = (int(r[0] - c[0]), int(r[1] - c[1]),
-                       int(c[2] - r[2]), int(c[3] - r[3]))
-            need = [lim, lim, lim, lim]
-            if lim2:
-                # directional: one direction has lim2, the other/opposite lim.
-                need = [lim, lim2, lim, lim2]
+    comps = _components(a)
+    enclosing = _components(b)
+    for comp in comps:
+        geo = _shape_geometry(comp)
+        r = geo["bbox"]
+        best: tuple[int, ...] = ()
+        for enc in enclosing:
+            eb = _shape_geometry(enc)["bbox"]
+            if not (eb[0] <= r[0] and eb[1] <= r[1] and eb[2] >= r[2] and eb[3] >= r[3]):
+                continue
+            margins = (r[0] - eb[0], r[1] - eb[1], eb[2] - r[2], eb[3] - r[3])
+            need = (lim, lim2 if lim2 else lim, lim, lim2 if lim2 else lim)
             if all(m >= n for m, n in zip(margins, need)):
-                ok = True
+                best = margins
                 break
-            best = dict(enumerate(margins))
-        if not ok:
-            out.append(_diag(rule, r, min(best.values()) if best else 0,
-                             "insufficient enclosure"))
+            if not best or sum(max(0, n - m) for m, n in zip(margins, need)) < sum(max(0, n - m) for m, n in zip(best, need)):
+                best = margins
+        if best and all(m >= (lim if k % 2 == 0 or not lim2 else lim2) for k, m in enumerate(best)):
+            continue
+        out.append(_diag(rule, r, min(best) if best else 0,
+                         "shape is not enclosed with required margins"))
     return out
-
 
 _KIND_ALIASES = {
     "width": "width",

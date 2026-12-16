@@ -98,3 +98,26 @@ def test_check_layers_layer_datatype_and_dict_records():
     assert [v["rule"] for v in r2["violations"]] == ["W"]
     r3 = drc.check_layers(deck, {"metal1": np.array([[0, 0, 400, 500]])})
     assert r3["ok"] is True
+
+
+def test_geometry_l_shape_and_corner_euclidean():
+    # L: 200 nm vertical stem with 500 nm foot. The stem is a real narrow
+    # run, but the wide horizontal foot is not split into false violations.
+    poly = [[0, 0], [500, 0], [500, 400], [200, 400], [200, 1000], [0, 1000]]
+    rects = drc.rectangles_from_polygons({"m": [poly]})
+    r = drc.check("rule W width m 230\n", {"m": rects})
+    assert r["violations"]
+    assert all(v["value"] == 200 for v in r["violations"])
+    # Two rectangles separated by 100 in x and 200 in y are 223.607 apart.
+    layers = {"m": np.array([[0, 0, 100, 100], [200, 300, 300, 400]])}
+    d = drc.check("rule S spacing m m 230 touching_ok\n", layers)
+    assert d["violations"][0]["value"] == 224
+    d2 = drc.check("rule S spacing m m 220 touching_ok\n", layers)
+    assert d2["ok"] is True
+
+
+def test_area_connected_union_not_rectangle_sum():
+    # Two touching 300x400 rectangles are one legal 240000 area shape,
+    # despite each individually being below a 200000 limit.
+    d = drc.check("rule A area m 200000\n", {"m": [[0, 0, 300, 400], [300, 0, 600, 400]]})
+    assert d["ok"] is True
