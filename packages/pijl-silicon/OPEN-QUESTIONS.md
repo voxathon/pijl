@@ -1306,3 +1306,44 @@ comparison needs its own exact evidence.
 No route geometry, net names, PDK/setup, Magic/netgen tool, oracle predicate,
 or expected result was changed. No physical-stage, fixture-freeze, score,
 RV32E, or PROCTOR claim follows.
+
+## OQ-017 continuation — both falling-edge DFF output arcs now compare, all four remain RED
+
+The oracle's candidate selector on main incorrectly required `CLKN` input
+transition to mirror the `Q` output transition. This rejected the real
+`Q`-rise arc and left only two measurable comparisons. At oracle commit
+`3ef660a039` (generated-artifact cleanup in `1f1135b64b`), inverter pairing
+still reverses input/output edges, while `dffnq` requires `CLKN fall` for both
+output edges. A synthetic both-edge control checks all four metrics and the
+unchanged 10% relative / 5 ps absolute tolerances; the focused test passed
+(1 passed), and the focused STA/self-test selection passed (4 passed).
+
+For a real independent control, candidate sources were exported with
+`git archive 9169681ded src/pijl_silicon`, extracted into a disposable source
+directory, and executed with the exact candidate commit's `pdks.lock`. Both
+reported arcs have `input_transition=fall`. The candidate JSON SHA-256 is
+`5484c315f878fcbb4f6a87dbfd686d4282e96aa121efb314291e70a4fd496540`.
+The unchanged ngspice comparison command was:
+
+```sh
+python3 oracle/sta_ngspice.py compare dffnq CANDIDATE.json \
+  --pdk-root /opt/pdks --evidence-dir EVIDENCE_DIR
+```
+
+It returned 1 with `candidate_valid=true`, `oracle_valid=true`,
+`comparison_complete=true`, `agree=false`, and no candidate errors. Result
+JSON SHA-256 is
+`a49be57dc6b6a9e200b2d95ee03cba0b3147b8dea6f76985e4b1cdc5f72eac09`.
+All four newly comparable metrics disagree; values below are nanoseconds:
+
+| Q edge | metric | candidate | ngspice | delta | tolerance |
+| --- | --- | ---: | ---: | ---: | ---: |
+| rise | delay | 2.927489076012745 | 1.597747705886559 | +1.329741370126186 | 0.159774770588656 |
+| rise | output slew | 0.334182703686846 | 0.134462759396937 | +0.199719944289909 | 0.013446275939694 |
+| fall | delay | 2.125646563495676 | 1.157043013192561 | +0.968603550303115 | 0.115704301319256 |
+| fall | output slew | 0.184376900318616 | 0.068623524946670 | +0.115753375371946 | 0.006862352494667 |
+
+This fixes only oracle validity and comparison completeness. It does not make
+any metric agree, relax tolerance, or establish timing parity. Remaining
+candidate-model investigation belongs to STA/cf62. No stage, fixture freeze,
+score, RV32E benchmark, or PROCTOR claim follows.
