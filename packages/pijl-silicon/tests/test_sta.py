@@ -231,3 +231,28 @@ def test_real_latch_data_arcs_are_retained_and_max_clock_is_not_invented():
     assert all(p["latch"] and p["required_period_s"] is None for p in report["paths"])
     assert report["max_clock_hz"] is None
     assert all("time borrowing" in p["timing_assumption"] for p in report["paths"])
+
+
+@pytest.mark.slow
+def test_lumped_rc_preserves_cell_and_wire_arcs_and_fanout(gf_library):
+    design = netlist(
+        [("u0", GF), ("u1", GF), ("u2", GF)],
+        [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
+         net("n", endpoint("u0", "ZN"), [endpoint("u1", "I"), endpoint("u2", "I")]),
+         net("y", endpoint("u1", "ZN"), [{"pin": "y"}])],
+        ["a"], ["y"],
+    )
+    parasitics = {"n": {"resistance_ohm": 100.0, "capacitance_farad": 2e-15}}
+    report = analyze(design, gf_library, input_slew_s=0.02e-9,
+                     parasitics=parasitics, output_loads_f={"y": 1e-15})
+    expected_fanout = 2e-15 + 2 * gf_library.pin_capacitance(GF, "I")
+    assert report["net_loads_f"]["n"] == pytest.approx(expected_fanout)
+    expected_wire = 100.0 * (gf_library.pin_capacitance(GF, "I") + 1e-15)
+    path = report["critical_path"]
+    assert path["startpoint"] == "u0.I"
+    assert [arc["timing_type"] for arc in path["arcs"]] == ["combinational", "lumped_elmore_wire", "combinational"]
+    assert path["arcs"][1]["delay_s"] == pytest.approx(expected_wire, rel=1e-12)
+    assert path["arrival_s"] == pytest.approx(sum(arc["delay_s"] for arc in path["arcs"]), rel=1e-12)
+    # With n attached to both inputs, both loads receive exactly one wire delay.
+    assert report["pins"]["u1.I"][path["arcs"][1]["output_transition"]]["arrival_s"] == pytest.approx(
+        report["pins"]["u2.I"][path["arcs"][1]["output_transition"]]["arrival_s"])

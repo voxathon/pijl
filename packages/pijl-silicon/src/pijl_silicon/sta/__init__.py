@@ -4,4 +4,4 @@ from .graph import Netlist, analyze, analyze_file
 from .model import TimingError, TimingLibrary, interpolate, read_timing_library
 
 __all__ = ["Netlist", "TimingError", "TimingLibrary", "analyze", "analyze_file",
-           "interpolate", "read_timing_library"]
+           "interpolate", "read_timing_library", "dumps"]
