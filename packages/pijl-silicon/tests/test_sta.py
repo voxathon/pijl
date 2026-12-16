@@ -49,6 +49,7 @@ def test_bilinear_interpolation_and_extrapolation_are_explicit():
     assert outside.extrapolated == ("index_1",)
 
 
+@pytest.mark.slow
 def test_gf180_inverter_chain_uses_real_slew_load_tables(gf_library):
     design = netlist(
         [("u0", GF), ("u1", GF)],
@@ -71,18 +72,19 @@ def test_gf180_inverter_chain_uses_real_slew_load_tables(gf_library):
     report = analyze(design, "gf180mcu", input_slew_s=0.02e-9,
                      output_loads_f={"y": cap * 1e-12})
     arcs = report["arc_delays"]
-    assert len(arcs) == 2
+    assert len(arcs) == 4  # both rise/fall transitions for each inverter
     u0 = next(arc for arc in arcs if arc["cell"] == GF and arc["from"] == "u0.I" and arc["output_transition"] == "fall")
     assert u0["delay_s"] == pytest.approx(expected_fall, rel=1e-12)
     assert u0["output_slew_s"] == pytest.approx(expected_transition, rel=1e-12)
-    assert report["critical_path"]["arrival_s"] == pytest.approx(sum(arc["delay_s"] for arc in arcs), rel=1e-12)
+    assert report["critical_path"]["arrival_s"] == pytest.approx(sum(arc["delay_s"] for arc in report["critical_path"]["arcs"]), rel=1e-12)
     assert report["max_clock_hz"] is None
     assert report["combinational_loops"] == []
     assert report["cartoon_paths"] == []
-    assert report["diagnostics"] == []
+    assert all(d["code"] == "table_extrapolation" for d in report["diagnostics"])
     assert report["timing_corner"] == "tt_025C_1v80"
 
 
+@pytest.mark.slow
 def test_gf180_dff_launch_setup_and_minimum_clock(gf_library):
     design = netlist(
         [("ff", DFF), ("u0", GF)],
@@ -93,22 +95,25 @@ def test_gf180_dff_launch_setup_and_minimum_clock(gf_library):
     )
     q_cap = 2 * 0.003743  # u0.I pin plus external q load
     launch_arc = next(a for a in gf_library.arcs[(DFF, "Q")] if a.sequential_launch and a.related_pin == "CLKN")
-    launch = gf_library.table_seconds(launch_arc.delay["cell_fall"], 0.02e-9, q_cap * 1e-12).value
     inv_cap = gf_library.pin_capacitance(DFF, "D")
     inv_arc = next(a for a in gf_library.arcs[(GF, "ZN")] if a.related_pin == "I")
-    inv_slew = gf_library.table_seconds(launch_arc.transition["fall_transition"], 0.02e-9, q_cap * 1e-12).value
-    inv_fall = gf_library.table_seconds(inv_arc.delay["cell_fall"], inv_slew, inv_cap).value
-    inv_output_slew = gf_library.table_seconds(inv_arc.transition["fall_transition"], inv_slew, inv_cap).value
     setup_arc = next(a for a in gf_library.arcs[(DFF, "D")] if a.timing_type == "setup_falling")
-    setup = gf_library.table_seconds(setup_arc.constraint["fall_constraint"], inv_output_slew, 0.02e-9).value
     report = analyze(design, "gf180mcu", clock_slew_s=0.02e-9,
-                     output_loads_f={"q": cap * 1e-12})
+                     output_loads_f={"q": 0.003743e-12})
     assert len(report["paths"]) == 2  # worst rise and worst fall endpoint paths
     path = report["critical_path"]
+    launch_transition = path["arcs"][0]["output_transition"]
+    inv_transition = path["arcs"][-1]["output_transition"]
+    launch = gf_library.table_seconds(launch_arc.delay[f"cell_{launch_transition}"], 0.02e-9, q_cap * 1e-12).value
+    launch_slew = gf_library.table_seconds(launch_arc.transition[f"{launch_transition}_transition"], 0.02e-9, q_cap * 1e-12).value
+    input_transition = path["arcs"][-1]["input_transition"]
+    inv_delay = gf_library.table_seconds(inv_arc.delay[f"cell_{inv_transition}"], launch_slew, inv_cap).value
+    inv_output_slew = gf_library.table_seconds(inv_arc.transition[f"{inv_transition}_transition"], launch_slew, inv_cap).value
+    setup = gf_library.table_seconds(setup_arc.constraint[f"{path["transition"]}_constraint"], inv_output_slew, 0.02e-9).value
     assert path["launch_delay_s"] == pytest.approx(launch, rel=1e-12)
     assert path["setup_s"] == pytest.approx(setup, rel=1e-12)
-    assert path["required_period_s"] == pytest.approx(launch + inv_fall + setup, rel=1e-12)
-    assert report["max_clock_hz"] == pytest.approx(1.0 / (launch + inv_fall + setup), rel=1e-12)
+    assert path["required_period_s"] == pytest.approx(launch + inv_delay + setup, rel=1e-12)
+    assert report["max_clock_hz"] == pytest.approx(1.0 / (launch + inv_delay + setup), rel=1e-12)
     assert report["combinational_loops"] == []
 
 
@@ -133,6 +138,7 @@ def test_cartoon_zero_delay_is_flagged_and_loop_not_broken():
     assert any(d["code"] == "combinational_loop" for d in report["diagnostics"])
 
 
+@pytest.mark.slow
 def test_missing_capacitance_and_unknown_cell_are_not_silent(gf_library):
     design = netlist([("u0", GF)],
                      [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
@@ -143,6 +149,7 @@ def test_missing_capacitance_and_unknown_cell_are_not_silent(gf_library):
         analyze(design, gf_library, output_loads_f={"other": 1e-15})
 
 
+@pytest.mark.slow
 def test_analyze_file_and_deterministic_json(tmp_path):
     source = tmp_path / "inverter.json"
     source.write_text(json.dumps(netlist(

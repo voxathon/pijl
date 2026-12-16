@@ -301,8 +301,9 @@ class _Engine:
             previous = state.get(transition)
             if previous is None or value.arrival > previous.arrival:
                 state.set(transition, value)
-            self.arcs.append({"cell": arc.cell, **value.predecessor,
-                              "arrival_s": value.arrival, "slew_s": value.slew})
+            if previous is None or value.arrival > previous.arrival:
+                self.arcs.append({"cell": arc.cell, **{k: v for k, v in value.predecessor.items() if k != "previous"},
+                                  "arrival_s": value.arrival, "slew_s": value.slew})
             if extrapolated:
                 self.diagnostic("table_extrapolation", "Liberty lookup extrapolated beyond its characterized axes",
                                 cell=arc.cell, output=arc.output, related_pin=arc.related_pin,
@@ -336,6 +337,7 @@ class _Engine:
     def propagate_cell(self, cell: str) -> None:
         kind = self.netlist.cells[cell]
         if cell in self.netlist.cartoons:
+            self.diagnostic("cartoon_no_real_delay", f"{cell}: generic Boolean cell has zero real delay", cell=cell)
             ins, outs = self.netlist.cell_pins[cell]
             for output in outs:
                 net = self.output_net(f"{cell}.{output}")
@@ -418,6 +420,14 @@ class _Engine:
                             value.predecessor = wire_arc
                         existing.set(transition, value)
                 self.states[load] = existing
+            for output in self.netlist.outputs:
+                if net == output:
+                    existing_output = self.states.get(output, PinState())
+                    for transition in ("rise", "fall"):
+                        value = source.get(transition)
+                        if value is not None:
+                            existing_output.set(transition, value)
+                    self.states[output] = existing_output
 
     def run(self, clock_period: float | None) -> dict[str, Any]:
         self.calculate_loads()
@@ -447,9 +457,10 @@ class _Engine:
         # Net propagation is done after all cell delays because each net has one
         # source; all predecessor states are then final.  Re-evaluate combinational
         # cells once in topological order to consume their newly propagated inputs.
-        for node in processed:
-            self.propagate_cell(node)
-        self.propagate_nets()
+        for _ in range(len(processed) + 1):
+            for node in processed:
+                self.propagate_cell(node)
+            self.propagate_nets()
         return self.report(clock_period, loops)
 
     def _path(self, final: Transition | None, endpoint: str, transition: str) -> dict[str, Any] | None:
@@ -521,6 +532,12 @@ class _Engine:
         sequential_paths.sort(key=lambda path: (-path["required_period_s"], path["endpoint"], path["transition"]))
         critical = sequential_paths[0] if sequential_paths else (candidates[0] if candidates else None)
         required = sequential_paths[0]["required_period_s"] if sequential_paths else None
+        unique_arcs = {}
+        for arc in self.arcs:
+            key = (arc.get("from"), arc.get("to"), arc.get("input_transition"), arc.get("output_transition"), arc.get("timing_type"))
+            previous = unique_arcs.get(key)
+            if previous is None or arc["arrival_s"] > previous["arrival_s"]:
+                unique_arcs[key] = arc
         return {
             "format": "pijl-silicon-sta", "version": 1, "design": self.netlist.name,
             "library": str(self.library.path), "corner": self.library.name,
@@ -540,8 +557,8 @@ class _Engine:
             "cartoon_cells": sorted(self.netlist.cartoons),
             "cartoon_paths": [path for path in candidates if path["contains_cartoon"]],
             "diagnostics": sorted(self.diagnostics, key=lambda item: json.dumps(item, sort_keys=True)),
-            "arcs": sorted(self.arcs, key=lambda item: json.dumps(item, sort_keys=True)),
-            "arc_delays": [{key: value for key, value in arc.items() if key in {"cell", "from", "to", "input_transition", "output_transition", "delay_s", "timing_type"} | set()} | ({"output_slew_s": arc["slew_s"]}) for arc in sorted(self.arcs, key=lambda item: json.dumps(item, sort_keys=True))],
+            "arcs": sorted(unique_arcs.values(), key=lambda item: json.dumps(item, sort_keys=True)),
+            "arc_delays": [{key: value for key, value in arc.items() if key in {"cell", "from", "to", "input_transition", "output_transition", "delay_s", "timing_type"}} | {"output_slew_s": arc["slew_s"]} for arc in sorted(unique_arcs.values(), key=lambda item: json.dumps(item, sort_keys=True))],
         }
 
 
