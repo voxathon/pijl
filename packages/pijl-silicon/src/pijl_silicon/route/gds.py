@@ -203,13 +203,17 @@ def write_routed_gds(result, path, pdk):
                     and _inside((x,y),box)]
         if not candidates:
             raise ValueError(f"DEF pin {pin.name} has no connected routed-metal label point")
-        # The DEF pin's actual routing layer is authoritative. Do not force a
-        # Metal2 top pin onto a Metal1 rectangle merely to find a label.
+        # The DEF pin's declared layer is authoritative for text identity.
+        # A later route segment may be on a different metal even at the same
+        # point (sky130 top I/Os are placed on li1 but access through mcon to
+        # met1); choosing that later segment would emit MET1TXT where Magic
+        # requires LITXT and silently lose the top-level port.
+        pin_layer = result.layers[point.layer].name.lower()
         same_layer=[item for item in candidates
-                    if ALIASES[pdk.name].get(item[0].lower(), item[0].lower())
-                       == ALIASES[pdk.name].get(result.layers[point.layer].name.lower(),
-                                                result.layers[point.layer].name.lower())]
-        layer_name,box=(same_layer or candidates)[0]
+                    if item[0].lower() == pin_layer]
+        if not same_layer:
+            raise ValueError(f"DEF pin {pin.name} has no routed metal on its declared layer {pin_layer}")
+        layer_name,box=same_layer[0]
         labels.append((pin.name,layer_name,x,y))
     # One label per physical supply net, at a connected top-cell rail centre.
     # Well/body supplies have no rail, so their own well PORT is sufficient.

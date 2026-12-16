@@ -540,3 +540,26 @@ END DESIGN
             assert not (lo < 480 and hi > -480)
             assert not (lo < 5920 and hi > 4960)
     assert any(p.layer == 1 for p in a.points)
+
+
+def test_sky130_top_pin_text_uses_declared_li1_not_access_met1(tmp_path):
+    # The existing real mapped route covers the mcon/met1 access path.
+    import json
+    from pijl_silicon.place import place
+    design = json.loads(Path("designs/inverter/v2/sky130.json").read_text())
+    placed = place(pdk.load("sky130"), design)
+    result = route_file(placed, pdk.load("sky130"),
+                        def_output=tmp_path / "routed.def",
+                        gds_output=tmp_path / "routed.gds")
+    library = gds_io.read(tmp_path / "routed.gds")
+    top = library.structure("inverter")
+    texts = {}
+    for element in top.elements:
+        if element.kind == gds_io.TEXT:
+            layer = next(r.values()[0] for r in element.records
+                         if r.record_type == gds_io.LAYER)
+            name = next(r.text() for r in element.records
+                        if r.record_type == gds_io.STRING).rstrip("\0")
+            texts[name] = layer
+    assert texts["a"] == 67  # LITXT, not MET1TXT 68
+    assert texts["y"] == 67
