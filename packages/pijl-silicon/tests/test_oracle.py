@@ -198,6 +198,53 @@ class IrsimProbeTests(unittest.TestCase):
         self.assertIsNone(sky["low"])
 
 
+class ExtractionAgreementTests(unittest.TestCase):
+    def test_spice_parser_retains_models_terminals_and_sizes(self):
+        module = load("extraction_probe")
+        parsed = module.parse_spice(
+            ".subckt inv VSS ZN I VDD\n"
+            "X0 ZN I VSS VPW nfet_05v0 w=0.82u l=0.6u\n"
+            "X1 ZN I VDD VNW pfet_05v0\n+ w=1.22u l=0.5u\n.ends inv\n", "inv")
+        self.assertEqual(parsed["ports"], ["VSS", "ZN", "I", "VDD"])
+        self.assertEqual(parsed["devices"][0]["terminals"], ["ZN", "I", "VSS", "VPW"])
+        self.assertEqual(parsed["devices"][1]["model"], "pfet_05v0")
+        self.assertEqual(parsed["devices"][1]["w_um"], 1.22)
+        self.assertEqual(parsed["devices"][1]["l_um"], 0.5)
+
+    def test_source_drain_swap_is_not_normalized_away(self):
+        module = load("extraction_probe")
+        left = module.parse_spice(".subckt x\nX0 Z I S B nfet_05v0 w=1u l=1u\n.ends", "x")
+        right = module.parse_spice(".subckt x\nX0 S I Z B nfet_05v0 w=1u l=1u\n.ends", "x")
+        self.assertNotEqual(left["devices"][0]["terminals"], right["devices"][0]["terminals"])
+
+    @pytest.mark.slow
+    def test_real_gf180_magic_output_and_terminal_disagreement_are_preserved(self):
+        if not shutil.which("magic"):
+            self.skipTest("external Magic not installed")
+        module = load("extraction_probe")
+        original = module.ours
+        # This branch predates integration of main's extractor.  Isolation
+        # tests keep Magic real and supply the exactly observed extractor
+        # output; once merged, run extraction_probe.py without this override.
+        def observed_ours(root, top):
+            return {"valid": True, "parsed": module.parse_spice(
+                ".subckt gf180mcu_fd_sc_mcu7t5v0__inv_1 VSS VDD ZN I VNW VPW\n"
+                "XM0 VSS I ZN VPW nfet_05v0 w=0.82u l=0.6u\n"
+                "XM1 VDD I ZN VNW pfet_05v0 w=1.22u l=0.5u\n.ends", top)}
+        module.ours = observed_ours
+        try:
+            report = module.compare(Path("/opt/pdks"), "gf180mcu_fd_sc_mcu7t5v0__inv_1")
+        finally:
+            module.ours = original
+        self.assertTrue(report["magic_valid"], report["magic"])
+        self.assertTrue(report["ours_valid"], report["ours"])
+        self.assertFalse(report["agree"])
+        self.assertTrue(any("terminals" in item for item in report["mismatches"]), report["mismatches"])
+        self.assertFalse(any("w_um" in item or "l_um" in item for item in report["mismatches"]))
+
+
+
+
 if __name__ == "__main__":
     unittest.main()
 
