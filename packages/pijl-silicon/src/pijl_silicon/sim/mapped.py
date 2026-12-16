@@ -151,15 +151,12 @@ class MappedDesignSimulator:
         if name in self._cell_active:
             if name not in self.sequential:
                 raise NetlistError(f"combinational cycle through mapped cell {name}")
-            # Q may feed D on the same flip-flop.  Use the previous settled
-            # output for this input edge; re-step below after all other inputs
-            # have settled.  No behavioral next-state or reference is used.
-            if instance.snapshot is None:
-                # Power-up feedback has no previous output.  Preserve that
-                # unknown as an input value without fabricating a Snapshot.
-                for pin in instance.graph.outputs:
+            # A Q->D self-loop must not cause the instance to cache an event
+            # while other non-feedback inputs are still being discovered.
+            # Provisional power-up Q is X and is never entered in the cache.
+            for pin in instance.graph.outputs:
+                if (name, pin) not in self._cell_values:
                     self._cell_values[(name, pin)] = "X"
-                return instance.snapshot
             return instance.snapshot
         self._cell_active.add(name)
         snapshot = instance.step(self._cell_inputs(name))
@@ -227,7 +224,15 @@ class MappedDesignSimulator:
         # State-holding instances must see the new clock before downstream
         # combinational reads.  Their internal event deltas remain owned by
         # SwitchSimulator.run; no expected state is injected here.
+        # Prime a self-referential Q->D input without entering that partial
+        # event into the instance cache, then evaluate the complete inputs.
         for name in self.sequential:
+            instance = self.instances[name]
+            self._cell_active.add(name)
+            try:
+                self._cell_inputs(name)
+            finally:
+                self._cell_active.remove(name)
             self._step_cell(name)
         outputs = {}
         for name, width in self.outputs.items():

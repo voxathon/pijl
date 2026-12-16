@@ -521,3 +521,32 @@ def test_register_file_own_engine_preserves_unknown_state_and_stays_bounded(fami
     unknown = sum(observed == "X" for _, _, _, _, observed in mismatches)
     print(f"{family}: 160 read-bit observations; {len(mismatches)} mismatches; "
           f"{unknown} observed X in mismatches")
+
+
+def test_mapped_single_real_ff_transports_clock_and_retains_charge():
+    from pijl_silicon.sim.mapped import MappedDesignSimulator
+
+    kind = "gf180mcu_fd_sc_mcu7t5v0__sdffq_1"
+    document = {
+        "design": "mapped-one-ff-control", "pdk": "gf180mcu",
+        "inputs": [{"name": name, "width": 1} for name in ("d", "se", "clk")],
+        "outputs": [{"name": "q", "width": 1}],
+        "cells": [{"id": "u", "kind": kind,
+                   "pins": {"ins": ["D", "SE", "SI", "CLK"], "outs": ["Q"]}}],
+        "nets": [
+            {"name": "d", "drivers": [{"pin": "d"}],
+             "loads": [{"cell": "u", "pin": "D"}, {"cell": "u", "pin": "SI"}]},
+            {"name": "se", "drivers": [{"pin": "se"}], "loads": [{"cell": "u", "pin": "SE"}]},
+            {"name": "clk", "drivers": [{"pin": "clk"}], "loads": [{"cell": "u", "pin": "CLK"}]},
+            {"name": "q", "drivers": [{"cell": "u", "pin": "Q"}], "loads": [{"pin": "q"}]},
+        ],
+    }
+    simulator = MappedDesignSimulator(document, pdk_root="/opt/pdks")
+    events = [
+        {"d": 0, "se": 1, "clk": 0}, {"d": 0, "se": 1, "clk": 1},
+        {"d": 1, "se": 1, "clk": 0}, {"d": 1, "se": 1, "clk": 1},
+        {"d": 0, "se": 0, "clk": 0}, {"d": 0, "se": 0, "clk": 1},
+    ]
+    rows = [simulator.step(event) for event in events]
+    assert [row["outputs"]["q"] for row in rows] == ["X", "0", "0", "1", "1", "0"]
+    assert all(row["converged"] for row in rows)
