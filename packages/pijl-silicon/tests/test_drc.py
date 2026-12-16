@@ -573,10 +573,15 @@ def test_gf180_active_varactor_synonyms_use_installed_cif_definition():
     assert resolver.derived_synonyms["mvnvaractor"] == "mvnvar"
     expected = resolver.evaluate("mvnvar")
     np.testing.assert_array_equal(resolver.evaluate("mvnvaractor"), expected)
-    # The whole alias still has a distinct, real unresolved member.
-    with pytest.raises(ValueError, match="ldndiff"):
+    # The long all-diffusion alias's LDD residue members are now resolved.
+    resolver.selector("*mvndiff,*mvnsd,*mvndiode,mvndiffres,hvnfet,mvnfet,"
+                      "mvnnfet,mvnvaractor,*mvnndiode,mvncap,*ldndiff,"
+                      "*srammvndiff,srammvnfet")
+    assert "ldndiff" in resolver.geometry
+    assert resolver.geometry["ldndiff"].size == 0
+    # The shorter alias still has a distinct, real unresolved member.
+    with pytest.raises(ValueError, match="RESDEF"):
         resolver.evaluate("alldiffmv")
-    assert "ldndiff" not in resolver.geometry
 
 def test_gf180_absent_declared_resdef_is_empty_poly_is_source_backed():
     raw = {"POLY2": [(0, 0, 1000, 1000)], "POLYTXT": [], "COMP": [],
@@ -591,3 +596,51 @@ def test_gf180_via_uses_installed_cif_contact_plane():
     assert resolver.derived_synonyms["via1"] == "m2c"
     # CIF grow 130 / shrink 130 restores the drawn 1000 nm square.
     assert resolver.evaluate("via1").tolist() == [[0, 0, 1000, 1000]]
+
+
+def test_gf180_ldd_active_is_raw_contact_residue_not_ordinary_mvndiff():
+    from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
+
+    raw = {
+        "COMP": [(0, 0, 1000, 1000)],
+        "DUALGATE": [(0, 0, 1000, 1000)],
+        "NPLUS": [(0, 0, 1000, 1000)],
+        "METAL1": [(0, 0, 1000, 1000)],
+        "CONTACT": [(200, 200, 400, 400)],
+    }
+    resolver = DerivedLayerResolver(source_spec("gf180mcu", "/opt/pdks"), raw)
+    # gf180mcuD-cifout maps ldndiff to MVNSD, but cifin has no such stream.
+    # CIFtech's contact mask supplies the active residue at the raw cut.
+    assert resolver.contact_residues == {
+        "ldndiff": "mvndifcheck", "ldpdiff": "mvpdifcheck"
+    }
+    assert resolver.selector("mvndiff").tolist() == [[0, 0, 1000, 1000]]
+    assert resolver.selector("ldndiff").tolist() == [[200, 200, 400, 400]]
+    assert resolver.selector("ldpdiff").size == 0
+    assert resolver.selector("ldndc").tolist() == [[200, 200, 400, 400]]
+    assert resolver.selector("ldpdc").tolist() == [[200, 200, 400, 400]]
+
+
+def test_gf180_ldd_residue_requires_cut_and_preserves_alias_blockers():
+    from pijl_silicon.drc.derived import DerivedLayerResolver, UnresolvedSelectorError, source_spec
+
+    active = {
+        "COMP": [(0, 0, 1000, 1000)],
+        "DUALGATE": [(0, 0, 1000, 1000)],
+        "NPLUS": [(0, 0, 1000, 1000)],
+        "METAL1": [(0, 0, 1000, 1000)],
+        "CONTACT": [],
+    }
+    resolver = DerivedLayerResolver(source_spec("gf180mcu", "/opt/pdks"), active)
+    assert resolver.selector("mvndiff").size > 0
+    assert resolver.selector("ldndiff").size == 0
+    assert resolver.selector("ldndc").size == 0
+    with pytest.raises(UnresolvedSelectorError, match="contact"):
+        resolver.selector("contact")
+    with pytest.raises(UnresolvedSelectorError, match="comp"):
+        resolver.selector("comp")
+    with pytest.raises(UnresolvedSelectorError, match="RESDEF"):
+        resolver.selector("poly")
+    # No unrelated selector failure may be hidden by the LDD projection.
+    with pytest.raises(UnresolvedSelectorError):
+        resolver.selector("alldiffmv")

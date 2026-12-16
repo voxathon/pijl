@@ -427,6 +427,23 @@ class DerivedLayerResolver:
                     self.copyup_declarations.append((definition.name, definition.lineno, index,
                                                      tuple(operands), bare_operand))
         self.check_copyups = {name: tuple(entries) for name, entries in self.check_copyups.items()}
+        # CIFtech adds each contact residue to the contact's CIF paint mask.
+        # Project raw contact cuts through the copied-up active residue plane
+        # used by the installed contact predicates.  This is an input-side
+        # residue projection, not a claim that an ordinary active contact is
+        # an LDD device.  GF180 ldndc has no standalone CIF declaration; its
+        # active residue is nevertheless the mvndifcheck plane at CONTACT.
+        self.contact_residues: dict[str, str] = {}
+        self.contact_cuts: dict[str, str] = {}
+        if spec.family == "gf180mcuD":
+            for contact, check_plane in (("ldndc", "mvndifcheck"),
+                                         ("ldpdc", "mvpdifcheck")):
+                if contact in self.contacts and check_plane in self.check_definitions:
+                    residue = self.contacts[contact][0]
+                    if residue not in self.definitions:
+                        self.contact_residues[residue] = check_plane
+                if contact in self.contacts and contact not in self.definitions:
+                    self.contact_cuts[contact] = "CONT"
         self.ignored_sources = parser.ignored_sources
         self.label_sources = parser.label_sources
         # Magic's aliases table uses physical type names; these are aliases of
@@ -484,6 +501,8 @@ class DerivedLayerResolver:
         clone.check_copyups = self.check_copyups
         clone.copyup_declarations = self.copyup_declarations
         clone.check_definitions = self.check_definitions
+        clone.contact_residues = self.contact_residues
+        clone.contact_cuts = self.contact_cuts
         clone.ignored_sources = self.ignored_sources
         clone.output_identities = self.output_identities
         clone.label_sources = self.label_sources
@@ -693,6 +712,16 @@ class DerivedLayerResolver:
         if name in self.geometry:
             return self.geometry[name]
         definition = self.definitions.get(name)
+        if definition is None and name in self.contact_cuts:
+            result = self._source(self.contact_cuts[name])
+            self.geometry[name] = result
+            return result
+        if definition is None and name in self.contact_residues:
+            # Raw CONTACT is intersected with the already-derived active
+            # residue; CONTACT itself is never grown into a contact marker.
+            result = self._and(self._source("CONT"), self._source(self.contact_residues[name]))
+            self.geometry[name] = result
+            return result
         if definition is None and name in self.derived_synonyms:
             target = self.derived_synonyms[name]
             result = self.evaluate(target)
@@ -828,6 +857,8 @@ class DerivedLayerResolver:
                 "aliases": len(self.aliases), "contacts": len(self.contacts),
                 "copyup_check_planes": sorted(self.check_definitions),
                 "copyup_hierarchy_destinations": hierarchy_copyups,
+                "contact_residues": dict(sorted(self.contact_residues.items())),
+                "contact_cuts": dict(sorted(self.contact_cuts.items())),
                 "resolved": resolved, "unresolved": unresolved}
 
     def resolve_deck(self, deck: Any, *, allow_unused: bool = False) -> dict[str, np.ndarray]:
