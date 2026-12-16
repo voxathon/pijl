@@ -273,9 +273,11 @@ def test_real_cell_drc_comparison_preserves_execution_blocker():
     report = compare_cell_drc.compare(root, "gf180mcu", ["gf180mcu_fd_sc_mcu7t5v0__nand2_1"])
     assert report["counts"]["cells"] == 1
     assert report["counts"]["magic_valid"] == 1
-    # This test asserts honest preservation of either a real result or an
-    # explicit execution error; it never converts the latter into a pass.
-    assert report["counts"]["ours_valid"] + report["counts"]["ours_errors"] == 1
+    # Current-main blocker: assert the precise execution failure so this test
+    # cannot become a vacuous green if DRC later starts producing geometry.
+    assert report["counts"]["ours_errors"] == 1
     cell = report["cells"][0]
+    assert cell["ours"]["error_type"] == "ValueError"
+    assert "alldiffmv" in cell["ours"]["error"]
     assert cell["agreement"] is None
     assert cell["magic"]["reasons"] == []

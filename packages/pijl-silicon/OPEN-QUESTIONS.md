@@ -347,9 +347,10 @@ The runner returned nonzero, retained the valid Magic record and our error,
 and did not turn an execution failure into agreement. Current main also fails
 full-deck geometry resolution for sky130 (`*li`, `*m1`, and others) and
 ihp-sg13g2 (`*hvndiff`, `*m1`, and others). These are implementation blockers
-owned by DRC, not oracle skips. `oracle/drc_agreement.py` is only a raw-plane
-diagnostic: it covers 19/133 GF180 rules and explicitly records 121 uncovered
-rules; it must not be used as full per-rule parity evidence.
+owned by DRC, not oracle skips. A raw-plane diagnostic was rejected during review: it covered only 19/133
+GF180 rules and produced invalid clean/violation controls for derived/contact
+semantics. It is not included as agreement evidence and must not be used as
+full per-rule parity evidence.
 
 The checked-in ladder has 11 generic/macro netlists but no checked-in
 PDK-mapped placed/routed GDS or extracted physical designs. `pijl silicon drc`
