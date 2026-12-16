@@ -126,6 +126,10 @@ def cells_for(pdk, netlist: dict) -> tuple[Cell, ...]:
                                                     if q["direction"] == p["direction"]) == index + 1)
         if m.size is None or not m.site:
             raise ValueError(f"{pdk.name}: macro {macro} lacks LEF size/site")
+        macro_pins = {pin.name for pin in m.pins}
+        unknown_pins = sorted(set(mapping.values()) - macro_pins)
+        if unknown_pins:
+            raise ValueError(f"{raw['id']}: macro {macro} has no mapped pin(s) {unknown_pins}")
         width, height = m.size
         cells.append(Cell(raw["id"], kind, macro, _um(width, units), _um(height, units), mapping))
     names = [cell.name for cell in cells]
@@ -375,6 +379,8 @@ def _nets(netlist, cells, pins):
                 connections.append((c.name, pin))
             elif end["pin"] in valid_pins:
                 connections.append(("PIN", end["pin"]))
+            else:
+                raise ValueError(f"net {net.get('name')}: undeclared top-level pin {end['pin']!r}")
         result.append({"name": net["name"], "connections": connections})
     return tuple(result)
 
