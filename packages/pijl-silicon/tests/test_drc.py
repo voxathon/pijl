@@ -22,9 +22,9 @@ def test_width_spacing_area_and_determinism():
     )
     layers = {
         "metal1": np.array([
-            [0, 0, 200, 1000],          # width 200 violation
-            [1000, 0, 1400, 400],       # width 400, area 160000 clean
-            [1500, 0, 1800, 400],       # 100 nm spacing violation
+            [0, 0, 200, 1000],
+            [1000, 0, 1400, 400],
+            [1500, 0, 1800, 400],
         ])
     }
     r1 = drc.check(deck, layers)
@@ -45,13 +45,12 @@ def test_spacing_corner_and_touching_modes():
     layers_touch = {"a": np.array([[0, 0, 100, 100]]),
                     "b": np.array([[100, 0, 200, 100]])}
     assert drc.check(touching_illegal, layers_touch)["violations"][0]["value"] == 0
-    layers_overlap = {"a": np.array([[0, 0, 150, 100]]),
+    layers_overlap = {"a": np.array([[0, 0, 150, 100],]),
                       "b": np.array([[100, 0, 200, 100]])}
     assert drc.check(touching_ok, layers_overlap)["ok"] is True
 
 
 def test_merge_layer_disjoint_and_surround_directional():
-    # Two abutting rectangles become one 400x400 shape, satisfying width.
     layers = {"m1": np.array([[0, 0, 200, 400], [200, 0, 400, 400]]),
               "v1": np.array([[100, 100, 200, 200]])}
     deck = drc.parse_deck("rule W width m1 300\n")
@@ -63,7 +62,6 @@ def test_merge_layer_disjoint_and_surround_directional():
 
 
 def test_polygon_decomposition_and_alias():
-    # L shape: vertical 100x300 + horizontal 300x100, merged/exact strips.
     poly = [[0, 0], [100, 0], [100, 300], [300, 300], [300, 400], [0, 400]]
     rects = drc.rectangles_from_polygons({"poly": [poly]})
     total = sum((r[2]-r[0])*(r[3]-r[1]) for r in rects)
@@ -93,7 +91,6 @@ def test_check_layers_layer_datatype_and_dict_records():
     recs = [
         {"layer": 34, "datatype": 0, "points": [[0, 0], [100, 0], [100, 500], [0, 500]]},
     ]
-    # GDS numbers need a deck using those names; check adapter shape handling.
     r2 = drc.check_layers("rule W width 34 230\n", recs)
     assert [v["rule"] for v in r2["violations"]] == ["W"]
     r3 = drc.check_layers(deck, {"metal1": np.array([[0, 0, 400, 500]])})
@@ -101,14 +98,11 @@ def test_check_layers_layer_datatype_and_dict_records():
 
 
 def test_geometry_l_shape_and_corner_euclidean():
-    # L: 200 nm vertical stem with 500 nm foot. The stem is a real narrow
-    # run, but the wide horizontal foot is not split into false violations.
     poly = [[0, 0], [500, 0], [500, 400], [200, 400], [200, 1000], [0, 1000]]
     rects = drc.rectangles_from_polygons({"m": [poly]})
     r = drc.check("rule W width m 230\n", {"m": rects})
     assert r["violations"]
     assert all(v["value"] == 200 for v in r["violations"])
-    # Two rectangles separated by 100 in x and 200 in y are 223.607 apart.
     layers = {"m": np.array([[0, 0, 100, 100], [200, 300, 300, 400]])}
     d = drc.check("rule S spacing m m 230 touching_ok\n", layers)
     assert d["violations"][0]["value"] == 224
@@ -117,8 +111,6 @@ def test_geometry_l_shape_and_corner_euclidean():
 
 
 def test_area_connected_union_not_rectangle_sum():
-    # Two touching 300x400 rectangles are one legal 240000 area shape,
-    # despite each individually being below a 200000 limit.
     d = drc.check("rule A area m 200000\n", {"m": [[0, 0, 300, 400], [300, 0, 600, 400]]})
     assert d["ok"] is True
 
@@ -130,3 +122,64 @@ def test_gf180mcu_source_deck_has_core_rules():
     assert gf180mcu_deck().as_dict() == GF180MCU_DECK.as_dict()
     r = drc.check(GF180MCU_DECK, {"m1": [[0, 0, 200, 500]]})
     assert r["violations"][0]["rule"] == "M1.1"
+
+
+def test_magic_translator_is_explicit_and_scaled():
+    from pijl_silicon.drc.magic import translate_magic_drc
+    result = translate_magic_drc('''drc
+ variants *
+ width m1 140 "M1 width"
+ area m1 56100 170 "M1 area"
+ spacing m1 m1 140 touching_ok "M1 spacing"
+ spacing m1 dnwell 4500 surround_ok "derived spacing"
+ overhang m1 poly 80 "unsupported"
+end
+''', scalefactor=10, name="test")
+    assert [(r.kind, r.value, r.value2) for r in result.deck.rules] == [
+        ("width", 140, 0), ("area", 56100, 170), ("spacing", 140, 0)]
+    assert len(result.unsupported) == 2
+    assert "surround_ok" in result.unsupported[0].reason
+    assert "overhang" in result.unsupported[1].reason
+    assert result.source_rules == 5
+
+
+def test_sky130_deck_values_and_coverage():
+    from pijl_silicon.drc.sky130 import deck, source_report, unsupported_rules
+    d = deck()
+    assert len(d.rules) == 175
+    assert d.as_dict() == deck().as_dict()
+    rules = {r.name: r for r in d.rules}
+    assert rules["met1.1"].value == 140
+    assert rules["met1.2"].value == 140
+    assert rules["li.6"].value == 56100
+    assert rules["li.6"].value2 == 170
+    assert rules["poly.1a"].value == 150
+    assert rules["licon.1"].value == 170
+    report = source_report()
+    assert report["source_sha256"] == "4497b06a8cdae7ce41b3c996fde8154ef82067c2e705031f581d2fa8be0f4d01"
+    assert report["source_statements"] == report["translated"] + report["excluded"]
+    assert len(unsupported_rules()) == 111
+    assert any("edge4way" in reason for _, reason in unsupported_rules())
+    assert drc.check(d, {"*li": [[0, 0, 300, 300]]})["ok"] is True
+    assert drc.check(d, {"*li": [[0, 0, 100, 100]]})["ok"] is False
+
+
+def test_ihp_deck_values_and_coverage():
+    from pijl_silicon.drc.ihp_sg13g2 import deck, source_report, unsupported_rules
+    d = deck()
+    assert len(d.rules) == 211
+    assert d.as_dict() == deck().as_dict()
+    rules = {r.name: r for r in d.rules}
+    assert rules["M1.a"].value == 160
+    assert rules["M1.b"].value == 180
+    assert rules["M1.d"].value == 90000
+    assert rules["M1.d"].value2 == 160
+    assert rules["Gat.a"].value == 130
+    assert rules["Cnt.a"].value == 160
+    report = source_report()
+    assert report["source_sha256"] == "d22e996199253a8061e9fddeca0c61317a485cc0c8e7b7ea7ed690093bcfb316"
+    assert report["source_statements"] == report["translated"] + report["excluded"]
+    assert len(unsupported_rules()) == 161
+    assert any("cifspacing" in reason for _, reason in unsupported_rules())
+    assert drc.check(d, {"*m1": [[0, 0, 400, 400]]})["ok"] is True
+    assert drc.check(d, {"*m1": [[0, 0, 100, 100]]})["ok"] is False
