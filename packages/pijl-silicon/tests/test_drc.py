@@ -480,14 +480,15 @@ def test_copyup_barediff_uses_uncovered_diffusion_not_raw_empty_plane():
 
 
 @pytest.mark.slow
-def test_copyup_into_raw_type_requires_real_hierarchy():
+def test_copyup_raw_destination_keeps_local_paint_and_reports_hierarchy():
     resolver = drc.derived.DerivedLayerResolver(
         drc.derived.source_spec("gf180mcu", "/opt/pdks"),
         {"DIFF": [(0, 0, 300, 300)], "POLY": [(0, 0, 300, 300)],
          "PPLUS": [], "NPLUS": []},
     )
-    with pytest.raises(ValueError, match="requires hierarchy"):
-        resolver.selector("gentrans")
+    # Local source paint is still usable for downstream selectors.  No parent
+    # DIFF copy is fabricated, and every raw destination remains listed.
+    assert resolver.selector("gentrans").tolist() == [[0, 0, 300, 300]]
     assert resolver.report()["copyup_hierarchy_destinations"] == [
         "CONT", "DIFF", "DIODE", "MET1", "NPLUS", "POLY", "PPLUS"
     ]

@@ -396,11 +396,11 @@ class DerivedLayerResolver:
         self.check_copyups: dict[str, tuple[tuple[str, int, int, bool], ...]] = {}
         self.copyup_declarations: list[tuple[str, int, int, tuple[str, ...], bool]] = []
         self.check_definitions: dict[str, CifDefinition] = {}
+        self.copyup_declarations: list[tuple[str, int, int, tuple[str, ...], bool]] = []
         for definition in definitions:
             for index, (operation, operands) in enumerate(definition.operations):
                 if operation != "copyup":
                     continue
-                forwarding = definition.temporary and definition.sources == operands
                 bare_operand = not definition.sources
                 for operand in operands:
                     if operand not in self.raw_identities:
@@ -704,15 +704,12 @@ class DerivedLayerResolver:
                     elif operation == "shrink":
                         result = self._grow(result, -int(operand))
                     elif operation == "copyup":
-                        # A bare self-copy is the parent operation only.  For
-                        # sourced declarations, copying into a raw type needs
-                        # a parent plane; check planes are accumulated locally
-                        # by _evaluate_check, not by a second union here.
-                        for operand_name in operand:
-                            if operand_name in self.raw_identities and current.sources:
-                                raise UnresolvedSelectorError(
-                                    f"CIF copyup at line {current.lineno} for {name} into raw/derived "
-                                    f"plane {operand_name!r} requires hierarchy")
+                        # Keep local source paint.  Raw destinations require
+                        # hierarchy, but their operands are still source-backed
+                        # local contributions to this declaration.  Parent-cell
+                        # copies cannot be fabricated in a flattened resolver;
+                        # the report lists every such destination explicitly.
+                        pass
                     else:
                         raise UnresolvedSelectorError(
                             f"CIF {operation} at line {current.lineno} for {name} is not implemented")
