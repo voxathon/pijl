@@ -92,3 +92,26 @@ def test_gds_adapter_preserves_identity_and_rejects_derived_selector(monkeypatch
     with pytest.raises(ValueError, match="comp_mv"):
         adapter.gds_polygons(load("gf180mcu"), Library(),
                              parse_deck("rule D width comp_mv 300\n"))
+
+
+
+@pytest.mark.parametrize("name,module_name", [
+    ("gf180mcu", "gf180mcu"), ("sky130", "sky130"), ("ihp-sg13g2", "ihp_sg13g2"),
+])
+def test_real_pdk_flatten_nm_and_unmapped_inventories(name, module_name):
+    import importlib
+    from pijl_silicon.io import gds
+    from pijl_silicon.pdk.gds_adapter import gds_polygons
+
+    pdk = load(name)
+    library = gds.read(pdk.cell_gds_path)
+    cell = library.structures[0].name
+    converted = gds.convert_to_dbu(gds.flatten_gds(library, top=cell), 1000)
+    assert converted.dbu_per_um == 1000
+    assert converted.shapes
+    assert all(shape.points.dtype.name == "int64" for shape in converted.shapes)
+    # Full vendor decks contain derived Magic paint identities. They must stop
+    # adaptation, not disappear into an apparently clean geometry set.
+    module = importlib.import_module(f"pijl_silicon.drc.{module_name}")
+    with pytest.raises(ValueError, match="deck layers lack source-backed GDS mappings"):
+        gds_polygons(pdk, library, module.deck(), top=cell)
