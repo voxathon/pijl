@@ -497,13 +497,13 @@ class LayoutContractDiagnosticTests(unittest.TestCase):
 
     def gds(self, path, texts):
         import struct
-        body = self.rec(0x06, 0x02, b"\0" * 24) + self.rec(0x05, 0x06, b"inverter")
+        body = self.rec(0x05, 0x02, b"\0" * 24) + self.rec(0x06, 0x06, b"inverter")
         for layer, dtype, name in texts:
             body += self.rec(0x0C, 0x00) + self.rec(0x0D, 0x02, struct.pack(">h", layer))
             body += self.rec(0x16, 0x02, struct.pack(">h", dtype))
-            body += self.rec(0x03, 0x03, struct.pack(">3i", 0, 0, 0))
+            body += self.rec(0x10, 0x03, struct.pack(">2i", 0, 0))
             body += self.rec(0x19, 0x06, name.encode("ascii") + (b"\0" if len(name) % 2 else b""))
-            body += self.rec(0x10, 0x00)
+            body += self.rec(0x11, 0x00)
         body += self.rec(0x07, 0x00) + self.rec(0x04, 0x00)
         path.write_bytes(body)
 
@@ -567,3 +567,61 @@ class LayoutContractDiagnosticTests(unittest.TestCase):
             self.gds(path, [])
             with self.assertRaisesRegex(ValueError, "no structure"):
                 module.scan_gds(path, "other")
+
+    def test_box_does_not_hide_structure_and_later_sref_is_retained(self):
+        module = load("layout_diagnostics")
+        import struct
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "box.gds"
+            body = self.rec(0x05, 0x02, b"\0" * 24) + self.rec(0x06, 0x06, b"inverter")
+            body += self.rec(0x2D, 0x02) + self.rec(0x11, 0x00)
+            body += self.rec(0x0A, 0x00) + self.rec(0x12, 0x06, b"child\0")
+            body += self.rec(0x10, 0x03, struct.pack(">2i", 0, 0)) + self.rec(0x11, 0x00)
+            body += self.rec(0x07, 0x00) + self.rec(0x04, 0x00)
+            path.write_bytes(body)
+            report = module.scan_gds(path, "inverter")
+        self.assertEqual(report["structures"], ["inverter"])
+        self.assertEqual(report["references"], [{"structure": "inverter", "reference": "child"}])
+
+    @pytest.mark.skipif(not Path("/opt/pdks").is_dir(), reason="PDKs not installed")
+    def test_reads_real_gf_library_and_pin_text(self):
+        module = load("layout_diagnostics")
+        import os
+        root = Path(os.environ.get("PDK_ROOT", "/opt/pdks"))
+        versions = list((root / "ciel" / "gf180mcu" / "versions").glob("*/gf180mcuD"))
+        if not versions:
+            self.skipTest("GF180 PDK not installed")
+        path = versions[0] / "libs.ref/gf180mcu_fd_sc_mcu7t5v0/gds/gf180mcu_fd_sc_mcu7t5v0.gds"
+        report = module.gds_report(path, "gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__inv_1", ["I", "ZN", "VDD", "VSS", "VNW", "VPW"])
+        self.assertTrue(report["port_contract_met"])
+        self.assertEqual(report["missing_ports"], [])
+        self.assertGreater(len(report["structures"]), 10)
+
+
+class RoutedNetgenPredicateRegressionTests(unittest.TestCase):
+    def test_unique_devices_with_missing_pins_is_not_lvs_match(self):
+        module = load("layout_verification")
+        raw = "Result: Circuits match uniquely.\nLVS Done.\n"
+        log = """Netlists match uniquely.
+Subcircuit pins:
+a | (no matching pin)
+VSS | (no pins) **Mismatch**
+Cell pin lists for inverter and inverter altered to match.
+Circuits match uniquely.
+"""
+        result = module.lvs_predicate(raw, log, 0)
+        self.assertTrue(result["circuits_match_uniquely"])
+        self.assertTrue(result["netlists_match_uniquely"])
+        self.assertTrue(result["pin_mismatch_reported"])
+        self.assertTrue(result["missing_pin_reported"])
+        self.assertFalse(result["valid"])
+
+    def test_lvs_done_but_not_checked_is_not_valid(self):
+        module = load("layout_verification")
+        result = module.lvs_predicate(
+            "Result: Verify: cell x has no elements and/or nodes. Not checked.\nLVS Done.\n",
+            "Circuit x contains no devices.\nNot checked.\n", 0)
+        self.assertTrue(result["lvs_done"])
+        self.assertTrue(result["not_checked_reported"])
+        self.assertFalse(result["valid"])
+        self.assertFalse(result["mismatch_valid"])

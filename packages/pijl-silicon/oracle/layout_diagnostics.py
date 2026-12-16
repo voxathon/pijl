@@ -16,7 +16,8 @@ from typing import Iterable
 # ports belong here.  In particular GF180 34/0 is drawing, not text.
 TEXT_LAYERS = {
     "gf180mcu": {"m1": (34, 10), "m2": (36, 10), "m3": (42, 10),
-                 "m4": (46, 10), "m5": (81, 10)},
+                 "m4": (46, 10), "m5": (81, 10),
+                 "nwell": (21, 10), "pwell": (204, 10)},
     "sky130": {"m1": (68, 16), "m2": (69, 16), "m3": (70, 16),
                "m4": (71, 16), "m5": (72, 16)},
     "ihp-sg13g2": {"m1": (8, 2), "m2": (10, 2), "m3": (30, 2),
@@ -52,9 +53,9 @@ def scan_gds(path: Path, cell: str) -> dict:
     current: list[dict] | None = None
     element: dict | None = None
     for offset, kind, dtype, payload in records(path.read_bytes()):
-        if kind == 0x06:  # BGNSTR
+        if kind == 0x05:  # BGNSTR
             current = []
-        elif kind == 0x05 and dtype == 0x06:  # STRNAME (ASCII)
+        elif kind == 0x06 and dtype == 0x06:  # STRNAME (ASCII)
             if current is None:
                 raise ValueError(f"STRNAME outside structure at byte {offset}")
             name = text(payload)
@@ -66,9 +67,9 @@ def scan_gds(path: Path, cell: str) -> dict:
             element = None
         elif current is None:
             continue
-        elif kind == 0x10:  # ENDEL
+        elif kind == 0x11:  # ENDEL
             element = None
-        elif kind in (0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0F):
+        elif kind in (0x08, 0x09, 0x0A, 0x0B, 0x0C) or (kind == 0x2D and dtype == 0x02):
             element = {"kind": kind, "fields": []}
             current.append(element)
         elif element is not None:
@@ -79,6 +80,7 @@ def scan_gds(path: Path, cell: str) -> dict:
         raise ValueError(f"GDS has no structure {cell!r}; available={sorted(structures)!r}")
     texts = []
     references = []
+    boundaries = []
     counts = {}
     for structure, elements in structures.items():
         for item in elements:
@@ -90,23 +92,34 @@ def scan_gds(path: Path, cell: str) -> dict:
                     layer = integer2(payload)
                 elif kind in (0x0E, 0x16):
                     datatype = integer2(payload)
-                elif kind in (0x02, 0x19):
+                elif kind in (0x12, 0x19):
                     name = text(payload)
-                elif kind == 0x03:
+                elif kind == 0x10:
                     xy = payload
             if item["kind"] == 0x0C:
-                if xy is None or len(xy) != 12:
+                if xy is None or len(xy) != 8:
                     raise ValueError("GDS TEXT must have one XY point")
-                values = struct.unpack(">3i", xy)
+                values = struct.unpack(">2i", xy)
                 texts.append({"structure": structure, "layer": layer,
                               "texttype": datatype, "text": name,
-                              "xy_dbu": [values[0], values[2]]})
+                              "xy_dbu": [values[0], values[1]]})
             elif item["kind"] in (0x0A, 0x0B):
                 references.append({"structure": structure, "reference": name})
+            elif item["kind"] == 0x08:
+                if xy is None or len(xy) % 8 or len(xy) < 32:
+                    raise ValueError("GDS BOUNDARY requires closed XY points")
+                points = [struct.unpack_from(">2i", xy, i)
+                          for i in range(0, len(xy), 8)]
+                if points[0] != points[-1]:
+                    raise ValueError("GDS BOUNDARY is not closed")
+                boundaries.append({"structure": structure, "layer": layer,
+                                   "datatype": datatype, "xy_dbu": points})
     return {"path": str(path), "cell": cell, "structures": sorted(structures),
             "top_element_counts": {k: v for k, v in counts.items()
                                    if k.startswith(cell + ":")},
-            "texts": texts, "references": references}
+            "texts": [x for x in texts if x["structure"] == cell],
+            "references": [x for x in references if x["structure"] == cell],
+            "boundaries": [x for x in boundaries if x["structure"] == cell]}
 
 
 def gds_report(path: Path, family: str, cell: str, ports: Iterable[str]) -> dict:
