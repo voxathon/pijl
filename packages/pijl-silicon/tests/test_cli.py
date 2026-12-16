@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 
@@ -27,9 +28,59 @@ def test_unknown_pdk_is_rejected(capsys):
         raise AssertionError("unknown PDK accepted")
 
 
-def test_unimplemented_command_is_honest(capsys):
+def test_place_missing_input_is_honest(capsys):
     assert main(["place", "x.json", "--pdk", "sky130"]) == 1
-    assert "not implemented" in capsys.readouterr().err
+    assert "pijl silicon: place:" in capsys.readouterr().err
+
+
+def test_route_missing_input_is_honest(capsys):
+    assert main(["route", "missing.def", "--pdk", "gf180mcu"]) == 1
+    assert "pijl silicon: route:" in capsys.readouterr().err
+
+
+def test_sim_missing_input_is_honest(capsys):
+    assert main(["sim", "missing.spice", "--pdk", "gf180mcu"]) == 1
+    assert "pijl silicon: sim:" in capsys.readouterr().err
+
+
+def test_extract_missing_input_is_honest(capsys):
+    assert main(["extract", "missing.gds", "--pdk", "gf180mcu"]) == 1
+    assert "pijl silicon: extract:" in capsys.readouterr().err
+
+
+def test_place_cli_writes_def_and_json(tmp_path, capsys):
+    design = Path(__file__).parents[1] / "designs/inverter/v1/generic.json"
+    output = tmp_path / "placed.def"
+    report = tmp_path / "place.json"
+    argv = ["place", str(design), "--pdk", "gf180mcu", "--def", str(output),
+            "--json", str(report)]
+    assert main(argv) == 0
+    assert capsys.readouterr().out == ""
+    assert output.read_text().startswith("VERSION 5.8 ;\n")
+    assert json.loads(report.read_text())["pdk"] == "gf180mcu"
+    assert main(argv) == 0
+    assert output.read_bytes() and report.read_bytes().endswith(b"\n")
+
+
+def test_sim_cli_runs_inline_spice_and_events(tmp_path, capsys):
+    source = tmp_path / "inv.spice"
+    source.write_text(""".subckt inv a y vdd vss
+xn y a vss vss nfet_05v0 w=1u l=0.5u
+xp y a vdd vdd pfet_05v0 w=1u l=0.5u
+.ends
+""")
+    events = tmp_path / "events.json"
+    events.write_text('[{"a": 0}, {"a": 1}]')
+    report = tmp_path / "sim.json"
+    argv = ["sim", str(source), "--pdk", "gf180mcu", "--cell", "inv",
+            "--inputs", str(tmp_path / "inputs.json"), "--events", str(events),
+            "--json", str(report)]
+    (tmp_path / "inputs.json").write_text('{"supplies": {"vdd": 1, "vss": 0}}')
+    assert main(argv) == 0
+    value = json.loads(report.read_text())
+    assert value["ok"] is True
+    assert [s["y"] for s in value["samples"]] == ["1", "0"]
+    assert capsys.readouterr().out == ""
 
 
 @pytest.mark.slow
