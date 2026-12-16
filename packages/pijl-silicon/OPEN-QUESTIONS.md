@@ -1620,3 +1620,46 @@ route/ea34 and rerun the original strict comparison separately.
 
 The live Magic-clean versus ours `NW.2a` disagreement remains unresolved;
 this LVS diagnostic does not alter any DRC expectation.
+
+### GF180 append-only resolved reference v1 (oracle/5262)
+
+On exact merged tip `d6e5892c07` (including the raw-CIF production change), the
+original v2 reference and its diagnostic remain byte-for-byte intact. A new
+oracle-owned producer, `gf180_resolved_reference_v1.py`, materializes only
+`gf180mcu-inverter-resolved/v1` in `oracle/`; it copies installed GF180 library
+lines 4894--4897 verbatim before the unchanged original wrapper. The source
+wrapper remains SHA-256
+`fc76be7778edad1f3552f139e0b08545f3ca17478a10dbe81808db074a8f2140`; the new
+artifact is
+`9d079cab6867139e1e71687817d0f5b2e031f4d049ea1e2e9cda43b8b9522dd0`.
+The producer emits a separate provenance manifest containing generator,
+wrapper, installed-library and child-definition hashes and an exact reproduction
+command. A unit control regenerates the committed bytes, checks child-first and
+wrapper-last ordering, and verifies that an input cannot be overwritten. This
+is an append-only, non-frozen reference version, not a replacement, fixture
+freeze, parity result or stage claim.
+
+Deterministic seed-0 placement/routing regenerated the same GDS SHA-256
+`854c0b53fdd6492410cb981efb9b7493b84726c183c98c1693d9e51a8e51be27`.
+The unchanged original strict comparison again returned 1:
+`drc_clean=true`, `lvs_match=false`, `negative_control_detected=false`,
+`valid=false`, positive log
+`f13b4acf20ea0b453e903c47ca3066b293e2dc0f214348548c3bd30e19026547`,
+with placeholder pin mismatches and original zero-device negative `Not checked`.
+Thus the core raw-CIF change does not alter this original-reference result.
+
+With the new reference and the same GDS, unchanged strict
+`layout_verification.py` returned 1: `drc_clean=true`, `lvs_match=true`,
+`negative_control_detected=false`, `valid=false`; positive log
+`6bcc5051ac2acd9d4ef5a2ead300aed6dc77983e1faad1bc8a936869cd1d8f99`.
+The overall RED is retained because unchanged strict negative editing removes
+the sole wrapper instance and netgen reports `Not checked`; that is not a valid
+negative control. Separately, the unchanged comparison predicate was applied
+to a temporary edit deleting exactly `X_i_0` from the new reference's installed
+child. Preflight recorded 2-to-1 real devices and no other edit; the source
+reference remained unchanged. Netgen returned a completed explicit mismatch
+with reference/extracted device counts 1/2, `not_checked_reported=false`,
+`mismatch_valid=true`, and log SHA-256
+`1377c52e5246b12f2b3c9a5b25b5e7aeab14961bb836390454f1c8619e976dde`.
+No auto-resolution, predicate, tolerance, deck, original artifact or original
+diagnostic was changed. Focused tests: 10 passed, 59 deselected.

@@ -1007,6 +1007,42 @@ class HierarchicalLVSDiagnosticTests(unittest.TestCase):
             module.definition_first_reference(definition, library, "child")
 
 
+class GF180ResolvedReferenceV1Tests(unittest.TestCase):
+    def test_committed_artifact_is_reproducible_and_preserves_sources(self):
+        module = load("gf180_resolved_reference_v1")
+        package = ORACLE.parent
+        original = package / "designs/inverter/v2/gf180mcu.reference.cdl"
+        committed = ORACLE / "gf180_inverter_resolved_v1.reference.cdl"
+        before = original.read_bytes()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            manifest = module.materialize(
+                original, root / "reference.cdl", root / "manifest.json",
+                pdk_root=Path("/opt/pdks"))
+            regenerated = (root / "reference.cdl").read_bytes()
+            self.assertEqual(regenerated, committed.read_bytes())
+            self.assertEqual(original.read_bytes(), before)
+            self.assertEqual(manifest["source_wrapper"]["sha256"], module.sha256(original))
+            self.assertEqual(manifest["generated_reference"]["sha256"], module.sha256(committed))
+            self.assertEqual(manifest["installed_library"]["child_first_line"], 4894)
+            self.assertEqual(manifest["installed_library"]["child_last_line"], 4897)
+            self.assertEqual(regenerated.index(b".SUBCKT gf180mcu_fd_sc_mcu7t5v0__inv_1"),
+                             regenerated.index(b"X_i_0") - len(
+                                 b".SUBCKT gf180mcu_fd_sc_mcu7t5v0__inv_1 I ZN VDD VNW VPW VSS\n"))
+            self.assertLess(regenerated.index(b".ENDS\n"), regenerated.index(before))
+            self.assertTrue(regenerated.endswith(before))
+            self.assertEqual(regenerated.count(b"X_i_"), 2)
+
+    def test_generator_refuses_to_replace_an_input(self):
+        module = load("gf180_resolved_reference_v1")
+        original = ORACLE.parent / "designs/inverter/v2/gf180mcu.reference.cdl"
+        before = original.read_bytes()
+        with self.assertRaisesRegex(ValueError, "input source"):
+            module.materialize(original, original, ORACLE / "must-not-exist.json",
+                            pdk_root=Path("/opt/pdks"))
+        self.assertEqual(original.read_bytes(), before)
+
+
 class RoutedNetgenPredicateRegressionTests(unittest.TestCase):
     def test_unique_devices_with_missing_pins_is_not_lvs_match(self):
         module = load("layout_verification")
