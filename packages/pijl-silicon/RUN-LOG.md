@@ -10,7 +10,12 @@
   --with numpy --with scipy --with pytest --with pyglet pytest -q
   -m 'not slow' packages/pijl-silicon/tests/test_cli.py
   packages/pijl-silicon/tests/test_pdk.py` gave **24 passed, 11 deselected in
-  34.14s**. This is focused evidence, not the still-pending unfiltered total.
+  34.14s**. The same core-only invocation **without `-m 'not slow'`** gave
+  **35 passed, 0 failed, 0 skipped in 145.10s**. A root delegation smoke,
+  `python -c 'from pijl.cli import main; raise SystemExit(main(["silicon",
+  "score", "inverter.json", "--pdk", "gf180mcu"]))'`, returned zero and a
+  complete null score with no `sta` key. These focused results are not the
+  still-pending full-package unfiltered total.
 * Live ownership boundary: io/7c09 owns the real place-output DEF PINS
   statement-grouping fix and its lossless/byte-stability regressions. Route
   handoff `0e6458a0d9` reports **7 passed, 5 deselected in 0.44s** for
