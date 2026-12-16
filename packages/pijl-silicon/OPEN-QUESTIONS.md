@@ -494,3 +494,72 @@ connectivity, or normalize this into a pass. Root cause and an actual
 routed-design LVS comparison remain open for route/IO. This supersedes only
 OQ-016's statement that no routed design had reached the workflow; it does
 not change the three installed-cell positive/negative control results.
+
+## OQ-018 — Integrated GF180 inverter has M1.1 DRC and no top ports
+
+At exact integrated main `bb4b8efde7` (route `600f0379c6`, hierarchical
+reference `da42a36701`), place and route both returned 0 and regenerated the
+same GDS independently. The oracle was run with `PDK_ROOT=/opt/pdks` and the
+actual checked-in hierarchical reference:
+
+```sh
+uv run --no-project --with numpy python -m pijl_silicon.cli \
+  place designs/inverter/v1/generic.json --pdk gf180mcu \
+  --def place.def --json place.json
+uv run --no-project --with numpy python -m pijl_silicon.cli \
+  route place.def --pdk gf180mcu --def route.def --json route.json \
+  --gds routed.gds
+python3 oracle/layout_verification.py gf180mcu --cell inverter \
+  --gds routed.gds --reference designs/inverter/v2/gf180mcu.reference.cdl \
+  --evidence-dir oracle-evidence --json oracle-evidence/report.json
+# exit 1
+```
+
+Artifact identities: routed GDS SHA-256
+`134b05737dfa796cb87e5b61de807c58dfce6b14d5d692b32ffe5549d505b1f8`;
+reference SHA-256
+`fc76be7778edad1f3552f139e0b08545f3ca17478a10dbe81808db074a8f2140`.
+The corrected report has `valid=false`, `drc_clean=false`,
+`lvs_match=false`, and `negative_control_detected=false`.
+
+Magic reports exactly two DRC regions, both `Metal1 width < 0.23um (M1.1)`:
+
+```text
+internal [23,359,46,382]   = [115,1795,230,1910] nm
+internal [626,359,649,382] = [3130,1795,3245,1910] nm
+```
+
+The routed top has four Metal1 drawing boundaries (`34/0`) and one
+`gf180mcu_fd_sc_mcu7t5v0__inv_1` SREF, but **zero GDS TEXT elements**. Its
+left/right signal rectangles are respectively DBU
+`(-115,1680)-(115,1960)` and `(3245,1680)-(3475,1960)`; their narrow ends
+produce the two M1.1 boxes. Magic's earlier raw warning is retained:
+`CIF file read warning: Input off lambda grid by 2/5; snapped to grid.`
+DRC=0 was therefore a property of the earlier artifact, not this one.
+
+The designs reference is a valid hierarchical wrapper with top interface
+`inverter a y VDD VSS VNW VPW` and child instance
+`X0 a y VDD VNW VPW VSS gf180mcu_fd_sc_mcu7t5v0__inv_1`. Netgen 1.5.133
+finds one corresponding child instance and six top nets, but its `comp.out`
+shows `a`, `y`, `VDD`, `VNW`, `VPW` as `(no matching pin)`, `VSS` as
+`(no pins) **Mismatch**`, and says it altered the cell pin lists to match.
+Unique instance/device counts do not establish LVS. The previous predicate
+searched only stdout for pin mismatches and incorrectly accepted this case;
+`aa147ae7b9` searches the comparison log, rejects missing pins and
+`Not checked.`, and has focused regressions. This is oracle correctness
+evidence, not agreement or a new fixture.
+
+The required artifact contract for route is:
+
+* top signal and rail text on connected Metal1 (`a`, `y`, `VDD`, `VSS` at
+  `34/10`, with the exact reference names, not only the DEF names);
+* body text on the corresponding top body geometry (`VNW` at `21/10`,
+  `VPW` at `204/10`), not on Metal1;
+* legal-width terminal entry geometry and retained raw grid diagnostics;
+* hierarchical child connectivity exposed at those ports without renaming
+  nets to force agreement.
+
+These identities are read from the installed GF180 `inv_1` GDS and CIF input
+rules. The current open-device control degenerates to zero devices and
+`Not checked.` on the unlabelled layout, so it is correctly not counted as a
+valid negative control. DRC/LVS and fixture freeze remain unclaimed.
