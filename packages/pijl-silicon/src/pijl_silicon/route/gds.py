@@ -5,6 +5,7 @@ from pathlib import Path
 from ..io import gds as io
 from ..io import lef
 from .geometry import pin_access
+from . import _top_pin_geometry
 
 # LEF routing/via names to source-tracked Magic raw-GDS names.  This table is
 # deliberately explicit: numeric layer guessing and unknown-layer fallbacks
@@ -227,9 +228,13 @@ def write_routed_gds(result, path, pdk):
             # Do not flare a turn inside a cell PORT: child obstruction metal
             # does not merge with top metal for DRC.  The straight vertical
             # escape may widen; the horizontal trunk remains at LEF width.
+            terminal_box=None
             if any(_inside((b.x,b.y),box) for name,boxes in physical_terminals.values()
                    if name==layer.name for box in boxes):
-                if a.x!=b.x: width_dbu=round(layer.width*unit)
+                if a.x!=b.x:
+                    terminal_box=next(box for name,boxes in physical_terminals.values()
+                                      if name==layer.name for box in boxes
+                                      if _inside((b.x,b.y),box))
             width=max(1,coord(width_dbu))
             ax,ay,bx,by=coord(a.x),coord(a.y),coord(b.x),coord(b.y)
             if ay==by:

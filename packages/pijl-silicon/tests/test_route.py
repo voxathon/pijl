@@ -311,3 +311,22 @@ def test_real_sky130_between_track_li1_pins_route(seed):
                 step = round(layer.pitch * placed.units_per_micron)
                 base = round(layer.offset * placed.units_per_micron)
                 assert (coordinate - base) % step == 0
+
+@slow
+def test_real_gf180_gds_has_six_source_backed_labels(tmp_path):
+    """Exercise the real DEFPin placement and GDS label/geometry path."""
+    import json
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text
+    from pijl_silicon.route.gds import write_routed_gds
+    from pijl_silicon.io.gds import read
+    source = Path(__file__).parents[1] / "designs/inverter/v1/generic.json"
+    silicon_pdk = pdk.load("gf180mcu")
+    placed = defio.parse(text(place(silicon_pdk, json.loads(source.read_text()))))
+    result = route(placed, silicon_pdk)
+    output = tmp_path / "inverter.gds"
+    write_routed_gds(result, output, silicon_pdk)
+    top = read(output).structures[-1]
+    labels = {(e.string, e.layer, e.texttype) for e in top.elements if e.kind == 12}
+    assert labels == {("a",34,10),("y",34,10),("VDD",34,10),
+                      ("VSS",34,10),("VNW",21,10),("VPW",204,10)}
