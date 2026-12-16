@@ -267,9 +267,16 @@ def extract(source, pdk, top: str | None = None) -> ExtractionResult:
                 adjacent.append((i, rx1 <= x0))
         if len(adjacent) != 2 or adjacent[0][1] == adjacent[1][1]:
             raise ExtractionError(f"MOS at {channel.bbox} does not have two source/drain regions")
-        # Canonical terminal orientation: left active is drain, right source.
         adjacent.sort(key=lambda item: conducting[item[0]].bbox[0])
         left, right = adjacent[0][0], adjacent[1][0]
+        # Magic uses the power/ground-connected side as source for a single
+        # finger.  MOS D/S are otherwise symmetric; retain left-to-right as
+        # a deterministic tie-break rather than sorting terminal names.
+        def is_supply(net):
+            return net.upper() in {"VSS", "GND", "VGND", "VDD", "VPWR", "VNW", "VPW"}
+        left_net, right_net = names[net_for_region[left]], names[net_for_region[right]]
+        if is_supply(left_net) and not is_supply(right_net):
+            left, right = right, left
         dnet = names[net_for_region[left]]
         snet = names[net_for_region[right]]
         gate_index = len(nonfet) + next(i for i, r in enumerate(poly_regions) if touches_positive(r, channel))
