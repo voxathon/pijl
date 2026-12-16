@@ -156,6 +156,7 @@ def lvs_predicate(raw: str, comparison_log: str, returncode: int = 0) -> dict:
     explicit_mismatch = "Result: Netlists do not match." in raw
     log_explicit_mismatch = "Netlists do not match." in comparison_log
     done = "LVS Done." in raw
+    log_present = bool(comparison_log.strip())
     return {
         "circuits_match_uniquely": circuit,
         "netlists_match_uniquely": nets,
@@ -166,10 +167,15 @@ def lvs_predicate(raw: str, comparison_log: str, returncode: int = 0) -> dict:
         "explicit_mismatch": explicit_mismatch,
         "log_explicit_mismatch": log_explicit_mismatch,
         "lvs_done": done,
+        "comparison_log_present": log_present,
         "valid": (returncode == 0 and circuit and nets and not pin_mismatch
                   and not missing_pin and not not_checked and done),
-        "mismatch_valid": returncode == 0 and explicit_mismatch
-                          and log_explicit_mismatch and done and not circuit and not nets,
+        # A Tcl traceback may contain a partially printed mismatch sentence
+        # and still exit zero.  Without a nonempty detailed comparison log,
+        # that is an aborted control, not evidence that a fault was detected.
+        "mismatch_valid": (returncode == 0 and log_present and explicit_mismatch
+                           and log_explicit_mismatch and done
+                           and not circuit and not nets),
     }
 
 
