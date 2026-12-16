@@ -1,0 +1,1062 @@
+{
+  "cells": [
+    {
+      "cell": "sky130_fd_sc_hd__or2_0",
+      "id": "ripple_adder_4/12/12",
+      "kind": "sky130_fd_sc_hd__or2_0",
+      "physical": {
+        "drive": 0,
+        "family": "or2",
+        "pin_map": {
+          "a": "A",
+          "b": "B",
+          "out": "X"
+        }
+      },
+      "pins": {
+        "ins": [
+          "A",
+          "B"
+        ],
+        "outs": [
+          "X"
+        ]
+      },
+      "source_generic_kind": "OR"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__xor2_1",
+      "id": "ripple_adder_4/12/6/5",
+      "kind": "sky130_fd_sc_hd__xor2_1",
+      "physical": {
+        "drive": 1,
+        "family": "xor2",
+        "pin_map": {
+          "a": "A",
+          "b": "B",
+          "out": "X"
+        }
+      },
+      "pins": {
+        "ins": [
+          "A",
+          "B"
+        ],
+        "outs": [
+          "X"
+        ]
+      },
+      "source_generic_kind": "XOR"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__and2_0",
+      "id": "ripple_adder_4/12/6/8",
+      "kind": "sky130_fd_sc_hd__and2_0",
+      "physical": {
+        "drive": 0,
+        "family": "and2",
+        "pin_map": {
+          "a": "A",
+          "b": "B",
+          "out": "X"
+        }
+      },
+      "pins": {
+        "ins": [
+          "A",
+          "B"
+        ],
+        "outs": [
+          "X"
+        ]
+      },
+      "source_generic_kind": "AND"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__xor2_1",
+      "id": "ripple_adder_4/12/7/5",
+      "kind": "sky130_fd_sc_hd__xor2_1",
+      "physical": {
+        "drive": 1,
+        "family": "xor2",
+        "pin_map": {
+          "a": "A",
+          "b": "B",
+          "out": "X"
+        }
+      },
+      "pins": {
+        "ins": [
+          "A",
+          "B"
+        ],
+        "outs": [
+          "X"
+        ]
+      },
+      "source_generic_kind": "XOR"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__and2_0",
+      "id": "ripple_adder_4/12/7/8",
+      "kind": "sky130_fd_sc_hd__and2_0",
+      "physical": {
+        "drive": 0,
+        "family": "and2",
+        "pin_map": {
+          "a": "A",
+          "b": "B",
+          "out": "X"
+        }
+      },
+      "pins": {
+        "ins": [
+          "A",
+          "B"
+        ],
+        "outs": [
+          "X"
+        ]
+      },
+      "source_generic_kind": "AND"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__or2_0",
+      "id": "ripple_adder_4/17/12",
+      "kind": "sky130_fd_sc_hd__or2_0",
+      "physical": {
+        "drive": 0,
+        "family": "or2",
+        "pin_map": {
+          "a": "A",
+          "b": "B",
+          "out": "X"
+        }
+      },
+      "pins": {
+        "ins": [
+          "A",
+          "B"
+        ],
+        "outs": [
+          "X"
+        ]
+      },
+      "source_generic_kind": "OR"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__xor2_1",
+      "id": "ripple_adder_4/17/6/5",
+      "kind": "sky130_fd_sc_hd__xor2_1",
+      "physical": {
+        "drive": 1,
+        "family": "xor2",
+        "pin_map": {
+          "a": "A",
+          "b": "B",
+          "out": "X"
+        }
+      },
+      "pins": {
+        "ins": [
+          "A",
+          "B"
+        ],
+        "outs": [
+          "X"
+        ]
+      },
+      "source_generic_kind": "XOR"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__and2_0",
+      "id": "ripple_adder_4/17/6/8",
+      "kind": "sky130_fd_sc_hd__and2_0",
+      "physical": {
+        "drive": 0,
+        "family": "and2",
+        "pin_map": {
+          "a": "A",
+          "b": "B",
+          "out": "X"
+        }
+      },
+      "pins": {
+        "ins": [
+          "A",
+          "B"
+        ],
+        "outs": [
+          "X"
+        ]
+      },
+      "source_generic_kind": "AND"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__xor2_1",
+      "id": "ripple_adder_4/17/7/5",
+      "kind": "sky130_fd_sc_hd__xor2_1",
+      "physical": {
+        "drive": 1,
+        "family": "xor2",
+        "pin_map": {
+          "a": "A",
+          "b": "B",
+          "out": "X"
+        }
+      },
+      "pins": {
+        "ins": [
+          "A",
+          "B"
+        ],
+        "outs": [
+          "X"
+        ]
+      },
+      "source_generic_kind": "XOR"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__and2_0",
+      "id": "ripple_adder_4/17/7/8",
+      "kind": "sky130_fd_sc_hd__and2_0",
+      "physical": {
+        "drive": 0,
+        "family": "and2",
+        "pin_map": {
+          "a": "A",
+          "b": "B",
+          "out": "X"
+        }
+      },
+      "pins": {
+        "ins": [
+          "A",
+          "B"
+        ],
+        "outs": [
+          "X"
+        ]
+      },
+      "source_generic_kind": "AND"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__or2_0",
+      "id": "ripple_adder_4/22/12",
+      "kind": "sky130_fd_sc_hd__or2_0",
+      "physical": {
+        "drive": 0,
+        "family": "or2",
+        "pin_map": {
+          "a": "A",
+          "b": "B",
+          "out": "X"
+        }
+      },
+      "pins": {
+        "ins": [
+          "A",
+          "B"
+        ],
+        "outs": [
+          "X"
+        ]
+      },
+      "source_generic_kind": "OR"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__xor2_1",
+      "id": "ripple_adder_4/22/6/5",
+      "kind": "sky130_fd_sc_hd__xor2_1",
+      "physical": {
+        "drive": 1,
+        "family": "xor2",
+        "pin_map": {
+          "a": "A",
+          "b": "B",
+          "out": "X"
+        }
+      },
+      "pins": {
+        "ins": [
+          "A",
+          "B"
+        ],
+        "outs": [
+          "X"
+        ]
+      },
+      "source_generic_kind": "XOR"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__and2_0",
+      "id": "ripple_adder_4/22/6/8",
+      "kind": "sky130_fd_sc_hd__and2_0",
+      "physical": {
+        "drive": 0,
+        "family": "and2",
+        "pin_map": {
+          "a": "A",
+          "b": "B",
+          "out": "X"
+        }
+      },
+      "pins": {
+        "ins": [
+          "A",
+          "B"
+        ],
+        "outs": [
+          "X"
+        ]
+      },
+      "source_generic_kind": "AND"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__xor2_1",
+      "id": "ripple_adder_4/22/7/5",
+      "kind": "sky130_fd_sc_hd__xor2_1",
+      "physical": {
+        "drive": 1,
+        "family": "xor2",
+        "pin_map": {
+          "a": "A",
+          "b": "B",
+          "out": "X"
+        }
+      },
+      "pins": {
+        "ins": [
+          "A",
+          "B"
+        ],
+        "outs": [
+          "X"
+        ]
+      },
+      "source_generic_kind": "XOR"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__and2_0",
+      "id": "ripple_adder_4/22/7/8",
+      "kind": "sky130_fd_sc_hd__and2_0",
+      "physical": {
+        "drive": 0,
+        "family": "and2",
+        "pin_map": {
+          "a": "A",
+          "b": "B",
+          "out": "X"
+        }
+      },
+      "pins": {
+        "ins": [
+          "A",
+          "B"
+        ],
+        "outs": [
+          "X"
+        ]
+      },
+      "source_generic_kind": "AND"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__or2_0",
+      "id": "ripple_adder_4/27/12",
+      "kind": "sky130_fd_sc_hd__or2_0",
+      "physical": {
+        "drive": 0,
+        "family": "or2",
+        "pin_map": {
+          "a": "A",
+          "b": "B",
+          "out": "X"
+        }
+      },
+      "pins": {
+        "ins": [
+          "A",
+          "B"
+        ],
+        "outs": [
+          "X"
+        ]
+      },
+      "source_generic_kind": "OR"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__xor2_1",
+      "id": "ripple_adder_4/27/6/5",
+      "kind": "sky130_fd_sc_hd__xor2_1",
+      "physical": {
+        "drive": 1,
+        "family": "xor2",
+        "pin_map": {
+          "a": "A",
+          "b": "B",
+          "out": "X"
+        }
+      },
+      "pins": {
+        "ins": [
+          "A",
+          "B"
+        ],
+        "outs": [
+          "X"
+        ]
+      },
+      "source_generic_kind": "XOR"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__and2_0",
+      "id": "ripple_adder_4/27/6/8",
+      "kind": "sky130_fd_sc_hd__and2_0",
+      "physical": {
+        "drive": 0,
+        "family": "and2",
+        "pin_map": {
+          "a": "A",
+          "b": "B",
+          "out": "X"
+        }
+      },
+      "pins": {
+        "ins": [
+          "A",
+          "B"
+        ],
+        "outs": [
+          "X"
+        ]
+      },
+      "source_generic_kind": "AND"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__xor2_1",
+      "id": "ripple_adder_4/27/7/5",
+      "kind": "sky130_fd_sc_hd__xor2_1",
+      "physical": {
+        "drive": 1,
+        "family": "xor2",
+        "pin_map": {
+          "a": "A",
+          "b": "B",
+          "out": "X"
+        }
+      },
+      "pins": {
+        "ins": [
+          "A",
+          "B"
+        ],
+        "outs": [
+          "X"
+        ]
+      },
+      "source_generic_kind": "XOR"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__and2_0",
+      "id": "ripple_adder_4/27/7/8",
+      "kind": "sky130_fd_sc_hd__and2_0",
+      "physical": {
+        "drive": 0,
+        "family": "and2",
+        "pin_map": {
+          "a": "A",
+          "b": "B",
+          "out": "X"
+        }
+      },
+      "pins": {
+        "ins": [
+          "A",
+          "B"
+        ],
+        "outs": [
+          "X"
+        ]
+      },
+      "source_generic_kind": "AND"
+    }
+  ],
+  "format": "pijl-silicon-cell-netlist",
+  "inputs": [
+    {
+      "name": "a",
+      "width": 4
+    },
+    {
+      "name": "b",
+      "width": 4
+    },
+    {
+      "name": "cin",
+      "width": 1
+    }
+  ],
+  "mapping_version": 2,
+  "name": "ripple_adder_4",
+  "nets": [
+    {
+      "drivers": [
+        {
+          "pin": "a[0]"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "ripple_adder_4/12/6/5",
+          "lane": 0,
+          "pin": "A"
+        },
+        {
+          "cell": "ripple_adder_4/12/6/8",
+          "lane": 0,
+          "pin": "A"
+        }
+      ],
+      "name": "__port/ripple_adder_4/1/0"
+    },
+    {
+      "drivers": [
+        {
+          "pin": "a[1]"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "ripple_adder_4/17/6/5",
+          "lane": 0,
+          "pin": "A"
+        },
+        {
+          "cell": "ripple_adder_4/17/6/8",
+          "lane": 0,
+          "pin": "A"
+        }
+      ],
+      "name": "__port/ripple_adder_4/1/1"
+    },
+    {
+      "drivers": [
+        {
+          "pin": "a[2]"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "ripple_adder_4/22/6/5",
+          "lane": 0,
+          "pin": "A"
+        },
+        {
+          "cell": "ripple_adder_4/22/6/8",
+          "lane": 0,
+          "pin": "A"
+        }
+      ],
+      "name": "__port/ripple_adder_4/1/2"
+    },
+    {
+      "drivers": [
+        {
+          "pin": "a[3]"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "ripple_adder_4/27/6/5",
+          "lane": 0,
+          "pin": "A"
+        },
+        {
+          "cell": "ripple_adder_4/27/6/8",
+          "lane": 0,
+          "pin": "A"
+        }
+      ],
+      "name": "__port/ripple_adder_4/1/3"
+    },
+    {
+      "drivers": [
+        {
+          "pin": "b[0]"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "ripple_adder_4/12/6/5",
+          "lane": 0,
+          "pin": "B"
+        },
+        {
+          "cell": "ripple_adder_4/12/6/8",
+          "lane": 0,
+          "pin": "B"
+        }
+      ],
+      "name": "__port/ripple_adder_4/12/2/0"
+    },
+    {
+      "drivers": [
+        {
+          "pin": "cin"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "ripple_adder_4/12/7/5",
+          "lane": 0,
+          "pin": "B"
+        },
+        {
+          "cell": "ripple_adder_4/12/7/8",
+          "lane": 0,
+          "pin": "B"
+        }
+      ],
+      "name": "__port/ripple_adder_4/12/3/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "ripple_adder_4/12/7/5",
+          "lane": 0,
+          "pin": "X"
+        }
+      ],
+      "loads": [
+        {
+          "pin": "sum[0]"
+        }
+      ],
+      "name": "__port/ripple_adder_4/12/4/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "ripple_adder_4/12/12",
+          "lane": 0,
+          "pin": "X"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "ripple_adder_4/17/7/5",
+          "lane": 0,
+          "pin": "B"
+        },
+        {
+          "cell": "ripple_adder_4/17/7/8",
+          "lane": 0,
+          "pin": "B"
+        }
+      ],
+      "name": "__port/ripple_adder_4/12/5/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "ripple_adder_4/12/6/5",
+          "lane": 0,
+          "pin": "X"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "ripple_adder_4/12/7/5",
+          "lane": 0,
+          "pin": "A"
+        },
+        {
+          "cell": "ripple_adder_4/12/7/8",
+          "lane": 0,
+          "pin": "A"
+        }
+      ],
+      "name": "__port/ripple_adder_4/12/6/3/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "ripple_adder_4/12/6/8",
+          "lane": 0,
+          "pin": "X"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "ripple_adder_4/12/12",
+          "lane": 0,
+          "pin": "A"
+        }
+      ],
+      "name": "__port/ripple_adder_4/12/6/4/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "ripple_adder_4/12/7/8",
+          "lane": 0,
+          "pin": "X"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "ripple_adder_4/12/12",
+          "lane": 0,
+          "pin": "B"
+        }
+      ],
+      "name": "__port/ripple_adder_4/12/7/4/0"
+    },
+    {
+      "drivers": [
+        {
+          "pin": "b[1]"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "ripple_adder_4/17/6/5",
+          "lane": 0,
+          "pin": "B"
+        },
+        {
+          "cell": "ripple_adder_4/17/6/8",
+          "lane": 0,
+          "pin": "B"
+        }
+      ],
+      "name": "__port/ripple_adder_4/17/2/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "ripple_adder_4/17/7/5",
+          "lane": 0,
+          "pin": "X"
+        }
+      ],
+      "loads": [
+        {
+          "pin": "sum[1]"
+        }
+      ],
+      "name": "__port/ripple_adder_4/17/4/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "ripple_adder_4/17/12",
+          "lane": 0,
+          "pin": "X"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "ripple_adder_4/22/7/5",
+          "lane": 0,
+          "pin": "B"
+        },
+        {
+          "cell": "ripple_adder_4/22/7/8",
+          "lane": 0,
+          "pin": "B"
+        }
+      ],
+      "name": "__port/ripple_adder_4/17/5/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "ripple_adder_4/17/6/5",
+          "lane": 0,
+          "pin": "X"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "ripple_adder_4/17/7/5",
+          "lane": 0,
+          "pin": "A"
+        },
+        {
+          "cell": "ripple_adder_4/17/7/8",
+          "lane": 0,
+          "pin": "A"
+        }
+      ],
+      "name": "__port/ripple_adder_4/17/6/3/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "ripple_adder_4/17/6/8",
+          "lane": 0,
+          "pin": "X"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "ripple_adder_4/17/12",
+          "lane": 0,
+          "pin": "A"
+        }
+      ],
+      "name": "__port/ripple_adder_4/17/6/4/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "ripple_adder_4/17/7/8",
+          "lane": 0,
+          "pin": "X"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "ripple_adder_4/17/12",
+          "lane": 0,
+          "pin": "B"
+        }
+      ],
+      "name": "__port/ripple_adder_4/17/7/4/0"
+    },
+    {
+      "drivers": [
+        {
+          "pin": "b[2]"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "ripple_adder_4/22/6/5",
+          "lane": 0,
+          "pin": "B"
+        },
+        {
+          "cell": "ripple_adder_4/22/6/8",
+          "lane": 0,
+          "pin": "B"
+        }
+      ],
+      "name": "__port/ripple_adder_4/2/2"
+    },
+    {
+      "drivers": [
+        {
+          "pin": "b[3]"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "ripple_adder_4/27/6/5",
+          "lane": 0,
+          "pin": "B"
+        },
+        {
+          "cell": "ripple_adder_4/27/6/8",
+          "lane": 0,
+          "pin": "B"
+        }
+      ],
+      "name": "__port/ripple_adder_4/2/3"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "ripple_adder_4/22/7/5",
+          "lane": 0,
+          "pin": "X"
+        }
+      ],
+      "loads": [
+        {
+          "pin": "sum[2]"
+        }
+      ],
+      "name": "__port/ripple_adder_4/22/4/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "ripple_adder_4/22/12",
+          "lane": 0,
+          "pin": "X"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "ripple_adder_4/27/7/5",
+          "lane": 0,
+          "pin": "B"
+        },
+        {
+          "cell": "ripple_adder_4/27/7/8",
+          "lane": 0,
+          "pin": "B"
+        }
+      ],
+      "name": "__port/ripple_adder_4/22/5/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "ripple_adder_4/22/6/5",
+          "lane": 0,
+          "pin": "X"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "ripple_adder_4/22/7/5",
+          "lane": 0,
+          "pin": "A"
+        },
+        {
+          "cell": "ripple_adder_4/22/7/8",
+          "lane": 0,
+          "pin": "A"
+        }
+      ],
+      "name": "__port/ripple_adder_4/22/6/3/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "ripple_adder_4/22/6/8",
+          "lane": 0,
+          "pin": "X"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "ripple_adder_4/22/12",
+          "lane": 0,
+          "pin": "A"
+        }
+      ],
+      "name": "__port/ripple_adder_4/22/6/4/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "ripple_adder_4/22/7/8",
+          "lane": 0,
+          "pin": "X"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "ripple_adder_4/22/12",
+          "lane": 0,
+          "pin": "B"
+        }
+      ],
+      "name": "__port/ripple_adder_4/22/7/4/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "ripple_adder_4/27/7/5",
+          "lane": 0,
+          "pin": "X"
+        }
+      ],
+      "loads": [
+        {
+          "pin": "sum[3]"
+        }
+      ],
+      "name": "__port/ripple_adder_4/27/4/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "ripple_adder_4/27/12",
+          "lane": 0,
+          "pin": "X"
+        }
+      ],
+      "loads": [
+        {
+          "pin": "cout"
+        }
+      ],
+      "name": "__port/ripple_adder_4/27/5/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "ripple_adder_4/27/6/5",
+          "lane": 0,
+          "pin": "X"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "ripple_adder_4/27/7/5",
+          "lane": 0,
+          "pin": "A"
+        },
+        {
+          "cell": "ripple_adder_4/27/7/8",
+          "lane": 0,
+          "pin": "A"
+        }
+      ],
+      "name": "__port/ripple_adder_4/27/6/3/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "ripple_adder_4/27/6/8",
+          "lane": 0,
+          "pin": "X"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "ripple_adder_4/27/12",
+          "lane": 0,
+          "pin": "A"
+        }
+      ],
+      "name": "__port/ripple_adder_4/27/6/4/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "ripple_adder_4/27/7/8",
+          "lane": 0,
+          "pin": "X"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "ripple_adder_4/27/12",
+          "lane": 0,
+          "pin": "B"
+        }
+      ],
+      "name": "__port/ripple_adder_4/27/7/4/0"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "sum",
+      "width": 4
+    },
+    {
+      "name": "cout",
+      "width": 1
+    }
+  ],
+  "pdk": "sky130",
+  "source": "../v1/generic.json",
+  "source_version": 1,
+  "version": 1
+}
