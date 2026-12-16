@@ -167,7 +167,7 @@ class GDSStructure:
     name: str
     prefix: list[GDSRecord] = field(default_factory=list)  # BGNSTR..STRNAME and any options
     elements: list[GDSElement] = field(default_factory=list)
-    suffix: list[GDSRecord] = field(default_factory=lambda: [GDSRecord(ENDSTR, 0)])
+    suffix: list[GDSRecord] = field(default_factory=list)
 
     def records(self) -> Iterator[GDSRecord]:
         yield from self.prefix
@@ -187,6 +187,9 @@ class GDSLibrary:
     prefix: list[GDSRecord] = field(default_factory=list)
     structures: list[GDSStructure] = field(default_factory=list)
     suffix: list[GDSRecord] = field(default_factory=list)
+    # Some writers pad the final block with zero bytes.  It is not a record,
+    # but retaining it makes even the first write lossless at the byte level.
+    padding: bytes = b""
 
     def records(self) -> Iterator[GDSRecord]:
         yield from self.prefix
@@ -217,7 +220,7 @@ class GDSLibrary:
         raise KeyError(name)
 
     def to_bytes(self) -> bytes:
-        return b"".join(rec.raw for rec in self.records())
+        return b"".join(rec.raw for rec in self.records()) + self.padding
 
 
 def decode_values(data_type: int, payload: bytes) -> tuple[int | float | str, ...]:
@@ -302,6 +305,10 @@ def iter_records(data: bytes) -> Iterator[GDSRecord]:
     offset = 0
     size = len(data)
     while offset < size:
+        # Zero padding after ENDLIB is common (notably IHP); it is not a
+        # zero-length record.  loads() retains these bytes on the library.
+        if not any(data[offset:]):
+            break
         if size - offset < 4:
             raise GDSError(f"truncated GDS header at byte {offset}")
         length, record_type, data_type = struct.unpack_from(">HBB", data, offset)
@@ -313,7 +320,8 @@ def iter_records(data: bytes) -> Iterator[GDSRecord]:
 
 def loads(data: bytes) -> GDSLibrary:
     records = list(iter_records(data))
-    library = GDSLibrary()
+    consumed = sum(len(rec.payload) + 4 for rec in records)
+    library = GDSLibrary(padding=data[consumed:])
     current: GDSStructure | None = None
     element: GDSElement | None = None
     for rec in records:

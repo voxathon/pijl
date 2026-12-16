@@ -30,7 +30,6 @@ __all__ = [
     "polygon_area",
     "polygon_bbox",
     "polygon_centroid",
-    "polygon_centroid",
     "polygons_area",
     "polygons_bbox",
     "rect_polygon",

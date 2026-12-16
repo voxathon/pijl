@@ -33,9 +33,6 @@ class SpatialIndex:
     def boxes(self) -> np.ndarray:
         return self._boxes
 
-    def _cells_for(self, box: np.ndarray) -> range:
-        return range(4)  # replaced by the generator below; kept out of hot loops
-
     def _keys(self, box: np.ndarray):
         ix0, iy0 = np.floor(box[:2] / self.cell_size).astype(np.int64)
         ix1, iy1 = np.floor(box[2:] / self.cell_size).astype(np.int64)
