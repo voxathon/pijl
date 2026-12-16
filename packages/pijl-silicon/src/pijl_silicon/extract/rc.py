@@ -26,19 +26,6 @@ def _number(value: float) -> float:
     return result
 
 
-def _box(points, width_nm: int):
-    (ax, ay), (bx, by) = points
-    if ax != bx and ay != by:
-        raise RcExtractionError("diagonal routed wire")
-    if ax == bx and ay == by:
-        raise RcExtractionError("zero-length routed wire")
-    left = width_nm // 2
-    right = width_nm - left
-    if ay == by:
-        return (min(ax, bx), ay - left, max(ax, bx), ay + right)
-    return (ax - left, min(ay, by), ax + right, max(ay, by))
-
-
 def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
     """Extract real routing-sheet/capacitance models from a routed GDS.
 
