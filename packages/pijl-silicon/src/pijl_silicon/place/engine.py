@@ -206,12 +206,12 @@ def metrics(placement: Placement) -> dict:
 
 
 def optimize(placement: Placement, *, iterations: int | None = None) -> Placement:
-    """Seeded row-aware annealing with a greedy final legalization pass."""
+    """Deterministic row-legal annealing with incremental exact HPWL updates."""
     import copy
     rng = np.random.default_rng(placement.seed)
     current = copy.deepcopy(placement)
     best = copy.deepcopy(current)
-    best_key = (hpwl(best), congestion(best)["estimated_max"])
+    best_value = hpwl(best)
     n = len(current.cells)
     if n < 2:
         return current
@@ -219,9 +219,33 @@ def optimize(placement: Placement, *, iterations: int | None = None) -> Placemen
     if iterations < 0:
         raise PlacementError("iterations must be non-negative")
     history = list(current.history)
+    by_name = {p.cell.name: i for i, p in enumerate(current.cells)}
+    connections = [[by_name[c] if c != "PIN" else "PIN:" + p for c, p in net["connections"]]
+                   for net in current.nets]
+    incident = [[] for _ in current.cells]
+    for ni, net in enumerate(connections):
+        for key in net:
+            if isinstance(key, int):
+                incident[key].append(ni)
+
+    def net_value(ni: int) -> int:
+        points = []
+        for key in connections[ni]:
+            if isinstance(key, int):
+                p = current.cells[key]
+                points.append((2 * p.x + p.cell.width, 2 * p.y + p.cell.height))
+            else:
+                pin = next(p for p in current.pins if "PIN:" + p["name"] == key)
+                points.append((2 * pin["x"], 2 * pin["y"]))
+        if len(points) < 2:
+            return 0
+        xs, ys = zip(*points)
+        return max(xs) - min(xs) + max(ys) - min(ys)
+
+    values = [net_value(i) for i in range(len(connections))]
+    current_value = sum(values)
     for iteration in range(1, iterations + 1):
-        candidate = copy.deepcopy(current)
-        movable = list(candidate.cells)
+        movable = list(current.cells)
         a, b = rng.choice(n, size=2, replace=False)
         ca, cb = movable[a], movable[b]
         movable[a] = PlacedCell(ca.cell, cb.x, cb.y, cb.orientation)
@@ -229,31 +253,40 @@ def optimize(placement: Placement, *, iterations: int | None = None) -> Placemen
         if int(rng.integers(2)):
             i = int(a)
             c = movable[i]
-            row = int(rng.integers(len(candidate.rows)))
-            movable[i] = PlacedCell(c.cell, 0, candidate.rows[row].y,
-                                    candidate.rows[row].orientation)
-        candidate.cells = tuple(movable)
+            row = int(rng.integers(len(current.rows)))
+            movable[i] = PlacedCell(c.cell, 0, current.rows[row].y,
+                                    current.rows[row].orientation)
         try:
-            candidate.cells = _repack(candidate.rows, movable, candidate.site_width)
+            candidate = _repack(current.rows, movable, current.site_width)
         except ValueError:
             continue
-        candidate.metrics = metrics(candidate)
-        value = hpwl(candidate)
-        old = hpwl(current)
+        affected = set()
+        for i, (old, new) in enumerate(zip(current.cells, candidate)):
+            if (old.x, old.y) != (new.x, new.y):
+                affected.update(incident[i])
+        old_cells = current.cells
+        current.cells = candidate
+        delta = 0
+        replacements = {}
+        for ni in affected:
+            value = net_value(ni)
+            replacements[ni] = value
+            delta += value - values[ni]
+        value = current_value + delta
         temperature = max(0.05, (1.0 - iteration / iterations) * 2.0)
-        cong = candidate.metrics["congestion"]["estimated_max"]
-        old_cong = current.metrics["congestion"]["estimated_max"]
-        delta = (value - old) / max(1, 2 * current.units_per_micron) + 20 * (cong - old_cong)
-        if delta <= 0 or rng.random() < math.exp(-min(700.0, delta / temperature)):
-            current = candidate
-        key = (value, cong)
-        if key < best_key:
-            best = copy.deepcopy(candidate)
-            best_key = key
+        delta_cost = delta / max(1, 2 * current.units_per_micron)
+        if delta_cost <= 0 or rng.random() < math.exp(-min(700.0, delta_cost / temperature)):
+            current_value = value
+            for ni, replacement in replacements.items():
+                values[ni] = replacement
+        else:
+            current.cells = old_cells
+        if current_value < best_value:
+            best = copy.deepcopy(current)
+            best_value = current_value
         if iteration == 1 or iteration % max(1, iterations // 10) == 0 or iteration == iterations:
-            history.append({"iteration": iteration, "hpwl_2x_dbu": hpwl(best),
+            history.append({"iteration": iteration, "hpwl_2x_dbu": best_value,
                             **congestion(best)})
-    best.cells = _repack(best.rows, list(best.cells), best.site_width)
     best.metrics = metrics(best)
     best.history = tuple(history + [{"iteration": iterations, "final_legalized": True,
                                     "hpwl_2x_dbu": hpwl(best), **congestion(best)}])
