@@ -122,6 +122,7 @@ class Transition:
     slew: float
     predecessor: dict[str, Any] | None = None
     cartoon: bool = False
+    table_slew: bool = False
 
 
 @dataclass(slots=True)
@@ -309,11 +310,13 @@ class _Engine:
                         "output_transition": output_transition,
                         "delay_s": delay.value, "cell": kind,
                         "timing_type": arc.timing_type, "conditional": arc.conditional,
+                        "table_slew_s": transition.value if transition else None,
                         "extrapolated": list(extrapolated),
                     }
                     value = Transition(arrival + delay.value + wire_delay,
                                        transition.value if transition else input_slew,
-                                       predecessor, cartoon or cell in self.netlist.cartoons)
+                                       predecessor, cartoon or cell in self.netlist.cartoons,
+                                       transition is not None)
                     candidates.append((output_transition, value, arc, extrapolated))
         return candidates
 
@@ -452,7 +455,8 @@ class _Engine:
                         if value.predecessor:
                             predecessor["previous"] = value.predecessor
                     values[transition] = Transition(value.arrival + delay, value.slew,
-                                                    predecessor or value.predecessor, value.cartoon)
+                                                    predecessor or value.predecessor, value.cartoon,
+                                                    value.table_slew)
                 existing = self.states.get(load, PinState())
                 for transition, value in values.items():
                     previous = existing.get(transition)
@@ -518,7 +522,10 @@ class _Engine:
         # Include net/wire arcs that precede the first recorded cell arc.
         start = arcs[0]["from"] if arcs else endpoint
         return {"startpoint": start, "endpoint": endpoint, "transition": transition,
-                "arrival_s": final.arrival, "slew_s": final.slew,
+                "arrival_s": final.arrival,
+                "slew_s": (self.library.output_slew_s(final.slew)
+                           if final.table_slew else final.slew),
+                "table_slew_s": final.slew if final.table_slew else None,
                 "contains_cartoon": final.cartoon, "cartoon": final.cartoon, "launch_delay_s": launch_delay, "arcs": arcs}
 
     def report(self, clock_period: float | None, loops: list[list[str]]) -> dict[str, Any]:
@@ -527,7 +534,8 @@ class _Engine:
             state = self.states[node]
             pin_report[node] = {transition: (None if state.get(transition) is None else {
                 "arrival_s": state.get(transition).arrival,
-                "slew_s": state.get(transition).slew,
+                "slew_s": (self.library.output_slew_s(state.get(transition).slew)
+                           if state.get(transition).table_slew else state.get(transition).slew),
             }) for transition in ("rise", "fall")}
         candidates = []
         for node, state in self.states.items():
@@ -590,7 +598,10 @@ class _Engine:
                         table = arc.constraint.get(f"{transition}_constraint")
                         if table is None:
                             continue
-                        lookup = self.library.table_seconds(table, path["slew_s"], self.clock_slew)
+                        lookup = self.library.table_seconds(
+                            table,
+                            (path["table_slew_s"] if path["table_slew_s"] is not None
+                             else path["slew_s"]), self.clock_slew)
                         setup_values.append((lookup.value, arc, lookup.extrapolated))
                     if not setup_values:
                         continue
@@ -600,7 +611,8 @@ class _Engine:
                     self.arcs.append({"cell": kind, "from": f"{cell}.{arc.related_pin}",
                                       "to": node, "input_transition": transition,
                                       "output_transition": transition, "delay_s": setup,
-                                      "slew_s": self.clock_slew, "arrival_s": path["arrival_s"] + setup,
+                                      "slew_s": self.clock_slew, "table_slew_s": None,
+                                      "arrival_s": path["arrival_s"] + setup,
                                       "timing_type": arc.timing_type, "conditional": arc.conditional,
                                       "extrapolated": list(extrapolated), "constraint": True})
                     if extrapolated:
@@ -672,7 +684,9 @@ class _Engine:
             "cartoon_paths": [path for path in candidates if path["contains_cartoon"]],
             "diagnostics": [unique_diagnostics[key] for key in sorted(unique_diagnostics)],
             "arcs": sorted(unique_arcs.values(), key=lambda item: json.dumps(item, sort_keys=True)),
-            "arc_delays": [{key: value for key, value in arc.items() if key in {"cell", "from", "to", "input_transition", "output_transition", "delay_s", "timing_type", "extrapolated", "conditional", "constraint"}} | {"output_slew_s": arc["slew_s"]} for arc in sorted(unique_arcs.values(), key=lambda item: json.dumps(item, sort_keys=True))],
+            "arc_delays": [{key: value for key, value in arc.items() if key in {"cell", "from", "to", "input_transition", "output_transition", "delay_s", "timing_type", "extrapolated", "conditional", "constraint"}} | {"output_slew_s": (self.library.output_slew_s(arc["table_slew_s"])
+                                  if arc.get("table_slew_s") is not None else arc["slew_s"])}
+             for arc in sorted(unique_arcs.values(), key=lambda item: json.dumps(item, sort_keys=True))],
         }
 
 
