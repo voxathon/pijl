@@ -18,8 +18,8 @@ def test_real_gf180_inv_devices_connectivity_and_null_parasitics():
     process = pdk.load("gf180mcu")
     result = extract(read_gds(process.cell_gds_path), process, top=INV)
     assert [(d.model, d.width_um, d.length_um, d.terminals) for d in result.devices] == [
-        ("nfet_05v0", 0.82, 0.6, ("VSS", "I", "ZN", "VPW")),
-        ("pfet_05v0", 1.22, 0.5, ("VDD", "I", "ZN", "VNW")),
+        ("nfet_05v0", 0.82, 0.6, ("ZN", "I", "VSS", "VPW")),
+        ("pfet_05v0", 1.22, 0.5, ("ZN", "I", "VDD", "VNW")),
     ]
     assert result.ports == ("VSS", "VDD", "ZN", "I", "VNW", "VPW")
     assert all(n["resistance_ohm"] is None and n["capacitance_farad"] is None
@@ -39,8 +39,8 @@ def test_extract_is_deterministic_and_writes_spice_json(tmp_path):
     second = extract(read_gds(process.cell_gds_path), process, top=INV)
     assert first.spice() == second.spice() == spice.read_text()
     assert json.loads(report.read_text()) == json.loads(second.json())
-    assert "XM0 VSS I ZN VPW nfet_05v0" in first.spice()
-    assert "XM1 VDD I ZN VNW pfet_05v0" in first.spice()
+    assert "XM0 ZN I VSS VPW nfet_05v0" in first.spice()
+    assert "XM1 ZN I VDD VNW pfet_05v0" in first.spice()
 
 
 def test_manhattan_boolean_geometry_is_area_preserving():
@@ -55,3 +55,13 @@ def test_manhattan_boolean_geometry_is_area_preserving():
 def test_unsupported_pdk_is_error_not_empty_success():
     with pytest.raises(ExtractionError, match="process model not implemented"):
         extract(pdk.load("sky130").cell_gds_path, pdk.load("sky130"), top="sky130_fd_sc_hd__inv_1")
+
+
+@pytest.mark.slow
+def test_real_gf180_terminals_follow_magic_drain_source_order():
+    """Reproduce OQ-012: Magic reports ZN/I/VSS and ZN/I/VDD."""
+    process = pdk.load("gf180mcu")
+    result = extract(read_gds(process.cell_gds_path), process, top=INV)
+    by_model = {d.model: d.terminals for d in result.devices}
+    assert by_model["nfet_05v0"] == ("ZN", "I", "VSS", "VPW")
+    assert by_model["pfet_05v0"] == ("ZN", "I", "VDD", "VNW")
