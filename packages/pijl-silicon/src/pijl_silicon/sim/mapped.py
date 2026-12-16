@@ -199,6 +199,12 @@ class MappedDesignSimulator:
     def step(self, event: Mapping[str, Any]) -> dict[str, Any]:
         expected = {(name, lane) for name, width in self.inputs.items() for lane in range(width)}
         packed = dict(event)
+        # Packed integers are convenient binary defaults for every lane.  An
+        # explicitly named scalar lane is more specific and may carry X/Z;
+        # preserve it before packed expansion instead of silently overwriting
+        # the scalar stimulus with the packed default.
+        scalar = {name: value for name, value in packed.items()
+                  if re.fullmatch(r"(.+)\[(\d+)\]", name)}
         for name, width in self.inputs.items():
             if name not in packed:
                 continue
@@ -209,6 +215,7 @@ class MappedDesignSimulator:
                 raise NetlistError(f"packed input {name}={value} exceeds width {width}")
             for lane in range(width):
                 packed[f"{name}[{lane}]"] = (value >> lane) & 1
+        packed.update(scalar)
         normalized: dict[tuple[str, int], Any] = {}
         for raw_name, value in packed.items():
             match = re.fullmatch(r"(.+)\[(\d+)\]", raw_name)
