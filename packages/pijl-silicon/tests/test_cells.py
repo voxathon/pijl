@@ -110,6 +110,34 @@ def test_drive_split_requires_suffix():
         split_drive("sky130_fd_sc_hd__tap")
 
 
+def test_suffixless_logic_cells_are_parts_not_dropped(tmp_path: Path):
+    lib = tmp_path / "test.lib"
+    lef = tmp_path / "test.lef"
+    lib.write_text('''
+      library(test) {
+        cell(test__tiehi) { pin(HI) { direction : output; function : "1"; } }
+        cell(test__hold) { pin(Z) { direction : inout; function : "Z"; three_state : "1"; } }
+        cell(test__filler_1) { pg_pin(VDD) { voltage_name : VDD; } }
+      }
+    ''', encoding="utf-8")
+    lef.write_text('''
+      MACRO test__tiehi
+        SIZE 1.0 BY 2.0 ;
+      END test__tiehi
+      MACRO test__hold
+        SIZE 1.0 BY 2.0 ;
+      END test__hold
+      MACRO test__filler_1
+        SIZE 1.0 BY 2.0 ;
+      END test__filler_1
+    ''', encoding="utf-8")
+    parts = generate(lib, lef)
+    assert [part["family"] for part in parts] == ["hold", "tiehi"]
+    assert all(part["drives"] if "drives" in part else [v["drive"] for v in part["variants"]] == [1]
+               for part in parts)
+    assert next(part for part in parts if part["family"] == "tiehi")["pins"][0]["function"] == "1"
+
+
 def test_mismatched_family_pins_are_not_silently_merged():
     root = parse('''
       library(t) {
@@ -163,17 +191,17 @@ def test_gf180mcu_nand2_and_dffq_vertical_slice():
 @pytest.mark.parametrize(
     ("lib", "lef", "families", "sequential"),
     [
-        (LIB, LEF, 61, 18),
+        (LIB, LEF, 64, 18),
         (
             Path("/opt/pdks/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib"),
             Path("/opt/pdks/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef"),
-            153,
+            154,
             33,
         ),
         (
             Path("/opt/pdks/ihp-sg13g2/libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_typ_1p20V_25C.lib"),
             Path("/opt/pdks/ihp-sg13g2/libs.ref/sg13g2_stdcell/lef/sg13g2_stdcell.lef"),
-            43,
+            45,
             12,
         ),
     ],
@@ -275,17 +303,17 @@ def test_statetable_is_retained_in_generated_part():
         (
             Path("/opt/pdks/gf180mcuA/libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__ff_n40C_3v60.lib"),
             LEF,
-            61,
+            64,
         ),
         (
             Path("/opt/pdks/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__ss_n40C_1v60.lib"),
             Path("/opt/pdks/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef"),
-            153,
+            154,
         ),
         (
             Path("/opt/pdks/ihp-sg13g2/libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_slow_1p08V_125C.lib"),
             Path("/opt/pdks/ihp-sg13g2/libs.ref/sg13g2_stdcell/lef/sg13g2_stdcell.lef"),
-            43,
+            45,
         ),
     ],
 )

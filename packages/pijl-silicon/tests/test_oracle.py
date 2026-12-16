@@ -263,3 +263,21 @@ def test_sky130_li6_real_magic_oq010_regression():
         assert report["large_li_clean"], report
     finally:
         sys.path.remove(str(ORACLE))
+
+
+def test_real_cell_drc_comparison_preserves_execution_blocker():
+    """Magic can be valid while our full deck is not yet resolvable."""
+    import compare_cell_drc
+
+    root = Path(os.environ.get("PDK_ROOT", "/opt/pdks"))
+    report = compare_cell_drc.compare(root, "gf180mcu", ["gf180mcu_fd_sc_mcu7t5v0__nand2_1"])
+    assert report["counts"]["cells"] == 1
+    assert report["counts"]["magic_valid"] == 1
+    # Current-main blocker: assert the precise execution failure so this test
+    # cannot become a vacuous green if DRC later starts producing geometry.
+    assert report["counts"]["ours_errors"] == 1
+    cell = report["cells"][0]
+    assert cell["ours"]["error_type"] == "ValueError"
+    assert "alldiffmv" in cell["ours"]["error"]
+    assert cell["agreement"] is None
+    assert cell["magic"]["reasons"] == []
