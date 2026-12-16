@@ -1,0 +1,200 @@
+import importlib
+import json
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
+
+from pijl_silicon.pdk import load
+from pijl_silicon.place import place, validity
+from pijl_silicon.place.defout import text
+
+
+ROOT = Path(__file__).parents[1]
+defio = importlib.import_module("pijl_silicon.io.def")
+
+
+def ladder(name="inverter"):
+    return json.loads((ROOT / "designs" / name / "v1/generic.json").read_text())
+
+
+@pytest.mark.slow
+def test_gf180mcu_inverter_is_legal_and_seeded():
+    pdk = load("gf180mcu")
+    first = place(pdk, ladder(), seed=17, iterations=100)
+    again = place(pdk, ladder(), seed=17, iterations=100)
+    assert first.dumps_def() == again.dumps_def()
+    assert first.dumps_json() == again.dumps_json()
+    placed = first.cells[0]
+    assert placed.cell.macro == "gf180mcu_fd_sc_mcu7t5v0__inv_1"
+    assert placed.cell.pin_map == {"a": "I", "out": "ZN"}
+    assert placed.cell.width == 1120 * 4
+    assert placed.cell.height == 7840
+    assert first.site_width == 1120
+    assert first.site_height == 7840
+    assert validity(first)["valid"]
+    assert first.metrics["validity"]["valid"]
+    assert "gf180mcu_fd_sc_mcu7t5v0__inv_1 + PLACED ( 0 0 ) N ;" in first.dumps_def()
+    assert first.metrics["hpwl_2x_dbu"] > 0
+
+
+@pytest.mark.slow
+def test_real_gf180mcu_def_round_trip_and_views():
+    result = place(load("gf180mcu"), ladder("ripple_adder_4"), seed=3, iterations=10)
+    document = defio.parse(result.dumps_def())
+    assert len(document.components) == 20
+    assert len(document.pins) == 14
+    assert len(document.nets) == 29
+    assert defio.dumps(document) == result.dumps_def()
+    assert defio.parse(text(result)).components
+
+
+@pytest.mark.slow
+def test_all_three_real_pdks_have_real_rows_and_macros():
+    for name in ("gf180mcu", "sky130", "ihp-sg13g2"):
+        result = place(load(name), ladder("full_adder"), seed=9, iterations=10)
+        assert validity(result)["valid"], name
+        assert all(p.x % result.site_width == 0 and p.y % result.site_height == 0
+                   for p in result.cells)
+        assert all(p.cell.macro.startswith({"gf180mcu": "gf180mcu_", "sky130": "sky130_",
+                                            "ihp-sg13g2": "sg13g2_"}[name]) for p in result.cells)
+        assert result.dumps_def().startswith("VERSION 5.8 ;\n")
+        assert result.dumps_json().endswith("\n")
+
+
+@pytest.mark.slow
+def test_different_seed_is_deterministic_not_hardcoded():
+    pdk = load("gf180mcu")
+    a = place(pdk, ladder("full_adder"), seed=1, iterations=0)
+    b = place(pdk, ladder("full_adder"), seed=2, iterations=0)
+    assert a.dumps_def() != b.dumps_def()
+    assert a.dumps_def() == place(pdk, ladder("full_adder"), seed=1, iterations=0).dumps_def()
+
+
+@pytest.mark.slow
+def test_overlap_and_offsite_checks():
+    result = place(load("gf180mcu"), ladder("full_adder"), iterations=0)
+    mutable = list(result.cells)
+    mutable[1] = replace(mutable[1], x=mutable[0].x, y=mutable[0].y)
+    result.cells = tuple(mutable)
+    assert not validity(result)["valid"]
+    assert any(e["code"] == "overlap" for e in validity(result)["errors"])
+    result.cells = (replace(result.cells[0], x=1),) + result.cells[1:]
+    assert any(e["code"] == "off_site" for e in validity(result)["errors"])
+
+
+@pytest.mark.slow
+def test_unknown_kind_is_an_error_not_a_placeholder():
+    design = ladder()
+    design["cells"][0]["kind"] = "NOT_A_REAL_CELL"
+    with pytest.raises(ValueError, match="no physical mapping"):
+        place(load("gf180mcu"), design)
+
+
+@pytest.mark.slow
+def test_enabled_registers_use_real_cells_and_explicit_feedback():
+    design = ladder("register_file")
+    design["cells"] = [c for c in design["cells"] if c["kind"] == "REG"][:1]
+    design["nets"] = []
+    expected = {"gf180mcu": "gf180mcu_fd_sc_mcu7t5v0__sdffq_1",
+                "sky130": "sky130_fd_sc_hd__edfxtp_1",
+                "ihp-sg13g2": "sg13g2_sdfrbpq_1"}
+    for name in expected:
+        result = place(load(name), design, iterations=0)
+        regs = [p for p in result.cells if p.cell.kind == "REG"]
+        assert len(regs) == 8
+        assert all(p.cell.macro == expected[name] for p in regs)
+        assert all(p.cell.pin_map["en"] in ("SE", "DE", "SCE") for p in regs)
+        feedback = [n for n in result.nets if n["name"].startswith("__place_q_feedback/")]
+        if name == "sky130":
+            assert not feedback
+        else:
+            assert len(feedback) == 8
+            assert all(len(n["connections"]) == 2 for n in feedback)
+        assert validity(result)["valid"]
+
+
+@pytest.mark.slow
+def test_validity_diagnostics_are_structured_and_counted():
+    result = place(load("gf180mcu"), ladder("full_adder"), iterations=0)
+    mutable = list(result.cells)
+    mutable[1] = replace(mutable[1], x=mutable[0].x, y=mutable[0].y,
+                         orientation=mutable[0].orientation)
+    result.cells = tuple(mutable)
+    report = validity(result)
+    assert report["errors"]
+    assert all(set(error) == {"code", "cell", "message"} for error in report["errors"])
+    assert report["overlaps"] == sum(e["code"] == "overlap" for e in report["errors"])
+    assert report["off_site"] == 0
+    assert report["outside_die"] == 0
+
+
+@pytest.mark.slow
+def test_optimizer_history_is_best_so_far_and_final_is_legal():
+    result = place(load("gf180mcu"), ladder("ripple_adder_8"), seed=0, iterations=100)
+    scores = [entry["hpwl_2x_dbu"] for entry in result.history
+              if not entry.get("final_legalized")]
+    assert scores == sorted(scores, reverse=True)
+    assert scores[-1] < scores[0]
+    assert result.metrics["hpwl_2x_dbu"] == scores[-1]
+    assert result.metrics["validity"]["valid"]
+
+
+@pytest.mark.slow
+def test_def_has_absolute_top_pins_and_all_components_placed():
+    result = place(load("gf180mcu"), ladder("half_adder"), seed=2, iterations=10)
+    document = defio.parse(result.dumps_def())
+    assert all(component.placement.status == "PLACED"
+               for component in document.components)
+    raw = result.dumps_def()
+    for pin in result.pins:
+        assert f"+ PLACED ( {pin['x']} {pin['y']} ) N ;" in raw
+        assert pin["x"] in (result.die_area[0], result.die_area[2])
+
+
+@pytest.mark.parametrize("offset", [0, 5])
+def test_validity_uses_actual_row_origins(offset):
+    # Synthetic geometry: no PDK parse, useful in the fast test selection.
+    from pijl_silicon.place.model import Cell, PlacedCell, Placement, Row
+    cell = Cell("a", "BUF", "macro", 10, 10, {"a": "A"})
+    result = Placement("synthetic", "synthetic", 0, 1000, 10, 10,
+                       (0, 0, 100, 20), (Row("r0", "core", offset, 0, 8),),
+                       (PlacedCell(cell, offset, 0),), (), (),
+                       {"hpwl_2x_dbu": 0}, ())
+    assert validity(result)["valid"]
+    result.cells = (PlacedCell(cell, offset + 1, 0),)
+    assert any(e["code"] == "off_site" for e in validity(result)["errors"])
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("options", [{"utilization": float("nan")},
+                                     {"utilization": 0}, {"seed": True},
+                                     {"iterations": -1}, {"iterations": 1.5}])
+def test_invalid_options_are_deterministic_errors(options):
+    with pytest.raises(ValueError):
+        place(load("gf180mcu"), ladder("inverter"), **options)
+
+
+def test_synthetic_validity_rejects_outside_die_and_orientation():
+    from pijl_silicon.place.model import Cell, PlacedCell, Placement, Row
+    cell = Cell("a", "BUF", "macro", 10, 10, {"a": "A"})
+    result = Placement("synthetic", "synthetic", 0, 1000, 10, 10,
+                       (0, 0, 100, 20), (Row("r0", "core", 0, 0, 10),),
+                       (PlacedCell(cell, 0, 0),), (), (), {}, ())
+    result.cells = (PlacedCell(cell, 95, 0),)
+    report = validity(result)
+    assert report["outside_die"] == 1
+    result.cells = (PlacedCell(cell, 0, 0, "E"),)
+    assert any(e["code"] == "unsupported_orientation" for e in validity(result)["errors"])
+
+
+@pytest.mark.slow
+def test_top_pins_reference_their_actual_ladder_nets():
+    result = place(load("gf180mcu"), ladder("half_adder"), iterations=0)
+    document = defio.parse(result.dumps_def())
+    expected = {name: net["name"] for net in result.nets
+                for cell, name in net["connections"] if cell == "PIN"}
+    for pin in document.pins:
+        net = pin.net
+        assert net == expected[pin.name]

@@ -1,0 +1,350 @@
+"""Deterministic IRSIM-style transistor switch and strength evaluation.
+
+This is an engine, not an adapter to an external circuit simulator.  Nodes
+carry logic 0/1, unknown X, or high impedance Z.  Driven nodes retain their
+input strength; isolated conducting components retain their previous value
+with weaker storage strength.  Unknown gates and equal opposing drivers are
+never resolved by an arbitrary preference for zero or one.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from math import isfinite
+from enum import Enum
+from typing import Iterable, Mapping
+
+import numpy as np
+
+from .netlist import Transistor, CellGraph, NetlistError
+
+INPUT_STRENGTH = 1_000_000.0
+_STORAGE_FACTOR = 0.001
+
+
+def logic(value: bool | int | str) -> str:
+    if value in (False, 0, "0", "L", "l"):
+        return "0"
+    if value in (True, 1, "1", "H", "h"):
+        return "1"
+    if isinstance(value, str) and value.upper() in ("X", "Z"):
+        return value.upper()
+    raise ValueError(f"invalid switch-level value {value!r}; use 0, 1, X or Z")
+
+
+@dataclass(frozen=True)
+class NodeState:
+    value: str
+    strength: float
+    source: str  # "input", "driven", "stored", or "floating"
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    """One settled event; no waveform or convergence failure is invented."""
+
+    index: int
+    inputs: dict[str, str]
+    outputs: dict[str, str]
+    nodes: dict[str, NodeState]
+    iterations: int
+    converged: bool
+    error: str | None = None
+
+    def to_dict(self) -> dict:
+        return {
+            "index": self.index,
+            "inputs": dict(self.inputs),
+            "outputs": dict(self.outputs),
+            "nodes": {
+                name: {"value": state.value, "strength": state.strength,
+                       "source": state.source}
+                for name, state in sorted(self.nodes.items())
+            },
+            "iterations": self.iterations,
+            "converged": self.converged,
+            "error": self.error,
+        }
+
+
+class SwitchSimulator:
+    """Fixed-point switch network for one already-flattened :class:`CellGraph`.
+
+    ``drive`` supplies only non-supply primary inputs. Supply pins are strong
+    constants; their values must be specified in ``power`` (or are recognized
+    by their conventional names). Bulk terminals have no switch-level effect.
+    All events, including unchanged ones, settle to the same deterministic
+    fixed point. Failure to settle is returned explicitly.
+    """
+
+    def __init__(self, graph: CellGraph, *, power: Mapping[str, bool | int | str] | None = None,
+                 max_iterations: int = 1000):
+        if graph.unsupported:
+            raise NetlistError(f"{graph.name}: unsupported devices: {graph.unsupported[0].model}")
+        if not graph.devices:
+            raise NetlistError(f"{graph.name}: no supported MOS devices")
+        if max_iterations < 1:
+            raise ValueError("max_iterations must be positive")
+        self.graph = graph
+        self.max_iterations = max_iterations
+        names = graph.nets
+        self._index = {name: i for i, name in enumerate(names)}
+        self._a = np.array([self._index[d.a] for d in graph.devices], dtype=np.intp)
+        self._b = np.array([self._index[d.b] for d in graph.devices], dtype=np.intp)
+        self._g = np.array([self._index[d.gate] for d in graph.devices], dtype=np.intp)
+        self._conductance = np.array([d.conductance for d in graph.devices], dtype=np.float64)
+        self._is_nmos = np.array([d.kind == "NMOS" for d in graph.devices], dtype=bool)
+        self._is_pmos = ~self._is_nmos
+        self._gates = {d.gate for d in graph.devices}
+        self._outputs = tuple(name for name in graph.outputs if name in self._index)
+        if not self._outputs:
+            self._outputs = tuple(name for name in graph.nets if name not in graph.power_nets)
+        self._power = dict(power or {})
+        self._supply = {}
+        for name in graph.power_nets:
+            value = self._power.get(name)
+            if value is None:
+                upper = name.upper()
+                if upper in ("VDD", "VPWR", "VCC", "VNW", "VPB"):
+                    value = 1
+                elif upper in ("VSS", "VGND", "GND", "VPW", "VNB", "0"):
+                    value = 0
+            if value is None:
+                raise NetlistError(f"{graph.name}: supply {name!r} has no explicit value")
+            value = logic(value)
+            if value not in ("0", "1"):
+                raise NetlistError(f"{graph.name}: no path to a logic supply: {name} must be 0 or 1")
+            self._supply[name] = value
+        supplied = set(self._supply)
+        self._inputs = tuple(name for name in graph.inputs if name not in supplied and name not in self._outputs)
+        self._last: np.ndarray | None = None
+        self._stored: np.ndarray | None = None
+        self._charge: np.ndarray | None = None
+
+    @property
+    def inputs(self) -> tuple[str, ...]:
+        return self._inputs
+
+    @property
+    def outputs(self) -> tuple[str, ...]:
+        return self._outputs
+
+    def reset(self) -> None:
+        self._last = None
+        self._stored = None
+        self._charge = None
+
+    def _on(self, gates: np.ndarray) -> np.ndarray:
+        return ((self._is_nmos & (gates == 1)) |
+                (self._is_pmos & (gates == 0)) |
+                ((gates != 0) & (gates != 1)))
+
+    def _propagate(self, values: np.ndarray, sources: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Return values, strengths and source kinds for one complete update.
+
+        Best 0 and best 1 strengths are tracked independently.  Discarding a
+        weaker opposite candidate would incorrectly erase contention and X.
+        """
+        high = np.zeros(len(values), dtype=np.float64)
+        low = np.zeros(len(values), dtype=np.float64)
+        gate_values = self._last if self._last is not None else values
+        on = self._on(gate_values[self._g])
+        pending = [(i, INPUT_STRENGTH, int(values[i])) for i in range(len(values)) if sources[i]]
+        attenuation = np.minimum(self._conductance, 1.0)
+        while pending:
+            node, drive_strength, value = pending.pop()
+            best = low if value == 0 else high
+            if drive_strength <= best[node]:
+                continue
+            best[node] = drive_strength
+            for device in np.flatnonzero(on & ((self._a == node) | (self._b == node))):
+                other = self._b[device] if self._a[device] == node else self._a[device]
+                if sources[other]:
+                    continue
+                propagated = drive_strength * attenuation[device]
+                if propagated > 0:
+                    pending.append((int(other), propagated, value))
+        strength = np.maximum(high, low)
+        for node in range(len(values)):
+            if sources[node]:
+                continue
+            if high[node] == low[node] and high[node] > 0:
+                values[node] = 2
+            elif high[node] > low[node]:
+                values[node] = 1
+            elif low[node] > high[node]:
+                values[node] = 0
+            else:
+                values[node] = 3
+        return values, strength, sources.astype(np.int8)
+
+    def settle(self, drive: Mapping[str, bool | int | str]) -> Snapshot:
+        unknown = set(drive) - set(self._index)
+        missing = set(self._inputs) - set(drive)
+        if unknown or missing:
+            raise ValueError(f"{self.graph.name}: input mismatch; missing={sorted(missing)}, unknown={sorted(unknown)}")
+        values = (self._stored.copy() if self._stored is not None
+                  else np.full(len(self._index), 3, dtype=np.int8))  # 0, 1, X=2, Z=3
+        sources = np.zeros(len(values), dtype=bool)
+        normalized = {name: logic(value) for name, value in drive.items()}
+        constants = dict(self._supply) | normalized
+        code = {"0": 0, "1": 1, "X": 2, "Z": 3}
+        for name, value in constants.items():
+            i = self._index[name]
+            values[i] = code[value]
+            sources[i] = value != "Z"
+        history: dict[bytes, int] = {}
+        self._last = None
+        error = None
+        iterations = 0
+        for iterations in range(1, self.max_iterations + 1):
+            key = values.tobytes()
+            if key in history:
+                error = f"switch-level fixed point did not converge (cycle at iteration {history[key]})"
+                break
+            history[key] = iterations
+            self._last = values.copy()
+            new_values, strength, _ = self._propagate(values.copy(), sources)
+            if self._charge is not None:
+                for i in range(len(values)):
+                    if strength[i] == 0 and self._charge[i] > 0:
+                        new_values[i] = values[i]
+                        strength[i] = self._charge[i]
+            if np.array_equal(new_values, values):
+                values = new_values
+                break
+            values = new_values
+        else:
+            error = f"switch-level fixed point did not converge in {self.max_iterations} iterations"
+        # The returned state is the last complete evaluation, never a partially
+        # updated node list. Convergence requires the fixed-point comparison.
+        converged = error is None
+        nodes = {}
+        for name, i in self._index.items():
+            value = int(values[i])
+            nodes[name] = NodeState("01XZ"[value], INPUT_STRENGTH if sources[i] else 0.0,
+                                    "input" if sources[i] else "floating")
+        if converged:
+            # Recompute strengths at the settled state for diagnostics. Values
+            # are retained exactly; source kind identifies input vs network.
+            settled, strengths, _ = self._propagate(values.copy(), sources)
+            if self._charge is not None:
+                for i in range(len(values)):
+                    if strengths[i] == 0 and self._charge[i] > 0:
+                        settled[i] = values[i]
+                        strengths[i] = self._charge[i]
+            assert np.array_equal(settled, values)
+            for name, i in self._index.items():
+                if not sources[i]:
+                    value = "01XZ"[int(values[i])]
+                    kind = "driven" if strengths[i] > 0 else "floating"
+                    nodes[name] = NodeState(value, float(strengths[i]), kind)
+        if converged:
+            self._stored = values.copy()
+            self._charge = strengths.copy()
+        outputs = {name: nodes[name].value for name in self._outputs}
+        return Snapshot(0, dict(normalized), outputs, nodes, iterations, converged, error)
+
+    def run(self, vectors: Iterable[Mapping[str, bool | int | str]]) -> list[Snapshot]:
+        result = []
+        for index, vector in enumerate(vectors):
+            snapshot = self.settle(vector)
+            result.append(Snapshot(index, snapshot.inputs, snapshot.outputs,
+                                   snapshot.nodes, snapshot.iterations,
+                                   snapshot.converged, snapshot.error))
+        return result
+
+
+class Logic(str, Enum):
+    LOW = "0"
+    HIGH = "1"
+    UNKNOWN = "X"
+    HIGH_IMPEDANCE = "Z"
+
+
+@dataclass(frozen=True)
+class NetState:
+    value: Logic
+    strength: float
+    source: str
+
+
+@dataclass(frozen=True)
+class SimulationResult:
+    samples: list[dict[str, str]]
+    states: list[dict[str, Logic]]
+    converged: bool
+    diagnostics: dict
+    events: list[dict]
+
+    @property
+    def ok(self) -> bool:
+        return self.converged and all(s.converged for s in self.events)
+
+    @property
+    def state(self) -> dict[str, Logic]:
+        return self.states[-1]
+
+    def value(self, net: str) -> Logic:
+        return self.state[net]
+
+    def as_dict(self) -> dict:
+        return {"ok": self.ok, "converged": self.converged,
+                "samples": self.samples, "state": {k: v.value for k, v in self.state.items()},
+                "diagnostics": self.diagnostics,
+                "events": [event.to_dict() for event in self.events]}
+
+
+def _result(events: list[Snapshot]) -> SimulationResult:
+    samples = []
+    states = []
+    for event in events:
+        samples.append({"index": event.index, **event.outputs})
+        states.append({name: Logic(state.value) for name, state in event.nodes.items()})
+    good = all(event.converged for event in events)
+    diagnostics = {"code": None if good else "unconverged",
+                   "errors": [event.error for event in events if event.error]}
+    return SimulationResult(samples, states, good, diagnostics, events)
+
+
+def simulate(graph: CellGraph, inputs: Mapping[str, bool | int | str], *,
+             supplies: Mapping[str, bool | int | str] | None = None,
+             max_iterations: int = 1000) -> SimulationResult:
+    """Settle one input event, preserving X/Z and convergence diagnostics."""
+    supply = dict(supplies or {})
+    names = {name.upper(): name for name in graph.nets}
+    for name in list(inputs):
+        if name.upper() in {"VDD", "VPWR", "VCC", "VNW", "VPB", "VSS", "VGND", "GND", "VPW", "VNB", "0"}:
+            supply[name] = inputs[name]
+    drive = {name: value for name, value in inputs.items() if name not in supply}
+    # The engine uses canonical pin spelling, not the caller's case.
+    canonical_supply = {names.get(name.upper(), name): value for name, value in supply.items()}
+    engine = SwitchSimulator(graph, power=canonical_supply, max_iterations=max_iterations)
+    canonical_drive = {names.get(name.upper(), name): value for name, value in drive.items()}
+    return _result(engine.run([canonical_drive]))
+
+
+def simulate_events(graph: CellGraph, vectors: Iterable[Mapping[str, bool | int | str]], *,
+                    supplies: Mapping[str, bool | int | str] | None = None,
+                    reset: bool = False, max_iterations: int = 1000) -> SimulationResult:
+    """Run ordered events, retaining charge unless reset is requested."""
+    supply = dict(supplies or {})
+    names = {name.upper(): name for name in graph.nets}
+    canonical_supply = {names.get(name.upper(), name): value for name, value in supply.items()}
+    engine = SwitchSimulator(graph, power=canonical_supply, max_iterations=max_iterations)
+    events = []
+    for vector in vectors:
+        if reset:
+            engine.reset()
+        drive = {}
+        for name, value in vector.items():
+            canonical = names.get(name.upper(), name)
+            if canonical in graph.power_nets:
+                if canonical in engine._supply and engine._supply[canonical] != logic(value):
+                    raise NetlistError(f"{graph.name}: supply {canonical} changed during event stream")
+            else:
+                drive[canonical] = value
+        events.extend(engine.run([drive]))
+    for index, event in enumerate(events):
+        events[index] = Snapshot(index, event.inputs, event.outputs, event.nodes,
+                                 event.iterations, event.converged, event.error)
+    return _result(events)
