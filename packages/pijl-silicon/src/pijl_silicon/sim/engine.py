@@ -92,6 +92,7 @@ class SwitchSimulator:
         self._b = np.array([self._index[d.b] for d in graph.devices], dtype=np.intp)
         self._g = np.array([self._index[d.gate] for d in graph.devices], dtype=np.intp)
         self._conductance = np.array([d.conductance for d in graph.devices], dtype=np.float64)
+        self._diode = np.array([d.gate == d.a or d.gate == d.b for d in graph.devices], dtype=bool)
         self._is_nmos = np.array([d.kind == "NMOS" for d in graph.devices], dtype=bool)
         self._is_pmos = ~self._is_nmos
         self._gates = {d.gate for d in graph.devices}
@@ -172,6 +173,18 @@ class SwitchSimulator:
         # connects a driven component to a node, retain both possible drives;
         # a single 0 or 1 here would incorrectly manufacture logic state.
         for device in np.flatnonzero(uncertain):
+            # A diode-connected MOS is a one-way pull in this switch model:
+            # its gate/channel node cannot drive back into the supply through
+            # an unknown channel.  Ordinary pass gates remain bidirectional.
+            if self._diode[device]:
+                a, b = self._a[device], self._b[device]
+                if self._g[device] == a:
+                    a, b = b, a
+                if high[a] > 0:
+                    high[b] = max(high[b], high[a] * attenuation[device])
+                if low[a] > 0:
+                    low[b] = max(low[b], low[a] * attenuation[device])
+                continue
             for node in (self._a[device], self._b[device]):
                 if sources[node]:
                     continue
