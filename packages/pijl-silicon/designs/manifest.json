@@ -288,6 +288,38 @@
         "vectors_kind": "15 directed + 256 deterministic random; seed 0"
       },
       "version": 1
+    },
+    {
+      "artifacts": {
+        "generic_netlist": "register_file/v1/generic.json",
+        "macro": "register_file/v1/macro.json"
+      },
+      "generic_netlist_sha256": "8b8e84562a7439d2a52e7612506c4157bd9cb1a4fa89a4ad0f18381237e86a51",
+      "inputs": [
+        "wa[3:0]",
+        "wd[7:0]",
+        "we",
+        "ra0[3:0]",
+        "ra1[3:0]",
+        "clk"
+      ],
+      "ladder_step": 8,
+      "macro_sha256": "255cd1e75aba0f451298917648ff8216cac1e40e20be8cf4796bcdb94a93706e",
+      "name": "register_file",
+      "outputs": [
+        "rd0[7:0]",
+        "rd1[7:0]"
+      ],
+      "pdk_exports": [],
+      "status": "active",
+      "validation": {
+        "architectural_reference": "designs/tools/build_ladder.py:RegisterFileModel; rising-edge write-before-read; zero initial state",
+        "engine": "pijl.engine; stock REG explicitly registered for headless use",
+        "independent_evaluator": "designs/tools/build_ladder.py:eval_netlist with persistent sequential state",
+        "vectors": 144,
+        "vectors_kind": "72 cycles (8 directed + 64 deterministic random, seed 0), checked low and high"
+      },
+      "version": 1
     }
   ],
   "format": "pijl-silicon-design-manifest",

@@ -366,6 +366,97 @@ def alu():
     return Snapshot(dict(b.parts), dict(b.wires), wire_widths=widths)
 
 
+class RegisterFileModel:
+    """Plain-Python architectural reference: 16 x 8 bits, write-before-read."""
+
+    def __init__(self):
+        self.words = [0] * 16
+
+    def read(self, case):
+        return {"rd0": self.words[case["ra0"]], "rd1": self.words[case["ra1"]]}
+
+    def edge(self, case):
+        if case["we"]:
+            self.words[case["wa"]] = case["wd"]
+
+
+def register_file_vectors(count=64):
+    rng = __import__("random").Random(0)
+    directed = [
+        (0, 0x00, 1, 0, 0), (0, 0xA5, 1, 0, 1), (0, 0x5A, 0, 0, 1),
+        (15, 0xFF, 1, 15, 15), (15, 0x11, 0, 15, 0), (1, 0x7E, 1, 1, 15),
+        (1, 0x81, 1, 1, 0), (15, 0x00, 0, 1, 15),
+    ]
+    cases = [{"wa": wa, "wd": wd, "we": we, "ra0": ra0, "ra1": ra1} for wa, wd, we, ra0, ra1 in directed]
+    cases.extend({
+        "wa": rng.randrange(16), "wd": rng.randrange(256), "we": rng.randrange(2),
+        "ra0": rng.randrange(16), "ra1": rng.randrange(16),
+    } for _ in range(count))
+    return cases
+
+
+def register_file_builder():
+    from pijl.snapshot import Snapshot
+    b = Board()
+    wa, wd, we = b.input("wa", 4), b.input("wd", 8), b.input("we")
+    ra0, ra1, clk = b.input("ra0", 4), b.input("ra1", 4), b.input("clk")
+    rd0, rd1 = b.output("rd0", 8), b.output("rd1", 8)
+    widths = {}
+    def wide(src, dst, width=8):
+        b.wire(src, 0, dst, 0)
+        widths[max(b.wires)] = width
+    wa_split = b.part("SPLIT", width=4, pattern="1x4")
+    wide(wa, wa_split, 4)
+    registers, read_wires = [], {0: [], 1: []}
+    for address in range(16):
+        terms = [
+            (b.gate("NOT", (wa_split, bit)), 0) if not (address >> bit) & 1
+            else (wa_split, bit)
+            for bit in range(4)
+        ]
+        # Pair the four address literals, then AND the pairs and write enable.
+        pair0 = b.gate("AND", terms[0], terms[1])
+        pair1 = b.gate("AND", terms[2], terms[3])
+        selected = b.gate("AND", (pair0, 0), (pair1, 0))
+        enabled = b.gate("AND", (selected, 0), (we, 0))
+        reg = b.part("REG", width=8, en=True)
+        wide(wd, reg)
+        b.wire(enabled, 0, reg, 1)
+        b.wire(clk, 0, reg, 2)
+        registers.append(reg)
+    for address_input, output in ((ra0, rd0), (ra1, rd1)):
+        address_split = b.part("SPLIT", width=4, pattern="1x4")
+        wide(address_input, address_split, 4)
+        level = registers
+        for bit in range(4):
+            inverted = b.gate("NOT", (address_split, bit))
+            following = []
+            for i in range(0, len(level), 2):
+                lo_split = b.part("SPLIT", width=8, pattern="1x8")
+                hi_split = b.part("SPLIT", width=8, pattern="1x8")
+                merge = b.part("SPLIT", width=8, pattern="1x8", flip=True)
+                wide(level[i], lo_split)
+                wide(level[i + 1], hi_split)
+                for lane in range(8):
+                    low = b.gate("AND", (lo_split, lane), (inverted, 0))
+                    high = b.gate("AND", (hi_split, lane), (address_split, bit))
+                    picked = b.gate("OR", (low, 0), (high, 0))
+                    b.wire(picked, 0, merge, lane)
+                following.append(merge)
+            level = following
+        wide(level[0], output)
+    return Snapshot(dict(b.parts), dict(b.wires), wire_widths=widths)
+
+
+@design(
+    "register_file", "16 x 8 register file",
+    "Sixteen enabled 8-bit REG primitives, decoded rising-edge writes and two asynchronous 16-way read trees.",
+    ("mux_tree",), vectors="sequential-directed-plus-seeded-random", count=64,
+)
+def register_file():
+    return register_file_builder()
+
+
 # ---- pijl export: a real JSON load and macro pin resolution -----------------------
 
 
@@ -380,11 +471,18 @@ def make_project(root: Path, definitions: dict[str, Design]) -> None:
     os.environ["PIJL_DATA"] = str(root)
     try:
         project = Project.open("ladder")
+        # Headless projects don't auto-enable bundled mods. The register file uses
+        # pijl's stock REG type, so register that implementation explicitly.
+        from pijl.bundled.junk.parts import Reg
+        from pijl.engine import Engine as _Engine
+        engine = _Engine(project.path)
+        if "REG" not in engine.catalog.registry:
+            engine.catalog.registry.add(Reg)
         store = MacroStore(project.macros_dir)
         for d in definitions.values():
             board = d.builder()
             snapshot = board if isinstance(board, Snapshot) else board.snapshot()
-            store.save(d.name, snapshot, Engine(project.path).catalog, title=d.title)
+            store.save(d.name, snapshot, engine.catalog, title=d.title)
     finally:
         if old is None:
             os.environ.pop("PIJL_DATA", None)
@@ -522,7 +620,13 @@ def export_netlist(path: Path, project: Path, name: str, pdk: str = "generic") -
             elif kind != "SPLIT":
                 cell_id = f"{instance}/{uid}"
                 lay = layouts[uid]
-                cells.append({"id": cell_id, "kind": kind, "pins": {"ins": list(lay.ins), "outs": list(lay.outs)}})
+                item = {"id": cell_id, "kind": kind, "pins": {"ins": list(lay.ins), "outs": list(lay.outs)}}
+                if kind == "REG":
+                    item["width"] = int(props.get("width", 1))
+                    item["en"] = bool(props.get("en", False))
+                    item["rst"] = bool(props.get("rst", False))
+                    item["initial"] = 0
+                cells.append(item)
         for uid in sorted(body.wires):
             src, dst = body.wires[uid][:2]
             base = f"{instance}/n{uid}"
@@ -560,12 +664,12 @@ def export_netlist(path: Path, project: Path, name: str, pdk: str = "generic") -
 # ---- independent scalar netlist evaluator ----------------------------------------
 
 
-def eval_netlist(doc: dict, inputs: dict[str, int]) -> dict[str, int]:
+def eval_netlist(doc: dict, inputs: dict[str, int], state=None, rising=False):
     values: dict[str, int] = {}
-    drivers: dict[str, list] = {}
     for n in doc["nets"]:
-        for d in n["drivers"]:
-            drivers[n["name"]] = drivers.get(n["name"], []) + [d]
+        for driver in n["drivers"]:
+            if "cell" not in driver:
+                continue
     for d in doc["inputs"]:
         for lane in range(d["width"]):
             terminal = d["name"] if d["width"] == 1 else f"{d['name']}[{lane}]"
@@ -577,14 +681,23 @@ def eval_netlist(doc: dict, inputs: dict[str, int]) -> dict[str, int]:
             values[matches[0]["name"]] = (inputs[d["name"]] >> lane) & 1
     cells = {c["id"]: c for c in doc["cells"]}
     cell_outputs = {c["id"]: {p: "X" for p in c["pins"]["outs"]} for c in doc["cells"]}
-    cell_input_nets = {(load["cell"], load["pin"]): net["name"] for net in doc["nets"] for load in net["loads"] if "cell" in load}
+    if state is not None:
+        for c in doc["cells"]:
+            if c["kind"] == "REG":
+                value = state.get(c["id"], c.get("initial", 0))
+                if value != "X":
+                    cell_outputs[c["id"]][c["pins"]["outs"][0]] = value
+    cell_input_nets = {(load["cell"], load["pin"], load.get("lane", 0)): net["name"] for net in doc["nets"] for load in net["loads"] if "cell" in load}
     for _ in range(max(8, len(cells) * 2 + 2)):
         changed = False
         for n in doc["nets"]:
             vs = []
             for d in n["drivers"]:
                 if "cell" in d:
-                    vs.append(cell_outputs[d["cell"]][d["pin"]])
+                    out = cell_outputs[d["cell"]][d["pin"]]
+                    if isinstance(out, int) and out not in (0, 1):
+                        out = (out >> d.get("lane", 0)) & 1
+                    vs.append(out)
                 else:
                     vs.append(values.get(n["name"], "X"))
             value = "Z"
@@ -597,7 +710,7 @@ def eval_netlist(doc: dict, inputs: dict[str, int]) -> dict[str, int]:
         for c in doc["cells"]:
             args = []
             for p in c["pins"]["ins"]:
-                net_name = cell_input_nets.get((c["id"], p))
+                net_name = cell_input_nets.get((c["id"], p, 0))
                 found = values.get(net_name, "Z") if net_name is not None else "Z"
                 args.append(0 if found == "Z" else found)
             def inv(a): return "X" if a == "X" else 1 - a
@@ -605,7 +718,12 @@ def eval_netlist(doc: dict, inputs: dict[str, int]) -> dict[str, int]:
                 if a == "X" or b == "X":
                     return "X"
                 return int({"AND": a and b, "OR": a or b, "XOR": a != b, "NAND": not (a and b)}[kind])
-            result = {"NOT": lambda: inv(args[0]), "BUF": lambda: args[0], "AND": lambda: op(*args, "AND"), "OR": lambda: op(*args, "OR"), "XOR": lambda: op(*args, "XOR"), "NAND": lambda: op(*args, "NAND")}[c["kind"]]()
+            if c["kind"] == "REG":
+                # Sequential state never participates in the combinational fixed point.
+                # Only the explicit rising-edge update below may change Q.
+                continue
+            else:
+                result = {"NOT": lambda: inv(args[0]), "BUF": lambda: args[0], "AND": lambda: op(*args, "AND"), "OR": lambda: op(*args, "OR"), "XOR": lambda: op(*args, "XOR"), "NAND": lambda: op(*args, "NAND")}[c["kind"]]()
             if cell_outputs[c["id"]][c["pins"]["outs"][0]] != result:
                 cell_outputs[c["id"]][c["pins"]["outs"][0]] = result
                 changed = True
@@ -613,6 +731,24 @@ def eval_netlist(doc: dict, inputs: dict[str, int]) -> dict[str, int]:
             break
     else:
         raise AssertionError("netlist did not settle")
+    if state is not None and rising:
+        for c in doc["cells"]:
+            if c["kind"] != "REG":
+                continue
+            def pin(name, lane=0):
+                net_name = cell_input_nets.get((c["id"], name, lane))
+                return values.get(net_name, "Z") if net_name is not None else "Z"
+            dval = 0
+            for lane in range(c["width"]):
+                v = pin("d", lane)
+                if v == "X":
+                    dval = "X"
+                    break
+                dval |= (v & 1) << lane
+            if c.get("rst") and pin("rst") == 1:
+                state[c["id"]] = 0
+            elif not c.get("en") or pin("en") == 1:
+                state[c["id"]] = dval
     result = {}
     for p in doc["outputs"]:
         lanes = []
@@ -631,6 +767,19 @@ def eval_netlist(doc: dict, inputs: dict[str, int]) -> dict[str, int]:
     return result
 
 
+
+def read_harness(h):
+    from pijl.logic import Logic, ints
+    got = {}
+    for name, value in h.read().items():
+        if isinstance(value, Logic):
+            vals, known = ints(value)
+            got[name] = int(vals) if bool(known) else str(value)
+        else:
+            got[name] = int(str(value)) if str(value) in ("0", "1") else str(value)
+    return got
+
+
 def check_one(d: Design, project: Path) -> int:
     path = ROOT / d.name / "v1" / "macro.json"
     doc_path = ROOT / d.name / "v1" / "generic.json"
@@ -638,10 +787,14 @@ def check_one(d: Design, project: Path) -> int:
     assert doc["format"] == FORMAT and doc["version"] == VERSION
     from pijl.engine import Engine
     h = Engine(project).harness(str(path))
-    if d.vectors == "exhaustive":
+    if d.name == "register_file":
+        cases = register_file_vectors(d.count)
+    elif d.vectors == "exhaustive":
         cases = [dict(zip(h.inputs, map(int, bits))) for bits in __import__("itertools").product((0, 1), repeat=len(h.inputs))]
     elif d.name == "alu":
         cases = alu_vectors(d.count)
+    elif d.name == "register_file":
+        cases = register_file_vectors(d.count)
     else:
         import random
         rng = random.Random(0)
@@ -651,6 +804,26 @@ def check_one(d: Design, project: Path) -> int:
         for _ in range(d.count):
             cases.append({"a": rng.randrange(1 << width), "b": rng.randrange(1 << width), "cin": rng.randrange(2)})
     from pijl.logic import Logic, ints
+    if d.name == "register_file":
+        state = {}
+        reference = RegisterFileModel()
+        for case in register_file_vectors(d.count):
+            case = dict(case, clk=0)
+            h.set(case)
+            assert h.settle(2000), d.name
+            got_low = read_harness(h)
+            assert got_low == reference.read(case), (d.name, "low", case, got_low, reference.words)
+            assert eval_netlist(doc, case, state) == got_low, (d.name, "low-netlist", case, got_low)
+            case["clk"] = 1
+            h.set(case)
+            assert h.settle(2000), d.name
+            got_high = read_harness(h)
+            reference.edge(case)
+            eval_netlist(doc, case, state, rising=True)
+            want_high = reference.read(case)
+            assert got_high == want_high, (d.name, "high", case, got_high, want_high)
+            assert eval_netlist(doc, case, state) == got_high, (d.name, "high-netlist", case, got_high)
+        return 2 * len(register_file_vectors(d.count))
     for case in cases:
         h.set(case)
         assert h.settle(), d.name
