@@ -76,3 +76,26 @@ def test_score_grid_can_write_deterministic_json(tmp_path, capsys):
     first = output.read_bytes()
     assert main(["score-grid", "--output", str(output)]) == 0
     assert output.read_bytes() == first
+
+
+def test_render_cli_writes_real_gds_svg(tmp_path, capsys):
+    from pijl_silicon.pdk import load
+    output = tmp_path / "cell.svg"
+    library = load("gf180mcu").cell_gds_path
+    assert main(["render", str(library), "--pdk", "gf180mcu",
+                 "--svg", str(output)]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["ok"] is True
+    assert output.read_text(encoding="utf-8").startswith("<?xml")
+    assert "<polygon " in output.read_text(encoding="utf-8")
+
+
+def test_render_cli_supports_def_macro_placements(tmp_path, capsys):
+    source = tmp_path / "placed.def"
+    source.write_text("VERSION 5.8 ;\nDESIGN demo ;\nUNITS DISTANCE MICRONS 1000 ;\n"
+                      "COMPONENTS 1 ;\n- u0 gf180mcu_fd_sc_mcu7t5v0__inv_1 + PLACED ( 0 0 ) N ;\n"
+                      "END COMPONENTS\nEND DESIGN\n", encoding="utf-8")
+    output = tmp_path / "placed.svg"
+    assert main(["render", str(source), "--pdk", "gf180mcu", "--svg", str(output)]) == 0
+    assert json.loads(capsys.readouterr().out)["ok"] is True
+    assert '<polygon ' in output.read_text(encoding="utf-8")
