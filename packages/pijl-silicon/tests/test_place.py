@@ -5,7 +5,6 @@ from pathlib import Path
 
 import pytest
 
-pytestmark = pytest.mark.slow
 
 from pijl_silicon.pdk import load
 from pijl_silicon.place import place, validity
@@ -20,6 +19,7 @@ def ladder(name="inverter"):
     return json.loads((ROOT / "designs" / name / "v1/generic.json").read_text())
 
 
+@pytest.mark.slow
 def test_gf180mcu_inverter_is_legal_and_seeded():
     pdk = load("gf180mcu")
     first = place(pdk, ladder(), seed=17, iterations=100)
@@ -39,6 +39,7 @@ def test_gf180mcu_inverter_is_legal_and_seeded():
     assert first.metrics["hpwl_2x_dbu"] > 0
 
 
+@pytest.mark.slow
 def test_real_gf180mcu_def_round_trip_and_views():
     result = place(load("gf180mcu"), ladder("ripple_adder_4"), seed=3, iterations=10)
     document = defio.parse(result.dumps_def())
@@ -49,6 +50,7 @@ def test_real_gf180mcu_def_round_trip_and_views():
     assert defio.parse(text(result)).components
 
 
+@pytest.mark.slow
 def test_all_three_real_pdks_have_real_rows_and_macros():
     for name in ("gf180mcu", "sky130", "ihp-sg13g2"):
         result = place(load(name), ladder("full_adder"), seed=9, iterations=10)
@@ -61,6 +63,7 @@ def test_all_three_real_pdks_have_real_rows_and_macros():
         assert result.dumps_json().endswith("\n")
 
 
+@pytest.mark.slow
 def test_different_seed_is_deterministic_not_hardcoded():
     pdk = load("gf180mcu")
     a = place(pdk, ladder("full_adder"), seed=1, iterations=0)
@@ -69,6 +72,7 @@ def test_different_seed_is_deterministic_not_hardcoded():
     assert a.dumps_def() == place(pdk, ladder("full_adder"), seed=1, iterations=0).dumps_def()
 
 
+@pytest.mark.slow
 def test_overlap_and_offsite_checks():
     result = place(load("gf180mcu"), ladder("full_adder"), iterations=0)
     mutable = list(result.cells)
@@ -80,6 +84,7 @@ def test_overlap_and_offsite_checks():
     assert any(e["code"] == "off_site" for e in validity(result)["errors"])
 
 
+@pytest.mark.slow
 def test_unknown_kind_is_an_error_not_a_placeholder():
     design = ladder()
     design["cells"][0]["kind"] = "NOT_A_REAL_CELL"
@@ -87,6 +92,7 @@ def test_unknown_kind_is_an_error_not_a_placeholder():
         place(load("gf180mcu"), design)
 
 
+@pytest.mark.slow
 def test_enabled_registers_use_real_cells_and_explicit_feedback():
     design = ladder("register_file")
     design["cells"] = [c for c in design["cells"] if c["kind"] == "REG"][:1]
@@ -109,6 +115,7 @@ def test_enabled_registers_use_real_cells_and_explicit_feedback():
         assert validity(result)["valid"]
 
 
+@pytest.mark.slow
 def test_validity_diagnostics_are_structured_and_counted():
     result = place(load("gf180mcu"), ladder("full_adder"), iterations=0)
     mutable = list(result.cells)
@@ -122,6 +129,7 @@ def test_validity_diagnostics_are_structured_and_counted():
     assert report["outside_die"] == 0
 
 
+@pytest.mark.slow
 def test_optimizer_history_is_best_so_far_and_final_is_legal():
     result = place(load("gf180mcu"), ladder("ripple_adder_8"), seed=0, iterations=100)
     scores = [entry["hpwl_2x_dbu"] for entry in result.history
@@ -132,6 +140,7 @@ def test_optimizer_history_is_best_so_far_and_final_is_legal():
     assert result.metrics["validity"]["valid"]
 
 
+@pytest.mark.slow
 def test_def_has_absolute_top_pins_and_all_components_placed():
     result = place(load("gf180mcu"), ladder("half_adder"), seed=2, iterations=10)
     document = defio.parse(result.dumps_def())
@@ -141,3 +150,17 @@ def test_def_has_absolute_top_pins_and_all_components_placed():
     for pin in result.pins:
         assert f"+ PLACED ( {pin['x']} {pin['y']} ) N ;" in raw
         assert pin["x"] in (result.die_area[0], result.die_area[2])
+
+
+@pytest.mark.parametrize("offset", [0, 5])
+def test_validity_uses_actual_row_origins(offset):
+    # Synthetic geometry: no PDK parse, useful in the fast test selection.
+    from pijl_silicon.place.model import Cell, PlacedCell, Placement, Row
+    cell = Cell("a", "BUF", "macro", 10, 10, {"a": "A"})
+    result = Placement("synthetic", "synthetic", 0, 1000, 10, 10,
+                       (0, 0, 100, 20), (Row("r0", "core", offset, 0, 8),),
+                       (PlacedCell(cell, offset, 0),), (), (),
+                       {"hpwl_2x_dbu": 0}, ())
+    assert validity(result)["valid"]
+    result.cells = (PlacedCell(cell, offset + 1, 0),)
+    assert any(e["code"] == "off_site" for e in validity(result)["errors"])

@@ -153,6 +153,9 @@ def validity(placement: Placement) -> dict[str, Any]:
     def report(code: str, cell: str, message: str) -> None:
         errors.append({"code": code, "cell": cell, "message": message})
     seen: set[str] = set()
+    rows_at_y: dict[int, list[Row]] = {}
+    for row in placement.rows:
+        rows_at_y.setdefault(row.y, []).append(row)
     rectangles = []
     for p in placement.cells:
         c = p.cell
@@ -161,7 +164,12 @@ def validity(placement: Placement) -> dict[str, Any]:
         seen.add(c.name)
         if p.x < x0 or p.y < y0 or p.x + c.width > x1 or p.y + c.height > y1:
             report("outside_die", c.name, f"outside die: {c.name}")
-        if (p.x - x0) % placement.site_width or (p.y - y0) % placement.site_height:
+        candidate_rows = rows_at_y.get(p.y, ())
+        if ((p.y - y0) % placement.site_height or not candidate_rows or
+                not any(p.x >= row.x and p.x + c.width <= row.x + row.count * placement.site_width
+                        and (p.x - row.x) % placement.site_width == 0
+                        and row.orientation in {"N", "FS"} and p.orientation == row.orientation
+                        for row in candidate_rows)):
             report("off_site", c.name, f"off site: {c.name}")
         if c.width % placement.site_width or c.height != placement.site_height:
             report("illegal_macro_size", c.name, f"illegal macro size: {c.name}")
