@@ -1,0 +1,143 @@
+"""Exact GDS-to-nanometre geometry adaptation at the PDK/DRC boundary.
+
+This module consumes io.gds's hierarchy-aware flattening; it does not traverse
+hierarchy itself. Every physical coordinate is scaled by an exact Fraction to
+1000 DBU/um (integer nm). Raw CALMA streams are mapped by their installed
+``(layer, datatype)`` identities, then the source-driven DRC resolver derives
+Magic paint selectors. Unknown streams and unresolved selectors are errors;
+annotation identities are inventoried, not guessed into layers.
+"""
+from __future__ import annotations
+
+from collections import Counter, defaultdict
+from dataclasses import dataclass
+from fractions import Fraction
+from typing import TYPE_CHECKING
+
+import numpy as np
+
+if TYPE_CHECKING:
+    from . import Pdk
+
+
+@dataclass(frozen=True, slots=True)
+class GDSGeometry:
+    """Mapped, Manhattan GDS polygons and explicit coverage diagnostics."""
+
+    top: str
+    dbu_per_um: Fraction
+    polygons: dict[str, tuple[np.ndarray, ...]]
+    layer_counts: dict[str, int]
+    ignored_identities: tuple[tuple[int, int, int], ...]
+    ignored_shapes: int
+
+    def as_dict(self) -> dict:
+        return {
+            "top": self.top,
+            "dbu_per_um": str(self.dbu_per_um),
+            "grid": "integer nanometres",
+            "layer_counts": self.layer_counts,
+            "ignored_identities": [
+                {"layer": layer, "datatype": datatype, "shapes": count}
+                for layer, datatype, count in self.ignored_identities
+            ],
+            "ignored_shapes": self.ignored_shapes,
+        }
+
+
+def _raw_source_identities(pdk: "Pdk"):
+    """Return the installed source declarations, without binding geometry."""
+    from ..drc.derived import DerivedLayerResolver, source_spec
+
+    resolver = DerivedLayerResolver(source_spec(pdk.name, pdk.pdk_root.parent), {})
+    by_identity = defaultdict(list)
+    for name, identity in resolver.raw_identities.items():
+        if identity is not None:
+            by_identity[identity].append(name)
+    return resolver, by_identity
+
+
+def gds_polygons(pdk: "Pdk", source, deck, *, top: str | None = None,
+                 dbu_per_um: Fraction | int = 1000) -> GDSGeometry:
+    """Resolve one deck against a GDS file/library and return exact nm polygons.
+
+    Raw GDS shapes are supplied to every installed CIF source spelling with the
+    same exact identity. The installed Magic CIF declarations, not this adapter,
+    derive selectors such as ``alldiffmv``. An undeclared or unresolved selector
+    remains a hard failure; it is never treated as an empty layer. Unreferenced
+    annotation/label identities are counted in diagnostics. Geometry kinds
+    unsupported by the DRC engine (including paths) are errors.
+    """
+    from ..io.gds import GDSLibrary, read
+    convert_to_dbu = globals().get("convert_to_dbu")
+    flatten_gds = globals().get("flatten_gds")
+    if convert_to_dbu is None or flatten_gds is None:
+        from ..io.gds import convert_to_dbu, flatten_gds
+    from ..drc.engine import rectangles_from_polygons
+
+    # Parse the installed source declarations before reading geometry. This is
+    # deliberately separate from Pdk.deck_layers(), whose raw-only API is used
+    # by callers that must reject derived selectors.
+    resolver, source_names = _raw_source_identities(pdk)
+    # Keep the raw-only public mapping authoritative for raw-vs-annotation
+    # classification. Derived selectors are the sole reason to use the full CIF
+    # source map below; a datatype merely mentioned by a different layer must
+    # not turn an unmapped annotation into physical paint.
+    raw_identities = pdk.deck_layers()
+    read_gds = globals().get("read", read)
+    library = read_gds(source) if not isinstance(source, GDSLibrary) else source
+    target = Fraction(dbu_per_um)
+    if target <= 0:
+        raise ValueError("target DBU/um must be positive")
+    layout = convert_to_dbu(flatten_gds(library, top), target)
+    raw_rectangles: dict[tuple[int, int], list[np.ndarray]] = defaultdict(list)
+    ignored: Counter[tuple[int, int]] = Counter()
+    for shape in layout.shapes:
+        identity = (shape.layer, shape.datatype)
+        if identity not in raw_identities.values():
+            ignored[identity] += 1
+            continue
+        if shape.kind != "boundary":
+            raise ValueError(
+                f"GDS {shape.kind} on raw source {identity[0]}/{identity[1]} "
+                f"at {'/'.join(shape.path)} is not supported by the Manhattan "
+                "DRC geometry adapter"
+            )
+        raw_rectangles[identity].append(np.asarray(shape.points, dtype=np.int64))
+
+    # One immutable set of exact rectangles per CALMA identity. All source names
+    # for that identity receive the same arrays; DerivedLayerResolver copies the
+    # mapping and never mutates caller-owned arrays.
+    rectangles_by_identity = {}
+    for identity, shapes in raw_rectangles.items():
+        rectangles = rectangles_from_polygons({"raw": shapes})
+        rectangles_by_identity[identity] = rectangles
+    raw_geometry = {
+        name: rectangles_by_identity.get(identity, np.empty((0, 4), dtype=np.int64))
+        for identity, names in source_names.items()
+        for name in names
+    }
+    # A complete raw layout legitimately contains layers this particular deck
+    # does not reference. This relaxes only the raw-stream completeness check:
+    # resolve_deck still requires every requested selector to resolve exactly.
+    resolved = resolver.with_geometry(raw_geometry).resolve_deck(
+        deck, allow_unused=True
+    )
+    result = {
+        selector: tuple(rectangles.tolist())
+        for selector, rectangles in resolved.items()
+    }
+    counts = {name: len(rectangles) for name, rectangles in result.items()}
+    return GDSGeometry(
+        top=layout.top,
+        dbu_per_um=target,
+        polygons=result,
+        layer_counts=counts,
+        ignored_identities=tuple(
+            (layer, datatype, count) for (layer, datatype), count in sorted(ignored.items())
+        ),
+        ignored_shapes=sum(ignored.values()),
+    )
+
+
+__all__ = ["GDSGeometry", "gds_polygons"]

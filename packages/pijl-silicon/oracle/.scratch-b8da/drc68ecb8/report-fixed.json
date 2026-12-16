@@ -1,0 +1,168 @@
+{
+  "cells": [
+    {
+      "agreement": true,
+      "cell": "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+      "comparison_note": "Complete deck executed; per-source-reason counts agree (including empty counts).",
+      "magic": {
+        "loaded_cell": "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+        "output_tail": null,
+        "reason_ids": [],
+        "reasons": [],
+        "returncode": 0,
+        "tech": "gf180mcuA",
+        "valid": true
+      },
+      "magic_reason_counts": {},
+      "ours": {
+        "by_rule": {},
+        "executed_rules": [
+          "NW.1a",
+          "NW.2a",
+          "DN.1",
+          "DN.2a",
+          "DF.1a_lv",
+          "DF.1a_mv",
+          "DF.9_lv",
+          "DF.9_mv",
+          "PL.1",
+          "PL.3a",
+          "CO.1",
+          "CO.2",
+          "CO.3",
+          "CO.4",
+          "CO.4#2",
+          "CO.4#3",
+          "CO.4#4",
+          "CO.4#5",
+          "CO.4#6",
+          "M1.1",
+          "M1.2",
+          "M1.4",
+          "V1.1",
+          "V1.2",
+          "V1.3i",
+          "V1.3",
+          "V1.4i",
+          "V1.4",
+          "M2.1",
+          "M2.2",
+          "M2.4",
+          "V2.1",
+          "V2.2",
+          "V2.3i",
+          "V2.3",
+          "V2.4i",
+          "V2.4",
+          "M3.1",
+          "M3.2",
+          "M3.4",
+          "V3.1",
+          "V3.2",
+          "V3.3i",
+          "V3.3",
+          "V3.4i",
+          "V3.4",
+          "M4.1",
+          "M4.2",
+          "M4.4",
+          "V4.1",
+          "V4.2",
+          "V4.3i",
+          "V4.3",
+          "V4.4i",
+          "V4.4",
+          "MT.1",
+          "MT.2a",
+          "MT.4"
+        ],
+        "geometry": {
+          "dbu_per_um": "1000",
+          "grid": "integer nanometres",
+          "ignored_identities": [
+            {
+              "datatype": 0,
+              "layer": 0,
+              "shapes": 1
+            },
+            {
+              "datatype": 0,
+              "layer": 31,
+              "shapes": 1
+            },
+            {
+              "datatype": 0,
+              "layer": 32,
+              "shapes": 1
+            },
+            {
+              "datatype": 0,
+              "layer": 55,
+              "shapes": 1
+            },
+            {
+              "datatype": 1,
+              "layer": 112,
+              "shapes": 1
+            },
+            {
+              "datatype": 0,
+              "layer": 204,
+              "shapes": 1
+            }
+          ],
+          "ignored_shapes": 6,
+          "layer_counts": {
+            "*ndiff": 0,
+            "*ndiode": 0,
+            "*nsd": 0,
+            "*pdiff": 2,
+            "*pdiode": 0,
+            "*poly": 4,
+            "*psd": 0,
+            "allcont": 1,
+            "alldifflv": 2,
+            "alldiffmv": 0,
+            "dnwell": 0,
+            "m1": 6,
+            "m2": 0,
+            "m3": 0,
+            "m4": 0,
+            "m5": 0,
+            "ndc/a": 0,
+            "ndic/a": 0,
+            "nsc/a": 0,
+            "nwell": 2,
+            "pc/a": 2,
+            "pdc/a": 4,
+            "pdic/a": 0,
+            "poly": 4,
+            "psc/a": 0,
+            "via1": 0,
+            "via2": 0,
+            "via3": 0,
+            "via4": 0
+          },
+          "top": "gf180mcu_fd_sc_mcu7t5v0__inv_1"
+        },
+        "unsupported_rules": [],
+        "valid": true,
+        "violations": []
+      },
+      "ours_rule_counts": {}
+    }
+  ],
+  "counts": {
+    "cells": 1,
+    "magic_valid": 1,
+    "ours_errors": 0,
+    "ours_valid": 1
+  },
+  "family": "gf180mcu",
+  "gds": "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.ref/gf180mcu_fd_sc_mcu7t5v0/gds/gf180mcu_fd_sc_mcu7t5v0.gds",
+  "passed": true,
+  "pdk_root": "/opt/pdks",
+  "schema": "pijl-silicon-cell-drc-agreement/1",
+  "scope": "selected structures only; no full-library or parity claim",
+  "translated_rules": 58
+}

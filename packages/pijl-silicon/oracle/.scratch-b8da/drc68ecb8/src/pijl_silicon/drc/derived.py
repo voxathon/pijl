@@ -1,0 +1,969 @@
+"""Source-driven Magic CIF/GDS derived-layer resolution.
+
+Raw geometry is keyed by individual Magic GDS names (``MET1``), never by a
+whole comma-separated source list (``MET1,MET1TXT``).  A source list is the
+union of those independently declared raw inputs.  The resolver implements
+CIF Boolean operations, growth, contact residue expansion and sequential
+same-name definitions.  Unknown names and unsupported operations are errors;
+they are never treated as empty geometry.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import hashlib
+from pathlib import Path
+import shlex
+from typing import Any, Iterable, Mapping
+
+import numpy as np
+
+from .engine import UnresolvedSelectorError, parse_rects
+from .magic import magic_aliases
+
+Raw = tuple[int, int]
+
+
+@dataclass(frozen=True)
+class SourceSpec:
+    family: str
+    root: Path
+    tech: Path
+    cifin: Path
+    calma: Path
+    style: str
+    scalefactor_nm: int
+
+
+def source_spec(family: str, root: str | Path) -> SourceSpec:
+    """Return installed read-only source paths; never modify $PDK_ROOT."""
+    root = Path(root)
+    if family in {"sky130", "sky130A"}:
+        variant = "sky130A"
+        return SourceSpec("sky130", root / variant, *(root / variant / "libs.tech/magic" / f for f in
+                          ("sky130A.tech", "sky130A-cifin.tech", "sky130A-GDS.tech")), "sky130", 10)
+    if family in {"ihp-sg13g2", "ihp_sg13g2", "ihp_sg13g2"}:
+        variant = "ihp-sg13g2"
+        return SourceSpec("ihp-sg13g2", root / variant, *(root / variant / "libs.tech/magic" / f for f in
+                          ("ihp-sg13g2.tech", "ihp-sg13g2-cifin.tech", "ihp-sg13g2-GDS.tech")), "sg13g2", 10)
+    if family in {"gf180mcu", "gf180mcuD"}:
+        variant = "gf180mcuD"
+        return SourceSpec("gf180mcuD", root / variant, *(root / variant / "libs.tech/magic" / f for f in
+                          ("gf180mcuD.tech", "gf180mcuD-cifin.tech", "gf180mcuD-GDS.tech")), "import", 50)
+    raise ValueError(f"unsupported Magic derived-layer PDK: {family}")
+
+
+def _sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _section(text: str, name: str) -> list[str]:
+    out: list[str] = []
+    active = False
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if not line[:1].isspace():
+            if stripped == name:
+                active = True
+                continue
+            if active and stripped == "end":
+                break
+            if active and line.strip() not in {"", "end"}:
+                break
+        elif active:
+            out.append(line)
+    return out
+
+
+def magic_contacts(text: str) -> dict[str, tuple[str, ...]]:
+    contacts: dict[str, tuple[str, ...]] = {}
+    for line in _section(text, "contact"):
+        words = shlex.split(line, comments=True)
+        if not words or words[0] == "stackable":
+            continue
+        contacts[words[0]] = tuple(words[1:])
+    return contacts
+
+
+def _parse_gds_type_aliases(text: str) -> dict[str, tuple[str, ...]]:
+    """Read GDS ``types`` rows as source-name aliases (never as geometry)."""
+    result: dict[str, tuple[str, ...]] = {}
+    active = False
+    for line in text.splitlines():
+        if not line[:1].isspace():
+            if line.strip() == "types":
+                active = True
+                continue
+            if active and line.strip() not in {"", "end"}:
+                break
+        elif active:
+            words = line.strip().split()
+            if len(words) >= 2 and words[0] not in {"#"}:
+                for source in words[1].split(","):
+                    if source:
+                        result.setdefault(source, tuple())
+                # One GDS source may be repeated with a second spelling.
+                for source in words[1].split(","):
+                    if source:
+                        result[source] = tuple(sorted(set(result[source]) | set(words[1].split(","))))
+    return result
+
+
+def _parse_calma(text: str, section: str = "cifoutput", style: str | None = None) -> dict[str, Raw]:
+    """Parse the first (base) variant of each installed GDS section.
+
+    In addition to the primary ``layer`` name, its other names and ``labels``
+    are CIF raw-source aliases.  Multiple aliases with the same datatype are
+    expected; a different datatype for one alias is a hard source error.
+    """
+    result: dict[str, Raw] = {}
+    names: list[str] = []
+    aliases: list[str] = []
+    in_style = False
+    in_base = True
+    target_section = section
+    section = ""
+    for lineno, line in enumerate(text.splitlines(), 1):
+        if not line[:1].isspace():
+            if line.strip().startswith("style "):
+                words = line.strip().split()
+            else:
+                if line.strip() in {"cifoutput", "cifinput"}:
+                    section = line.strip()
+                continue
+        else:
+            words = line.strip().split()
+        if not words:
+            continue
+        keyword = words[0]
+        if section != target_section:
+            continue
+        if keyword == "style":
+            in_style = (not (len(words) > 1 and words[1] == "wafflefill") and
+                        (style is None or words[1] == style))
+            in_base = True
+            names, aliases = [], []
+        elif keyword == "variants":
+            if not in_style:
+                continue
+            values = " ".join(words[1:])
+            if values == "variants (),(tiled)":
+                in_style = False
+            in_base = values in {"*", "()"}
+            names, aliases = [], []
+        elif keyword in {"layer", "templayer"}:
+            if not in_style:
+                continue
+            names = list(words[1:])
+            # A trailing ``calma NAME ...`` maps the raw operand names,
+            # never the temporary destination itself.  Do not inherit a
+            # preceding layer's destination into such a mapping.
+            aliases = []
+        elif keyword == "labels":
+            if not in_style:
+                continue
+            names.extend(word for word in words[1:] if word not in {"noport", "port", "text"})
+        elif keyword == "calma":
+            if not in_style or not in_base:
+                names, aliases = [], []
+                continue
+            if len(words) == 3 and names:
+                declared, number, datatype = names, words[1], words[2]
+            elif len(words) >= 4:
+                declared, number, datatype = words[1:-2], words[-2], words[-1]
+            else:
+                raise ValueError(f"GDS line {lineno}: expected calma names number datatype")
+            if datatype == "*":
+                for name in dict.fromkeys(declared + aliases):
+                    result[name] = None
+            else:
+                identity = (int(number), int(datatype))
+                for name in dict.fromkeys(declared + aliases):
+                    if name in result and result[name] != identity:
+                        raise ValueError(f"GDS line {lineno}: conflicting identities for {name}")
+                    result[name] = identity
+            names, aliases = [], []
+    return result
+
+
+@dataclass(frozen=True)
+class CifDefinition:
+    name: str
+    lineno: int
+    sources: tuple[str, ...]
+    operations: tuple[tuple[str, Any], ...]
+    temporary: bool
+    variant: bool = False
+
+
+class _CifParser:
+    def __init__(self, text: str, style: str):
+        self.style = style
+        self.definitions: dict[str, list[CifDefinition]] = {}
+        self.raw_sources: set[str] = set()
+        self.ignored_sources: set[str] = set()
+        self.label_sources: set[str] = set()
+        self._parse(text)
+
+    def _parse(self, text: str) -> None:
+        active = False
+        variant = False
+        current: dict[str, Any] | None = None
+        for lineno, line in enumerate(text.splitlines(), 1):
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            top = not line[:1].isspace()
+            words = shlex.split(stripped, comments=True)
+            keyword = words[0]
+            if top:
+                current = None
+                if keyword == "style":
+                    active = len(words) > 1 and words[1] == self.style
+                    variant = False
+                    continue
+                if keyword == "variants":
+                    variant = active
+                    continue
+                if keyword == "end":
+                    active = False
+                    variant = False
+                    continue
+                if keyword not in {"layer", "templayer", "ignore", "labels", "and", "or", "and-not",
+                                   "grow", "shrink", "copyup", "squares", "boundary", "tagged",
+                                   "not-square", "mask-hints", "calma", "scalefactor", "gridlimit", "options"}:
+                    active = False
+                    variant = False
+                if active and keyword == "ignore":
+                    self.ignored_sources.update(s for word in words[1:] for s in word.split(",") if s)
+                if not active:
+                    continue
+            if not active:
+                continue
+            if keyword == "ignore":
+                self.ignored_sources.update(s for word in words[1:] for s in word.split(",") if s)
+                continue
+            if keyword == "variants":
+                variant = "*" if len(words) > 1 and words[1] == "*" else True
+                continue
+            if keyword in {"layer", "templayer"}:
+                if len(words) < 2:
+                    raise ValueError(f"CIF line {lineno}: layer requires a name")
+                sources = tuple(s for word in words[2:] for s in word.split(",") if s)
+                current = {"name": words[1], "lineno": lineno, "sources": sources, "ops": [],
+                           "temporary": keyword == "templayer", "variant": variant}
+                self.definitions.setdefault(words[1], []).append(current)
+                self.raw_sources.update(sources)
+                continue
+            if current is None:
+                continue
+            if keyword == "ignore":
+                self.ignored_sources.update(s for word in words[1:] for s in word.split(",") if s)
+                continue
+            if keyword == "labels":
+                if len(words) > 1:
+                    self.label_sources.update(
+                        source for word in words[1:] for source in word.split(",") if source
+                    )
+                continue
+            if keyword in {"boundary", "mask-hints", "calma"}:
+                continue
+            if keyword == "not-square":
+                current["ops"].append((keyword, ()))
+            elif keyword == "tagged":
+                current["ops"].append((keyword, tuple(words[1:])))
+            elif keyword in {"and", "or", "and-not", "copyup"}:
+                if len(words) < 2:
+                    raise ValueError(f"CIF line {lineno}: {keyword} requires an operand")
+                operands = tuple(s for s in words[1].split(",") if s)
+                current["ops"].append((keyword, operands))
+                self.raw_sources.update(operands)
+            elif keyword in {"grow", "shrink"}:
+                if len(words) < 2:
+                    raise ValueError(f"CIF line {lineno}: {keyword} requires a value")
+                current["ops"].append((keyword, int(words[1])))
+            else:
+                raise ValueError(f"CIF line {lineno}: unsupported operation {keyword}")
+
+    def base(self) -> list[CifDefinition]:
+        result: list[CifDefinition] = []
+        for definitions in self.definitions.values():
+            for d in definitions:
+                if not d["variant"] or d.get("variant") == "*":
+                    result.append(CifDefinition(d["name"], d["lineno"], d["sources"],
+                                                tuple(d["ops"]), d["temporary"], d["variant"]))
+        return sorted(result, key=lambda d: d.lineno)
+
+
+class DerivedLayerResolver:
+    """Compile and execute a selected Magic CIF input style exactly in order."""
+
+    def __init__(self, spec: SourceSpec, raw_geometry: Mapping[str, Any]):
+        self.spec = spec
+        tech_text = spec.tech.read_text(encoding="utf-8")
+        cifin_text = spec.cifin.read_text(encoding="utf-8")
+        calma_text = spec.calma.read_text(encoding="utf-8")
+        self.source_hashes = {p.name: _sha(p) for p in (spec.tech, spec.cifin, spec.calma)}
+        self.contacts = magic_contacts(tech_text)
+        self.aliases = magic_aliases(tech_text)
+        self.output_identities = _parse_calma(calma_text, "cifoutput")
+        self.raw_identities = _parse_calma(cifin_text, "cifinput", spec.style)
+        self.wildcard_sources = {name for name, identity in self.raw_identities.items()
+                                 if identity is None}
+        self.raw_identities = {name: identity for name, identity in self.raw_identities.items()
+                               if identity is not None}
+        self.gds_type_aliases = _parse_gds_type_aliases(calma_text)
+        # The GDS file explicitly declares all CIF sources on its types rows,
+        # including names absent from the ``calma`` section (e.g. METnTXT).
+        for source, spellings in self.gds_type_aliases.items():
+            if source in self.raw_identities:
+                continue
+            for target in (source, *spellings):
+                if target in self.raw_identities:
+                    self.raw_identities[source] = self.raw_identities[target]
+                    break
+        # GF180 CIF uses short source names while its GDS section names the
+        # corresponding vendor layers COMP/METALn.  Bind only those exact
+        # source aliases; all other unknown names remain hard errors.
+        if spec.family == "gf180mcuD":
+            for alias, vendor in (("DIFF", "COMP"), ("POLY", "POLY2"),
+                                  ("CONT", "CONTACT"),
+                                  *(('MET%d' % n, 'METAL%d' % n) for n in range(1, 6)),
+                                  *(('VIA%d' % n, 'VIA%d' % n) for n in range(1, 6))):
+                if vendor in self.raw_identities:
+                    self.raw_identities.setdefault(alias, self.raw_identities[vendor])
+                # CALMA input names are DIFF/POLY/MET1 while the GDS output
+                # names are COMP/POLY2/METAL1.  Both spellings refer to the
+                # same source identity; preserve the caller's geometry.
+                if vendor in raw_geometry:
+                    raw_geometry.setdefault(alias, raw_geometry[vendor])
+                if alias in raw_geometry:
+                    raw_geometry.setdefault(vendor, raw_geometry[alias])
+        parser = _CifParser(cifin_text, spec.style)
+        # Magic ``active`` declarations are in its compose section.  They
+        # spell the same physical paint type, not independent source layers.
+        # Bind only alternatives with an installed CIF input definition.
+        self.derived_synonyms: dict[str, str] = {}
+        # Magic active spellings identify the same physical CIF paint.
+        for line in _section(tech_text, "types"):
+            words = shlex.split(line, comments=True)
+            if not words or words[0] != "active":
+                continue
+            names = words[1].split(",")
+            for alias in names:
+                for target in names:
+                    if alias != target and target in parser.definitions:
+                        self.derived_synonyms.setdefault(alias, target)
+                        break
+        # GDS ``types`` rows declare the short CIF source aliases explicitly.
+        # Bind each short spelling to the same raw geometry as its first
+        # canonical name, retaining every supplied spelling for diagnostics.
+        # GDS ``types`` rows declare short CIF source aliases explicitly.
+        # Use the already parsed mapping, not a second ad-hoc line parser.
+        for source, spellings in self.gds_type_aliases.items():
+            target = spellings[0]
+            if target == source and len(spellings) > 1:
+                target = spellings[1]
+            if target in raw_geometry:
+                raw_geometry.setdefault(source, raw_geometry[target])
+            if source in raw_geometry:
+                for alias in spellings:
+                    raw_geometry.setdefault(alias, raw_geometry[source])
+            for alias in spellings:
+                if alias in raw_geometry:
+                    raw_geometry.setdefault(source, raw_geometry[alias])
+            if target in self.raw_identities:
+                self.raw_identities.setdefault(source, self.raw_identities[target])
+        definitions = parser.base()
+        if spec.family in {"gf180mcuD", "sky130", "ihp-sg13g2"}:
+            # Installed aliases refer to physical Magic tile names; CIF uses
+            # abbreviations such as ndif/mvndif and met1. These are explicit
+            # style-name bindings, never geometry invented from a prefix.
+            for long_name, short_names in {
+                "ndiff": ("ndif",), "pdiff": ("pdif",),
+                "mvndiff": ("mvndif",), "mvpdiff": ("mvpdif",),
+                "m1": ("met1", "metal1"), "m2": ("met2", "metal2"),
+                "m3": ("met3", "metal3"), "m4": ("met4", "metal4"),
+                "m5": ("met5", "metal5"), "poly": ("poly",),
+                "locali": ("li",),
+            }.items():
+                if long_name in parser.definitions:
+                    for short_name in short_names:
+                        parser.definitions.setdefault(short_name, parser.definitions[long_name])
+        self.definitions: dict[str, CifDefinition] = {}
+        self.definition_sequences: dict[str, tuple[CifDefinition, ...]] = {}
+        self.definition_order: list[str] = []
+        for definition in definitions:
+            # Repeated CIF layer declarations contribute additional paint to
+            # the same Magic type. They are not overrides. Keep source order
+            # and evaluate each declaration independently before unioning.
+            self.definition_sequences.setdefault(definition.name, []).append(definition)  # type: ignore[union-attr]
+            self.definitions[definition.name] = definition
+            if definition.name not in self.definition_order:
+                self.definition_order.append(definition.name)
+        self.definition_sequences = {name: tuple(seq) for name, seq in self.definition_sequences.items()}
+        self.contact_cif_sources: dict[str, str] = {}
+        for contact in self.contacts:
+            sequence = self.definition_sequences.get(contact, ())
+            sources = {source for definition in sequence for source in definition.sources}
+            if len(sources) == 1:
+                self.contact_cif_sources[contact] = next(iter(sources))
+        # CIF contact names can be referenced by Magic's type aliases even
+        # when no standalone CIF layer declaration exists.
+        for alias, target in {"via1": "m1c", "via2": "m2c", "via3": "m3c", "via4": "m4c"}.items():
+            if alias not in self.definitions and target in self.definitions:
+                self.definitions[alias] = self.definitions[target]
+        self.operations = sorted({op for d in self.definitions.values() for op, _ in d.operations})
+        # ``copyup`` has two operand forms in Magic.  ``copyup foo`` in a
+        # declaration with no sources copies the accumulated paint of foo;
+        # this is how x...check forwarders work.  In a sourced declaration it
+        # copies the current local result into foo.  A self-copy therefore
+        # contributes the pre-copy result once, not the copied plane twice.
+        # CALMA destinations alter a parent raw plane and require hierarchy.
+        self.check_copyups: dict[str, tuple[tuple[str, int, int, bool], ...]] = {}
+        self.copyup_declarations: list[tuple[str, int, int, tuple[str, ...], bool]] = []
+        self.check_definitions: dict[str, CifDefinition] = {}
+        self.copyup_declarations: list[tuple[str, int, int, tuple[str, ...], bool]] = []
+        for definition in definitions:
+            for index, (operation, operands) in enumerate(definition.operations):
+                if operation != "copyup":
+                    continue
+                bare_operand = not definition.sources
+                for operand in operands:
+                    if operand not in self.raw_identities:
+                        self.check_definitions.setdefault(operand, CifDefinition(
+                            operand, definition.lineno, (), (), True
+                        ))
+                    self.check_copyups.setdefault(operand, tuple())
+                    self.check_copyups[operand] += ((definition.name, definition.lineno, index, bare_operand),)
+                    self.copyup_declarations.append((definition.name, definition.lineno, index,
+                                                     tuple(operands), bare_operand))
+        self.check_copyups = {name: tuple(entries) for name, entries in self.check_copyups.items()}
+        # GDS input does not create ldndiff/ldpdiff or ldndc/ldpdc.
+        # The installed CIF-input stream has no definitions for these four
+        # Magic types.  They are *drawn* LDD paints whose only installed
+        # source recipe is CIF-output generation (ldbreak/ldbreak1/ldbreak2
+        # and MVNSD/MVPSD).  Do not manufacture them by intersecting CONTACT
+        # with ordinary active check paint: that invents tiny active pieces
+        # under every ordinary contact and turns a DRC-clean cell into a
+        # diffusion violation.  They remain unresolved until an independent
+        # source-faithful LDD input derivation is implemented.
+        self.contact_residues: dict[str, str] = {}
+        self.contact_cuts: dict[str, str] = {}
+        # These GF180 paints are drawn Magic types with no CIF-input layer,
+        # templayer, or CALMA input declaration.  GDS import therefore starts
+        # with an empty plane for each one.  Their only installed recipes are
+        # CIF-output ldbreak operations, which describe export from Magic
+        # paint and cannot be inverted into GDS geometry.  In particular,
+        # CONTACT is not evidence of ldndc/ldpdc paint.  Keep this inventory
+        # explicit: unrelated unknown Magic types must still fail closed.
+        self.drawn_only_input_layers: set[str] = set()
+        if spec.family == "gf180mcuD":
+            drawn_only = {"ldndiff", "ldpdiff", "ldndiffc", "ldpdiffc"}
+            for line in _section(tech_text, "types") + _section(tech_text, "contact"):
+                words = shlex.split(line, comments=True)
+                if not words or words[0] != "active":
+                    continue
+                names = tuple(words[1].split(","))
+                if names and names[0] in drawn_only:
+                    if any(name in parser.definitions or name in self.raw_identities
+                           or name in self.output_identities for name in names):
+                        raise ValueError(
+                            f"drawn-only GF180 input declaration unexpectedly has geometry: {names}"
+                        )
+                    self.drawn_only_input_layers.update(names)
+            if not drawn_only.issubset(self.drawn_only_input_layers):
+                raise ValueError("installed GF180 LDD type declarations are incomplete")
+        self.ignored_sources = parser.ignored_sources
+        self.label_sources = parser.label_sources
+        # Magic's aliases table uses physical type names; these are aliases of
+        # CIF output definitions, not raw GDS labels.  Only exact explicit
+        # installed aliases are accepted, never prefix-based inference.
+        if spec.family == "sky130":
+            aliases = {"li": "locali", "met1": "m1", "met2": "m2", "met3": "m3",
+                       "met4": "m4", "met5": "m5", "poly": "poly",
+                       "metal1": "m1", "metal2": "m2", "metal3": "m3"}
+            for alias, target in aliases.items():
+                if alias not in self.definitions and target in self.definitions:
+                    self.definitions[alias] = self.definitions[target]
+        elif spec.family == "ihp-sg13g2":
+            # Derived well-check planes are CIF temporaries; both source names
+            # are documented by the installed copyup statements.
+            for target in ("nwelcheck", "hvcheck"):
+                if target not in self.definitions:
+                    self.definitions[target] = CifDefinition(target, 0, ("NWELL" if target == "nwelcheck" else "THKOX",), (), True)
+
+        if spec.family == "gf180mcuD":
+            for alias, target in (("ndif", "ndiff"), ("pdif", "pdiff"),
+                                  ("mvndif", "mvndiff"), ("mvpdif", "mvpdiff"),
+                                  
+                                  ("met1", "m1"), ("met2", "m2"),
+                                  ("met3", "m3"), ("met4", "m4"), ("met5", "m5")):
+                self.derived_synonyms[alias] = target
+            # The DRC deck calls the via/contact paint by its GDS name. The
+            # CIF contact name differs (m1c for v1, m2c for v2, etc.).
+            for alias, target in (("via1", "m2c"), ("via2", "m3c")):
+                self.derived_synonyms[alias] = target
+        self.raw_geometry: dict[str, np.ndarray] = {}
+        self._pending_raw = dict(raw_geometry)
+        self.geometry: dict[str, np.ndarray] = {}
+        self.evaluating: set[str] = set()
+        self.evaluated: set[str] = set()
+        self.hierarchical = False
+        self.incoming_copyups: set[str] = set()
+
+    def with_geometry(self, raw_geometry: Mapping[str, Any]) -> "DerivedLayerResolver":
+        """Reuse parsed installed declarations with a fresh geometry binding.
+
+        The source parser is deterministic and immutable after construction;
+        all per-cell arrays, evaluation caches and pending declarations belong
+        to the returned resolver. This is used by ``source_cache``.
+        """
+        clone = object.__new__(DerivedLayerResolver)
+        clone.spec = self.spec
+        clone.contacts = self.contacts
+        clone.contact_cif_sources = self.contact_cif_sources
+        clone.aliases = self.aliases
+        clone.raw_identities = self.raw_identities
+        clone.wildcard_sources = self.wildcard_sources
+        clone.gds_type_aliases = self.gds_type_aliases
+        clone.definitions = self.definitions
+        clone.definition_sequences = self.definition_sequences
+        clone.definition_order = self.definition_order
+        clone.check_copyups = self.check_copyups
+        clone.copyup_declarations = self.copyup_declarations
+        clone.check_definitions = self.check_definitions
+        clone.contact_residues = self.contact_residues
+        clone.contact_cuts = self.contact_cuts
+        clone.drawn_only_input_layers = self.drawn_only_input_layers
+        clone.ignored_sources = self.ignored_sources
+        clone.output_identities = self.output_identities
+        clone.label_sources = self.label_sources
+        clone.derived_synonyms = self.derived_synonyms
+        clone.source_hashes = self.source_hashes
+        clone.raw_geometry = {}
+        clone._pending_raw = dict(raw_geometry)
+        clone.geometry = {}
+        clone.evaluating = set()
+        clone.evaluated = set()
+        clone.hierarchical = False
+        clone.incoming_copyups = set()
+        return clone
+
+    @property
+    def raw_sources(self) -> tuple[str, ...]:
+        return tuple(sorted(set(self.raw_identities) | set(self.definitions)))
+
+    def _raw(self, name: str) -> np.ndarray:
+        # Magic aliases describe derived paint; raw CIF names are only their
+        # own CALMA streams.  Never expand ``nwell`` to NPLUS here.
+        if name in self.ignored_sources or (name in self._pending_raw and self._pending_raw[name] is None):
+            return parse_rects([])
+        if name in self.wildcard_sources:
+            supplied = self.raw_geometry.get(name, self._pending_raw.get(name, ()))
+            if len(supplied):
+                raise UnresolvedSelectorError(
+                    f"wildcard GDS layer {name!r} has no unique datatype; "
+                    "supplying geometry is ambiguous")
+            self._pending_raw[name] = None
+            self.raw_geometry[name] = parse_rects([])
+            return self.raw_geometry[name]
+        if name in self.raw_geometry:
+            return self.raw_geometry[name]
+        if name not in self._pending_raw and name in self.raw_identities:
+            # A declared CALMA stream absent from a particular cell is empty.
+            # This does not declare syntax such as METnRES that has no CALMA.
+            self._pending_raw[name] = self.raw_identities[name]
+        if name not in self._pending_raw:
+            # CIF ``labels`` can name an optional stream not present in the
+            # installed GDS ``calma`` inventory.  With no declared identity it
+            # cannot match a GDS shape, so its empty plane is deterministic.
+            if name in self.label_sources:
+                return parse_rects([])
+            raise UnresolvedSelectorError(f"raw GDS layer {name!r} required by Magic CIF input was not declared")
+        geometry = self._pending_raw.pop(name)
+        if geometry is None:
+            result = parse_rects([])
+        elif isinstance(geometry, (tuple, list)) and len(geometry) == 2 and all(
+                isinstance(v, (int, np.integer)) for v in geometry):
+            # Identity-only declarations are accepted for a no-geometry
+            # selector report, never mistaken for actual geometry.
+            number, datatype = int(geometry[0]), int(geometry[1])
+            if number < 0 or datatype < 0:
+                raise ValueError(f"raw layer {name!r} has invalid GDS identity {geometry}")
+            result = parse_rects([])
+        else:
+            result = parse_rects(geometry)
+        self.raw_geometry[name] = result
+        return result
+
+    def _source(self, name: str) -> np.ndarray:
+        if name in self.check_definitions:
+            return self._evaluate_check(name)
+        if name in self.definitions:
+            return self.evaluate(name)
+        # Check that a raw name really has a CALMA declaration; Magic alias
+        # expansion is applied by selector(), never by this raw lookup.
+        return self._raw(name)
+
+    def _merge(self, rectangles: Iterable[np.ndarray]) -> np.ndarray:
+        from .engine import _merge_layer
+        pieces = [parse_rects(r) for r in rectangles if len(r)]
+        return _merge_layer(np.concatenate(pieces)) if pieces else parse_rects([])
+
+    @staticmethod
+    def _and(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+        from .engine import _merge_layer
+        a, b = parse_rects(a), parse_rects(b)
+        if not len(a) or not len(b):
+            return parse_rects([])
+        pieces = []
+        order = np.argsort(b[:, 0], kind="stable")
+        for ar in a:
+            for bi in order:
+                br = b[bi]
+                if br[0] >= ar[2]:
+                    break
+                if br[2] <= ar[0] or br[1] >= ar[3] or br[3] <= ar[1]:
+                    continue
+                pieces.append((max(int(ar[0]), int(br[0])), max(int(ar[1]), int(br[1])),
+                               min(int(ar[2]), int(br[2])), min(int(ar[3]), int(br[3]))))
+        return _merge_layer(np.asarray(pieces, dtype=np.int64)) if pieces else parse_rects([])
+
+    @staticmethod
+    def _subtract(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+        from .engine import _merge_layer
+        pieces = [tuple(map(int, r)) for r in parse_rects(a)]
+        for br in parse_rects(b):
+            next_pieces: list[tuple[int, int, int, int]] = []
+            bx0, by0, bx1, by1 = map(int, br)
+            for ax0, ay0, ax1, ay1 in pieces:
+                ix0, iy0 = max(ax0, bx0), max(ay0, by0)
+                ix1, iy1 = min(ax1, bx1), min(ay1, by1)
+                if ix0 >= ix1 or iy0 >= iy1:
+                    next_pieces.append((ax0, ay0, ax1, ay1))
+                    continue
+                if ay0 < iy0:
+                    next_pieces.append((ax0, ay0, ax1, iy0))
+                if iy1 < ay1:
+                    next_pieces.append((ax0, iy1, ax1, ay1))
+                if ax0 < ix0:
+                    next_pieces.append((ax0, iy0, ix0, iy1))
+                if ix1 < ax1:
+                    next_pieces.append((ix1, iy0, ax1, iy1))
+            pieces = next_pieces
+            if not pieces:
+                break
+        return _merge_layer(np.asarray(pieces, dtype=np.int64)) if pieces else parse_rects([])
+
+    def _grow(self, rectangles: np.ndarray, distance: int) -> np.ndarray:
+        """Magic CIF Manhattan grow: exact integer nm at CIF scale."""
+        amount = int(round(distance * self.spec.scalefactor_nm))
+        rects = parse_rects(rectangles)
+        if not amount or not len(rects):
+            return rects.copy()
+        if amount > 0:
+            return self._merge(rects + np.array([-amount, -amount, amount, amount]))
+        amount = -amount
+        return self._and(rects - np.array([-amount, -amount, amount, amount]), rects)
+
+    def _evaluate_check(self, name: str, *, export: bool = False) -> np.ndarray:
+        """Evaluate a flattened copyup check plane from its local operand.
+
+        The x-forwarder has no ordinary CIF sources.  The synthetic definition
+        therefore evaluates its own operations (normally none) over the local
+        result of the copyup statement, then merges all direct contributors.
+        This is not a hierarchy claim: only flattened local geometry is used.
+        """
+        if name in self.geometry:
+            return self.geometry[name]
+        if self.hierarchical and not export:
+            return parse_rects([])
+        if name in self.evaluating:
+            if name in self.incoming_copyups:
+                return parse_rects([])
+            raise ValueError(f"cyclic Magic copyup check plane: {name}")
+        definition = self.check_definitions.get(name)
+        if definition is None and self.hierarchical and name in self.check_copyups:
+            definition = CifDefinition(name, 0, (), (), True)
+        if definition is None:
+            raise UnresolvedSelectorError(f"copyup check plane {name!r} has no local source definition")
+        self.evaluating.add(name)
+        try:
+            # Forwarders have no sources; their source is the preceding
+            # temporary's result.  Find the actual copyup contributor and
+            # execute the source declaration up to (not including) copyup.
+            pieces: list[np.ndarray] = []
+            for source_name, lineno, index, bare_operand in self.check_copyups.get(name, ()):
+                source_definition = self.definitions[source_name]
+                for current in self.definition_sequences.get(source_name, (source_definition,)):
+                    if current.lineno != lineno:
+                        continue
+                    if name in current.sources:
+                        # ``templayer xfoo foo; copyup foo`` forwards foo's
+                        # accumulated paint to the parent.  It is not a new
+                        # local contribution to foo itself.
+                        continue
+                    if bare_operand:
+                        # A bare forwarder exports accumulated source paint,
+                        # including child copyups received by this cell.
+                        pieces.append(self._source(source_name))
+                        continue
+                    result = self._merge(self._source(s) for s in current.sources)
+                    for operation, operand in current.operations[:index]:
+                        result = self._apply_operation(result, operation, operand, current)
+                    if self.hierarchical:
+                        # Magic paints the generated plane into the parent,
+                        # not into this cell.  Keep this only in the private
+                        # generator view, never in the cell's check view.
+                        self.geometry[source_name] = parse_rects([])
+                    pieces.append(result)
+            if not pieces:
+                # A check plane populated only by ``copyup`` can legitimately
+                # be empty in a flattened layout.  Unknown selectors are still
+                # rejected before reaching this source-backed definition; do
+                # not turn that distinction into fabricated child geometry.
+                result = parse_rects([])
+                self.geometry[name] = result
+                self.evaluated.add(name)
+                return result
+            result = self._merge(pieces)
+            self.geometry[name] = result
+            self.evaluated.add(name)
+            return result
+        finally:
+            self.evaluating.remove(name)
+
+    def _apply_operation(self, result: np.ndarray, operation: str, operand: Any,
+                         current: CifDefinition) -> np.ndarray:
+        if operation == "or":
+            return self._merge([result, *(self._source(s) for s in operand)])
+        if operation == "and":
+            return self._and(result, self._merge(self._source(s) for s in operand))
+        if operation == "and-not":
+            return self._subtract(result, self._merge(self._source(s) for s in operand))
+        if operation == "grow":
+            return self._grow(result, int(operand))
+        if operation == "shrink":
+            return self._grow(result, -int(operand))
+        if operation == "copyup":
+            return result
+        raise UnresolvedSelectorError(
+            f"CIF {operation} at line {current.lineno} for {current.name} is not implemented")
+
+    def evaluate(self, name: str) -> np.ndarray:
+        if name in self.check_definitions:
+            return self._evaluate_check(name)
+        if name in self.ignored_sources:
+            return parse_rects([])
+        if name in self.geometry:
+            return self.geometry[name]
+        definition = self.definitions.get(name)
+        if definition is None and name in self.drawn_only_input_layers:
+            # No installed input stream can carry this drawn-only Magic paint.
+            result = parse_rects([])
+            self.geometry[name] = result
+            self.evaluated.add(name)
+            return result
+        if definition is None and name in self.derived_synonyms:
+            target = self.derived_synonyms[name]
+            result = self.evaluate(target)
+            self.geometry[name] = result
+            return result
+        if definition is None:
+            if name in self.aliases:
+                # Aliases are unions of Magic paint types, not CIF sources.
+                # Expand them recursively (including * type/contact synonyms)
+                # exactly as a DRC selector does.
+                if name in self.evaluating:
+                    raise ValueError(f"cyclic Magic alias: {name}")
+                self.evaluating.add(name)
+                try:
+                    result = self._merge(
+                        self.evaluate(expanded)
+                        for alias in self.aliases[name]
+                        for expanded in self.expand(alias)
+                    )
+                    self.geometry[name] = result
+                    self.evaluated.add(name)
+                    return result
+                finally:
+                    self.evaluating.remove(name)
+            raise UnresolvedSelectorError(f"no base CIF definition or Magic alias for {name!r}")
+        if name in self.evaluating:
+            raise ValueError(f"cyclic CIF definition: {name}")
+        self.evaluating.add(name)
+        try:
+            contributions = []
+            for current in self.definition_sequences.get(name, (definition,)):
+                result = self._merge(self._source(s) for s in current.sources)
+                for operation, operand in current.operations:
+                    if operation == "or":
+                        result = self._merge([result, *(self._source(s) for s in operand)])
+                    elif operation == "and":
+                        result = self._and(result, self._merge(self._source(s) for s in operand))
+                    elif operation == "and-not":
+                        result = self._subtract(result, self._merge(self._source(s) for s in operand))
+                    elif operation == "grow":
+                        result = self._grow(result, int(operand))
+                    elif operation == "shrink":
+                        result = self._grow(result, -int(operand))
+                    elif operation == "copyup":
+                        # Keep local source paint.  Raw destinations require
+                        # hierarchy, but their operands are still source-backed
+                        # local contributions to this declaration.  Parent-cell
+                        # copies cannot be fabricated in a flattened resolver;
+                        # the report lists every such destination explicitly.
+                        pass
+                    else:
+                        raise UnresolvedSelectorError(
+                            f"CIF {operation} at line {current.lineno} for {name} is not implemented")
+                contributions.append(result)
+            result = self._merge(contributions)
+            self.geometry[name] = result
+            self.evaluated.add(name)
+            return result
+        finally:
+            self.evaluating.remove(name)
+
+    def expand(self, name: str) -> tuple[str, ...]:
+        if name.startswith("*"):
+            base = name[1:]
+            bases = self.type_synonyms.get(base, (base,))
+            out = list(bases)
+            for contact, residues in self.contacts.items():
+                if any(r in bases for r in residues):
+                    out.append(contact)
+            return tuple(out)
+        if name in self.aliases:
+            expanded: list[str] = []
+            seen: set[str] = set()
+            def visit(alias: str) -> None:
+                if alias in seen:
+                    return
+                seen.add(alias)
+                if alias.startswith("*") or alias not in self.aliases:
+                    expanded.extend(self.expand(alias))
+                else:
+                    for child in self.aliases[alias]:
+                        visit(child)
+            visit(name)
+            return tuple(expanded)
+        return (name,)
+
+    @property
+    def type_synonyms(self) -> dict[str, tuple[str, ...]]:
+        if hasattr(self, "_type_synonyms"):
+            return self._type_synonyms
+        result: dict[str, tuple[str, ...]] = {}
+        in_types = False
+        for line in self.spec.tech.read_text(encoding="utf-8").splitlines():
+            stripped = line.strip()
+            if not line[:1].isspace():
+                if stripped == "types":
+                    in_types = True
+                    continue
+                if in_types:
+                    break
+            if in_types and stripped and not stripped.startswith("#"):
+                words = shlex.split(stripped, comments=True)
+                if len(words) >= 2:
+                    names = tuple(words[1].split(","))
+                    for name in names:
+                        result[name] = names
+        self._type_synonyms = result
+        return result
+
+    def selector(self, selector: str) -> np.ndarray:
+        chunks = []
+        for part in (p.strip() for p in selector.split(",")):
+            if not part:
+                continue
+            if "/" in part:
+                name, plane = part.rsplit("/", 1)
+                if plane == "a" and name in self.aliases:
+                    # A selector suffix restricts the generated paint to one
+                    # Magic plane.  It is not a CIF layer rename.
+                    chunks.append(self.evaluate(name))
+                    continue
+                if name in self.contacts and plane in {"m1", "metal1"}:
+                    # GDS CALMA contact imports are drawn contact tiles, not
+                    # CIF-output grow/shrink rectangles.  Magic preserves the
+                    # connected cut region on the metal plane; its /a residue
+                    # classification is the same contact's poly image.  The
+                    # CIF pc grow 145 / shrink 140 sequence is export paint
+                    # and must not be used as an imported contact enclosure.
+                    if name not in self.definition_sequences:
+                        raise UnresolvedSelectorError(
+                            f"contact image {part!r} has no CIF declaration")
+                    residues = self.contacts[name][:-1]
+                    if len(residues) != 1:
+                        raise UnresolvedSelectorError(
+                            f"contact image {part!r} has no unique residue plane")
+                    raw_name = self.contact_cif_sources.get(name, name)
+                    chunks.append(self._and(self._source(raw_name),
+                                            self.selector("*" + residues[0])))
+                    continue
+                # Magic's /a image is the contact's residue on the active
+                # plane, not an unclassified GDS cut.  The installed CIF
+                # sequence materializes each residue by classifying its cut
+                # with the corresponding check layer (for GF180 pc, the
+                # result is *poly).  Keeping every raw CONT as pc/a would
+                # invent poly contacts inside diffusion.
+                name, plane = part.rsplit("/", 1)
+                if name in self.contacts and plane in {"a", "active"}:
+                    residues = self.contacts[name][:-1]
+                    if len(residues) != 1:
+                        raise UnresolvedSelectorError(
+                            f"contact image {part!r} has no unique active-plane residue")
+                    raw_name = self.contact_cif_sources.get(name, name)
+                    chunks.append(self._and(self._source(raw_name),
+                                            self.selector("*" + residues[0])))
+                    continue
+                raise UnresolvedSelectorError(
+                    f"contact image {part!r} is not an active-plane drawn tile")
+            for name in self.expand(part):
+                chunks.append(self.evaluate(name))
+        return self._merge(chunks)
+
+    def report(self, deck: Any | None = None) -> dict[str, Any]:
+        selectors = sorted({s for r in deck.rules for s in r.layers}) if deck is not None else []
+        resolved, unresolved = [], {}
+        for selector in selectors:
+            try:
+                self.selector(selector)
+                resolved.append(selector)
+            except (ValueError, KeyError, TypeError) as exc:
+                unresolved[selector] = str(exc)
+        hierarchy_copyups = sorted(
+            name for name in self.check_copyups if name not in self.check_definitions
+        )
+        return {"family": self.spec.family, "source_sha256": dict(self.source_hashes),
+                "cif_definitions": len(self.definitions), "raw_identities": len(self.raw_identities),
+                "aliases": len(self.aliases), "contacts": len(self.contacts),
+                "copyup_check_planes": sorted(self.check_definitions),
+                "copyup_hierarchy_destinations": hierarchy_copyups,
+                "contact_residues": dict(sorted(self.contact_residues.items())),
+                "contact_cuts": dict(sorted(self.contact_cuts.items())),
+                "resolved": resolved, "unresolved": unresolved}
+
+    def resolve_deck(self, deck: Any, *, allow_unused: bool = False) -> dict[str, np.ndarray]:
+        selectors = sorted({selector for rule in deck.rules for selector in rule.layers})
+        result = {selector: self.selector(selector) for selector in selectors}
+        if self._pending_raw and not allow_unused:
+            extra = sorted(self._pending_raw)
+            if any(name in self.raw_identities for name in extra):
+                raise ValueError(f"unused raw geometry declarations: {extra}")
+        return result
+
+
+def resolve_raw_layers(family: str, root: str | Path, raw_geometry: Mapping[str, Any], deck: Any,
+                       *, report: bool = False) -> Any:
+    """Convenience API for core/IO: raw GDS names -> DRC selectors."""
+    resolver = DerivedLayerResolver(source_spec(family, root), raw_geometry)
+    return resolver.report(deck) if report else resolver.resolve_deck(deck)
+
+
+__all__ = ["CifDefinition", "DerivedLayerResolver", "SourceSpec", "magic_contacts",
+           "resolve_raw_layers", "source_spec"]

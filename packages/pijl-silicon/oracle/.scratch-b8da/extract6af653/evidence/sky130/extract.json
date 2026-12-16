@@ -1,0 +1,257 @@
+{
+  "family": "sky130",
+  "route_metrics": {
+    "wirelength_um": 2.2,
+    "wirelength_dbu": 4400,
+    "via_count": 2,
+    "routed_nets": 2,
+    "unrouted_nets": 0,
+    "drc": {
+      "ours": null,
+      "oracle": null,
+      "agree": null
+    },
+    "lvs": {
+      "pass": null
+    },
+    "routing_algorithm": "obstruction-aware-gridded-astar-v2",
+    "gds_output": "routed.gds"
+  },
+  "gds_sha256": "a3bc2038a6a1d0f9dfabe1ef4ab6d811e243241ae9419e7c240eb5633907372b",
+  "ports": [
+    "VGND",
+    "VPWR",
+    "y",
+    "a",
+    "VNB",
+    "VPB"
+  ],
+  "devices": [
+    {
+      "model": "sky130_fd_pr__nfet_01v8",
+      "terminals": [
+        "y",
+        "a",
+        "VGND",
+        "VNB"
+      ],
+      "width_um": 0.65,
+      "length_um": 0.15
+    },
+    {
+      "model": "sky130_fd_pr__pfet_01v8_hvt",
+      "terminals": [
+        "y",
+        "a",
+        "VPWR",
+        "VPB"
+      ],
+      "width_um": 1.0,
+      "length_um": 0.15
+    }
+  ],
+  "nets": [
+    {
+      "name": "VGND",
+      "port": true,
+      "labels": [
+        "VGND"
+      ],
+      "resistance_ohm": null,
+      "capacitance_farad": null
+    },
+    {
+      "name": "VPWR",
+      "port": true,
+      "labels": [
+        "VPWR"
+      ],
+      "resistance_ohm": null,
+      "capacitance_farad": null
+    },
+    {
+      "name": "y",
+      "port": true,
+      "labels": [
+        "Y",
+        "y"
+      ],
+      "resistance_ohm": null,
+      "capacitance_farad": null
+    },
+    {
+      "name": "a",
+      "port": true,
+      "labels": [
+        "A",
+        "a"
+      ],
+      "resistance_ohm": null,
+      "capacitance_farad": null
+    }
+  ],
+  "diagnostics": {
+    "device_count": 2,
+    "wire_rc": "not_implemented",
+    "geometry_model": "sky130 LICON/LI1/MCON",
+    "bulk_policy": "physical well/tie connectivity; no extra bulk ports"
+  },
+  "rc": {
+    "format": "pijl-silicon-extracted-rc",
+    "version": 1,
+    "model": "distributed_elmore",
+    "status": "complete",
+    "coverage": {
+      "pdk": "sky130",
+      "vias": true,
+      "coupling_capacitance": false,
+      "geometry": "GDS-verified two-terminal Manhattan routing"
+    },
+    "nets": [
+      {
+        "name": "__port/inverter/1/0",
+        "root": "__port/inverter/1/0:p0",
+        "nodes": [
+          {
+            "id": "__port/inverter/1/0:p0",
+            "capacitance_farad": 1.415016715e-17
+          },
+          {
+            "id": "__port/inverter/1/0:p1",
+            "capacitance_farad": 3.077512025e-17
+          },
+          {
+            "id": "__port/inverter/1/0:p2",
+            "capacitance_farad": 2.468333945e-17
+          },
+          {
+            "id": "__port/inverter/1/0:p3",
+            "capacitance_farad": 8.05838635e-18
+          },
+          {
+            "id": "__port/inverter/1/0:p4",
+            "capacitance_farad": 9.687449000000002e-18
+          },
+          {
+            "id": "__port/inverter/1/0:p5",
+            "capacitance_farad": 2.8946018000000007e-17
+          },
+          {
+            "id": "__port/inverter/1/0:p6",
+            "capacitance_farad": 1.9258569e-17
+          }
+        ],
+        "edges": [
+          {
+            "from": "__port/inverter/1/0:p0",
+            "to": "__port/inverter/1/0:p1",
+            "resistance_ohm": 0.27232142857142855,
+            "kind": "wire"
+          },
+          {
+            "from": "__port/inverter/1/0:p1",
+            "to": "__port/inverter/1/0:p2",
+            "resistance_ohm": 0.33035714285714285,
+            "kind": "wire"
+          },
+          {
+            "from": "__port/inverter/1/0:p2",
+            "to": "__port/inverter/1/0:p3",
+            "resistance_ohm": 0.1294642857142857,
+            "kind": "wire"
+          },
+          {
+            "from": "__port/inverter/1/0:p4",
+            "to": "__port/inverter/1/0:p5",
+            "resistance_ohm": 13.176470588235292,
+            "kind": "wire"
+          },
+          {
+            "from": "__port/inverter/1/0:p5",
+            "to": "__port/inverter/1/0:p6",
+            "resistance_ohm": 32.0,
+            "kind": "wire"
+          },
+          {
+            "from": "__port/inverter/1/0:p3",
+            "to": "__port/inverter/1/0:p4",
+            "resistance_ohm": 9.3,
+            "kind": "via",
+            "cut_count": 1
+          }
+        ],
+        "terminals": {
+          "PIN/a": "__port/inverter/1/0:p0",
+          "inverter/3/A": "__port/inverter/1/0:p6"
+        }
+      },
+      {
+        "name": "__port/inverter/2/0",
+        "root": "__port/inverter/2/0:p0",
+        "nodes": [
+          {
+            "id": "__port/inverter/2/0:p0",
+            "capacitance_farad": 1.43405353e-17
+          },
+          {
+            "id": "__port/inverter/2/0:p1",
+            "capacitance_farad": 6.599322800000001e-17
+          },
+          {
+            "id": "__port/inverter/2/0:p2",
+            "capacitance_farad": 5.1652692700000005e-17
+          },
+          {
+            "id": "__port/inverter/2/0:p3",
+            "capacitance_farad": 1.7727189800000003e-17
+          },
+          {
+            "id": "__port/inverter/2/0:p4",
+            "capacitance_farad": 2.7414638800000005e-17
+          },
+          {
+            "id": "__port/inverter/2/0:p5",
+            "capacitance_farad": 9.687449000000002e-18
+          }
+        ],
+        "edges": [
+          {
+            "from": "__port/inverter/2/0:p0",
+            "to": "__port/inverter/2/0:p1",
+            "resistance_ohm": 0.27678571428571425,
+            "kind": "wire"
+          },
+          {
+            "from": "__port/inverter/2/0:p1",
+            "to": "__port/inverter/2/0:p2",
+            "resistance_ohm": 1.1517857142857142,
+            "kind": "wire"
+          },
+          {
+            "from": "__port/inverter/2/0:p3",
+            "to": "__port/inverter/2/0:p4",
+            "resistance_ohm": 28.98823529411765,
+            "kind": "wire"
+          },
+          {
+            "from": "__port/inverter/2/0:p4",
+            "to": "__port/inverter/2/0:p5",
+            "resistance_ohm": 13.176470588235292,
+            "kind": "wire"
+          },
+          {
+            "from": "__port/inverter/2/0:p2",
+            "to": "__port/inverter/2/0:p3",
+            "resistance_ohm": 9.3,
+            "kind": "via",
+            "cut_count": 1
+          }
+        ],
+        "terminals": {
+          "PIN/y": "__port/inverter/2/0:p0",
+          "inverter/3/Y": "__port/inverter/2/0:p5"
+        }
+      }
+    ]
+  }
+}

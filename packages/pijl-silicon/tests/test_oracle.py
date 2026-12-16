@@ -419,6 +419,51 @@ def test_sky130_li6_real_magic_oq010_regression():
         sys.path.remove(str(ORACLE))
 
 
+class CellDRCAgreementTests(unittest.TestCase):
+    """Agreement needs executed-rule evidence, not two zero totals."""
+
+    def test_zero_zero_requires_complete_deck_and_matches_duplicate_ids(self):
+        import compare_cell_drc
+        from pijl_silicon.drc.engine import Deck, Rule
+
+        deck = Deck("control", [
+            Rule("CO.4", "surround", message="Diffusion overlap (CO.4)"),
+            Rule("CO.4#2", "surround", message="Diffusion overlap (CO.4)"),
+            Rule("CO.6", "surround", message="Metal overlap (CO.6)"),
+        ])
+        magic = {"valid": True, "reasons": [], "reason_ids": []}
+        ours = {"valid": True, "by_rule": {},
+                "executed_rules": ["CO.4", "CO.4#2", "CO.6"],
+                "unsupported_rules": []}
+        self.assertEqual(compare_cell_drc.agreement(deck, magic, ours),
+                         (True, "Complete deck executed; per-source-reason counts agree (including empty counts)."))
+        missing = dict(ours)
+        missing.pop("executed_rules")
+        self.assertIsNone(compare_cell_drc.agreement(deck, magic, missing)[0])
+        partial = dict(ours, executed_rules=["CO.4", "CO.4#2"])
+        self.assertIsNone(compare_cell_drc.agreement(deck, magic, partial)[0])
+
+    def test_reason_counts_and_unidentified_reasons_remain_strict(self):
+        import compare_cell_drc
+        from pijl_silicon.drc.engine import Deck, Rule
+
+        deck = Deck("control", [
+            Rule("CO.4", "surround", message="Diffusion overlap (CO.4)"),
+            Rule("CO.4#2", "surround", message="Diffusion overlap (CO.4)"),
+        ])
+        executed = [rule.name for rule in deck.rules]
+        magic = {"valid": True, "reasons": ["x (CO.4)"], "reason_ids": ["CO.4"]}
+        ours = {"valid": True, "by_rule": {"CO.4#2": 1},
+                "executed_rules": executed, "unsupported_rules": []}
+        self.assertIs(compare_cell_drc.agreement(deck, magic, ours)[0], True)
+        self.assertIs(compare_cell_drc.agreement(
+            deck, magic, dict(ours, by_rule={"CO.4#2": 2}))[0], False)
+        unidentified = dict(magic, reasons=["opaque error"], reason_ids=[])
+        self.assertIsNone(compare_cell_drc.agreement(deck, unidentified, ours)[0])
+        invalid = dict(ours, valid=False)
+        self.assertIsNone(compare_cell_drc.agreement(deck, magic, invalid)[0])
+
+
 @pytest.mark.slow
 def test_real_cell_drc_comparison_preserves_execution_blocker():
     """Magic can be valid while our full deck is not yet resolvable."""

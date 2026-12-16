@@ -95,9 +95,58 @@ def ours(root: Path, family: str, cell: str, deck: Any) -> dict[str, Any]:
         by_rule = Counter(v["rule"] for v in result["violations"])
         return {"valid": True, "violations": result["violations"],
                 "by_rule": dict(sorted(by_rule.items())),
+                # Execution coverage is independent of whether a violation
+                # happened to be emitted.  Empty geometry/rule totals alone
+                # are not evidence that every translated rule was executed.
+                "executed_rules": [m["rule"] for m in result["metrics"]
+                                   if "kind" in m and "unsupported" not in m],
+                "unsupported_rules": [m for m in result["metrics"]
+                                      if "unsupported" in m],
                 "geometry": geometry.as_dict()}
     except Exception as exc:
         return {"valid": False, "error_type": type(exc).__name__, "error": str(exc)}
+
+
+def source_reason_ids(deck: Any) -> list[str]:
+    """Map translated statements to their source Magic reason identifiers.
+
+    ``#N`` is only the translator's duplicate-statement suffix, not part of
+    the Magic reason ID.  Composite Magic messages have their own ID and are
+    not split or guessed into vendor rule names.
+    """
+    ids = {reason_id(rule.message) for rule in deck.rules}
+    if None in ids:
+        raise ValueError("translated rule lacks a parseable Magic reason ID")
+    return sorted(x for x in ids if x is not None)
+
+
+def agreement(deck: Any, magic_result: dict[str, Any],
+              ours_result: dict[str, Any]) -> tuple[bool | None, str]:
+    """Return per-reason agreement only after complete execution is proven."""
+    if not magic_result.get("valid") or not ours_result.get("valid"):
+        return None, "Both programs must complete validly before agreement."
+    executed = ours_result.get("executed_rules")
+    expected = [rule.name for rule in deck.rules]
+    if executed is None or Counter(executed) != Counter(expected):
+        return None, "Full translated-deck execution evidence is missing."
+    if ours_result.get("unsupported_rules"):
+        return None, "Unsupported translated rules prevent agreement."
+    # An unknown Magic message cannot be silently dropped from comparison.
+    if len(magic_result.get("reason_ids", [])) != len(magic_result.get("reasons", [])):
+        return None, "An unidentifiable Magic reason prevents agreement."
+    source_ids = source_reason_ids(deck)
+    magic_counts = Counter(magic_result["reason_ids"])
+    our_counts = Counter()
+    for statement, count in ours_result.get("by_rule", {}).items():
+        rule = next((r for r in deck.rules if r.name == statement), None)
+        if rule is None:
+            return None, "A result references a rule outside the executed deck."
+        our_counts[reason_id(rule.message)] += count
+    same = all(magic_counts[rid] == our_counts[rid] for rid in source_ids)
+    note = ("Complete deck executed; per-source-reason counts agree "
+            "(including empty counts)." if same else
+            "Complete deck executed; per-source-reason counts disagree.")
+    return same, note
 
 
 def compare(root: Path, family: str, selected: list[str]) -> dict[str, Any]:
@@ -110,18 +159,21 @@ def compare(root: Path, family: str, selected: list[str]) -> dict[str, Any]:
         for cell in selected:
             magic_result = magic(root, family, cell, work)
             ours_result = ours(root, family, cell, deck)
+            cell_agreement, comparison_note = agreement(deck, magic_result, ours_result)
             magic_counts = Counter(magic_result["reason_ids"])
             our_counts = Counter(ours_result.get("by_rule", {}))
             report["cells"].append({"cell": cell, "magic": magic_result,
                                     "ours": ours_result,
                                     "magic_reason_counts": dict(sorted(magic_counts.items())),
                                     "ours_rule_counts": dict(sorted(our_counts.items())),
-                                    "agreement": None,
-                                    "comparison_note": "Rule IDs and Magic source IDs are retained; total-only equivalence is not accepted."})
+                                    "agreement": cell_agreement,
+                                    "comparison_note": comparison_note})
     report["counts"] = {"cells": len(selected),
                         "magic_valid": sum(c["magic"]["valid"] for c in report["cells"]),
                         "ours_valid": sum(c["ours"]["valid"] for c in report["cells"]),
                         "ours_errors": sum(not c["ours"]["valid"] for c in report["cells"])}
+    report["passed"] = bool(report["cells"]) and all(
+        c["agreement"] is True for c in report["cells"])
     return report
 
 
