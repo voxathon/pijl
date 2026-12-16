@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from fractions import Fraction
+import struct
 from pathlib import Path
 
 import pytest
@@ -128,6 +129,39 @@ def test_real_place_route_gds_rc_global_rectangle_identity(tmp_path):
     assert all(node["capacitance_farad"] > 0 for n in data["nets"] for node in n["nodes"])
 
 
+@pytest.mark.slow
+def test_real_gf180_routed_wrapper_public_ports_and_child_aliases(tmp_path):
+    """The corrected routed GDS keeps child pin aliases without extra ports."""
+    import importlib
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text
+    from pijl_silicon.route import route_file
+    from pijl_silicon.extract.rc import extract_routed_rc
+    defio = importlib.import_module("pijl_silicon.io.def")
+    source = Path(__file__).parents[1] / "designs/inverter/v1/generic.json"
+    process = pdk.load("gf180mcu")
+    placed = defio.parse(text(place(process, json.loads(source.read_text()))))
+    routed = route_file(placed, process, gds_output=tmp_path / "routed.gds")
+    assert routed.metrics["unrouted_nets"] == 0
+
+    result = extract(tmp_path / "routed.gds", process, top=routed.document.design)
+    assert [(d.model, d.terminals) for d in result.devices] == [
+        ("nfet_05v0", ("y", "a", "VSS", "VPW")),
+        ("pfet_05v0", ("y", "a", "VDD", "VNW")),
+    ]
+    assert set(result.ports) == {"a", "y", "VDD", "VNW", "VPW", "VSS"}
+    by_name = {net["name"]: net for net in result.nets}
+    assert by_name["a"]["labels"] == ["I", "a"]
+    assert by_name["y"]["labels"] == ["ZN", "y"]
+    assert all(net["resistance_ohm"] is None for net in result.nets)
+
+    # The same actual artifact must also pass strict global route-rectangle
+    # identity and produce only measured deck-based routing parasitics.
+    rc = extract_routed_rc(routed, tmp_path / "routed.gds", process)
+    assert rc["status"] == "complete"
+    assert len(rc["nets"]) == 2
+
+
 def test_route_rc_rejects_any_unowned_top_rectangle():
     from pijl_silicon.extract.rc import RcExtractionError
     # The full real-output regression below proves identity succeeds only for
@@ -143,3 +177,91 @@ def test_route_rc_rejects_router_pdk_mismatch_without_zero_network():
         layers = ()
     with pytest.raises(RcExtractionError, match="router/PDK mismatch"):
         extract_routed_rc(Routed(), object(), "sky130")
+
+
+def _gf180_via_case():
+    """Two-terminal fixed-via case using the pinned real GF180 LEF master."""
+    import importlib
+    from pijl_silicon.io.gds import GDSLibrary, GDSRecord, GDSStructure, BGNSTR, STRNAME, ENDSTR
+    from pijl_silicon.route import Point, RoutedNet, RouteResult, RoutingLayer, Via
+    from pijl_silicon.route.gds import boundary, net_gds_boxes
+    defio = importlib.import_module("pijl_silicon.io.def")
+    silicon_pdk = pdk.load("gf180mcu")
+    layers = (RoutingLayer("Metal1", 0, "HORIZONTAL", .56, 0, .23, .23),
+              RoutingLayer("Metal2", 1, "VERTICAL", .56, 0, .23, .23))
+    net = RoutedNet("n", (("i", "I"), ("PIN", "y")),
+                    (Point(layer=0, x=0, y=0), Point(layer=0, x=2000, y=0),
+                     Point(layer=1, x=2000, y=0), Point(layer=1, x=2000, y=2000)),
+                    (Via("Via1_HH", "Metal1", "Metal2", "Via1", 2000, 0),))
+    doc = defio.parse("VERSION 5.8 ;\nDESIGN top ;\nUNITS DISTANCE MICRONS 2000 ;\n"
+                      "DIEAREA ( 0 0 ) ( 10000 8000 ) ;\nEND DESIGN")
+    result = RouteResult(doc, "gf180mcu", 0, (net,), layers, {})
+    expected = net_gds_boxes(result, silicon_pdk)
+    # Absolute independently derived dimensions: 2um M1 at 0.23um width,
+    # 2um M2 at 0.23um width, plus exact LEF landing/cut rectangles.
+    assert [(ids, box) for _name, ids, box in expected] == [
+        ((34, 0), (-115, -115, 1115, 115)),
+        ((36, 0), (885, -115, 1115, 1115)),
+        ((35, 0), (870, -130, 1130, 130)),
+        ((34, 0), (810, -130, 1190, 130)),
+        ((36, 0), (810, -140, 1190, 140)),
+    ]
+    structure = GDSStructure("top", prefix=[
+        GDSRecord(BGNSTR, 0, b"\0" * 24), GDSRecord(STRNAME, 3, b"top")], suffix=[GDSRecord(ENDSTR, 0)])
+    for _name, ids, box in expected:
+        structure.elements.append(boundary(*ids, box))
+    library = GDSLibrary(prefix=read_gds(silicon_pdk.cell_gds_path).prefix,
+                         structures=[structure], suffix=[])
+    return result, silicon_pdk, library
+
+
+def test_gf180_real_via_geometry_and_installed_deck_resistance():
+    from pijl_silicon.extract.rc import extract_routed_rc
+    result, silicon_pdk, library = _gf180_via_case()
+    report = extract_routed_rc(result, library, silicon_pdk)
+    net = report["nets"][0]
+    via = [edge for edge in net["edges"] if edge["kind"] == "via"]
+    wire = [edge for edge in net["edges"] if edge["kind"] == "wire"]
+    assert len(via) == 1 and via[0]["cut_count"] == 1
+    # Installed gf180mcuA-extract.tech: `contact m2c 4500` milliohm.
+    # Via1 maps to m2c by the installed Magic stack, not by fitting RC.
+    assert via[0]["resistance_ohm"] == pytest.approx(4.5)
+    assert len(wire) == 2
+    assert [x["resistance_ohm"] for x in wire] == pytest.approx([.090 * Fraction(1230, 230)] * 2)
+    assert set(net["terminals"]) == {"i/I", "PIN/y"}
+
+
+def test_gf180_via_cut_controls_are_fail_closed():
+    from copy import deepcopy
+    from pijl_silicon.extract.rc import RcExtractionError, extract_routed_rc
+    result, silicon_pdk, library = _gf180_via_case()
+    cases = []
+    missing = deepcopy(library)
+    missing.structures[0].elements.pop(2)
+    cases.append(missing)
+    moved = deepcopy(library)
+    import struct
+    from pijl_silicon.io.gds import GDSRecord
+    element = moved.structures[0].elements[2]
+    xy = element.first(0x10)
+    points = list(struct.unpack(">10i", xy.payload))
+    points[0::2] = [x + 1 for x in points[0::2]]
+    element.records = [GDSRecord(r.record_type, r.data_type, struct.pack(">10i", *points) if r.record_type == 0x10 else r.payload) for r in element.records]
+    cases.append(moved)
+    wrong_layer = deepcopy(library)
+    # Mutate the layer record (type 3), not datatype (type 6).
+    from pijl_silicon.io.gds import GDSRecord
+    wrong_layer.structures[0].elements[2].records = [GDSRecord(r.record_type, r.data_type, (36).to_bytes(2, "big") if r.record_type == 0x0D else r.payload) for r in wrong_layer.structures[0].elements[2].records]
+    cases.append(wrong_layer)
+    for candidate in cases:
+        with pytest.raises(RcExtractionError, match="via cut identity|GDS layer|rectangles do not match"):
+            extract_routed_rc(result, candidate, silicon_pdk)
+
+
+def test_routed_multiterminal_remains_fail_closed_before_via_matching():
+    from dataclasses import replace
+    from pijl_silicon.extract.rc import RcExtractionError, extract_routed_rc
+    result, silicon_pdk, library = _gf180_via_case()
+    result.nets[0].connections += (("j", "I"),)
+    with pytest.raises(RcExtractionError, match="only two-terminal"):
+        extract_routed_rc(result, library, silicon_pdk)

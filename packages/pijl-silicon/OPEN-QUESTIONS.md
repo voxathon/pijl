@@ -178,6 +178,93 @@ Raw IHP output includes `ORACLE_HIGH_BEGIN`, `v(in) = 1.200000e+00`,
 tests OK (including this real three-PDK run). This resolves only the operating
 point/model execution prerequisite, not stage-5 agreement or any sign-off.
 
+## OQ-004 continuation — non-GF arbitrary interfaces and three-PDK routed diagnosis
+
+Execution evidence on `role/silicon-oracle/6d7a`; these are newly generated
+compatibility diagnostics, not original-verdict rewrites, frozen fixtures,
+physical-stage completion, or sign-off. Route/place inputs were read from the
+unmodified archive of `role/silicon-route/c369` commit
+`1f17e6bc9a19b76557d69bee52569e3ae61a228e`. PDK, route and design files were
+not edited. Exact route commands were, for each `F` in `sky130` and
+`ihp-sg13g2` (and equivalently for `gf180mcu`):
+
+```sh
+PDK_ROOT=/opt/pdks PYTHONPATH=<route-archive>/src \
+  uv run --no-project --with numpy python -m pijl_silicon.cli place \
+  <route-archive>/designs/inverter/v1/generic.json --pdk "$F" \
+  --def "$F/place.def" --json "$F/place.json"
+PDK_ROOT=/opt/pdks PYTHONPATH=<route-archive>/src \
+  uv run --no-project --with numpy python -m pijl_silicon.cli route \
+  "$F/place.def" --pdk "$F" --def "$F/route.def" \
+  --json "$F/route.json" --gds "$F/routed.gds"
+```
+
+An oracle bug was exposed before sky130/IHP netgen comparison:
+`verify()` left `ports` undefined outside GF180. `layout_verification.py`
+now derives required interface ports from the explicit reference's declared
+`.subckt` for every family. It does not infer a family-specific pinout and
+these interface diagnostics still do not participate in DRC/LVS acceptance.
+
+A second independent source check corrected the sky130 GDS TEXT inventory.
+`sky130A-cifin.tech` says `calma MET1TXT 68 5` and `calma MET1PIN 68 16`;
+installed `sky130_fd_sc_hd__inv_1` likewise contains power TEXT on 68/5 and
+PIN boundaries on 68/16. The diagnostic now accepts route's actual 68/5
+TEXT, and its regression still rejects 68/16 as TEXT identity. This source
+correction does not claim physical port completeness or fix route geometry.
+
+Strict original-reference results below use **unmodified strict comparison
+predicates**. sky130/IHP negative controls were not run in this initial
+probe (`negative_control_detected = null`), not declared passes. A generic
+temporary reference was used for sky130/IHP because checked-in route v2
+references predate the routed GDS; those references are only explicit
+controls, never proof that logical naming is physically correct.
+
+| family | GDS SHA-256 | Magic DRC | strict self-match result |
+|---|---|---|---|
+| gf180mcu | `a93a638ca165f8843a6f18eaf04c050523a91ac5ff4113a85ad68835d2af92ae` | 0 | invalid; original five pin-table rows remain; `LVS Done`, no `Circuits match uniquely`; raw log `f13b4acf20ea0b453e903c47ca3066b293e2dc0f214348548c3bd30e19026547` |
+| sky130 | `a3bc2038a6a1d0f9dfabe1ef4ab6d811e243241ae9419e7c240eb5633907372b` | 16 boxes, including li.3/met1.2/li.c2 | invalid; wrapper 5 versus 6 nets and real `Netlists do not match`; raw log `4d865a74ec3c78c6a864dcc4918a7db3f31dd54e6aaf7825c093f0b9a224c0d0` |
+| ihp-sg13g2 | `4e8080564854aefa80c240e8f65709bfedfd102feb2ea3b8006d4151a7cb9717` | 0 | invalid; raw netlists match uniquely but pin table has VDD/VSS mismatch rows; raw log `5bc0ba3d5b7862eda9311eaf8a672fcb4f9b132d1470fb271a1e378c0576bd78` |
+
+The original GF180 reference remains SHA-256
+`fc76be7778edad1f3552f139e0b08545f3ca17478a10dbe81808db074a8f2140`.
+Its original wrapper-only negative still has `not_checked_reported = true`,
+`valid = false`, and no `Circuits match uniquely`; no definition was added to
+that original file. The independent definition-first GF180 control remains
+positive-match and completed leaf-open mismatch:
+
+- GF180 resolved positive log SHA-256
+  `6bcc5051ac2acd9d4ef5a2ead300aed6dc77983e1faad1bc8a936869cd1d8f99`;
+  leaf-open negative log SHA-256
+  `1377c52e5246b12f2b3c9a5b25b5e7aeab14961bb836390454f1c8619e976dde`.
+- IHP resolved positive log SHA-256
+  `834dcbec6bf49c068fac4651dde7d001c324e4cd4843bc6a6924f684c2ddf08c`;
+  leaf-open negative log SHA-256
+  `fbfb5ba03f26573011aeb976e99152598a6cdcd46bc5286517d721e78d82d3b7`.
+  Both completed; the positive is named-pin clean, the leaf-open control is
+  a detected mismatch. This does not override the strict original
+  wrapper-reference pin-order mismatch.
+- sky130 definition-first control log SHA-256
+  `4bac47764a2e47c53206cc7c8543103ec65825d8caad32d60c99c34810679713`
+  completed with `LVS Done` and still mismatches the wrapper. Its leaf-open
+  control completed as a detected mismatch (log SHA-256
+  `223baacb61f07c1cf952e81801f2b44a7ea29a96168b3f5aaa6719437010bf2f`),
+  so the outer mismatch is not normalized to green.
+
+Additional sky130 control using Magic's extracted `a y VPWR VGND VPB VNB`
+names found all six TEXT names but three duplicate `VNB` labels and completed
+`Cell pin lists ... altered to match`, which the strict oracle rejects.
+Reordering only the IHP reference declaration to `a y VSS VDD` also left the
+same physical VDD/VSS mismatch. These distinguish interface/pin-order
+problems from successful physical LVS and remain route/design issues for
+their owners, not oracle-side repairs.
+
+Full oracle suite after the two oracle-only fixes:
+`60 passed, 1 skipped, 3 subtests passed in 251.04s` using
+`PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src uv run
+--no-project --with numpy --with pytest python -m pytest tests/test_oracle.py
+-q --tb=short`. No physical-clean, LVS parity, stage, score, freeze or
+sign-off conclusion follows.
+
 ## OQ-008 — IRSIM display path works, but Debian deck/invocation issues remain
 
 With the host Xvfb, `DISPLAY=:99` removes the former Tk `no display name`
@@ -1061,3 +1148,104 @@ isolated as a netgen input-reader invocation defect and has a narrow invocation
 fix; the actual LVS/reference-interface problem remains RED and is not resolved
 by that fix. Focused unfiltered oracle suite: **57 passed, 1 skipped in
 152.48s**. No physical-clean, stage, fixture-freeze, score, or PROCTOR claim.
+
+## OQ-004 continuation — definition-first control isolates the five GF180 mismatch rows
+
+Execution evidence on `role/silicon-oracle/51b9`, not a modified original
+verdict, fixture, sign-off, or physical-clean claim. From
+`packages/pijl-silicon`, with `PDK_ROOT=/opt/pdks`, `PYTHONPATH=src`, and the
+unchanged place/route inputs, the commands recorded earlier in OQ-004 were
+rerun. Place and route returned 0 and the strict oracle returned 1. The GDS,
+reference, Magic extraction, and original `self_match/comp.out` hashes remained
+respectively `a93a638ca165f8843a6f18eaf04c050523a91ac5ff4113a85ad68835d2af92ae`,
+`fc76be7778edad1f3552f139e0b08545f3ca17478a10dbe81808db074a8f2140`,
+`95c90ce39ab39325ac53ea313f214af6c4c1d497bf1e2cefba00a8de445fb9ca`, and
+`f13b4acf20ea0b453e903c47ca3066b293e2dc0f214348548c3bd30e19026547`.
+Original `valid=false`, five `**Mismatch**` rows, `y |y`, and negative `Not
+checked` are therefore unchanged.
+
+The original netgen stdout says `Subcircuit ... not found in file ... Creating
+placeholder ...`. Its detailed table compares the wrapper pins, not resolved
+leaf connectivity. The installed SPICE library declares the child at line
+4894 as `.SUBCKT gf180mcu_fd_sc_mcu7t5v0__inv_1 I ZN VDD VNW VPW VSS`, while
+Magic emits the same named child interface in a different order, `VSS ZN I
+VDD VNW VPW VSS`. With a real definition netgen matches those pins by name;
+the five original rows are not evidence of five physical net swaps.
+
+Minimal independent reproduction:
+
+```sh
+PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 \
+python3 oracle/hierarchical_lvs_diagnostic.py gf180mcu \
+  --cell inverter --child-cell gf180mcu_fd_sc_mcu7t5v0__inv_1 \
+  --reference designs/inverter/v2/gf180mcu.reference.cdl \
+  --extracted <existing-magic-extract>/top_magic_extract.spice \
+  --evidence-dir <new-diagnostic-directory>
+```
+
+This diagnostic makes a temporary child-first file: one comment line for old
+netgen file-type discovery, the verbatim installed child definition, a blank
+line, then the unchanged wrapper bytes. It does not edit either input, the
+GDS, route/design sources, setup, or acceptance predicate. Input/library
+hashes before and after are equal and `inputs_unchanged=true`. The library
+SHA is `0e126c5e10e45e705a83acfa47f6fd2c4ef0357e99c339dec43cdc16bfb13664`.
+The diagnostic returned 0: resolved positive has `valid=true`, unique child
+and top matches, equivalent named pin lists, `LVS Done.`, and no mismatch or
+`Not checked`. Removing only child leaf `X_i_0 ZN I VSS VPW nfet_05v0 ...`
+from a second temporary copy gives a completed detailed mismatch with 1-vs-2
+devices and 4-vs-6 nets; unchanged strict `mismatch_valid=true`. This is
+scope-limited evidence that the routed GDS agrees with the *diagnostic
+resolved reference*, not a pass for the original reference command.
+Resolved/leaf-open comparison SHA-256 values are respectively
+`6bcc5051ac2acd9d4ef5a2ead300aed6dc77983e1faad1bc8a936869cd1d8f99` and
+`1377c52e5246b12f2b3c9a5b25b5e7aeab14961bb836390454f1c8619e976dde`.
+Their temporary reference SHA-256 values are
+`c3b9373b47bc1aa1a1da50e980113637ec90534719303142a54be2118cb107e2` and
+`913bd5e367524792aaec76e7d0b9ff97b1d63fd163d396ced675acf1574ca416`.
+
+The original negative control calls `_open_one_device(reference, cell)` with
+`cell=inverter`. Since the reference defines only the wrapper, that removes
+`X0`, its sole child instance, leaving zero devices and the observed `Not
+checked`. It never removes a leaf transistor. Actionable correction for a
+future reference/control producer: provide the installed child definition
+before the wrapper (or otherwise ensure netgen resolves it), and inject the
+negative fault into the named child rather than emptying the top. Do not
+relabel the original control as an open-device test.
+
+An additional fail-closed oracle defect was found during packaging: Debian
+netgen 1.5.133 can exit 0 after `Not logging data`/Tcl traceback with no
+comparison file. `mismatch_valid` now additionally requires a nonempty
+comparison log; partial stdout cannot prove that a negative control ran.
+Two initial diagnostic experiments also showed (a) appending a child after a
+forward reference still leaves a placeholder in this netgen and (b) a file
+starting directly with `.SUBCKT` may be rejected as unknown file type. These
+are tool-version observations, not permission to bypass resolution.
+
+## OQ-017 continuation — clkinv comparison arc key correction
+
+STA/bc7c independently identified that `_candidate_arcs` keyed clkinv candidate
+arcs by `input_transition`, whereas `make_deck` and every reference measurement
+are keyed by `output_transition`. An asymmetric synthetic regression was run
+before the correction: I-rise/ZN-fall had delay/slew 10/20 ps and
+I-fall/ZN-rise had 30/40 ps. The old parser returned rise=10/20 and fall=30/40
+and the focused test failed. The parser now keys both cell kinds by output
+transition and still checks clkinv's required inverted input transition. No
+tolerance, source identity, load, threshold, extrapolation, numeric-validity,
+or agreement predicate changed. After correction, output-based synthetic
+references rise=30/40 and fall=10/20 produce four completed comparisons and
+`agree=true` in that unit control. This is not a real timing agreement result;
+STA/bc7c's independent output-slew derating correction remains necessary.
+The narrow source/test fix is separately committed as `398fc54380`, based on
+main `7bbefb7cb9`. Its exact full unfiltered oracle suite result was 57
+passed, 1 skipped, 3 subtests in 210.74 s.
+
+Full unfiltered combined oracle validation on this branch after main
+`7bbefb7cb9` and STA commit `398fc54380`:
+`PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src uv run
+--no-project --with numpy --with pytest python -m pytest
+tests/test_oracle.py -q --tb=short` returned 59 passed, 1 skipped, 3
+subtests in 329.04 s. An intermediate invocation using a relative diagnostic
+output path hit netgen's `Not logging data` traceback; both controls were
+rejected as required. The committed diagnostic resolves only that artifact
+path before invocation. Repeating the packaged real control then completed
+with the hashes above.

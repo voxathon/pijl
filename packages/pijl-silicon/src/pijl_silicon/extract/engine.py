@@ -212,6 +212,7 @@ def extract(source, pdk, top: str | None = None) -> ExtractionResult:
             net_for_region[i] = net_index
         net_shapes.append(members)
     labels: dict[int, list[str]] = {}
+    public_labels: dict[int, list[str]] = {}
     unmapped_text = []
     port_identities = {(34, 10), (21, 10), (204, 10)}
     for text in texts:
@@ -227,14 +228,21 @@ def extract(source, pdk, top: str | None = None) -> ExtractionResult:
                 if conducting[i].contains(x, y)]
         if len(hits) != 1:
             raise ExtractionError(f"metal port label {text.text!r} at {(x, y)} has {len(hits)} nets")
-        labels.setdefault(hits[0], []).append(_label_net(text.text))
-    for members in labels.values():
-        if len(set(members)) != len(members):
-            raise ExtractionError("duplicate physical port label on one net")
-    all_labels = sorted({label for values in labels.values() for label in values})
-    if len(all_labels) != sum(len(v) for v in labels.values()):
+        name = _label_net(text.text)
+        labels.setdefault(hits[0], []).append(name)
+        # A routed wrapper carries both the child pin (I/ZN) and its external
+        # port (a/y) on the same physical conductor.  Only text attached at
+        # the requested top level declares a public wrapper port; the child
+        # spelling remains an alias, not a second port or an error.
+        if text.path == (layout.top,):
+            public_labels.setdefault(hits[0], []).append(name)
+    aliases = {i: sorted(set(values)) for i, values in labels.items()}
+    public = {i: sorted(set(values)) for i, values in public_labels.items()}
+    flattened = [label for values in aliases.values() for label in values]
+    if len(set(flattened)) != sum(len(values) for values in aliases.values()):
         raise ExtractionError("one physical port label occurs on multiple nets")
-    names = {i: (sorted(labels[i])[0] if i in labels else f"__net_{i}")
+    all_labels = sorted({label for values in public.values() for label in values})
+    names = {i: ((public.get(i) or aliases.get(i) or [f"__net_{i}"])[0])
              for i in range(len(net_shapes))}
 
     # Well/substrate nets can be independent of signal metal.  Their physical
@@ -293,9 +301,10 @@ def extract(source, pdk, top: str | None = None) -> ExtractionResult:
     # Preserve deterministic, geometry-derived order, not incidental union-find
     # dictionary order.  Port order follows the first net index, as in labels.
     devices.sort(key=lambda d: int(d.name[1:]))
-    ports = sorted(all_labels, key=lambda label: min(i for i, values in labels.items() if label in values))
+    ports = sorted(all_labels, key=lambda label: min(i for i, values in public.items() if label in values))
     ports.extend(sorted({name for name in well_net.values() if name not in ports}))
     nets = [{"name": names[i], "port": names[i] in all_labels or names[i] in well_net.values(),
+             "labels": aliases.get(i, []),
              "layers": sorted({kinds[j] for j in members}),
              "resistance_ohm": None, "capacitance_farad": None}
             for i, members in enumerate(net_shapes)]

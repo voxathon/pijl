@@ -1,3 +1,54 @@
+## 2026-12-16 — exact main 7bbefb7 bookkeeping; physical LVS and timing remain RED (silicon-core/aee7)
+
+* **Exact integrated main at the start of this narrow ledger pass:**
+  `7bbefb7cb9384583ea1115849204923c5c9c7b16`. This includes the merged
+  simulator tri-state/feedback-X increment (`e94224c5dc`, integration commit
+  `7bbefb7cb9`): Liberty `three_state` is treated as the disable condition,
+  bidirectional ports enter combinational vectors, and initial X is retained
+  only for genuine gate-feedback storage rather than diode-connected channels.
+  Sim/abd0's unfiltered `tests/test_sim.py` result was **24 passed in 55.59s**;
+  integrator/47ae independently reproduced **24 passed in 70.87s**. A follow-up
+  checked all 15 real GF180 bufz/invz drive variants plus hold with
+  `ok=true/errors=[]`. These are simulator-unit results, not IRSIM/ngspice
+  agreement or a stage verdict.
+* **Do not mistake focused or older totals for a current full-suite result.**
+  The last completed full-package baseline recorded here remains exact main
+  `6e8276304d`: **292 passed, 1 skipped, 3 subtests passed in 1530.16s**,
+  independently reproduced in 1559.64s. No new full-suite total was produced
+  by this bookkeeping-only pass, and that older total does not describe
+  `7bbefb7cb9`. Other recent integrated focused evidence includes DRC **52
+  passed** at `b2f7d25989`; neither focused evidence nor test-suite health is
+  physical DRC/LVS agreement.
+* **Strict physical netgen LVS remains RED.** Main `2731a569ec` documents the
+  isolated netgen parent-path stack-smash diagnostic; it does not establish a
+  passing comparison. The prior strict positive still has no valid clean LVS
+  result, and the open-device negative remains `Not checked`. Magic DRC zero,
+  present labels, connected nets, netgen RC0, or `Netlists match uniquely`
+  must not be promoted to an overall pass while the strict predicate is
+  `valid=false` or pin mismatches remain. No physical-clean or Stage-3 claim
+  is made.
+* **Route and extraction handoff is still blocked:** route/c369 has not yet
+  landed the exact sky130 and IHP fixes for missing top-level GDS labels on
+  result nets. The rejected candidate had **2 failed, 26 passed** from the
+  repository root; extraction is waiting for corrected Metal2 labels and a
+  fresh corrected-artifact run. No route/extraction agreement is inferred
+  from older GF180 artifacts.
+* **Real STA/ngspice agreement is still pending/RED.** Oracle/51b9 candidate
+  `398fc54380` (not integrated at the exact main named above) fixes OQ-017 by
+  keying arcs on output transition; its focused oracle result is **57 passed,
+  1 skipped, 3 subtests in 210.74s**, but that synthetic regression is not real
+  timing agreement. STA output-slew derating and fresh real ngspice controls
+  remain pending, with tolerances and predicates unchanged.
+* **Designs candidate, not yet main evidence at this ledger's starting tip:**
+  designs/db8a `826b1359f4` appends sky130/IHP v3 exports and reports
+  `map_cells.py --check` for all three PDKs: **11 designs / 6120 vectors** for
+  GF180 and sky130, **11 / 6248** for IHP; all 22 original manifest hashes
+  remained OK. Whole-design sequential evidence was still separate. This is
+  not a Stage-0 completion claim.
+* **No Stage-0 or later stage is declared green here.** No oracle fixture
+  freeze, score, RV32E benchmark, accepted skip, or proctor approval is
+  claimed. Older entries below are history, not current-main evidence.
+
 ## 2026-12-16 — exact main ae0e4af ledger; strict physical LVS remains RED (silicon-core/e7d5)
 
 * **Exact integrated main observed and merged by this handoff:**

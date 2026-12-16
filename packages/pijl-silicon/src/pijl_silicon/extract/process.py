@@ -35,6 +35,11 @@ class Process:
     perimeter_cap_af_um: Mapping[str, float]
     source: str
     via_contact_resistance_mohm: Mapping[str, float] | None = None
+    via_aliases: Mapping[str, str] | None = None
+
+    def __post_init__(self):
+        if self.via_aliases is None:
+            object.__setattr__(self, "via_aliases", {})
 
 
 def _gf180() -> Process:
@@ -55,6 +60,7 @@ def _gf180() -> Process:
         {"m1": 40.002, "m2": 33.938, "m3": 30.707},
         "gf180mcuA-extract.tech variants () nominal",
         {"m2c": 4500.0, "m3c": 4500.0},
+        {"Via1": "m2c", "Via2": "m3c"},
     )
 
 
@@ -68,6 +74,7 @@ def _sky130() -> Process:
         {"li1": 35.149, "m1": 36.253, "m2": 32.926, "m3": 36.470},
         "sky130A-extract.tech variants () nominal",
         {"mcon": 9300.0, "m2c": 4500.0, "m3c": 3410.0},
+        {"mcon": "mcon", "via": "m2c", "via1": "m3c"},
     )
 
 
@@ -81,6 +88,7 @@ def _ihp() -> Process:
         {"m1": 39.585, "m2": 34.798, "m3": 31.352, "m4": 29.083, "m5": 27.527},
         "ihp-sg13g2-extract.tech variants () nominal",
         {"via1": 9000.0, "via2": 9000.0, "via3": 9000.0, "via4": 9000.0},
+        {"Via1": "via1", "Via2": "via2", "Via3": "via3", "Via4": "via4"},
     )
 
 
