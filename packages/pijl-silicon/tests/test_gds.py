@@ -128,6 +128,55 @@ def units_record(user=0.001, meters=1e-9):
     return rec(gds.UNITS, 5, gds.encode_real8(user) + gds.encode_real8(meters))
 
 
+def test_rotated_sref_write_read_and_second_pass_preserve_transform_order(tmp_path):
+    """STRANS reflection precedes MAG/ANGLE and survives both write passes."""
+    child = gds.GDSStructure(
+        "child",
+        prefix=[rec(gds.BGNSTR), rec(gds.STRNAME, 6, b"child\0")],
+        elements=[boundary([(0, 0), (4, 0), (4, 2), (0, 2), (0, 0)])],
+        suffix=[rec(gds.ENDSTR)],
+    )
+    top = gds.GDSStructure(
+        "top",
+        prefix=[rec(gds.BGNSTR), rec(gds.STRNAME, 6, b"top\0")],
+        # Keep the GDSII optional-record order explicit.  In particular, the
+        # reflection bit belongs to STRANS before MAG and ANGLE, not to XY.
+        elements=[reference("child", [(10, 20)], strans=0x8000, mag=1.5, angle=90.0)],
+        suffix=[rec(gds.ENDSTR)],
+    )
+    library = gds.GDSLibrary(
+        prefix=[rec(gds.HEADER, 2, struct.pack(">h", 600)),
+                rec(gds.LIBNAME, 6, b"angle.db"), units_record()],
+        structures=[child, top],
+        suffix=[rec(gds.ENDLIB)],
+    )
+    output = tmp_path / "rotated_sref.gds"
+    gds.write(library, output)
+
+    first = gds.read(output)
+    first_bytes = output.read_bytes()
+    sref = first.structure("top").elements[0]
+    assert [item.record_type for item in sref.records] == [
+        gds.SREF, gds.SNAME, gds.STRANS, gds.MAG, gds.ANGLE, gds.XY, gds.ENDEL,
+    ]
+    assert sref.first(gds.STRANS).values() == (0x8000,)
+    assert sref.first(gds.MAG).values() == (1.5,)
+    assert sref.first(gds.ANGLE).values() == (90.0,)
+
+    # GDS applies X reflection before rotation and magnification.  These
+    # asymmetric coordinates fail if reflection and rotation are commuted.
+    placed = gds.flatten_gds(first, "top").shapes[0]
+    np.testing.assert_array_equal(
+        placed.points,
+        [(10, 20), (10, 26), (13, 26), (13, 20), (10, 20)],
+    )
+
+    once = gds.dumps(first)
+    second = gds.loads(once)
+    assert gds.semantic_snapshot(second) == gds.semantic_snapshot(first)
+    assert gds.dumps(second) == once == first_bytes
+
+
 def test_flatten_nested_sref_aref_and_exact_unit_conversion():
     child = gds.GDSStructure("child", elements=[
         boundary([(0, 0), (10, 0), (10, 5), (0, 5), (0, 0)]),
