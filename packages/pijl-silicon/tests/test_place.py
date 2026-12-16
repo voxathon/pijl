@@ -281,3 +281,20 @@ def test_sky130_real_input_pin_is_between_vertical_tracks():
     tracks = range(460, result.die_area[2] + 1, 920)
     assert not any(box[0] <= x <= box[2] for x in tracks)
     assert (result.cells[0].x - result.rows[0].x) % result.site_width == 0
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("pdk_name", ["gf180mcu", "sky130", "ihp-sg13g2"])
+@pytest.mark.parametrize("target", [0.4, 0.7, 1.0])
+def test_utilization_controls_real_core_capacity_without_overlaps(pdk_name, target):
+    result = place(load(pdk_name), ladder("ripple_adder_4"), seed=23,
+                   utilization=target, iterations=20)
+    report = validity(result)
+    assert report["valid"], report["errors"]
+    # Whole-site rounding is explicit; never squeeze or overlap to hit a
+    # fractional utilization target.  Wider targets retain every cell.
+    assert report["utilization"] <= 1.0
+    assert result.die_area[2] % result.site_width == 0
+    assert all(row.count * result.site_width == result.die_area[2]
+               for row in result.rows)
+    assert result.metrics["hpwl_2x_dbu"] <= result.history[0]["hpwl_2x_dbu"]
