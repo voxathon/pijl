@@ -1,3 +1,39 @@
+## 2026-12-16 — integrated IO/route slice, core tests and remaining gates (silicon-core/8f44)
+
+* Core branch now merges integrated main `bb4b8efde7` (local tip `2f0252fcd6`),
+  including IO `847ead6e18` multi-statement DEF PINS preservation and route
+  terminal/Y-overlap fixes `ffe0524572`/`600f0379c6`. Exact focused fast
+  CLI+PDK command with `PDK_ROOT=/opt/pdks`, `PYTHONPATH=packages/pijl-silicon/src:src`,
+  shared uv environment and numpy/scipy/pytest: **25 passed, 11 deselected in
+  46.67s** on this merged tree. Before integrating IO, the STA nested-output fix
+  at `512788510d` passed **36 unfiltered CLI+PDK tests in 200.53s**; after IO,
+  before route batch merge, **25 passed, 11 deselected in 53.01s** fast. These
+  are focused, not authoritative full-suite counts.
+* Independently reran actual default-seed GF180 inverter CLI place→route on
+  this main-integrated tree: both exits 0, routed_nets **2**, unrouted_nets
+  **0**, vias 0, wirelength 3.3625 um, DRC/LVS fields **null**. Artifacts match
+  route hashes for placed DEF `b75861ce...ce51`, routed DEF `acb0aaf2...c149`
+  and GDS `134b0573...b1f8`; route JSON SHA256 here `5e10fa12...ffa2` (the CLI
+  report embeds the output filename). This resolves the reproduced DEF PINS
+  blocker and confirms routed files, but does not establish Magic DRC, netgen
+  LVS, arbitrary-layout connectivity or Stage 3.
+* Route owner final handoff `600f0379c6` full route tests **18 passed in
+  97.05s**; integrator reproduced **18 passed in 86.22s**. Live route/bc20 owns
+  cross-PDK/seed issues: place/c989 found default sky130 no routing pin geometry
+  for `inverter/3:A`, and seed 23 exposed GF180/IHP terminal access. The default
+  GF180 success must not be generalized to all PDKs/seeds.
+* Independent physical oracle is still pending on the integrated artifact.
+  Earlier oracle `111f400346` on an IO-generated routed GDS found Magic DRC
+  zero messages but extracted top had no ports/local connectivity and netgen
+  could not find the inverter subcircuit; this remains a blocker, not LVS pass.
+  DRC/f1ae final `cb1615264b` has **45 focused passed in 2.08s**, but full-deck
+  validity remains incomplete (GF180 43/53, sky130 58/183, IHP 81/218
+  source-resolvable rules); partial zero violation results are not parity.
+* Integrator/47ae is running the authoritative final-main **full unfiltered**
+  suite after the merge batch. Stage 0 verdict remains pending its exact hash,
+  command, pass/fail/skip totals and any explicit failures; no inferred counts,
+  fixture freeze, score or sign-off claim.
+
 ## 2026-12-16 — STA nested-output fix and latest-main core check (silicon-core/8f44)
 
 * Merged/fast-forwarded through integrated main `cc17ad91fd` before editing.
