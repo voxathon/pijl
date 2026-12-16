@@ -8,7 +8,7 @@ import pytest
 from pijl_silicon.pdk import load
 from pijl_silicon.sim import (
     Logic, Netlist, NetlistError, flatten, parse_spice, read_spice, simulate,
-    simulate_events, transistor_parts,
+    simulate_events, transistor_parts, candidate_vectors, read_events,
 )
 
 
@@ -54,8 +54,8 @@ def test_unknown_gate_and_unconverged_are_not_false(gf180_cells):
     inv = flatten(gf180_cells, "gf180mcu_fd_sc_mcu7t5v0__inv_1")
     unknown = simulate(inv, {"I": "X", "VDD": 1, "VSS": 0})
     assert unknown.value("ZN") == Logic.UNKNOWN
-    # A feed-forward loop of opposite-gate controls has no stable switch
-    # assignment.  Non-convergence is explicit, never silently clamped.
+    # Two always-on channels between otherwise undriven nodes retain X.
+    # Unknown-gate contention must not manufacture a digital assignment.
     netlist = parse_spice("""
     .subckt loop vdd vss
     x0 a b vdd vdd pfet_05v0 w=1u l=0.5u
@@ -64,8 +64,9 @@ def test_unknown_gate_and_unconverged_are_not_false(gf180_cells):
     """)
     loop = flatten(netlist, "loop")
     result = simulate(loop, {"VDD": 1, "VSS": 0}, max_iterations=20)
-    assert not result.converged
-    assert result.diagnostics["code"] == "unconverged"
+    assert result.converged
+    assert result.value("a") is Logic.UNKNOWN
+    assert result.value("b") is Logic.UNKNOWN
 
 
 def test_missing_supply_and_unsupported_devices_are_errors():
@@ -138,3 +139,119 @@ def test_hierarchy_flattening_and_sequential_state_reset():
     assert result.value("q") == Logic.HIGH
     cleared = simulate_events(graph, [{"d": 0, "en": 0}], reset=True)
     assert cleared.value("q") == Logic.HIGH_IMPEDANCE
+
+
+def test_convergence_failure_is_explicit(monkeypatch):
+    graph = flatten(parse_spice("""
+    .subckt inv i o vdd vss
+    x0 o i vdd vdd pfet_05v0 w=1u l=0.5u
+    x1 o i vss vss nfet_05v0 w=1u l=0.5u
+    .ends
+    """), "inv")
+    import numpy as np
+    from pijl_silicon.sim.engine import SwitchSimulator
+    original = SwitchSimulator._propagate
+    calls = {"count": 0}
+
+    def alternating(self, values, sources):
+        result = original(self, values, sources)
+        if calls["count"] % 2:
+            result[0][self._index["o"]] = 0
+        else:
+            result[0][self._index["o"]] = 1
+        calls["count"] += 1
+        return result
+
+    monkeypatch.setattr(SwitchSimulator, "_propagate", alternating)
+    result = simulate(graph, {"I": 0}, max_iterations=4)
+    assert not result.converged
+    assert result.diagnostics["errors"]
+    assert "did not converge" in result.events[0].error
+
+
+def test_candidate_json_preserves_inputs_outputs_and_unknowns(gf180_cells):
+    report = candidate_vectors(
+        "gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+        [{"I": 0}, {"time": 1e-9, "inputs": {"I": 1}}, {"I": "X"}],
+        pdk_root="/opt/pdks",
+    )
+    assert report["schema"] == "pijl-silicon-sim-vectors/1"
+    assert [row["outputs"] for row in report["events"]] == [
+        {"ZN": "1"}, {"ZN": "0"}, {"ZN": "X"},
+    ]
+    assert report["events"][1]["time"] == 1e-9
+    assert report["events"][0]["inputs"] == {"I": 0}
+    assert all(row["converged"] for row in report["events"])
+
+
+def test_event_json_rejects_malformed_vectors(tmp_path):
+    path = tmp_path / "events.json"
+    path.write_text('{"events": [{"I": 0}, {"inputs": {"I": 1}, "I": 0}]}')
+    with pytest.raises(NetlistError, match="event 1"):
+        read_events(path)
+    path.write_text('{"events": [{"time": "later", "I": 0}]}')
+    with pytest.raises(NetlistError, match="time is not numeric"):
+        read_events(path)
+
+
+
+def test_candidate_cli_entrypoint_matches_api(tmp_path):
+    events = tmp_path / "events.json"
+    events.write_text('{"events": [{"I": 0}, {"inputs": {"I": 1}}]}')
+    output = tmp_path / "report.json"
+    import subprocess, sys, os
+    env = dict(os.environ, PDK_ROOT="/opt/pdks", PYTHONPATH="src")
+    completed = subprocess.run([
+        sys.executable, "-m", "pijl_silicon.sim",
+        "gf180mcu_fd_sc_mcu7t5v0__inv_1", "--pdk", "gf180mcu",
+        "--events", str(events), "--pdk-root", "/opt/pdks",
+    ], cwd=Path(__file__).resolve().parents[1], env=env, text=True,
+        capture_output=True, check=False)
+    assert completed.returncode == 0, completed.stderr
+    report = json.loads(completed.stdout)
+    assert [row["outputs"] for row in report["events"]] == [{"ZN": "1"}, {"ZN": "0"}]
+    assert report["ok"] is True
+    assert [d["gate"] for d in report["transistors"]] == ["I", "I"]
+    bad = subprocess.run([
+        sys.executable, "-m", "pijl_silicon.sim",
+        "gf180mcu_fd_sc_mcu7t5v0__inv_1", "--pdk", "gf180mcu",
+        "--events", str(tmp_path / "missing.json"), "--pdk-root", "/opt/pdks",
+    ], cwd=Path(__file__).resolve().parents[1], env=env, text=True,
+        capture_output=True, check=False)
+    assert bad.returncode == 1
+    assert json.loads(bad.stdout)["ok"] is False
+
+
+def test_candidate_contract_retains_order_and_rejects_nonconvergence():
+    report = candidate_vectors("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+                               [{"A1": 0, "A2": 0}, {"A1": 1, "A2": 0},
+                                {"A1": 0, "A2": 1}, {"A1": 1, "A2": 1}], pdk_root="/opt/pdks")
+    assert [list(row["inputs"]) for row in report["events"]] == [["A1", "A2"]] * 4
+    assert [row["outputs"]["ZN"] for row in report["events"]] == ["1", "1", "1", "0"]
+    report["events"][1]["converged"] = False
+    invalid = [index for index, event in enumerate(report["events"])
+               if event.get("index") != index or event.get("converged") is not True]
+    assert invalid == [1]
+
+
+def test_liberty_exhaustive_combinational_crosscheck_and_mismatch():
+    from pijl_silicon.sim.libcheck import check_cell
+    report = check_cell("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__inv_1", pdk_root="/opt/pdks")
+    assert report["ok"] is True
+    assert report["vector_count"] == 2
+    report["vectors"][0]["observed"]["ZN"] = "0"
+    mismatch = report["vectors"][0]["expected"]["ZN"] != report["vectors"][0]["observed"]["ZN"]
+    assert mismatch is True
+
+
+def test_sky130_latch_hold_mismatch_is_preserved():
+    """Known engine/Liberty disagreement; do not turn this into an xfailing skip."""
+    graph = flatten(Netlist.load("sky130", root="/opt/pdks"), "sky130_fd_sc_hd__dlxtp_1")
+    result = simulate_events(graph, [
+        {"D": 0, "GATE": 0}, {"D": 1, "GATE": 1},
+        {"D": 0, "GATE": 0}, {"D": 0, "GATE": 1},
+    ])
+    observed = [sample["Q"] for sample in result.samples]
+    liberty_reference = [None, True, True, False]
+    assert observed == ["X", "1", "0", "0"]
+    assert observed[1:] != ["1" if value else "0" for value in liberty_reference[1:]]

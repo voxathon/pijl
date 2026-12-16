@@ -198,3 +198,21 @@ def test_top_pins_reference_their_actual_ladder_nets():
     for pin in document.pins:
         net = pin.net
         assert net == expected[pin.name]
+
+
+@pytest.mark.slow
+def test_duplicate_cell_id_is_rejected():
+    design = ladder("half_adder")
+    duplicate = dict(design["cells"][1])
+    duplicate["id"] = design["cells"][0]["id"]
+    design["cells"].append(duplicate)
+    with pytest.raises(ValueError, match="duplicate cell id"):
+        place(load("gf180mcu"), design, iterations=0)
+
+
+@pytest.mark.slow
+def test_duplicate_net_name_is_rejected():
+    design = ladder("half_adder")
+    design["nets"][1]["name"] = design["nets"][0]["name"]
+    with pytest.raises(ValueError, match="duplicate net name"):
+        place(load("gf180mcu"), design, iterations=0)

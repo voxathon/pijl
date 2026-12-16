@@ -427,3 +427,97 @@ does not require a vendor DEF file to be present. Therefore a real installed
 DEF-file round-trip check is not applicable in this environment; no synthetic
 fixture or vendor-DEF claim is made. DEF tests should use explicitly labeled
 engine-generated inputs, and the CLI JSON/DEF contract remains required.
+
+## OQ-015: transistor-sim agreement protocol and exact-source six-cell result
+
+**Status: open evidence; no fixture freeze, benchmark, timing or stage claim.**
+The independent comparator is `oracle/sim_ngspice.py`; its strict shared-format
+implementation is `oracle/sim_contract.py`.  The comparison envelope is
+`pijl-silicon-simulation-agreement/1` and keeps `candidate_valid`,
+`oracle_valid` and `agree` distinct.  The candidate adapter consumes
+`pijl-silicon-sim-vectors/1`; it requires successful execution, convergence,
+ordered indices, exact input/output identities and the declared supply.  A
+malformed, unknown, dropped, reordered or unconverged candidate is not
+agreement.  Raw candidate output and oracle output/deck hashes are retained.
+No candidate engine is imported into the ngspice reference process.
+
+Logical references are independent DC operating points of the installed real
+cell subcircuits and typical foundry models.  The ordered input vectors are
+`0,1` for an inverter and `00,10,01,11` for a NAND2.  An output is logic 1 only
+at or above `0.9*VDD` and logic 0 only at or below `0.1*VDD`; the gap is an
+invalid indeterminate reference, never rounded to a bit.  The strict ngspice
+parser requires one complete, uniquely marked result block per requested
+vector, finite voltages for all inputs and output, the exact requested input
+voltages, and no model/fatal diagnostic.  IHP loads `psp103`, `psp103_nqs`,
+`r3_cmc`, `mosvar`, `cap_cmomi`, and `cap_cmomf` with `pre_osdi` from
+`/opt/ihp-osdi` in `.control`.
+
+The separate waveform contract accepts only non-empty strictly increasing
+unique `time_ns` samples with finite `volts`.  Candidate and oracle times must
+be exactly equal and the arrays equal length: no interpolation, retiming,
+decimation or reordering.  Absolute tolerance is
+`max(0.005 V, 0.01*VDD)`; every sample error and the maximum are retained.
+Non-finite/missing samples and external execution failure are invalid, not
+mismatches converted to passing samples.  Unit negative controls prove
+inverted bits, dropped/reordered vectors, X, duplicate JSON keys, missing and
+duplicate ngspice values, bad model diagnostics, time shifts, tolerance
+exceedance, non-finite values and failed reference execution cannot pass.
+
+Executed candidate source was exactly sim commit
+`989b1dcff1a44c0f40cd41448a710c31b92b9c96`, archived with:
+
+```
+git archive 989b1dcff1a44c0f40cd41448a710c31b92b9c96 \
+  packages/pijl-silicon/src packages/pijl-silicon/pdks.lock | \
+  tar -x -C /tmp/oracle-simrun/src
+cd /tmp/oracle-simrun/src/packages/pijl-silicon
+PDK_ROOT=/opt/pdks PYTHONPATH=src uv run --no-project --with numpy \
+  python -m pijl_silicon.sim CELL --pdk FAMILY --events EVENTS.json \
+  --pdk-root /opt/pdks > FAMILY-KIND-candidate.json
+```
+
+For each family/kind the comparator was then run from the package root:
+
+```
+PDK_ROOT=/opt/pdks python3 oracle/sim_ngspice.py compare FAMILY KIND \
+  /tmp/oracle-simrun/FAMILY-KIND-candidate.json \
+  --evidence /tmp/oracle-simrun/evidence > FAMILY-KIND-agreement.json
+```
+
+All six comparisons returned 0 with `candidate_valid=true`,
+`oracle_valid=true`, `agree=true`, `mismatches=[]`, and `errors=[]`.
+This does not imply agreement on other cells, X/Z semantics, hierarchy,
+sequential behavior or timing.  External reference health was independently
+checked by running all six references without any candidate.
+
+| family / kind | real ngspice rails for ordered vectors | candidate JSON SHA256 | deck SHA256 |
+|---|---|---|---|
+| gf180mcu / inv | 1.8, 1.079166e-08 V | e3a557f4d3d777e9f35ced660b31874795504f38c3d275ab1ec0e34d4a5a94c6 | c1811a1e7ab746696f0834d49d3d04560e9f3469e8ecaf9b512c90482dda4a65 |
+| gf180mcu / nand2 | 1.8, 1.8, 1.800001, 4.308528e-08 V | 2d839a527cc02e43123c3bebca2c9fd93e470ec86f79e111a1b903fc30ee0bf6 | 7a51298ccdeccf08aa41f0675e1b4947f5cc160b3605405d8640b1ea2d7aa153 |
+| sky130 / inv | 1.8, 2.706037e-09 V | 48e94a86c4cf674bb973af65cc02a606d0650969d42428695286217ad78ba1d7 | 32febf24f2e6bc7e6d6868dd356369bf37edd0bed4a6f3b2dd283126aaaa38c2 |
+| sky130 / nand2 | 1.8, 1.8, 1.8, 1.082413e-08 V | 9fe26017796b05854f81dbcde4406f21d52b12788a1ac4969b6eb7b1ba4227c8 | fad6ee94b9bdfba51eabe165cfc181ff50a83dcc037db700b70c3508bb167b0a |
+| ihp-sg13g2 / inv | 1.2, 6.032108e-08 V | 9ccef59c5a0d730249ad9f7e9249f621ba0d97a6227d3827320098a8e924d197 | 8202c962ec56cc03d62e7ab72d556716d822c907d2c17dc7a63fcfde6d4c7918 |
+| ihp-sg13g2 / nand2 | 1.2, 1.2, 1.200001, 2.412845e-07 V | 20b80dcd5acdd73880329c755908b33e0ee89df8e65663ed98c14356fed3182f | 3d6fad442dae65c3e5183b1800ddef9e4a2a2dd64d58ae95706e604e563a4e3b |
+
+Raw ngspice output SHA256 values, in the same row order, are
+`218e0899bf4a3480415b5dafcaf0bc87f6899aa14a21d1d637d3877510cd2d3d`,
+`ea45f8c9f6d1dd01925f404487cb2cb39a001e478ed1f52e2022f2fe21ced254`,
+`e963f1f93ef47016133393ec28f897739c83ece98938bd672e33674f38750f21`,
+`1601049460c7922e7335cfacaffa8fac34776a6ee714291c3467bf7ed16db814`,
+`65815f4564c1f8b100503b5a831122a2d1449b9055119c3c8eec429e5b6ce5a9`, and
+`a3d88a5f17b0d6de0de19f53854a2f530fb0f988d703c58149eff15046ba8f43`.
+These are execution records, not golden fixture files.  The focused fast
+oracle command was:
+
+```
+PDK_ROOT=/opt/pdks PYTHONPATH=src uv run --no-project --with pytest \
+  --with numpy python -m pytest tests/test_oracle.py -q -m 'not slow'
+```
+
+It reported 23 passed, 17 deselected after the final candidate-schema
+strictness controls and the six explicitly slow real-reference tests.  The real reference selection was then run unfiltered as
+`... pytest tests/test_oracle.py -q -k real_ngspice_logical_reference_all_pdk_cells`
+and reported 6 passed, 32 deselected in 58.77 seconds.  A later real GF180
+inverter rerun after strictness fixes also retained agreement=true and empty
+mismatches/errors.  No skipped fixture is
+declared.
