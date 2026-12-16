@@ -1,0 +1,68 @@
+Netgen 1.5.133 compiled on Thu Dec  1 22:32:11 UTC 2022
+Warning: netgen command 'global' use fully-qualified name '::netgen::global'
+Reading netlist file /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/oracle/.scratch-6d7a/ihp-sg13g2/diagnostic/one_leaf_device_open.cdl
+Call to undefined subcircuit sg13_lv_pmos
+Creating placeholder cell definition.
+Reading netlist file /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/oracle/.scratch-6d7a/ihp-sg13g2/original2/work/top_magic_extract.spice
+Call to undefined subcircuit sg13_lv_pmos
+Creating placeholder cell definition.
+Call to undefined subcircuit sg13_lv_nmos
+Creating placeholder cell definition.
+Reading setup file /opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/netgen/ihp-sg13g2_setup.tcl
+Model sg13_lv_nmos pin 1 == 3
+No property ng found for device sg13_lv_nmos
+No property trise found for device sg13_lv_nmos
+No property z1 found for device sg13_lv_nmos
+No property z2 found for device sg13_lv_nmos
+No property wmin found for device sg13_lv_nmos
+No property rfmode found for device sg13_lv_nmos
+No property pre_layout found for device sg13_lv_nmos
+Model sg13_lv_pmos pin 1 == 3
+No property trise found for device sg13_lv_pmos
+No property z1 found for device sg13_lv_pmos
+No property z2 found for device sg13_lv_pmos
+No property wmin found for device sg13_lv_pmos
+No property rfmode found for device sg13_lv_pmos
+No property pre_layout found for device sg13_lv_pmos
+Model sg13_lv_pmos pin 1 == 3
+No property ng found for device sg13_lv_pmos
+No property trise found for device sg13_lv_pmos
+No property z1 found for device sg13_lv_pmos
+No property z2 found for device sg13_lv_pmos
+No property wmin found for device sg13_lv_pmos
+No property rfmode found for device sg13_lv_pmos
+No property pre_layout found for device sg13_lv_pmos
+Comparison output logged to file /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/oracle/.scratch-6d7a/ihp-sg13g2/diagnostic/leaf_open_negative/comp.out
+Logging to file "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/oracle/.scratch-6d7a/ihp-sg13g2/diagnostic/leaf_open_negative/comp.out" enabled
+Contents of circuit 1:  Circuit: 'sg13g2_inv_1'
+Circuit sg13g2_inv_1 contains 1 device instances.
+  Class: sg13_lv_pmos          instances:   1
+Circuit contains 3 nets, and 1 disconnected pin.
+Contents of circuit 2:  Circuit: 'sg13g2_inv_1'
+Circuit sg13g2_inv_1 contains 2 device instances.
+  Class: sg13_lv_pmos          instances:   1
+  Class: sg13_lv_nmos          instances:   1
+Circuit contains 4 nets.
+
+Circuit 1 contains 1 devices, Circuit 2 contains 2 devices. *** MISMATCH ***
+Circuit 1 contains 3 nets,    Circuit 2 contains 4 nets. *** MISMATCH ***
+
+  Flattening non-matched subcircuits sg13g2_inv_1 sg13g2_inv_1
+Flattening instances of sg13g2_inv_1 in file /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/oracle/.scratch-6d7a/ihp-sg13g2/diagnostic/one_leaf_device_open.cdl
+Flattening instances of sg13g2_inv_1 in file /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/oracle/.scratch-6d7a/ihp-sg13g2/original2/work/top_magic_extract.spice
+Contents of circuit 1:  Circuit: 'inverter'
+Circuit inverter contains 1 device instances.
+  Class: sg13_lv_pmos          instances:   1
+Circuit contains 4 nets.
+Contents of circuit 2:  Circuit: 'inverter'
+Circuit inverter contains 2 device instances.
+  Class: sg13_lv_pmos          instances:   1
+  Class: sg13_lv_nmos          instances:   1
+Circuit contains 4 nets.
+
+Circuit 1 contains 1 devices, Circuit 2 contains 2 devices. *** MISMATCH ***
+Circuit 1 contains 3 nets,    Circuit 2 contains 4 nets. *** MISMATCH ***
+
+Result: Netlists do not match.
+Logging to file "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/oracle/.scratch-6d7a/ihp-sg13g2/diagnostic/leaf_open_negative/comp.out" disabled
+LVS Done.

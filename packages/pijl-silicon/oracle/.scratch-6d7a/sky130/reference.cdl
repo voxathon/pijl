@@ -1,0 +1,4 @@
+* Independent diagnostic logical wrapper, generated from mapped inverter design.
+.SUBCKT inverter a y VDD VSS VNW VPW
+X0 a VSS VNW VNW VDD y sky130_fd_sc_hd__inv_1
+.ENDS inverter

@@ -1,0 +1,77 @@
+{
+  "cells": [
+    {
+      "cell": "sg13g2_inv_1",
+      "id": "inverter/3",
+      "kind": "sg13g2_inv_1",
+      "physical": {
+        "drive": 1,
+        "family": "inv",
+        "pin_map": {
+          "a": "A",
+          "out": "Y"
+        }
+      },
+      "pins": {
+        "ins": [
+          "A"
+        ],
+        "outs": [
+          "Y"
+        ]
+      },
+      "source_generic_kind": "NOT"
+    }
+  ],
+  "format": "pijl-silicon-cell-netlist",
+  "inputs": [
+    {
+      "name": "a",
+      "width": 1
+    }
+  ],
+  "mapping_version": 2,
+  "name": "inverter",
+  "nets": [
+    {
+      "drivers": [
+        {
+          "pin": "a"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "inverter/3",
+          "lane": 0,
+          "pin": "A"
+        }
+      ],
+      "name": "__port/inverter/1/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "inverter/3",
+          "lane": 0,
+          "pin": "Y"
+        }
+      ],
+      "loads": [
+        {
+          "pin": "y"
+        }
+      ],
+      "name": "__port/inverter/2/0"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "y",
+      "width": 1
+    }
+  ],
+  "pdk": "ihp-sg13g2",
+  "source": "macro.json",
+  "source_version": 1,
+  "version": 1
+}

@@ -1,0 +1,40 @@
+{
+  "pijl": 1,
+  "title": "ripple adder 4",
+  "parts": [
+    {"uid": 1, "kind": "IN", "label": "a", "pos": [100, 0], "props": {"width": 4}},
+    {"uid": 2, "kind": "IN", "label": "b", "pos": [200, 0], "props": {"width": 4}},
+    {"uid": 3, "kind": "IN", "label": "cin", "pos": [300, 0]},
+    {"uid": 4, "kind": "OUT", "label": "sum", "pos": [400, 0], "props": {"width": 4}},
+    {"uid": 5, "kind": "OUT", "label": "cout", "pos": [500, 0]},
+    {"uid": 6, "kind": "SPLIT", "pos": [600, 0], "props": {"width": 4, "pattern": "1x4"}},
+    {"uid": 7, "kind": "SPLIT", "pos": [700, 0], "props": {"width": 4, "pattern": "1x4"}},
+    {"uid": 8, "kind": "SPLIT", "pos": [800, 0], "props": {"width": 4, "pattern": "1x4", "flip": true}},
+    {"uid": 12, "macro": "full_adder", "pos": [0, 80]},
+    {"uid": 17, "macro": "full_adder", "pos": [500, 80]},
+    {"uid": 22, "macro": "full_adder", "pos": [1000, 80]},
+    {"uid": 27, "macro": "full_adder", "pos": [300, 160]}
+  ],
+  "wires": [
+    {"uid": 9, "from": {"part": 1, "out": 0}, "to": {"part": 6, "in": 0}, "width": 4},
+    {"uid": 10, "from": {"part": 2, "out": 0}, "to": {"part": 7, "in": 0}, "width": 4},
+    {"uid": 11, "from": {"part": 8, "out": 0}, "to": {"part": 4, "in": 0}, "width": 4},
+    {"uid": 13, "from": {"part": 6, "out": 0}, "to": {"part": 12, "pin": 1}},
+    {"uid": 14, "from": {"part": 7, "out": 0}, "to": {"part": 12, "pin": 2}},
+    {"uid": 15, "from": {"part": 3, "out": 0}, "to": {"part": 12, "pin": 3}},
+    {"uid": 16, "from": {"part": 12, "pin": 4}, "to": {"part": 8, "in": 0}},
+    {"uid": 18, "from": {"part": 6, "out": 1}, "to": {"part": 17, "pin": 1}},
+    {"uid": 19, "from": {"part": 7, "out": 1}, "to": {"part": 17, "pin": 2}},
+    {"uid": 20, "from": {"part": 12, "pin": 5}, "to": {"part": 17, "pin": 3}},
+    {"uid": 21, "from": {"part": 17, "pin": 4}, "to": {"part": 8, "in": 1}},
+    {"uid": 23, "from": {"part": 6, "out": 2}, "to": {"part": 22, "pin": 1}},
+    {"uid": 24, "from": {"part": 7, "out": 2}, "to": {"part": 22, "pin": 2}},
+    {"uid": 25, "from": {"part": 17, "pin": 5}, "to": {"part": 22, "pin": 3}},
+    {"uid": 26, "from": {"part": 22, "pin": 4}, "to": {"part": 8, "in": 2}},
+    {"uid": 28, "from": {"part": 6, "out": 3}, "to": {"part": 27, "pin": 1}},
+    {"uid": 29, "from": {"part": 7, "out": 3}, "to": {"part": 27, "pin": 2}},
+    {"uid": 30, "from": {"part": 22, "pin": 5}, "to": {"part": 27, "pin": 3}},
+    {"uid": 31, "from": {"part": 27, "pin": 4}, "to": {"part": 8, "in": 3}},
+    {"uid": 32, "from": {"part": 27, "pin": 5}, "to": {"part": 5, "in": 0}}
+  ]
+}

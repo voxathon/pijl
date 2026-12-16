@@ -1,0 +1,28 @@
+
+Cell sg13g2_inv_1 disconnected node: 1
+Cell sg13g2_inv_1 disconnected node: 2
+Cell sg13g2_inv_1 disconnected node: 3
+Cell sg13g2_inv_1 disconnected node: 4
+Equate pins:  cell sg13g2_inv_1 and/or sg13g2_inv_1 has no elements.
+
+Subcircuit summary:
+Circuit 1: inverter                        |Circuit 2: inverter                        
+-------------------------------------------|-------------------------------------------
+sg13g2_inv_1 (1)                           |sg13g2_inv_1 (1)                           
+Number of devices: 1                       |Number of devices: 1                       
+Number of nets: 4                          |Number of nets: 4                          
+---------------------------------------------------------------------------------------
+Circuits match uniquely.
+Netlists match uniquely.
+
+Subcircuit pins:
+Circuit 1: inverter                        |Circuit 2: inverter                        
+-------------------------------------------|-------------------------------------------
+y                                          |y                                          
+a                                          |a                                          
+VDD                                        |VSS **Mismatch**                           
+VSS                                        |VDD **Mismatch**                           
+---------------------------------------------------------------------------------------
+Cell pin lists are equivalent.
+Device classes inverter and inverter are equivalent.
+Circuits match uniquely.

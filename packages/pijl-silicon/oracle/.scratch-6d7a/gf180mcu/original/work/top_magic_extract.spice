@@ -1,0 +1,11 @@
+* NGSPICE file created from inverter.ext - technology: gf180mcuA
+
+.subckt gf180mcu_fd_sc_mcu7t5v0__inv_1 VSS ZN I VDD VNW VPW
+X0 ZN I VSS VPW nfet_05v0 ad=0.3608p pd=2.52u as=0.3608p ps=2.52u w=0.82u l=0.6u
+X1 ZN I VDD VNW pfet_05v0 ad=0.5368p pd=3.32u as=0.5368p ps=3.32u w=1.22u l=0.5u
+.ends
+
+.subckt inverter a y VDD VNW VPW VSS
+Xgf180mcu_fd_sc_mcu7t5v0__inv_1_0 VSS y a VDD VNW VPW gf180mcu_fd_sc_mcu7t5v0__inv_1
+.ends
+

@@ -1,0 +1,19 @@
+VERSION 5.8 ;
+DIVIDERCHAR "/" ;
+BUSBITCHARS "[]" ;
+DESIGN inverter ;
+UNITS DISTANCE MICRONS 2000 ;
+DIEAREA ( 0 0 ) ( 4800 7560 ) ;
+ROW ROW_0 CoreSite 0 0 N DO 5 BY 1 STEP 960 0 ;
+COMPONENTS 1
+- inverter/3 sg13g2_inv_1 + PLACED ( 0 0 ) N ;
+END COMPONENTS
+PINS 2
+- a + NET __port/inverter/1/0 + DIRECTION INPUT + USE SIGNAL + LAYER Metal1 ( 0 0 ) ( 1 1 ) + PLACED ( 0 3780 ) N ;
+- y + NET __port/inverter/2/0 + DIRECTION OUTPUT + USE SIGNAL + LAYER Metal1 ( 0 0 ) ( 1 1 ) + PLACED ( 4800 3780 ) N ;
+END PINS
+NETS 2
+- __port/inverter/1/0 ( PIN a ) ( inverter/3 A ) + ROUTED Metal1 ( * * ) ( * 3360 ) ( 935 * ) ;
+- __port/inverter/2/0 ( PIN y ) ( inverter/3 Y ) + ROUTED Metal1 ( * * ) ( * 3360 ) ( 1940 * ) ;
+END NETS
+END DESIGN

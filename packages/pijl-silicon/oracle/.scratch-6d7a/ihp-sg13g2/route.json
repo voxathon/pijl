@@ -1,0 +1,152 @@
+{
+  "design": "inverter",
+  "layers": [
+    {
+      "direction": "HORIZONTAL",
+      "index": 0,
+      "name": "Metal1",
+      "offset_um": 0.0,
+      "pitch_um": 0.42,
+      "spacing_um": 0.18,
+      "width_um": 0.16
+    },
+    {
+      "direction": "VERTICAL",
+      "index": 1,
+      "name": "Metal2",
+      "offset_um": 0.0,
+      "pitch_um": 0.48,
+      "spacing_um": 0.21,
+      "width_um": 0.2
+    },
+    {
+      "direction": "HORIZONTAL",
+      "index": 2,
+      "name": "Metal3",
+      "offset_um": 0.0,
+      "pitch_um": 0.42,
+      "spacing_um": 0.21,
+      "width_um": 0.2
+    },
+    {
+      "direction": "VERTICAL",
+      "index": 3,
+      "name": "Metal4",
+      "offset_um": 0.0,
+      "pitch_um": 0.48,
+      "spacing_um": 0.21,
+      "width_um": 0.2
+    },
+    {
+      "direction": "HORIZONTAL",
+      "index": 4,
+      "name": "Metal5",
+      "offset_um": 0.0,
+      "pitch_um": 0.42,
+      "spacing_um": 0.21,
+      "width_um": 0.2
+    },
+    {
+      "direction": "VERTICAL",
+      "index": 5,
+      "name": "TopMetal1",
+      "offset_um": 1.64,
+      "pitch_um": 3.28,
+      "spacing_um": 1.64,
+      "width_um": 1.64
+    },
+    {
+      "direction": "HORIZONTAL",
+      "index": 6,
+      "name": "TopMetal2",
+      "offset_um": 2.0,
+      "pitch_um": 4.0,
+      "spacing_um": 2.0,
+      "width_um": 2.0
+    }
+  ],
+  "metrics": {
+    "drc": {
+      "agree": null,
+      "oracle": null,
+      "ours": null
+    },
+    "gds_output": "routed.gds",
+    "lvs": {
+      "pass": null
+    },
+    "routed_nets": 2,
+    "routing_algorithm": "obstruction-aware-gridded-astar-v2",
+    "unrouted_nets": 0,
+    "via_count": 0,
+    "wirelength_dbu": 4635,
+    "wirelength_um": 2.3175
+  },
+  "nets": [
+    {
+      "connections": [
+        [
+          "PIN",
+          "a"
+        ],
+        [
+          "inverter/3",
+          "A"
+        ]
+      ],
+      "name": "__port/inverter/1/0",
+      "points": [
+        {
+          "layer": "Metal1",
+          "x": 0,
+          "y": 3780
+        },
+        {
+          "layer": "Metal1",
+          "x": 0,
+          "y": 3360
+        },
+        {
+          "layer": "Metal1",
+          "x": 935,
+          "y": 3360
+        }
+      ],
+      "vias": []
+    },
+    {
+      "connections": [
+        [
+          "PIN",
+          "y"
+        ],
+        [
+          "inverter/3",
+          "Y"
+        ]
+      ],
+      "name": "__port/inverter/2/0",
+      "points": [
+        {
+          "layer": "Metal1",
+          "x": 4800,
+          "y": 3780
+        },
+        {
+          "layer": "Metal1",
+          "x": 4800,
+          "y": 3360
+        },
+        {
+          "layer": "Metal1",
+          "x": 1940,
+          "y": 3360
+        }
+      ],
+      "vias": []
+    }
+  ],
+  "pdk": "ihp-sg13g2",
+  "seed": 0,
+  "units_per_micron": 2000
+}

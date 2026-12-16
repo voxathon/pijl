@@ -1,0 +1,127 @@
+{
+  "cells": [
+    {
+      "id": "half_adder/5",
+      "kind": "XOR",
+      "pins": {
+        "ins": [
+          "a",
+          "b"
+        ],
+        "outs": [
+          "out"
+        ]
+      }
+    },
+    {
+      "id": "half_adder/8",
+      "kind": "AND",
+      "pins": {
+        "ins": [
+          "a",
+          "b"
+        ],
+        "outs": [
+          "out"
+        ]
+      }
+    }
+  ],
+  "format": "pijl-silicon-cell-netlist",
+  "inputs": [
+    {
+      "name": "a",
+      "width": 1
+    },
+    {
+      "name": "b",
+      "width": 1
+    }
+  ],
+  "name": "half_adder",
+  "nets": [
+    {
+      "drivers": [
+        {
+          "pin": "a"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "half_adder/5",
+          "lane": 0,
+          "pin": "a"
+        },
+        {
+          "cell": "half_adder/8",
+          "lane": 0,
+          "pin": "a"
+        }
+      ],
+      "name": "__port/half_adder/1/0"
+    },
+    {
+      "drivers": [
+        {
+          "pin": "b"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "half_adder/5",
+          "lane": 0,
+          "pin": "b"
+        },
+        {
+          "cell": "half_adder/8",
+          "lane": 0,
+          "pin": "b"
+        }
+      ],
+      "name": "__port/half_adder/2/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "half_adder/5",
+          "lane": 0,
+          "pin": "out"
+        }
+      ],
+      "loads": [
+        {
+          "pin": "sum"
+        }
+      ],
+      "name": "__port/half_adder/3/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "half_adder/8",
+          "lane": 0,
+          "pin": "out"
+        }
+      ],
+      "loads": [
+        {
+          "pin": "carry"
+        }
+      ],
+      "name": "__port/half_adder/4/0"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "sum",
+      "width": 1
+    },
+    {
+      "name": "carry",
+      "width": 1
+    }
+  ],
+  "pdk": "generic",
+  "source": "macro.json",
+  "version": 1
+}

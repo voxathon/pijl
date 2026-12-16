@@ -1,0 +1,85 @@
+{
+  "cells": [
+    {
+      "id": "nand2/4",
+      "kind": "NAND",
+      "pins": {
+        "ins": [
+          "a",
+          "b"
+        ],
+        "outs": [
+          "out"
+        ]
+      }
+    }
+  ],
+  "format": "pijl-silicon-cell-netlist",
+  "inputs": [
+    {
+      "name": "a",
+      "width": 1
+    },
+    {
+      "name": "b",
+      "width": 1
+    }
+  ],
+  "name": "nand2",
+  "nets": [
+    {
+      "drivers": [
+        {
+          "pin": "a"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "nand2/4",
+          "lane": 0,
+          "pin": "a"
+        }
+      ],
+      "name": "__port/nand2/1/0"
+    },
+    {
+      "drivers": [
+        {
+          "pin": "b"
+        }
+      ],
+      "loads": [
+        {
+          "cell": "nand2/4",
+          "lane": 0,
+          "pin": "b"
+        }
+      ],
+      "name": "__port/nand2/2/0"
+    },
+    {
+      "drivers": [
+        {
+          "cell": "nand2/4",
+          "lane": 0,
+          "pin": "out"
+        }
+      ],
+      "loads": [
+        {
+          "pin": "y"
+        }
+      ],
+      "name": "__port/nand2/3/0"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "y",
+      "width": 1
+    }
+  ],
+  "pdk": "generic",
+  "source": "macro.json",
+  "version": 1
+}

@@ -1,0 +1,31 @@
+
+Cell sky130_fd_sc_hd__inv_1 disconnected node: 1
+Cell sky130_fd_sc_hd__inv_1 disconnected node: 2
+Cell sky130_fd_sc_hd__inv_1 disconnected node: 3
+Cell sky130_fd_sc_hd__inv_1 disconnected node: 4
+Cell sky130_fd_sc_hd__inv_1 disconnected node: 5
+Cell sky130_fd_sc_hd__inv_1 disconnected node: 6
+Equate pins:  cell sky130_fd_sc_hd__inv_1 and/or sky130_fd_sc_hd__inv_1 has no elements.
+
+Cell inverter disconnected node: VPW
+
+Subcircuit summary:
+Circuit 1: inverter                        |Circuit 2: inverter                        
+-------------------------------------------|-------------------------------------------
+sky130_fd_sc_hd__inv_1 (1)                 |sky130_fd_sc_hd__inv_1 (1)                 
+Number of devices: 1                       |Number of devices: 1                       
+Number of nets: 5 **Mismatch**             |Number of nets: 6 **Mismatch**             
+---------------------------------------------------------------------------------------
+NET mismatches: Class fragments follow (with fanout counts):
+Circuit 1: inverter                        |Circuit 2: inverter                        
+
+---------------------------------------------------------------------------------------
+Net: VNW                                   |Net: VGND                                  
+  sky130_fd_sc_hd__inv_1/3 = 1             |  sky130_fd_sc_hd__inv_1/VGND = 1          
+  sky130_fd_sc_hd__inv_1/4 = 1             |                                           
+                                           |                                           
+(no matching net)                          |Net: VPWR                                  
+                                           |  sky130_fd_sc_hd__inv_1/VPWR = 1          
+---------------------------------------------------------------------------------------
+Netlists do not match.
+Netlists do not match.

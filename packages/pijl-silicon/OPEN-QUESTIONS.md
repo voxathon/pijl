@@ -178,6 +178,93 @@ Raw IHP output includes `ORACLE_HIGH_BEGIN`, `v(in) = 1.200000e+00`,
 tests OK (including this real three-PDK run). This resolves only the operating
 point/model execution prerequisite, not stage-5 agreement or any sign-off.
 
+## OQ-004 continuation — non-GF arbitrary interfaces and three-PDK routed diagnosis
+
+Execution evidence on `role/silicon-oracle/6d7a`; these are newly generated
+compatibility diagnostics, not original-verdict rewrites, frozen fixtures,
+physical-stage completion, or sign-off. Route/place inputs were read from the
+unmodified archive of `role/silicon-route/c369` commit
+`1f17e6bc9a19b76557d69bee52569e3ae61a228e`. PDK, route and design files were
+not edited. Exact route commands were, for each `F` in `sky130` and
+`ihp-sg13g2` (and equivalently for `gf180mcu`):
+
+```sh
+PDK_ROOT=/opt/pdks PYTHONPATH=<route-archive>/src \
+  uv run --no-project --with numpy python -m pijl_silicon.cli place \
+  <route-archive>/designs/inverter/v1/generic.json --pdk "$F" \
+  --def "$F/place.def" --json "$F/place.json"
+PDK_ROOT=/opt/pdks PYTHONPATH=<route-archive>/src \
+  uv run --no-project --with numpy python -m pijl_silicon.cli route \
+  "$F/place.def" --pdk "$F" --def "$F/route.def" \
+  --json "$F/route.json" --gds "$F/routed.gds"
+```
+
+An oracle bug was exposed before sky130/IHP netgen comparison:
+`verify()` left `ports` undefined outside GF180. `layout_verification.py`
+now derives required interface ports from the explicit reference's declared
+`.subckt` for every family. It does not infer a family-specific pinout and
+these interface diagnostics still do not participate in DRC/LVS acceptance.
+
+A second independent source check corrected the sky130 GDS TEXT inventory.
+`sky130A-cifin.tech` says `calma MET1TXT 68 5` and `calma MET1PIN 68 16`;
+installed `sky130_fd_sc_hd__inv_1` likewise contains power TEXT on 68/5 and
+PIN boundaries on 68/16. The diagnostic now accepts route's actual 68/5
+TEXT, and its regression still rejects 68/16 as TEXT identity. This source
+correction does not claim physical port completeness or fix route geometry.
+
+Strict original-reference results below use **unmodified strict comparison
+predicates**. sky130/IHP negative controls were not run in this initial
+probe (`negative_control_detected = null`), not declared passes. A generic
+temporary reference was used for sky130/IHP because checked-in route v2
+references predate the routed GDS; those references are only explicit
+controls, never proof that logical naming is physically correct.
+
+| family | GDS SHA-256 | Magic DRC | strict self-match result |
+|---|---|---|---|
+| gf180mcu | `a93a638ca165f8843a6f18eaf04c050523a91ac5ff4113a85ad68835d2af92ae` | 0 | invalid; original five pin-table rows remain; `LVS Done`, no `Circuits match uniquely`; raw log `f13b4acf20ea0b453e903c47ca3066b293e2dc0f214348548c3bd30e19026547` |
+| sky130 | `a3bc2038a6a1d0f9dfabe1ef4ab6d811e243241ae9419e7c240eb5633907372b` | 16 boxes, including li.3/met1.2/li.c2 | invalid; wrapper 5 versus 6 nets and real `Netlists do not match`; raw log `4d865a74ec3c78c6a864dcc4918a7db3f31dd54e6aaf7825c093f0b9a224c0d0` |
+| ihp-sg13g2 | `4e8080564854aefa80c240e8f65709bfedfd102feb2ea3b8006d4151a7cb9717` | 0 | invalid; raw netlists match uniquely but pin table has VDD/VSS mismatch rows; raw log `5bc0ba3d5b7862eda9311eaf8a672fcb4f9b132d1470fb271a1e378c0576bd78` |
+
+The original GF180 reference remains SHA-256
+`fc76be7778edad1f3552f139e0b08545f3ca17478a10dbe81808db074a8f2140`.
+Its original wrapper-only negative still has `not_checked_reported = true`,
+`valid = false`, and no `Circuits match uniquely`; no definition was added to
+that original file. The independent definition-first GF180 control remains
+positive-match and completed leaf-open mismatch:
+
+- GF180 resolved positive log SHA-256
+  `6bcc5051ac2acd9d4ef5a2ead300aed6dc77983e1faad1bc8a936869cd1d8f99`;
+  leaf-open negative log SHA-256
+  `1377c52e5246b12f2b3c9a5b25b5e7aeab14961bb836390454f1c8619e976dde`.
+- IHP resolved positive log SHA-256
+  `834dcbec6bf49c068fac4651dde7d001c324e4cd4843bc6a6924f684c2ddf08c`;
+  leaf-open negative log SHA-256
+  `fbfb5ba03f26573011aeb976e99152598a6cdcd46bc5286517d721e78d82d3b7`.
+  Both completed; the positive is named-pin clean, the leaf-open control is
+  a detected mismatch. This does not override the strict original
+  wrapper-reference pin-order mismatch.
+- sky130 definition-first control log SHA-256
+  `4bac47764a2e47c53206cc7c8543103ec65825d8caad32d60c99c34810679713`
+  completed with `LVS Done` and still mismatches the wrapper. Its leaf-open
+  control completed as a detected mismatch (log SHA-256
+  `223baacb61f07c1cf952e81801f2b44a7ea29a96168b3f5aaa6719437010bf2f`),
+  so the outer mismatch is not normalized to green.
+
+Additional sky130 control using Magic's extracted `a y VPWR VGND VPB VNB`
+names found all six TEXT names but three duplicate `VNB` labels and completed
+`Cell pin lists ... altered to match`, which the strict oracle rejects.
+Reordering only the IHP reference declaration to `a y VSS VDD` also left the
+same physical VDD/VSS mismatch. These distinguish interface/pin-order
+problems from successful physical LVS and remain route/design issues for
+their owners, not oracle-side repairs.
+
+Full oracle suite after the two oracle-only fixes:
+`60 passed, 1 skipped, 3 subtests passed in 251.04s` using
+`PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src uv run
+--no-project --with numpy --with pytest python -m pytest tests/test_oracle.py
+-q --tb=short`. No physical-clean, LVS parity, stage, score, freeze or
+sign-off conclusion follows.
+
 ## OQ-008 — IRSIM display path works, but Debian deck/invocation issues remain
 
 With the host Xvfb, `DISPLAY=:99` removes the former Tk `no display name`

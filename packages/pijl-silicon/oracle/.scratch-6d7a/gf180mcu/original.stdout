@@ -1,0 +1,770 @@
+{
+  "cell": "inverter",
+  "controls": {
+    "open_device": {
+      "circuits_match_uniquely": false,
+      "command": [
+        "netgen-lvs",
+        "-batch",
+        "lvs",
+        "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/oracle/.scratch-6d7a/gf180mcu/original/negative_control/reference_open.spice inverter",
+        "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/oracle/.scratch-6d7a/gf180mcu/original/work/top_magic_extract.spice inverter",
+        "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/netgen/gf180mcuA_setup.tcl",
+        "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/oracle/.scratch-6d7a/gf180mcu/original/negative_control/comp.out"
+      ],
+      "comparison_log_present": true,
+      "comparison_log_tail": "Flattening unmatched subcell gf180mcu_fd_sc_mcu7t5v0__inv_1 in circuit inverter (1)(1 instance)\n\nCell inverter disconnected node: a\nCell inverter disconnected node: y\nCell inverter disconnected node: VDD\nCell inverter disconnected node: VSS\nCell inverter disconnected node: VNW\nCell inverter disconnected node: VPW\nEquate pins:  cell inverter and/or inverter has no elements.\nVerify:  cell /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/oracle/.scratch-6d7a/gf180mcu/original/work/top_magic_extract.spice has no elements and/or nodes.  Not checked.\n",
+      "explicit_mismatch": false,
+      "log": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/oracle/.scratch-6d7a/gf180mcu/original/negative_control/comp.out",
+      "log_explicit_mismatch": false,
+      "log_sha256": "5d7deb1bd0895df26574067137b7d19e762c07653269c384ada321cd162cc416",
+      "log_tail": "Netgen 1.5.133 compiled on Thu Dec  1 22:32:11 UTC 2022\nWarning: netgen command 'global' use fully-qualified name '::netgen::global'\nReading netlist file /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/oracle/.scratch-6d7a/gf180mcu/original/negative_control/reference_open.spice\nReading netlist file /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/oracle/.scratch-6d7a/gf180mcu/original/work/top_magic_extract.spice\nCall to undefined subcircuit nfet_05v0\nCreating placeholder cell definition.\nCall to undefined subcircuit pfet_05v0\nCreating placeholder cell definition.\nReading setup file /opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/netgen/gf180mcuA_setup.tcl\nModel nfet_05v0 pin 1 == 3\nNo property par found for device nfet_05v0\nNo property NRD found for device nfet_05v0\nNo property NRS found for device nfet_05v0\nNo property par found for device nfet_05v0\nNo property sa found for device nfet_05v0\nNo property sb found for device nfet_05v0\nNo property sd found for device nfet_05v0\nNo property par found for device nfet_05v0\nNo property dtemp found for device nfet_05v0\nNo property nf found for device nfet_05v0\nNo property $D found for device nfet_05v0\nNo property $X found for device nfet_05v0\nNo property $Y found for device nfet_05v0\nModel pfet_05v0 pin 1 == 3\nNo property par found for device pfet_05v0\nNo property NRD found for device pfet_05v0\nNo property NRS found for device pfet_05v0\nNo property par found for device pfet_05v0\nNo property sa found for device pfet_05v0\nNo property sb found for device pfet_05v0\nNo property sd found for device pfet_05v0\nNo property par found for device pfet_05v0\nNo property dtemp found for device pfet_05v0\nNo property nf found for device pfet_05v0\nNo property $D found for device pfet_05v0\nNo property $X found for device pfet_05v0\nNo property $Y found for device pfet_05v0\nComparison output logged to file /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/oracle/.scratch-6d7a/gf180mcu/original/negative_control/comp.out\nLogging to file \"/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/oracle/.scratch-6d7a/gf180mcu/original/negative_control/comp.out\" enabled\nContents of circuit 1:  Circuit: 'inverter'\nCircuit inverter contains 0 device instances.\nCircuit contains 0 nets, and 6 disconnected pins.\nContents of circuit 2:  Circuit: 'inverter'\nCircuit inverter contains 2 device instances.\n  Class: pfet_05v0             instances:   1\n  Class: nfet_05v0             instances:   1\nCircuit contains 6 nets.\n\nCircuit inverter contains no devices.\nResult: Verify:  cell /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/oracle/.scratch-6d7a/gf180mcu/original/work/top_magic_extract.spice has no elements and/or nodes.  Not checked.\nLogging to file \"/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/oracle/.scratch-6d7a/gf180mcu/original/negative_control/comp.out\" disabled\nLVS Done.\n",
+      "lvs_done": true,
+      "mismatch_valid": false,
+      "missing_pin_reported": false,
+      "netgen_stdout": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/oracle/.scratch-6d7a/gf180mcu/original/negative_control/netgen.log",
+      "netlists_match_uniquely": false,
+      "not_checked_reported": true,
+      "pin_lists_equivalent_reported": false,
+      "pin_mismatch_reported": false,
+      "returncode": 0,
+      "setup": "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/netgen/gf180mcuA_setup.tcl",
+      "valid": false
+    },
+    "open_device_edit": {
+      "control_sha256": "286720d958f3b84053badefae3aa6a970c17a8c87e207fee8d565c184d24961e",
+      "reference_sha256": "fc76be7778edad1f3552f139e0b08545f3ca17478a10dbe81808db074a8f2140",
+      "reference_unchanged": true,
+      "removed_instance_line": "X0 a y VDD VNW VPW VSS gf180mcu_fd_sc_mcu7t5v0__inv_1",
+      "removed_line_number": 7
+    },
+    "self_match": {
+      "circuits_match_uniquely": true,
+      "command": [
+        "netgen-lvs",
+        "-batch",
+        "lvs",
+        "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/designs/inverter/v2/gf180mcu.reference.cdl inverter",
+        "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/oracle/.scratch-6d7a/gf180mcu/original/work/top_magic_extract.spice inverter",
+        "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/netgen/gf180mcuA_setup.tcl",
+        "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/oracle/.scratch-6d7a/gf180mcu/original/self_match/comp.out"
+      ],
+      "comparison_log_present": true,
+      "comparison_log_tail": "\nCell gf180mcu_fd_sc_mcu7t5v0__inv_1 disconnected node: 1\nCell gf180mcu_fd_sc_mcu7t5v0__inv_1 disconnected node: 2\nCell gf180mcu_fd_sc_mcu7t5v0__inv_1 disconnected node: 3\nCell gf180mcu_fd_sc_mcu7t5v0__inv_1 disconnected node: 4\nCell gf180mcu_fd_sc_mcu7t5v0__inv_1 disconnected node: 5\nCell gf180mcu_fd_sc_mcu7t5v0__inv_1 disconnected node: 6\nEquate pins:  cell gf180mcu_fd_sc_mcu7t5v0__inv_1 and/or gf180mcu_fd_sc_mcu7t5v0__inv_1 has no elements.\n\nSubcircuit summary:\nCircuit 1: inverter                        |Circuit 2: inverter                        \n-------------------------------------------|-------------------------------------------\ngf180mcu_fd_sc_mcu7t5v0__inv_1 (1)         |gf180mcu_fd_sc_mcu7t5v0__inv_1 (1)         \nNumber of devices: 1                       |Number of devices: 1                       \nNumber of nets: 6                          |Number of nets: 6                          \n---------------------------------------------------------------------------------------\nCircuits match uniquely.\nNetlists match uniquely.\n\nSubcircuit pins:\nCircuit 1: inverter                        |Circuit 2: inverter                        \n-------------------------------------------|-------------------------------------------\na                                          |VSS **Mismatch**                           \ny                                          |y                                          \nVDD                                        |a **Mismatch**                             \nVNW                                        |VDD **Mismatch**                           \nVPW                                        |VNW **Mismatch**                           \nVSS                                        |VPW **Mismatch**                           \n---------------------------------------------------------------------------------------\nCell pin lists are equivalent.\nDevice classes inverter and inverter are equivalent.\nCircuits match uniquely.\n",
+      "explicit_mismatch": false,
+      "log": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/oracle/.scratch-6d7a/gf180mcu/original/self_match/comp.out",
+      "log_explicit_mismatch": false,
+      "log_sha256": "f13b4acf20ea0b453e903c47ca3066b293e2dc0f214348548c3bd30e19026547",
+      "log_tail": "Netgen 1.5.133 compiled on Thu Dec  1 22:32:11 UTC 2022\nWarning: netgen command 'global' use fully-qualified name '::netgen::global'\nReading netlist file /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/designs/inverter/v2/gf180mcu.reference.cdl\nCall to undefined subcircuit gf180mcu_fd_sc_mcu7t5v0__inv_1\nCreating placeholder cell definition.\nReading netlist file /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/oracle/.scratch-6d7a/gf180mcu/original/work/top_magic_extract.spice\nCall to undefined subcircuit nfet_05v0\nCreating placeholder cell definition.\nCall to undefined subcircuit pfet_05v0\nCreating placeholder cell definition.\nReading setup file /opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/netgen/gf180mcuA_setup.tcl\nModel nfet_05v0 pin 1 == 3\nNo property par found for device nfet_05v0\nNo property NRD found for device nfet_05v0\nNo property NRS found for device nfet_05v0\nNo property par found for device nfet_05v0\nNo property sa found for device nfet_05v0\nNo property sb found for device nfet_05v0\nNo property sd found for device nfet_05v0\nNo property par found for device nfet_05v0\nNo property dtemp found for device nfet_05v0\nNo property nf found for device nfet_05v0\nNo property $D found for device nfet_05v0\nNo property $X found for device nfet_05v0\nNo property $Y found for device nfet_05v0\nModel pfet_05v0 pin 1 == 3\nNo property par found for device pfet_05v0\nNo property NRD found for device pfet_05v0\nNo property NRS found for device pfet_05v0\nNo property par found for device pfet_05v0\nNo property sa found for device pfet_05v0\nNo property sb found for device pfet_05v0\nNo property sd found for device pfet_05v0\nNo property par found for device pfet_05v0\nNo property dtemp found for device pfet_05v0\nNo property nf found for device pfet_05v0\nNo property $D found for device pfet_05v0\nNo property $X found for device pfet_05v0\nNo property $Y found for device pfet_05v0\nComparison output logged to file /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/oracle/.scratch-6d7a/gf180mcu/original/self_match/comp.out\nLogging to file \"/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/oracle/.scratch-6d7a/gf180mcu/original/self_match/comp.out\" enabled\nContents of circuit 1:  Circuit: 'gf180mcu_fd_sc_mcu7t5v0__inv_1'\nCircuit gf180mcu_fd_sc_mcu7t5v0__inv_1 contains 0 device instances.\nCircuit contains 0 nets, and 6 disconnected pins.\nContents of circuit 2:  Circuit: 'gf180mcu_fd_sc_mcu7t5v0__inv_1'\nCircuit gf180mcu_fd_sc_mcu7t5v0__inv_1 contains 2 device instances.\n  Class: pfet_05v0             instances:   1\n  Class: nfet_05v0             instances:   1\nCircuit contains 6 nets.\n\nCircuit gf180mcu_fd_sc_mcu7t5v0__inv_1 contains no devices.\nContents of circuit 1:  Circuit: 'inverter'\nCircuit inverter contains 1 device instances.\n  Class: gf180mcu_fd_sc_mcu7t5v0__inv_1 instances:   1\nCircuit contains 6 nets.\nContents of circuit 2:  Circuit: 'inverter'\nCircuit inverter contains 1 device instances.\n  Class: gf180mcu_fd_sc_mcu7t5v0__inv_1 instances:   1\nCircuit contains 6 nets.\n\nCircuit 1 contains 1 devices, Circuit 2 contains 1 devices.\nCircuit 1 contains 6 nets,    Circuit 2 contains 6 nets.\n\nNetlists match uniquely.\nResult: Circuits match uniquely.\nLogging to file \"/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/oracle/.scratch-6d7a/gf180mcu/original/self_match/comp.out\" disabled\nLVS Done.\n",
+      "lvs_done": true,
+      "mismatch_valid": false,
+      "missing_pin_reported": false,
+      "netgen_stdout": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/oracle/.scratch-6d7a/gf180mcu/original/self_match/netgen.log",
+      "netlists_match_uniquely": true,
+      "not_checked_reported": false,
+      "pin_lists_equivalent_reported": false,
+      "pin_mismatch_reported": true,
+      "returncode": 0,
+      "setup": "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/netgen/gf180mcuA_setup.tcl",
+      "valid": false
+    }
+  },
+  "drc": {
+    "cif_scale_um_per_internal_unit": "0.004999999888241291",
+    "clean": true,
+    "command": [
+      "/usr/local/bin/magic",
+      "-dnull",
+      "-noconsole",
+      "-rcfile",
+      "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/magic/gf180mcuA.magicrc"
+    ],
+    "control": "real_cell",
+    "drc_count": 0,
+    "expected_clean": true,
+    "extent_internal": [
+      -86,
+      -86,
+      695,
+      870
+    ],
+    "family": "gf180mcu",
+    "gds": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/oracle/.scratch-6d7a/gf180mcu/routed.gds",
+    "loaded_marker": "inverter",
+    "magicrc": "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/magic/gf180mcuA.magicrc",
+    "passed": true,
+    "returncode": 0,
+    "technology": "gf180mcuA",
+    "top": "inverter",
+    "violations": []
+  },
+  "drc_clean": true,
+  "extraction": {
+    "command": [
+      "/usr/local/bin/magic",
+      "-dnull",
+      "-noconsole",
+      "-rcfile",
+      "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/magic/gf180mcuA.magicrc"
+    ],
+    "explicit_finish": true,
+    "explicit_write": true,
+    "extracted_subcircuit": true,
+    "log": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/oracle/.scratch-6d7a/gf180mcu/original/work/extract.log",
+    "log_sha256": "4e9d7d25b1da266972f31a12cefb6ae95c98be0660e706a818e223b587b1039d",
+    "log_tail": "\nMagic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.\nStarting magic under Tcl interpreter\nUsing the terminal as the console.\nUsing NULL graphics device.\nProcessing system .magicrc file\nSwitching to WIRING tool.\nSwitching to NETLIST tool.\nSwitching to PICK tool.\nSwitching to BOX tool.\nSourcing design .magicrc for technology gf180mcuA ...\n10 Magic internal units = 1 Lambda\nInput style import: scaleFactor=10, multiplier=2\nThe following types are not handled by extraction and will be treated as non-electrical types:\n    obsactive mvobsactive filldiff fillpoly m1hole obsm1 fillm1 obsv1 m2hole obsm2 fillm2 obsv2 m3hole obsm3 fillm3 glass fillblock lvstext obscomment \nScaled tech values by 10 / 1 to match internal grid scaling\nLoading gf180mcuA Device Generator Menu ...\nUsing technology \"gf180mcuA\", version 1.0.588-177-g354ca96\nWarning: Calma reading is not undoable!  I hope that's OK.\nLibrary written using GDS-II Release 3.0\nLibrary name: gf180mcu_fd_sc_mcu7t5v0\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor4_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai21_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai21_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai21_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai22_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai22_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai22_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai31_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai31_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai31_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai32_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai32_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai32_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai33_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai33_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai33_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai211_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai211_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai211_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai221_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai221_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai221_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai222_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai222_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai222_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or2_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or2_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or2_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or3_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or3_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or3_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or4_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or4_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or4_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffrnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffrnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffrnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffrsnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffrsnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffrsnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffsnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffsnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffsnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__tieh\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__tiel\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xnor2_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xnor2_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xnor2_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xnor3_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xnor3_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xnor3_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xor2_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xor2_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xor2_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xor3_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xor3_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xor3_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fillcap_32\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fillcap_64\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__filltie\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__hold\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__icgtn_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__icgtn_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__icgtn_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__icgtp_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__icgtp_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__icgtp_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__inv_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__inv_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__inv_3\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__inv_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__inv_8\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__inv_12\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__inv_16\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__inv_20\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__invz_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__invz_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__invz_3\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__invz_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__invz_8\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__invz_12\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__invz_16\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latrnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latrnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latrnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latrsnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latrsnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latrsnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latsnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latsnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latsnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__mux2_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__mux2_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__mux2_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__mux4_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__mux4_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__mux4_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand2_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand2_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand2_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand3_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand3_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand3_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand4_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand4_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand4_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor2_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor2_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor2_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor3_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor3_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor3_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor4_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor4_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_8\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_12\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_16\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_20\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkinv_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkinv_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkinv_3\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkinv_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkinv_8\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkinv_12\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkinv_16\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkinv_20\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnrnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnrnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnrnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnrsnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnrsnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnrsnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnsnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnsnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnsnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffrnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffrnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffrnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffrsnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffrsnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffrsnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffsnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffsnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffsnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlya_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlya_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlya_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyb_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyb_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyb_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyc_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyc_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyc_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyd_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyd_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyd_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__endcap\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fill_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fill_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fill_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fill_8\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fill_16\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fill_32\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fill_64\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fillcap_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fillcap_8\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fillcap_16\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__addf_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__addf_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__addf_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__addh_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__addh_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__addh_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and2_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and2_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and2_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and3_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and3_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and3_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and4_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and4_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and4_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__antenna\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi21_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi21_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi21_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi22_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi22_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi22_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi211_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi211_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi211_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi221_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi221_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi221_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi222_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi222_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi222_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__buf_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__buf_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__buf_3\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__buf_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__buf_8\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__buf_12\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__buf_16\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__buf_20\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__bufz_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__bufz_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__bufz_3\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__bufz_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__bufz_8\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__bufz_12\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__bufz_16\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_3\".\nError while reading cell \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_3\" (byte position 1450902): Unknown timestamp format;  setting timestamp to zero.\nReading \"inverter\".\nCIF file read warning: CIF style import: units rescaled by factor of 5 / 1\nCIF file read warning: Input off lambda grid by 3/5; snapped to grid.\nExtracting gf180mcu_fd_sc_mcu7t5v0__inv_1 into gf180mcu_fd_sc_mcu7t5v0__inv_1.ext:\nProcessing gf180mcu_fd_sc_mcu7t5v0__inv_1\nExtracting inverter into inverter.ext:\nProcessing inverter\nexttospice finished.\nORACLE_EXTRACT_END\n",
+    "netlist": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/oracle/.scratch-6d7a/gf180mcu/original/work/top_magic_extract.spice",
+    "netlist_sha256": "95c90ce39ab39325ac53ea313f214af6c4c1d497bf1e2cefba00a8de445fb9ca",
+    "returncode": 0,
+    "valid": true
+  },
+  "family": "gf180mcu",
+  "gds": {
+    "path": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/oracle/.scratch-6d7a/gf180mcu/routed.gds",
+    "sha256": "a93a638ca165f8843a6f18eaf04c050523a91ac5ff4113a85ad68835d2af92ae"
+  },
+  "layout_text_diagnostic": {
+    "accepted_port_text_layers": {
+      "m1": [
+        34,
+        10
+      ],
+      "m2": [
+        36,
+        10
+      ],
+      "m3": [
+        42,
+        10
+      ],
+      "m4": [
+        46,
+        10
+      ],
+      "m5": [
+        81,
+        10
+      ],
+      "nwell": [
+        21,
+        10
+      ],
+      "pwell": [
+        204,
+        10
+      ]
+    },
+    "boundaries": [
+      {
+        "datatype": 0,
+        "layer": 34,
+        "structure": "inverter",
+        "xy_dbu": [
+          [
+            -115,
+            1565
+          ],
+          [
+            115,
+            1565
+          ],
+          [
+            115,
+            2075
+          ],
+          [
+            -115,
+            2075
+          ],
+          [
+            -115,
+            1565
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 34,
+        "structure": "inverter",
+        "xy_dbu": [
+          [
+            -115,
+            1565
+          ],
+          [
+            988,
+            1565
+          ],
+          [
+            988,
+            1795
+          ],
+          [
+            -115,
+            1795
+          ],
+          [
+            -115,
+            1565
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 34,
+        "structure": "inverter",
+        "xy_dbu": [
+          [
+            3245,
+            1565
+          ],
+          [
+            3475,
+            1565
+          ],
+          [
+            3475,
+            2075
+          ],
+          [
+            3245,
+            2075
+          ],
+          [
+            3245,
+            1565
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 34,
+        "structure": "inverter",
+        "xy_dbu": [
+          [
+            1315,
+            1565
+          ],
+          [
+            3475,
+            1565
+          ],
+          [
+            3475,
+            1795
+          ],
+          [
+            1315,
+            1795
+          ],
+          [
+            1315,
+            1565
+          ]
+        ]
+      }
+    ],
+    "cell": "inverter",
+    "duplicate_importable_ports": [],
+    "family": "gf180mcu",
+    "importable_top_texts": [
+      {
+        "accepted_layer_name": "m1",
+        "layer": 34,
+        "structure": "inverter",
+        "text": "a",
+        "texttype": 10,
+        "xy_dbu": [
+          0,
+          1960
+        ]
+      },
+      {
+        "accepted_layer_name": "m1",
+        "layer": 34,
+        "structure": "inverter",
+        "text": "y",
+        "texttype": 10,
+        "xy_dbu": [
+          3360,
+          1960
+        ]
+      },
+      {
+        "accepted_layer_name": "m1",
+        "layer": 34,
+        "structure": "inverter",
+        "text": "VDD",
+        "texttype": 10,
+        "xy_dbu": [
+          1120,
+          3920
+        ]
+      },
+      {
+        "accepted_layer_name": "nwell",
+        "layer": 21,
+        "structure": "inverter",
+        "text": "VNW",
+        "texttype": 10,
+        "xy_dbu": [
+          1120,
+          3055
+        ]
+      },
+      {
+        "accepted_layer_name": "pwell",
+        "layer": 204,
+        "structure": "inverter",
+        "text": "VPW",
+        "texttype": 10,
+        "xy_dbu": [
+          1120,
+          665
+        ]
+      },
+      {
+        "accepted_layer_name": "m1",
+        "layer": 34,
+        "structure": "inverter",
+        "text": "VSS",
+        "texttype": 10,
+        "xy_dbu": [
+          360,
+          730
+        ]
+      }
+    ],
+    "missing_ports": [],
+    "non_importable_top_texts": [
+      {
+        "layer": 34,
+        "structure": "inverter",
+        "text": "a",
+        "texttype": 10,
+        "xy_dbu": [
+          0,
+          1960
+        ]
+      },
+      {
+        "layer": 34,
+        "structure": "inverter",
+        "text": "y",
+        "texttype": 10,
+        "xy_dbu": [
+          3360,
+          1960
+        ]
+      },
+      {
+        "layer": 34,
+        "structure": "inverter",
+        "text": "VDD",
+        "texttype": 10,
+        "xy_dbu": [
+          1120,
+          3920
+        ]
+      },
+      {
+        "layer": 21,
+        "structure": "inverter",
+        "text": "VNW",
+        "texttype": 10,
+        "xy_dbu": [
+          1120,
+          3055
+        ]
+      },
+      {
+        "layer": 204,
+        "structure": "inverter",
+        "text": "VPW",
+        "texttype": 10,
+        "xy_dbu": [
+          1120,
+          665
+        ]
+      },
+      {
+        "layer": 34,
+        "structure": "inverter",
+        "text": "VSS",
+        "texttype": 10,
+        "xy_dbu": [
+          360,
+          730
+        ]
+      }
+    ],
+    "path": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/oracle/.scratch-6d7a/gf180mcu/routed.gds",
+    "port_contract_met": true,
+    "references": [
+      {
+        "reference": "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+        "structure": "inverter"
+      }
+    ],
+    "required_ports": [
+      "a",
+      "y",
+      "VDD",
+      "VNW",
+      "VPW",
+      "VSS"
+    ],
+    "structures": [
+      "gf180mcu_fd_sc_mcu7t5v0__addf_1",
+      "gf180mcu_fd_sc_mcu7t5v0__addf_2",
+      "gf180mcu_fd_sc_mcu7t5v0__addf_4",
+      "gf180mcu_fd_sc_mcu7t5v0__addh_1",
+      "gf180mcu_fd_sc_mcu7t5v0__addh_2",
+      "gf180mcu_fd_sc_mcu7t5v0__addh_4",
+      "gf180mcu_fd_sc_mcu7t5v0__and2_1",
+      "gf180mcu_fd_sc_mcu7t5v0__and2_2",
+      "gf180mcu_fd_sc_mcu7t5v0__and2_4",
+      "gf180mcu_fd_sc_mcu7t5v0__and3_1",
+      "gf180mcu_fd_sc_mcu7t5v0__and3_2",
+      "gf180mcu_fd_sc_mcu7t5v0__and3_4",
+      "gf180mcu_fd_sc_mcu7t5v0__and4_1",
+      "gf180mcu_fd_sc_mcu7t5v0__and4_2",
+      "gf180mcu_fd_sc_mcu7t5v0__and4_4",
+      "gf180mcu_fd_sc_mcu7t5v0__antenna",
+      "gf180mcu_fd_sc_mcu7t5v0__aoi211_1",
+      "gf180mcu_fd_sc_mcu7t5v0__aoi211_2",
+      "gf180mcu_fd_sc_mcu7t5v0__aoi211_4",
+      "gf180mcu_fd_sc_mcu7t5v0__aoi21_1",
+      "gf180mcu_fd_sc_mcu7t5v0__aoi21_2",
+      "gf180mcu_fd_sc_mcu7t5v0__aoi21_4",
+      "gf180mcu_fd_sc_mcu7t5v0__aoi221_1",
+      "gf180mcu_fd_sc_mcu7t5v0__aoi221_2",
+      "gf180mcu_fd_sc_mcu7t5v0__aoi221_4",
+      "gf180mcu_fd_sc_mcu7t5v0__aoi222_1",
+      "gf180mcu_fd_sc_mcu7t5v0__aoi222_2",
+      "gf180mcu_fd_sc_mcu7t5v0__aoi222_4",
+      "gf180mcu_fd_sc_mcu7t5v0__aoi22_1",
+      "gf180mcu_fd_sc_mcu7t5v0__aoi22_2",
+      "gf180mcu_fd_sc_mcu7t5v0__aoi22_4",
+      "gf180mcu_fd_sc_mcu7t5v0__buf_1",
+      "gf180mcu_fd_sc_mcu7t5v0__buf_12",
+      "gf180mcu_fd_sc_mcu7t5v0__buf_16",
+      "gf180mcu_fd_sc_mcu7t5v0__buf_2",
+      "gf180mcu_fd_sc_mcu7t5v0__buf_20",
+      "gf180mcu_fd_sc_mcu7t5v0__buf_3",
+      "gf180mcu_fd_sc_mcu7t5v0__buf_4",
+      "gf180mcu_fd_sc_mcu7t5v0__buf_8",
+      "gf180mcu_fd_sc_mcu7t5v0__bufz_1",
+      "gf180mcu_fd_sc_mcu7t5v0__bufz_12",
+      "gf180mcu_fd_sc_mcu7t5v0__bufz_16",
+      "gf180mcu_fd_sc_mcu7t5v0__bufz_2",
+      "gf180mcu_fd_sc_mcu7t5v0__bufz_3",
+      "gf180mcu_fd_sc_mcu7t5v0__bufz_4",
+      "gf180mcu_fd_sc_mcu7t5v0__bufz_8",
+      "gf180mcu_fd_sc_mcu7t5v0__clkbuf_1",
+      "gf180mcu_fd_sc_mcu7t5v0__clkbuf_12",
+      "gf180mcu_fd_sc_mcu7t5v0__clkbuf_16",
+      "gf180mcu_fd_sc_mcu7t5v0__clkbuf_2",
+      "gf180mcu_fd_sc_mcu7t5v0__clkbuf_20",
+      "gf180mcu_fd_sc_mcu7t5v0__clkbuf_3",
+      "gf180mcu_fd_sc_mcu7t5v0__clkbuf_4",
+      "gf180mcu_fd_sc_mcu7t5v0__clkbuf_8",
+      "gf180mcu_fd_sc_mcu7t5v0__clkinv_1",
+      "gf180mcu_fd_sc_mcu7t5v0__clkinv_12",
+      "gf180mcu_fd_sc_mcu7t5v0__clkinv_16",
+      "gf180mcu_fd_sc_mcu7t5v0__clkinv_2",
+      "gf180mcu_fd_sc_mcu7t5v0__clkinv_20",
+      "gf180mcu_fd_sc_mcu7t5v0__clkinv_3",
+      "gf180mcu_fd_sc_mcu7t5v0__clkinv_4",
+      "gf180mcu_fd_sc_mcu7t5v0__clkinv_8",
+      "gf180mcu_fd_sc_mcu7t5v0__dffnq_1",
+      "gf180mcu_fd_sc_mcu7t5v0__dffnq_2",
+      "gf180mcu_fd_sc_mcu7t5v0__dffnq_4",
+      "gf180mcu_fd_sc_mcu7t5v0__dffnrnq_1",
+      "gf180mcu_fd_sc_mcu7t5v0__dffnrnq_2",
+      "gf180mcu_fd_sc_mcu7t5v0__dffnrnq_4",
+      "gf180mcu_fd_sc_mcu7t5v0__dffnrsnq_1",
+      "gf180mcu_fd_sc_mcu7t5v0__dffnrsnq_2",
+      "gf180mcu_fd_sc_mcu7t5v0__dffnrsnq_4",
+      "gf180mcu_fd_sc_mcu7t5v0__dffnsnq_1",
+      "gf180mcu_fd_sc_mcu7t5v0__dffnsnq_2",
+      "gf180mcu_fd_sc_mcu7t5v0__dffnsnq_4",
+      "gf180mcu_fd_sc_mcu7t5v0__dffq_1",
+      "gf180mcu_fd_sc_mcu7t5v0__dffq_2",
+      "gf180mcu_fd_sc_mcu7t5v0__dffq_4",
+      "gf180mcu_fd_sc_mcu7t5v0__dffrnq_1",
+      "gf180mcu_fd_sc_mcu7t5v0__dffrnq_2",
+      "gf180mcu_fd_sc_mcu7t5v0__dffrnq_4",
+      "gf180mcu_fd_sc_mcu7t5v0__dffrsnq_1",
+      "gf180mcu_fd_sc_mcu7t5v0__dffrsnq_2",
+      "gf180mcu_fd_sc_mcu7t5v0__dffrsnq_4",
+      "gf180mcu_fd_sc_mcu7t5v0__dffsnq_1",
+      "gf180mcu_fd_sc_mcu7t5v0__dffsnq_2",
+      "gf180mcu_fd_sc_mcu7t5v0__dffsnq_4",
+      "gf180mcu_fd_sc_mcu7t5v0__dlya_1",
+      "gf180mcu_fd_sc_mcu7t5v0__dlya_2",
+      "gf180mcu_fd_sc_mcu7t5v0__dlya_4",
+      "gf180mcu_fd_sc_mcu7t5v0__dlyb_1",
+      "gf180mcu_fd_sc_mcu7t5v0__dlyb_2",
+      "gf180mcu_fd_sc_mcu7t5v0__dlyb_4",
+      "gf180mcu_fd_sc_mcu7t5v0__dlyc_1",
+      "gf180mcu_fd_sc_mcu7t5v0__dlyc_2",
+      "gf180mcu_fd_sc_mcu7t5v0__dlyc_4",
+      "gf180mcu_fd_sc_mcu7t5v0__dlyd_1",
+      "gf180mcu_fd_sc_mcu7t5v0__dlyd_2",
+      "gf180mcu_fd_sc_mcu7t5v0__dlyd_4",
+      "gf180mcu_fd_sc_mcu7t5v0__endcap",
+      "gf180mcu_fd_sc_mcu7t5v0__fill_1",
+      "gf180mcu_fd_sc_mcu7t5v0__fill_16",
+      "gf180mcu_fd_sc_mcu7t5v0__fill_2",
+      "gf180mcu_fd_sc_mcu7t5v0__fill_32",
+      "gf180mcu_fd_sc_mcu7t5v0__fill_4",
+      "gf180mcu_fd_sc_mcu7t5v0__fill_64",
+      "gf180mcu_fd_sc_mcu7t5v0__fill_8",
+      "gf180mcu_fd_sc_mcu7t5v0__fillcap_16",
+      "gf180mcu_fd_sc_mcu7t5v0__fillcap_32",
+      "gf180mcu_fd_sc_mcu7t5v0__fillcap_4",
+      "gf180mcu_fd_sc_mcu7t5v0__fillcap_64",
+      "gf180mcu_fd_sc_mcu7t5v0__fillcap_8",
+      "gf180mcu_fd_sc_mcu7t5v0__filltie",
+      "gf180mcu_fd_sc_mcu7t5v0__hold",
+      "gf180mcu_fd_sc_mcu7t5v0__icgtn_1",
+      "gf180mcu_fd_sc_mcu7t5v0__icgtn_2",
+      "gf180mcu_fd_sc_mcu7t5v0__icgtn_4",
+      "gf180mcu_fd_sc_mcu7t5v0__icgtp_1",
+      "gf180mcu_fd_sc_mcu7t5v0__icgtp_2",
+      "gf180mcu_fd_sc_mcu7t5v0__icgtp_4",
+      "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+      "gf180mcu_fd_sc_mcu7t5v0__inv_12",
+      "gf180mcu_fd_sc_mcu7t5v0__inv_16",
+      "gf180mcu_fd_sc_mcu7t5v0__inv_2",
+      "gf180mcu_fd_sc_mcu7t5v0__inv_20",
+      "gf180mcu_fd_sc_mcu7t5v0__inv_3",
+      "gf180mcu_fd_sc_mcu7t5v0__inv_4",
+      "gf180mcu_fd_sc_mcu7t5v0__inv_8",
+      "gf180mcu_fd_sc_mcu7t5v0__invz_1",
+      "gf180mcu_fd_sc_mcu7t5v0__invz_12",
+      "gf180mcu_fd_sc_mcu7t5v0__invz_16",
+      "gf180mcu_fd_sc_mcu7t5v0__invz_2",
+      "gf180mcu_fd_sc_mcu7t5v0__invz_3",
+      "gf180mcu_fd_sc_mcu7t5v0__invz_4",
+      "gf180mcu_fd_sc_mcu7t5v0__invz_8",
+      "gf180mcu_fd_sc_mcu7t5v0__latq_1",
+      "gf180mcu_fd_sc_mcu7t5v0__latq_2",
+      "gf180mcu_fd_sc_mcu7t5v0__latq_4",
+      "gf180mcu_fd_sc_mcu7t5v0__latrnq_1",
+      "gf180mcu_fd_sc_mcu7t5v0__latrnq_2",
+      "gf180mcu_fd_sc_mcu7t5v0__latrnq_4",
+      "gf180mcu_fd_sc_mcu7t5v0__latrsnq_1",
+      "gf180mcu_fd_sc_mcu7t5v0__latrsnq_2",
+      "gf180mcu_fd_sc_mcu7t5v0__latrsnq_4",
+      "gf180mcu_fd_sc_mcu7t5v0__latsnq_1",
+      "gf180mcu_fd_sc_mcu7t5v0__latsnq_2",
+      "gf180mcu_fd_sc_mcu7t5v0__latsnq_4",
+      "gf180mcu_fd_sc_mcu7t5v0__mux2_1",
+      "gf180mcu_fd_sc_mcu7t5v0__mux2_2",
+      "gf180mcu_fd_sc_mcu7t5v0__mux2_4",
+      "gf180mcu_fd_sc_mcu7t5v0__mux4_1",
+      "gf180mcu_fd_sc_mcu7t5v0__mux4_2",
+      "gf180mcu_fd_sc_mcu7t5v0__mux4_4",
+      "gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+      "gf180mcu_fd_sc_mcu7t5v0__nand2_2",
+      "gf180mcu_fd_sc_mcu7t5v0__nand2_4",
+      "gf180mcu_fd_sc_mcu7t5v0__nand3_1",
+      "gf180mcu_fd_sc_mcu7t5v0__nand3_2",
+      "gf180mcu_fd_sc_mcu7t5v0__nand3_4",
+      "gf180mcu_fd_sc_mcu7t5v0__nand4_1",
+      "gf180mcu_fd_sc_mcu7t5v0__nand4_2",
+      "gf180mcu_fd_sc_mcu7t5v0__nand4_4",
+      "gf180mcu_fd_sc_mcu7t5v0__nor2_1",
+      "gf180mcu_fd_sc_mcu7t5v0__nor2_2",
+      "gf180mcu_fd_sc_mcu7t5v0__nor2_4",
+      "gf180mcu_fd_sc_mcu7t5v0__nor3_1",
+      "gf180mcu_fd_sc_mcu7t5v0__nor3_2",
+      "gf180mcu_fd_sc_mcu7t5v0__nor3_4",
+      "gf180mcu_fd_sc_mcu7t5v0__nor4_1",
+      "gf180mcu_fd_sc_mcu7t5v0__nor4_2",
+      "gf180mcu_fd_sc_mcu7t5v0__nor4_4",
+      "gf180mcu_fd_sc_mcu7t5v0__oai211_1",
+      "gf180mcu_fd_sc_mcu7t5v0__oai211_2",
+      "gf180mcu_fd_sc_mcu7t5v0__oai211_4",
+      "gf180mcu_fd_sc_mcu7t5v0__oai21_1",
+      "gf180mcu_fd_sc_mcu7t5v0__oai21_2",
+      "gf180mcu_fd_sc_mcu7t5v0__oai21_4",
+      "gf180mcu_fd_sc_mcu7t5v0__oai221_1",
+      "gf180mcu_fd_sc_mcu7t5v0__oai221_2",
+      "gf180mcu_fd_sc_mcu7t5v0__oai221_4",
+      "gf180mcu_fd_sc_mcu7t5v0__oai222_1",
+      "gf180mcu_fd_sc_mcu7t5v0__oai222_2",
+      "gf180mcu_fd_sc_mcu7t5v0__oai222_4",
+      "gf180mcu_fd_sc_mcu7t5v0__oai22_1",
+      "gf180mcu_fd_sc_mcu7t5v0__oai22_2",
+      "gf180mcu_fd_sc_mcu7t5v0__oai22_4",
+      "gf180mcu_fd_sc_mcu7t5v0__oai31_1",
+      "gf180mcu_fd_sc_mcu7t5v0__oai31_2",
+      "gf180mcu_fd_sc_mcu7t5v0__oai31_4",
+      "gf180mcu_fd_sc_mcu7t5v0__oai32_1",
+      "gf180mcu_fd_sc_mcu7t5v0__oai32_2",
+      "gf180mcu_fd_sc_mcu7t5v0__oai32_4",
+      "gf180mcu_fd_sc_mcu7t5v0__oai33_1",
+      "gf180mcu_fd_sc_mcu7t5v0__oai33_2",
+      "gf180mcu_fd_sc_mcu7t5v0__oai33_4",
+      "gf180mcu_fd_sc_mcu7t5v0__or2_1",
+      "gf180mcu_fd_sc_mcu7t5v0__or2_2",
+      "gf180mcu_fd_sc_mcu7t5v0__or2_4",
+      "gf180mcu_fd_sc_mcu7t5v0__or3_1",
+      "gf180mcu_fd_sc_mcu7t5v0__or3_2",
+      "gf180mcu_fd_sc_mcu7t5v0__or3_4",
+      "gf180mcu_fd_sc_mcu7t5v0__or4_1",
+      "gf180mcu_fd_sc_mcu7t5v0__or4_2",
+      "gf180mcu_fd_sc_mcu7t5v0__or4_4",
+      "gf180mcu_fd_sc_mcu7t5v0__sdffq_1",
+      "gf180mcu_fd_sc_mcu7t5v0__sdffq_2",
+      "gf180mcu_fd_sc_mcu7t5v0__sdffq_4",
+      "gf180mcu_fd_sc_mcu7t5v0__sdffrnq_1",
+      "gf180mcu_fd_sc_mcu7t5v0__sdffrnq_2",
+      "gf180mcu_fd_sc_mcu7t5v0__sdffrnq_4",
+      "gf180mcu_fd_sc_mcu7t5v0__sdffrsnq_1",
+      "gf180mcu_fd_sc_mcu7t5v0__sdffrsnq_2",
+      "gf180mcu_fd_sc_mcu7t5v0__sdffrsnq_4",
+      "gf180mcu_fd_sc_mcu7t5v0__sdffsnq_1",
+      "gf180mcu_fd_sc_mcu7t5v0__sdffsnq_2",
+      "gf180mcu_fd_sc_mcu7t5v0__sdffsnq_4",
+      "gf180mcu_fd_sc_mcu7t5v0__tieh",
+      "gf180mcu_fd_sc_mcu7t5v0__tiel",
+      "gf180mcu_fd_sc_mcu7t5v0__xnor2_1",
+      "gf180mcu_fd_sc_mcu7t5v0__xnor2_2",
+      "gf180mcu_fd_sc_mcu7t5v0__xnor2_4",
+      "gf180mcu_fd_sc_mcu7t5v0__xnor3_1",
+      "gf180mcu_fd_sc_mcu7t5v0__xnor3_2",
+      "gf180mcu_fd_sc_mcu7t5v0__xnor3_4",
+      "gf180mcu_fd_sc_mcu7t5v0__xor2_1",
+      "gf180mcu_fd_sc_mcu7t5v0__xor2_2",
+      "gf180mcu_fd_sc_mcu7t5v0__xor2_4",
+      "gf180mcu_fd_sc_mcu7t5v0__xor3_1",
+      "gf180mcu_fd_sc_mcu7t5v0__xor3_2",
+      "gf180mcu_fd_sc_mcu7t5v0__xor3_4",
+      "inverter"
+    ],
+    "texts": [
+      {
+        "layer": 34,
+        "structure": "inverter",
+        "text": "a",
+        "texttype": 10,
+        "xy_dbu": [
+          0,
+          1960
+        ]
+      },
+      {
+        "layer": 34,
+        "structure": "inverter",
+        "text": "y",
+        "texttype": 10,
+        "xy_dbu": [
+          3360,
+          1960
+        ]
+      },
+      {
+        "layer": 34,
+        "structure": "inverter",
+        "text": "VDD",
+        "texttype": 10,
+        "xy_dbu": [
+          1120,
+          3920
+        ]
+      },
+      {
+        "layer": 21,
+        "structure": "inverter",
+        "text": "VNW",
+        "texttype": 10,
+        "xy_dbu": [
+          1120,
+          3055
+        ]
+      },
+      {
+        "layer": 204,
+        "structure": "inverter",
+        "text": "VPW",
+        "texttype": 10,
+        "xy_dbu": [
+          1120,
+          665
+        ]
+      },
+      {
+        "layer": 34,
+        "structure": "inverter",
+        "text": "VSS",
+        "texttype": 10,
+        "xy_dbu": [
+          360,
+          730
+        ]
+      }
+    ],
+    "top_element_counts": {
+      "inverter:08": 4,
+      "inverter:0a": 1,
+      "inverter:0c": 6
+    },
+    "top_text_count": 6
+  },
+  "lvs_match": false,
+  "negative_control_detected": false,
+  "reference": {
+    "path": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/designs/inverter/v2/gf180mcu.reference.cdl",
+    "sha256": "fc76be7778edad1f3552f139e0b08545f3ca17478a10dbe81808db074a8f2140"
+  },
+  "reference_topology_diagnostic": {
+    "instance_nets_not_top_ports": [],
+    "instances": [
+      {
+        "name": "X0",
+        "nets": [
+          "a",
+          "y",
+          "VDD",
+          "VNW",
+          "VPW",
+          "VSS"
+        ],
+        "subckt": "gf180mcu_fd_sc_mcu7t5v0__inv_1"
+      }
+    ],
+    "missing_ports": [],
+    "path": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-6d7a/packages/pijl-silicon/designs/inverter/v2/gf180mcu.reference.cdl",
+    "ports": [
+      "a",
+      "y",
+      "VDD",
+      "VSS",
+      "VNW",
+      "VPW"
+    ],
+    "required_ports": [
+      "a",
+      "y",
+      "VDD",
+      "VNW",
+      "VPW",
+      "VSS"
+    ],
+    "subcircuit_names": [
+      "inverter"
+    ],
+    "top": "inverter",
+    "top_found": true,
+    "unresolved_instance_subcircuits": [
+      "gf180mcu_fd_sc_mcu7t5v0__inv_1"
+    ]
+  },
+  "schema": "pijl-silicon-layout-oracle/1",
+  "status": "compatibility-and-comparison-not-fixture",
+  "valid": false
+}

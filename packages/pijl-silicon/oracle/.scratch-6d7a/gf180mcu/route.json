@@ -1,0 +1,116 @@
+{
+  "design": "inverter",
+  "layers": [
+    {
+      "direction": "HORIZONTAL",
+      "index": 0,
+      "name": "Metal1",
+      "offset_um": 0.0,
+      "pitch_um": 0.56,
+      "spacing_um": 0.23,
+      "width_um": 0.23
+    },
+    {
+      "direction": "VERTICAL",
+      "index": 1,
+      "name": "Metal2",
+      "offset_um": 0.0,
+      "pitch_um": 0.56,
+      "spacing_um": 0.28,
+      "width_um": 0.28
+    },
+    {
+      "direction": "HORIZONTAL",
+      "index": 2,
+      "name": "Metal3",
+      "offset_um": 0.0,
+      "pitch_um": 4.0,
+      "spacing_um": 1.8,
+      "width_um": 2.2
+    }
+  ],
+  "metrics": {
+    "drc": {
+      "agree": null,
+      "oracle": null,
+      "ours": null
+    },
+    "gds_output": "routed.gds",
+    "lvs": {
+      "pass": null
+    },
+    "routed_nets": 2,
+    "routing_algorithm": "obstruction-aware-gridded-astar-v2",
+    "unrouted_nets": 0,
+    "via_count": 0,
+    "wirelength_dbu": 6725,
+    "wirelength_um": 3.3625
+  },
+  "nets": [
+    {
+      "connections": [
+        [
+          "PIN",
+          "a"
+        ],
+        [
+          "inverter/3",
+          "I"
+        ]
+      ],
+      "name": "__port/inverter/1/0",
+      "points": [
+        {
+          "layer": "Metal1",
+          "x": 0,
+          "y": 3920
+        },
+        {
+          "layer": "Metal1",
+          "x": 0,
+          "y": 3360
+        },
+        {
+          "layer": "Metal1",
+          "x": 1745,
+          "y": 3360
+        }
+      ],
+      "vias": []
+    },
+    {
+      "connections": [
+        [
+          "PIN",
+          "y"
+        ],
+        [
+          "inverter/3",
+          "ZN"
+        ]
+      ],
+      "name": "__port/inverter/2/0",
+      "points": [
+        {
+          "layer": "Metal1",
+          "x": 6720,
+          "y": 3920
+        },
+        {
+          "layer": "Metal1",
+          "x": 6720,
+          "y": 3360
+        },
+        {
+          "layer": "Metal1",
+          "x": 2860,
+          "y": 3360
+        }
+      ],
+      "vias": []
+    }
+  ],
+  "pdk": "gf180mcu",
+  "seed": 0,
+  "units_per_micron": 2000
+}
