@@ -117,7 +117,13 @@ def extract_cmos(source, pdk, top):
     net_count = len(components)
     labels = {}
     public_labels = {}
-    label_layers = ({(68, 5): "metal1", (67, 5): "li1", (66, 5): "poly"} if sky else
+    # The routed sky130 wrapper uses the installed Magic PIN identities:
+    # MET1PIN/LIPIN (16) are ports, while MET1TXT/LITXT (5) are ordinary
+    # text.  Accept both physical identities as aliases, but never silently
+    # promote child-cell texts to wrapper ports.
+    label_layers = ({(68, 5): "metal1", (68, 16): "metal1",
+                     (67, 5): "li1", (67, 16): "li1",
+                     (66, 5): "poly", (66, 16): "poly"} if sky else
                     {(8, 25): "metal1", (8, 2): "metal1", (5, 25): "poly"})
     for text in texts:
         kind = label_layers.get((text.layer, text.datatype))
