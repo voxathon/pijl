@@ -121,7 +121,9 @@ def check_cell(family: str, cell: str, *, pdk_root: str | None = None) -> dict[s
     if part.sequential or part.state_table is not None:
         raise ValueError(f"{family}/{cell}: sequential cells require an explicit event reference")
     graph = flatten(Netlist.load(family, root=pdk_root), cell)
-    inputs = list(part.inputs)
+    # Liberty inout pins (including bus_hold keepers) are externally driven
+    # signal ports for exhaustive vectors, not extra internal transistor pins.
+    inputs = list(part.inputs) + list(part.inouts)
     if set(inputs) != set(graph.inputs) or len(inputs) != len(graph.inputs):
         return {"ok": False, "pdk": family, "cell": cell,
                 "errors": [{"kind": "input-pins", "liberty": inputs,
@@ -133,10 +135,17 @@ def check_cell(family: str, cell: str, *, pdk_root: str | None = None) -> dict[s
     for event, snapshot in zip(events, result.events):
         expected = {}
         for pin in part.pins:
-            if pin.direction != "output" or pin.function is None:
+            if pin.direction not in ("output", "inout") or pin.function is None:
                 continue
             try:
-                expected[pin.name] = "1" if parse_expression(pin.function).evaluate(event) else "0"
+                # Liberty three_state is the disable condition for a normal
+                # output.  A bidirectional bus_hold port also participates in
+                # driving external vectors, so this applies to output only.
+                if (pin.direction == "output" and pin.three_state is not None
+                        and parse_expression(pin.three_state).evaluate(event)):
+                    expected[pin.name] = "Z"
+                else:
+                    expected[pin.name] = "1" if parse_expression(pin.function).evaluate(event) else "0"
             except (KeyError, ValueError) as error:
                 errors.append({"kind": "liberty-expression", "pin": pin.name,
                                "message": str(error)})

@@ -96,6 +96,34 @@ class SwitchSimulator:
         self._is_nmos = np.array([d.kind == "NMOS" for d in graph.devices], dtype=bool)
         self._is_pmos = ~self._is_nmos
         self._gates = {d.gate for d in graph.devices}
+        # Initial X is uncertainty in a storage loop, not charge on every
+        # acyclic wire.  Mark gate-feedback components using real transistor
+        # topology only, with no cell/PDK cases.  Diode-connected devices are
+        # intentionally excluded: their gate is a channel terminal, not an
+        # independent gate input in this feedback relation.
+        channels = [[] for _ in names]
+        gates_by_net = [[] for _ in names]
+        for a, b, gate in zip(self._a, self._b, self._g):
+            a, b, gate = int(a), int(b), int(gate)
+            channels[a].append(b)
+            channels[b].append(a)
+            if gate != a and gate != b:
+                gates_by_net[gate].extend((a, b))
+        self._feedback = np.zeros(len(names), dtype=bool)
+        for start in range(len(names)):
+            # A gate is driven by its channel nodes, and those nodes can then
+            # drive the other terminal of the same pass device.  This directed
+            # gate -> drain/source -> gate relation identifies feedback without
+            # treating an inverter's gate->output edge as an output->gate loop.
+            pending_nodes = list(gates_by_net[start])
+            seen = set()
+            while pending_nodes and not self._feedback[start]:
+                node = pending_nodes.pop()
+                if node == start:
+                    self._feedback[start] = True
+                elif node not in seen:
+                    seen.add(node)
+                    pending_nodes.extend(channels[node])
         self._outputs = tuple(name for name in graph.outputs if name in self._index)
         if not self._outputs:
             self._outputs = tuple(name for name in graph.nets if name not in graph.power_nets)
@@ -243,7 +271,8 @@ class SwitchSimulator:
             self._last = values.copy()
             new_values, strength, _ = self._propagate(values.copy(), sources)
             for i in range(len(values)):
-                if strength[i] == 0 and working_charge[i] > 0 and values[i] != 3:
+                retain = values[i] in (0, 1) or self._feedback[i]
+                if strength[i] == 0 and working_charge[i] > 0 and retain and values[i] != 3:
                     new_values[i] = values[i]
                     strength[i] = working_charge[i]
             working_charge = strength.copy()
@@ -274,7 +303,8 @@ class SwitchSimulator:
                         continue
                     self._last = values.copy()
                     updated, strengths, _ = self._propagate(values.copy(), sources)
-                    if strengths[node] == 0 and working_charge[node] > 0 and values[node] != 3:
+                    retain = values[node] in (0, 1) or self._feedback[node]
+                    if strengths[node] == 0 and working_charge[node] > 0 and retain and values[node] != 3:
                         updated[node] = values[node]
                         strengths[node] = working_charge[node]
                     changed |= bool(updated[node] != values[node])
@@ -298,7 +328,8 @@ class SwitchSimulator:
             # are retained exactly; source kind identifies input vs network.
             settled, strengths, _ = self._propagate(values.copy(), sources)
             for i in range(len(values)):
-                if strengths[i] == 0 and working_charge[i] > 0 and values[i] != 3:
+                retain = values[i] in (0, 1) or self._feedback[i]
+                if strengths[i] == 0 and working_charge[i] > 0 and retain and values[i] != 3:
                     settled[i] = values[i]
                     strengths[i] = working_charge[i]
             assert np.array_equal(settled, values)

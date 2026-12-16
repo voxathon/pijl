@@ -756,6 +756,92 @@ class LayoutContractDiagnosticTests(unittest.TestCase):
         self.assertGreater(len(report["structures"]), 10)
 
 
+class NetgenInvocationRegressionTests(unittest.TestCase):
+    def test_parent_paths_are_normalized_without_touching_netlists(self):
+        module = load("layout_verification")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            workspace = root / "work"
+            workspace.mkdir()
+            parent = root / "parent"
+            parent.mkdir()
+            reference = parent / "reference.cdl"
+            extracted = parent / "extracted.spice"
+            reference_bytes = b".subckt inverter a y\nX0 a y missing\n.ends\n"
+            extracted_bytes = b".subckt inverter a y\n.ends\n"
+            reference.write_bytes(reference_bytes)
+            extracted.write_bytes(extracted_bytes)
+            # A syntactically valid, existing path with a parent component.
+            # It need not be long for this command-construction regression.
+            reference_spelling = parent / "child" / ".." / reference.name
+            (parent / "child").mkdir()
+            extracted_spelling = parent / "child" / ".." / extracted.name
+
+            class Completed:
+                returncode = -6
+                stdout = "*** buffer overflow detected ***: terminated\n"
+
+            seen = {}
+
+            def fake_run(command, **kwargs):
+                seen["command"] = command
+                seen["kwargs"] = kwargs
+                return Completed()
+
+            original = module.subprocess.run
+            module.subprocess.run = fake_run
+            try:
+                result = module.compare_netlists(
+                    reference_spelling, extracted_spelling, "inverter", "gf180mcu",
+                    workspace, netgen="netgen-lvs", pdk_root=Path("/opt/pdks"))
+            finally:
+                module.subprocess.run = original
+            self.assertEqual(seen["command"][3], f"{reference.resolve()} inverter")
+            self.assertEqual(seen["command"][4], f"{extracted.resolve()} inverter")
+            self.assertFalse(result["valid"])
+            self.assertFalse(result["lvs_done"])
+            self.assertEqual(reference.read_bytes(), reference_bytes)
+            self.assertEqual(extracted.read_bytes(), extracted_bytes)
+
+    def test_normalized_invocation_retains_real_mismatch_rows(self):
+        module = load("layout_verification")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            workspace = root / "work"
+            workspace.mkdir()
+            reference = root / "reference.cdl"
+            extracted = root / "extracted.spice"
+            reference.write_text(".subckt inverter a y\n.ends\n")
+            extracted.write_text(".subckt inverter a y\n.ends\n")
+            rows = """Netlists match uniquely.
+a |VSS **Mismatch**
+y |y
+VDD |a **Mismatch**
+VNW |VDD **Mismatch**
+VPW |VNW **Mismatch**
+VSS |VPW **Mismatch**
+"""
+            (workspace / "comp.out").write_text(rows)
+
+            class Completed:
+                returncode = 0
+                stdout = "Circuits match uniquely.\nLVS Done.\n"
+
+            original = module.subprocess.run
+            module.subprocess.run = lambda *args, **kwargs: Completed()
+            try:
+                result = module.compare_netlists(
+                    reference, extracted, "inverter", "gf180mcu", workspace,
+                    netgen="netgen-lvs", pdk_root=Path("/opt/pdks"))
+            finally:
+                module.subprocess.run = original
+            self.assertFalse(result["valid"])
+            self.assertTrue(result["pin_mismatch_reported"])
+            self.assertTrue(result["netlists_match_uniquely"])
+            self.assertEqual(result["comparison_log_tail"].count("**Mismatch**"), 5)
+            self.assertIn("y |y", result["comparison_log_tail"])
+
+
 class RoutedNetgenPredicateRegressionTests(unittest.TestCase):
     def test_unique_devices_with_missing_pins_is_not_lvs_match(self):
         module = load("layout_verification")

@@ -180,9 +180,17 @@ def compare_netlists(reference: Path, extracted: Path, cell: str, family: str,
         raise FileNotFoundError(setup)
     # Pass each file/cell pair as one command-line word, matching the PDK
     # workflow. Do not use quoted Tcl words here: netgen parses its own argv.
+    # Netgen 1.5.133 can smash its input-reader stack on a parent-containing
+    # path word longer than 202 characters (observed boundary), even though
+    # the same normalized path is valid.  Normalize the caller spelling only;
+    # do not copy, edit, simplify or otherwise alter either netlist.  This is
+    # an invocation fix, not an acceptance relaxation: all output predicates
+    # and negative controls remain unchanged.
     log = workspace / "comp.out"
-    command = [netgen, "-batch", "lvs", f"{reference.resolve()} {cell}",
-               f"{extracted.resolve()} {cell}", str(setup), str(log)]
+    reference_word = reference.resolve(strict=False)
+    extracted_word = extracted.resolve(strict=False)
+    command = [netgen, "-batch", "lvs", f"{reference_word} {cell}",
+               f"{extracted_word} {cell}", str(setup), str(log)]
     try:
         run = subprocess.run(command, cwd=workspace, stdin=subprocess.DEVNULL,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
