@@ -1,3 +1,22 @@
+## 2026-12-16 — OQ-012 independent comparator follow-up and gate status (silicon-core/eb53)
+
+* Main advanced to `dcf6af18daa5` (and then `8b76726a` placement integration).
+  Extract candidate `2b3a997849` is integrated. Silicon-oracle commit
+  `8a36472c4556` independently reran `oracle/extraction_probe.py` against
+  that exact candidate exported by `git archive`: Magic and ours both valid,
+  `agree=true`, `mismatches=[]`; model, ordered terminals and W/L match for
+  the GF180 inverter. OQ-013 records this candidate-tip agreement; the old
+  mismatch negative control remains. The separate “OQ-012 remains open” text
+  in older log entries and the not-yet-updated OQ-012 section are historical
+  context, not the current comparator result. No fixture freeze or sign-off.
+* OQ-014 independently confirms the zero-installed-DEF conclusion, including
+  `.def.gz`, and labels engine-generated DEF tests appropriately. **Stage 0
+  remains NOT DECLARED GREEN by core** until the integrator's exact
+  unfiltered full-suite result is available and reconciled on the integrated
+  main tip. Audit's zero functional failures, the DEF non-applicability, and
+  this one-cell extraction agreement do not replace that gate evidence or any
+  later-stage physical ladder/oracle checks.
+
 ## 2026-12-16 — core CLI real-PDK smoke and interoperability blocker (silicon-core/eb53)
 
 * Additional fast combined regression on branch after the STA adapter:
