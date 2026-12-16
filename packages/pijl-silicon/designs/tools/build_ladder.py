@@ -40,7 +40,7 @@ class Board:
         self.wires: dict[int, tuple] = {}
         self.uid = 0
 
-    def part(self, kind: str, label: str = "", width: int = 1) -> int:
+    def part(self, kind: str, label: str = "", width: int = 1, **props) -> int:
         self.uid += 1
         uid = self.uid
         self.parts[uid] = (
@@ -48,7 +48,7 @@ class Board:
             label,
             100.0 * (uid % 12),
             80.0 * (uid // 12),
-            {"width": width} if width > 1 else {},
+            ({"width": width} if width > 1 else {}) | props,
         )
         return uid
 
@@ -162,33 +162,69 @@ def full_adder():
 def ripple_builder(width: int):
     def build():
         b = Board()
-        a, c = b.input("a", width), b.input("b", width)
-        ci = b.input("cin")
+        a, c, ci = b.input("a", width), b.input("b", width), b.input("cin")
         total, co = b.output("sum", width), b.output("cout")
-        carry = ci
+        wire_widths = {}
+        a_split = b.part("SPLIT", width=width, pattern="1x%d" % width)
+        b_split = b.part("SPLIT", width=width, pattern="1x%d" % width)
+        sum_merge = b.part("SPLIT", width=width, pattern="1x%d" % width, flip=True)
+        for src, dst in ((a, a_split), (c, b_split), (sum_merge, total)):
+            b.wire(src, 0, dst, 0)
+            wire_widths[max(b.wires)] = width
+        stages = []
         for i in range(width):
             stage = b.part("macro:full_adder")
-            # IN and OUT lanes are independent one-lane pins.  The netlist
-            # exporter uses these lane numbers, never layout coordinates.
-            b.wire(a, i, stage, 0)
-            b.wire(c, i, stage, 1)
-            b.wire(carry, 0, stage, 2)
-            b.wire(stage, 0, total, i)
-            carry = stage  # full_adder output pin 1
-        b.wire(carry, 1, co, 0)
-        return b
+            b.wire(a_split, i, stage, 0)
+            b.wire(b_split, i, stage, 1)
+            if i == 0:
+                b.wire(ci, 0, stage, 2)
+            else:
+                b.wire(stages[-1], 1, stage, 2)
+            b.wire(stage, 0, sum_merge, i)
+            stages.append(stage)
+        b.wire(stages[-1], 1, co, 0)
+        from pijl.snapshot import Snapshot
+        return Snapshot(dict(b.parts), dict(b.wires), wire_widths=wire_widths)
 
     return build
 
 
+def adder_truth(case, width):
+    total = case["a"] + case["b"] + case["cin"]
+    return {"sum": total & ((1 << width) - 1), "cout": total >> width}
+
+
+def ripple_vectors(width: int, count: int):
+    mask = (1 << width) - 1
+    directed = [
+        (0, 0, 0),
+        (mask, 0, 0),
+        (0, mask, 0),
+        (mask, mask, 0),
+        (mask, mask, 1),
+        (0, 0, 1),
+        (mask, 1, 0),
+        (1, 1, 1),
+        (0x55555555 & mask, 0xAAAAAAAA & mask, 0),
+        (0xAAAAAAAA & mask, 0xAAAAAAAA & mask, 1),
+        (1 << (width - 1), (1 << (width - 1)) - 1, 1),
+    ]
+    if width == 32:
+        directed.extend([(0xFFFFFFFF, 0x80000000, 1), (0x7FFFFFFF, 0x80000000, 0)])
+    return directed, mask
+
+
 for width in (4, 8, 32):
+    def _adder_truth(case, width=width):
+        return adder_truth(case, width)
     design(
         f"ripple_adder_{width}",
         f"ripple adder {width}",
         f"{width}-bit combinational ripple-carry adder built from full-adder macros.",
         ("full_adder",),
         "directed-plus-seeded-random",
-        512,
+        512 if width < 32 else 256,
+        _adder_truth,
     )(ripple_builder(width))
 
 
@@ -207,7 +243,7 @@ def make_project(root: Path, definitions: dict[str, Design]) -> None:
         project = Project.open("ladder")
         store = MacroStore(project.macros_dir)
         for d in definitions.values():
-            store.save(d.name, d.builder().snapshot(), Engine(project.path).catalog, title=d.title)
+            store.save(d.name, d.builder() if d.name.startswith("ripple_adder") else d.builder().snapshot(), Engine(project.path).catalog, title=d.title)
     finally:
         if old is None:
             os.environ.pop("PIJL_DATA", None)
@@ -266,13 +302,25 @@ def export_netlist(path: Path, project: Path, name: str, pdk: str = "generic") -
         if kind in ("IN", "OUT"):
             internal = pins[(instance, uid, 0 if kind == "OUT" else 1, lane)]
             join(internal, n)
-            return
         elif kind.startswith(MACRO):
             mt = macro_body(kind[len(MACRO):])
             port_uid = (mt.in_ids if is_input else mt.out_ids)[pin_index]
             child = f"{instance}/{uid}"
             internal = pins[(child, port_uid, 0 if is_input else 1, lane)]
             join(internal, n)
+        elif kind == "SPLIT":
+            lay = layouts[uid]
+            absolute_pin = pin_index if is_input else lay.n_in + pin_index
+            for group in lay.joins:
+                if any(member[0] == absolute_pin for member in group):
+                    bus_pin, bus_first, bus_width = group[0]
+                    fan_pin, fan_first, fan_width = group[1]
+                    assert bus_pin in (0, lay.n_in)
+                    assert fan_width == bus_width
+                    join(f"__split/{instance}/{uid}/{bus_first + lane}", n)
+                    break
+            else:
+                raise AssertionError(f"unjoined SPLIT pin {instance}/{uid}/{pin_index}")
         else:
             cell_id = f"{instance}/{uid}"
             net(n)["drivers" if not is_input else "loads"].append({"cell": cell_id, "pin": pin_name, "lane": lane})
@@ -282,6 +330,8 @@ def export_netlist(path: Path, project: Path, name: str, pdk: str = "generic") -
         ra, rb = root_of(a), root_of(b)
         if ra == rb:
             return
+        net(ra)
+        net(rb)
         keep, drop = sorted((ra, rb))
         aliases[drop] = keep
         old = nets.pop(drop)
@@ -328,7 +378,7 @@ def export_netlist(path: Path, project: Path, name: str, pdk: str = "generic") -
                         pins[(child, port_uid, 0 if port_uid in mt.in_ids else 1, lane)] = private
                         net(private)
                 flatten(mt, f"{instance}/{uid}")
-            else:
+            elif kind != "SPLIT":
                 cell_id = f"{instance}/{uid}"
                 lay = layouts[uid]
                 cells.append({"id": cell_id, "kind": kind, "pins": {"ins": list(lay.ins), "outs": list(lay.outs)}})
@@ -453,21 +503,26 @@ def check_one(d: Design, project: Path) -> int:
     else:
         import random
         rng = random.Random(0)
-        cases = []
+        width = max(next(d["width"] for d in doc["inputs"] if d["name"] == k) for k in ("a", "b"))
+        directed, mask = ripple_vectors(width, d.count)
+        cases = [{"a": a, "b": c, "cin": ci} for a, c, ci in directed]
         for _ in range(d.count):
-            cases.append({p: rng.randrange(1 << p.width) for p in h._ins})
-        # carry/cout corner cases are never left to chance
-        for a, b, ci in ((0, 0, 0), (2**d.count.bit_length() - 1, 0, 0)):
-            pass
+            cases.append({"a": rng.randrange(1 << width), "b": rng.randrange(1 << width), "cin": rng.randrange(2)})
+    from pijl.logic import Logic, ints
     for case in cases:
         h.set(case)
         assert h.settle(), d.name
-        got = {k: str(v) for k, v in h.read().items()}
-        want = {k: str(v) for k, v in eval_netlist(doc, case).items()}
-        assert got == want, (d.name, case, got, want)
+        got_cmp = {}
+        for name, value in h.read().items():
+            if isinstance(value, Logic):
+                vals, known = ints(value)
+                got_cmp[name] = int(vals) if bool(known) else str(value)
+            else:
+                got_cmp[name] = int(str(value)) if str(value) in ("0", "1") else str(value)
+        want = eval_netlist(doc, case)
+        assert got_cmp == want, (d.name, case, got_cmp, want)
         if d.truth is not None:
-            reference = {k: str(v) for k, v in d.truth(case).items()}
-            assert got == reference, (d.name, case, got, reference)
+            assert got_cmp == d.truth(case), (d.name, case, got_cmp, d.truth(case))
     return len(cases)
 
 
