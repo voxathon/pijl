@@ -254,9 +254,12 @@ class TimingLibrary:
             thresholds["input_threshold_pct_rise"], thresholds["input_threshold_pct_fall"],
             thresholds["output_threshold_pct_rise"], thresholds["output_threshold_pct_fall"]} == {50.0} else None
         thresholds["source"] = "liberty_library_header"
-        thresholds["slew_derate_from_library"] = _finite(
-            library.get("slew_derate_from_library"), "slew_derate_from_library")
-        if not 0.0 < thresholds["slew_derate_from_library"] <= 1.0:
+        # Keep the source token in JSON reports; electrical conversion is done
+        # explicitly by output_slew_s and must not depend on JSON string types.
+        thresholds["slew_derate_from_library"] = library.get("slew_derate_from_library")
+        derate = _finite(thresholds["slew_derate_from_library"],
+                         "slew_derate_from_library")
+        if not 0.0 < derate <= 1.0:
             raise TimingError("slew_derate_from_library must be in (0, 1]")
         return cls(source, library.name, time_unit, cap_unit, cells,
                    {key: tuple(value) for key, value in arcs.items()}, thresholds)
