@@ -6,6 +6,9 @@ from dataclasses import dataclass
 import re
 from typing import Any
 
+from .boolean import parse_expression
+from .statetable import StateTable, parse_statetable
+
 
 @dataclass(frozen=True)
 class Pin:
@@ -46,6 +49,7 @@ class CellPart:
     library: str
     sequential: bool
     memory: Memory | None
+    state_table: StateTable | None
     pins: tuple[Pin, ...]
     variants: tuple[DriveVariant, ...]
 
@@ -89,6 +93,7 @@ class CellPart:
                 "clear_preset_var1": self.memory.clear_preset_var1,
                 "clear_preset_var2": self.memory.clear_preset_var2,
             },
+            "state_table": None if self.state_table is None else self.state_table.to_dict(),
             "pins": [
                 {
                     "name": p.name,
@@ -139,7 +144,20 @@ def _library_prefix(cell_names: list[str]) -> str:
 
 
 def _family_name(cell_prefix: str, base: str) -> str:
-    return base[len(cell_prefix):] if cell_prefix and base.startswith(cell_prefix) else base
+    if cell_prefix and base.startswith(cell_prefix):
+        return base[len(cell_prefix):]
+    # IHP cell names conventionally start with ``sg13g2_`` but have no ``__``
+    # vendor/library separator. Strip that conventional prefix once.
+    if library_prefix := re.match(r"^(sg13g2_)(?=[A-Za-z])", base):
+        return base[len(library_prefix.group(1)):]
+    return base
+
+
+def _state_names(text: str) -> tuple[str, ...]:
+    names = tuple(name.strip().strip(chr(34)).strip("'") for name in text.split(",") if name.strip())
+    if not names or any(not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name) for name in names):
+        raise ValueError(f"invalid sequential state names: {text!r}")
+    return names
 
 
 def _cell_group(cell: Any) -> Any:
@@ -158,7 +176,7 @@ def _memory(cell: Any) -> Memory | None:
     if group is not None:
         return Memory(
             kind="ff",
-            state=tuple(s.strip() for s in group.name.split(",") if s.strip()),
+            state=_state_names(group.name),
             clocked_on=group.get("clocked_on"),
             next_state=group.get("next_state"),
             enable=None,
@@ -172,7 +190,7 @@ def _memory(cell: Any) -> Memory | None:
     if group is not None:
         return Memory(
             kind="latch",
-            state=tuple(s.strip() for s in group.name.split(",") if s.strip()),
+            state=_state_names(group.name),
             clocked_on=None,
             next_state=None,
             enable=group.get("enable"),
@@ -183,6 +201,54 @@ def _memory(cell: Any) -> Memory | None:
             clear_preset_var2=group.get("clear_preset_var2"),
         )
     return None
+
+
+def _state_table(cell: Any) -> StateTable | None:
+    group = _cell_group(cell).first("statetable")
+    if group is None:
+        return None
+    table = group.get("table")
+    if table is None:
+        raise ValueError(f"{cell.name}: statetable has no table attribute")
+    try:
+        return parse_statetable(group.name, table)
+    except ValueError as error:
+        raise ValueError(f"{cell.name}: invalid statetable: {error}") from None
+
+
+
+def _validate_logic(cell: Any, memory: Memory | None, state_table: StateTable | None) -> None:
+    """Reject malformed expressions and references to undeclared signals."""
+    known = {pin.name for pin in _pin_models(cell)}
+    if memory:
+        known.update(memory.state)
+    if state_table:
+        if memory is not None:
+            raise ValueError(f"{cell.name}: both ff/latch and statetable are present")
+        known.update(state_table.state)
+        if not set(state_table.inputs) <= known:
+            raise ValueError(f"{cell.name}: statetable has undeclared input names")
+    expressions = []
+    for group in _cell_group(cell).find("pin"):
+        if group.get("direction") == "internal":
+            continue
+        for name in ("function", "three_state"):
+            text = group.get(name)
+            if text is not None:
+                expressions.append((f"pin({group.name}).{name}", text))
+    if memory:
+        for name in ("clocked_on", "next_state", "enable", "data_in", "clear", "preset"):
+            text = getattr(memory, name)
+            if text is not None:
+                expressions.append((f"{memory.kind}.{name}", text))
+    for where, text in expressions:
+        try:
+            expression = parse_expression(text)
+        except ValueError as error:
+            raise ValueError(f"{cell.name}: invalid {where} expression {text!r}: {error}") from None
+        unknown = expression.names() - known
+        if unknown:
+            raise ValueError(f"{cell.name}: {where} references undeclared {sorted(unknown)}")
 
 
 def build_parts(library_name: str, cells: list[Any], macros: dict[str, Any]) -> list[CellPart]:
@@ -209,15 +275,19 @@ def build_parts(library_name: str, cells: list[Any], macros: dict[str, Any]) -> 
         reference = entries[0][0]
         reference_pins = _pin_models(reference)
         reference_memory = _memory(reference)
+        reference_state_table = _state_table(reference)
+        _validate_logic(reference, reference_memory, reference_state_table)
         drives: set[int] = set()
         variants: list[DriveVariant] = []
         for cell, drive, _base in entries:
             if drive in drives:
                 raise ValueError(f"{library_name}/{family}: duplicate drive {drive}")
             drives.add(drive)
-            if _pin_models(cell) != reference_pins or _memory(cell) != reference_memory:
+            _validate_logic(cell, _memory(cell), _state_table(cell))
+            if (_pin_models(cell) != reference_pins or _memory(cell) != reference_memory
+                    or _state_table(cell) != reference_state_table):
                 raise ValueError(
-                    f"{library_name}/{family}: drive {drive} differs in pins or memory from drive {entries[0][1]}"
+                    f"{library_name}/{family}: drive {drive} differs in pins, memory or state table from drive {entries[0][1]}"
                 )
             macro = macros.get(cell.name)
             if macro is None:
@@ -225,16 +295,20 @@ def build_parts(library_name: str, cells: list[Any], macros: dict[str, Any]) -> 
             variants.append(DriveVariant(drive, cell.name, macro.width_um, macro.height_um))
         variants.sort(key=lambda v: v.drive)
         memory = reference_memory
-        kind = "latch" if memory and memory.kind == "latch" else "ff" if memory else f"comb:{family}"
+        kind = ("latch" if memory and memory.kind == "latch" else "ff" if memory
+                else "statetable" if reference_state_table else f"comb:{family}")
         # Sequential families must have state; keep the name stable.
         if memory:
             kind = f"{memory.kind}:{family}"
+        elif reference_state_table:
+            kind = f"statetable:{family}"
         parts.append(CellPart(
             family=family,
             kind=kind,
             library=library_name,
-            sequential=memory is not None,
+            sequential=memory is not None or reference_state_table is not None,
             memory=memory,
+            state_table=reference_state_table,
             pins=reference_pins,
             variants=tuple(variants),
         ))

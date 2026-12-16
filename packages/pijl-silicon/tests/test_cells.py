@@ -157,18 +157,18 @@ def test_gf180mcu_nand2_and_dffq_vertical_slice():
 @pytest.mark.parametrize(
     ("lib", "lef", "families", "sequential"),
     [
-        (LIB, LEF, 61, 16),
+        (LIB, LEF, 61, 18),
         (
             Path("/opt/pdks/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib"),
             Path("/opt/pdks/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef"),
             153,
-            31,
+            33,
         ),
         (
             Path("/opt/pdks/ihp-sg13g2/libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_typ_1p20V_25C.lib"),
             Path("/opt/pdks/ihp-sg13g2/libs.ref/sg13g2_stdcell/lef/sg13g2_stdcell.lef"),
             43,
-            10,
+            12,
         ),
     ],
 )
@@ -191,3 +191,73 @@ def test_quoted_group_names_and_continuation():
                  '} }')
     assert root.first("library").name == "x"
     assert root.first("library").first("cell").name == "p__inv_1"
+
+
+def test_boolean_grammar_precedence_postfix_and_truth_table():
+    from pijl_silicon.cells.boolean import BooleanSyntaxError, parse_expression, truth_table
+    expression = parse_expression("A | B * !C' ^ D")
+    # postfix ' applies to C, ! then flips it back; * binds more tightly than |
+    assert expression.evaluate({"A": 0, "B": 1, "C": 0, "D": 1}) is True
+    assert expression.evaluate({"A": 0, "B": 1, "C": 0, "D": 0}) is False
+    assert parse_expression("A''").evaluate({"A": 1}) is True
+    assert parse_expression("A+B").evaluate({"A": 0, "B": 1}) is True
+    assert len(truth_table("!(A1&A2)")) == 4
+    assert [out for _, out in truth_table("A&B", ("A", "B"))] == [False, False, False, True]
+    for bad in ("", "A&", "(A", "A B", "A;", "__import__('os')"):
+        with pytest.raises(BooleanSyntaxError):
+            parse_expression(bad)
+    with pytest.raises(KeyError):
+        parse_expression("A&B").evaluate({"A": True})
+    with pytest.raises(ValueError):
+        parse_expression("A").evaluate({"A": 2})
+
+
+def test_statetable_parser_and_transition():
+    from pijl_silicon.cells.statetable import parse_statetable
+    table = parse_statetable('CLK GATE", "M0', 'L L : - : L,L H : - : H,H - : - : N')
+    assert table.inputs == ("CLK", "GATE")
+    assert table.state == ("M0",)
+    assert len(table.rows) == 3
+    assert table.transition({"CLK": "0", "GATE": "H"}, ("0",)) == ("1",)
+    assert table.transition({"CLK": "H", "GATE": "L"}, ("1",)) == ("N",)
+    assert parse_statetable('"CLK GATE", "M0"', '0 0 : - : 0').inputs == ("CLK", "GATE")
+    with pytest.raises(ValueError, match="no state-table row"):
+        table.transition({"CLK": "X", "GATE": "L"}, ("0",))
+    with pytest.raises(ValueError, match="colons"):
+        parse_statetable("CLK,M0", "L : H")
+
+
+def test_cartoon_parts_match_builtin_generic_gate_contract():
+    from pijl_silicon.cells.boolean import truth_table
+    from pijl_silicon.cells.generic import generic_cartoon_dicts
+    parts = generic_cartoon_dicts()
+    assert [p["family"] for p in parts] == ["AND", "BUF", "NAND", "NOT", "OR", "TRI", "XOR"]
+    assert all(p["library"] == "pijl-generic" and p["cartoon"] for p in parts)
+    assert all(not p["real_delay"] and p["variants"] == [] for p in parts)
+    functions = {p["family"]: next(pin["function"] for pin in p["pins"] if pin["direction"] == "output")
+                 for p in parts}
+    assert [out for _, out in truth_table(functions["NAND"])] == [True, True, True, False]
+    assert [out for _, out in truth_table(functions["XOR"])] == [False, True, True, False]
+    assert next(p for p in parts if p["family"] == "TRI")["pins"][-1]["three_state"] == "en"
+    assert dumps(parts) == dumps(generic_cartoon_dicts())
+
+
+def test_invalid_boolean_reference_is_not_silently_merged():
+    root = parse('library(t) { cell(t__bad_1) { pin(A) { direction : input; } '
+                 'pin(Y) { direction : output; function : "A&B"; } } }')
+    cell = root.first("library").first("cell")
+    with pytest.raises(ValueError, match="undeclared"):
+        build_parts("t", [cell], {cell.name: read_macros_from_size(cell.name)})
+
+
+def test_statetable_is_retained_in_generated_part():
+    lib = LIB
+    if not lib.exists():
+        pytest.skip("installed gf180mcu PDK required")
+    parts = generate(lib, LEF)
+    gate = next(p for p in parts if p["family"] == "icgtn")
+    assert gate["sequential"] and gate["kind"] == "statetable:icgtn"
+    assert gate["memory"] is None
+    assert gate["state_table"]["inputs"] == ["CLKN", "E", "TE"]
+    assert gate["state_table"]["state"] == ["IQ3", "IQN3"]
+    assert len(gate["state_table"]["rows"]) == 4
