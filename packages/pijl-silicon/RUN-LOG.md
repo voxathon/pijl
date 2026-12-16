@@ -1,3 +1,30 @@
+## 2026-12-16 — core restart: shared slow marker and PDK parse cache (silicon-core/eb53)
+
+* `pyproject.toml` and `packages/pijl-silicon/pyproject.toml` register the shared
+  `slow` pytest marker: tests touching installed PDK files or external EDA
+  tools must be marked `slow`; owners can iterate with `-m "not slow"`.
+  Added `pijl_silicon.pdk.cache.read_gds/read_lef/read_lib`, a session cache
+  keyed by resolved path, size and mtime. Cached models are read-only and
+  `PIJL_SILICON_PDK_CACHE=0` bypasses it; no PDK or repository file is changed.
+  Focused `-m "not slow"` PDK+CLI: **18 passed, 11 deselected in 10.60s**.
+* Reproducible test command used in this restart: `PYTHONPATH=packages/pijl-silicon/src:src
+  PDK_ROOT=/opt/pdks UV_PROJECT_ENVIRONMENT=/tmp/pijl-core-venv uv run
+  --no-project --with numpy --with scipy --with pytest --with pyglet pytest
+  -q <test-files>`. Exact batches on inherited `087927b122`: `test_cellgen.py`
+  **10 passed, 0 failed** (94.75s); `test_cells.py test_cli.py test_def.py`
+  **38 passed, 0 failed** (91.08s); `test_drc.py` **28 passed, 0 failed**
+  (0.94s). These are batch results, not a combined full-suite total; an
+  unfiltered run timed out at the 600s tool limit. Integrator owns the final
+  full-suite total.
+* Environment facts verified: `PDK_ROOT=/opt/pdks` (default shell leaves it
+  empty), Ciel `3.3.0`, `ciel ls --pdk-root=/opt/pdks --pdk-family=...` returns
+  GF180/sky130 `354ca965b3ea7bc881dc849e27f00d1e1d7a2376` and IHP
+  `e73adb4045731ddec21634146d536380057f6a26`; variants and paths in
+  `pdks.lock` remain unchanged. IRSIM can use `DISPLAY=:99`; compiled IHP
+  OSDI models are available under `/opt/ihp-osdi` (e.g. `psp103.osdi`) and
+  must be loaded with `pre_osdi` before IHP model libs. These facts do not
+  imply that missing IRSIM decks, Magic agreement, or any stage gate is fixed.
+
 # pijl-silicon run log
 
 Newest entries first. This is the hand-off for a tired human: what works, what

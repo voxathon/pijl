@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from pijl_silicon.cli import main
 
 
@@ -30,6 +32,7 @@ def test_unimplemented_command_is_honest(capsys):
     assert "not implemented" in capsys.readouterr().err
 
 
+@pytest.mark.slow
 def test_cells_emits_stable_json(capsys):
     assert main(["cells", "--pdk", "gf180mcu"]) == 0
     value = json.loads(capsys.readouterr().out)
@@ -78,6 +81,7 @@ def test_score_grid_can_write_deterministic_json(tmp_path, capsys):
     assert output.read_bytes() == first
 
 
+@pytest.mark.slow
 def test_render_cli_writes_real_gds_svg(tmp_path, capsys):
     from pijl_silicon.pdk import load
     output = tmp_path / "cell.svg"
