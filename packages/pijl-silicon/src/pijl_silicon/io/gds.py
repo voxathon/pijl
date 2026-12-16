@@ -455,7 +455,7 @@ def _element_real(element: GDSElement, record_type: int, default: float) -> floa
 def _ref_matrix(element: GDSElement) -> np.ndarray:
     angle = math.radians(_element_real(element, ANGLE, 0.0))
     mag = _element_real(element, MAG, 1.0)
-    if not math.isfinite(angle) or not math.isfinite(mag) or mag < 0:
+    if not math.isfinite(angle) or not math.isfinite(mag) or mag <= 0:
         raise GDSError(f"{element.kind_name} has invalid MAG/ANGLE")
     c, s = math.cos(angle) * mag, math.sin(angle) * mag
     matrix = np.array([[c, -s], [s, c]], dtype=float)
@@ -562,11 +562,15 @@ def flatten_gds(library: GDSLibrary, top: str | None = None, *,
             text_record = element.first(STRING) if element.kind == TEXT else None
             shapes.append(FlattenedShape(
                 element.layer, element.datatype, points, path, properties,
-                element.kind_name, element.width,
+                element.kind_name.lower(), element.width,
                 None if text_record is None else text_record.text(),
             ))
 
-    walk(structures[top], np.eye(2), np.zeros(2), (top,), ())
+    try:
+        root = structures[top]
+    except KeyError as exc:
+        raise GDSError(f"missing GDS top structure {top!r}") from exc
+    walk(root, np.eye(2), np.zeros(2), (top,), ())
     # Decimal representations of GDS UNITS retain their intended decimal
     # values instead of introducing a binary-float factor into exact scaling.
     dbu_per_um = Fraction(1, 1_000_000) / Fraction(str(db_unit))
