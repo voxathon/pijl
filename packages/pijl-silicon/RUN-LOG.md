@@ -17,7 +17,10 @@
   bug (stdout device uniqueness could incorrectly imply match) is corrected in
   candidate `aa147ae7b9`, pending integration. Required top text identities
   are a/y/VDD/VSS on 34/10 and VNW/VPW on 21/10/204/10 on connected actual
-  geometry. These independent physical failures supersede self-reported CLI
+  geometry. OQ-018 localizes two M1.1 internal boxes to [23,359,46,382] and
+  [626,359,649,382]: redundant 34/0 entry overlaps make 115nm vertical necks
+  at y1795..1910 against a 230nm minimum. Raw off-lambda snap warning is kept.
+  These independent physical failures supersede self-reported CLI
   null/success fields; routed files alone are not DRC/LVS evidence.
 * Oracle/04e2's rebased full oracle suite on candidate `2881e3c61b`: **43
   passed, 1 skipped, 3 subtests passed in 405.86s**. `-rs` identifies the sole
