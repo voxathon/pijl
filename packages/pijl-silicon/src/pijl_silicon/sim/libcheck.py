@@ -121,14 +121,7 @@ def check_cell(family: str, cell: str, *, pdk_root: str | None = None) -> dict[s
     if part.sequential or part.state_table is not None:
         raise ValueError(f"{family}/{cell}: sequential cells require an explicit event reference")
     graph = flatten(Netlist.load(family, root=pdk_root), cell)
-    # An inout is not automatically an independent input.  A self-referential
-    # function models a bus keeper, whose pin is driven by the external event
-    # source and must not be compared as an additional transistor input.
-    reference_inputs = list(part.inputs) + [
-        pin.name for pin in part.pins
-        if pin.direction == "inout" and pin.function != pin.name
-    ]
-    inputs = list(dict.fromkeys(reference_inputs))
+    inputs = list(part.inputs)
     if set(inputs) != set(graph.inputs) or len(inputs) != len(graph.inputs):
         return {"ok": False, "pdk": family, "cell": cell,
                 "errors": [{"kind": "input-pins", "liberty": inputs,
@@ -143,12 +136,7 @@ def check_cell(family: str, cell: str, *, pdk_root: str | None = None) -> dict[s
             if pin.direction != "output" or pin.function is None:
                 continue
             try:
-                # Liberty three_state is the disable condition.  Otherwise the
-                # pin drives function; while true it is high impedance.
-                if pin.three_state is not None and parse_expression(pin.three_state).evaluate(event):
-                    expected[pin.name] = "Z"
-                else:
-                    expected[pin.name] = "1" if parse_expression(pin.function).evaluate(event) else "0"
+                expected[pin.name] = "1" if parse_expression(pin.function).evaluate(event) else "0"
             except (KeyError, ValueError) as error:
                 errors.append({"kind": "liberty-expression", "pin": pin.name,
                                "message": str(error)})

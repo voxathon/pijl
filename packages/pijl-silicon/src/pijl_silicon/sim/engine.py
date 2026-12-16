@@ -168,19 +168,18 @@ class SwitchSimulator:
                 propagated = drive_strength * attenuation[device]
                 if propagated > 0:
                     pending.append((int(other), propagated, value))
-        # An uncertain channel may transmit either polarity present at its
-        # terminal, but it must not manufacture the opposite polarity or reset
-        # its strength to the input driver.  Keep each polarity's own source
-        # strength; equal opposing candidates remain explicitly X below.
+        # An X gate does not select a polarity.  If an uncertain channel
+        # connects a driven component to a node, retain both possible drives;
+        # a single 0 or 1 here would incorrectly manufacture logic state.
         for device in np.flatnonzero(uncertain):
             for node in (self._a[device], self._b[device]):
                 if sources[node]:
                     continue
                 other = self._b[device] if self._a[device] == node else self._a[device]
-                if high[other] > 0:
-                    high[node] = max(high[node], high[other] * attenuation[device])
-                if low[other] > 0:
-                    low[node] = max(low[node], low[other] * attenuation[device])
+                if high[other] > 0 or low[other] > 0:
+                    possible = INPUT_STRENGTH * attenuation[device]
+                    high[node] = max(high[node], possible)
+                    low[node] = max(low[node], possible)
         strength = np.maximum(high, low)
         for node in range(len(values)):
             if sources[node]:
