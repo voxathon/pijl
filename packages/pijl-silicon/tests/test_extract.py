@@ -1360,7 +1360,38 @@ def test_magic_node_mapper_uses_exact_gf180_point_layer_and_preserves_partial_fa
     moved_map = map_magic_nodes_to_routed_rc(result, tmp_path / "inverter.gds", pdk, moved)
     assert "I" not in moved_map and "ZN" in moved_map
     from pijl_silicon.extract.magic_nodes import mapping_failures
+    failures = mapping_failures(ext, mapping)
+    assert any('cap "VNW" "I" 158.38' in item for item in failures)
+    # Every real raw capacitor except the I/ZN pair still has an unmapped
+    # supply/well endpoint.  No subset is promoted into a whole-cell
+    # Magic parasitic attachment.
+    assert len(failures) == 9
+    assert not any('cap "I" "ZN" 167.919' in item for item in failures)
     assert any('cap "VNW" "I" 158.38' in item for item in mapping_failures(ext, moved_map))
+
+    # An internal name is irrelevant, but a unique exact representative point
+    # on a real routed vertex is sufficient physical identity.
+    internal = ext + '\nnode "internal" 0 0 398 1232 m1\n'
+    internal_map = map_magic_nodes_to_routed_rc(
+        result, tmp_path / "inverter.gds", pdk, internal)
+    assert internal_map["internal"] == (
+        "__port/inverter/2/0", "__port/inverter/2/0:p1")
+
+    # A supply cannot be moved onto another net's exact vertex: its real GDS
+    # label remains a negative witness even though the point now exists.
+    moved_supply = ext.replace(
+        'node "VDD" 20 161.658 336 1568 m1',
+        'node "VDD" 20 161.658 398 1232 m1')
+    supply_map = map_magic_nodes_to_routed_rc(
+        result, tmp_path / "inverter.gds", pdk, moved_supply)
+    assert "VDD" not in supply_map
+    assert "ZN" in supply_map
+
+    # Two distinct electrical nodes cannot silently share one physical RC
+    # identity.  This is inconsistent/ambiguous extraction, not an alias.
+    collision = ext + '\nnode "internal" 0 0 1008 1232 m1\n'
+    with pytest.raises(MagicNodeMapError, match="ambiguous Magic nodes"):
+        map_magic_nodes_to_routed_rc(result, tmp_path / "inverter.gds", pdk, collision)
     with pytest.raises(MagicNodeMapError, match="technology"):
         map_magic_nodes_to_routed_rc(result, tmp_path / "inverter.gds", pdk,
                                      ext.replace("tech gf180mcuA", "tech other"))
