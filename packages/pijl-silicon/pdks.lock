@@ -13,6 +13,7 @@
       "stdcell": "gf180mcu_fd_sc_mcu7t5v0",
       "primitive_library": "gf180mcu_fd_pr",
       "typical_corner": "tt_025C_1v80",
+      "vendor_def_files": [],
       "sources_file": "SOURCES",
       "files": {
         "cell_lef": "libs.ref/gf180mcu_fd_sc_mcu7t5v0/lef/gf180mcu_fd_sc_mcu7t5v0.lef",
@@ -40,6 +41,7 @@
       "stdcell": "sky130_fd_sc_hd",
       "primitive_library": "sky130_fd_pr",
       "typical_corner": "tt_025C_1v80",
+      "vendor_def_files": [],
       "sources_file": "SOURCES",
       "files": {
         "cell_lef": "libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef",
@@ -69,6 +71,7 @@
       "stdcell": "sg13g2_stdcell",
       "primitive_library": "sg13g2_pr",
       "typical_corner": "typ_1p20V_25C",
+      "vendor_def_files": [],
       "sources_file": "SOURCES",
       "files": {
         "cell_lef": "libs.ref/sg13g2_stdcell/lef/sg13g2_stdcell.lef",

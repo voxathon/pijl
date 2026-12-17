@@ -23,6 +23,24 @@ def test_installed_pins_and_files(name):
     assert pdk.oracle["netgen_setup"].is_file()
 
 
+@pytest.mark.slow
+@pytest.mark.parametrize("name", available())
+def test_installed_vendor_def_applicability_is_explicit(name):
+    """OQ-014: no applicable vendor DEF exists; do not invent a corpus."""
+    pdk = load(name, root="/opt/pdks")
+    assert pdk.record["vendor_def_files"] == []
+    assert pdk.vendor_def_paths == ()
+
+
+def test_pinned_vendor_def_is_required(tmp_path):
+    pdk = load("gf180mcu", root=tmp_path)
+    (tmp_path / pdk.variant).mkdir()
+    pdk.record["files"] = {}
+    pdk.record["vendor_def_files"] = ["libs.ref/example/design.def"]
+    with pytest.raises(OSError, match="missing vendor DEF"):
+        pdk.require()
+
+
 def test_unknown_pdk():
     with pytest.raises(ValueError, match="unknown PDK"):
         load("pijlium")
