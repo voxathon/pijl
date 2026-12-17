@@ -963,3 +963,48 @@ def test_real_gf180_latq_independent_ngspice_dc_comparison(tmp_path):
     assert not diagnosis["all_levels_match"]
     assert (tmp_path / "reference.cir").is_file()
     assert (tmp_path / "ngspice.stdout.txt").is_file()
+
+
+@pytest.mark.parametrize(("pdk", "cell", "pins"), [
+    ("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__latq_1", ("D", "E")),
+    ("sky130", "sky130_fd_sc_hd__dlxtp_1", ("D", "GATE")),
+])
+def test_real_three_pdk_latch_events_capture_and_hold(pdk, cell, pins):
+    graph = flatten(Netlist.load(pdk, root=Path("/opt/pdks")), cell)
+    values = [(0, 1), (1, 0), (0, 0), (1, 1), (0, 0), (1, 0)]
+    result = simulate_events(graph, [dict(zip(pins, value)) for value in values])
+    assert result.ok, result.diagnostics
+    assert [event.outputs["Q"] for event in result.events] == ["0", "0", "0", "1", "1", "1"]
+    assert all(event.nodes["Q"].strength == 1_000_000.0 for event in result.events)
+    assert result.as_dict() == simulate_events(graph, [dict(zip(pins, value))
+                                                      for value in values]).as_dict()
+
+
+@pytest.mark.parametrize(("pdk", "cell", "pins"), [
+    ("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__dffq_1", ("D", "CLK")),
+    ("sky130", "sky130_fd_sc_hd__dfxtp_1", ("D", "CLK")),
+])
+def test_real_gf180_sky130_flipflop_edges_hold_state(pdk, cell, pins):
+    graph = flatten(Netlist.load(pdk, root=Path("/opt/pdks")), cell)
+    values = [(1, 0), (1, 1), (0, 0), (0, 1), (1, 0)]
+    result = simulate_events(graph, [dict(zip(pins, value)) for value in values])
+    assert result.ok, result.diagnostics
+    assert [event.outputs["Q"] for event in result.events] == ["X", "1", "1", "0", "0"]
+    assert all(event.nodes["Q"].strength == 1_000_000.0 for event in result.events)
+    # A falling edge and an inactive data transition do not capture new data.
+    stored = simulate_events(graph, [{"D": 1, "CLK": 0}, {"D": 1, "CLK": 1},
+                                      {"D": 0, "CLK": 0}, {"D": 0, "CLK": 0}])
+    assert [event.outputs["Q"] for event in stored.events] == ["X", "1", "1", "1"]
+
+
+def test_real_ihp_flipflop_edges_hold_complementary_state():
+    graph = flatten(Netlist.load("ihp-sg13g2", root=Path("/opt/pdks")), "sg13g2_dfrbp_1")
+    values = [(1, 0, 1), (1, 1, 1), (0, 0, 1), (0, 1, 1), (1, 0, 1)]
+    vectors = [dict(zip(("D", "CLK", "RESET_B"), value)) for value in values]
+    result = simulate_events(graph, vectors)
+    assert result.ok, result.diagnostics
+    assert [event.outputs for event in result.events] == [
+        {"Q": "X", "Q_N": "X"}, {"Q": "1", "Q_N": "0"},
+        {"Q": "1", "Q_N": "0"}, {"Q": "0", "Q_N": "1"},
+        {"Q": "0", "Q_N": "1"}]
+    assert all(event.nodes["Q"].strength == 1_000_000.0 for event in result.events)
