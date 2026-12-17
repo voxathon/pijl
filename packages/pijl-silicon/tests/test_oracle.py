@@ -1013,6 +1013,100 @@ class ArbitraryLayoutOracleTests(unittest.TestCase):
             self.assertTrue((work / "evidence/negative_control/comp.out").is_file())
 
 
+
+class RoutedLvsControlTests(unittest.TestCase):
+    def test_reference_and_separate_strict_results_preserve_red_labels(self):
+        module = load("routed_lvs")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            gds = root / "inverter.gds"
+            gds.write_bytes(b"caller supplied routed GDS; external execution is mocked")
+            extracted = root / "work/top_magic_extract.spice"
+            extracted.parent.mkdir()
+            extracted.write_text(".subckt inverter I ZN VDD VSS VNW VPW\n.ends\n")
+            original_magic = module.execute_magic
+            original_compare = module.compare_netlists
+            def fake_magic(*args, **kwargs):
+                self.assertEqual(args[1], "inverter")
+                return {"drc": {"clean": True, "drc_count": 0},
+                        "extraction": {"valid": True, "netlist": str(extracted)}}
+            calls = []
+            def fake_compare(reference, layout, cell, family, evidence, **kwargs):
+                calls.append(cell)
+                evidence.mkdir(exist_ok=True)
+                if cell == "inverter":
+                    text = ("y |ZN **Mismatch**\n"
+                            "a |I **Mismatch**\n")
+                    return {"valid": False, "mismatch_valid": False,
+                            "circuits_match_uniquely": True,
+                            "netlists_match_uniquely": True,
+                            "pin_mismatch_reported": True,
+                            "comparison_log_tail": text, "command": ["netgen-lvs"]}
+                if "removed_device" in evidence.name:
+                    return {"valid": False, "mismatch_valid": True,
+                            "not_checked_reported": False,
+                            "command": ["netgen-lvs"]}
+                return {"valid": True, "mismatch_valid": False,
+                        "not_checked_reported": False,
+                        "command": ["netgen-lvs"]}
+            module.execute_magic = fake_magic
+            module.compare_netlists = fake_compare
+            try:
+                report = module.verify_routed(gds, "inverter", root / "evidence",
+                                              pdk_root=Path("/opt/pdks"))
+            finally:
+                module.execute_magic = original_magic
+                module.compare_netlists = original_compare
+            self.assertEqual(calls, ["gf180mcu_fd_sc_mcu7t5v0__inv_1",
+                                     "inverter", "gf180mcu_fd_sc_mcu7t5v0__inv_1"])
+            self.assertTrue(report["child_lvs_match"])
+            self.assertFalse(report["lvs_match"])
+            self.assertTrue(report["negative_control_detected"])
+            self.assertFalse(report["valid"])
+            self.assertEqual([(r["reference"], r["layout"]) for r in
+                              report["controls"]["logical_top"]["pin_mismatch_rows"]],
+                             [("y", "ZN"), ("a", "I")])
+            self.assertEqual(len(calls), 3)
+            ref = root / "evidence/work/inverter.reference.cdl"
+            text = ref.read_text()
+            self.assertIn(".SUBCKT gf180mcu_fd_sc_mcu7t5v0__inv_1 I ZN VDD VNW VPW VSS", text)
+            self.assertIn("X0 a y VDD VNW VPW VSS gf180mcu_fd_sc_mcu7t5v0__inv_1", text)
+            self.assertNotIn(".SUBCKT inverter I ZN", text)
+            self.assertTrue(report["controls"]["removed_device_edit"]["preflight"]["valid"])
+
+    def test_all_gates_are_required_independently(self):
+        module = load("routed_lvs")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            gds = root / "nand2.gds"
+            gds.write_bytes(b"mock GDS")
+            netlist = root / "work/top_magic_extract.spice"
+            netlist.parent.mkdir()
+            netlist.write_text(".subckt nand2 A1 A2 ZN VDD VSS VNW VPW\n.ends\n")
+            original_magic = module.execute_magic
+            original_compare = module.compare_netlists
+            module.execute_magic = lambda *args, **kwargs: {
+                "drc": {"clean": False, "drc_count": 2},
+                "extraction": {"valid": True, "netlist": str(netlist)}}
+            def fake_compare(reference, layout, cell, family, evidence, **kwargs):
+                evidence.mkdir(exist_ok=True)
+                if "removed_device" in evidence.name:
+                    return {"valid": False, "mismatch_valid": True,
+                            "not_checked_reported": False}
+                return {"valid": True, "comparison_log_tail": ""}
+            module.compare_netlists = fake_compare
+            try:
+                report = module.verify_routed(gds, "nand2", root / "evidence",
+                                              pdk_root=Path("/opt/pdks"))
+            finally:
+                module.execute_magic = original_magic
+                module.compare_netlists = original_compare
+            self.assertTrue(report["lvs_match"])
+            self.assertTrue(report["child_lvs_match"])
+            self.assertFalse(report["drc_clean"])
+            self.assertFalse(report["valid"])
+            self.assertIn("Magic DRC is not clean", report["failure"])
+
 class LayoutContractDiagnosticTests(unittest.TestCase):
     """Small synthetic records test diagnostics, never fabricated LVS evidence."""
 
