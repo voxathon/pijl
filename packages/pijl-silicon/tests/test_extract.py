@@ -966,7 +966,8 @@ def test_grounded_overlap_and_sideoverlap_are_exact_substrate_decomposition(
         component["capacitance_farad"], rel=1e-15)
     assert report["nets"][0]["capacitance_farad"] == pytest.approx(
         component["capacitance_farad"], rel=1e-15)
-    assert report["coverage"]["interlayer_overlap_capacitance"] is False
+    expected_overlap = ["m2/m1"] if family == "gf180mcu" else False
+    assert report["coverage"]["interlayer_overlap_capacitance"] == expected_overlap
     assert report["coverage"]["interlayer_sideoverlap_capacitance"] is False
     assert report["coverage"]["sidewall_shielding"] is False
     assert report["magic_agreement"] is None
@@ -987,7 +988,68 @@ def test_real_three_pdk_overlap_sideoverlap_preserve_grounded_totals():
                 terms = component["substrate_interactions"]
                 assert sum(term["capacitance_farad"] for term in terms.values()
                            ) == pytest.approx(component["capacitance_farad"], rel=1e-15)
-        assert report["coverage"]["interlayer_overlap_capacitance"] is False
+        expected_overlap = ["m2/m1"] if family == "gf180mcu" else False
+        assert report["coverage"]["interlayer_overlap_capacitance"] == expected_overlap
         assert report["coverage"]["interlayer_sideoverlap_capacitance"] is False
         assert report["status"] == "partial"
         assert report["magic_agreement"] is None
+
+
+def test_gf180_m2_over_m1_defaultoverlap_projected_area_and_net_order():
+    """Installed 59.027 aF/um2 term is an explicit pairwise capacitor."""
+    from pijl_silicon.extract.geometry import union
+    from pijl_silicon.extract.parasitics import physical_parasitics
+
+    model = process("gf180mcu")
+    # The positive projected overlap is 0.5 x 0.4 um = 0.2 um2.
+    lower = ((0, 0), (0, 1000), (1000, 1000), (1000, 0), (0, 0))
+    upper = ((500, 300), (500, 700), (1500, 700), (1500, 300), (500, 300))
+    grounded_totals = []
+    for nets in ((("LOW", {"m1": union([lower])}), ("HIGH", {"m2": union([upper])})),
+                 (("HIGH", {"m2": union([upper])}), ("LOW", {"m1": union([lower])}))):
+        report, grounded = physical_parasitics(nets, model)
+        assert len(report["interlayer_overlap_capacitances"]) == 1
+        coupling = report["interlayer_overlap_capacitances"][0]
+        assert coupling["from_net"] == "HIGH"
+        assert coupling["to_net"] == "LOW"
+        assert coupling["top_layer"] == "m2"
+        assert coupling["bottom_layer"] == "m1"
+        assert coupling["overlap_area_nm2"] == 200_000
+        assert coupling["overlap_cap_af_um2"] == 59.027
+        assert coupling["capacitance_farad"] == pytest.approx(59.027 * 0.2e-18)
+        # The existing coupling list is the downstream SPICE/STA interface.
+        assert report["coupling_capacitances"] == [coupling]
+        assert report["coverage"]["interlayer_overlap_capacitance"] == ["m2/m1"]
+        assert report["status"] == "partial"
+        assert report["magic_agreement"] is None
+        grounded_totals.append(grounded)
+    # This pairwise term neither mutates nor folds into grounded capacitance.
+    assert grounded_totals[0] == grounded_totals[1]
+
+
+def test_gf180_m2_over_m1_defaultoverlap_rejects_zero_and_nonoverlapping_area():
+    from pijl_silicon.extract.geometry import union
+    from pijl_silicon.extract.parasitics import physical_parasitics
+
+    model = process("gf180mcu")
+    lower = ((0, 0), (0, 1000), (1000, 1000), (1000, 0), (0, 0))
+    for upper in (((1000, 0), (1000, 1000), (2000, 1000), (2000, 0), (1000, 0)),
+                  ((1001, 0), (1001, 1000), (2000, 1000), (2000, 0), (1001, 0))):
+        report, _ = physical_parasitics((("LOW", {"m1": union([lower])}),
+                                         ("HIGH", {"m2": union([upper])})), model)
+        assert report["interlayer_overlap_capacitances"] == []
+
+
+def test_existing_real_three_pdk_overlap_reports_remain_partial():
+    """Adding the bounded GF180 term does not turn the matrix into parity."""
+    for family, top in (("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__inv_1"),
+                        ("sky130", "sky130_fd_sc_hd__inv_1"),
+                        ("ihp-sg13g2", "sg13g2_inv_1")):
+        loaded = pdk.load(family)
+        result = extract(read_gds(loaded.cell_gds_path), loaded, top=top)
+        report = result.as_dict()["parasitics"]
+        assert report["status"] == "partial"
+        assert report["magic_agreement"] is None
+        assert report["coverage"]["interlayer_sideoverlap_capacitance"] is False
+        assert report["coverage"]["sidewall_shielding"] is False
+        assert report["coverage"]["distributed_network"] is False

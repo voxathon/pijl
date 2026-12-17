@@ -40,10 +40,14 @@ class Process:
     # Values are aF/um^2 and um respectively, as written in the installed deck.
     sidewall_cap_af_um2: Mapping[str, float] | None = None
     sidewall_offset_um: Mapping[str, float] | None = None
+    # Explicit top-to-bottom defaultoverlap projected-area terms (aF/um^2).
+    interlayer_overlap_attofarad: Mapping[str, Mapping[str, float]] | None = None
 
     def __post_init__(self):
         if self.via_aliases is None:
             object.__setattr__(self, "via_aliases", {})
+        if self.interlayer_overlap_attofarad is None:
+            object.__setattr__(self, "interlayer_overlap_attofarad", {})
 
 
 def _gf180() -> Process:
@@ -67,6 +71,9 @@ def _gf180() -> Process:
         {"Via1": "m2c", "Via2": "m3c"},
         sidewall_cap_af_um2={"m1": 33.896, "m2": 45.790, "m3": 54.507},
         sidewall_offset_um={"m1": 0.034, "m2": 0.116, "m3": 0.188},
+        # Exact nominal deck entry:
+        # defaultoverlap allm2 metal2 allm1 metal1 59.027
+        interlayer_overlap_attofarad={"m2": {"m1": 59.027}},
     )
 
 
