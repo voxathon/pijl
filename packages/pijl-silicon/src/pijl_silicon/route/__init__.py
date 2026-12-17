@@ -24,6 +24,7 @@ from importlib import import_module
 
 def_io = import_module("pijl_silicon.io.def")
 from ..io import lef as lef_io
+from .geometry import PhysicalPin
 
 
 class RouteError(ValueError):
@@ -102,6 +103,7 @@ class RouteResult:
     nets: tuple[RoutedNet, ...]
     layers: tuple[RoutingLayer, ...]
     metrics: dict[str, object]
+    physical_pins: tuple[PhysicalPin, ...] = ()
 
     def json(self) -> str:
         """Canonical, human-readable routing report (LF line endings)."""
@@ -126,6 +128,15 @@ class RouteResult:
                                 "lower": v.lower, "upper": v.upper,
                                 "cut": v.cut} for v in n.vias]}
                      for n in self.nets],
+            # Source-backed instance physical terminals are deliberately
+            # separate from routed DEF NETS: no one-terminal nets or global
+            # supply/well connectivity is fabricated here.
+            "physical_pins": [{"vertex": p.vertex, "instance": p.instance,
+                               "pin": p.pin, "net": p.net, "layer": p.layer,
+                               "point": {"x": p.point[0], "y": p.point[1]},
+                               "box": list(p.box), "source": "placed_lef_port_rect",
+                               "scope": "instance"}
+                              for p in self.physical_pins],
             "metrics": dict(self.metrics),
         }
 
@@ -689,8 +700,9 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     layers = _layer_models(pdk)
     macros = _macro_geometry(pdk)
     try:
-        from .geometry import macro_geometry, pin_access
+        from .geometry import macro_geometry, pin_access, physical_pin_geometry
         geometry = macro_geometry(doc, macros, {x.name: x.index for x in layers})
+        physical_pins = physical_pin_geometry(doc, macros, layers)
     except ValueError as exc:
         raise RouteError(str(exc)) from exc
     pin_rects = geometry.pins
@@ -824,7 +836,8 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                           "unrouted_nets": 0,
                           "drc": {"ours": None, "oracle": None, "agree": None},
                           "lvs": {"pass": None},
-                          "routing_algorithm": "obstruction-aware-gridded-astar-v2"})
+                          "routing_algorithm": "obstruction-aware-gridded-astar-v2"},
+                         physical_pins)
     _connectivity(result.nets, pin_points)
     return result
 

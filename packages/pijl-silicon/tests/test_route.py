@@ -279,6 +279,54 @@ def test_real_place_to_route_def_json_gds_cli_model(tmp_path):
     assert defio.read(tmp_path / "routed.def").pins[0].value("LAYER") == "Metal1"
 
 
+@slow
+def test_gf180_physical_pin_graph_preserves_real_supply_and_well_geometry():
+    """Physical LEF pins are explicit without fabricating routed DEF nets."""
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text
+    source = Path(__file__).parents[1] / "designs/inverter/v1/generic.json"
+    process = pdk.load("gf180mcu")
+    placed = defio.parse(text(place(process, json.loads(source.read_text()),
+                                   seed=0, iterations=0)))
+    result = route(placed, process, seed=0)
+
+    # These controls are the exact source-rectangle centres; extraction/e11b
+    # independently confirmed their scaled locations as Magic points.  The
+    # route graph derives them from source LEF rectangles, never from labels.
+    magic_points = {
+        ("VDD", "Metal1"): (3360, 15680),
+        ("VSS", "Metal1"): (1840, 9300),
+        ("VNW", "Nwell"): (3360, 13950),
+        ("VPW", "Pwell"): (3360, 9170),
+    }
+    assert {(pin.net, pin.layer) for pin in result.physical_pins} == set(magic_points)
+    assert len(result.physical_pins) == 6  # VDD/VSS each have a second stem.
+    for key, expected in magic_points.items():
+        candidates = [pin for pin in result.physical_pins
+                      if (pin.net, pin.layer) == key
+                      and pin.box[0] <= expected[0] <= pin.box[2]
+                      and pin.box[1] <= expected[1] <= pin.box[3]]
+        assert len(candidates) == 1
+        pin = candidates[0]
+        assert pin.point == expected
+        assert pin.instance == "inverter/3" and pin.pin == pin.net
+        assert pin.vertex.startswith(f"inverter/3/{pin.net}:{pin.layer}:")
+        x0, y0, x1, y1 = pin.box
+        assert x0 < expected[0] < x1 and y0 < expected[1] < y1
+    assert all(pin.pin not in {"I", "ZN", "a", "y"}
+               for pin in result.physical_pins)
+    assert {net.name for net in result.nets} == {
+        "__port/inverter/1/0", "__port/inverter/2/0"}
+    assert len(result.document.nets) == 2
+
+    emitted = result.as_dict()["physical_pins"]
+    assert [row["vertex"] for row in emitted] == [
+        pin.vertex for pin in result.physical_pins]
+    assert all(row["source"] == "placed_lef_port_rect" for row in emitted)
+    assert all(row["scope"] == "instance" for row in emitted)
+    assert all("points" not in row and "connections" not in row for row in emitted)
+
+
 def test_pin_without_track_has_offgrid_entry_but_no_offgrid_via():
     """sky130 li1 pins between tracks get a wire-only electrical entry."""
     from pijl_silicon.route import ViaGeometry

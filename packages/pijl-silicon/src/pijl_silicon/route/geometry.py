@@ -26,6 +26,24 @@ class Geometry:
     blockers: dict[int, tuple[tuple[int, int, int, int], ...]]
 
 
+@dataclass(frozen=True, slots=True)
+class PhysicalPin:
+    """One source LEF physical supply/well rectangle in placed coordinates.
+
+    ``net`` is the instance-local physical terminal name.  This record is not
+    a DEF net or a claim that separate instances are electrically connected.
+    ``layer`` is a source LEF name because wells have no routing-track index.
+    """
+
+    vertex: str
+    instance: str
+    pin: str
+    net: str
+    layer: str
+    point: tuple[int, int]
+    box: tuple[int, int, int, int]
+
+
 def transform(x: float, y: float, orientation: str) -> tuple[float, float]:
     return {
         "N": (x, y), "S": (-x, -y), "E": (-y, x), "W": (y, -x),
@@ -130,3 +148,54 @@ def pin_access(rects: Sequence[tuple[int, tuple[int, int, int, int]]],
                                    (box[1] + box[3]) // 2)
             out.append(PinAccess(point, box))
     return tuple(sorted(out, key=lambda a: a.point))
+
+
+def physical_pin_geometry(doc, macros: Mapping[str, object], layers) -> tuple[PhysicalPin, ...]:
+    """Expose placed LEF POWER/GROUND PORTs without inventing connectivity.
+
+    Routing-metal and explicit Nwell/Pwell rectangles are retained.  The
+    vertex is the centre of its own source rectangle, never a Magic point,
+    GDS label, neighbouring pin, or extractor-generated attachment.  Wells
+    are physical instance geometry only; this function does not route them.
+    """
+    unit = doc.units_per_micron
+    if not unit or unit <= 0:
+        raise ValueError("placed DEF requires a positive UNITS DISTANCE MICRONS value")
+    supported = {layer.name.lower(): layer.name for layer in layers}
+    supported.update({"nwell": "Nwell", "pwell": "Pwell"})
+    out: list[PhysicalPin] = []
+    for comp in doc.components:
+        place = comp.placement
+        if place is None or place.status == "UNPLACED":
+            raise ValueError(f"component {comp.name} is not placed")
+        try:
+            macro = macros[comp.macro]
+        except KeyError as exc:
+            raise ValueError(f"component {comp.name} references absent LEF macro {comp.macro}") from exc
+        orientation = place.orientation or "N"
+        if orientation not in {"N", "S", "E", "W", "FN", "FS", "FE", "FW"}:
+            raise ValueError(f"unsupported orientation {orientation} for {comp.name}")
+        for pin in macro.pins:  # type: ignore[attr-defined]
+            if pin.use not in {"POWER", "GROUND"}:
+                continue
+            index = 0
+            for port in pin.ports:
+                for layer in port.layers:
+                    source_layer = supported.get(layer.name.lower())
+                    if source_layer is None:
+                        continue
+                    for shape in layer.shapes:
+                        if shape.kind != "RECT":
+                            continue
+                        numbers = shape.numbers()
+                        if len(numbers) < 4:
+                            continue
+                        box = placed_box(numbers, place, orientation, unit)
+                        if box[2] <= box[0] or box[3] <= box[1]:
+                            continue
+                        point = ((box[0] + box[2]) // 2, (box[1] + box[3]) // 2)
+                        vertex = f"{comp.name}/{pin.name}:{source_layer}:{index}"
+                        out.append(PhysicalPin(vertex, comp.name, pin.name,
+                                               pin.name, source_layer, point, box))
+                        index += 1
+    return tuple(out)
