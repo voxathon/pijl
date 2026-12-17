@@ -1254,46 +1254,55 @@ def test_real_nonzero_route_gds_coupling_changes_elmore_as_derived(tmp_path, fam
 
 
 @pytest.mark.slow
-def test_gf180_edge_specific_combinational_arc_has_graph_candidates(gf_library) -> None:
-    """Liberty combinational_rise restricts only the output transition.
+@pytest.mark.parametrize(("cell", "related", "edge"), [
+    ("gf180mcu_fd_sc_mcu7t5v0__icgtn_1", "CLKN", "rise"),
+    ("gf180mcu_fd_sc_mcu7t5v0__icgtp_1", "CLK", "fall"),
+])
+def test_gf180_edge_specific_combinational_arc_has_graph_candidates(
+        gf_library, cell: str, related: str, edge: str) -> None:
+    """Liberty edge-specific arcs restrict only their output transition.
 
-    The installed ICG has a CLKN->Q arc with only cell_rise/rise_transition.
-    Its positive_unate sense means only an input rise can propagate; before the
-    edge filter, launch_slew incorrectly excluded that candidate as well.
+    The installed ICGs have clock->Q arcs with just one cell/transition
+    table. Their positive_unate sense means only the corresponding input
+    edge can propagate; the old launch_slew rule excluded that edge too.
     """
-    cell = "gf180mcu_fd_sc_mcu7t5v0__icgtn_1"
+    from dataclasses import replace
+    from pijl_silicon.sta.graph import Netlist, _Engine, PinState, Transition
+
     arcs = [arc for arc in gf_library.arcs[(cell, "Q")]
-            if arc.timing_type == "combinational_rise"]
+            if arc.timing_type == f"combinational_{edge}"]
     assert len(arcs) == 1
     arc = arcs[0]
-    assert set(arc.delay) == {"cell_rise"}
-    assert set(arc.transition) == {"rise_transition"}
+    assert arc.related_pin == related
+    assert arc.conditional
+    assert set(arc.delay) == {f"cell_{edge}"}
+    assert set(arc.transition) == {f"{edge}_transition"}
     assert arc.sense == "positive_unate"
 
-    from pijl_silicon.sta.graph import Netlist, _Engine, PinState, Transition
     design = Netlist.from_dict({
         "cells": [{"id": "u0", "kind": cell}],
         "inputs": [{"name": "clock"}], "outputs": [{"name": "q"}],
         "nets": [{"name": "clock", "drivers": [{"pin": "clock"}],
-                  "loads": [endpoint("u0", "CLKN")]},
+                  "loads": [endpoint("u0", related)]},
                  {"name": "q", "drivers": [endpoint("u0", "Q")],
                   "loads": [{"pin": "q"}]}]}, gf_library)
     engine = _Engine(design, gf_library, {}, {}, {"*": 20e-12}, {}, 20e-12)
     engine.net_loads["q"] = 1e-15
     engine.output_loads["q"] = 1e-15
-    # Isolate this real conditional CLKN->Q arc from the cell's other
-    # unconditional/conditional CLKN arcs, then drive both input edges.
-    engine.library.arcs[(cell, "Q")] = (arc,)
     launch = PinState(Transition(0.0, 20e-12), Transition(0.0, 20e-12))
-    candidates = engine._arc_candidates("u0", "Q", "CLKN", launch, 1e-15)
-    assert [item[0] for item in candidates] == ["rise"]
+    # Use the real table and pin, but isolate this single arc in a fresh
+    # immutable object so the other same-related-pin arcs cannot mask it.
+    isolated = replace(arc, conditional=False)
+    engine.library.arcs[(cell, "Q")] = (isolated,)
+    candidates = engine._arc_candidates("u0", "Q", related, launch, 1e-15)
+    assert [item[0] for item in candidates] == [edge]
     transition, value, selected, _ = candidates[0]
-    assert selected is arc
+    assert selected is isolated
     expected_delay = gf_library.table_seconds(
-        arc.delay["cell_rise"], 20e-12, 1e-15)
+        arc.delay[f"cell_{edge}"], 20e-12, 1e-15)
     assert expected_delay.extrapolated == ()
     assert value.arrival == pytest.approx(expected_delay.value)
     assert gf_library.output_slew_s(value.slew) == pytest.approx(
         gf_library.output_slew_s(gf_library.table_seconds(
-            arc.transition["rise_transition"], 20e-12, 1e-15).value))
-    assert transition == "rise"
+            arc.transition[f"{edge}_transition"], 20e-12, 1e-15).value))
+    assert transition == edge
