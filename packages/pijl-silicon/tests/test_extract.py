@@ -10,6 +10,7 @@ import pytest
 from pijl_silicon import pdk
 from pijl_silicon.extract import ExtractionError, extract, extract_file
 from pijl_silicon.extract.geometry import intersect, subtract, union
+from pijl_silicon.extract.process import process
 from pijl_silicon.io.gds import read as read_gds
 
 
@@ -304,7 +305,9 @@ def test_routed_multiterminal_requires_physical_terminal_geometry():
         extract_routed_rc(result, library, silicon_pdk)
 
 
-def test_gf180_multiterminal_rc_uses_real_def_pin_access(tmp_path):
+@pytest.mark.parametrize("family,routing_layer", [
+    ("gf180mcu", "Metal1"), ("sky130", "li1"), ("ihp-sg13g2", "Metal1")])
+def test_multiterminal_rc_uses_real_def_pin_access(family, routing_layer):
     """Three top pins on a real LEF-width route produce a rooted RC tree."""
     import importlib
     from pijl_silicon.extract.rc import extract_routed_rc
@@ -312,19 +315,22 @@ def test_gf180_multiterminal_rc_uses_real_def_pin_access(tmp_path):
     from pijl_silicon.route.gds import net_gds_boxes
     from pijl_silicon.sta.parasitics import read_parasitics
 
-    silicon_pdk = pdk.load("gf180mcu")
+    silicon_pdk = pdk.load(family)
     defio = importlib.import_module("pijl_silicon.io.def")
     statements = ["VERSION 5.8 ;", "DESIGN top ;", "UNITS DISTANCE MICRONS 2000 ;",
                   "DIEAREA ( 0 0 ) ( 10000 8000 ) ;", "PINS 3 ;"]
     for name, x, y in (("a", 0, 0), ("b", 2000, 0), ("c", 2000, 2000)):
         statements.append(f"- {name} + NET n + DIRECTION INPUT + USE SIGNAL "
-                          f"+ LAYER Metal1 + FIXED ( {x} {y} ) N ;")
+                          f"+ LAYER {routing_layer} + FIXED ( {x} {y} ) N ;")
     statements += ["END PINS", "END DESIGN"]
     document = defio.parse("\n".join(statements))
-    layers = (RoutingLayer("Metal1", 0, "HORIZONTAL", .56, 0, .23, .23),)
+    from pijl_silicon.route.gds import ALIASES
+    models = process(family)
+    layer_name = ALIASES[family][routing_layer.lower()]
+    layers = (RoutingLayer(routing_layer, 0, "HORIZONTAL", .56, 0, .23, .23),)
     net = RoutedNet("n", (("PIN", "a"), ("PIN", "b"), ("PIN", "c")),
                     (Point(0, 0, 0), Point(0, 2000, 0), Point(0, 2000, 2000)))
-    result = RouteResult(document, "gf180mcu", 0, (net,), layers, {})
+    result = RouteResult(document, family, 0, (net,), layers, {})
     from pijl_silicon.io.gds import GDSLibrary, GDSRecord, GDSStructure, BGNSTR, STRNAME, ENDSTR
     from pijl_silicon.route.gds import boundary
     structure = GDSStructure("top", prefix=[GDSRecord(BGNSTR, 0, b"\0" * 24),
@@ -340,8 +346,10 @@ def test_gf180_multiterminal_rc_uses_real_def_pin_access(tmp_path):
     extracted = report["nets"][0]
     assert extracted["root"] == "n:p0"
     assert extracted["terminals"] == {"PIN/a": "n:p0", "PIN/b": "n:p1", "PIN/c": "n:p2"}
+    sheet = float(models.sheet_resistance_ohm[layer_name])
     assert [edge["resistance_ohm"] for edge in extracted["edges"]] == pytest.approx(
-        [.090 * Fraction(1230, 230)] * 2)
+        [sheet * Fraction(1230, 230)] * 2)
+    assert all(node["capacitance_farad"] > 0 for node in extracted["nodes"])
     network = read_parasitics(report)["n"]
     assert network.total_capacitance_f > 0
     assert network.delays["PIN/b"][0] > 0
