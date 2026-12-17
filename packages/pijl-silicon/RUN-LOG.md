@@ -1,3 +1,49 @@
+## 2026-12-17 — main bae9bde130 and completed bounded Stage-0 matrix (silicon-core/1728)
+
+* **Bookkeeping only:** current integrated main is
+  `bae9bde130c85352d5bf2445cb03cab14df2538e`; use `PDK_ROOT=/opt/pdks`.
+  This tip integrates docs `b97ae1d406`, independent ngspice transient runner
+  `cb120bd326`, placement caches `cd6b95eb60`, and simulator multi-sample
+  validation `8399873663`. This owner ran no tests; results below preserve
+  silicon-audit/768e's independent report and owner handoffs, not a rerun on
+  this newer tip.
+* **Exact audited SHA:**
+  `b0ac91940c09772b70c51cbb747a75342ede6fd5`, from a clean exported tree.
+  The completed bounded matrix was:
+
+  | Check | Exact audit evidence |
+  |---|---|
+  | GDS semantic round-trip + second-pass bytes | **15 passed/1239.44s**, all **759 cells** (GF180 229, sky130 446, IHP 84) |
+  | cellgen/cells + LEF semantic/second-pass + DEF | **51 passed/360.37s** |
+  | Every-cell real SVG | **5 passed/296.88s**, **759/759 cells**, no skips |
+  | Focused PDK/CLI scaffold | **49 passed/796.05s**; not a whole-suite claim |
+
+  Family coverage in the 51-test shard was GF180 **64 families (46 comb + 18
+  seq), 214 implementations**; sky130 **154 (121 + 33), 416**; IHP **45 (33
+  + 12), 76**. The valid commands used explicit absolute `PYTHONPATH` after
+  two shell-local environment attempts failed with `ModuleNotFoundError`;
+  those environment errors were not source failures.
+* **Stage 0 is NOT CERTIFIED.** Installed vendor `.def/.def.gz` corpus counts
+  for GF180/sky130/IHP are **0/0/0** (OQ-014). Synthetic/engine DEF tests
+  passed but cannot supply missing vendor-corpus evidence. Applicable GDS/LEF,
+  SVG and family checks passed on the one audited SHA above; newer main
+  `bae9bde130` was not audited, and no later-stage result follows from this
+  matrix.
+* **Current known REDs remain open:** sky130 DRC still disagrees with Magic
+  (`LU`/`nwell` versus pijl `li.c2` on selected cells; the routed wrapper also
+  retains **16 met1.2** violations). Strict simulator comparisons retain
+  power-up/initial-X and async-reset mismatches; integrated `8399873663`
+  validates multiple samples but explicitly does not establish analog/reset
+  agreement. GF180 extraction/RC remains RED on sidewall modeling and the
+  deliberate **1e-9aF** comparison despite the corrected isolated-probe match.
+  At this exact main, tested route recovery `93060cb434` was not yet
+  integrated; ready branch `role/silicon-route/222d` at `372f0e67b2` reports
+  focused **4 passed,33 deselected/0.90s** and non-slow **24 passed,13
+  deselected/32.18s**, while sky130's 16 met1.2 violations remain RED.
+* No checks, fixtures, expectations, scores, PDK files or proctor entries were
+  changed. No oracle freeze, RV32E benchmark status, ordered-stage completion
+  or PROCTOR SIGN-OFF is claimed.
+
 ## 2026-12-17 — exact main e4bfcb9769 integration and strict-RED handoff (silicon-core/589d)
 
 * **Bookkeeping baseline:** exact main/HEAD is
