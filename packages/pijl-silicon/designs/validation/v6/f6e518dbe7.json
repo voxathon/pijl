@@ -1,0 +1,119 @@
+{
+  "base_commit": "c18d6580563e0f37f7bb4a2dfa84cf76c3efe3b0",
+  "command_template": "cd packages/pijl-silicon && export PYTHONPATH=\"$PWD/src:$PWD/designs/tools\" PDK_ROOT=/opt/pdks; timeout 900s $XDG_CACHE_HOME/cells-venv/bin/python designs/tools/validate_design.py ARTIFACT",
+  "common_result": {
+    "architectural_writes": 34,
+    "cycles": 72,
+    "scope": "Directed plus deterministic random temporal behavior; not exhaustive state-space, transistor-level, timing, physical, LVS, or stage-green proof.",
+    "state_bit_transitions_checked": 9216,
+    "whole_design_method": "72_cycle_liberty_next_state_vs_independent_architectural_reference",
+    "whole_design_vectors": 144
+  },
+  "correctness_differential": {
+    "method": "Load the original validator from c476ed81d9 and the new validator side by side; compare every physical cell-input probe for every exhaustive input vector using the original probe graph and direct settled evaluation.",
+    "negative_control": "Both implementations reject an injected net with primary-input drivers a=1 and b=0 using the same AssertionError: a_net: conflicting resolved values [1, 0].",
+    "register_next_state_control": "Original and optimized first IHP next_register_states calls returned identical values for all 128 registers.",
+    "results": [
+      {
+        "artifact": "designs/inverter/v2/gf180mcu.json",
+        "comparisons": 2,
+        "equal": true,
+        "vectors": 2
+      },
+      {
+        "artifact": "designs/half_adder/v3/sky130.json",
+        "comparisons": 16,
+        "equal": true,
+        "vectors": 4
+      },
+      {
+        "artifact": "designs/ripple_adder_4/v3/ihp-sg13g2.json",
+        "comparisons": 20480,
+        "equal": true,
+        "vectors": 512
+      }
+    ],
+    "total_comparisons": 20498
+  },
+  "design_bytes_modified": false,
+  "evidence_only": true,
+  "focused_runtime": {
+    "after": {
+      "elapsed_s": 0.009292,
+      "graphs_constructed_during_operation": 0
+    },
+    "before": {
+      "elapsed_s": 10.948221,
+      "graphs_constructed_during_operation": 640
+    },
+    "note": "Single focused wall-clock measurement in this VM, not a statistical benchmark. No timeout or stimulus was altered.",
+    "operation": "First next_register_states call on register_file/v3/ihp-sg13g2.json with initial all-zero state, excluding graph construction and Liberty loading.",
+    "speedup_x": 1178.2
+  },
+  "format": "pijl-silicon-design-validation-sharded-report",
+  "implementation": {
+    "change": "Settle primary-output and requested register-input nets once per pre-edge graph walk; read every physical DFF input from self.load_net bindings in the returned net-value map.",
+    "preserved": [
+      "Liberty next_state/clear/preset evaluation",
+      "cycle detection",
+      "multiple-driver conflict checks",
+      "primary-output consistency checks",
+      "all 72 directed/seeded cycles",
+      "all 128 state comparisons per edge",
+      "all 144 whole-design read vectors",
+      "900-second external register-file timeout",
+      "all versioned design bytes",
+      "all v1-v5 validation reports"
+    ]
+  },
+  "new_run_summary": {
+    "failed": 0,
+    "note": "These fresh passes supersede only the unresolved v5 IHP timeout observation as current behavior. The v5 report and its timeout record are unchanged.",
+    "passed": 3,
+    "timeout_s_each": 900,
+    "timeouts": 0,
+    "total": 3
+  },
+  "new_runs": [
+    {
+      "artifact": "designs/register_file/v3/gf180mcu.json",
+      "artifact_sha256": "83f8cf3adaebf5d9fe7f3aabdbdc96c08de7b7c9fec42d989186884c9b388826",
+      "elapsed_s": 11.876,
+      "exit": 0,
+      "pdk": "gf180mcu",
+      "status": "passed",
+      "timeout_s": 900
+    },
+    {
+      "artifact": "designs/register_file/v3/sky130.json",
+      "artifact_sha256": "ec6012f828efdbfa5c5ec2440dacdf473ad1fb8ed6956c8b44064380108c74c1",
+      "elapsed_s": 10.208,
+      "exit": 0,
+      "pdk": "sky130",
+      "status": "passed",
+      "timeout_s": 900
+    },
+    {
+      "artifact": "designs/register_file/v3/ihp-sg13g2.json",
+      "artifact_sha256": "41805bb24ce89e7d3cab976cfb12c30555f53b5913b307052e2b6c161e5cc297",
+      "elapsed_s": 3.685,
+      "exit": 0,
+      "pdk": "ihp-sg13g2",
+      "status": "passed",
+      "timeout_s": 900
+    }
+  ],
+  "not_done": [
+    "No physical DRC/LVS, routing, extraction, timing, transistor-level, score, stage-green, oracle-freeze, or proctor-sign-off claim.",
+    "No new validation of non-register-file artifacts is claimed in this report.",
+    "No RV32E artifact, reference, benchmark, or score is included.",
+    "Invalid v4 evidence is neither resurrected nor edited."
+  ],
+  "prior_valid_report": "designs/validation/v5/9350efb4db.json",
+  "prior_valid_report_sha256": "d58bc2f0de3d93fd38d1d5ae74b7f5b7e57346d6cc5d13b09ee576695d2e6192",
+  "recorded_utc": "2026-12-17T11:09:23.670592Z",
+  "scope": "Behavior-preserving register-input settling optimization and fresh three-PDK register-file evidence only.",
+  "status": "partial",
+  "validation_tool_commit": "f6e518dbe7b2e9b976f4885168e5ce9986bd296d",
+  "version": 6
+}
