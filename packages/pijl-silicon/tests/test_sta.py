@@ -1743,3 +1743,82 @@ wrdata {tmp_path / (name + '.dat')} v(a) v(zn)
     assert gf_library.thresholds["slew_lower_threshold_pct_rise"] == 30.0
     assert gf_library.thresholds["slew_upper_threshold_pct_rise"] == 70.0
     assert float(gf_library.thresholds["slew_derate_from_library"]) == 0.5
+
+
+@pytest.mark.slow
+def test_gf180_output_slew_full_rc_junction_control(tmp_path, gf_library):
+    """Preserve REDs while localizing their SPICE/Liberty physical-model gap.
+
+    This is a diagnostic only: changing no timing, extraction, tolerance or
+    oracle code.  Keep every generated RC/source/load element and replace only
+    the extracted transistor junction parameters, then independently install
+    the PDK inv_1 subcircuit at the same terminal binding.
+    """
+    import importlib.util
+    import os
+    import re
+    import subprocess
+    import sys
+
+    oracle_path = DESIGN_ROOT.parent / "oracle" / "extracted_sta_ngspice.py"
+    spec = importlib.util.spec_from_file_location("sta_full_rc_control", oracle_path)
+    assert spec is not None and spec.loader is not None
+    probe = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(probe)
+    env = dict(os.environ, PYTHONPATH=str(DESIGN_ROOT.parent / "src"),
+               PDK_ROOT="/opt/pdks")
+    result = subprocess.run([sys.executable, str(oracle_path), "evidence",
+                             str(tmp_path), "--json", str(tmp_path / "comparison.json")],
+                            cwd=DESIGN_ROOT.parent, env=env, text=True,
+                            capture_output=True, timeout=150)
+    assert result.returncode == 1, result.stdout + result.stderr
+    comparison = json.loads((tmp_path / "comparison.json").read_text())
+    assert comparison["candidate_valid"] is True
+    assert comparison["oracle_valid"] is True
+    assert [Path(error.split(":", 1)[0]).name for error in comparison["errors"]] == [
+        "fall.output_slew_s", "rise.output_slew_s"]
+    summary = comparison["summary_ps"]
+    for transition, expected in (("fall", 73.29578591341004),
+                                 ("rise", 176.39208551942406)):
+        assert summary[f"{transition}.output_slew_s"]["reference"] == pytest.approx(expected)
+    original = (tmp_path / "reference.cir").read_text()
+    source = Path("/opt/pdks/gf180mcuA/libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice")
+    cell = "gf180mcu_fd_sc_mcu7t5v0__inv_1"
+    measured = {}
+    for name, nojunction, installed in (("extracted", False, False),
+                                        ("nojunction", True, False),
+                                        ("installed", False, True)):
+        models = tmp_path / f"{name}.spice"
+        spice = (tmp_path / "extracted.spice").read_text()
+        if nojunction:
+            spice = re.sub(r" ad=[^ ]+ pd=[^ ]+ as=[^ ]+ ps=[^ ]+", "", spice)
+        models.write_text((f".include {source}\n" if installed else "") + spice)
+        deck = original.replace(str(tmp_path / "extracted.spice"), str(models))
+        deck = deck.replace(str(tmp_path / "wave.dat"), str(tmp_path / f"{name}-wave.dat"))
+        if installed:
+            deck = deck.replace("XDUT vss vdd zn i vnw vpw inverter",
+                                "XDUT vss vdd zn i vnw vpw installed")
+            deck = deck.replace("\n.end\n", f"\n.subckt installed VSS VDD ZN I VNW VPW\n"
+                                  f"XI0 I ZN VDD VNW VPW VSS {cell}\n.ends installed\n.end\n")
+        path = tmp_path / f"{name}.cir"
+        path.write_text(deck)
+        run = subprocess.run(["/usr/bin/ngspice", "-b", str(path)],
+                             cwd="/opt/pdks/gf180mcuA/libs.tech/ngspice",
+                             text=True, capture_output=True, timeout=60)
+        assert run.returncode == 0, run.stdout + run.stderr
+        rows = probe.read_waveform(tmp_path / f"{name}-wave.dat")
+        measured[name] = {}
+        for transition, start in (("fall", 100e-12), ("rise", 2.9e-9)):
+            crossings = {pct: probe._cross(rows, 3, 1.8 * pct / 100,
+                                          start, start + 1.5e-9)
+                         for pct in (30, 70)}
+            measured[name][transition] = abs(crossings[70] - crossings[30]) * 1e12
+    assert measured["extracted"] == pytest.approx(
+        {"fall": 73.29578372696324, "rise": 176.3920832638568})
+    assert measured["nojunction"] == pytest.approx(
+        {"fall": 59.513521631972544, "rise": 143.0426104563603})
+    assert measured["installed"] == measured["nojunction"]
+    # Read-only header assertions; never a fitted conversion.
+    assert gf_library.thresholds["slew_lower_threshold_pct_rise"] == 30.0
+    assert gf_library.thresholds["slew_upper_threshold_pct_rise"] == 70.0
+    assert float(gf_library.thresholds["slew_derate_from_library"]) == 0.5

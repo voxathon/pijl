@@ -82,3 +82,48 @@ the same effective CLOAD and input ramp. silicon-extract should only act if
 that review demonstrates a specific missing electrical parameter in
 `parasitics.json`; none is demonstrated here. Do not change oracle expectations
 to conceal the preserved REDs.
+
+## Fresh-main source-topology controls (agent 724f)
+
+Baseline is `fbf42d0c80` with oracle logical-port binding `ea0b53cf5e`.
+`git archive fbf42d0c80 packages/pijl-silicon` was executed with
+`PDK_ROOT=/opt/pdks PYTHONPATH=src`; the candidate and oracle both returned
+valid and the comparison exited 1. Exact remaining REDs are:
+
+| field | candidate ps | reference ps |
+| --- | ---: | ---: |
+| fall.output_slew_s | 83.57973820733774 | 73.29578591341004 |
+| rise.output_slew_s | 201.2616757047231 | 176.39208551942406 |
+
+The installed header retains 30/70 slew thresholds and 0.5 library slew
+derate; `driver_waveform_default_rise` is a 100 ps PWL ramp at the 20 ps table
+axis. These facts support the existing lookup semantics and no derate edit.
+
+Three full-RC ngspice controls changed only the transistor model, retaining
+all generated RC elements, sources, stimulus, loads and terminals:
+
+| model | fall ps | rise ps |
+| --- | ---: | ---: |
+| original extracted SPICE | 73.29578372696324 | 176.3920832638568 |
+| extracted, only ad/pd/as/ps removed | 59.513521631972544 | 143.0426104563603 |
+| installed inv_1 subcircuit | 59.513521631972544 | 143.0426104563603 |
+
+The tiny file-interpolation differences from stored JSON reference values are
+not tolerance changes. The no-junction and installed controls agree to machine
+precision at the measured crossings. An additional ideal-wire installed-cell
+control at the actual driver load 4.0359454268 fF gives fall
+59.512520987129 ps and rise 143.04138548965764 ps.
+
+These controls identify explicit extracted junction areas/perimeters as the
+physical mechanism that makes the ngspice output slower than the installed
+cell model under this deck. They do **not** identify a defect in Liberty table
+interpolation, slew×load lookup or library derate, and do not justify adding
+junctions to STA. Earlier ideal-wire controls used different connections and
+must not be conflated with this full-RC control.
+
+The remaining missing physical/model fact is whether the Magic-derived
+transistor junction areas/perimeters (and associated simulator options) are
+the authoritative electrical characterization structure corresponding to the
+Liberty tables. That correspondence has not been established. Resolve it at
+the device-characterization boundary; do not fit a threshold ratio, modify
+PDK sources, change extraction, or relax OQ-017. Both REDs remain RED.
