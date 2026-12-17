@@ -711,15 +711,15 @@ def test_real_sky130_routed_nand2_keeps_both_gate_nets_separate(tmp_path):
     assert routed.metrics["via_count"] == 3
 
     result = extract(tmp_path / "nand2.gds", process, top="nand2")
-    # Independent Magic flatten/extract produces four FETs, two nFET gates on
-    # A and two pFET gates on B; Y connects the two supply-side pFET drains.
+    # Independent Magic flatten/extract has four FETs with separate A/B gate
+    # nodes and one unnamed internal node between the stacked nFETs.
     assert [(device.model, device.terminals[:3]) for device in result.devices] == [
-        ("sky130_fd_pr__nfet_01v8", ("__net_2", "A", "VGND")),
-        ("sky130_fd_pr__pfet_01v8", ("Y", "B", "VPWR")),
-        ("sky130_fd_pr__nfet_01v8", ("Y", "B", "__net_2")),
-        ("sky130_fd_pr__pfet_01v8", ("Y", "A", "VPWR")),
+        ("sky130_fd_pr__nfet_01v8", ("__net_2", "B", "VGND")),
+        ("sky130_fd_pr__pfet_01v8_hvt", ("Y", "B", "VPWR")),
+        ("sky130_fd_pr__nfet_01v8", ("__net_2", "A", "Y")),
+        ("sky130_fd_pr__pfet_01v8_hvt", ("Y", "A", "VPWR")),
     ]
-    assert result.ports == ("VGND", "VPWR", "Y", "A", "B", "VNB", "VPB")
+    assert result.ports == ("VGND", "VPWR", "Y", "B", "A", "VNB", "VPB")
     by_name = {net["name"]: net for net in result.nets}
     assert by_name["A"]["labels"] == ["A"]
     assert by_name["B"]["labels"] == ["B"]

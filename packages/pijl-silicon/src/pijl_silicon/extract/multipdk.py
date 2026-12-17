@@ -81,11 +81,12 @@ def extract_cmos(source, pdk, top):
     if sky:
         layer_regions = [nonfet, masks("poly"), masks("li1"), masks("metal1")]
         kinds = ["active"] * len(nonfet) + ["poly"] * len(masks("poly")) + ["li1"] * len(masks("li1")) + ["metal1"] * len(masks("metal1"))
-        contact_specs = [(masks("licon"), 3), (masks("mcon"), 2)]
+        contact_specs = [(masks("licon"), {"active", "poly"}, "li1"),
+                         (masks("mcon"), {"li1"}, "metal1")]
     else:
         layer_regions = [nonfet, masks("poly"), masks("metal1")]
         kinds = ["active"] * len(nonfet) + ["poly"] * len(masks("poly")) + ["metal1"] * len(masks("metal1"))
-        contact_specs = [(masks("contact"), 3)]
+        contact_specs = [(masks("contact"), {"active", "poly"}, "metal1")]
     conducting = [region for group in layer_regions for region in group]
     parent = list(range(len(conducting)))
 
@@ -100,23 +101,23 @@ def extract_cmos(source, pdk, top):
         if a != b:
             parent[max(a, b)] = min(a, b)
 
-    # Contacts connect their crossed layers; they are not a substitute for
-    # same-layer connectivity.  Routed GDS writers commonly retain cell pin
-    # geometry and a wire as separate, positively overlapping polygons.  The
-    # layer masks are unioned above, but each union can still contain disjoint
-    # islands.  They become connected when overlapping polygons on that same
-    # layer are flattened into one cell pin or routed wrapper.
-    for index, region in enumerate(conducting):
-        for other in range(index):
-            if kinds[index] == kinds[other] and touches_positive(region, conducting[other]):
-                join(index, other)
-    for contacts, _ in contact_specs:
+    # Contacts connect only their intended adjacent conductor kinds.  A cut's
+    # XY landing can overlap unrelated diffusion or an adjacent gate; blindly
+    # joining every reached region turns that geometric overlap into a short.
+    for contacts, lower_kinds, upper_kind in contact_specs:
         for contact in contacts:
-            reached = [i for i, region in enumerate(conducting) if touches_positive(contact, region)]
-            if len(reached) < 2:
+            lower = [i for i, region in enumerate(conducting)
+                     if kinds[i] in lower_kinds and touches_positive(contact, region)]
+            upper = [i for i, region in enumerate(conducting)
+                     if kinds[i] == upper_kind and touches_positive(contact, region)]
+            if not lower or not upper:
                 raise ExtractionError(f"contact at {contact.bbox} reaches fewer than two conductors")
-            for index in reached[1:]:
-                join(reached[0], index)
+            # A LICON cut is either a gate contact or a diffusion contact, not
+            # both.  Multiple active regions reached by one cut are likewise
+            # not silently shorted together.
+            if len(lower) != 1 or len(upper) != 1:
+                raise ExtractionError(f"ambiguous contact at {contact.bbox}")
+            join(lower[0], upper[0])
     components = {}
     for index in range(len(conducting)):
         components.setdefault(root(index), []).append(index)
