@@ -303,3 +303,71 @@ def test_routed_multiterminal_remains_fail_closed_before_via_matching():
     result.nets[0].connections += (("j", "I"),)
     with pytest.raises(RcExtractionError, match="only two-terminal"):
         extract_routed_rc(result, library, silicon_pdk)
+
+
+def test_real_gf180_routed_inverter_devices_connectivity_and_rc(tmp_path):
+    """Exercise the smallest real route -> GDS -> extraction/RC boundary.
+
+    The generic inverter is deliberately not replaced with a transistor
+    expectation supplied by extraction: routing must preserve its own
+    connectivity while physical extraction recovers the installed cell.
+    """
+    import importlib
+
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text as def_text
+    from pijl_silicon.route import route_file
+    from pijl_silicon.extract.rc import extract_routed_rc
+
+    process = pdk.load("gf180mcu")
+    design_path = Path(__file__).resolve().parents[1] / "designs/inverter/v1/generic.json"
+    design = json.loads(design_path.read_text(encoding="utf-8"))
+    def_io = importlib.import_module("pijl_silicon.io.def")
+    document = def_io.parse(def_text(place(process, design)))
+    routed = route_file(document, process, def_output=tmp_path / "inverter.def",
+                        json_output=tmp_path / "route.json",
+                        gds_output=tmp_path / "inverter.gds")
+    assert routed.metrics["unrouted_nets"] == 0
+    assert routed.metrics["via_count"] == 0
+
+    result = extract(tmp_path / "inverter.gds", process, top="inverter")
+    assert result.ports == ("VSS", "VDD", "y", "a", "VNW", "VPW")
+    assert [(device.model, device.terminals,
+             device.width_um, device.length_um) for device in result.devices] == [
+        ("nfet_05v0", ("y", "a", "VSS", "VPW"), 0.82, 0.6),
+        ("pfet_05v0", ("y", "a", "VDD", "VNW"), 1.22, 0.5),
+    ]
+    assert {net["name"]: net["labels"] for net in result.nets} == {
+        "VSS": ["VSS"], "VDD": ["VDD"], "y": ["ZN", "y"], "a": ["I", "a"],
+    }
+    # Device extraction remains honest about its absent whole-layout RC model;
+    # only the separately requested, GDS-verified routed-wire RC is populated.
+    data = json.loads(result.json())
+    assert data["parasitics"]["status"] == "not_implemented"
+    assert all(net["resistance_ohm"] is None and net["capacitance_farad"] is None
+               for net in data["nets"])
+
+    rc = extract_routed_rc(routed, tmp_path / "inverter.gds", process)
+    assert rc["status"] == "complete"
+    assert rc["coverage"] == {
+        "pdk": "gf180mcu", "vias": False, "coupling_capacitance": False,
+        "geometry": "GDS-verified two-terminal Manhattan routing",
+    }
+    assert [net["name"] for net in rc["nets"]] == [
+        "__port/inverter/1/0", "__port/inverter/2/0",
+    ]
+    for net, resistance, capacitance, terminals in zip(
+        rc["nets"],
+        (0.43160869565217386, 0.8452173913043478),
+        (5.243950188e-17, 9.828366360000003e-17),
+        ({"PIN/a": "__port/inverter/1/0:p0",
+          "inverter/3/I": "__port/inverter/1/0:p1"},
+         {"PIN/y": "__port/inverter/2/0:p0",
+          "inverter/3/ZN": "__port/inverter/2/0:p1"}),
+    ):
+        assert net["terminals"] == terminals
+        assert len(net["edges"]) == 1
+        assert net["edges"][0]["kind"] == "wire"
+        assert net["edges"][0]["resistance_ohm"] == pytest.approx(resistance, rel=1e-12)
+        assert [node["capacitance_farad"] for node in net["nodes"]] == pytest.approx(
+            [capacitance, capacitance], rel=1e-12)
