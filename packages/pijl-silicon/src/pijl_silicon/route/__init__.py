@@ -629,7 +629,7 @@ def _top_pin_geometry(pin, layers: Sequence[RoutingLayer], unit: int):
 
 def _path_geometry(net: RoutedNet, layers: Sequence[RoutingLayer],
                    via_defs: Mapping[tuple[int, int], ViaGeometry],
-                   unit: int) -> list[RouteBox]:
+                   unit: int, die: tuple[int, int, int, int] | None = None) -> list[RouteBox]:
     """Measure emitted wires and via enclosures for subsequent-net blockers."""
     by_name = {layer.name.lower(): layer.index for layer in layers}
     out: list[RouteBox] = []
@@ -637,10 +637,16 @@ def _path_geometry(net: RoutedNet, layers: Sequence[RoutingLayer],
         if a.layer != b.layer or a == b:
             continue
         half = max(1, round(layers[a.layer].width * unit)) / 2
-        out.append(RouteBox(int(round(min(a.x, b.x) - half)),
-                            int(round(min(a.y, b.y) - half)),
-                            int(round(max(a.x, b.x) + half)),
-                            int(round(max(a.y, b.y) + half)), net.name, a.layer))
+        # Match detailed-route geometry at a boundary terminal.  Unlike via
+        # enclosures, a wire can end flush at DIEAREA without losing its
+        # electrical connection to the original boundary pin.
+        x0, y0 = min(a.x, b.x) - half, min(a.y, b.y) - half
+        x1, y1 = max(a.x, b.x) + half, max(a.y, b.y) + half
+        if die is not None:
+            x0, y0 = max(die[0], x0), max(die[1], y0)
+            x1, y1 = min(die[2], x1), min(die[3], y1)
+        out.append(RouteBox(int(round(x0)), int(round(y0)),
+                            int(round(x1)), int(round(y1)), net.name, a.layer))
     for via in net.vias:
         model = next((m for m in via_defs.values() if m.name == via.name), None)
         if model is None:
@@ -778,7 +784,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         total_vias += len(via_models)
         total_length += sum(abs(b.x - a.x) + abs(b.y - a.y)
                             for a, b in zip(path, path[1:]) if a.layer == b.layer)
-        for shape in _path_geometry(routed, layers, via_defs, unit):
+        for shape in _path_geometry(routed, layers, via_defs, unit, doc.die_area):
             layer_indices = {p.layer for p in path}
             # Find the exact layer from the via/wire rectangle by regenerating
             # per-layer geometry below; ownership alone is not sufficient.

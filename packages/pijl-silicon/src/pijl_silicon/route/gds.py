@@ -172,7 +172,7 @@ def net_gds_boxes(result, pdk, *, gds_db_unit: float | None = None):
             resolve(via.cut)
     out=[]
     for net in result.nets:
-        for box in _path_geometry(net,result.layers,via_models,unit):
+        for box in _path_geometry(net,result.layers,via_models,unit,result.document.die_area):
             if box.layer is None:
                 assert box.layer_name is not None
                 layer_name=box.layer_name
@@ -203,7 +203,7 @@ def write_routed_gds(result, path, pdk):
             ((box.layer_name if box.layer is None
               else layer_by_index(result.layers, box.layer).name),
              (box.x0,box.y0,box.x1,box.y1))
-            for box in _path_geometry(net,result.layers,via_models,unit)]
+            for box in _path_geometry(net,result.layers,via_models,unit,result.document.die_area)]
     # Power/body pins not present in placed DEF still need physical wrapper
     # labels for hierarchical LVS.  Their location comes only from actual
     # placed LEF PORT rectangles, never from a cell-name or coordinate guess.

@@ -87,8 +87,13 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
 
     def wire_box(a, b):
         half = max(1, round(layers[a[0]].width * unit)) / 2
-        return (min(a[1], b[1]) - half, min(a[2], b[2]) - half,
-                max(a[1], b[1]) + half, max(a[2], b[2]) + half)
+        # A terminal centred on DIEAREA has only its in-die half available.
+        # Clip the wire, never a via pad: the latter must move to a legal
+        # track so its enclosure remains complete and connected to this wire.
+        return (max(lo_x, min(a[1], b[1]) - half),
+                max(lo_y, min(a[2], b[2]) - half),
+                min(hi_x, max(a[1], b[1]) + half),
+                min(hi_y, max(a[2], b[2]) + half))
 
     def clear_on_layer(layer, geometry, a, b=None, via=False, prior_vias=()):
         # Only the part of a wire/via actually inside its terminal is exempt.
@@ -176,6 +181,9 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
             x0, y0, x1, y1 = rect
             geometry = (a[1] + round(x0 * unit), a[2] + round(y0 * unit),
                         a[1] + round(x1 * unit), a[2] + round(y1 * unit))
+            if not (lo_x <= geometry[0] < geometry[2] <= hi_x
+                    and lo_y <= geometry[1] < geometry[3] <= hi_y):
+                return False
             if not clear_on_layer(layer, geometry, a, b, via=True, prior_vias=prior_vias):
                 return False
         return True
