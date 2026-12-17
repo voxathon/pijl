@@ -13,7 +13,8 @@ import numpy as np
 
 from ..io.gds import GDSLibrary, convert_to_dbu, flatten_gds, read
 from ..pdk.layers import layer_name
-from .geometry import intersect, region_polygons, subtract, touches_positive, union
+from .geometry import (diffusion_terminal_geometry, intersect, region_polygons,
+                       subtract, touches_positive, union)
 from .process import Process, process as process_model
 from .parasitics import physical_parasitics
 
@@ -359,10 +360,18 @@ def extract(source, pdk, top: str | None = None) -> ExtractionResult:
         gate_index = len(nonfet) + next(i for i, r in enumerate(poly_regions) if touches_positive(r, channel))
         gnet = names[net_for_region[gate_index]]
         bnet = bulk_name(is_p, channel)
+        # A diffusion island between adjacent gates is shared: Magic divides
+        # its junction area and perimeter by the number of adjacent channels.
+        # Charging the whole island to every device doubles junction loading
+        # on series stacks (for example, the internal node of a NAND2).
+        drain_area, drain_perimeter = diffusion_terminal_geometry(
+            conducting[left], gate_regions)
+        source_area, source_perimeter = diffusion_terminal_geometry(
+            conducting[right], gate_regions)
         devices.append(Device(f"M{index}", model, (dnet, gnet, snet, bnet),
                               _um(y1 - y0), _um(x1 - x0),
-                              _um2(conducting[left].area_nm2), _um2(conducting[right].area_nm2),
-                              _um(conducting[left].perimeter_nm), _um(conducting[right].perimeter_nm)))
+                              _um2(drain_area), _um2(source_area),
+                              _um(drain_perimeter), _um(source_perimeter)))
 
     # Preserve deterministic, geometry-derived order, not incidental union-find
     # dictionary order.  Port order follows the first net index, as in labels.

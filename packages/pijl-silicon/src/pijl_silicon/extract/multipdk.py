@@ -6,7 +6,8 @@ from fractions import Fraction
 import numpy as np
 
 from ..io.gds import GDSLibrary, convert_to_dbu, flatten_gds, read
-from .geometry import intersect, region_polygons, subtract, touches_positive, union
+from .geometry import (diffusion_terminal_geometry, intersect, region_polygons,
+                       subtract, touches_positive, union)
 
 
 def extract_cmos(source, pdk, top):
@@ -265,11 +266,15 @@ def extract_cmos(source, pdk, top):
         bulk = nwell_bulk_name if is_p else pwell_bulk_name
         if bulk is None:
             raise ExtractionError("missing nwell tie")
+        drain_area, drain_perimeter = diffusion_terminal_geometry(
+            nonfet[left], channels)
+        source_area, source_perimeter = diffusion_terminal_geometry(
+            nonfet[right], channels)
         devices.append(Device(f"M{index}", model,
                               (names[net_for_region[left]], names[net_for_region[gate]], names[net_for_region[right]], bulk),
-                              _um(y1-y0), _um(x1-x0), _um2(nonfet[left].area_nm2),
-                              _um2(nonfet[right].area_nm2), _um(nonfet[left].perimeter_nm),
-                              _um(nonfet[right].perimeter_nm)))
+                              _um(y1-y0), _um(x1-x0), _um2(drain_area),
+                              _um2(source_area), _um(drain_perimeter),
+                              _um(source_perimeter)))
     all_labels = sorted({label for values in public.values() for label in values})
     ports = tuple(label for net in range(net_count) for label in public.get(net, ()))
     if sky:
