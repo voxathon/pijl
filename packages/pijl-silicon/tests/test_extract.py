@@ -371,3 +371,69 @@ def test_real_gf180_routed_inverter_devices_connectivity_and_rc(tmp_path):
         assert net["edges"][0]["resistance_ohm"] == pytest.approx(resistance, rel=1e-12)
         assert [node["capacitance_farad"] for node in net["nodes"]] == pytest.approx(
             [capacitance, capacitance], rel=1e-12)
+
+
+@pytest.mark.slow
+def test_real_sky130_routed_inverter_devices_vias_and_rc(tmp_path):
+    """Smallest real sky130 place -> route -> GDS -> extraction RC boundary."""
+    import importlib
+
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text as def_text
+    from pijl_silicon.route import route_file
+    from pijl_silicon.extract.rc import extract_routed_rc
+
+    process = pdk.load("sky130")
+    design_path = Path(__file__).resolve().parents[1] / "designs/inverter/v1/generic.json"
+    design = json.loads(design_path.read_text(encoding="utf-8"))
+    def_io = importlib.import_module("pijl_silicon.io.def")
+    document = def_io.parse(def_text(place(process, design, seed=0)))
+    routed = route_file(document, process, seed=0,
+                        def_output=tmp_path / "inverter.def",
+                        json_output=tmp_path / "route.json",
+                        gds_output=tmp_path / "inverter.gds")
+    assert routed.metrics["unrouted_nets"] == 0
+    assert routed.metrics["via_count"] == 2
+
+    result = extract(tmp_path / "inverter.gds", process, top="inverter")
+    assert result.ports == ("VGND", "VPWR", "y", "a", "VNB", "VPB")
+    assert [(device.model, device.terminals,
+             device.width_um, device.length_um) for device in result.devices] == [
+        ("sky130_fd_pr__nfet_01v8", ("y", "a", "VGND", "VNB"), 0.65, 0.15),
+        ("sky130_fd_pr__pfet_01v8_hvt", ("y", "a", "VPWR", "VPB"), 1.0, 0.15),
+    ]
+    assert {net["name"]: net["labels"] for net in result.nets} == {
+        "VGND": ["VGND"], "VPWR": ["VPWR"],
+        "y": ["Y", "y"], "a": ["A", "a"],
+    }
+    # Device extraction does not pretend that its device-only netlist already
+    # contains the routed parasitics requested separately below.
+    data = json.loads(result.json())
+    assert data["parasitics"]["status"] == "not_implemented"
+
+    rc = extract_routed_rc(routed, tmp_path / "inverter.gds", process)
+    assert rc["status"] == "complete"
+    assert rc["coverage"] == {
+        "pdk": "sky130", "vias": True, "coupling_capacitance": False,
+        "geometry": "GDS-verified two-terminal Manhattan routing",
+    }
+    assert [net["name"] for net in rc["nets"]] == [
+        "__port/inverter/1/0", "__port/inverter/2/0",
+    ]
+    expected = (
+        ({"PIN/a": "__port/inverter/1/0:p0", "inverter/3/A": "__port/inverter/1/0:p5"},
+         (0.33035714285714285, 0.1607142857142857, 32.0, 13.176470588235292, 9.3),
+         1.217360337e-16),
+        ({"PIN/y": "__port/inverter/2/0:p0", "inverter/3/Y": "__port/inverter/2/0:p6"},
+         (1.1517857142857142, 0.15625, 0.1294642857142857,
+          28.98823529411765, 13.176470588235292, 9.3), 1.692166963e-16),
+    )
+    for net, (terminals, resistances, total_capacitance) in zip(rc["nets"], expected):
+        assert net["terminals"] == terminals
+        assert [edge["kind"] for edge in net["edges"]].count("via") == 1
+        assert [edge["resistance_ohm"] for edge in net["edges"]] == pytest.approx(
+            resistances, rel=1e-12)
+        assert sum(node["capacitance_farad"] for node in net["nodes"]) == pytest.approx(
+            total_capacitance, rel=1e-12)
+        assert all(edge["cut_count"] == 1 for edge in net["edges"]
+                   if edge["kind"] == "via")
