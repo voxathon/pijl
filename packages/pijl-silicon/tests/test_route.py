@@ -933,3 +933,22 @@ def test_seed_rotated_path_root_is_first_reported_terminal(family, version):
             point, _rect = _top_pin_geometry(
                 pin, result.layers, result.document.units_per_micron)
             assert net.points[0] == point
+
+
+def test_gf180_nand2_seeded_path_root_strict_gds_rc():
+    """Seeded component roots remain the reported root through GDS extraction."""
+    from pijl_silicon.place import place
+    from pijl_silicon.route.gds import write_routed_gds
+    from pijl_silicon.extract.rc import extract_routed_rc
+    silicon_pdk = pdk.load("gf180mcu")
+    design = json.loads((Path("designs") / "nand2/v2/gf180mcu.json").read_text())
+    placed = place(silicon_pdk, design, seed=23, iterations=0).def_document()
+    result = route(placed, silicon_pdk, seed=23)
+    net = next(net for net in result.nets if net.name == "__port/nand2/1/0")
+    assert net.connections[0] == ("nand2/4", "A1")
+    assert net.points[0] == Point(0, 4415, 11200)
+    assert ("PIN", "a") in net.connections
+    write_routed_gds(result, Path("/tmp/pijl-route-root-gf180-nand2.gds"), silicon_pdk)
+    report = extract_routed_rc(
+        result, Path("/tmp/pijl-route-root-gf180-nand2.gds"), silicon_pdk)
+    assert len(report["nets"]) == 3
