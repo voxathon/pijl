@@ -322,9 +322,22 @@ def verify(gds: Path, reference: Path | None, family: str, cell: str,
         "mismatch_valid", False)
     report["lvs_match"] = positive
     report["negative_control_detected"] = negative_detected if negative_control else None
-    report["valid"] = bool(report["drc_clean"] and positive and
-                           (negative is False and negative_detected
-                            if negative_control else True))
+    negative_valid = (negative is False and negative_detected
+                      if negative_control else True)
+    report["valid"] = bool(report["drc_clean"] and positive and negative_valid)
+    # Name every failed independent gate.  In particular, a true lvs_match
+    # must not obscure a real Magic DRC failure or imply overall validity.
+    failures = []
+    if not report["drc_clean"]:
+        count = report["drc"].get("count")
+        suffix = f" ({count} violations)" if count is not None else ""
+        failures.append("Magic DRC is not clean" + suffix)
+    if not positive:
+        failures.append("netgen positive LVS did not establish a unique match")
+    if not negative_valid:
+        failures.append("netgen removed-device negative control was not detected")
+    if failures:
+        report["failure"] = "; ".join(failures)
     return report
 
 

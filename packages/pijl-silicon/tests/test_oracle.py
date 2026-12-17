@@ -714,6 +714,38 @@ class ArbitraryLayoutOracleTests(unittest.TestCase):
         self.assertTrue(incomplete["comparison_log_present"])
         self.assertFalse(incomplete["mismatch_valid"])
 
+    def test_overall_valid_failure_names_drc_despite_lvs_and_negative_success(self):
+        module = load("layout_verification")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            reference = root / "reference.cdl"
+            reference.write_text(".subckt inverter a y\nX0 y a nfet W=1u L=1u\n.ends\n")
+            positive = {"valid": True}
+            negative = {"valid": False, "mismatch_valid": True}
+            (root / "x.gds").write_bytes(b"not-a-gds; Magic is mocked below")
+            original = module.compare_netlists
+            module.compare_netlists = lambda *args, **kwargs: (
+                positive if Path(args[4]).name == "self_match" else negative)
+            original_magic = module.execute_magic
+            original_diagnostics = module.interface_diagnostics
+            module.execute_magic = lambda *args, **kwargs: {
+                "drc": {"clean": False, "count": 16},
+                "extraction": {"valid": True, "netlist": str(root / "x.spice")},
+            }
+            module.interface_diagnostics = lambda *args, **kwargs: {}
+            try:
+                report = module.verify(root / "x.gds", reference, "sky130",
+                                       "inverter", root / "evidence")
+            finally:
+                module.compare_netlists = original
+                module.execute_magic = original_magic
+                module.interface_diagnostics = original_diagnostics
+            self.assertTrue(report["lvs_match"])
+            self.assertTrue(report["negative_control_detected"])
+            self.assertFalse(report["valid"])
+            self.assertIn("Magic DRC is not clean (16 violations)", report["failure"])
+            self.assertNotIn("positive LVS", report["failure"])
+
     def test_lvs_predicate_preserves_pin_mismatch_and_no_false_pin_success(self):
         module = load("layout_verification")
         text = ("Port pin A mismatch.\nResult: Circuits match uniquely.\n"
@@ -1108,7 +1140,7 @@ class NetgenInvocationRegressionTests(unittest.TestCase):
             workspace.mkdir()
             reference = root / "reference.cdl"
             extracted = root / "extracted.spice"
-            reference.write_text(".subckt inverter a y\n.ends\n")
+            reference.write_text(".subckt inverter a y\nX0 y a nfet W=1u L=1u\n.ends\n")
             extracted.write_text(".subckt inverter a y\n.ends\n")
             rows = """Netlists match uniquely.
 a |VSS **Mismatch**

@@ -2128,3 +2128,25 @@ updated.  The earlier evidence above, all versioned fixtures, comparison
 predicates, tolerances, oracle scripts and PDK data remain unchanged.  This
 is one GF180 inverter control result, not a stage, parity, freeze or sign-off
 claim.
+
+## OQ-004 continuation — current sky130 wrapper verdict separates DRC from LVS
+
+On `c6a82ebfdb`, the real routed-sky130 inverter focused test was rerun with:
+```
+PDK_ROOT=/opt/pdks DISPLAY=:99 \
+PYTHONPATH=packages/pijl-silicon/src:packages/pijl-silicon/oracle \
+uv run --no-project --with numpy --with scipy --with pytest python -m pytest \
+packages/pijl-silicon/tests/test_oracle.py -q --tb=short \
+-k 'real_sky130_routed_inverter'
+```
+It remains RED. The report has `lvs_match=true`,
+`negative_control_detected=true`, and `valid=false` because Magic reports
+`drc_count=16`, `drc_clean=false`; all 16 retained messages are
+`Metal1 spacing < 0.14um (met1.2)`. The positive netgen comparison completes
+with unique circuit/netlist matches and no pin mismatch. The removed-device
+negative completes as an explicit mismatch with `not_checked_reported=false`.
+Thus this is a physical route/DRC Stage-3 RED, not an LVS acceptance-predicate
+failure and not Stage-0 evidence. No DRC count is ignored and no expectation
+was changed. The wrapper now lists failed gates in its top-level `failure`
+field so a true LVS result cannot hide the DRC cause; `valid` still requires
+DRC clean, positive LVS, and negative detection.
