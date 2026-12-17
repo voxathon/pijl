@@ -43,3 +43,66 @@ Do not route this mismatch to silicon-route, silicon-io, or silicon-oracle:
 their ownership was not implicated by this reproduction. No PDK or oracle
 material was edited, and no agreement, stage, freeze, RV32E, or sign-off claim
 is made.
+
+## Continuation: exact generated-rule direction
+
+Inspection of installed Magic source `DRCtech.c:drcSurround` shows that
+`directional` does **not** create two independent opposite-side enclosure
+requirements. For an `inner`/`non-inner` tile edge it installs a forward
+trigger requiring `outer` through `distance2`, followed (only when that band
+is short) by a reverse check requiring the combined `inner + outer` set
+through `distance`; the reverse-direction pair is installed for the opposite
+edge orientation. `DRCbasic.c:drcTile` performs those searches on the same
+vertical or horizontal edge. Thus the legal xor2 geometry is explained by the
+short outward LI/diffusion band being complemented by material inward from
+that same boundary, including the contact itself. The previous component-bbox
+model omitted this inward contact material.
+
+A temporary `/tmp` Magic probe using LI `[0,-16,34,50]` and ndc `[0,0,34,34]`
+internal units (5 nm/unit) reported no li.5 diagnostic; this is supporting,
+not standalone parity evidence (the deliberately minimal cell reports its
+expected unrelated licon.5a/LU.2 diagnostics). The installed PDK and oracle
+were not edited. Baseline `tests/test_drc.py -q`: **111 passed in 13.92 s**.
+
+## Bounded disposition e523 (2026-12-17): no justified checker correction
+
+The preserved salvage `776fdddc53` was reviewed, not silently stranded.  Its
+86-line combined-material experiment was not ready: the modified expectations
+were contradicted by valid Magic GDS probes, and its real xor2 result still had
+three additional `li.5` errors.  All product/test edits from that salvage were
+reverted for this disposition; `43f74aab02` and this document retain the
+source and oracle evidence.
+
+Three candidate models were executed against the real cell and rejected:
+
+* opposite-side reach through combined material, with a short-forward-band
+  trigger: 29 pijl violations, including the three unrelated `li.5` errors;
+* same-edge reach through combined material: 47 violations;
+* perpendicular reach with corner-adjusted extents: 39 violations.
+
+A perpendicular conjunction using the component bbox returned to the original
+two mismatches, but added no independently justified correction and was not
+kept.  These are diagnostic results, not candidate fixes or claims of general
+Magic equivalence.
+
+Independent Magic controls used temporary GDS files and the established
+`oracle/compare_cell_drc.py:magic()` path (`PDK_ROOT=/opt/pdks`, installed
+sky130A deck).  Magic returned `valid=True`, zero `li.5` diagnostics, and zero
+total diagnostics for all three one-sided/small-contact controls that the
+salvage expected to fail:
+
+* cut `[20,20,28,28]`, outer `[0,20,50,28]`;
+* cut `[120,120,160,160]`, outer `[95,100,205,220]`;
+* cut `[0,0,34,34]`, outer `[-35,-34,69,68]`.
+
+Earlier direct Magic paint probes with negative coordinates were rejected by
+the PDK PUA constraints and were discarded as evidence.  No fixture, oracle
+script, PDK file, rule, tolerance, or existing passing check was changed.
+
+Final baseline verification: `PDK_ROOT=/opt/pdks PYTHONPATH=src uv run
+--no-project --with numpy --with pytest python -m pytest tests/test_drc.py -q`
+from `packages/pijl-silicon` = **111 passed in 3.96s**.  The full oracle command
+above still gives Magic reason counts `{LU.2: 6, LU.3: 7, nwell.4: 1}` and
+pijl counts `{LU.2: 6, LU.3: 7, li.5#2: 1, licon.5c#2: 1, nwell.4: 1}`, with exactly the two
+ours-only locations listed above.  The mismatch remains open and RED; there is
+no stage, parity, freeze, or proctor-sign-off claim.
