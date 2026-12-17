@@ -14,6 +14,7 @@ from ..io.gds import GDSLibrary, convert_to_dbu, flatten_gds, read
 from ..pdk.layers import layer_name
 from .geometry import intersect, region_polygons, subtract, touches_positive, union
 from .process import Process, process as process_model
+from .parasitics import metal1_parasitics
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,16 +91,55 @@ class ExtractionResult:
         return {"schema": 1, "design": self.design, "pdk": self.pdk,
                 "dbu_per_um": str(self.dbu_per_um), "ports": list(self.ports),
                 "devices": [d.as_dict() for d in self.devices],
-                "nets": list(self.nets), "parasitics": {
+                "nets": list(self.nets),
+                "parasitics": dict(self.diagnostics.get("parasitics", {
                     "status": "not_implemented", "nets": [],
                     "magic_agreement": None,
-                    "note": "No wire R/C values are emitted until the full supported physical model is implemented."},
+                    "note": "No wire R/C values are emitted until a supported physical model is implemented."})),
                 "oracle": {"magic": None, "lvs": None},
                 "diagnostics": dict(self.diagnostics)}
 
     def json(self) -> str:
         return json.dumps(self.as_dict(), indent=2, sort_keys=True,
                           ensure_ascii=False, allow_nan=False) + "\n"
+
+
+def _metal1_parasitics(result: ExtractionResult, source, pdk) -> ExtractionResult:
+    """Attach an explicit, real-geometry Metal1 capacitance subset to a result."""
+    layout = convert_to_dbu(flatten_gds(read(source) if not isinstance(source, GDSLibrary) else source,
+                                       result.design, include_text=True), Fraction(1000))
+    identities = {"gf180mcu": ((34, 0), (34, 10)),
+                  "sky130": ((68, 20), (68, 20)),
+                  "ihp-sg13g2": ((8, 0), (8, 0))}.get(pdk.name)
+    if identities is None:
+        raise ExtractionError(f"{pdk.name}: Metal1 extraction identity is unknown")
+    identity, text_identity = identities
+    regions = union([shape.points for shape in layout.shapes
+                     if shape.kind == "boundary" and (shape.layer, shape.datatype) == identity])
+    by_label: dict[str, list] = {}
+    labeled_regions = set()
+    for index, region in enumerate(regions):
+        for shape in layout.shapes:
+            if (shape.kind == "text" and (shape.layer, shape.datatype) == text_identity
+                    and region.contains(int(shape.points[0][0]), int(shape.points[0][1]))):
+                by_label.setdefault(shape.text, []).append(region)
+                labeled_regions.add(index)
+    measurements = []
+    for net in result.nets:
+        net_regions = tuple(dict.fromkeys(
+            region for label in net["labels"] for region in by_label.get(label, ())))
+        # A net can have no public label in an internal layout.  It remains a
+        # zero-valued modeled subset, never a claim of zero total capacitance.
+        measurements.append((net["name"], net_regions))
+    report, capacitances = metal1_parasitics(measurements, process_model(pdk.name))
+    report["model_note"] = report.pop("note")
+    report["unreported_unlabeled_metal1_regions"] = len(regions) - len(labeled_regions)
+    diagnostics = dict(result.diagnostics)
+    diagnostics["parasitics"] = report
+    nets = tuple(dict(net, capacitance_farad=capacitances[net["name"]])
+                 for net in result.nets)
+    return ExtractionResult(result.design, result.pdk, result.dbu_per_um,
+                            result.ports, result.devices, nets, diagnostics)
 
 
 class ExtractionError(ValueError):
@@ -116,7 +156,7 @@ def extract(source, pdk, top: str | None = None) -> ExtractionResult:
     """
     if pdk.name in ("sky130", "ihp-sg13g2"):
         from .multipdk import extract_cmos
-        return extract_cmos(source, pdk, top)
+        return _metal1_parasitics(extract_cmos(source, pdk, top), source, pdk)
     if pdk.name != "gf180mcu":
         raise ExtractionError(f"{pdk.name}: extraction process model not implemented yet")
     process = process_model(pdk.name)
@@ -316,8 +356,10 @@ def extract(source, pdk, top: str | None = None) -> ExtractionResult:
         "device_count": len(devices),
         "unsupported_device_types": [],
         "note": "Device/connectivity slice only; no Magic agreement or parasitic claim."}
-    return ExtractionResult(layout.top, pdk.name, layout.dbu_per_um,
-                            tuple(ports), tuple(devices), tuple(nets), diagnostics)
+    return _metal1_parasitics(
+        ExtractionResult(layout.top, pdk.name, layout.dbu_per_um,
+                         tuple(ports), tuple(devices), tuple(nets), diagnostics),
+        library, pdk)
 
 
 def extract_file(source, pdk, top: str | None = None, *, spice_output=None,
