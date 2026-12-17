@@ -1053,3 +1053,31 @@ def test_existing_real_three_pdk_overlap_reports_remain_partial():
         assert report["coverage"]["interlayer_sideoverlap_capacitance"] is False
         assert report["coverage"]["sidewall_shielding"] is False
         assert report["coverage"]["distributed_network"] is False
+
+@pytest.mark.slow
+def test_real_gf180_nand2_disconnected_public_input_labels_stay_red(tmp_path):
+    """A router path that misses a cell pin must not become a label alias.
+
+    On the seed-23 routed NAND2, the two child input labels are at y=5320 nm,
+    while both horizontal M1 access wires are centred at y=5600 nm with
+    half-width 115 nm.  Their 165 nm edge gap makes the top-level and child
+    spellings physically different nets.  Preserve that hard failure rather
+    than manufacturing a four-transistor connected network.
+    """
+    import importlib
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text as def_text
+    from pijl_silicon.route import route_file
+    defio = importlib.import_module("pijl_silicon.io.def")
+    source = Path(__file__).parents[1] / "designs/nand2/v1/generic.json"
+    process = pdk.load("gf180mcu")
+    placed = defio.parse(def_text(place(process, json.loads(source.read_text()),
+                                       seed=23, iterations=0)))
+    routed = route_file(placed, process, gds_output=tmp_path / "routed.gds", seed=23)
+    assert routed.metrics["unrouted_nets"] == 0  # route's claim, not a connectivity pass
+    with pytest.raises(ExtractionError) as failure:
+        extract(tmp_path / "routed.gds", process, top=routed.document.design)
+    message = str(failure.value)
+    assert "one physical port label occurs on multiple nets" in message
+    assert "A1" in message and "A2" in message
+    assert "[4, 7]" in message and "[5, 6]" in message

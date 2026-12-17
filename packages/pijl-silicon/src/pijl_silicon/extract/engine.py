@@ -1,6 +1,7 @@
 """GDS-to-SPICE extraction; no external tool is used by this engine."""
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 from fractions import Fraction
 import json
@@ -260,7 +261,10 @@ def extract(source, pdk, top: str | None = None) -> ExtractionResult:
     public = {i: sorted(set(values)) for i, values in public_labels.items()}
     flattened = [label for values in aliases.values() for label in values]
     if len(set(flattened)) != sum(len(values) for values in aliases.values()):
-        raise ExtractionError("one physical port label occurs on multiple nets")
+        collisions = {label for label, count in Counter(flattened).items() if count > 1}
+        details = {label: [i for i, values in aliases.items() if label in values]
+                   for label in sorted(collisions)}
+        raise ExtractionError(f"one physical port label occurs on multiple nets: {details}")
     all_labels = sorted({label for values in public.values() for label in values})
     names = {i: ((public.get(i) or aliases.get(i) or [f"__net_{i}"])[0])
              for i in range(len(net_shapes))}
