@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from decimal import Decimal
 
 import pytest
 
@@ -1875,3 +1876,27 @@ def test_magic_cell_rc_missing_execution_cannot_be_valid(tmp_path):
     assert second["returncode"] is None
     assert second["magic_executed"] is False
     assert second["magic_valid"] is False
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    ("family", "cell", "node_count", "coupling_count", "capacitor_count"),
+    [
+        ("sky130", "sky130_fd_sc_hd__inv_1", 6, 10, 15),
+        ("ihp-sg13g2", "sg13g2_inv_1", 4, 3, 6),
+    ],
+)
+def test_real_magic_inv1_whole_cell_rc_other_pdks(
+    tmp_path, family, cell, node_count, coupling_count, capacitor_count
+):
+    module = load("magic_cell_rc")
+    report = module.run_probe(family, cell, Path("/opt/pdks"), tmp_path)
+    assert report["magic_valid"], report["log_tail"]
+    assert report["returncode"] == 0
+    assert len(report["ext"]["nodes"]) == node_count
+    assert len(report["ext"]["coupling_capacitances"]) == coupling_count
+    assert len(report["spice_rc"]["capacitors"]) == capacitor_count
+    assert report["spice_rc"]["resistors"] == []
+    for name, net in report["ext"]["per_net"].items():
+        assert Decimal(net["lumped_resistance_ohm"]) >= 0, name
+        assert Decimal(net["substrate_capacitance_aF"]) >= 0, name

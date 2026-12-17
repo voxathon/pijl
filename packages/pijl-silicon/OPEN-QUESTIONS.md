@@ -2972,3 +2972,71 @@ Focused parser/negative-execution control and the real GF180 run:
 --with pytest python -m pytest -q -p no:cacheprovider
 packages/pijl-silicon/tests/test_oracle.py -k magic_cell_rc` => **2 passed, 91
 deselected**. No OQ-017 content or any prior RED verdict was changed.
+
+### OQ-018 continuation — sky130 and IHP reproducibility after GF180
+
+After the GF180 runs above were reproducible, the same unmodified script was
+run for sky130 `sky130_fd_sc_hd__inv_1` and IHP `sg13g2_inv_1`, twice per PDK.
+Both primary and separate no-coupling controls returned 0 with all validity
+markers. This is Magic execution/decomposition evidence only, not a simulator
+run (hence no IHP ngspice OSDI involvement), netgen/LVS result, pijl
+comparison, or tolerance result.
+
+sky130 uses pinned Ciel hash `354ca965b3ea7bc881dc849e27f00d1e1d7a2376`,
+variant `sky130A`, library `sky130_fd_sc_hd`. Input SHA-256: GDS
+`c7a4b86999b812ed88709210d052b91e1842f1db577e54d0974eeface847550d`, magicrc
+`8e9015078a91fa2a33b86f0983eb3e1f53d51655d8779adbdc3ec851d905590f`, tech
+`bcae555a410e4a15c0eedecec1f1c9498137e6ec0a85384b39d3482e929aa0f3`, extract
+tech `b276dcdf0e381434bd6a6bdf72027551f3cc7f6fc69a9d0f7d6dc44fda91fe99`.
+Primary `.ext`/SPICE/log SHA-256 are
+`1d2b5ee19d530c4d532226717cfd47c73ab9875602649222ef15657929038e8b`,
+`6920facd30c24811ab00f4a8c41d592f5a21797940883b48bc9749b5d5f90898`,
+`4f3e724f60cd7fd39c2512bcc4921c648391b42f4e3f8eb93a9ccdfc6e53765d`.
+Scale is `1000 1 500000`. Lumped R (ohm), substrate C (aF): `A` 807,116.247;
+`Y` 1164,83.6203; `VPWR` 927,180.665; `VGND` 444,216.548; `VPB`
+1042,338.976; substrate `VNB` 0,0. Pairwise C (aF): `A-Y` 45.9032;
+`A-VPWR` 43.3423; `A-VGND` 45.8626; `A-VPB` 39.2371; `Y-VPWR`
+132.973; `Y-VGND` 103.497; `Y-VPB` 15.6915; `VPWR-VGND` 32.6799;
+`VPWR-VPB` 60.2544; `VGND-VPB` 11.6038. There are six nodes, ten coupling
+records, fifteen SPICE C records and no SPICE R records. Magic logged CIF
+unit rescaling by 5 and one off-lambda-grid snap to 2/5; the warning remains
+in the retained log and is not normalized away.
+
+The sky130 no-coupling `.ext` is
+`d7890fd9342c9f0ee2177f5cf9c8bb43ef93c9e6995ba12cd9d4fbd91ee497e8`; its
+node-ground C (aF) is `A` 188.14, `Y` 210.276, `VPWR` 358.676, `VGND`
+334.307, `VPB` 338.976, `VNB` 0. R is unchanged.
+
+IHP uses pinned Ciel hash `e73adb4045731ddec21634146d536380057f6a26`, variant
+`ihp-sg13g2`, library `sg13g2_stdcell`. Input SHA-256: GDS
+`ab9f2802c78935d4463093c24860f9d3f244057a839179fb19fc0243a18cf3f4`, magicrc
+`343ab697e44c477ebe6f6b1111a6eb75f264d1e9e50b739c92ef6267f629dde9`, tech
+`0a0e1666da3fa38d7faefe340576102ddc558727a3f6f7f666e92f50a1dc568d`, extract
+tech `67fabbbece2beb65baf3fc8e6eb8b55668f14d23b83decc60f49d06df8e1896c`.
+Primary `.ext`/SPICE/log SHA-256 are
+`c6826277cde67fcced50cb8ddc09476c5baa8d0559e4d1864fe5f791acea8d0d`,
+`5ee9eea108db70e475a1b6e73815116274ad8372a8bbb711fb72069bb36bf17d`,
+`004a6ec82d96cdbd5e40dee99fece3123301ba2fc21c5cbaf15147e2e6aafb81`.
+Scale is `1000 1 0.5`. Lumped R (ohm), substrate C (aF): `A` 0,178.861;
+`Y` 1,220.446; `VDD` 1,139.979; substrate `VSS` 1,0. Pairwise C (aF):
+`A-Y` 74.4953; `A-VDD` 110.758; `Y-VDD` 180.107. Four nodes, three
+coupling records, six SPICE C records and no SPICE R records. IHP Magic logs
+its non-electrical layer list, tech scaling by 2, and CIF rescaling by 5;
+these warnings are retained. No missing-technology failure was observed.
+
+The IHP no-coupling `.ext` is
+`86945f76e30d6fd5c733c8e8d5a0d3937523f674b88b2fbc5ba0cd0cf6648f3b`; its
+node-ground C (aF) is `A` 238.507, `Y` 241.937, `VDD` 287.988, `VSS` 0.
+R is unchanged.
+
+Replace `gf180mcu` in the OQ-018 commands with `sky130` or `ihp-sg13g2` (cell
+defaults to the corresponding `inv_1`) to reproduce. The focused command
+`PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 uv run --no-project --with numpy
+--with pytest python -m pytest -q -p no:cacheprovider
+packages/pijl-silicon/tests/test_oracle.py::test_real_magic_gf180_inv1_whole_cell_rc
+packages/pijl-silicon/tests/test_oracle.py::test_real_magic_inv1_whole_cell_rc_other_pdks
+packages/pijl-silicon/tests/test_oracle.py::test_magic_cell_rc_parser_scales_and_rejects_missing_execution
+packages/pijl-silicon/tests/test_oracle.py::test_magic_cell_rc_missing_execution_cannot_be_valid`
+returned **5 passed in 6.47s**. Explicit node IDs avoid the existing suite's
+global slow-test deselection; this covers all three real invocations, parser
+scaling, and the no-stale-pass control.
