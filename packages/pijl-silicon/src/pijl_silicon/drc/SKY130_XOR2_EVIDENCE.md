@@ -106,3 +106,45 @@ above still gives Magic reason counts `{LU.2: 6, LU.3: 7, nwell.4: 1}` and
 pijl counts `{LU.2: 6, LU.3: 7, li.5#2: 1, licon.5c#2: 1, nwell.4: 1}`, with exactly the two
 ours-only locations listed above.  The mismatch remains open and RED; there is
 no stage, parity, freeze, or proctor-sign-off claim.
+
+## Bounded derived-plane/corner trace, role/silicon-drc/4adf
+
+No checker or test change was made. Re-ran the full real-cell comparison from
+main and reproduced exactly the same two ours-only boxes, with no Magic-only
+boxes and unchanged LU.2/LU.3/nwell.4 counts.
+
+The pdc/li and pdc/a inputs are the same raw LICON square at
+`[2835,1535,3005,1705]`; the surrounding resolved LI and pdiff are respectively
+`[2785,1485,3085,1735]` and `[2375,1485,3085,2485]`. The independent native
+PDK `.mag` control (`pdiffc` internal box `[567,375,601,409]`) also has zero
+`licon.5c` errors. Thus neither a missing GDS source polygon nor an invalid
+control explains the discrepancy.
+
+Installed Magic `DRCtech.c:drcSurround` says directional checks an adjacent
+side at a corner, not a complete opposite-side pair: if one extension is less
+than `dist`, the adjacent extension must reach `dist`. Its two generated
+cookies search `setR = setM | set2`, not `set2` alone; for `pdc/a` versus
+`*pdiff...` the trigger edge plane is the contact residue plane while the
+second search is on the active plane. The current helper instead requires an
+opposite pair and never includes contact-active paint in the active-plane
+search. This is a concrete source/model discrepancy, but it is not yet a
+validated correction for both RED boxes. In particular, a blanket relaxation
+of directional surround to opposite-side or one-good-side acceptance is not
+justified and was not implemented.
+
+`DRCtech.c:drcGetContactBorder` further confirms that Magic's derived contact
+measurements can use the installed contact border rather than raw-cut edges.
+No border/growth was added speculatively: the exact combined-plane trigger
+geometry and diagnostic coordinates still need focused failing-first controls
+against both the simple directional contract and the real cell. The strict RED
+comparison is preserved for that bounded follow-up.
+
+Attempted the narrow adjacent-corner helper as failing-first tests using the
+exact pdc/li/locali and pdc/a/pdiff boxes. The old helper rejected both good
+boxes and accepted an opposite-X-only enclosure. The adjacent-corner attempt
+then passed the pdc/a case but still reported left, bottom and top violations
+on the fully enclosed pdc/li/locali case; this falsifies the predicate alone as
+a sufficient source-faithful correction. No output was fitted or expectation
+weakened. Product and test files were restored to HEAD and the attempt was not
+committed. The remaining issue is specifically the cross-plane trigger/model,
+not permission to relax the directional rule globally.
