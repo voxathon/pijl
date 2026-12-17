@@ -1036,3 +1036,29 @@ def test_ihp_esd_device_aliases_use_installed_minus_active_declaration():
     assert resolver.selector("hvnmosesd").shape == (0, 4)
     with pytest.raises(drc.engine.UnresolvedSelectorError):
         resolver.selector("hvnmosesd_not_declared")
+
+
+def test_ihp_metal5_type_spellings_use_installed_m5_cif_recipe():
+    # ihp-sg13g2.tech:225 declares metal5,m5,met5 as one Magic type;
+    # ihp-sg13g2-cifin.tech:1043 defines that type's CIF recipe as m5.
+    # Both the compiled definition and its complete sequence need each spelling.
+    raw = {
+        "MET5": [[0, 0, 300, 100]],
+        "MET5TXT": [[400, 0, 700, 100]],
+        "MET5PIN": [[800, 0, 1100, 100]],
+        "MET5RES": [[0, 0, 100, 100]],
+        "MET5SLIT": [[200, 0, 250, 100]],
+    }
+    spec = drc.derived.source_spec("ihp-sg13g2", "/opt/pdks")
+    resolver = drc.derived.DerivedLayerResolver(spec, raw)
+    definition = resolver.definitions["metal5"]
+    assert definition.name == "m5"
+    assert definition.sources == ("MET5", "MET5TXT", "MET5PIN")
+    expected = [
+        [100, 0, 200, 100], [250, 0, 300, 100],
+        [400, 0, 700, 100], [800, 0, 1100, 100],
+    ]
+    for spelling in ("metal5", "m5", "met5"):
+        assert resolver.selector(spelling).tolist() == expected
+    with pytest.raises(drc.engine.UnresolvedSelectorError):
+        resolver.selector("metal5_not_declared")
