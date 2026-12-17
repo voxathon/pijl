@@ -208,3 +208,46 @@ strict real comparison is still `comparison.agreement=false`, with ours-only
 `li.5#2` (635,415)-(805,585) and `licon.5c#2`
 (2835,1535)-(3005,1705); there are no Magic-only records.  No PDK, oracle,
 fixture, tolerance or stage/freeze/sign-off artifact was changed.
+
+## 16ea bounded correction: authoritative complete selector binding
+
+Starting from main `d2512a3bf7f7fa2623253443c0ba6a88ce6eb8d1`, the
+independent baseline reproduced 111 focused tests and exactly two ours-only
+records: `li.5#2` `[635,415,805,585]` and `licon.5c#2`
+`[2835,1535,3005,1705]`, with no Magic-only records.
+
+The `licon.5c#2` defect was independently isolated to `_layer_rects()`.  The
+GDS adapter's exact binding for the complete source selector
+`*pdiff,pfet,scpfet,scpfethvt,ppu,pfethvt,pfetmvt,pfetlvt,rpd` contains the
+two merged rectangles `[175,1485,2105,2485]` and `[2375,1485,3085,2485]`.
+The old checker split that already-resolved key at commas and wildcard matched
+`*pdiff` again, selecting seven separate residue rectangles instead.  Direct
+execution of the unchanged directional helper with the exact outer binding
+returned no diagnostic; the re-expanded outer binding returned the one false
+`licon.5c#2` diagnostic.
+
+This correction follows the installed Magic source rather than relaxing the
+rule: `DRCtech.c:drcSurround` lines 3387-3392 calls
+`DBTechNoisyNameMask(layers2, &set2)` once on the complete selector.  That
+parser splits source tokens and performs residue expansion in
+`DBtechname.c:DBTechNameMask0` lines 676-734.  Repeating only part of that
+expansion on an already-resolved composite key changes the selected tile set.
+`_layer_rects()` now consumes an exact complete-selector binding atomically,
+before its fallback comma parser.  No directional-surround predicate, rule
+threshold, geometry union, tolerance, fixture, PDK or oracle file was changed.
+
+The focused regression has independent controls.  Its positive uses an exact
+composite that encloses the contact while its separate `*pdiff` token does
+not, so token re-expansion fails the control.  Its negative shortens the exact
+composite while giving `*pdiff` generous geometry, so the diagnostic is still
+required and cannot be hidden by the separate token.  The pre-existing test
+that `*hvpdiff` must not match a composite key remains unchanged.
+
+After the correction, `tests/test_drc.py` passed **112/112 in 3.82s**.  The
+same strict real-cell oracle command remains RED with `agreement=false`, but
+`licon.5c#2` is genuinely absent and exactly one ours-only record remains:
+`li.5#2` `[635,415,805,585]`.  Ours reason counts are
+`{LU.2: 6, LU.3: 7, li.5#2: 1, nwell.4: 1}`; Magic counts are
+`{LU.2: 6, LU.3: 7, nwell.4: 1}`.  There are still zero Magic-only records.
+The directional `li.5#2` mismatch is intentionally untouched and no parity,
+stage, freeze or sign-off claim is made.

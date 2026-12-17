@@ -429,6 +429,14 @@ def _layer_rects(layers: Mapping[str, Any], selector: str) -> np.ndarray:
     ``suffix*``/``*prefix`` wildcards are supported.  Aliased layer groups are
     resolved by the deck translator; the checker does not hard-code a PDK.
     """
+    # A GDS adapter binding is the already-resolved result of parsing the
+    # complete Magic selector.  Treat it as atomic: splitting a composite key
+    # and expanding its tokens again can select a different residue set (for
+    # example ``*pdiff,pfet`` versus ``*pdiff``).  This check must precede the
+    # comma parser below; per-token exact bindings remain the fallback for
+    # callers that provide individual source layers instead.
+    if selector in layers:
+        return _merge_layer(parse_rects(layers[selector]))
     names = [s.strip() for s in selector.split(",") if s.strip()]
     chunks = []
     for name in names:
