@@ -155,6 +155,7 @@ class _Engine:
     diagnostics: list[dict[str, Any]] = field(default_factory=list)
     net_loads: dict[str, float] = field(default_factory=dict)
     wire_delays: dict[tuple[str, str], float] = field(default_factory=dict)
+    coupling_records: int = 0
     output_nets: dict[str, str] = field(default_factory=dict, init=False)
     input_nets: dict[str, tuple[str, ...]] = field(default_factory=dict, init=False)
     cell_output_nets: dict[str, tuple[str, ...]] = field(default_factory=dict, init=False)
@@ -177,6 +178,13 @@ class _Engine:
                 # input and a cell-output source. Preserve every source net;
                 # propagate_nets still chooses the maximum arriving state.
                 self.input_nets[load] = self.input_nets.get(load, ()) + (name,)
+
+
+        if self.coupling_records:
+            self.diagnostic(
+                "coupling_worst_case_miller",
+                "Extracted coupling capacitors use conservative opposite-switching 2C at both endpoints",
+                capacitor_count=self.coupling_records)
 
     def diagnostic(self, code: str, message: str, **details: Any) -> None:
         item = {"code": code, "message": message, **details}
@@ -778,6 +786,9 @@ class _Engine:
             "load_model": ("extracted_distributed_elmore_rc" if self.distributed_parasitics and not self.parasitics
                            else "extracted_mixed_rc" if self.distributed_parasitics
                            else "extracted_lumped_rc" if self.parasitics else "fanout"),
+            "coupling_model": ("worst_case_opposite_switching_miller_2x_at_both_endpoints"
+                               if self.coupling_records else None),
+            "coupling_capacitor_count": self.coupling_records,
             "rc_assumption": ("Distributed rooted RC trees; driver sees total C and each receiver adds shared-path-R times downstream-C Elmore delay. No dynamic RC solver or inductance is implied."
                               if self.distributed_parasitics else
                               "Lumped net R/C; driver sees total C and each sink adds R*(sink_C+wire_C/2) Elmore delay. No distributed topology is implied."
@@ -792,6 +803,8 @@ class _Engine:
                 "corner_analysis": "nominal_single_corner_no_min_max_derating",
                 "hold_clock_model": "zero_cycle_same_edge_zero_skew_zero_uncertainty",
                 "conditional_arcs": "included_without_boolean_evaluation",
+                "coupling": ("2C at each endpoint for conservative opposite switching; aggressor windows, direction correlation and crosstalk waveforms are not resolved"
+                             if self.coupling_records else None),
                 "unimplemented_constraint_checks": ["recovery_removal", "minimum_pulse_width", "minimum_period"],
             },
             "paths": sequential_paths, "timing_corner": self.library.name.split("__")[-1],
@@ -876,7 +889,9 @@ def analyze(netlist: Netlist | dict[str, Any] | str | Path, pdk: Any, *,
     lumped, distributed = _parasitics(parasitics)
     engine_args = (design, library, lumped, distributed, input_slew,
                    {key: value for key, value in output_load.items() if key != "*"}, clock_slew)
-    engine = _Engine(*engine_args)
+    coupling_records = (len(parasitics.get("coupling_capacitances", []))
+                        if isinstance(parasitics, dict) else 0)
+    engine = _Engine(*engine_args, coupling_records=coupling_records)
     for name, net in distributed.items():
         driver, loads = design.nets.get(name, (None, ()))
         terminals = set(net.terminals)
