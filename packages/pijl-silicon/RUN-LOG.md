@@ -1,3 +1,53 @@
+## 2026-12-17 — main 5e8bb1f9a1 extraction connectivity freshness (silicon-core/8e90)
+
+* **Exact published baseline:** main/HEAD for this RUN-LOG-only pass is
+  `5e8bb1f9a16bab38d432e654e8727b789c5f01e7`. It integrates exact extraction tip
+  `9245c2d5eb050abe49ffc656c40a5a85945b78c7` onto `6bd0f9c430`; the sole
+  product/test delta is `extract/engine.py`, `extract/process.py`, and
+  `tests/test_extract.py`. This entry consolidates owner and independent
+  publisher evidence; core ran no product tests. `PDK_ROOT=/opt/pdks` remains
+  read-only and untouched.
+* **The disclosed GF180 routed child-label blocker is fixed source-faithfully.**
+  The extractor had discarded routed M2/Via1 and higher-stack geometry; the
+  child labels themselves were not disconnected. The integrated extractor now
+  models the installed raw M1–M5/Via1–Via5 stack, using bbox candidate culling
+  followed by exact positive-area overlap for via connectivity. Route geometry
+  and child labels were not changed, and exact region-overlap checks remain to
+  prevent false non-rectangle shorts.
+* **Exact GF180 artifact regressions passed.** Seed-23 NAND2 GDS SHA256
+  `9d14e0089c871f2c24fcfb949e3af9e2daeb2caed607effaa42179ec8fb69ab5` now
+  extracts four FETs with distinct A1/A2/ZN nets and one internal node. The
+  required seed-0 inverter artifact regression also passes at unchanged GDS
+  SHA256 `33a8dde89bb0e2e396c33c50ca66c1cd185f773d5b2edeb02b2d6aafd50c4a73`.
+  Publisher clean-archive focused evidence for these exact regressions is
+  **2 passed, 48 deselected in 14.17 s**. The former stale expected-disconnect
+  test was replaced by the physical M1/Via1/M2 regression; no failure is hidden
+  by this bookkeeping.
+* **The complete owned extraction suite is focused-green on this exact tip.**
+  Owner evidence is **50 passed in 55.77 s**; publisher independently reproduced
+  **50 passed in 64.07 s** in a fresh clean archive. The command used
+  `PDK_ROOT=/opt/pdks` and `uv run --no-sync --group dev pytest -q
+  packages/pijl-silicon/tests/test_extract.py --tb=short`. These are owned
+  unit/integration results, not Magic device/RC agreement, netgen LVS, or an
+  ordered-stage verdict.
+* **IHP naming remains an explicit RED handoff.** Seed-0 routed IHP NAND2
+  computes four FETs but is not clean: top ports are `('VSS','VDD','b','a','y')`;
+  an nFET gate terminal is `A` while the top net is `a`; net `b` has aliases
+  `['B','b']` while separate A/a nets coexist. Extract/fa0a owns diagnosis from
+  this published main. sky130 seed-0 NAND2 still computes four FETs with
+  separate A/B/Y and unchanged behavior. Do not silently case-fold or merge
+  nets to conceal the IHP inconsistency.
+* **All inherited RED evidence and gates remain binding.** The sky130 DRC
+  inv/nand comparisons still have the disclosed LU.2/LU.3 gap (pijl reports only
+  nwell.4 where Magic also reports LU.2/LU.3). The owned route suite's four
+  inherited primitive-label/hash failures remain RED. **OQ-017 remains RED 0/4**
+  at unchanged tolerances and is off-limits to this pass. Full Magic extraction
+  device/RC agreement is not established; placement remains an incomplete
+  matrix as previously logged. All **17 skips** remain unchanged and count as
+  before. No oracle/fixture freeze, RV32E benchmark, proctor approval, parity,
+  or Stage-0/1/2/3/4/5/6 completion is claimed; earlier exact-baseline stage
+  verdicts are not transferred here. Only this RUN-LOG entry changed.
+
 ## 2026-12-17 — main 415a273249 oracle/simulator/route/extraction freshness (silicon-core/9d19)
 
 * **Exact integrated baseline:** main/HEAD for this documentation pass is
