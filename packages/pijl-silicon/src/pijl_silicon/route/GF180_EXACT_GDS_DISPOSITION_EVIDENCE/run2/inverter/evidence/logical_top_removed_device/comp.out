@@ -1,0 +1,112 @@
+
+Cell gf180mcu_fd_sc_mcu7t5v0__inv_1 disconnected node: VPW
+Cell gf180mcu_fd_sc_mcu7t5v0__inv_1 disconnected node: VSS
+
+Subcircuit summary:
+Circuit 1: gf180mcu_fd_sc_mcu7t5v0__inv_1  |Circuit 2: gf180mcu_fd_sc_mcu7t5v0__inv_1  
+-------------------------------------------|-------------------------------------------
+pfet_05v0 (1)                              |pfet_05v0 (1)                              
+(no matching element)                      |nfet_05v0 (1)                              
+Number of devices: 1 **Mismatch**          |Number of devices: 2 **Mismatch**          
+Number of nets: 4 **Mismatch**             |Number of nets: 6 **Mismatch**             
+---------------------------------------------------------------------------------------
+NET mismatches: Class fragments follow (with fanout counts):
+Circuit 1: gf180mcu_fd_sc_mcu7t5v0__inv_1  |Circuit 2: gf180mcu_fd_sc_mcu7t5v0__inv_1  
+
+---------------------------------------------------------------------------------------
+(no matching net)                          |Net: I                                     
+                                           |  nfet_05v0/2 = 1                          
+                                           |  pfet_05v0/2 = 1                          
+                                           |                                           
+(no matching net)                          |Net: ZN                                    
+                                           |  nfet_05v0/(1|3) = 1                      
+                                           |  pfet_05v0/(1|3) = 1                      
+---------------------------------------------------------------------------------------
+
+---------------------------------------------------------------------------------------
+Net: VNW                                   |Net: VNW                                   
+  pfet_05v0/4 = 1                          |  pfet_05v0/4 = 1                          
+                                           |                                           
+Net: I                                     |Net: VDD                                   
+  pfet_05v0/2 = 1                          |  pfet_05v0/(1|3) = 1                      
+                                           |                                           
+(no matching net)                          |Net: VPW                                   
+                                           |  nfet_05v0/4 = 1                          
+                                           |                                           
+(no matching net)                          |Net: VSS                                   
+                                           |  nfet_05v0/(1|3) = 1                      
+---------------------------------------------------------------------------------------
+
+---------------------------------------------------------------------------------------
+Net: ZN                                    |(no matching net)                          
+  pfet_05v0/(1|3) = 1                      |                                           
+                                           |                                           
+Net: VDD                                   |(no matching net)                          
+  pfet_05v0/(1|3) = 1                      |                                           
+---------------------------------------------------------------------------------------
+DEVICE mismatches: Class fragments follow (with node fanout counts):
+Circuit 1: gf180mcu_fd_sc_mcu7t5v0__inv_1  |Circuit 2: gf180mcu_fd_sc_mcu7t5v0__inv_1  
+
+---------------------------------------------------------------------------------------
+(no matching instance)                     |Instance: nfet_05v00                       
+                                           |  (1,3) = (2,1)                            
+                                           |  2 = 2                                    
+                                           |  4 = 1                                    
+                                           |                                           
+---------------------------------------------------------------------------------------
+Netlists do not match.
+  Flattening non-matched subcircuits gf180mcu_fd_sc_mcu7t5v0__inv_1 gf180mcu_fd_sc_mcu7t5v0__inv_1
+Subcircuit summary:
+Circuit 1: inverter                        |Circuit 2: inverter                        
+-------------------------------------------|-------------------------------------------
+pfet_05v0 (1)                              |pfet_05v0 (1)                              
+(no matching element)                      |nfet_05v0 (1)                              
+Number of devices: 1 **Mismatch**          |Number of devices: 2 **Mismatch**          
+Number of nets: 4 **Mismatch**             |Number of nets: 6 **Mismatch**             
+---------------------------------------------------------------------------------------
+NET mismatches: Class fragments follow (with fanout counts):
+Circuit 1: inverter                        |Circuit 2: inverter                        
+
+---------------------------------------------------------------------------------------
+(no matching net)                          |Net: a                                     
+                                           |  nfet_05v0/2 = 1                          
+                                           |  pfet_05v0/2 = 1                          
+                                           |                                           
+(no matching net)                          |Net: y                                     
+                                           |  nfet_05v0/(1|3) = 1                      
+                                           |  pfet_05v0/(1|3) = 1                      
+---------------------------------------------------------------------------------------
+
+---------------------------------------------------------------------------------------
+Net: VNW                                   |Net: VPW                                   
+  pfet_05v0/4 = 1                          |  nfet_05v0/4 = 1                          
+                                           |                                           
+Net: a                                     |Net: VNW                                   
+  pfet_05v0/2 = 1                          |  pfet_05v0/4 = 1                          
+                                           |                                           
+(no matching net)                          |Net: VDD                                   
+                                           |  pfet_05v0/(1|3) = 1                      
+                                           |                                           
+(no matching net)                          |Net: VSS                                   
+                                           |  nfet_05v0/(1|3) = 1                      
+---------------------------------------------------------------------------------------
+
+---------------------------------------------------------------------------------------
+Net: y                                     |(no matching net)                          
+  pfet_05v0/(1|3) = 1                      |                                           
+                                           |                                           
+Net: VDD                                   |(no matching net)                          
+  pfet_05v0/(1|3) = 1                      |                                           
+---------------------------------------------------------------------------------------
+DEVICE mismatches: Class fragments follow (with node fanout counts):
+Circuit 1: inverter                        |Circuit 2: inverter                        
+
+---------------------------------------------------------------------------------------
+(no matching instance)                     |Instance: gf180mcu_fd_sc_mcu7t5v0__inv_1_0 
+                                           |  (1,3) = (2,1)                            
+                                           |  2 = 2                                    
+                                           |  4 = 1                                    
+                                           |                                           
+---------------------------------------------------------------------------------------
+Netlists do not match.
+Netlists do not match.

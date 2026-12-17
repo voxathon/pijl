@@ -1,0 +1,336 @@
+{
+  "child_lvs_match": true,
+  "controls": {
+    "child_positive": {
+      "circuits_match_uniquely": true,
+      "command": [
+        "netgen-lvs",
+        "-batch",
+        "lvs",
+        "/tmp/route6b79-oracle-2/work/nand2/evidence/work/nand2.reference.cdl gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+        "/tmp/route6b79-oracle-2/work/nand2/evidence/work/top_magic_extract.spice gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+        "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/netgen/gf180mcuA_setup.tcl",
+        "/tmp/route6b79-oracle-2/work/nand2/evidence/child_positive/comp.out"
+      ],
+      "comparison_log_present": true,
+      "comparison_log_tail": "\nSubcircuit summary:\nCircuit 1: gf180mcu_fd_sc_mcu7t5v0__nand2_ |Circuit 2: gf180mcu_fd_sc_mcu7t5v0__nand2_ \n-------------------------------------------|-------------------------------------------\nnfet_05v0 (2)                              |nfet_05v0 (2)                              \npfet_05v0 (2)                              |pfet_05v0 (2)                              \nNumber of devices: 4                       |Number of devices: 4                       \nNumber of nets: 8                          |Number of nets: 8                          \n---------------------------------------------------------------------------------------\nCircuits match uniquely.\nNetlists match uniquely.\n\nSubcircuit pins:\nCircuit 1: gf180mcu_fd_sc_mcu7t5v0__nand2_ |Circuit 2: gf180mcu_fd_sc_mcu7t5v0__nand2_ \n-------------------------------------------|-------------------------------------------\nZN                                         |ZN                                         \nVSS                                        |VSS                                        \nA2                                         |A2                                         \nVDD                                        |VDD                                        \nVNW                                        |VNW                                        \nA1                                         |A1                                         \nVPW                                        |VPW                                        \n---------------------------------------------------------------------------------------\nCell pin lists are equivalent.\nDevice classes gf180mcu_fd_sc_mcu7t5v0__nand2_1 and gf180mcu_fd_sc_mcu7t5v0__nand2_1 are equivalent.\nCircuits match uniquely.\n",
+      "log": "/tmp/route6b79-oracle-2/work/nand2/evidence/child_positive/comp.out",
+      "log_sha256": "1257207033b66b8ebb0ea0a2c0bc7012692a938da2c121b6e0811c5b87d7ac67",
+      "lvs_done": true,
+      "mismatch_valid": false,
+      "missing_pin_reported": false,
+      "netgen_stdout": "/tmp/route6b79-oracle-2/work/nand2/evidence/child_positive/netgen.log",
+      "netlists_match_uniquely": true,
+      "not_checked_reported": false,
+      "pin_lists_equivalent_reported": false,
+      "pin_mismatch_reported": false,
+      "returncode": 0,
+      "valid": true
+    },
+    "child_removed_device": {
+      "circuits_match_uniquely": false,
+      "command": [
+        "netgen-lvs",
+        "-batch",
+        "lvs",
+        "/tmp/route6b79-oracle-2/work/nand2/evidence/child_removed_device/reference.cdl gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+        "/tmp/route6b79-oracle-2/work/nand2/evidence/work/top_magic_extract.spice gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+        "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/netgen/gf180mcuA_setup.tcl",
+        "/tmp/route6b79-oracle-2/work/nand2/evidence/child_removed_device/comp.out"
+      ],
+      "comparison_log_present": true,
+      "comparison_log_tail": "\nCell gf180mcu_fd_sc_mcu7t5v0__nand2_1 disconnected node: VSS\n\nSubcircuit summary:\nCircuit 1: gf180mcu_fd_sc_mcu7t5v0__nand2_ |Circuit 2: gf180mcu_fd_sc_mcu7t5v0__nand2_ \n-------------------------------------------|-------------------------------------------\nnfet_05v0 (1)                              |nfet_05v0 (2) **Mismatch**                 \npfet_05v0 (2)                              |pfet_05v0 (2)                              \nNumber of devices: 3 **Mismatch**          |Number of devices: 4 **Mismatch**          \nNumber of nets: 7 **Mismatch**             |Number of nets: 8 **Mismatch**             \n---------------------------------------------------------------------------------------\nNET mismatches: Class fragments follow (with fanout counts):\nCircuit 1: gf180mcu_fd_sc_mcu7t5v0__nand2_ |Circuit 2: gf180mcu_fd_sc_mcu7t5v0__nand2_ \n\n---------------------------------------------------------------------------------------\nNet: net_0                                 |Net: A2                                    \n  nfet_05v0/(1|3) = 1                      |  pfet_05v0/2 = 1                          \n                                           |  nfet_05v0/2 = 1                          \n                                           |                                           \nNet: VPW                                   |Net: a_245_68#                             \n  nfet_05v0/4 = 1                          |  nfet_05v0/(1|3) = 2                      \n                                           |                                           \nNet: A2                                    |Net: VPW                                   \n  pfet_05v0/2 = 1                          |  nfet_05v0/4 = 2                          \n                                           |                                           \n(no matching net)                          |Net: VSS                                   \n                                           |  nfet_05v0/(1|3) = 1                      \n---------------------------------------------------------------------------------------\nDEVICE mismatches: Class fragments follow (with node fanout counts):\nCircuit 1: gf180mcu_fd_sc_mcu7t5v0__nand2_ |Circuit 2: gf180mcu_fd_sc_mcu7t5v0__nand2_ \n\n---------------------------------------------------------------------------------------\n(no matching instance)                     |Instance: nfet_05v03                       \n                                           |  (1,3) = (2,1)                            \n                                           |  2 = 2                                    \n                                           |  4 = 2                                    \n                                           |                                           \n---------------------------------------------------------------------------------------\nNetlists do not match.\nNetlists do not match.\n",
+      "log": "/tmp/route6b79-oracle-2/work/nand2/evidence/child_removed_device/comp.out",
+      "log_sha256": "e3b4dafa660fb85e54b675456b8d887d40369b0fca9c42eecc465e6426ca63be",
+      "lvs_done": true,
+      "mismatch_valid": true,
+      "missing_pin_reported": false,
+      "netgen_stdout": "/tmp/route6b79-oracle-2/work/nand2/evidence/child_removed_device/netgen.log",
+      "netlists_match_uniquely": false,
+      "not_checked_reported": false,
+      "pin_lists_equivalent_reported": false,
+      "pin_mismatch_reported": true,
+      "returncode": 0,
+      "valid": false
+    },
+    "logical_top": {
+      "circuits_match_uniquely": true,
+      "command": [
+        "netgen-lvs",
+        "-batch",
+        "lvs",
+        "/tmp/route6b79-oracle-2/work/nand2/evidence/work/nand2.reference.cdl nand2",
+        "/tmp/route6b79-oracle-2/work/nand2/evidence/work/top_magic_extract.spice nand2",
+        "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/netgen/gf180mcuA_setup.tcl",
+        "/tmp/route6b79-oracle-2/work/nand2/evidence/logical_top/comp.out"
+      ],
+      "comparison_log_present": true,
+      "comparison_log_tail": "\nSubcircuit summary:\nCircuit 1: gf180mcu_fd_sc_mcu7t5v0__nand2_ |Circuit 2: gf180mcu_fd_sc_mcu7t5v0__nand2_ \n-------------------------------------------|-------------------------------------------\nnfet_05v0 (2)                              |nfet_05v0 (2)                              \npfet_05v0 (2)                              |pfet_05v0 (2)                              \nNumber of devices: 4                       |Number of devices: 4                       \nNumber of nets: 8                          |Number of nets: 8                          \n---------------------------------------------------------------------------------------\nCircuits match uniquely.\nNetlists match uniquely.\n\nSubcircuit pins:\nCircuit 1: gf180mcu_fd_sc_mcu7t5v0__nand2_ |Circuit 2: gf180mcu_fd_sc_mcu7t5v0__nand2_ \n-------------------------------------------|-------------------------------------------\nZN                                         |ZN                                         \nVSS                                        |VSS                                        \nA2                                         |A2                                         \nVDD                                        |VDD                                        \nVNW                                        |VNW                                        \nA1                                         |A1                                         \nVPW                                        |VPW                                        \n---------------------------------------------------------------------------------------\nCell pin lists are equivalent.\nDevice classes gf180mcu_fd_sc_mcu7t5v0__nand2_1 and gf180mcu_fd_sc_mcu7t5v0__nand2_1 are equivalent.\n\nSubcircuit summary:\nCircuit 1: nand2                           |Circuit 2: nand2                           \n-------------------------------------------|-------------------------------------------\ngf180mcu_fd_sc_mcu7t5v0__nand2_1 (1)       |gf180mcu_fd_sc_mcu7t5v0__nand2_1 (1)       \nNumber of devices: 1                       |Number of devices: 1                       \nNumber of nets: 7                          |Number of nets: 7                          \n---------------------------------------------------------------------------------------\nCircuits match uniquely.\nNetlists match uniquely.\n\nSubcircuit pins:\nCircuit 1: nand2                           |Circuit 2: nand2                           \n-------------------------------------------|-------------------------------------------\nVDD                                        |VDD                                        \nVSS                                        |VSS                                        \ny                                          |y                                          \na                                          |a                                          \nb                                          |b                                          \nVNW                                        |VNW                                        \nVPW                                        |VPW                                        \n---------------------------------------------------------------------------------------\nCell pin lists are equivalent.\nDevice classes nand2 and nand2 are equivalent.\nCircuits match uniquely.\n",
+      "log": "/tmp/route6b79-oracle-2/work/nand2/evidence/logical_top/comp.out",
+      "log_sha256": "390e92dd475892dceabfcf9253861c8bddb7ac97099ce6365aaea56145d6a055",
+      "lvs_done": true,
+      "mismatch_valid": false,
+      "missing_pin_reported": false,
+      "netgen_stdout": "/tmp/route6b79-oracle-2/work/nand2/evidence/logical_top/netgen.log",
+      "netlists_match_uniquely": true,
+      "not_checked_reported": false,
+      "pin_lists_equivalent_reported": false,
+      "pin_mismatch_reported": false,
+      "pin_mismatch_rows": [],
+      "returncode": 0,
+      "valid": true
+    },
+    "logical_top_alias_netgen": {
+      "design": "nand2",
+      "equates": [],
+      "failure": "DEF/LEF alias binding validation failed",
+      "returncode": null,
+      "valid": false
+    },
+    "logical_top_removed_alias_netgen": {
+      "design": "nand2",
+      "equates": [],
+      "failure": "DEF/LEF alias binding validation failed",
+      "returncode": null,
+      "valid": false
+    },
+    "logical_top_removed_device": {
+      "circuits_match_uniquely": false,
+      "command": [
+        "netgen-lvs",
+        "-batch",
+        "lvs",
+        "/tmp/route6b79-oracle-2/work/nand2/evidence/child_removed_device/reference.cdl nand2",
+        "/tmp/route6b79-oracle-2/work/nand2/evidence/work/top_magic_extract.spice nand2",
+        "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/netgen/gf180mcuA_setup.tcl",
+        "/tmp/route6b79-oracle-2/work/nand2/evidence/logical_top_removed_device/comp.out"
+      ],
+      "comparison_log_present": true,
+      "comparison_log_tail": "\nCell gf180mcu_fd_sc_mcu7t5v0__nand2_1 disconnected node: VSS\n\nSubcircuit summary:\nCircuit 1: gf180mcu_fd_sc_mcu7t5v0__nand2_ |Circuit 2: gf180mcu_fd_sc_mcu7t5v0__nand2_ \n-------------------------------------------|-------------------------------------------\nnfet_05v0 (1)                              |nfet_05v0 (2) **Mismatch**                 \npfet_05v0 (2)                              |pfet_05v0 (2)                              \nNumber of devices: 3 **Mismatch**          |Number of devices: 4 **Mismatch**          \nNumber of nets: 7 **Mismatch**             |Number of nets: 8 **Mismatch**             \n---------------------------------------------------------------------------------------\nNET mismatches: Class fragments follow (with fanout counts):\nCircuit 1: gf180mcu_fd_sc_mcu7t5v0__nand2_ |Circuit 2: gf180mcu_fd_sc_mcu7t5v0__nand2_ \n\n---------------------------------------------------------------------------------------\nNet: net_0                                 |Net: A2                                    \n  nfet_05v0/(1|3) = 1                      |  pfet_05v0/2 = 1                          \n                                           |  nfet_05v0/2 = 1                          \n                                           |                                           \nNet: VPW                                   |Net: a_245_68#                             \n  nfet_05v0/4 = 1                          |  nfet_05v0/(1|3) = 2                      \n                                           |                                           \nNet: A2                                    |Net: VPW                                   \n  pfet_05v0/2 = 1                          |  nfet_05v0/4 = 2                          \n                                           |                                           \n(no matching net)                          |Net: VSS                                   \n                                           |  nfet_05v0/(1|3) = 1                      \n---------------------------------------------------------------------------------------\nDEVICE mismatches: Class fragments follow (with node fanout counts):\nCircuit 1: gf180mcu_fd_sc_mcu7t5v0__nand2_ |Circuit 2: gf180mcu_fd_sc_mcu7t5v0__nand2_ \n\n---------------------------------------------------------------------------------------\n(no matching instance)                     |Instance: nfet_05v03                       \n                                           |  (1,3) = (2,1)                            \n                                           |  2 = 2                                    \n                                           |  4 = 2                                    \n                                           |                                           \n---------------------------------------------------------------------------------------\nNetlists do not match.\n  Flattening non-matched subcircuits gf180mcu_fd_sc_mcu7t5v0__nand2_1 gf180mcu_fd_sc_mcu7t5v0__nand2_1\nSubcircuit summary:\nCircuit 1: nand2                           |Circuit 2: nand2                           \n-------------------------------------------|-------------------------------------------\nnfet_05v0 (1)                              |nfet_05v0 (2) **Mismatch**                 \npfet_05v0 (2)                              |pfet_05v0 (2)                              \nNumber of devices: 3 **Mismatch**          |Number of devices: 4 **Mismatch**          \nNumber of nets: 7 **Mismatch**             |Number of nets: 8 **Mismatch**             \n---------------------------------------------------------------------------------------\nNET mismatches: Class fragments follow (with fanout counts):\nCircuit 1: nand2                           |Circuit 2: nand2                           \n\n---------------------------------------------------------------------------------------\nNet: b                                     |Net: b                                     \n  pfet_05v0/2 = 1                          |  pfet_05v0/2 = 1                          \n                                           |  nfet_05v0/2 = 1                          \n                                           |                                           \nNet: VPW                                   |Net: VPW                                   \n  nfet_05v0/4 = 1                          |  nfet_05v0/4 = 2                          \n                                           |                                           \nNet: gf180mcu_fd_sc_mcu7t5v0__nand2_10/net |Net: /gf180mcu_fd_sc_mcu7t5v0__nand2_1_0/a \n  nfet_05v0/(1|3) = 1                      |  nfet_05v0/(1|3) = 2                      \n                                           |                                           \n(no matching net)                          |Net: VSS                                   \n                                           |  nfet_05v0/(1|3) = 1                      \n---------------------------------------------------------------------------------------\nDEVICE mismatches: Class fragments follow (with node fanout counts):\nCircuit 1: nand2                           |Circuit 2: nand2                           \n\n---------------------------------------------------------------------------------------\n(no matching instance)                     |Instance: gf180mcu_fd_sc_mcu7t5v0__nand2_1 \n                                           |  (1,3) = (2,1)                            \n                                           |  2 = 2                                    \n                                           |  4 = 2                                    \n                                           |                                           \n---------------------------------------------------------------------------------------\nNetlists do not match.\nNetlists do not match.\n",
+      "log": "/tmp/route6b79-oracle-2/work/nand2/evidence/logical_top_removed_device/comp.out",
+      "log_sha256": "75e261b6797b6cad7e9c10eaecb24ddcb37efa05cf2d380ae534184225da3d34",
+      "lvs_done": true,
+      "mismatch_valid": true,
+      "missing_pin_reported": false,
+      "netgen_stdout": "/tmp/route6b79-oracle-2/work/nand2/evidence/logical_top_removed_device/netgen.log",
+      "netlists_match_uniquely": false,
+      "not_checked_reported": false,
+      "pin_lists_equivalent_reported": false,
+      "pin_mismatch_reported": true,
+      "returncode": 0,
+      "valid": false
+    },
+    "removed_device_edit": {
+      "child": "gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+      "negative_sha256": "9e3075e6e62c8204b3fb77ee626f3de0f7cf1685847ac68d4ce8f7359143a6e3",
+      "preflight": {
+        "added_instances": [],
+        "edited_instance_count": 3,
+        "failure": null,
+        "nonzero_device_comparison_possible": true,
+        "one_instance_removed": true,
+        "original_instance_count": 4,
+        "removed_instances": [
+          "X_i_1 net_0 A2 VSS VPW nfet_05v0 W=8.2e-07 L=6e-07"
+        ],
+        "valid": true
+      },
+      "removed_instance": "X_i_1 net_0 A2 VSS VPW nfet_05v0 W=8.2e-07 L=6e-07",
+      "removed_line_number": 3,
+      "source_unchanged": true
+    }
+  },
+  "def_pin_alias_evidence": {
+    "alias_bindings": [
+      {
+        "instance": "nand2/4",
+        "layout": "A1",
+        "macro": "gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+        "net": "__port/nand2/1/0",
+        "reference": "a"
+      },
+      {
+        "instance": "nand2/4",
+        "layout": "A2",
+        "macro": "gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+        "net": "__port/nand2/2/0",
+        "reference": "b"
+      },
+      {
+        "instance": "nand2/4",
+        "layout": "ZN",
+        "macro": "gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+        "net": "__port/nand2/3/0",
+        "reference": "y"
+      }
+    ],
+    "binding_valid": false,
+    "bindings": [
+      {
+        "instance": "nand2/4",
+        "layout": "A1",
+        "macro": "gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+        "net": "__port/nand2/1/0",
+        "reference": "a"
+      },
+      {
+        "instance": "nand2/4",
+        "layout": "A2",
+        "macro": "gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+        "net": "__port/nand2/2/0",
+        "reference": "b"
+      },
+      {
+        "instance": "nand2/4",
+        "layout": "ZN",
+        "macro": "gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+        "net": "__port/nand2/3/0",
+        "reference": "y"
+      }
+    ],
+    "def": {
+      "path": "/tmp/route6b79-oracle-2/work/nand2/routed.def",
+      "sha256": "3efde0c31f2dfc6458218bb16f16b98858a1a1a3155fde0d47d710111194f09b"
+    },
+    "def_summary": {
+      "components": [
+        {
+          "instance": "nand2/4",
+          "macro": "gf180mcu_fd_sc_mcu7t5v0__nand2_1"
+        }
+      ],
+      "design": "nand2",
+      "top_pins": [
+        "a",
+        "b",
+        "y"
+      ]
+    },
+    "failure": "ValueError: DEF bindings [('a', 'A1'), ('b', 'A2'), ('y', 'ZN')] do not exactly explain netgen mismatches []",
+    "kind": "independent-alias-aware-connectivity-not-strict-lvs",
+    "layout_pin_labels": [
+      "a",
+      "b",
+      "y",
+      "VDD",
+      "VSS",
+      "VNW",
+      "VPW"
+    ],
+    "lef": {
+      "path": "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.ref/gf180mcu_fd_sc_mcu7t5v0/lef/gf180mcu_fd_sc_mcu7t5v0.lef",
+      "sha256": "47dadf84c21b20f558d043c36271632f07b1c2c2a595b118e2e1050ebb74349b"
+    },
+    "physical_ports": [
+      "a",
+      "b",
+      "y",
+      "VDD",
+      "VSS",
+      "VNW",
+      "VPW"
+    ],
+    "physical_ports_preserved": true,
+    "reference_pin_labels": [
+      "a",
+      "b",
+      "y",
+      "VDD",
+      "VSS",
+      "VNW",
+      "VPW"
+    ],
+    "reference_ports": [
+      "a",
+      "b",
+      "y",
+      "VDD",
+      "VSS",
+      "VNW",
+      "VPW"
+    ],
+    "schema": "pijl-silicon-routed-pin-aliases/v1",
+    "unexplained_mismatch_rows": [],
+    "unique_match": true,
+    "valid": false
+  },
+  "design": "nand2",
+  "drc_clean": true,
+  "failure": "explicit DEF/LEF pin-alias connectivity comparison is RED",
+  "family": "gf180mcu",
+  "gds": {
+    "path": "/tmp/route6b79-oracle-2/work/nand2/nand2.gds",
+    "sha256": "148b6a649b57acf8893bfffd094155f5eab3892984b75385137a34ce5863b2df"
+  },
+  "logical_connectivity_match": false,
+  "lvs_match": true,
+  "magic_drc": {
+    "cif_scale_um_per_internal_unit": "0.004999999888241291",
+    "clean": true,
+    "command": [
+      "/usr/local/bin/magic",
+      "-dnull",
+      "-noconsole",
+      "-rcfile",
+      "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/magic/gf180mcuA.magicrc"
+    ],
+    "control": "real_cell",
+    "drc_count": 0,
+    "drc_style": "drc(fast)",
+    "expected_clean": true,
+    "extent_internal": [
+      0,
+      698,
+      1232,
+      1932
+    ],
+    "family": "gf180mcu",
+    "gds": "/tmp/route6b79-oracle-2/work/nand2/nand2.gds",
+    "loaded_marker": "nand2",
+    "magicrc": "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/magic/gf180mcuA.magicrc",
+    "passed": true,
+    "returncode": 0,
+    "technology": "gf180mcuA",
+    "top": "nand2",
+    "violations": []
+  },
+  "magic_extraction": {
+    "command": [
+      "/usr/local/bin/magic",
+      "-dnull",
+      "-noconsole",
+      "-rcfile",
+      "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/magic/gf180mcuA.magicrc"
+    ],
+    "explicit_finish": true,
+    "explicit_write": true,
+    "extracted_subcircuit": true,
+    "log": "/tmp/route6b79-oracle-2/work/nand2/evidence/work/extract.log",
+    "log_sha256": "e93a42bbf6c0e510c6bd9914c59fd3079f8934d4708775320538560fd7b06aa4",
+    "log_tail": "\nMagic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.\nStarting magic under Tcl interpreter\nUsing the terminal as the console.\nUsing NULL graphics device.\nProcessing system .magicrc file\nSwitching to WIRING tool.\nSwitching to NETLIST tool.\nSwitching to PICK tool.\nSwitching to BOX tool.\nSourcing design .magicrc for technology gf180mcuA ...\n10 Magic internal units = 1 Lambda\nInput style import: scaleFactor=10, multiplier=2\nThe following types are not handled by extraction and will be treated as non-electrical types:\n    obsactive mvobsactive filldiff fillpoly m1hole obsm1 fillm1 obsv1 m2hole obsm2 fillm2 obsv2 m3hole obsm3 fillm3 glass fillblock lvstext obscomment \nScaled tech values by 10 / 1 to match internal grid scaling\nLoading gf180mcuA Device Generator Menu ...\nUsing technology \"gf180mcuA\", version 1.0.588-177-g354ca96\nWarning: Calma reading is not undoable!  I hope that's OK.\nLibrary written using GDS-II Release 3.0\nLibrary name: gf180mcu_fd_sc_mcu7t5v0\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor4_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai21_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai21_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai21_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai22_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai22_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai22_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai31_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai31_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai31_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai32_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai32_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai32_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai33_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai33_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai33_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai211_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai211_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai211_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai221_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai221_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai221_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai222_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai222_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai222_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or2_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or2_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or2_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or3_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or3_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or3_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or4_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or4_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or4_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffrnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffrnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffrnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffrsnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffrsnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffrsnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffsnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffsnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffsnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__tieh\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__tiel\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xnor2_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xnor2_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xnor2_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xnor3_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xnor3_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xnor3_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xor2_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xor2_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xor2_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xor3_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xor3_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xor3_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fillcap_32\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fillcap_64\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__filltie\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__hold\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__icgtn_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__icgtn_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__icgtn_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__icgtp_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__icgtp_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__icgtp_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__inv_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__inv_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__inv_3\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__inv_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__inv_8\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__inv_12\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__inv_16\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__inv_20\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__invz_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__invz_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__invz_3\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__invz_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__invz_8\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__invz_12\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__invz_16\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latrnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latrnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latrnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latrsnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latrsnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latrsnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latsnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latsnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latsnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__mux2_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__mux2_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__mux2_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__mux4_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__mux4_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__mux4_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand2_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand2_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand2_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand3_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand3_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand3_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand4_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand4_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand4_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor2_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor2_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor2_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor3_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor3_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor3_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor4_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor4_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_8\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_12\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_16\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_20\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkinv_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkinv_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkinv_3\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkinv_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkinv_8\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkinv_12\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkinv_16\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkinv_20\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnrnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnrnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnrnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnrsnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnrsnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnrsnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnsnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnsnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnsnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffrnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffrnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffrnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffrsnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffrsnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffrsnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffsnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffsnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffsnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlya_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlya_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlya_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyb_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyb_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyb_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyc_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyc_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyc_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyd_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyd_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyd_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__endcap\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fill_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fill_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fill_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fill_8\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fill_16\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fill_32\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fill_64\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fillcap_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fillcap_8\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fillcap_16\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__addf_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__addf_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__addf_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__addh_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__addh_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__addh_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and2_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and2_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and2_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and3_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and3_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and3_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and4_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and4_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and4_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__antenna\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi21_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi21_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi21_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi22_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi22_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi22_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi211_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi211_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi211_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi221_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi221_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi221_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi222_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi222_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi222_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__buf_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__buf_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__buf_3\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__buf_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__buf_8\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__buf_12\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__buf_16\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__buf_20\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__bufz_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__bufz_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__bufz_3\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__bufz_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__bufz_8\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__bufz_12\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__bufz_16\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_3\".\nError while reading cell \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_3\" (byte position 1450902): Unknown timestamp format;  setting timestamp to zero.\nReading \"nand2\".\nCIF file read warning: CIF style import: units rescaled by factor of 5 / 1\nCIF file read warning: Input off lambda grid by 3/5; snapped to grid.\nExtracting gf180mcu_fd_sc_mcu7t5v0__nand2_1 into gf180mcu_fd_sc_mcu7t5v0__nand2_1.ext:\nProcessing gf180mcu_fd_sc_mcu7t5v0__nand2_1\nExtracting nand2 into nand2.ext:\nProcessing nand2\nexttospice finished.\nORACLE_EXTRACT_END\n",
+    "netlist": "/tmp/route6b79-oracle-2/work/nand2/evidence/work/top_magic_extract.spice",
+    "netlist_sha256": "69ff5dcfa117074a5ea09b576cd302f7aad4d1c8c67a17ab8c532b97f477d77b",
+    "returncode": 0,
+    "valid": true
+  },
+  "negative_control_detected": true,
+  "reference_provenance": {
+    "child": "gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+    "child_definition_sha256": "d7fd6509931b02b6e2ed045bc28ee7504f5cf256b0512b6cad21c340f603b189",
+    "child_first_line": 6288,
+    "child_last_line": 6293,
+    "library": "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice",
+    "library_sha256": "0e126c5e10e45e705a83acfa47f6fd2c4ef0357e99c339dec43cdc16bfb13664",
+    "reference": "/tmp/route6b79-oracle-2/work/nand2/evidence/work/nand2.reference.cdl",
+    "reference_sha256": "2dfd13a00d819e028752b541c3f1826fe6c1995a91babde6d3245aa2f5aa759a",
+    "wrapper": ".SUBCKT nand2 a b y VDD VSS VNW VPW\nX0 a b y VDD VNW VPW VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1\n.ENDS nand2\n"
+  },
+  "routed_def": {
+    "path": "/tmp/route6b79-oracle-2/work/nand2/routed.def",
+    "sha256": "3efde0c31f2dfc6458218bb16f16b98858a1a1a3155fde0d47d710111194f09b"
+  },
+  "schema": "pijl-silicon-routed-lvs/v2",
+  "status": "not-frozen-not-stage-or-parity-evidence",
+  "top_negative_control_detected": true,
+  "valid": true
+}
