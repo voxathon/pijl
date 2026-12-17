@@ -411,7 +411,12 @@ def initial_placement(netlist: dict, pdk, *, seed: int = 0) -> Placement:
         raise ValueError(f"{pdk.name}: cells do not fit CORE site {site_name}: {bad[:3]}")
     # 70% area utilization, rounded outwards to whole rows/sites.
     area = sum(c.width * c.height for c in cells)
-    row_count = max(1, math.ceil(math.sqrt(max(1, area) / 0.70) / sh))
+    boundary_bits = max((sum(int(port.get("width", 1))
+                             for port in netlist.get(key, ()))
+                         for key in ("inputs", "outputs")), default=0)
+    min_rows = max(1, math.ceil(boundary_bits * sh /
+                                max(1, _boundary_track(pdk)[0])))
+    row_count = max(min_rows, math.ceil(math.sqrt(max(1, area) / 0.70) / sh))
     sites = max(1, max(c.width // sw for c in cells))
     used = [0] * row_count
     for c in cells:
@@ -441,7 +446,21 @@ def initial_placement(netlist: dict, pdk, *, seed: int = 0) -> Placement:
         locations[c.name] = (offsets[target], target * sh, "FS" if target % 2 else "N")
         offsets[target] += c.width
     placed = tuple(PlacedCell(c, *locations[c.name]) for c in cells)
-    pins = _pins(pdk, netlist, die, rows, sw, sh, placed)
+    try:
+        pins = _pins(pdk, netlist, die, rows, sw, sh, placed)
+    except PlacementError:
+        # A cell touching the left die edge can make every first-metal escape
+        # illegal: its real power/pin shapes leave insufficient room for the
+        # boundary via plus one access wire.  Grow the core by one whole site
+        # and move the complete row origin right with its cells.  This is a
+        # geometry fallback, not a relaxation of any LEF spacing obstruction.
+        halo = sw
+        die = (die[0], die[1], die[2] + halo, die[3])
+        rows = tuple(Row(row.name, row.site, row.x + halo, row.y, row.count,
+                         row.orientation) for row in rows)
+        placed = tuple(PlacedCell(cell.cell, cell.x + halo, cell.y,
+                                  cell.orientation) for cell in placed)
+        pins = _pins(pdk, netlist, die, rows, sw, sh, placed)
     nets = _nets(netlist, cells, pins)
     result = Placement(netlist.get("name", "design"), pdk.name, seed, 2000, sw, sh,
                        die, rows, placed, pins, nets, {}, ())
@@ -691,10 +710,14 @@ def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
             for row in initial.rows:
                 used = sum(c.cell.width for c in initial.cells if c.y == row.y)
                 max_used = max(max_used, used)
-            width = max(width, int(np.ceil(max_used / utilization / initial.site_width)) * initial.site_width)
+            row_halo = max((row.x for row in initial.rows), default=0)
+            width = max(width + row_halo,
+                        int(np.ceil((max_used / utilization + row_halo) /
+                                    initial.site_width)) * initial.site_width)
             initial.die_area = (0, 0, width, initial.die_area[3])
-            initial.rows = tuple(Row(r.name, r.site, r.x, r.y, width // initial.site_width, r.orientation)
-                                 for r in initial.rows)
+            initial.rows = tuple(Row(r.name, r.site, r.x, r.y,
+                                     width // initial.site_width,
+                                     r.orientation) for r in initial.rows)
             initial.pins = _pins(pdk, expanded, initial.die_area, initial.rows,
                                  initial.site_width, initial.site_height, initial.cells)
             initial.metrics = metrics(initial)
