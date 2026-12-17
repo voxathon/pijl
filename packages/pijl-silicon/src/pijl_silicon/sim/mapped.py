@@ -135,6 +135,7 @@ class MappedDesignSimulator:
         self._active: set[str] = set()
         self._cell_active: set[str] = set()
         self._event_index = 0
+        self._consensus_active = False
 
     def _cell_inputs(self, name: str) -> dict[str, Any]:
         graph = self.instances[name].graph
@@ -196,7 +197,7 @@ class MappedDesignSimulator:
         self._net_values[name] = value
         return value
 
-    def step(self, event: Mapping[str, Any]) -> dict[str, Any]:
+    def _step_resolved(self, event: Mapping[str, Any]) -> dict[str, Any]:
         expected = {(name, lane) for name, width in self.inputs.items() for lane in range(width)}
         packed = dict(event)
         # Packed integers are convenient binary defaults for every lane.  An
@@ -271,6 +272,71 @@ class MappedDesignSimulator:
                "cell_outputs": {f"{name}.{pin}": value for (name, pin), value in self._cell_values.items()}}
         self._event_index += 1
         return row
+
+    def step(self, event: Mapping[str, Any]) -> dict[str, Any]:
+        """Settle one event, preserving shared top-level X correlation.
+
+        A cell-local X enumeration cannot retain the identity of a top-level
+        address bit shared by many cells.  For a bounded set of X inputs with
+        clocks low, settle the event normally and then evaluate the complete
+        mapped network once per binary assignment.  Only output/state consensus
+        is reported; speculative sequential state is never committed.
+        """
+        if self._consensus_active:
+            return self._step_resolved(event)
+        packed = dict(event)
+        scalar = {name: value for name, value in packed.items()
+                  if re.fullmatch(r"(.+)\[(\d+)\]", name)}
+        for name, width in self.inputs.items():
+            if name in packed:
+                value = packed.pop(name)
+                if isinstance(value, bool) or not isinstance(value, int):
+                    return self._step_resolved(event)
+                if value < 0 or value >= (1 << width):
+                    return self._step_resolved(event)
+                for lane in range(width):
+                    packed[f"{name}[{lane}]"] = (value >> lane) & 1
+        packed.update(scalar)
+        unknown = [name for name, value in packed.items()
+                   if isinstance(value, str) and value.upper() == "X"]
+        clock_edges = {(name, 0) for name in self.inputs
+                       if name.lower() in {"clk", "clock"}}
+        if (not unknown or len(unknown) > 4 or
+                any(_endpoint({"pin": name}, self.inputs) in clock_edges and
+                    str(value).upper() == "1" for name, value in packed.items())):
+            return self._step_resolved(event)
+        committed = self._step_resolved(event)
+        saved = {name: (instance.previous, instance.snapshot,
+                        None if instance.engine._stored is None else instance.engine._stored.copy(),
+                        None if instance.engine._charge is None else instance.engine._charge.copy(),
+                        None if instance.engine._last is None else instance.engine._last.copy())
+                 for name, instance in self.instances.items()}
+        saved_index = self._event_index
+        rows = []
+        self._consensus_active = True
+        try:
+            for assignment in range(1 << len(unknown)):
+                binary = dict(packed)
+                for bit, name in enumerate(unknown):
+                    binary[name] = (assignment >> bit) & 1
+                row = self._step_resolved(binary)
+                if not row["converged"]:
+                    return committed
+                rows.append(row)
+        finally:
+            self._consensus_active = False
+            for name, state in saved.items():
+                instance = self.instances[name]
+                (instance.previous, instance.snapshot, instance.engine._stored,
+                 instance.engine._charge, instance.engine._last) = state
+            self._event_index = saved_index
+        def consensus(key: str) -> dict[str, str]:
+            return {name: values[0] if all(value == values[0] for value in values) else "X"
+                    for name in rows[0][key]
+                    for values in ([row[key][name] for row in rows],)}
+        return {"index": committed["index"], "inputs": dict(committed["inputs"]),
+                "outputs": consensus("outputs"), "converged": True,
+                "cell_outputs": consensus("cell_outputs")}
 
     def run(self, events: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
         rows = [self.step(event) for event in events]
