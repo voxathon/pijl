@@ -806,7 +806,17 @@ class DerivedLayerResolver:
         if amount > 0:
             return self._merge(rects + np.array([-amount, -amount, amount, amount]))
         amount = -amount
-        return self._and(rects - np.array([-amount, -amount, amount, amount]), rects)
+        # Magic CIF shrink grows the *space* tiles by ``amount`` and keeps the
+        # complement.  A solid tile narrower than ``2 * amount`` in either axis
+        # is therefore completely overgrown and vanishes; it must not be
+        # re-normalised into a sliver.  Drop collapsed rectangles explicitly
+        # before intersecting with the original geometry.
+        inset = rects - np.array([-amount, -amount, amount, amount])
+        keep = (inset[:, 2] > inset[:, 0]) & (inset[:, 3] > inset[:, 1])
+        inset = inset[keep]
+        if not len(inset):
+            return parse_rects([])
+        return self._and(inset, rects)
 
     def _evaluate_check(self, name: str, *, export: bool = False) -> np.ndarray:
         """Evaluate a flattened copyup check plane from its local operand.

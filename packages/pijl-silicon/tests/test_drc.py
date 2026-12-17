@@ -825,6 +825,30 @@ def test_gf180_cif_grow_shrink_operands_are_absolute_nanometres():
     shrunk = resolver._grow(grown, -140)
     assert shrunk.tolist() == [[-5, -5, 225, 225]]
 
+
+def test_ihp_cif_shrink_drops_collapsed_rectangles():
+    """Magic CIF shrink grows space tiles; a tile narrower than 2*amount
+    vanishes instead of being re-normalised into a sliver.  This is the
+    psc/nsc grow85/shrink85/shrink85/grow85 sequence on a 160 nm contact."""
+    import numpy as np
+    from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
+
+    resolver = DerivedLayerResolver(source_spec("ihp-sg13g2", "/opt/pdks"), {})
+    base = np.array([[160, -80, 320, 80]], dtype=np.int64)
+    grown = resolver._grow(base, 85)
+    assert grown.tolist() == [[75, -165, 405, 165]]
+    once = resolver._grow(grown, -85)
+    assert once.tolist() == [[160, -80, 320, 80]]
+    # 160 nm wide, 2*85 = 170 > 160: the second shrink collapses the tile.
+    twice = resolver._grow(once, -85)
+    assert twice.shape == (0, 4)
+    # The trailing grow then has nothing to expand, so the CIF ``or`` with the
+    # base plane restores the exact original contact (no +10 nm sliver halo).
+    regrown = resolver._grow(twice, 85)
+    assert regrown.shape == (0, 4)
+    final = resolver._merge(np.concatenate([regrown, base]))
+    assert final.tolist() == [[160, -80, 320, 80]]
+
 def test_ihp_tagged_selects_exact_label_connected_diff() -> None:
     from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
 
