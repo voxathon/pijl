@@ -1042,3 +1042,36 @@ def test_real_aoi21_independent_ngspice_dc(pdk, cell, pins, output, tmp_path):
             for row in comparison["measured"]] == expected
     assert (tmp_path / "reference.cir").is_file()
     assert (tmp_path / "ngspice.stdout.txt").is_file()
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(("pdk", "cell", "output"), [
+    ("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__or2_1", "Z"),
+    ("sky130", "sky130_fd_sc_hd__or2_1", "X"),
+    ("ihp-sg13g2", "sg13g2_or2_1", "X"),
+])
+def test_real_or2_independent_ngspice_dc(pdk, cell, output, tmp_path):
+    """Exhaustive hierarchical OR2 cells against real PDK ngspice models."""
+    ngspice_cell_dc = pytest.importorskip("ngspice_cell_dc")
+    pins = ("A1", "A2") if pdk == "gf180mcu" else ("A", "B")
+    vectors = [dict(zip(pins, bits)) for bits in product((0, 1), repeat=2)]
+    candidate = real_cell_dc_report(pdk, cell, vectors, {"Y": output},
+                                    root=Path("/opt/pdks"))
+    analog = ngspice_cell_dc.reference(
+        Path("/opt/pdks"), pdk, cell, pins, vectors, (("Y", output),),
+        evidence=tmp_path,
+    )
+    assert analog["valid"], analog["errors"]
+    assert all(row["converged"] for row in candidate["measured"])
+    supply = analog["supply_volts"]
+    comparison = compare_independent_dc(
+        candidate, analog, low_volts=0.2 * supply, high_volts=0.8 * supply)
+    assert comparison["mismatch_count"] == 0
+    assert comparison["all_levels_match"] is True
+    # This Boolean reference is independent of both transistor implementations.
+    expected = [str(int(bool(row[pins[0]] or row[pins[1]]))) for row in vectors]
+    assert [row["observed"]["Y"]["value"] for row in candidate["measured"]] == expected
+    assert [row["observations"]["Y"]["reference_level"]
+            for row in comparison["measured"]] == expected
+    assert (tmp_path / "reference.cir").is_file()
+    assert (tmp_path / "ngspice.stdout.txt").is_file()
