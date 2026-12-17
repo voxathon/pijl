@@ -75,12 +75,15 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
         return (min(a[1], b[1]) - half, min(a[2], b[2]) - half,
                 max(a[1], b[1]) + half, max(a[2], b[2]) + half)
 
-    def clear_on_layer(layer, geometry, p, via=False):
+    def clear_on_layer(layer, geometry, a, b=None, via=False):
         # Only the part of a wire/via actually inside its terminal is exempt.
         # Exempting the whole candidate whenever one endpoint is on a pin lets
         # a long access wire cross unrelated OBS/pins without a spacing check.
         own = []
-        for terminal, remote in ((p, end if p == start else start),):
+        # Only actual terminal rectangles containing an endpoint are exempt.
+        # Never stretch that exemption to the remote endpoint: doing so would
+        # hide foreign pins/OBS crossed by the middle of a long access wire.
+        for terminal in ((a,) if b is None else (a, b)):
             if terminal[0] != layer:
                 continue
             for l, raw in access:
@@ -89,23 +92,8 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
                 if not (raw[0] <= terminal[1] <= raw[2]
                         and raw[1] <= terminal[2] <= raw[3]):
                     continue
-                # Extend the pin shadow to the remote endpoint of this wire.
-                # Both source and target access can contribute disjoint exempt
-                # parts; checking twice would revalidate the other's pin part.
-                shadow = raw
-                if remote[0] == layer:
-                    if abs(remote[1] - terminal[1]) >= abs(remote[2] - terminal[2]):
-                        if remote[1] >= terminal[1]:
-                            shadow = (raw[0], raw[1], max(raw[2], remote[1]), raw[3])
-                        else:
-                            shadow = (min(raw[0], remote[1]), raw[1], raw[2], raw[3])
-                    else:
-                        if remote[2] >= terminal[2]:
-                            shadow = (raw[0], raw[1], raw[2], max(raw[3], remote[2]))
-                        else:
-                            shadow = (raw[0], min(raw[1], remote[2]), raw[2], raw[3])
-                if overlap(geometry, shadow):
-                    own.append(shadow)
+                if overlap(geometry, raw):
+                    own.append(raw)
         # A small deterministic intersection partition avoids subtracting the
         # entire terminal (which could exempt geometry elsewhere on a large
         # power shape).  Each part keeps its actual bounds for spacing tests.
@@ -143,7 +131,7 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
 
     def edge_clear(a, b):
         geometry = wire_box(a, b)
-        return clear_on_layer(a[0], geometry, a)
+        return clear_on_layer(a[0], geometry, a, b)
 
     def via_clear(a, b):
         model = vias.get(tuple(sorted((a[0], b[0]))))
@@ -163,7 +151,7 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
             x0, y0, x1, y1 = rect
             geometry = (a[1] + round(x0 * unit), a[2] + round(y0 * unit),
                         a[1] + round(x1 * unit), a[2] + round(y1 * unit))
-            if not clear_on_layer(layer, geometry, a, via=True):
+            if not clear_on_layer(layer, geometry, a, b, via=True):
                 return False
         return True
 

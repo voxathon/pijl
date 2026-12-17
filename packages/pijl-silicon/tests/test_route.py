@@ -222,6 +222,20 @@ def test_terminal_access_does_not_exempt_remote_part_of_wire():
                   {0: remote_blockers}, [(0, terminal)])
 
 
+def test_terminal_access_never_exempts_foreign_midwire_crossing():
+    """A source pin shadow must stop at the real LEF pin boundary."""
+    from pijl_silicon.route.grid import route_two
+    layer = RoutingLayer("Metal1", 0, "HORIZONTAL", 1.0, 0.0, 0.2, 0.2)
+    start = Point(0, 0, 500)
+    end = Point(0, 2000, 500)
+    terminal = (0, 400, 100, 600)
+    foreign_a2 = (1000, 400, 1100, 600)
+    with pytest.raises(ValueError, match="no obstruction-free route"):
+        route_two(start, end, (layer,), {}, 1000, (0, 400, 2000, 600),
+                  {0: [foreign_a2]}, [(0, terminal)])
+
+
+
 @pytest.mark.parametrize("family,layer,spacing", [
     ("gf180mcu", "Metal1", 0.23),
     ("sky130", "met1", 0.14),
