@@ -2425,3 +2425,94 @@ assertion reports actual `1d8920e5...` versus expected `854c0b53...`; execution
 stops before Magic/netgen, so this supplies no new DRC/LVS verdict.  This is
 current-main determinism evidence only, not a freeze, sign-off, score, stage,
 parity or installed-vendor-DEF-corpus claim.
+
+### GF180 original-hash independent physical/oracle disposition on exact main 0eed8047ef (oracle/5cac, 2026-12-17)
+
+The preserved original routed-GDS hash RED was independently rerun from a
+clean `git archive 0eed8047ef1743d8a447a1dbbce77cf53b7d0f5b` export.  No
+fixture, expected hash, comparison predicate, tolerance, PDK data or oracle
+script was changed.  The direct reproduction used `PDK_ROOT=/opt/pdks`,
+`DISPLAY=:99`, `PYTHONDONTWRITEBYTECODE=1`, and
+`PYTHONPATH="$RUN/tree/packages/pijl-silicon/src:$RUN/tree/src"`:
+
+```sh
+uv run --no-project --with numpy python -m pijl_silicon.cli place \
+  "$RUN/out/inverter.json" --pdk gf180mcu --seed 0 \
+  --def "$RUN/out/placed.def" --json "$RUN/out/placed.json"
+uv run --no-project --with numpy python -m pijl_silicon.cli route \
+  "$RUN/out/placed.def" --pdk gf180mcu --seed 0 \
+  --def "$RUN/out/routed.def" --gds "$RUN/out/routed.gds" \
+  --json "$RUN/out/routed.json"
+uv run --no-project --with numpy python \
+  packages/pijl-silicon/oracle/gf180_resolved_controls_v1.py compare \
+  --package-dir packages/pijl-silicon/oracle/gf180_inverter_resolved_controls_v1 \
+  --gds "$RUN/out/routed.gds" --evidence-dir "$RUN/out/clean-open" \
+  --pdk-root /opt/pdks --magic /usr/local/bin/magic --netgen netgen-lvs
+uv run --no-project --with numpy python \
+  packages/pijl-silicon/oracle/gf180_resolved_short_control_v1.py compare \
+  --package-dir packages/pijl-silicon/oracle/gf180_inverter_resolved_short_control_v1 \
+  --extracted "$RUN/out/clean-open/work/top_magic_extract.spice" \
+  --evidence-dir "$RUN/out/short" --pdk-root /opt/pdks --netgen netgen-lvs
+```
+
+The input was canonicalized by the test's own
+`json.dumps(json.load(...))`, giving its unchanged 759-byte identity
+`7ccb93ac18923e1d9d38a11fa093942a97ca01c1c6d4766bf65c78c88bf21aa5`.
+The generated artifacts exactly reproduced the current-main identities:
+
+| artifact | SHA-256 | bytes |
+|---|---|---:|
+| placed DEF | `d52c5690d4266513c7d4664aa21c2fe759a4678773fd6cecd7ebbbab09500f87` | 681 |
+| placed JSON | `4cfeb23510a8ec00ee554d99aa0af36ca58a22b3702085df6221becda5d1661b` | 2,645 |
+| routed DEF | `3f32059f60bdf5e4a204d380cc7dcf11aee83da07f13ce4c332e1ae552918807` | 751 |
+| routed JSON | `8ca57ca4153a7ec9b91543a21da1f2ebb9cc41a28d7e661c3bb96d597de6d661` | 1,868 |
+| routed GDS | `1d8920e5dc4653628b55feac0058242896ebcf24f12616d7919e5a4afcf78c11` | 1,451,340 |
+
+Both direct comparisons exited 0 and completed.  On this actual current GDS,
+Magic `drc(fast)` returned 0 with `drc_count=0`, `violations=[]`, `clean=true`,
+and `passed=true`.  The independent clean/open comparison reported
+`valid=true`, `drc_clean=true`, `positive_complete=true`, and
+`negative_complete=true`.  The clean positive had `valid=true`,
+`lvs_done=true`, `not_checked_reported=false`, and
+`explicit_mismatch=false`.  The genuine open negative had `valid=false`,
+`mismatch_valid=true`, `lvs_done=true`, `not_checked_reported=false`, and
+`explicit_mismatch=true`; it was therefore detected, not mistaken for an
+unchecked result.
+
+The separate genuine PMOS short comparison against Magic's extracted netlist
+also completed as a detected mismatch: `complete=true`, `valid=false`,
+`mismatch_valid=true`, `lvs_done=true`, `not_checked_reported=false`,
+`explicit_mismatch=true`, and `log_explicit_mismatch=true`.  Its log SHA-256
+was exactly the preserved
+`750c256a7795b6ac5c74e971d677b44f0566d3d1e3a963a28ffe1ce614095dc8`.
+This independently exercises both clean connectivity and real open/short
+negative detection on the current layout rather than inferring either from
+the byte hash.
+
+A second clean export of the same exact main revision ran the unchanged
+focused test with:
+
+```sh
+PDK_ROOT=/opt/pdks DISPLAY=:99 PYTHONDONTWRITEBYTECODE=1 \
+PYTHONPATH="$RUN/tree/packages/pijl-silicon/src:$RUN/tree/src" \
+uv run --no-project --with numpy --with scipy --with pytest python -m pytest \
+  packages/pijl-silicon/tests/test_oracle.py -q --tb=short \
+  -k 'Gf180ResolvedShortControl and real_magic_and_netgen'
+```
+
+Result: **1 failed, 88 deselected in 23.91 s**, exit 1.  The failure remains
+the original assertion, actual `1d8920e5...` versus expected
+`854c0b53fdd6492410cb981efb9b7493b84726c183c98c1693d9e51a8e51be27`, and that
+test still stops before its own Magic/netgen calls.  The direct comparisons
+above are therefore additional execution evidence, not a claim that the
+focused test passed.
+
+**Disposition:** within this bounded reproduction, the RED is solely exact-
+byte lineage from the intentional `ca6905a5de` placement change that removed
+port-driven seven-row inflation; the first changed artifact remains the
+legal one-row placed DEF.  No independent physical DRC, LVS connectivity,
+open/short-control, or oracle-completion regression was found in the current
+one-row routed GDS.  This is not evidence that the current GDS equals the
+original bytes.  The original `854c0b...` expectation and RED are explicitly
+preserved; no baseline was regenerated or rebound, and this disposition is
+not a freeze, sign-off, parity, score, or stage-green claim.
