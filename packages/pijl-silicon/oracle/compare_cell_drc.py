@@ -136,6 +136,11 @@ def agreement(deck: Any, magic_result: dict[str, Any],
         return None, "An unidentifiable Magic reason prevents agreement."
     source_ids = source_reason_ids(deck)
     magic_counts = Counter(magic_result["reason_ids"])
+    untranslated = sorted(set(magic_counts) - set(source_ids))
+    if untranslated:
+        return False, ("Magic reported reasons outside the translated deck: "
+                       + ", ".join(untranslated)
+                       + "; zero translated violations cannot prove agreement.")
     our_counts = Counter()
     for statement, count in ours_result.get("by_rule", {}).items():
         rule = next((r for r in deck.rules if r.name == statement), None)
