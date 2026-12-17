@@ -206,14 +206,19 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
             # length/vias.  Keep A*'s actual foreign-obstacle and via checks:
             # this is geometry repair, not a permission to cross blockers.
             for i, q in enumerate(result):
-                if i == 0 or q[0] != start[0] or q[1:] != (start[1], start[2]):
-                    continue
-                if i + 2 >= len(result):
+                if i + 3 >= len(result):
                     continue
                 bend, via = result[i + 1], result[i + 2]
-                if i + 3 >= len(result) or via[0] == q[0] or bend[0] != q[0]:
+                if ((i != 0 and q != start)
+                        or bend[0] != q[0]
+                        or result[i + 3][0] == q[0]):
                     continue
-                alternative = (q[0], via[1], q[2])
+                if q[2] != bend[2] and q[1] == bend[1]:
+                    alternative = (q[0], via[1], q[2])
+                elif q[1] != bend[1] and q[2] == bend[2]:
+                    alternative = (q[0], q[1], via[2])
+                else:
+                    continue
                 first = (q, alternative)
                 second = (alternative, via)
                 if (alternative != q and alternative != via
