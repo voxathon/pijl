@@ -134,6 +134,14 @@ def apply_magic_coupling(report: Mapping, source: str | Path,
             if identity in available:
                 raise MagicCouplingError(f"duplicate routed RC node {identity!r}")
             available.add(identity)
+    # Instance-local source rectangles are isolated attachment vertices,
+    # separate from routed signal nets.  No connectivity or parasitic is
+    # inferred; other unknown identities continue to fail closed.
+    for pin in result.get("physical_pin_nodes", []):
+        identity = (pin.get("net"), pin.get("node"))
+        if identity in available:
+            raise MagicCouplingError(f"duplicate routed RC node {identity!r}")
+        available.add(identity)
     used_nodes = set()
     couplings = []
     for record in parse_magic_ext(source).couplings:
@@ -154,9 +162,13 @@ def apply_magic_coupling(report: Mapping, source: str | Path,
                           "to_net": right_net, "to_node": right_node,
                           "capacitance_farad": record.capacitance_farad,
                           "source_record": record.source_record})
-    unused = set(node_map) - used_nodes
-    if unused:
-        raise MagicCouplingError(f"Magic node map has nodes without cap records: {sorted(unused)!r}")
+    for node in set(node_map) - used_nodes:
+        identity = node_map[node]
+        if (not isinstance(identity, tuple) or len(identity) != 2
+                or not all(isinstance(item, str) and item for item in identity)):
+            raise MagicCouplingError(f"invalid routed RC binding for Magic node {node!r}")
+        if identity not in available:
+            raise MagicCouplingError(f"unknown routed RC node {identity!r}")
     result["coupling_capacitances"] = couplings
     coverage = deepcopy(result.get("coverage", {}))
     coverage["coupling_capacitance"] = bool(couplings)

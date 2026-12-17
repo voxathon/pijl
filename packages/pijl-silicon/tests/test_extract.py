@@ -1406,17 +1406,46 @@ def test_magic_node_mapper_uses_exact_gf180_point_layer_and_preserves_partial_fa
     assert "I" not in moved_map and "ZN" in moved_map
     from pijl_silicon.extract.magic_nodes import mapping_failures
     failures = mapping_failures(ext, mapping)
-    # Identity is complete, but physical pins are not distributed RC vertices.
+    # Identity is complete, and each physical rectangle is an isolated RC
+    # attachment vertex, never a routed supply/well net or an inferred edge.
     assert failures == []
     assert len(mapping_failures(ext, routed_only)) == 9
     assert any('cap "VNW" "I" 158.38' in item
                for item in mapping_failures(ext, routed_only))
     from pijl_silicon.extract.magic_coupling import (
         MagicCouplingError, apply_magic_coupling)
-    from pijl_silicon.extract.rc import extract_routed_rc
+    from pijl_silicon.extract.rc import extract_routed_rc, RcExtractionError
+    rc = extract_routed_rc(result, tmp_path / "inverter.gds", pdk)
+    assert len(rc["physical_pin_nodes"]) == 6
+    assert all(item["capacitance_farad"] == 0.0
+               for item in rc["physical_pin_nodes"])
+    assert len(apply_magic_coupling(rc, ext, mapping)["coupling_capacitances"]) == 10
+    # Without route's exact physical graph, precisely the old fail-closed
+    # behavior remains: Magic names/polygons cannot synthesize attachments.
+    with pytest.raises(MagicCouplingError, match="unmapped Magic coupling node"):
+        apply_magic_coupling(
+            extract_routed_rc(without_physical, tmp_path / "inverter.gds", pdk),
+            ext, routed_only)
+    pins = result.physical_pins
+    moved_pin = replace(pins[0], box=(pins[0].box[0] - 2000, pins[0].box[1],
+                                      pins[0].box[2], pins[0].box[3]),
+                        point=(pins[0].point[0] - 1000, pins[0].point[1]))
+    with pytest.raises(RcExtractionError, match="not fully present"):
+        extract_routed_rc(replace(result, physical_pins=(moved_pin,) + pins[1:]),
+                          tmp_path / "inverter.gds", pdk)
+    wrong_layer = replace(pins[0], layer="Metal3")
+    with pytest.raises(RcExtractionError, match="not fully present"):
+        extract_routed_rc(replace(result, physical_pins=(wrong_layer,) + pins[1:]),
+                          tmp_path / "inverter.gds", pdk)
+    collision = replace(pins[1], net=pins[0].net, vertex=pins[0].vertex)
+    with pytest.raises(RcExtractionError, match="duplicate physical pin RC node"):
+        extract_routed_rc(replace(result, physical_pins=(pins[0], collision) + pins[2:]),
+                          tmp_path / "inverter.gds", pdk)
+    missing = replace(result, physical_pins=pins[1:])
+    missing_rc = extract_routed_rc(missing, tmp_path / "inverter.gds", pdk)
+    assert len(missing_rc["physical_pin_nodes"]) == 5
     with pytest.raises(MagicCouplingError, match="unknown routed RC node"):
-        apply_magic_coupling(extract_routed_rc(result, tmp_path / "inverter.gds", pdk),
-                             ext, mapping)
+        apply_magic_coupling(missing_rc, ext, mapping)
     assert not any('cap "I" "ZN" 167.919' in item for item in failures)
     assert len(mapping_failures(ext, moved_map)) == 4
     assert all("I" in item for item in mapping_failures(ext, moved_map))

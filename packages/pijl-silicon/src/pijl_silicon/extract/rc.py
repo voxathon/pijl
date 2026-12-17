@@ -207,7 +207,10 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
         from ..pdk.layers import gds_layers
         identities = {row.name.lower(): row.key for row in gds_layers(family)}
     top_shapes = {}
+    source_shapes = {}
     for shape in layout.shapes:
+        if shape.kind == "boundary":
+            source_shapes.setdefault((shape.layer, shape.datatype), []).append(shape.points)
         if shape.kind == "boundary" and shape.path == (layout.top,):
             key = (shape.layer, shape.datatype)
             if key not in set(identities.values()):
@@ -385,6 +388,52 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
         records.append({"name": routed.name, "root": ids[0], "nodes": nodes,
                         "edges": edges, "terminals": terminals})
 
+    # Physical POWER/GROUND/well rectangles are source attachment sites, not
+    # routed nets.  Expose one isolated vertex per exact LEF rectangle so
+    # independently extracted coupling can bind to it without manufacturing
+    # global supplies, well routes, wire resistance, or pin capacitance.
+    physical_pin_nodes = []
+    physical_identities = set()
+    if family == "gf180mcu" and getattr(result, "physical_pins", ()):
+        from ..route.gds import ALIASES, TEXT_LAYERS
+        from .geometry import intersect, rectangle_polygon
+        for pin in result.physical_pins:
+            identity = (pin.net, pin.vertex)
+            if identity in physical_identities:
+                raise RcExtractionError(f"duplicate physical pin RC node {identity!r}")
+            physical_identities.add(identity)
+            key = ALIASES.get(family, {}).get(pin.layer.lower(), pin.layer.lower())
+            gds_identity = identities.get(key)
+            if gds_identity is None and key in {"nwell", "pwell"}:
+                # Wells have no routing-layer row.  TEXT_LAYERS is the same
+                # source-tracked raw GDS layer number; datatype zero is the
+                # drawing plane, as distinct from its port-label texttype.
+                gds_identity = (TEXT_LAYERS[family][key][0], 0)
+            if gds_identity is None:
+                raise RcExtractionError(
+                    f"physical pin {pin.vertex}: no exact GDS identity for {pin.layer}")
+            values = tuple(Fraction(value * 1000, unit) for value in pin.box)
+            if any(value.denominator != 1 for value in values):
+                raise RcExtractionError(f"physical pin {pin.vertex}: box is not on nanometre grid")
+            box = tuple(int(value) for value in values)
+            if box[2] <= box[0] or box[3] <= box[1]:
+                raise RcExtractionError(f"physical pin {pin.vertex}: nonpositive source rectangle")
+            centre = ((pin.box[0] + pin.box[2]) // 2,
+                      (pin.box[1] + pin.box[3]) // 2)
+            if pin.point != centre:
+                raise RcExtractionError(f"physical pin {pin.vertex}: point is not its source-box centre")
+            area = (box[2] - box[0]) * (box[3] - box[1])
+            polygons = source_shapes.get(gds_identity, ())
+            covered = sum(region.area_nm2 for region in intersect(
+                polygons, (rectangle_polygon(box),)))
+            if covered != area:
+                raise RcExtractionError(
+                    f"physical pin {pin.vertex}: placed LEF rectangle is not fully present in routed GDS")
+            physical_pin_nodes.append({
+                "net": pin.net, "node": pin.vertex, "layer": pin.layer,
+                "box_nm": list(box), "capacitance_farad": 0.0,
+            })
+
     coupling_records = []
     for left_index, (left_net, left_segment, layer, left_box) in enumerate(wire_rectangles):
         for right_net, right_segment, other_layer, right_box in wire_rectangles[left_index + 1:]:
@@ -409,7 +458,8 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
                          "coupling_capacitance": bool(coupling_records),
                          "geometry": "GDS-verified Manhattan terminal chains",
                          "coupling_model": "Magic defaultsidewall edge overlap"},
-            "nets": records, "coupling_capacitances": coupling_records}
+            "nets": records, "physical_pin_nodes": physical_pin_nodes,
+            "coupling_capacitances": coupling_records}
 
 
 def routed_rc_json(result, source, pdk, top: str | None = None) -> str:
