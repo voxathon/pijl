@@ -1293,3 +1293,22 @@ def test_gf180_dff_history_against_integrated_independent_transient(tmp_path):
     assert comparison["mismatches"][0]["event"] == 0
     assert comparison["mismatches"][0]["switch"] == "X"
     assert comparison["mismatches"][0]["reference_level"] == "0"
+
+
+@pytest.mark.parametrize("family,cell,data,clock", [
+    ("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__dffq_1", "D", "CLK"),
+    ("sky130", "sky130_fd_sc_hd__dfxtp_1", "D", "CLK"),
+    ("ihp-sg13g2", "sg13g2_dfrbpq_1", "D", "CLK"),
+])
+def test_all_pdk_ordinary_dff_observations_preserve_powerup_unknown(
+        family, cell, data, clock):
+    """Only power-up differs from analog DC; later switch captures are stable."""
+    from pijl_silicon.sim.transient import sequential_events
+    events = [{data: d, clock: c, **({"RESET_B": 1} if family == "ihp-sg13g2" else {})}
+              for d, c in ((0, 0), (0, 1), (1, 0), (1, 1), (0, 0), (0, 1))]
+    report = sequential_events(
+        family, cell, events, {"Q": "Q"}, sample_offsets_s=(8e-9,),
+        event_period_s=10e-9, pdk_root="/opt/pdks")
+    assert report["ok"]
+    assert [row["observed"]["Q"]["value"] for row in report["measured"]] == [
+        "X", "0", "0", "1", "1", "0"]
