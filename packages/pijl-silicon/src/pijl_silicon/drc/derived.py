@@ -677,6 +677,14 @@ class DerivedLayerResolver:
 
     def _source(self, name: str) -> np.ndarray:
         if name in self.check_definitions:
+            definition = self.check_definitions[name]
+            if name in self.evaluating and not definition.sources and not definition.operations:
+                # Parser-created copyup destinations model Magic's initially
+                # empty cifCurReadPlanes entry.  Ordinary CIF operations read
+                # this accumulated plane; they do not recursively generate all
+                # of its copyup contributors.  Explicit selector resolution
+                # still calls _evaluate_check(name) and assembles them.
+                return self.partial_geometry.get(name, parse_rects([]))
             return self._evaluate_check(name)
         if name in self.definitions:
             return self.evaluate(name)
@@ -817,6 +825,9 @@ class DerivedLayerResolver:
 
     def _apply_operation(self, result: np.ndarray, operation: str, operand: Any,
                          current: CifDefinition) -> np.ndarray:
+        if operation == "tagged":
+            tag, source = operand
+            return self._tagged(str(tag), self._source(str(source)), str(source))
         if operation == "or":
             return self._merge([result, *(self._source(s) for s in operand)])
         if operation == "and":

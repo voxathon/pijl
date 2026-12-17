@@ -912,8 +912,7 @@ def _acyclic_copyup_control_resolver():
         name: (definition,) for name, definition in resolver.definitions.items()
     }
     resolver.check_copyups = {
-        "localcheck": (("local_area", 1, 0, False),
-                       ("xlocalcheck", 2, 0, False)),
+        "localcheck": (("local_area", 1, 0, False),),
     }
     resolver.check_definitions = {
         "localcheck": resolver.definitions["localcheck"],
@@ -979,3 +978,45 @@ def test_width_still_rejects_isolated_thin_arm_beyond_wide_join():
     result = drc.check("rule W width m 230\n", {"m": layer})
     assert result["ok"] is False
     assert all(v["value"] == 200 for v in result["violations"])
+
+
+def test_copyup_destination_is_an_accumulated_operand_not_a_recipe_cycle():
+    # Direct IHP ptaparea shape: the synthetic ptapcheck destination has no
+    # ordinary CIF recipe.  Reading it in ptaparea reads the accumulated plane
+    # (initially empty); it must not recursively generate ptapcheck itself.
+    resolver = _acyclic_copyup_control_resolver()
+    resolver.definitions["ptaparea"] = drc.derived.CifDefinition(
+        "ptaparea", 5, ("DIFF",),
+        (("and", ("SUBCUT", "localcheck")), ("copyup", ("localcheck",)),), True
+    )
+    resolver.definition_sequences["ptaparea"] = (resolver.definitions["ptaparea"],)
+    resolver.check_copyups["localcheck"] = (("ptaparea", 5, 1, False),)
+    resolver.raw_identities["SUBCUT"] = (23, 0)
+    resolver._pending_raw["SUBCUT"] = [(20, 20, 80, 80)]
+    assert resolver.evaluate("localcheck").tolist() == [[20, 20, 80, 80]]
+    assert resolver.partial_geometry == {}
+
+
+def test_copyup_accumulated_operand_excludes_material_from_next_copyup():
+    resolver = _acyclic_copyup_control_resolver()
+    resolver.definitions["ptaparea"] = drc.derived.CifDefinition(
+        "ptaparea", 5, ("DIFF",),
+        (("and-not", ("localcheck",)), ("copyup", ("localcheck",)),), True
+    )
+    resolver.definition_sequences["ptaparea"] = (resolver.definitions["ptaparea"],)
+    resolver.check_copyups["localcheck"] = (("ptaparea", 5, 1, False),)
+    # ptapcheck is a separate, initially empty CIF temp plane, not an alias
+    # for ptaparea's accumulated DIFF.  AND-NOT therefore retains DIFF.
+    assert resolver.evaluate("localcheck").tolist() == [[0, 0, 100, 100]]
+    assert resolver.partial_geometry == {}
+
+
+def test_copyup_synthetic_no_state_cycle_still_fails_closed():
+    resolver = _acyclic_copyup_control_resolver()
+    # Direct whole-check re-entry has neither a completed plane nor an
+    # accumulated local declaration to supply a value.  It must remain fatal.
+    resolver.evaluating.add("localcheck")
+    with pytest.raises(ValueError, match="cyclic Magic copyup check plane: localcheck"):
+        resolver._evaluate_check("localcheck")
+    resolver.evaluating.clear()
+    assert resolver.partial_geometry == {}
