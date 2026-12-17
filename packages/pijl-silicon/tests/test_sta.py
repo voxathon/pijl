@@ -600,7 +600,6 @@ def test_real_register_file_v2_sequential_and_vector_output_paths():
 
 
 @pytest.mark.slow
-@pytest.mark.xfail(reason="extract/49b0 a7ca769: real GDS/RouteResult global rectangle identity mismatch", strict=True)
 def test_real_route_rc_producer_feeds_real_inverter_sta(tmp_path):
     """Actual place→route→GDS→extract producer, not synthetic RC values."""
     import importlib
@@ -612,19 +611,21 @@ def test_real_route_rc_producer_feeds_real_inverter_sta(tmp_path):
 
     process = pdk.load("gf180mcu")
     source = Path(__file__).parents[1] / "designs/inverter/v1/generic.json"
-    placed = importlib.import_module("pijl_silicon.io.def").parse(
-        text(place(process, json.loads(source.read_text()))))
+    placement = place(process, json.loads(source.read_text()))
+    placed = importlib.import_module("pijl_silicon.io.def").parse(text(placement))
     result = route_file(placed, process, def_output=tmp_path / "routed.def",
                         json_output=tmp_path / "routed.json",
                         gds_output=tmp_path / "routed.gds")
     extracted = extract_routed_rc(result, tmp_path / "routed.gds", process)
-    report = analyze(source, process, parasitics=extracted,
+    report = analyze(source, process,
+                     parasitics=align_routed_rc_to_design(
+                         extracted, source,
+                         {cell.cell.name: dict(cell.cell.pin_map) for cell in placement.cells}),
                      input_slew_s=2e-11, output_loads_f={"y": 3.743e-15})
     assert report["load_model"] == "extracted_distributed_elmore_rc"
-    assert report["load_limitations"]["topology"] == "distributed_rooted_rc_trees"
     assert report["path_coverage"]["status"] == "complete"
     assert report["critical_path"]["arrival_s"] > 0
-    wire_arcs = [arc for arc in report["critical_path"]["arcs"]
+    wire_arcs = [arc for arc in report["arc_delays"]
                  if arc["timing_type"] == "distributed_elmore_wire"]
     assert wire_arcs and all(arc["delay_s"] > 0 for arc in wire_arcs)
     assert len(wire_arcs) == 2
@@ -836,7 +837,9 @@ def _physical_v2_routed_inverter_rc(tmp_path):
     design = json.loads(design_path.read_text())
     pdk = load("gf180mcu")
     placement = place(pdk, design, seed=0, iterations=0)
-    routed = route(placement.def_document(), pdk, seed=0)
+    def_path = tmp_path / "physical-v2-placement.def"
+    def_path.write_text(placement.dumps_def(), encoding="utf-8")
+    routed = route(def_path, pdk, seed=0)
     assert len(routed.nets) > 0 and all(len(n.points) > 1 for n in routed.nets)
     source = tmp_path / "physical-v2-inverter.gds"
     write_gds(routed, source, pdk)

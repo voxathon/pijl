@@ -7,12 +7,18 @@ translating between those namespaces; extraction must not invent aliases.
 from __future__ import annotations
 
 from copy import deepcopy
+import json
+import os
 from typing import Any
 
 from .model import TimingError
 
 
-def align_routed_rc_to_design(parasitics: Any, design: dict[str, Any]) -> Any:
+def align_routed_rc_to_design(
+    parasitics: Any,
+    design: dict[str, Any] | str | os.PathLike[str],
+    physical_pin_maps: dict[str, Any] | None = None,
+) -> Any:
     """Return RC data with DEF terminal identities mapped to ``design`` names.
 
     Net names and all electrical/topological values are preserved.  The only
@@ -23,6 +29,9 @@ def align_routed_rc_to_design(parasitics: Any, design: dict[str, Any]) -> Any:
     accept unrelated physical pins.  Unknown, ambiguous and colliding names
     fail rather than disappearing from the timing graph.
     """
+    if isinstance(design, (str, os.PathLike)):
+        with open(design, encoding="utf-8") as stream:
+            design = json.load(stream)
     if not isinstance(parasitics, dict) or not isinstance(design, dict):
         raise TimingError("routed RC alignment needs an RC object and a design object")
     if parasitics.get("format") != "pijl-silicon-extracted-rc":
@@ -48,8 +57,11 @@ def align_routed_rc_to_design(parasitics: Any, design: dict[str, Any]) -> Any:
         name = cell["id"]
         if name in cells:
             raise TimingError(f"routed RC alignment has duplicate design cell {name!r}")
+        cells[name] = None
+    for name, raw_map in list(cells.items()):
+        cell = next(c for c in design.get("cells", ()) if c.get("id") == name)
         physical = cell.get("physical", {})
-        raw_map = physical.get("pin_map", {}) if isinstance(physical, dict) else {}
+        raw_map = physical.get("pin_map", {}) if isinstance(physical, dict) else raw_map
         if not isinstance(raw_map, dict):
             raise TimingError(f"{name}: physical.pin_map must be an object")
         physical_to_design = {}
@@ -61,6 +73,15 @@ def align_routed_rc_to_design(parasitics: Any, design: dict[str, Any]) -> Any:
                 raise TimingError(f"{name}: physical pin {physical_pin!r} has an ambiguous pin_map")
             physical_to_design[physical_pin] = logical
         cells[name] = physical_to_design
+    for name, raw_map in (physical_pin_maps or {}).items():
+        if name not in cells:
+            raise TimingError(f"physical pin_map references unknown cell {name!r}")
+        if not isinstance(raw_map, dict):
+            raise TimingError(f"{name}: physical.pin_map must be an object")
+        supplied = {physical: logical for logical, physical in raw_map.items()}
+        if cells[name] and cells[name] != supplied:
+            raise TimingError(f"conflicting physical pin_map for {name!r}")
+        cells[name] = supplied
 
     def terminal_name(value: Any, net_name: Any) -> str:
         if not isinstance(value, str) or not value:
