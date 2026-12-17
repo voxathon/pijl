@@ -3489,3 +3489,52 @@ strict controls stayed RED, and removed-device alias verifications were `0`.
 renamed/normalized strict pin-table LVS pass.  Non-slow `tests/test_oracle.py`
 reproduced 87 passed, 25 deselected.  This is comparison evidence only, not LVS
 sign-off, stage, parity, freeze or PROCTOR approval.
+
+## OQ-004 continuation — negative controls after destructive netgen flattening (oracle/a41d)
+
+On the exact integrated oracle tip `9f754584a78e29b9bab0570d634a1fc5ec0fb03f`
+(main publication `d08030346e3cd4845959c4865b3d0824188a1746`), independent
+regeneration from current-main sources reproduced the established artifacts:
+inverter seed 0 GDS `33a8dde89bb0e2e396c33c50ca66c1cd185f773d5b2edeb02b2d6aafd50c4a73`,
+DEF `3f32059f60bdf5e4a204d380cc7dcf11aee83da07f13ce4c332e1ae552918807`;
+NAND2 seed 23 GDS `9d14e0089c871f2c24fcfb949e3af9e2daeb2caed607effaa42179ec8fb69ab5`,
+DEF `3efde0c31f2dfc6458218bb16f16b98858a1a1a3155fde0d47d710111194f09b`.
+The unmodified oracle was run with the same `place`, `route`, and `routed_lvs.py`
+commands recorded in the preceding OQ-004 entries, plus `--routed-def`.  Both
+commands returned 1.  DRC was clean and child LVS true; strict top LVS stayed
+false with exactly inverter `y/ZN,a/I` and NAND2 `y/ZN,a/A1,b/A2` pin rows.
+
+Native netgen 1.5.133 evidence isolates the new inverter result.  The positive
+inverter comparison has two devices versus two and six nets versus six, unique
+matches, successful `I/a` and `ZN/y` equates (`1 1`), and final verification
+`1`.  Its edited reference removes `X_i_2 ZN I VSS VPW nfet_05v0` (the sole
+NMOS), leaving one PMOS.  Native initial comparison then reports child and
+wrapper device counts 2 versus 1 and net counts 6 versus 4, prints
+`Flattening non-matched subcircuits`, and ends `Netlists do not match.`  After
+that destructive comparison, both requested node equates print `Unable to
+equate` and return `0 0`; final `verify equivalent` completes with `0`.
+NAND2's edited reference instead removes `X_i_1 net_0 A2 VSS VPW nfet_05v0`,
+leaving three devices.  Its initial comparison reports 4 versus 3 devices and
+8 versus 7 nets and also flattens the non-matched child, but all three alias
+equates still return `1 1 1`; final verification is `0`.  These are native
+consequences of different residual topologies, not evidence of a routed-pin
+connectivity defect.  Positive alias checks still require all equates and
+verification `1`; a failed equate is never accepted as fault detection by
+itself.
+
+The source-faithful correction restores the predicate already documented in
+the preceding OQ-004 entry: the ordinary strict removed-device mismatch must
+independently be complete, and the alias-aware removed-device run must return
+0 with completed final verification `0` and `valid=false`.  Negative-control
+equate success is not required; it is not a sound cross-topology invariant.
+New focused controls reject final verification `1`, incomplete verification,
+nonzero netgen exit, and a positive `valid` field even when equates fail.
+Focused `RoutedLvsControlTests or DefPinAliasTests or ExplicitNetgenAliasTests`
+gave 12 passed, 105 deselected, 4 subtests passed; full owned non-slow
+`tests/test_oracle.py` gave 92 passed, 25 deselected, 4 subtests passed.
+Both real reruns after the correction returned 1 with unchanged strict pin
+rows.  Both now have `logical_connectivity_match=true`, positive equates and
+verification unchanged, ordinary strict negative controls detected, and
+removed-device final verification `0`; inverter removed equates remain the
+raw `0 0`.  No strict verdict, GDS/DEF bytes, label, PDK, fixture, tolerance,
+OQ-017, skip, stage, parity, freeze or sign-off claim changed.

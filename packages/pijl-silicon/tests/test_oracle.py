@@ -1056,6 +1056,23 @@ class ArbitraryLayoutOracleTests(unittest.TestCase):
 
 class RoutedLvsControlTests(unittest.TestCase):
 
+    def test_alias_negative_accepts_failed_equates_only_with_final_mismatch(self):
+        module = load("routed_lvs")
+        control = {
+            "returncode": 0, "valid": False,
+            "equate_results": ["0", "0"], "all_equates_succeeded": False,
+            "verify_completed": True, "verify_equivalent": "0",
+        }
+        self.assertTrue(module.alias_negative_control_detected(control))
+        for override in (
+                {"verify_equivalent": "1", "valid": True},
+                {"verify_completed": False, "verify_equivalent": None},
+                {"returncode": 2},
+                {"valid": True}):
+            with self.subTest(override=override):
+                self.assertFalse(module.alias_negative_control_detected(
+                    {**control, **override}))
+
     def test_alias_negative_verdict_is_required_by_wrapper(self):
         module = load("routed_lvs")
         with tempfile.TemporaryDirectory() as temporary:
