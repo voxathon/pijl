@@ -1,0 +1,74 @@
+{
+  "child_cell": "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+  "comparison_contract": {
+    "implementation": "layout_verification.compare_netlists/lvs_predicate (unchanged)",
+    "negative_required": [
+      "valid=false",
+      "mismatch_valid=true",
+      "not_checked_reported=false"
+    ]
+  },
+  "family": "gf180mcu",
+  "generator": {
+    "path": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-2c03/packages/pijl-silicon/oracle/gf180_resolved_short_control_v1.py",
+    "sha256": "a0d4a320bb40769f921714e2ef93aafba99a4588ba012625dcd3a2cc887076c5"
+  },
+  "installed_library": {
+    "child_first_line": 4894,
+    "child_last_line": 4897,
+    "path": "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice",
+    "sha256": "0e126c5e10e45e705a83acfa47f6fd2c4ef0357e99c339dec43cdc16bfb13664"
+  },
+  "negative": {
+    "distinct_from_existing_open": true,
+    "edit_preflight": {
+      "device_model": "pfet_05v0",
+      "drain_gate_source_body": [
+        "ZN",
+        "ZN",
+        "VDD",
+        "VNW"
+      ],
+      "edit_kind": "add-one-pmos-with-drain-and-gate-tied-to-output",
+      "edited_subcircuit_lines": 5,
+      "failure": null,
+      "inserted_instance": "X_pijl_short_0 ZN ZN VDD VNW pfet_05v0 W=1.22e-06 L=5e-07",
+      "inserted_instances": [
+        "X_pijl_short_0 ZN ZN VDD VNW pfet_05v0 W=1.22e-06 L=5e-07"
+      ],
+      "inserted_line_number": 5,
+      "original_bytes_recovered_by_single_line_removal": true,
+      "original_subcircuit_lines": 4,
+      "short_nets": [
+        "ZN",
+        "VDD"
+      ],
+      "valid": true
+    },
+    "inserted_line_number": 5,
+    "path": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-2c03/packages/pijl-silicon/oracle/gf180_inverter_resolved_short_control_v1/child-device-short.reference.cdl",
+    "sha256": "1ca32f9769354bbf03a3d32a01caf4db9df4fd0046ba72dad22ba27f594bb966"
+  },
+  "package_version": "gf180mcu-inverter-resolved-short-control/v1",
+  "preserved_inputs": {
+    "existing_open_path": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-2c03/packages/pijl-silicon/oracle/gf180_inverter_resolved_controls_v1/child-device-open.reference.cdl",
+    "existing_open_sha256": "c8aaa6f01f396220e28604537f9c2a186bf6fff691a45319520ded263f40474d",
+    "existing_open_unchanged": true,
+    "existing_provenance_path": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-2c03/packages/pijl-silicon/oracle/gf180_inverter_resolved_controls_v1/provenance.json",
+    "existing_provenance_sha256": "805d737806a6533d658e095490ec357a54094bf8c375b9d29079ec4d36371e4e",
+    "existing_provenance_unchanged": true,
+    "installed_library_unchanged": true,
+    "source_positive_unchanged": true
+  },
+  "reproduce": [
+    "cd packages/pijl-silicon && PDK_ROOT=/opt/pdks PYTHONPATH=src python3 oracle/gf180_resolved_short_control_v1.py materialize --source oracle/gf180_inverter_resolved_controls_v1/positive.reference.cdl --output-dir oracle/gf180_inverter_resolved_short_control_v1 --manifest <scratch>/provenance.json"
+  ],
+  "schema": "pijl-silicon-gf180-resolved-short-control-provenance/v1",
+  "source_positive": {
+    "path": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-2c03/packages/pijl-silicon/oracle/gf180_inverter_resolved_controls_v1/positive.reference.cdl",
+    "reference_version": "gf180mcu-inverter-resolved/v1",
+    "sha256": "9d079cab6867139e1e71687817d0f5b2e031f4d049ea1e2e9cda43b8b9522dd0"
+  },
+  "status": "append-only-versioned-short-control-not-frozen-not-stage-or-parity-evidence",
+  "top_cell": "inverter"
+}
