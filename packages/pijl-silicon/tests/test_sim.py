@@ -190,8 +190,15 @@ def test_event_json_rejects_malformed_vectors(tmp_path):
     with pytest.raises(NetlistError, match="event 1"):
         read_events(path)
     path.write_text('{"events": [{"time": "later", "I": 0}]}')
-    with pytest.raises(NetlistError, match="time is not numeric"):
+    with pytest.raises(NetlistError, match="time must be a finite number"):
         read_events(path)
+    # Python's JSON decoder accepts these non-standard numeric tokens.  The
+    # simulation-vector contract must reject them instead of forwarding NaN
+    # or infinity as metadata and potentially emitting invalid JSON later.
+    for value in ("NaN", "Infinity", "-Infinity"):
+        path.write_text('{"events": [{"time": ' + value + ', "I": 0}]}')
+        with pytest.raises(NetlistError, match="time must be a finite number"):
+            read_events(path)
 
 
 
