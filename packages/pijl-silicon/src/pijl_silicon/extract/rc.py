@@ -127,11 +127,6 @@ def sidewall_coupling(left: tuple[int, int, int, int],
         gap = max(lx1, rx1) - min(lx2, rx2)
         if gap >= 0:
             candidates.append((vertical_overlap, gap))
-    if not candidates:
-        return None
-    # Disjoint parallel rectangles have one facing-edge pair.  Diagonal or
-    # overlapping boxes have no legal sidewall separation and are omitted;
-    # same-net rectangles never reach this helper.
     if len(candidates) != 1:
         return None
     overlap_nm, gap_nm = candidates[0]
