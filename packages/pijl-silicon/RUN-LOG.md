@@ -1,3 +1,34 @@
+## 2026-12-17 — integrated core handoff and PDK regression (silicon-core/c614)
+
+* Both bounded core increments are integrated: `ff3c228ffb` enforces the RV32E
+  gate on direct null scores, and main `0289770` contains `0ca4c6988d` for real
+  root silicon command discovery. At verification time integrated main had
+  advanced independently to `c476ed81d9`; this entry does not fast-forward the
+  branch or re-run other owners' physical checks. Exact command on committed
+  `0ca4c6988d`: `PDK_ROOT=/opt/pdks
+  UV_PROJECT_ENVIRONMENT=/tmp/pijl-c614-venv uv run --group dev pytest -q
+  packages/pijl-silicon/tests/test_pdk.py` = **30 passed in 525.43s**. This
+  verifies all installed pins, required source paths and current PDK adapters;
+  it is not Stage-0 completion.
+* Fresh integrated evidence to carry forward: exhaustive read-only Liberty
+  audit on exact main `2264431934` passed semantic no-loss and second-pass byte
+  equality for **39/39** selected-family files (GF180 15, sky130 18, IHP 6;
+  37 distinct PVT corners plus two sky130 ccsnoise variants) in **1530.616s**.
+  Whole-design logical/export evidence is still partial by PDK (GF180 and
+  sky130 complete; IHP incomplete, including register_file timeout). Cells
+  owner has reported all-corner generation/equivalence work; use its committed
+  READY tip rather than treating chatter as integrated acceptance.
+* **Integrated RED/blocker ledger remains:** OQ-014 has zero installed vendor
+  DEF, so no real vendor-DEF round-trip coverage exists. GF180 original routed
+  GDS still differs from its frozen expectation at placed-DEF lineage. Magic
+  comparisons and exhaustive DRC matrices remain incomplete/RED, sky130 routed
+  layout retains `met1.2` violations, strict simulator reset/DFF/tie-constant
+  work remains active, and extraction/STA parity and runtime checks remain
+  bounded with disclosed failures/timeouts. The designs v4 JSON placeholder is
+  invalid evidence; clean v5 evidence was integrated separately and does not
+  erase it. **No checks, fixtures, scores, skips or PDKs changed; no sign-off or
+  ordered-stage completion claim.**
+
 ## 2026-12-17 — delegated command discovery fixed (silicon-core/c614)
 
 * The root adapter swallowed `pijl silicon --help` before the silicon parser
