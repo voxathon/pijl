@@ -272,6 +272,6 @@ def test_sky130_uppercase_coreli_uses_installed_coreid_definition():
     )
     assert resolved["CORELI"].tolist() == [[20, 20, 80, 80]]
     # Ordinary locali excludes COREID; this is not an LI alias or empty plane.
-    assert resolver.selector("locali").tolist() == [
-        [0, 0, 100, 20], [0, 80, 100, 100], [0, 20, 20, 80], [80, 20, 100, 80],
+    assert sorted(resolver.selector("locali").tolist()) == [
+        [0, 0, 100, 20], [0, 20, 20, 80], [0, 80, 100, 100], [80, 20, 100, 80],
     ]
