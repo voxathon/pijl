@@ -1120,3 +1120,37 @@ def test_real_gf180_routed_seed0_inverter_exact_artifact_regression(tmp_path):
     assert result.ports == ("VSS", "VDD", "ZN", "I", "VNW", "VPW")
     assert {net["name"]: net["labels"] for net in result.nets} == {
         "VSS": ["VSS"], "VDD": ["VDD"], "ZN": ["ZN"], "I": ["I"]}
+
+
+@pytest.mark.slow
+def test_real_ihp_routed_seed0_nand2_metal_stack_preserves_public_names(tmp_path):
+    """M1/Via1/M2 connects child A and wrapper a on the real routed artifact."""
+    import importlib
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text as def_text
+    from pijl_silicon.route import route_file
+
+    process = pdk.load("ihp-sg13g2")
+    design_path = Path(__file__).resolve().parents[1] / "designs/nand2/v3/ihp-sg13g2.json"
+    design = json.loads(design_path.read_text(encoding="utf-8"))
+    def_io = importlib.import_module("pijl_silicon.io.def")
+    document = def_io.parse(def_text(place(process, design, seed=0, iterations=0)))
+    routed = route_file(document, process, seed=0, gds_output=tmp_path / "nand2.gds")
+    assert routed.metrics["unrouted_nets"] == 0
+
+    result = extract(tmp_path / "nand2.gds", process, top="nand2")
+    assert result.ports == ("VSS", "VDD", "y", "b", "a")
+    assert [(device.model, device.terminals) for device in result.devices] == [
+        ("sg13_lv_nmos", ("__net_2", "b", "VSS", "VSS")),
+        ("sg13_lv_pmos", ("y", "b", "VDD", "VDD")),
+        ("sg13_lv_nmos", ("__net_2", "a", "y", "VSS")),
+        ("sg13_lv_pmos", ("y", "a", "VDD", "VDD")),
+    ]
+    by_name = {net["name"]: net for net in result.nets}
+    assert {name: by_name[name]["labels"] for name in ("a", "b", "y")} == {
+        "a": ["A", "a"], "b": ["B", "b"], "y": ["Y", "y"]}
+    assert all(by_name[name]["port"] for name in ("a", "b", "y"))
+    assert "A" not in by_name and "B" not in by_name and "Y" not in by_name
+    assert by_name["__net_2"]["port"] is False
+    assert result.diagnostics["geometry_model"] == "IHP CONT/Metal1..Metal7/Via1..Via6"
+    assert json.loads(result.json())["parasitics"]["status"] == "partial"
