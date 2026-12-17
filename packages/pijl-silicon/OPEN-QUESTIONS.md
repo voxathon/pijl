@@ -3744,3 +3744,128 @@ Liberty characterization recipe and its correspondence to the installed LVS,
 Magic PEX, and normalized-driver-waveform views.  No defensible mapping from
 the no-junction coincidence to a production correction can be made from the
 installed bundle alone.
+
+## GF180 extracted-STA inv_1 Liberty characterization provenance blocker (2026-12-17)
+
+This is source-provenance evidence only, not an OQ-017 diagnosis, oracle
+replacement, tolerance change, fixture, parity/stage claim, or sign-off.  The
+exact baseline was main `a6a46493179339ac27c020513d428e0fd830e26c`.
+
+### Installed pin and independently retrieved upstream sources
+
+`/opt/pdks/gf180mcuA/SOURCES` contains only
+`open_pdks 354ca965b3ea7bc881dc849e27f00d1e1d7a2376` and has SHA256
+`d8ea1a59ca8a30008e82e77fecd04b882835eef4c2ac936969a553ba419cd553`.
+That Open PDKs commit is available at
+`https://github.com/fossi-foundation/open-pdks/commit/354ca965b3ea7bc881dc849e27f00d1e1d7a2376`.
+Its `gf180mcu/Makefile.in` pins
+`PDK_LIB_SC_7T5V0 = ${FOSSI_URL}/globalfoundries-pdk-libs-gf180mcu_fd_sc_mcu7t5v0`;
+`gf180mcu.json` resolves the installed cell-library revision to
+`0ef8889a8df0acf959683fbe73013f342a2206a2`.  The corresponding immutable
+source is
+`https://github.com/fossi-foundation/globalfoundries-pdk-libs-gf180mcu_fd_sc_mcu7t5v0/commit/0ef8889a8df0acf959683fbe73013f342a2206a2`.
+
+The exact-commit GitHub codeload tarballs were retrieved into scratch only;
+PDK files were never edited.  Their SHA256 values are
+`a7518ad92ebe7f458f241d0a0260c9c06b7696a96d4bef1faeb16449a37e0b39`
+(Open PDKs) and
+`60e10f61330a8eda1544489da5d6b36b3f720f4b147558fa4df2fca1cf4537eb`
+(standard cells).  The standard-cell commit has tree
+`d208752e4c097c4ba22f317104e1349b36595d21`.  Its complete, non-truncated
+recursive tree has 10,218 entries, including 3,450 `.lib` and 229 `.cdl`
+files, but zero `.tcl`, `.py`, `.sh`, `.cfg`, `.conf`, `.yaml`, `.yml`,
+`.spi`, `.sp`, `.spice`, or `.scs` files.  Searches of its documentation and
+other non-Liberty/non-JSON text found no characterization tool, testbench,
+sensitization, or stimulus recipe.  The repository README only describes the
+cell implementation and license.
+
+Open PDKs does not supply the missing characterization step either.  In the
+pinned `gf180mcu/Makefile.in`, target `digital-7t5v0-%` consumes the already
+characterized `cells/*/*_tt_025C_1v80.lib` as `compile-only`, applies
+`custom/scripts/fix_related_bias_pins.py`, and supplies the separate Liberty
+header.  `common/create_lib_library.py` assembles those inputs.  This is a
+packaging recipe, not a transistor-level timing-characterization recipe.
+
+### inv_1 source-to-installed controls
+
+The installed TT Liberty SHA256 is
+`a846211df4953489abd9bca74dd2ae59cbc44b7d5643b99965d4dfd05f76287a`.
+The upstream per-cell inv_1 Liberty SHA256 is
+`9e554dc7308a4bdca3c4eba0b0eb0a18baac8f5bc4371ba9f0fc0d91a878ee56`,
+and the upstream inv_1 CDL SHA256 is
+`c188b3b6f1c2c45773a41f6a55facb851194ca41c3ca4a26a632ee25304a786d`.
+As a positive source-continuity control, extracting balanced Liberty groups
+from the upstream and installed files gives byte-identical `cell_fall`,
+`cell_rise`, `fall_transition`, and `rise_transition` groups.  Their SHA256
+values, in that order, are
+`b7e51b85bd326c5f9b9af16e890e3a37a556c05d307950b76bb639683d86b217`,
+`6f938b7875fd8a9a6c3902fc21ee7acc3530d65ff99381ef15d341f6e38eb628`,
+`5a85074b4ab124850af307e4b796c4d17fc7f0b349632d4ebc3d82e106ddf65e`, and
+`6de8f6e1507ed79751ef16681d057d08e7f49b0fbe51960aa74d58285e7d97b4`.
+Both complete `normalized_driver_waveform` groups are also byte-identical.
+As a negative control against mistaking packaging edits for characterization
+provenance, the remaining per-cell diff only adds the VPW/VNW power-ground
+metadata and related-bias attributes (plus assembly delimiters/comments), not
+new timing data or a simulation recipe.
+
+The upstream and installed CDL views both specify two junction-free device
+cards: `nfet_05v0 W=8.2e-07 L=6e-07` and
+`pfet_05v0 W=1.22e-06 L=5e-07`.  This establishes what the released LVS/CDL
+view contains; it does **not** establish that Liberty was characterized from
+that view rather than a PEX view.  The installed cell SPICE SHA256 is
+`0e126c5e10e45e705a83acfa47f6fd2c4ef0357e99c339dec43cdc16bfb13664`.
+
+### Comparison with the independent deck; required external evidence
+
+The released tables label `index_1` as `input_net_transition` and `index_2` as
+`total_output_net_capacitance`.  The inv_1 load axis begins at 0.001, 0.002414,
+0.007378, ... pF, while the extracted-path probe declares 3.743 fF external
+load plus extracted wire load.  Neither the upstream nor installed files
+specify a characterization-only output capacitance, a wire decomposition, or
+how receiver/device capacitances were included in `total_output_net_capacitance`.
+Therefore the table axis alone cannot authorize changing the probe's effective
+load.
+
+Both normalized-driver-waveform groups contain the same nonlinear 13-point
+normalized-voltage samples, and the first input-transition row is 0.02 ns with
+0.03 ns total endpoint time.  They are not an ideal linear 100 ps PWL.  The
+current `oracle/extracted_sta_ngspice.py` instead declares a 20 ps table-axis
+input slew and a 100 ps linear PWL (`0.5` normalized slew derate implies 40 ps
+physical 30--70 slew).  The released data demonstrate a protocol difference,
+but provide no authoritative mapping from these normalized waveforms to the
+actual characterization source, its time origin, voltage scaling, interpolation,
+or interaction with the table index.  Substituting a reconstructed waveform
+would therefore be an unverified modeling choice, not a source-faithful repair.
+
+**Evidence blocker / owner action:** obtain the GF180
+`gf180mcu_fd_sc_mcu7t5v0__inv_1` characterization recipe (or foundry/tool run
+collateral) that explicitly identifies (1) LVS versus PEX transistor cards and
+junction/parasitic content, (2) effective output-load construction and its
+mapping to `total_output_net_capacitance`, and (3) generation and application
+of `normalized_driver_waveform` at each `input_net_transition` axis point.
+Until then, no upstream-prescribed oracle change exists.  Keep the independent
+linear-PWL deck and both REDs unchanged; do not fit device cards, stimulus,
+loads, thresholds, or tolerances to the observed values.
+
+### Unchanged-baseline reproduction
+
+Before this documentation-only append,
+`oracle/extracted_sta_ngspice.py` SHA256 was
+`6a1178ca40874b3dce0a7c17505dfa72f27864e69a9a839dd69610909a64009a`;
+it was not modified.  From `packages/pijl-silicon`:
+
+```
+PYTHONPATH=src PDK_ROOT=/opt/pdks \
+UV_PROJECT_ENVIRONMENT=$XDG_CACHE_HOME/oracle-b21d/venv \
+uv run --no-project --with numpy --with pytest \
+python oracle/extracted_sta_ngspice.py evidence \
+  $XDG_CACHE_HOME/oracle-b21d/evidence \
+  --json $XDG_CACHE_HOME/oracle-b21d/evidence/comparison.json
+```
+
+Exit 1; candidate and oracle both valid.  Comparison SHA256 is
+`61b0a450f4e96b32421465887e44964c7c1c42cfcb9d49ac9bae36eadd8b57e7`.
+The only errors remain fall output slew 83.57973820733774 versus
+73.29578591341004 ps and rise output slew 201.2616757047231 versus
+176.39208551942406 ps.  No oracle source, PDK input, tolerance, threshold,
+load, STA, extraction, or product file was changed.
