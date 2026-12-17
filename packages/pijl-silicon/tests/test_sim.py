@@ -13,6 +13,7 @@ from pijl_silicon.sim import (
     simulate_events, transistor_parts, candidate_vectors, read_events,
 )
 from pijl_silicon.sim.mapped import simulate_mapped
+from pijl_silicon.sim.engine import INPUT_STRENGTH
 
 
 @pytest.fixture(scope="module")
@@ -1312,3 +1313,25 @@ def test_all_pdk_ordinary_dff_observations_preserve_powerup_unknown(
     assert report["ok"]
     assert [row["observed"]["Q"]["value"] for row in report["measured"]] == [
         "X", "0", "0", "1", "1", "0"]
+
+
+def test_unknown_channel_strength_blocker_is_explicit():
+    """Current reset RED root cause: unknown conduction invents source strength.
+
+    Keep this diagnostic RED-mechanism test separate from behavioral truth.  A
+    source-polarity-only experiment repaired reset assertion but destroyed
+    power-up X and disabled-output Z, so it is not an acceptable fix.
+    """
+    graph = flatten(parse_spice("""
+        .subckt uncertain out gate vdd vss
+        xp out gate vdd vdd pfet_05v0 w=0.6u l=1u
+        .ends
+    """), "uncertain")
+    result = simulate_events(graph, [{"gate": "X"}])
+    state = result.events[0].nodes["out"]
+    # The channel conductance is 0.6, yet both manufactured candidates retain
+    # equal strength.  This is the precise mechanism to replace without
+    # discarding the other terminal's unknown storage state.
+    assert state.value == "X"
+    assert state.strength == 0.6 * INPUT_STRENGTH
+    assert graph.devices[0].conductance == 0.6
