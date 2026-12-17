@@ -16,11 +16,11 @@ ALIASES = {
  "sky130": {"li1":"li1", "met1":"m1", "met2":"m2", "met3":"m3", "met4":"m4", "met5":"m5", "mcon":"mcon", "via":"via1", "via1":"via1", "via2":"via2", "via3":"via3", "via4":"via4"},
  "ihp-sg13g2": {"metal1":"m1", "metal2":"m2", "metal3":"m3", "metal4":"m4", "metal5":"m5", "topmetal1":"m6", "topmetal2":"m7", "cont":"cont", "via1":"via1", "via2":"via2", "via3":"via3", "via4":"via4", "topvia1":"via5", "topvia2":"via6"},
 }
-# Physical wrapper TEXT uses the actual placed cell's primitive interface
-# while logical DEF/net names remain unchanged.  This is deliberately not a
-# generic case fold: unrelated user port names are never renamed.  Deriving
-# the names from NETS also handles GF180's A1/A2/ZN versus sky130's A/B/Y
-# without a per-cell pinout table.
+# Physical wrapper TEXT uses each design's logical top-level DEF port names.
+# Child instances retain the installed cell's primitive interface; those names
+# are not promoted to wrapper ports.  sky130 retains its established explicit
+# connectivity-derived spelling mapping below, without a generic case fold or
+# renaming unrelated user ports.
 
 # DEF orientation to GDS rotation and reflection.  GDS reflects X (y -> -y)
 # before applying its angle.
@@ -101,7 +101,7 @@ def physical_port_names(document, pdk_name: str):
 
     Logical net and pin names remain untouched for extraction/RC consumers.
     """
-    if pdk_name not in {"gf180mcu", "sky130"}:
+    if pdk_name != "sky130":
         return {}
     names = {}
     for net in document.nets:

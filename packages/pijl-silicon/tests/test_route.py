@@ -932,8 +932,8 @@ def test_layer_index_lookup_uses_declared_indices_not_tuple_position():
 
 
 @slow
-def test_gf180_gds_uses_placed_primitive_signal_port_spelling(tmp_path):
-    """GF180 physical TEXT follows placed A1/A2/ZN connectivity, not a/y guesses."""
+def test_gf180_gds_uses_logical_top_ports_and_preserves_child_names(tmp_path):
+    """Top TEXT follows logical a/b/y DEF ports; installed child pins stay A1/A2/ZN."""
     from pijl_silicon.place import place
     from pijl_silicon.route.gds import physical_port_names, write_routed_gds
     from pijl_silicon.io.gds import read
@@ -943,23 +943,27 @@ def test_gf180_gds_uses_placed_primitive_signal_port_spelling(tmp_path):
                          "designs/nand2/v2/gf180mcu.json").read_text())
     placed = place(process, design, seed=23, iterations=0).def_document()
     assert [pin.name for pin in placed.pins] == ["a", "b", "y"]
-    names = physical_port_names(placed, process.name)
-    assert names == {"a": "A1", "b": "A2", "y": "ZN"}
-    # Mapping physical TEXT must not mutate logical DEF connectivity.
+    # No primitive-to-top renaming applies to the GF180 logical wrapper.
+    assert physical_port_names(placed, process.name) == {}
     assert [pin.name for pin in placed.pins] == ["a", "b", "y"]
     result = route(placed, process, seed=23)
     output = tmp_path / "gf180-nand2.gds"
     write_routed_gds(result, output, process)
+    library = read(output)
     labels = [(element.first(25).values()[0].rstrip("\0"), element.layer,
                element.first(22).values()[0])
-              for element in read(output).structures[-1].elements
+              for element in library.structures[-1].elements
               if element.kind == 12]
     assert [name for name, _layer, _texttype in labels] == [
-        "A1", "A2", "ZN", "VDD", "VSS", "VNW", "VPW"]
-    assert set(labels) == {("A1", 34, 10), ("A2", 34, 10),
-                           ("ZN", 34, 10), ("VDD", 34, 10),
+        "a", "b", "y", "VDD", "VSS", "VNW", "VPW"]
+    assert set(labels) == {("a", 34, 10), ("b", 34, 10),
+                           ("y", 34, 10), ("VDD", 34, 10),
                            ("VSS", 34, 10), ("VNW", 21, 10),
                            ("VPW", 204, 10)}
+    child = library.structure("gf180mcu_fd_sc_mcu7t5v0__nand2_1")
+    child_text = {element.first(25).values()[0].rstrip("\0")
+                  for element in child.elements if element.kind == 12}
+    assert {"A1", "A2", "ZN"}.issubset(child_text)
 
 
 @pytest.mark.parametrize("family,version", [
@@ -1053,8 +1057,10 @@ def test_gf180_nand2_routed_m1_reaches_real_a1_a2_pin_rectangles():
         assert box[2] > box[0] and box[3] > box[1]
     top = layout.structure(result.document.design)
     texts = [element for element in top.elements if element.kind == 12]
-    assert {"A1", "A2"}.issubset(
+    assert {"a", "b"}.issubset(
         {element.first(25).values()[0].rstrip("\0") for element in texts})
+    assert not {"A1", "A2"}.intersection(
+        element.first(25).values()[0].rstrip("\0") for element in texts)
 
 @slow
 def test_gf180_full_adder_seed23_prefix_does_not_block_earlier_input():
