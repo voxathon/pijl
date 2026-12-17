@@ -453,7 +453,46 @@ def test_sky130_li6_real_magic_oq010_regression():
 
 
 class CellDRCAgreementTests(unittest.TestCase):
+    def test_location_comparison_distinguishes_rule_multiset_from_exact_rectangles(self):
+        import compare_cell_drc
+        from pijl_silicon.drc.engine import Deck, Rule
+        deck = Deck("control", [
+            Rule("CO.4", "surround", message="Diffusion overlap (CO.4)"),
+            Rule("CO.4#2", "surround", message="Diffusion overlap (CO.4)"),
+        ])
+        magic = {"valid": True, "reasons": ["Diffusion overlap (CO.4)"],
+                 "reason_ids": ["CO.4"],
+                 "violations": [{"reason_id": "CO.4",
+                                 "box_nm": ["0", "0", "1000", "1000"]}]}
+        ours = {"valid": True, "by_rule": {"CO.4": 1},
+                "executed_rules": ["CO.4", "CO.4#2"],
+                "unsupported_rules": [],
+                "violations": [{"rule": "CO.4", "box": [0, 0, 2000, 2000]}]}
+        self.assertIs(compare_cell_drc.agreement(deck, magic, ours)[0], True)
+        self.assertIs(compare_cell_drc.location_agreement(deck, magic, ours)[0], False)
+        same = dict(ours, violations=[{"rule": "CO.4", "box": [0, 0, 1000, 1000]}])
+        self.assertIs(compare_cell_drc.location_agreement(deck, magic, same)[0], True)
+
     """Agreement needs executed-rule evidence, not two zero totals."""
+
+    def test_repeated_magic_reason_expands_every_distinct_rectangle(self):
+        import compare_cell_drc
+        from pijl_silicon.drc.engine import Deck, Rule
+        deck = Deck("control", [Rule("LU.2", "spacing",
+                                      message="Missing tap (LU.2)")])
+        boxes = [[0, 0, 100, 100], [100, 200, 200, 300]]
+        magic = {"valid": True, "drc_count": 2,
+                 "reasons": ["Missing tap (LU.2)"] * 2,
+                 "reason_ids": ["LU.2"] * 2,
+                 "violations": [{"reason_id": "LU.2", "box_nm": box}
+                                for box in boxes]}
+        ours = {"valid": True, "by_rule": {"LU.2": 2},
+                "executed_rules": ["LU.2"], "unsupported_rules": [],
+                "violations": [{"rule": "LU.2", "box": box} for box in boxes]}
+        self.assertIs(compare_cell_drc.agreement(deck, magic, ours)[0], True)
+        self.assertIs(compare_cell_drc.location_agreement(deck, magic, ours)[0], True)
+        missing = dict(magic, violations=magic["violations"][:1])
+        self.assertIsNone(compare_cell_drc.location_agreement(deck, missing, ours)[0])
 
     def test_zero_zero_requires_complete_deck_and_matches_duplicate_ids(self):
         import compare_cell_drc
@@ -698,6 +737,44 @@ def test_real_ngspice_logical_reference_all_pdk_cells(family, kind, tmp_path):
     assert (tmp_path / f"{family}-{kind}.cir").is_file()
     assert (tmp_path / f"{family}-{kind}.ngspice.txt").is_file()
 class ArbitraryLayoutOracleTests(unittest.TestCase):
+    def test_sole_wrapper_instance_negative_control_is_invalid_before_netgen(self):
+        module = load("layout_verification")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            reference = root / "reference.cdl"
+            reference.write_text(
+                ".subckt inverter a y\nX0 y a child\n.ends inverter\n")
+            (root / "x.gds").write_bytes(b"not-a-gds; Magic is mocked below")
+            calls = []
+            original = module.compare_netlists
+            original_magic = module.execute_magic
+            original_diagnostics = module.interface_diagnostics
+            module.compare_netlists = lambda *args, **kwargs: calls.append(args) or {
+                "valid": True, "mismatch_valid": False}
+            module.execute_magic = lambda *args, **kwargs: {
+                "drc": {"clean": True, "drc_count": 0},
+                "extraction": {"valid": True, "netlist": str(root / "x.spice")},
+            }
+            module.interface_diagnostics = lambda *args, **kwargs: {}
+            try:
+                report = module.verify(root / "x.gds", reference, "sky130",
+                                       "inverter", root / "evidence")
+            finally:
+                module.compare_netlists = original
+                module.execute_magic = original_magic
+                module.interface_diagnostics = original_diagnostics
+            self.assertEqual(len(calls), 1)  # positive comparison only
+            edit = report["controls"]["open_device_edit"]
+            self.assertFalse(edit["selection_valid"])
+            self.assertTrue(edit["edit_preflight"]["one_instance_removed"])
+            self.assertFalse(edit["edit_preflight"]["nonzero_device_comparison_possible"])
+            self.assertTrue(report["controls"]["open_device"]["not_attempted"])
+            self.assertTrue(report["lvs_match"])
+            self.assertFalse(report["negative_control_detected"])
+            self.assertFalse(report["valid"])
+            self.assertIn("control selection is invalid", report["failure"])
+            self.assertNotIn("negative control was not detected", report["failure"])
+
     def test_lvs_predicate_requires_comparison_log_and_completion(self):
         module = load("layout_verification")
         good = module.lvs_predicate(
