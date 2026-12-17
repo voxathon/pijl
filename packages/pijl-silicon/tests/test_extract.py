@@ -1352,6 +1352,37 @@ def test_magic_node_mapper_uses_exact_gf180_point_layer_and_preserves_partial_fa
         "I": ("__port/inverter/1/0", "__port/inverter/1/0:p0"),
         "ZN": ("__port/inverter/2/0", "__port/inverter/2/0:p0"),
     }
+    # The missing supply vertices are an input-graph boundary, not missing
+    # physical metal.  Prove the child rails/wells contain Magic's exact
+    # representative points while retaining the fail-closed route mapping.
+    from pijl_silicon.io import gds as gds_io
+    from pijl_silicon.extract.geometry import union as geometry_union
+    physical = gds_io.convert_to_dbu(
+        gds_io.flatten_gds(read_gds(tmp_path / "inverter.gds"), "inverter",
+                           include_text=False), 1000)
+    def physical_regions(layer, datatype):
+        return geometry_union([
+            shape.points for shape in physical.shapes
+            if shape.kind == "boundary" and (shape.layer, shape.datatype) == (layer, datatype)
+        ])
+    m1_regions = physical_regions(34, 0)
+    nw_regions = physical_regions(21, 0)
+    pw_regions = physical_regions(204, 0)
+    points = magic_node_points(ext)[1]
+    for name in ("VDD", "VSS"):
+        x, y, layer = points[name]
+        assert layer == "m1"
+        assert any(region.contains(x, y) for region in m1_regions), name
+    for name, regions in (("VNW", nw_regions), ("VPW", pw_regions)):
+        x, y, layer = points[name]
+        assert layer == ("nw" if name == "VNW" else "pw")
+        assert any(region.contains(x, y) for region in regions), name
+    assert {net.name for net in result.nets} == {
+        "__port/inverter/1/0", "__port/inverter/2/0"
+    }
+    # Physical polygons and labels must not silently manufacture route RC
+    # vertices.  These are the exact upstream missing-net negative controls.
+    assert not any(name in mapping for name in ("VDD", "VSS", "VNW", "VPW"))
     assert magic_node_points(ext)[0] == "gf180mcuA"
     # No suffix, slash, case-fold, nearest-point or cell-pin aliases.
     assert "gf180mcu_fd_sc_mcu7t5v0__inv_1_0.I" not in mapping
@@ -1366,6 +1397,17 @@ def test_magic_node_mapper_uses_exact_gf180_point_layer_and_preserves_partial_fa
     # supply/well endpoint.  No subset is promoted into a whole-cell
     # Magic parasitic attachment.
     assert len(failures) == 9
+    assert failures == [
+        'unmapped Magic coupling node(s) VNW: cap "VNW" "I" 158.38',
+        'unmapped Magic coupling node(s) VNW, VSS: cap "VNW" "VSS" 2.02894',
+        'unmapped Magic coupling node(s) VNW, VDD: cap "VNW" "VDD" 87.9517',
+        'unmapped Magic coupling node(s) VNW: cap "VNW" "ZN" 61.089',
+        'unmapped Magic coupling node(s) VSS: cap "I" "VSS" 85.6757',
+        'unmapped Magic coupling node(s) VDD: cap "I" "VDD" 70.8684',
+        'unmapped Magic coupling node(s) VSS, VDD: cap "VSS" "VDD" 2.32441',
+        'unmapped Magic coupling node(s) VSS: cap "VSS" "ZN" 86.4139',
+        'unmapped Magic coupling node(s) VDD: cap "VDD" "ZN" 108.467',
+    ]
     assert not any('cap "I" "ZN" 167.919' in item for item in failures)
     assert any('cap "VNW" "I" 158.38' in item for item in mapping_failures(ext, moved_map))
 
