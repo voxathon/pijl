@@ -295,7 +295,7 @@ def test_gf180_via_cut_controls_are_fail_closed():
     missing.structures[0].elements.pop(2)
     cases.append(missing)
     moved = deepcopy(library)
-    import struct
+    import numpy as np
     from pijl_silicon.io.gds import GDSRecord
     element = moved.structures[0].elements[2]
     xy = element.first(0x10)
@@ -1202,3 +1202,44 @@ def test_installed_nand2_shared_diffusion_matches_magic_junction_geometry():
         internal = {d.terminals[0] for d in result.devices if d.model.endswith(("nfet_05v0", "01v8", "nmos"))}
         assert len(internal) == 1, family
         assert all(not name.startswith(("VSS", "VGND", "ZN", "Y")) for name in internal)
+
+
+@pytest.mark.slow
+def test_real_gf180_routed_seed23_nand2_misplaced_port_label_still_fails(tmp_path):
+    """Do not repair a same-spelling label moved onto a different physical net.
+
+    The exact seed-23 artifact above is valid because its child M1 pins reach
+    the route through Via1, not because A1/A2 text may bind to nearby metal.
+    This negative control moves only child A1 TEXT onto the A2 attachment
+    point.  A1 therefore lands on two nets and must retain the strict error.
+    """
+    import importlib
+    import numpy as np
+    from pijl_silicon.io.gds import STRING, XY, GDSRecord, read
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text as def_text
+    from pijl_silicon.route import route_file
+    defio = importlib.import_module("pijl_silicon.io.def")
+    source = Path(__file__).parents[1] / "designs/nand2/v1/generic.json"
+    process = pdk.load("gf180mcu")
+    placed = defio.parse(def_text(place(process, json.loads(source.read_text()),
+                                       seed=23, iterations=0)))
+    routed = route_file(placed, process, gds_output=tmp_path / "routed.gds", seed=23)
+    assert routed.metrics["unrouted_nets"] == 0
+    library = read(tmp_path / "routed.gds")
+    child = library.structure("gf180mcu_fd_sc_mcu7t5v0__nand2_1")
+    points = {element.first(STRING).text(): element.xy.copy()
+              for element in child.elements if element.first(STRING) is not None
+              and element.first(STRING).text() in {"A1", "A2"}}
+    assert set(points) == {"A1", "A2"}
+    for element in child.elements:
+        if element.first(STRING) is not None and element.first(STRING).text() == "A1":
+            old = element.first(XY)
+            # A1 and A2 each have one raw-database-unit attachment point.
+            payload = points["A2"].astype(">i4").tobytes(order="C")
+            element.records[element.records.index(old)] = GDSRecord(XY, 3, payload)
+    damaged = tmp_path / "damaged.gds"
+    damaged.write_bytes(library.to_bytes())
+    with pytest.raises(ExtractionError,
+                       match="one physical port label occurs on multiple nets"):
+        extract(damaged, process, top=routed.document.design)
