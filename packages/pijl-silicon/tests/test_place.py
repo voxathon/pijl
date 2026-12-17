@@ -35,7 +35,9 @@ def test_gf180mcu_inverter_is_legal_and_seeded():
     assert first.site_height == 7840
     assert validity(first)["valid"]
     assert first.metrics["validity"]["valid"]
-    assert "gf180mcu_fd_sc_mcu7t5v0__inv_1 + PLACED ( 0 0 ) N ;" in first.dumps_def()
+    assert placed.x == first.rows[0].x
+    assert (placed.x - first.rows[0].x) % first.site_width == 0
+    assert "gf180mcu_fd_sc_mcu7t5v0__inv_1 + PLACED" in first.dumps_def()
     assert first.metrics["hpwl_2x_dbu"] > 0
 
 
@@ -313,7 +315,7 @@ def test_utilization_controls_real_core_capacity_without_overlaps(pdk_name, targ
     # fractional utilization target.  Wider targets retain every cell.
     assert report["utilization"] <= 1.0
     assert result.die_area[2] % result.site_width == 0
-    assert all(row.count * result.site_width == result.die_area[2]
+    assert all(row.x + row.count * result.site_width <= result.die_area[2]
                for row in result.rows)
     assert result.metrics["hpwl_2x_dbu"] <= result.history[0]["hpwl_2x_dbu"]
 
@@ -406,6 +408,21 @@ def test_real_inverter_place_to_route_remains_clean(pdk_name):
                                     seed=23, iterations=0)))
     result = route(placed, silicon_pdk, seed=23)
     assert result.metrics["routed_nets"] == 2
+    assert result.metrics["unrouted_nets"] == 0
+
+
+@pytest.mark.slow
+def test_real_gf180mcu_nand2_has_legal_boundary_power_escape():
+    """The reported v2 port must route with real LEF power blockers intact."""
+    from pijl_silicon.route import route
+
+    source = ROOT / "designs/nand2/v2/gf180mcu.json"
+    silicon_pdk = load("gf180mcu")
+    placed = place(silicon_pdk, json.loads(source.read_text()),
+                   seed=23, iterations=0)
+    assert validity(placed)["valid"]
+    result = route(placed.def_document(), silicon_pdk, seed=23)
+    assert result.metrics["routed_nets"] == 3
     assert result.metrics["unrouted_nets"] == 0
 
 
