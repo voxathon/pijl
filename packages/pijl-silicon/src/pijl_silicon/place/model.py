@@ -178,7 +178,7 @@ def validity(placement: Placement) -> dict[str, Any]:
         if p.x < x0 or p.y < y0 or p.x + c.width > x1 or p.y + c.height > y1:
             report("outside_die", c.name, f"outside die: {c.name}")
         candidate_rows = rows_at_y.get(p.y, ())
-        if ((p.y - y0) % placement.site_height or not candidate_rows or
+        if (not candidate_rows or
                 not any(p.x >= row.x and p.x + c.width <= row.x + row.count * placement.site_width
                         and (p.x - row.x) % placement.site_width == 0
                         and row.orientation in {"N", "FS"} and p.orientation == row.orientation
