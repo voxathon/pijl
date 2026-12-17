@@ -3,6 +3,7 @@ import numpy as np
 import os
 from pathlib import Path
 import struct
+import time
 
 import pytest
 
@@ -56,6 +57,21 @@ def test_minimal_stream_is_stable_and_preserves_properties():
     assert gds.dumps(library) == stream
     assert gds.dumps(gds.loads(gds.dumps(library))) == stream
     assert gds.semantic_snapshot(library) == gds.semantic_snapshot(gds.loads(stream))
+
+
+def test_iter_records_zero_suffix_check_is_linear_for_sparse_records():
+    """Each record must not rescan the rest of the stream for zero padding."""
+    # This is intentionally sparse and multi-megabyte, like a real cell
+    # library: the old per-record ``any(data[offset:])`` took tens of seconds
+    # here even though there is no trailing padding.  A generous wall-clock
+    # bound catches the quadratic behaviour without requiring fast hardware.
+    stream = b"".join(record(gds.ENDLIB) for _ in range(32_768))
+    start = time.perf_counter()
+    records = list(gds.iter_records(stream))
+    elapsed = time.perf_counter() - start
+    assert len(records) == 32_768
+    assert all(rec.record_type == gds.ENDLIB for rec in records)
+    assert elapsed < 2.0, f"GDS record scan took {elapsed:.3f}s for 32 Ki records"
 
 
 def test_zero_padded_trailer_is_data_not_a_record():
