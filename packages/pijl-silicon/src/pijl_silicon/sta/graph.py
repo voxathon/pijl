@@ -883,6 +883,9 @@ def analyze(netlist: Netlist | dict[str, Any] | str | Path, pdk: Any, *,
     period = None if clock_period_s is None else _finite(clock_period_s, "clock_period_s")
     if period is not None and period <= 0:
         raise TimingError("clock_period_s must be positive")
+    unknown_inputs = sorted(set(input_slew) - set(design.inputs) - {"*"})
+    if unknown_inputs:
+        raise TimingError(f"input_slew_s references unknown inputs: {', '.join(unknown_inputs)}")
     unknown_outputs = sorted(set(output_load) - set(design.outputs) - {"*"})
     if unknown_outputs:
         raise TimingError(f"output_loads_f references unknown outputs: {', '.join(unknown_outputs)}")
