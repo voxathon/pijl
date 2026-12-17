@@ -14,8 +14,19 @@ _PACKAGE = Path(__file__).resolve().parents[2]
 DEFAULT_MANIFEST = _PACKAGE / "designs" / "manifest.json"
 
 
+def _is_rv32e(design: str | Path) -> bool:
+    name = Path(design).stem
+    return name.lower().replace("-", "").replace("_", "") == "rv32e"
+
+
 def null_score(design: str | Path, pdk: str, seed: int = 0) -> dict:
-    """Return the complete stage-0 score schema without inventing results."""
+    """Return the complete stage-0 score schema without inventing results.
+
+    The RV32E proctor gate applies even to null scores: emitting one would make
+    the gated design look like an attempted benchmark row.
+    """
+    if _is_rv32e(design):
+        raise ValueError("RV32E cannot be scored before PROCTOR SIGN-OFF: rv32e")
     return {
         "design": Path(design).stem,
         "pdk": pdk,
@@ -67,7 +78,7 @@ def score_grid(manifest: str | Path | Mapping[str, Any] = DEFAULT_MANIFEST,
         if entry.get("status") != "active":
             continue
         name = str(entry["name"])
-        if name.lower().replace("-", "").replace("_", "") == "rv32e":
+        if _is_rv32e(name):
             raise ValueError("RV32E cannot be scored before PROCTOR SIGN-OFF: rv32e")
         source = entry.get("artifacts", {}).get("generic_netlist")
         if not source or not (base / source).is_file():

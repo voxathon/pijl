@@ -19,6 +19,14 @@ def test_score_has_all_null_stage_fields(capsys):
     assert all(item is None for item in value["runtime_s"].values())
 
 
+@pytest.mark.parametrize("name", ["rv32e", "RV32E", "rv32-e", "rv32_e.json"])
+def test_score_enforces_rv32e_gate_before_emitting_a_null_row(name, capsys):
+    assert main(["score", name, "--pdk", "gf180mcu"]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "RV32E cannot be scored" in captured.err
+
+
 def test_unknown_pdk_is_rejected(capsys):
     try:
         main(["score", "x", "--pdk", "pijlium"])

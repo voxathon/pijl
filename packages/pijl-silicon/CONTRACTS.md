@@ -37,7 +37,9 @@ pijl silicon cells   --pdk P [--output cells.json]  # alias: cellgen
 pijl silicon score-grid [manifest] [--seed N] [--output grid.json]
 ```
 
-Every design command accepts `--pdk P` where `P` is one of `gf180mcu`, `sky130`, `ihp-sg13g2`. The `score` command is the canonical machine-readable summary.
+Every design command accepts `--pdk P` where `P` is one of `gf180mcu`, `sky130`, `ihp-sg13g2`. The `score` command is the canonical machine-readable summary. The RV32E gate
+applies to null rows as well as populated scores: `score` and `score-grid` reject
+RV32E before independent proctor approval rather than emitting a benchmark row.
 
 The physical adapters do not silently change backend semantics. `place --def`
 and `--json` write the placement backend's products; `place --gds` remains an

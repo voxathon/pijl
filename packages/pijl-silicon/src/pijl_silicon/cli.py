@@ -280,7 +280,12 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         return 0
     if args.command == "score":
-        _emit(json.dumps(null_score(args.design, pdk.name, args.seed), indent=2))
+        try:
+            result = null_score(args.design, pdk.name, args.seed)
+        except ValueError as exc:
+            print(f"pijl silicon: score: {exc}", file=sys.stderr)
+            return 1
+        _emit(json.dumps(result, indent=2))
         return 0
     if args.command in ("cells", "cellgen"):
         try:
