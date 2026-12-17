@@ -946,8 +946,10 @@ def test_real_route_rc_physical_v2_identity_feeds_sta(tmp_path, family: str) -> 
     assert report["load_model"] == "extracted_distributed_elmore_rc"
     assert report["critical_path"]["arrival_s"] > 0.0
     assert report["path_coverage"]["status"] == "complete"
+    pin_map = design["cells"][0]["physical"]["pin_map"]
     assert [set(net["terminals"]) for net in aligned["nets"]] == [
-        {"a", "inverter/3.a"}, {"y", "inverter/3.out"}]
+        {"a", f"inverter/3.{pin_map['a']}"},
+        {"y", f"inverter/3.{pin_map['out']}"}]
     assert sum(arc["timing_type"] == "distributed_elmore_wire"
                for arc in report["arc_delays"]) == 2
     assert not any(d["code"] == "cartoon_no_real_delay" for d in report["diagnostics"])
