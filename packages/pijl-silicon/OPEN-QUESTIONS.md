@@ -1987,3 +1987,79 @@ interface question, not evidence that the oracle should ignore case.
 All generated GDS/DEF/SPICE, extraction, reports and comparison logs were
 under a temporary directory and were not frozen or added as fixtures.  This
 is execution evidence only, not parity, ordered-stage completion or sign-off.
+## OQ-019 — Debian IRSIM rejects the shipped sky130 electrical deck; stock control proceeds
+
+Independent oracle/32da reproduction on clean `0a2d14c46e`, distinct from the
+GF180/IHP missing-deck condition in OQ-008. Exact invocation:
+```
+DISPLAY=:99 PDK_ROOT=/opt/pdks python3 packages/pijl-silicon/oracle/irsim_probe.py --all
+```
+returned 1. GF180 and IHP still report `missing real IRSIM parameter file`.
+sky130 reports no explicit inverter result. The installed, unmodified
+`sky130A_tt_nom_27.prm` parser output includes `Unrecognized input line (;)`
+and `lambda`, wrong argument counts for `c` declarations, unrecognized
+`lowthresh`, `highthresh`, and `subparea`, malformed transistor-parameter
+lines, and `Wrong number of args for 'd' (3)` on `device nfet`/`device pfet`,
+ending with `Too many errors in sim file`. Thus the earlier launcher errors
+are not the remaining limitation, and a simulation success is not established.
+
+A control with the unchanged explicit two-transistor inverter and command file
+but IRSIM's stock `/usr/lib/x86_64-linux-gnu/irsim/prm/scmos100.prm` proceeds
+through the command file and prints both marker pairs; high is `in=1 out=0`
+and low is `in=0 out=1`. This isolates incompatibility with the shipped sky130
+PRM rather than the display or stimulus file. The stock deck is diagnostic
+only, never a replacement foundry reference. No PDK/oracle tool, tolerance,
+deck, skip, or OQ-017 result was changed, and no switch-level agreement or
+skip is claimed. Raw evidence is transient per sandbox; the above invocation
+reproduces it.
+
+### OQ-019 control-scope correction (same reproduction)
+
+The stock-deck control above was also run with bare native `h in; s; d in
+out; l in; s; d in out` commands. It returned 0 and printed `in=1 out=0`
+then `in=0 out=1`. In contrast, the probe's `print ORACLE_*` lines produce
+`Unknown option. Valid options are: banner legend times title outline file`
+and `error reading script`. Therefore stock `scmos100.prm` proceeding through
+loading and native stepping is established, but successful execution of the
+existing marker command file is not. This correction supersedes only the
+preceding paragraph's claim that both marker pairs printed; it does not alter
+or excuse the independently observed real-sky130 PRM rejection.
+
+### OQ-019 final raw-output correction
+
+Reading the full stock control stdout (rather than relying on the expected
+marker path) shows both native-step results are `in=... out=X`, not opposite
+0/1 values. Thus stock `scmos100.prm` proceeds through loading and native
+steps, but does not establish a successful inverter logic simulation. The two
+preceding control paragraphs claimed observed 0/1 states without sufficient
+raw-output verification; those claims are withdrawn. The independently
+reproduced real-sky130 PRM rejection remains unchanged and is the established
+result of this item. No successful IRSIM logic check is claimed for either
+deck.
+
+## OQ-020 — Generic real-cell ngspice DC runner and GF180 latq operating points
+
+The independent `oracle/ngspice_cell_dc.py` runner accepts an arbitrary real
+cell, named driven pins, explicit vectors, and named top/internal node
+observations. It contains no cell-name registry and imports no candidate or
+switch-simulator code. Each vector is a fresh history-independent DC operating
+point, not a sequential latch truth-table experiment. This is agreement
+infrastructure only, with no fixture-freeze, sign-off, or switch-simulator
+pass claim.
+
+### OQ-020 combined-tip execution evidence
+
+An isolated combined archive of oracle `508876d203` and simulator
+`cd71d19766`, with exact simulator sources overlaid, ran:
+```
+PDK_ROOT=/opt/pdks DISPLAY=:99 \
+PYTHONPATH=packages/pijl-silicon/oracle:packages/pijl-silicon/src:src \
+uv run --no-project --with numpy --with scipy --with pytest \
+python -m pytest \
+packages/pijl-silicon/tests/test_sim.py::test_real_gf180_latq_independent_ngspice_dc_comparison \
+-q --tb=short
+```
+Result: RC0, **1 passed in 1.27s**. The real ngspice result was valid and the
+comparison retained all four fresh-state Q/storage mismatches. This is a
+successful execution of an honest mismatch-preserving diagnostic, not analog
+or switch parity and not sequential behavior evidence.
