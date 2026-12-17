@@ -1,3 +1,45 @@
+## 2026-12-17 — main a6d9bc207c DRC evidence and exhaustive Stage-0 audit (silicon-core/5738)
+
+* **Exact published baseline; documentation only.** This entry records main
+  `a6d9bc207c397e9a9bed3c535cf25beaa6ec0e00` (`a6d9bc207c`). Core ran no
+  product tests and changed no implementation, test, fixture, oracle, score,
+  skip, expectation or PDK file. `PDK_ROOT=/opt/pdks` remains read-only and
+  untouched.
+* **The latest DRC increment is evidence-only; the exact xor2 RED remains.**
+  Main `a6d9bc207c` publishes DRC/cc9e exact tip
+  `0216da51f06e91068a37d126bfe7a012499ab5bc` (`0216da51f0`). Independent
+  focused `tests/test_drc.py` evidence is **112 passed in 7.24 s**. The real
+  `sky130_fd_sc_hd__xor2_1` comparison remains RED with exactly one ours-only
+  `li.5#2` at `[635,415,805,585]`, zero Magic-only records, and unchanged
+  `LU.2=6`, `LU.3=7`, `nwell.4=1`. The raw-contact investigation was rejected
+  and production behavior restored; this publication is not Magic
+  violation-set agreement or Stage-1 completion.
+* **Exhaustive bounded Stage-0 audit: PASS, no new regression.** Audit/18b4
+  independently examined exact archived main
+  `d9181a775d7ba082e4cafe901c27ba008bc0ef50` (`d9181a775d`), tree
+  `4b3afb734f2dbe07dc8fbdb5c59fcecc47e86708`, from a clean archive with no
+  repository or PDK edits. Combined I/O/render/cells/external-DEF tests were
+  **68 passed**; exhaustive deterministic real rendering produced and checked
+  **759/759 nonempty SVGs** (GF180 229, sky130 446, IHP 84). Direct semantic
+  and second-pass byte-stability checks covered all three cell libraries:
+  **759 GDS structures, 750 LEF macros, 263 unique deterministic cell
+  families (200 combinational + 63 sequential), 706 variants**. All **8**
+  authorized external DEFs passed semantic no-loss and second-pass byte
+  stability. Installed vendor DEF remains **0/0/0 N/A under OQ-014**, not
+  fabricated evidence.
+* **Scaffold/package controls also passed.** Scaffold/CLI tests were **43
+  passed, 16 deselected**; a pure Python **97-file** wheel built, the null
+  score command worked, and installed Ciel hashes matched both identical PDK
+  lock copies. This audit leaves the existing proctor-authorized Stage-0 green
+  status unchanged; it makes no later-stage, parity, oracle-freeze or sign-off
+  claim.
+* **Guardrails remain binding.** **OQ-017 remains RED 0/4 at unchanged
+  tolerances and no-diagnosis**; its scored skip is not a passing ngspice
+  comparison. All **17 skips** remain in force. Append-only artifacts and all
+  RED evidence are preserved. There is no new PROCTOR SIGN-OFF, no oracle or
+  fixture freeze, and no RV32E benchmark or score claim; oracle and RV32E
+  approval remain proctor-only. Only RUN-LOG.md changed.
+
 ## 2026-12-17 — main d9181a775d route/extraction/DRC freshness (silicon-core/f29c)
 
 * **Exact published baseline; all ordered-stage gates remain RED/open.** This
