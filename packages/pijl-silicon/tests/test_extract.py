@@ -520,3 +520,22 @@ def test_real_sky130_routed_inverter_devices_vias_and_rc(tmp_path):
             total_capacitance, rel=1e-12)
         assert all(edge["cut_count"] == 1 for edge in net["edges"]
                    if edge["kind"] == "via")
+
+
+def test_gf180_sidewall_constants_are_recorded_without_grounding_an_isolated_wire():
+    """defaultsidewall is plane-to-plane coupling, not extra fringe.
+
+    The GF180 deck stores 33.896 aF/um^2 and a 0.034 um offset for M1.
+    Isolated-wire extraction remains area + complete perimeter: adding sidewall
+    to substrate double counts the perimeter contribution and is not Magic's
+    .ext node record.  Constants are inspectable until actual nearby geometry
+    is available for a deterministic coupling implementation.
+    """
+    models = process("gf180mcu")
+    assert models.sidewall_cap_af_um2["m1"] == pytest.approx(33.896)
+    assert models.sidewall_offset_um["m1"] == pytest.approx(0.034)
+    length_um, width_um = 2.0, 0.23
+    expected = (models.area_cap_af_um2["m1"] * length_um * width_um
+                + models.perimeter_cap_af_um["m1"] * 2.0 * (length_um + width_um))
+    assert expected == pytest.approx(191.88876, abs=1e-12)
+    assert abs(expected - 191.889) > 1e-9
