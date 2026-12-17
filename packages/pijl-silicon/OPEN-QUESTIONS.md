@@ -265,6 +265,43 @@ Full oracle suite after the two oracle-only fixes:
 -q --tb=short`. No physical-clean, LVS parity, stage, score, freeze or
 sign-off conclusion follows.
 
+## OQ-004/006 execution update — 2026-12-17, not a freeze or sign-off
+
+The dead `ff35f29b23` handoff changed the expected GF180 routed GDS hash to
+`594bed...`; that change is rejected.  The actual first tested route delta is
+`a8337d651f`: filtering same-net obstacles *before* terminal-access
+partitioning changes the seed-0 GDS from the original
+`854c0b53fdd6492410cb981efb9b7493b84726c183c98c1693d9e51a8e51be27`
+to `594bed...`.  Restoring the pre-`a8337d` placement of the same-net owner
+check *inside* the `for part in parts` loop restores the original hash.  This
+is a source diagnosis, not authority to replace the route owner's tests or to
+claim stage completion.
+
+A second independent failure was hidden by long worktree paths: Debian netgen
+1.5.133 aborts with `*** buffer overflow detected ***` when a path plus space
+plus cell-name command word exceeds 202 characters.  Oracle commit
+`921f24cf1b` uses verified workspace-relative symlinks only for such words;
+it preserves exact netlist bytes and all positive/negative predicates.  With
+that invocation fix and the pre-`a8337d` grid partition, two clean archives
+(`/tmp/o74bc1`, `/tmp/o74bc2`) each ran:
+```
+PDK_ROOT=/opt/pdks DISPLAY=:99 \
+PYTHONPATH=packages/pijl-silicon/src:packages/pijl-silicon/oracle \
+uv run --no-project --with numpy --with scipy --with pytest python -m pytest \
+packages/pijl-silicon/tests/test_oracle.py -q --tb=short \
+-k 'Gf180ResolvedShortControl and real_magic_and_netgen'
+```
+Results were `1 passed, 83 deselected in 51.49s` and `1 passed, 83
+deselected in 54.52s`.  Both asserted the original `854c0b...` GDS and the
+original short-control `comp.out` SHA-256
+`750c256a7795b6ac5c74e971d677b44f0566d3d1e3a963a28ffe1ce614095dc8`.
+Magic DRC was clean; the positive control had explicit unique circuit/netlist
+matches; both open and injected-short controls completed as explicit valid
+mismatches with `not_checked_reported=false`.  This establishes execution
+reproducibility for that candidate, not fixture freezing, oracle sign-off,
+or a green route/stage claim.  Current main without the one-hunk route
+correction remains expected-hash RED.
+
 ## OQ-008 — IRSIM display path works, but Debian deck/invocation issues remain
 
 With the host Xvfb, `DISPLAY=:99` removes the former Tk `no display name`
@@ -2063,3 +2100,53 @@ Result: RC0, **1 passed in 1.27s**. The real ngspice result was valid and the
 comparison retained all four fresh-state Q/storage mismatches. This is a
 successful execution of an honest mismatch-preserving diagnostic, not analog
 or switch parity and not sequential behavior evidence.
+
+### GF180 resolved-short-control reproducibility after placement 89efff9 (oracle/14aa)
+
+The exact-main `a4cf2c2f81` focused control initially failed before running
+Magic: seed-0 route produced GDS SHA-256
+`594bed0bbfdbb40b933417ff565f5cbc566b0972afad0a5ce462b919bac0f8c1`,
+not the previously recorded
+`854c0b53fdd6492410cb981efb9b7493b84726c183c98c1693d9e51a8e51be27`.
+Independent archives reproduce `854c0b...` at both `012dff6bbf` and
+`1051048b6a`; integrated placement `1ed70e9` (producer `89efff960e`) is the
+first tested ancestor producing `594bed...`.  That source-backed placement
+fix expands the legal GF180 boundary-pin floorplan from one row to seven and
+changes the legal route.  This is not timestamp or repeated-run drift.
+
+The unchanged control scripts were then run against the current `594bed...`
+GDS.  They returned DRC clean, clean-positive match, explicit child-device-open
+mismatch, and explicit genuine-short mismatch; both negatives had
+`mismatch_valid=true` and `not_checked_reported=false`, and the short had
+`lvs_done=true`.  Netgen log SHA-256 values for positive/open/short are
+respectively
+`f3fe6ce1dddf2abe5fe475aef1354d37e6ad45e39cf9bbd7c5377675ec4f711b`,
+`953be96d341313b89c07897b26a737ef6daf8de9979e28faadfca09e1ddcc99b`, and
+`cd6ad9a3ff52e1dc0bd7ea539d8bdc494f459865097e0153b3e35ee73d313822`.
+Only the current reproducibility expectation in `tests/test_oracle.py` was
+updated.  The earlier evidence above, all versioned fixtures, comparison
+predicates, tolerances, oracle scripts and PDK data remain unchanged.  This
+is one GF180 inverter control result, not a stage, parity, freeze or sign-off
+claim.
+
+## OQ-004 continuation — current sky130 wrapper verdict separates DRC from LVS
+
+On `c6a82ebfdb`, the real routed-sky130 inverter focused test was rerun with:
+```
+PDK_ROOT=/opt/pdks DISPLAY=:99 \
+PYTHONPATH=packages/pijl-silicon/src:packages/pijl-silicon/oracle \
+uv run --no-project --with numpy --with scipy --with pytest python -m pytest \
+packages/pijl-silicon/tests/test_oracle.py -q --tb=short \
+-k 'real_sky130_routed_inverter'
+```
+It remains RED. The report has `lvs_match=true`,
+`negative_control_detected=true`, and `valid=false` because Magic reports
+`drc_count=16`, `drc_clean=false`; all 16 retained messages are
+`Metal1 spacing < 0.14um (met1.2)`. The positive netgen comparison completes
+with unique circuit/netlist matches and no pin mismatch. The removed-device
+negative completes as an explicit mismatch with `not_checked_reported=false`.
+Thus this is a physical route/DRC Stage-3 RED, not an LVS acceptance-predicate
+failure and not Stage-0 evidence. No DRC count is ignored and no expectation
+was changed. The wrapper now lists failed gates in its top-level `failure`
+field so a true LVS result cannot hide the DRC cause; `valid` still requires
+DRC clean, positive LVS, and negative detection.

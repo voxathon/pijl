@@ -186,15 +186,42 @@ def compare_netlists(reference: Path, extracted: Path, cell: str, family: str,
         raise FileNotFoundError(setup)
     # Pass each file/cell pair as one command-line word, matching the PDK
     # workflow. Do not use quoted Tcl words here: netgen parses its own argv.
-    # Netgen 1.5.133 can smash its input-reader stack on a parent-containing
-    # path word longer than 202 characters (observed boundary), even though
-    # the same normalized path is valid.  Normalize the caller spelling only;
-    # do not copy, edit, simplify or otherwise alter either netlist.  This is
-    # an invocation fix, not an acceptance relaxation: all output predicates
-    # and negative controls remain unchanged.
+    # Netgen 1.5.133 can smash its input-reader stack on a path word longer
+    # than 202 characters (observed boundary), even though the same file is
+    # valid. Normalize caller spelling, then use workspace-relative symlinks
+    # only when necessary to avoid that tool limit. Symlinks preserve the
+    # exact caller-selected files: do not copy, edit, simplify or otherwise
+    # alter either netlist. This is an invocation fix, not an acceptance
+    # relaxation: all output predicates and negative controls are unchanged.
     log = workspace / "comp.out"
     reference_word = reference.resolve(strict=False)
     extracted_word = extracted.resolve(strict=False)
+    invocation_inputs = None
+    if max(len(str(reference_word)), len(str(extracted_word)),
+           len(str(reference_word)) + len(str(cell)) + 1,
+           len(str(extracted_word)) + len(str(cell)) + 1) > 202:
+        links = []
+        for name, target in (("oracle-reference.cdl", reference_word),
+                             ("oracle-extracted.spice", extracted_word)):
+            link = workspace / name
+            if link.exists() or link.is_symlink():
+                if not link.is_symlink() or link.resolve() != target:
+                    raise FileExistsError(
+                        f"refusing to replace unrelated netgen input: {link}")
+            else:
+                link.symlink_to(target)
+            links.append(link)
+        invocation_inputs = {
+            "reason": "netgen-1.5.133-input-cell-word-over-202-characters",
+            "reference": str(reference_word),
+            "extracted": str(extracted_word),
+            "reference_symlink": str(links[0]),
+            "extracted_symlink": str(links[1]),
+            "reference_symlink_target": str(links[0].resolve()),
+            "extracted_symlink_target": str(links[1].resolve()),
+        }
+        reference_word = Path(links[0].name)
+        extracted_word = Path(links[1].name)
     command = [netgen, "-batch", "lvs", f"{reference_word} {cell}",
                f"{extracted_word} {cell}", str(setup), str(log)]
     try:
@@ -213,6 +240,7 @@ def compare_netlists(reference: Path, extracted: Path, cell: str, family: str,
         "command": command,
         "returncode": run.returncode,
         "setup": str(setup),
+        "invocation_inputs": invocation_inputs,
         "log": str(log),
         "netgen_stdout": str(netgen_log),
         "log_sha256": sha256(log) if log.exists() else None,
@@ -294,9 +322,22 @@ def verify(gds: Path, reference: Path | None, family: str, cell: str,
         "mismatch_valid", False)
     report["lvs_match"] = positive
     report["negative_control_detected"] = negative_detected if negative_control else None
-    report["valid"] = bool(report["drc_clean"] and positive and
-                           (negative is False and negative_detected
-                            if negative_control else True))
+    negative_valid = (negative is False and negative_detected
+                      if negative_control else True)
+    report["valid"] = bool(report["drc_clean"] and positive and negative_valid)
+    # Name every failed independent gate.  In particular, a true lvs_match
+    # must not obscure a real Magic DRC failure or imply overall validity.
+    failures = []
+    if not report["drc_clean"]:
+        count = report["drc"].get("drc_count")
+        suffix = f" ({count} violations)" if count is not None else ""
+        failures.append("Magic DRC is not clean" + suffix)
+    if not positive:
+        failures.append("netgen positive LVS did not establish a unique match")
+    if not negative_valid:
+        failures.append("netgen removed-device negative control was not detected")
+    if failures:
+        report["failure"] = "; ".join(failures)
     return report
 
 

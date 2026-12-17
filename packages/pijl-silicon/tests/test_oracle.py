@@ -714,6 +714,38 @@ class ArbitraryLayoutOracleTests(unittest.TestCase):
         self.assertTrue(incomplete["comparison_log_present"])
         self.assertFalse(incomplete["mismatch_valid"])
 
+    def test_overall_valid_failure_names_drc_despite_lvs_and_negative_success(self):
+        module = load("layout_verification")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            reference = root / "reference.cdl"
+            reference.write_text(".subckt inverter a y\nX0 y a nfet W=1u L=1u\n.ends\n")
+            positive = {"valid": True}
+            negative = {"valid": False, "mismatch_valid": True}
+            (root / "x.gds").write_bytes(b"not-a-gds; Magic is mocked below")
+            original = module.compare_netlists
+            module.compare_netlists = lambda *args, **kwargs: (
+                positive if Path(args[4]).name == "self_match" else negative)
+            original_magic = module.execute_magic
+            original_diagnostics = module.interface_diagnostics
+            module.execute_magic = lambda *args, **kwargs: {
+                "drc": {"clean": False, "drc_count": 16},
+                "extraction": {"valid": True, "netlist": str(root / "x.spice")},
+            }
+            module.interface_diagnostics = lambda *args, **kwargs: {}
+            try:
+                report = module.verify(root / "x.gds", reference, "sky130",
+                                       "inverter", root / "evidence")
+            finally:
+                module.compare_netlists = original
+                module.execute_magic = original_magic
+                module.interface_diagnostics = original_diagnostics
+            self.assertTrue(report["lvs_match"])
+            self.assertTrue(report["negative_control_detected"])
+            self.assertFalse(report["valid"])
+            self.assertIn("Magic DRC is not clean (16 violations)", report["failure"])
+            self.assertNotIn("positive LVS", report["failure"])
+
     def test_lvs_predicate_preserves_pin_mismatch_and_no_false_pin_success(self):
         module = load("layout_verification")
         text = ("Port pin A mismatch.\nResult: Circuits match uniquely.\n"
@@ -1041,6 +1073,65 @@ class NetgenInvocationRegressionTests(unittest.TestCase):
             self.assertEqual(reference.read_bytes(), reference_bytes)
             self.assertEqual(extracted.read_bytes(), extracted_bytes)
 
+    def test_long_cell_words_use_verified_symlinks_without_touching_netlists(self):
+        module = load("layout_verification")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            workspace = root / "work"
+            workspace.mkdir()
+            # The word limit applies to path + space + cell, not path alone.
+            prefix = root / ("p" * (191 - len(str(root))))
+            prefix.mkdir()
+            reference = prefix / "r.cdl"
+            extracted = prefix / "e.cdl"
+            reference_bytes = b".subckt inverter a y\nX0 a y missing\n.ends\n"
+            extracted_bytes = b".subckt inverter a y\n.ends\n"
+            reference.write_bytes(reference_bytes)
+            extracted.write_bytes(extracted_bytes)
+            cell = "inverter"
+            self.assertGreater(len(str(reference)) + len(cell) + 1, 202)
+            self.assertLess(len(str(reference)), 203)
+            seen = {}
+
+            class Completed:
+                returncode = -6
+                stdout = "*** buffer overflow detected ***: terminated\n"
+
+            def fake_run(command, **kwargs):
+                seen["command"] = command
+                seen["kwargs"] = kwargs
+                return Completed()
+
+            original = module.subprocess.run
+            module.subprocess.run = fake_run
+            try:
+                result = module.compare_netlists(
+                    reference, extracted, cell, "gf180mcu", workspace,
+                    netgen="netgen-lvs", pdk_root=Path("/opt/pdks"))
+            finally:
+                module.subprocess.run = original
+            self.assertEqual(seen["command"][3], "oracle-reference.cdl inverter")
+            self.assertEqual(seen["command"][4], "oracle-extracted.spice inverter")
+            inputs = result["invocation_inputs"]
+            self.assertEqual(inputs["reference"], str(reference))
+            self.assertEqual(inputs["extracted"], str(extracted))
+            self.assertEqual(Path(inputs["reference_symlink"]).resolve(), reference)
+            self.assertEqual(Path(inputs["extracted_symlink"]).resolve(), extracted)
+            self.assertEqual(reference.read_bytes(), reference_bytes)
+            self.assertEqual(extracted.read_bytes(), extracted_bytes)
+            self.assertFalse(result["valid"])
+            self.assertFalse(result["lvs_done"])
+
+            # Reusing a link for another input must fail closed, never replace it.
+            other = prefix / "other.cdl"
+            other.write_bytes(b".subckt inverter a y\n.ends\n")
+            with self.assertRaisesRegex(FileExistsError, "unrelated netgen input"):
+                module.compare_netlists(
+                    reference, other, cell, "gf180mcu", workspace,
+                    netgen="netgen-lvs", pdk_root=Path("/opt/pdks"))
+            self.assertEqual(Path(inputs["extracted_symlink"]).resolve(), extracted)
+            self.assertEqual(other.read_bytes(), b".subckt inverter a y\n.ends\n")
+
     def test_normalized_invocation_retains_real_mismatch_rows(self):
         module = load("layout_verification")
         with tempfile.TemporaryDirectory() as temporary:
@@ -1049,7 +1140,7 @@ class NetgenInvocationRegressionTests(unittest.TestCase):
             workspace.mkdir()
             reference = root / "reference.cdl"
             extracted = root / "extracted.spice"
-            reference.write_text(".subckt inverter a y\n.ends\n")
+            reference.write_text(".subckt inverter a y\nX0 y a nfet W=1u L=1u\n.ends\n")
             extracted.write_text(".subckt inverter a y\n.ends\n")
             rows = """Netlists match uniquely.
 a |VSS **Mismatch**
@@ -1326,6 +1417,9 @@ class Gf180ResolvedShortControlTests(unittest.TestCase):
                                        "--seed", "0", "--def", str(root / "routed.def"),
                                        "--gds", str(root / "routed.gds"),
                                        "--json", str(root / "routed.json")]), 0)
+            # Keep the original deterministic control identity.  This is not
+            # a baseline regenerated from the latest route output; a routing
+            # change must be independently reviewed before this can pass.
             self.assertEqual(hashlib.sha256((root / "routed.gds").read_bytes()).hexdigest(),
                              "854c0b53fdd6492410cb981efb9b7493b84726c183c98c1693d9e51a8e51be27")
             pair = controls.compare(ORACLE / "gf180_inverter_resolved_controls_v1",
