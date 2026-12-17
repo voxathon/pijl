@@ -700,17 +700,17 @@ def route(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, seed: int
     total_vias = 0
     from .grid import route_two
 
-    # Inputs fan out to several rows.  Route their highest terminal first so
-    # its vertical access does not become an untraversable wall for a lower
-    # terminal on a neighbouring instance.  This is a deterministic
-    # constrained-net ordering, not a retry with different connectivity.
-    ordered_nets = sorted(doc.nets, key=lambda net: (
+    # On multi-row designs, route highest terminal access first so a prior
+    # input's vertical access cannot wall off a lower fanout terminal on a
+    # neighbouring instance.  Single-cell vertical slices retain DEF order.
+    # This is deterministic constrained-net ordering, not altered connectivity.
+    ordered_nets = (sorted(doc.nets, key=lambda net: (
         -max((point.y for connection in net.connections
               for point in pin_points[connection]), default=-1),
         min((point.y for connection in net.connections
              for point in pin_points[connection]), default=-1),
         net.name,
-    ))
+    )) if len(doc.components) > 1 else list(doc.nets))
     for net in ordered_nets:
         if net.routed_layers:
             raise RouteError(f"net {net.name} already contains routing; route expects placed DEF")
