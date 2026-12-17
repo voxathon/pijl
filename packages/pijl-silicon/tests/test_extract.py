@@ -1293,12 +1293,15 @@ def test_real_gf180_routed_seed23_nand2_misplaced_port_label_still_fails(tmp_pat
 
     The exact seed-23 artifact above is valid because its child M1 pins reach
     the route through Via1, not because A1/A2 text may bind to nearby metal.
-    This negative control moves only child A1 TEXT onto the A2 attachment
-    point.  A1 therefore lands on two nets and must retain the strict error.
+    This negative control duplicates the child A2 TEXT at the wrapper's
+    logical ``a`` attachment point.  The original A2 label remains on its
+    own net; the additional A2 label therefore lands on two nets and must
+    retain the strict error.  Moving child A1 no longer exercises this guard:
+    the corrected wrapper has no top-level A1 label to collide with it.
     """
     import importlib
     import numpy as np
-    from pijl_silicon.io.gds import STRING, XY, GDSRecord, read
+    from pijl_silicon.io.gds import GDSElement, STRING, GDSRecord, read
     from pijl_silicon.place import place
     from pijl_silicon.place.defout import text as def_text
     from pijl_silicon.route import route_file
@@ -1315,12 +1318,20 @@ def test_real_gf180_routed_seed23_nand2_misplaced_port_label_still_fails(tmp_pat
               for element in child.elements if element.first(STRING) is not None
               and element.first(STRING).text() in {"A1", "A2"}}
     assert set(points) == {"A1", "A2"}
-    for element in child.elements:
-        if element.first(STRING) is not None and element.first(STRING).text() == "A1":
-            old = element.first(XY)
-            # A1 and A2 each have one raw-database-unit attachment point.
-            payload = points["A2"].astype(">i4").tobytes(order="C")
-            element.records[element.records.index(old)] = GDSRecord(XY, 3, payload)
+    wrapper = library.structure(routed.document.design)
+    for element in wrapper.elements:
+        if element.first(STRING) is not None and element.first(STRING).text() == "a":
+            # Keep the original child A2 label and add a second A2 at the
+            # untransformed wrapper a point; this is a genuine two-net label
+            # collision rather than a moved or unattached child label.
+            records = [GDSRecord(STRING, r.data_type, b"A2")
+                       if r.record_type == STRING else
+                       GDSRecord(r.record_type, r.data_type, r.payload)
+                       for r in element.records]
+            wrapper.elements.append(GDSElement(records))
+            break
+    else:
+        raise AssertionError("wrapper logical a label is missing")
     damaged = tmp_path / "damaged.gds"
     damaged.write_bytes(library.to_bytes())
     with pytest.raises(ExtractionError,
