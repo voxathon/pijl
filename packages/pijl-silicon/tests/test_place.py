@@ -78,7 +78,8 @@ def test_different_seed_is_deterministic_not_hardcoded():
 def test_overlap_and_offsite_checks():
     result = place(load("gf180mcu"), ladder("full_adder"), iterations=0)
     mutable = list(result.cells)
-    mutable[1] = replace(mutable[1], x=mutable[0].x, y=mutable[0].y)
+    mutable[1] = replace(mutable[1], x=mutable[0].x, y=mutable[0].y,
+                         orientation=mutable[0].orientation)
     result.cells = tuple(mutable)
     assert not validity(result)["valid"]
     assert any(e["code"] == "overlap" for e in validity(result)["errors"])
@@ -139,8 +140,10 @@ def test_enabled_registers_use_real_cells_and_explicit_feedback():
 def test_validity_diagnostics_are_structured_and_counted():
     result = place(load("gf180mcu"), ladder("full_adder"), iterations=0)
     mutable = list(result.cells)
-    mutable[1] = replace(mutable[1], x=mutable[0].x, y=mutable[0].y,
-                         orientation=mutable[0].orientation)
+    target = next(p for p in result.cells if p.orientation == "N"
+                  and p.cell.name != mutable[1].cell.name)
+    mutable[1] = replace(mutable[1], x=target.x, y=target.y,
+                         orientation=target.orientation)
     result.cells = tuple(mutable)
     report = validity(result)
     assert report["errors"]
@@ -263,9 +266,9 @@ def test_repack_uses_exact_nonuniform_row_origins():
             Row("r1", "core", 19, 37, 10, "FS"))
     a = Cell("a", "BUF", "macro", 10, 10, {})
     b = Cell("b", "BUF", "macro", 20, 10, {})
-    cells = (PlacedCell(b, 19, 37, "FS"), PlacedCell(a, 7, 11, "N"))
+    cells = (PlacedCell(b, 39, 37, "FS"), PlacedCell(a, 7, 11, "N"))
     assert _repack(rows, cells, 10) == (
-        PlacedCell(a, 7, 11, "N"), PlacedCell(b, 19, 37, "FS"))
+        PlacedCell(a, 7, 11, "N"), PlacedCell(b, 39, 37, "FS"))
 
 
 @pytest.mark.slow
@@ -559,3 +562,78 @@ def test_net_cannot_silently_drop_an_undeclared_top_terminal():
     design["nets"][0]["drivers"][0]["pin"] = "undeclared"
     with pytest.raises(ValueError, match="undeclared top-level pin"):
         place(load("gf180mcu"), design, iterations=0)
+
+
+def test_def_origin_corner_round_trip_all_orientations():
+    from pijl_silicon.place.geometry import corner_for_origin, origin_for_corner
+    for width, height in ((40, 30), (30, 40)):
+        for orientation in ("N", "S", "E", "W", "FN", "FS", "FE", "FW"):
+            x, y = origin_for_corner(101, 203, width, height, orientation)
+            assert corner_for_origin(x, y, width, height, orientation)[:2] == (101, 203)
+            # Every transformed outline corner, not just the origin, determines
+            # the legal extent for rotations as well as mirror flips.
+            box = corner_for_origin(x, y, width, height, orientation)
+            assert box[2] - box[0] == (width if orientation in {"N", "S", "FN", "FS"} else height)
+            assert box[3] - box[1] == (height if orientation in {"N", "S", "FN", "FS"} else width)
+
+
+def test_synthetic_def_origin_bounds_all_orientations():
+    from pijl_silicon.place.model import Cell, PlacedCell, Placement, Row
+    from pijl_silicon.place.geometry import origin_for_corner
+    cell = Cell("a", "BUF", "macro", 10, 10, {})
+    for orientation in ("N", "S", "E", "W", "FN", "FS", "FE", "FW"):
+        x, y = origin_for_corner(0, 0, 10, 10, orientation)
+        result = Placement("synthetic", "synthetic", 0, 1000, 10, 10,
+                           (0, 0, 100, 100), (Row("r0", "core", 0, 0, 10, "N"),),
+                           (PlacedCell(cell, x, y, orientation),), (), (), {}, ())
+        assert validity(result)["outside_die"] == 0, orientation
+        result.cells = (PlacedCell(cell, 0, 0, orientation),)
+        assert validity(result)["outside_die"] == (orientation in {"S", "E", "W", "FN", "FS", "FW"}), orientation
+
+
+@pytest.mark.slow
+def test_gf180_two_inverter_fs_origins_match_real_lef_geometry():
+    """Regression for route/d386: DEF x/y is not a mirrored bbox corner."""
+    from pijl_silicon.place.geometry import all_macro_pin_boxes, macro_pin_rectangles
+    design = ladder()
+    clone = json.loads(json.dumps(design["cells"][0]))
+    clone["id"] = "inverter/4"
+    design["cells"].append(clone)
+    design["nets"][0]["loads"].append({"cell": "inverter/4", "pin": "a"})
+    result = place(load("gf180mcu"), design, seed=23, iterations=0)
+    placed = {p.cell.name: p for p in result.cells}
+    flipped = placed["inverter/3"]
+    assert flipped.orientation == "FS"
+    assert flipped.x == result.rows[1].x + flipped.cell.width
+    assert flipped.y == result.rows[1].y
+    document = defio.parse(result.dumps_def())
+    component = next(c for c in document.components if c.name == "inverter/3")
+    assert (component.placement.x, component.placement.y,
+            component.placement.orientation) == (flipped.x, flipped.y, "FS")
+    boxes = all_macro_pin_boxes(result, macro_pin_rectangles(load("gf180mcu")))
+    by_pin = {(cell, pin): box for cell, pin, box in boxes}
+    assert by_pin[("inverter/3", "I")] == (3530, 18080, 4180, 20080)
+    assert by_pin[("inverter/3", "ZN")] == (2410, 16740, 3070, 22460)
+    for cell, pin, box in boxes:
+        assert box[0] >= result.die_area[0], (cell, pin, box)
+        assert box[2] <= result.die_area[2], (cell, pin, box)
+        # GF180 substrate/abutment shapes intentionally cross row boundaries;
+        # report those explicitly rather than hiding them in macro bounds.
+    report = validity(result, pdk=load("gf180mcu"))
+    assert report["outside_die_pin"] == 0
+    assert report["valid"]
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("pdk_name", ["gf180mcu", "sky130", "ihp-sg13g2"])
+def test_real_lef_pin_bounds_and_orientation_origins(pdk_name):
+    from pijl_silicon.place.geometry import all_macro_pin_boxes, macro_pin_rectangles
+    pdk = load(pdk_name)
+    result = place(pdk, ladder("full_adder"), seed=9, iterations=10)
+    boxes = all_macro_pin_boxes(result, macro_pin_rectangles(pdk))
+    assert boxes
+    # Horizontal containment is universal for the generated rows. Vertical
+    # abutment/substrate overhang is diagnosed separately by validity(pdk=...).
+    for cell, pin, box in boxes:
+        assert result.die_area[0] <= box[0] < box[2] <= result.die_area[2], (cell, pin, box)
+    assert all(p.x > 0 for p in result.cells if p.orientation == "FS")
