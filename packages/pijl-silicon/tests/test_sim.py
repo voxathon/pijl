@@ -1354,3 +1354,35 @@ def test_unknown_channel_strength_blocker_is_explicit():
     assert state.value == "X"
     assert state.strength == 0.6 * INPUT_STRENGTH
     assert graph.devices[0].conductance == 0.6
+
+
+def test_family_matrix_combinational_smoke_and_determinism():
+    """Three exhaustive family shapes exercise public, timing-free reporting."""
+    from pijl_silicon.sim.matrix import combinational_family_matrix
+    from pijl_silicon.cells.liberty import load as load_liberty
+    from pijl_silicon.cells.lef import read_macros
+    from pijl_silicon.cells.model import build_parts
+    from pijl_silicon.pdk import load
+
+    pdk = load("gf180mcu", root="/opt/pdks")
+    library, cells = load_liberty(pdk.cell_lib_path)
+    parts = [part for part in build_parts(
+        library.name, cells, read_macros(pdk.cell_lef_path))
+        if not part.sequential and part.family in {"inv", "and2", "addf"}]
+    assert [part.family for part in parts] == ["addf", "and2", "inv"]
+    first = combinational_family_matrix("gf180mcu", parts=parts)
+    second = combinational_family_matrix("gf180mcu", parts=parts)
+    assert json.dumps(first, sort_keys=True) == json.dumps(second, sort_keys=True)
+    assert first["summary"]["families"] == 3
+    assert first["summary"]["failed_families"] == 0
+    assert first["summary"]["vectors"] == 4 + 8 + 2
+    assert first["external_oracle"] is None
+    assert "elapsed" not in json.dumps(first)
+
+
+def test_family_matrix_missing_models_fail_never_skip():
+    from pijl_silicon.sim.matrix import _summary
+    item = {"ok": False, "status": "fail", "errors": [{"kind": "model-data"}]}
+    report = _summary("gf180mcu", "source", "combinational", [item], 1)
+    assert report["summary"]["failed_families"] == 1
+    assert report["skip_count"] == 0
