@@ -349,7 +349,11 @@ class DerivedLayerResolver:
         # Magic active spellings identify the same physical CIF paint.
         for line in _section(tech_text, "types"):
             words = shlex.split(line, comments=True)
-            if not words or words[0] != "active":
+            # ``-active`` is Magic's alternate plane declaration for a
+            # derived paint type, not a different alias namespace.  IHP uses
+            # it for the ESD FET spellings; their aliases still share the
+            # ordinary CIF recipe (hvnmosesd -> hvnfetesd).
+            if not words or words[0] not in {"active", "-active"}:
                 continue
             names = words[1].split(",")
             for alias in names:

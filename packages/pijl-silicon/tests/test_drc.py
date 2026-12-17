@@ -1020,3 +1020,19 @@ def test_copyup_synthetic_no_state_cycle_still_fails_closed():
         resolver._evaluate_check("localcheck")
     resolver.evaluating.clear()
     assert resolver.partial_geometry == {}
+
+
+def test_ihp_esd_device_aliases_use_installed_minus_active_declaration():
+    # ihp-sg13g2.tech types: ``-active hvnmosesd,...,hvnfetesd``.
+    # The CIF input recipe is declared only as hvnfetesd.  All spellings in
+    # that one Magic type declaration must resolve to the same base recipe;
+    # hvnmosesd is not an unknown raw GDS plane and must not become empty by
+    # a generic unknown-selector fallback.
+    spec = drc.derived.source_spec("ihp-sg13g2", "/opt/pdks")
+    resolver = drc.derived.DerivedLayerResolver(spec, {})
+    assert resolver.derived_synonyms["hvnmosesd"] == "hvnfetesd"
+    assert resolver.derived_synonyms["hvntransistoresd"] == "hvnfetesd"
+    assert resolver.derived_synonyms["hvpmosesd"] == "hvpfetesd"
+    assert resolver.selector("hvnmosesd").shape == (0, 4)
+    with pytest.raises(drc.engine.UnresolvedSelectorError):
+        resolver.selector("hvnmosesd_not_declared")
