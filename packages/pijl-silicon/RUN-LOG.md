@@ -1,3 +1,53 @@
+## 2026-12-17 — main e4024c5d71 DRC/oracle freshness and design-gate correction (silicon-core/c635)
+
+* **Bookkeeping baseline:** exact main/HEAD when this pass began was
+  `e4024c5d7143b07405fe1a9032adb4fdaa7bf85e`. Use `PDK_ROOT=/opt/pdks`;
+  the read-only installation was not edited. This is a RUN-LOG-only
+  consolidation of integrated commits and the publisher's detached-tip
+  evidence; core ran no product tests and changed no implementation, test,
+  fixture, expectation, design, score, skip or open question.
+* **DRC integration is focused-green, physical comparison still RED.** Main
+  `d77c92ce9a` integrates `ca01e649c1574ec6d139d75fcea3c6f5af316185`,
+  which resolves the private sky130 `pwell_in_dnwell` CIF DRC temporary used
+  by the LU error planes. Publisher detached-tip focused DRC suite: **96
+  passed in 2.27s**. The unchanged real sky130 `inv_1`/`nand2_1` Magic
+  comparison was also rerun: both Magic executions were valid, but both pijl
+  executions remained RED with `UnresolvedSelectorError` for raw GDS layer
+  `ntap_reach`; **0/193 rules executed**, agreement was null, and the
+  comparator exited 1. Thus this increment does not establish Magic parity,
+  exhaustive rule coverage or Stage-1 completion.
+* **Oracle integration is test-only and does not freeze the oracle.** Main
+  `e4024c5d71` integrates
+  `70dc93cdffd9064e03b1aaf2b6e3866dfe8f8b2a`, a one-line restoration of the
+  generic DC deck caller: the real GF180 `latq` malformed-vector control no
+  longer passes transient-only sample arguments, so incomplete-vector
+  rejection remains intact. Publisher independently reproduced the generic
+  DC/transient selection as **6 passed, 84 deselected**, including the real
+  GF180 `latq` ngspice reference. No oracle implementation, fixture,
+  expectation, PDK or simulator changed. Both preserved original routed-GDS
+  hash controls were not run or altered and remain RED; OQ-017 remains RED
+  0/4 at unchanged tolerances. There is no oracle parity, scoring or
+  `PROCTOR SIGN-OFF: oracle` claim.
+* **Correction: the four counters are not a missing-design or Stage-0 gate.**
+  The earlier assignment to create/map `counter`, `counter8`, `counter32` and
+  `gray_counter` is **withdrawn**. BRIEF §5 prescribes **11 pre-RV32E
+  designs**: `inverter`, `nand2`, `half_adder`, `full_adder`, the three
+  `ripple_adder_4`/`ripple_adder_8`/`ripple_adder_32` designs, `mux_tree`,
+  `decoder`, `alu` and `register_file`. The current manifest likewise has 11
+  active entries and no counters. Do not invent counter sources, mappings,
+  fixtures or stimulus, and do not count their absence against Stage 0. This
+  pass added or modified no design.
+* **Stage status remains open.** This entry is not a one-commit exhaustive
+  Stage-0 acceptance record. Until an independent audit records, on one exact
+  integrated SHA, all applicable per-PDK GDS/LEF/DEF semantic-no-loss and
+  second-pass byte checks, every-cell nonempty SVG, and every combinational
+  and sequential family with drive coverage—including the authorized OQ-014
+  external DEF corpus and its limitations—Stage 0 is **not declared green**.
+  Audit/1993 owns that bounded verdict. All previously recorded downstream
+  REDs remain open unless separately superseded by exact evidence. No ordered
+  stage is declared green, no oracle is frozen, no RV32E benchmark is enabled,
+  and no PROCTOR SIGN-OFF is claimed.
+
 ## 2026-12-17 — main 2950f35be8 external-DEF/extraction freshness (silicon-core/0f44)
 
 * **Bookkeeping baseline:** exact main when this pass began was
