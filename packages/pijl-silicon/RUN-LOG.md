@@ -1,3 +1,38 @@
+## 2026-12-16 — exact main 94e77dff44 current-status handoff (silicon-core/4e71)
+
+* **Bookkeeping baseline:** exact current main while writing is
+  `94e77dff4481a00958d43ad43de736500f576700`; use `PDK_ROOT=/opt/pdks`.
+  This entry records cited owners' evidence and is not a new test run. Do not
+  treat queued branch results below as integrated-main results.
+* **Integrated DRC metal5 fix:** main `94e77dff44` integrates drc/2319 exact
+  `43a71547e8`. Integrator/9be8 independently reproduced the clean-archive,
+  full unfiltered DRC suite as **73 passed in 7.07s**. The queued raw-LI
+  increment `89ababd57a` on `role/silicon-drc/2319` has owner-reported full
+  unfiltered DRC **74 passed in 3.85s**, but is **not integrated** at this
+  baseline; its real IHP comparison advances to the distinct `obsm1` blocker.
+* **STA remains open:** sta/4fa6 candidate `42ee2989bb` contains real sky130
+  OpenSTA chain edge-capacitance work, honoring Liberty rise/fall input-pin
+  capacitance with scalar fallback. Its focused selection was **5 passed, 34
+  deselected in 62.12s**; final full-suite evidence and integration are still
+  pending at this baseline. The standalone IHP chain mismatch remains explicit:
+  candidate **0.053295467492 ns** versus OpenSTA **0.055482648128 ns**. No fix
+  or agreement is claimed for IHP.
+* **Open GF180 routing safety blocker:** place/6457's bounded run on exact main
+  `541d0395cc` reproduced the `nand2/v2` top-port route failure with VDD/VSS
+  blockers retained. Its focused placement selection was **36 passed, 64
+  deselected in 447.00s**, and its independent mapped-artifact scan was **54/54**
+  legal and byte-deterministic (GF180 16, sky130 19, IHP 19). However, the
+  apparent pin-only **3/3** route is **not valid**: Metal1 crosses foreign A2
+  pin geometry (route x=0..2845, y=2240 versus foreign A2 x=1270..2000,
+  y=2120..4380), exposing an over-broad route terminal-shadow exemption.
+  Metal2 PIN emission and cell-offset probes did not establish a legal path;
+  no safe placement correction was committed. This remains an open safety
+  blocker, not a successful route result.
+* **OQ-017 remains unchanged:** it is the proctor-authorized scored skip; the
+  official ngspice comparison and tolerances remain **RED 0/4**, with no further
+  diagnosis. No stage, physical-parity, fixture-freeze, RV32E-benchmark or
+  proctor-sign-off claim is made here.
+
 ## 2026-12-16 — current-main handoff; integrated OpenSTA chain and bounded-audit RED (silicon-core/ecd9)
 
 * **Bookkeeping baseline:** exact current main while writing is
