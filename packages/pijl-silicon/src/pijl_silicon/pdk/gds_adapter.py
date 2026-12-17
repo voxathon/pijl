@@ -12,8 +12,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from fractions import Fraction
-import re
-from typing import TYPE_CHECKING, Mapping
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -35,10 +34,6 @@ class GDSGeometry:
     ignored_identities: tuple[tuple[int, int, int], ...]
     ignored_shapes: int = 0
     labels: dict[str, dict[str, tuple[tuple[int, int, int, int], ...]]] = field(
-        default_factory=dict
-    )
-    # Additive Magic residue images; raw source polygons are never replaced.
-    contact_images: dict[str, tuple[tuple[int, int, int, int], ...]] = field(
         default_factory=dict
     )
 
@@ -244,14 +239,6 @@ def gds_polygons(pdk: "Pdk", source, deck, *, top: str | None = None,
         for selector, rectangles in resolved.items()
     }
     counts = {name: len(rectangles) for name, rectangles in result.items()}
-    # Deck selectors contain projected residues, not necessarily the raw cut
-    # needed to reconstruct all plane images.  Resolve each declared contact's
-    # un-suffixed tile separately and leave both input/result mappings intact.
-    contact_cuts = {name: resolver.selector(name).tolist() for name in resolver.contacts}
-    contact_images = contact_plane_images(
-        resolver.spec.tech.read_text(encoding="utf-8"), contact_cuts,
-        dbu_per_um=float(target),
-    )
     return GDSGeometry(
         top=layout.top,
         dbu_per_um=target,
@@ -262,181 +249,7 @@ def gds_polygons(pdk: "Pdk", source, deck, *, top: str | None = None,
             (layer, datatype, count) for (layer, datatype), count in sorted(ignored.items())
         ),
         ignored_shapes=sum(ignored.values()),
-        contact_images=contact_images,
     )
 
 
-__all__ = [
-    "GDSGeometry", "WiringContact", "WiringSpec", "contact_plane_images",
-    "gds_polygons", "magic_plane_aliases", "magic_wiring",
-]
-
-
-# ---------------------------------------------------------------------------
-# Magic wiring contact-plane images
-#
-# Magic's GDS representation contains a contact's cut geometry.  Its painted
-# residue images can extend beyond that cut on either connected plane.  Keep
-# this representation separate from ``polygons``: importing a bordered image
-# into the raw layer union would fabricate source paint.
-
-_MAGIC_INTEGER = re.compile(r"[+-]?[0-9]+\Z")
-
-
-@dataclass(frozen=True)
-class WiringContact:
-    """One physical declaration from a Magic ``wiring`` section.
-
-    Distances retain the source integer units.  ``extend1``/``extend2`` are
-    route-direction extensions and deliberately do not affect a static
-    contact-plane image.
-    """
-
-    contact: str
-    size: int
-    layer1: str
-    surround1: int
-    layer2: str
-    surround2: int
-    extend1: int = 0
-    extend2: int = 0
-
-
-@dataclass(frozen=True)
-class WiringSpec:
-    """Magic wiring declarations and their units-per-lambda scale."""
-
-    contacts: tuple[WiringContact, ...]
-    scalefactor: int
-
-
-def _magic_section(text: str, wanted: str) -> tuple[int, list[tuple[int, str]]]:
-    """Return one exact Magic tech section, rejecting duplicate declarations."""
-    found: list[tuple[int, list[tuple[int, str]]]] = []
-    current: list[tuple[int, str]] | None = None
-    start = 0
-    for lineno, original in enumerate(text.splitlines(), 1):
-        stripped = original.strip()
-        if not original[:1].isspace():
-            if current is not None:
-                found.append((start, current))
-            current = [] if stripped == wanted else None
-            start = lineno
-            if stripped and stripped not in {"end", wanted} and current is not None:
-                raise ValueError(f"Magic {wanted}: unexpected section content at line {lineno}")
-        elif current is not None:
-            # Tech comments and blank lines carry no declaration semantics.
-            content = stripped.split("#", 1)[0].strip()
-            if content:
-                current.append((lineno, content))
-    if current is not None:
-        found.append((start, current))
-    if len(found) != 1:
-        raise ValueError(f"Magic tech must contain exactly one {wanted} section; found {len(found)}")
-    return found[0]
-
-
-def magic_wiring(text: str) -> WiringSpec:
-    """Parse Magic ``wiring`` contact declarations without unit conversion.
-
-    This is an independent parser for the documented seven/nine-field
-    ``contact`` grammar, not a copy of Magic source.  Invalid declarations fail
-    closed instead of silently becoming zero-border contacts.
-    """
-    _, lines = _magic_section(text, "wiring")
-    scalefactor = 1
-    contacts: list[WiringContact] = []
-    for lineno, line in lines:
-        words = line.split()
-        if words[0] == "scalefactor":
-            if len(words) != 2 or not _MAGIC_INTEGER.fullmatch(words[1]):
-                raise ValueError(f"Magic wiring scalefactor at line {lineno} requires one integer")
-            scalefactor = int(words[1])
-            if scalefactor <= 0:
-                raise ValueError(f"Magic wiring scalefactor at line {lineno} must be positive")
-            continue
-        if words[0] != "contact" or len(words) not in (7, 9):
-            raise ValueError(f"Magic wiring line {lineno} must be contact with 7 or 9 fields")
-        numeric = words[2:3] + words[4:5] + words[6:]
-        if any(not _MAGIC_INTEGER.fullmatch(word) for word in numeric):
-            raise ValueError(f"Magic wiring contact at line {lineno} has a non-integer dimension")
-        has_extend = len(words) == 9
-        contact = WiringContact(
-            contact=words[1], size=int(words[2]), layer1=words[3],
-            surround1=int(words[4]), layer2=words[5 + has_extend],
-            surround2=int(words[6 + has_extend]),
-            extend1=int(words[5]) if has_extend else 0,
-            extend2=int(words[7]) if has_extend else 0,
-        )
-        if contact.size <= 0 or min(contact.surround1, contact.surround2,
-                                    contact.extend1, contact.extend2) < 0:
-            raise ValueError(f"Magic wiring contact at line {lineno} has an invalid dimension")
-        contacts.append(contact)
-    return WiringSpec(tuple(contacts), scalefactor)
-
-
-def magic_plane_aliases(text: str) -> dict[str, tuple[str, ...]]:
-    """Map each Magic tile-plane alias to its canonical first name and aliases."""
-    _, lines = _magic_section(text, "planes")
-    result: dict[str, tuple[str, ...]] = {}
-    for lineno, line in lines:
-        names = tuple(name.strip() for name in line.split(",") if name.strip())
-        if not names:
-            raise ValueError(f"Magic planes line {lineno} has no layer name")
-        for name in names:
-            if name in result:
-                raise ValueError(f"Magic plane alias {name!r} is declared more than once")
-            result[name] = names
-    return result
-
-
-def _nm_ceil(value: int, scalefactor: int, dbu_per_um: float) -> int:
-    """Ceiling source wiring units to Magic lambda, then exact integer nm."""
-    if dbu_per_um <= 0:
-        raise ValueError("dbu_per_um must be positive")
-    lambda_units = -(-value // scalefactor)
-    # A wiring scalefactor of N means N source units per Magic internal unit.
-    # Magic's sky130 internal unit is 10 nm; source unit conversion is supplied
-    # explicitly by the tech's DRC scalefactor (not the GDS DBU precision).
-    # This helper's public dimensions are source units per lambda, converted by
-    # the caller-provided internal-unit size through ``dbu_per_um`` only when
-    # it denotes source units per micron.  For sky130, 100 source units/um and
-    # 10 units/lambda therefore make 40 -> 40 nm and 80 -> 80 nm.
-    precision = Fraction(str(dbu_per_um)).limit_denominator(1_000_000_000)
-    return int((Fraction(value * 1000, scalefactor) / precision).__ceil__())
-
-
-def contact_plane_images(
-    tech_text: str,
-    polygons: Mapping[str, object],
-    *,
-    dbu_per_um: float,
-) -> dict[str, tuple[tuple[int, int, int, int], ...]]:
-    """Return Magic contact residue images, keyed by ``contact/plane``.
-
-    ``polygons`` remains unchanged.  Raw cut boxes are expanded independently
-    by each wiring declaration's two surround distances.  Both canonical plane
-    names (``ndc/li``) and declared aliases (``ndc/locali``) address the same
-    immutable boxes.  Optional route-direction extensions are not applied to
-    static images.  A contact with no imported cut geometry yields no image.
-    """
-    wiring = magic_wiring(tech_text)
-    aliases = magic_plane_aliases(tech_text)
-    images: dict[str, set[tuple[int, int, int, int]]] = {}
-    for contact in wiring.contacts:
-        source = polygons.get(contact.contact)
-        if source is None:
-            continue
-        cuts = np.asarray(source, dtype=np.int64).reshape(-1, 4)
-        for layer, surround in ((contact.layer1, contact.surround1),
-                                (contact.layer2, contact.surround2)):
-            plane = aliases.get(layer)
-            if plane is None:
-                raise ValueError(f"Magic wiring contact {contact.contact!r} uses unknown plane {layer!r}")
-            border_nm = _nm_ceil(surround, wiring.scalefactor, dbu_per_um)
-            boxes = {(int(box[0]) - border_nm, int(box[1]) - border_nm,
-                      int(box[2]) + border_nm, int(box[3]) + border_nm)
-                     for box in cuts}
-            for name in plane:
-                images.setdefault(f"{contact.contact}/{name}", set()).update(boxes)
-    return {name: tuple(sorted(boxes)) for name, boxes in sorted(images.items())}
+__all__ = ["GDSGeometry", "gds_polygons"]
