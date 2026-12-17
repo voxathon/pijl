@@ -5,7 +5,7 @@ units are converted once, at this boundary; no PDK-specific numbers live here.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 import math
 import os
@@ -213,6 +213,7 @@ class TimingLibrary:
     cells: dict[str, lib.LibertyCell]
     arcs: dict[tuple[str, str], tuple[Arc, ...]]
     thresholds: dict[str, Any]
+    _pin_groups: dict[tuple[str, str], lib.LibertyGroup] = field(default_factory=dict, init=False, repr=False)
 
     @classmethod
     def read(cls, path: str | os.PathLike[str]) -> "TimingLibrary":
@@ -270,6 +271,21 @@ class TimingLibrary:
         except KeyError as exc:
             raise TimingError(f"cell {name!r} is absent from {self.path}") from exc
 
+    def pin_group(self, cell: str, pin: str) -> lib.LibertyGroup:
+        """Return an immutable parsed pin group without rebuilding cell.pins.
+
+        LibertyCell.pins constructs a dictionary from its raw group sequence
+        on each property access. Timing tables are immutable after parsing, so
+        cache the (cell, pin) lookup at this model boundary instead.
+        """
+        key = (cell, pin)
+        if key not in self._pin_groups:
+            group = self.cell(cell).pins.get(pin)
+            if group is None:
+                raise TimingError(f"{cell}: no Liberty pin {pin!r}")
+            self._pin_groups[key] = group
+        return self._pin_groups[key]
+
     def is_sequential(self, name: str) -> bool:
         return self.cell(name).sequential is not None
 
@@ -277,13 +293,27 @@ class TimingLibrary:
         return self.cell(name).sequential is not None and self.cell(name).sequential.kind == "latch"
 
     def pin_capacitance(self, cell: str, pin: str) -> float:
-        group = self.cell(cell).pins.get(pin)
-        if group is None:
-            raise TimingError(f"{cell}: no Liberty pin {pin!r}")
+        group = self.pin_group(cell, pin)
         value = group.get("capacitance")
         if value is None:
             raise TimingError(f"{cell}.{pin}: Liberty input capacitance is missing")
         return _finite(value, f"{cell}.{pin} capacitance") * self.capacitance_unit_f
+
+    def pin_capacitance_for_transition(self, cell: str, pin: str,
+                                       transition: str | None) -> float:
+        """Return characterized input capacitance for the receiving edge.
+
+        Liberty rise_capacitance/fall_capacitance refine the scalar pin value;
+        an absent edge-specific value deliberately falls back to that scalar.
+        """
+        if transition not in (None, "rise", "fall"):
+            raise TimingError(f"unknown input transition {transition!r}")
+        group = self.pin_group(cell, pin)
+        if transition is not None:
+            value = group.get(f"{transition}_capacitance")
+            if value is not None:
+                return _finite(value, f"{cell}.{pin} {transition}_capacitance") * self.capacitance_unit_f
+        return self.pin_capacitance(cell, pin)
 
     def output_slew_s(self, transition_table_value_s: float) -> float:
         """Convert a Liberty transition-table value to physical 30--70% slew.
