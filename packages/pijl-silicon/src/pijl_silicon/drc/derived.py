@@ -280,7 +280,10 @@ class _CifParser:
                         source for word in words[1:] for source in word.split(",") if source
                     )
                 continue
-            if keyword in {"boundary", "mask-hints", "calma"}:
+            if keyword == "mask-hints":
+                current["ops"].append((keyword, words[1:2]))
+                continue
+            if keyword in {"boundary", "calma"}:
                 continue
             if keyword == "not-square":
                 current["ops"].append((keyword, ()))
@@ -900,6 +903,20 @@ class DerivedLayerResolver:
         if name in self.geometry:
             return self.geometry[name]
         definition = self.definitions.get(name)
+        if definition is None and name.startswith("MASKHINTS_"):
+            # Property planes are published by CIF mask-hints directives.
+            # Selecting one explicitly forces all such source declarations;
+            # a name with no producer is an absent (empty) Magic property.
+            for source_name, sequence in self.definition_sequences.items():
+                if any(operation == "mask-hints" and tuple(operands) == (name.removeprefix("MASKHINTS_"),)
+                       for definition in sequence for operation, operands in definition.operations):
+                    self.evaluate(source_name)
+                    break
+            if name in self.geometry:
+                return self.geometry[name]
+            result = parse_rects([])
+            self.geometry[name] = result
+            return result
         if definition is None and name in self.drawn_only_input_layers:
             # No installed input stream can carry this drawn-only Magic paint.
             result = parse_rects([])
@@ -967,6 +984,21 @@ class DerivedLayerResolver:
                         result = self._and(result, self._merge(self._source(s) for s in operand))
                     elif operation == "and-not":
                         result = self._subtract(result, self._merge(self._source(s) for s in operand))
+                    elif operation == "not-square":
+                        # CIFgen.c:cifNotSquareFunc removes each square tile,
+                        # retaining non-square (bar) geometry.  The operand is
+                        # an empty tuple in the installed source deck.
+                        if len(result):
+                            result = np.asarray([
+                                rect for rect in result
+                                if rect[2] - rect[0] != rect[3] - rect[1]
+                            ], dtype=np.int64).reshape((-1, 4))
+                    elif operation == "mask-hints":
+                        # CIFOP_MASKHINTS publishes this plane under the
+                        # property name for DRC; it does not alter paint.
+                        hint = "MASKHINTS_" + str(operand[0])
+                        self.geometry[hint] = result.copy()
+                        self.evaluated.add(hint)
                     elif operation == "grow":
                         result = self._grow(result, int(operand))
                     elif operation == "shrink":
@@ -1125,6 +1157,22 @@ class DerivedLayerResolver:
     def resolve_deck(self, deck: Any, *, allow_unused: bool = False) -> dict[str, np.ndarray]:
         selectors = sorted({selector for rule in deck.rules for selector in rule.layers})
         result = {selector: self.selector(selector) for selector in selectors}
+        # CIF ``mask-hints NAME`` creates a DRC-visible property plane.  It is
+        # not a rule operand, so force evaluation of every CIF declaration.
+        # A declared hint must come from its source directive, never from an
+        # inferred square/bar shape or an absent saved-cell property.
+        for name, sequence in self.definition_sequences.items():
+            if any(operation == "mask-hints"
+                   for definition in sequence for operation, _ in definition.operations):
+                self.evaluate(name)
+        for rule in deck.rules:
+            if rule.scope[0] not in {"exception", "exemption"}:
+                continue
+            for hint in getattr(rule, "mask_hint_regions", ()):
+                if hint not in result:
+                    # No CIF producer means Magic has no property paint.  Keep
+                    # the established empty-plane semantics for SRAMID etc.
+                    result[hint] = self.geometry.get(hint, parse_rects([]))
         if self._pending_raw and not allow_unused:
             extra = sorted(self._pending_raw)
             if any(name in self.raw_identities for name in extra):

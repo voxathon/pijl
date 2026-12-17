@@ -1184,3 +1184,62 @@ def test_mask_hint_nonempty_spacing_scope_is_not_synthetic_boundary():
     assert drc.check(deck, layers)["violation_count"] == 1
     outside = layers | {"MASKHINTS_TEST": [[1000, 1000, 1100, 1100]]}
     assert drc.check(deck, outside)["violation_count"] == 0
+
+
+def test_cif_mask_hints_executes_not_square_and_feeds_exception():
+    from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
+
+    resolver = DerivedLayerResolver(source_spec("ihp-sg13g2", "/opt/pdks"), {
+        "CONT": [(0, 0, 160, 160), (0, 300, 320, 460)],
+        "MET1": [(0, 0, 400, 500)], "DIFF": [(0, 0, 400, 500)],
+        "NWELL": [], "PSD": [], "EDGESEAL": [], "SRAMID": [], "EMITTER": [],
+        "HVEMITTER": [], "DIODE": [],
+    }, labels={"DIFF": {"sub!": [(0, 0, 400, 500)]}})
+    deck = drc.parse_deck(
+        "mask_hints exception MASKHINTS_CONTBAR\n"
+        "rule CntB.b spacing ndc ndc 200 touching_ok\n"
+        "mask_hints exception none\n"
+    )
+    layers = resolver.resolve_deck(deck)
+    np.testing.assert_array_equal(
+        layers["MASKHINTS_CONTBAR"], np.asarray([(0, 300, 320, 460)], dtype=np.int64)
+    )
+    # The square outside CONTBAR is not checked.  Intersecting the derived
+    # contact with the bar leaves only its narrow dimension for a width rule.
+    width = drc.parse_deck(
+        "mask_hints exception MASKHINTS_CONTBAR\n"
+        "rule CntB.w width contbar 200\n"
+        "mask_hints exception none\n"
+    )
+    report = drc.check(width, layers | {"contbar": layers["MASKHINTS_CONTBAR"]})
+    assert [v["value"] for v in report["violations"]] == [160]
+
+def test_cif_mask_hints_consumed_without_producer_is_empty():
+    from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
+
+    resolver = DerivedLayerResolver(source_spec("ihp-sg13g2", "/opt/pdks"), {
+        "CONT": [(0, 0, 160, 160)], "MET1": [(0, 0, 200, 200)],
+        "DIFF": [(0, 0, 200, 200)], "NWELL": [], "PSD": [], "EDGESEAL": [],
+        "SRAMID": [], "EMITTER": [], "HVEMITTER": [], "DIODE": [],
+    }, labels={"DIFF": {"sub!": [(0, 0, 200, 200)]}})
+    deck = drc.parse_deck(
+        "mask_hints exception MASKHINTS_UNPRODUCED\n"
+        "rule R width ndc 160\n"
+        "mask_hints exception none\n"
+    )
+    layers = resolver.resolve_deck(deck)
+    assert layers["MASKHINTS_UNPRODUCED"].size == 0
+    assert drc.check(deck, layers)["ok"]
+
+
+def test_installed_ihp_contbar_hint_excludes_square_contacts():
+    from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
+
+    resolver = DerivedLayerResolver(source_spec("ihp-sg13g2", "/opt/pdks"), {
+        "CONT": [(0, 0, 160, 160), (0, 300, 320, 460)],
+        "EDGESEAL": [], "MASKHINTS_SRAMID": [],
+    })
+    result = resolver.selector("MASKHINTS_CONTBAR")
+    np.testing.assert_array_equal(
+        result, np.asarray([(0, 300, 320, 460)], dtype=np.int64)
+    )
