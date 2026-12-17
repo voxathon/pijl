@@ -96,3 +96,18 @@ not reproduce that validated candidate and failed closed.  Every unvalidated
 product edit and temporary probe was removed; no fallback is included in this
 handoff.  The exact original RED therefore remains, with no weakened spacing,
 via, OBS, pin, connectivity, fixture, oracle, or label check.
+
+## Bounded integration continuation (role/silicon-route/3624)
+
+On exact handoff `7b979a8a7c`, the focused seed-23 RED reproduced as
+`1 failed, 53 deselected` in 27.58 s.  A temporary source-tree probe (removed
+before this checkpoint) established the missing ownership/order detail for the
+three-part joint: first reserve net 2 root-to-M2 `(1120,13440)` and that joint
+to `PIN b`; route net 1 normally; then route the joint to the remaining net 2
+terminal.  All three searches and the complete continuous net 2 path succeeded
+through unchanged `route_two` and `_path_geometry`.  The complementary orders
+were also checked: reserving all three net 2 parts before net 1 blocks PIN a;
+routing all of net 1 first blocks the initial net 2 escape.  The next increment
+is only this narrow deterministic integrated fallback with the existing final
+connectivity check; production routing and all checks remain unchanged at this
+checkpoint.
