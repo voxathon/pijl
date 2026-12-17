@@ -82,9 +82,20 @@ def cells_for(pdk, netlist: dict) -> tuple[Cell, ...]:
             if part is None:
                 raise ValueError(f"{pdk.name}: required cell family {family!r} is absent")
             variant = min(part["variants"], key=lambda v: (v["drive"], v["cell"]))
+            requested_drive = physical.get("drive")
+            if requested_drive is not None:
+                if isinstance(requested_drive, bool) or not isinstance(requested_drive, int):
+                    raise ValueError(f"{raw['id']}: physical drive must be an integer")
+                try:
+                    variant = next(v for v in part["variants"]
+                                   if v["drive"] == requested_drive)
+                except StopIteration as exc:
+                    raise ValueError(f"{pdk.name}: cell family {family!r} has no drive {requested_drive}") from exc
             macro = variant["cell"]
+            if raw.get("cell", macro) != macro:
+                raise ValueError(f"{raw['id']}: cell {raw['cell']!r} disagrees with physical family/drive {macro!r}")
             m = library.macro(macro)
-        elif pdk.name in netlist.get("pdk", "") or netlist.get("pdk") == pdk.name:
+        elif netlist.get("pdk") == pdk.name:
             macro = raw.get("cell", raw.get("macro"))
             if macro:
                 m = library.macro(macro)
@@ -115,6 +126,10 @@ def cells_for(pdk, netlist: dict) -> tuple[Cell, ...]:
                                                     if q["direction"] == p["direction"]) == index + 1)
         if m.size is None or not m.site:
             raise ValueError(f"{pdk.name}: macro {macro} lacks LEF size/site")
+        macro_pins = {pin.name for pin in m.pins}
+        unknown_pins = sorted(set(mapping.values()) - macro_pins)
+        if unknown_pins:
+            raise ValueError(f"{raw['id']}: macro {macro} has no mapped pin(s) {unknown_pins}")
         width, height = m.size
         cells.append(Cell(raw["id"], kind, macro, _um(width, units), _um(height, units), mapping))
     names = [cell.name for cell in cells]
@@ -364,6 +379,8 @@ def _nets(netlist, cells, pins):
                 connections.append((c.name, pin))
             elif end["pin"] in valid_pins:
                 connections.append(("PIN", end["pin"]))
+            else:
+                raise ValueError(f"net {net.get('name')}: undeclared top-level pin {end['pin']!r}")
         result.append({"name": net["name"], "connections": connections})
     return tuple(result)
 

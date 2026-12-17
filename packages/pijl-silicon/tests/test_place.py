@@ -428,3 +428,103 @@ def test_validity_rejects_duplicate_and_disconnected_top_pins():
     assert report["duplicate_pin"] == 1
     assert report["pin_overlap"] == 1
     assert report["pin_net_membership"] == 0
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("pdk_name,version", [
+    ("gf180mcu", "v4"), ("sky130", "v3"), ("ihp-sg13g2", "v3"),
+])
+def test_newest_alu_artifacts_are_seeded_and_def_geometry_is_exact(pdk_name, version):
+    """The newest append-only ALU mapping is a real placement input."""
+    source = ROOT / "designs" / "alu" / version / f"{pdk_name}.json"
+    design = json.loads(source.read_text(encoding="utf-8"))
+    silicon_pdk = load(pdk_name)
+    first = place(silicon_pdk, design, seed=47, iterations=10)
+    again = place(silicon_pdk, design, seed=47, iterations=10)
+    assert first.dumps_json() == again.dumps_json()
+    assert first.dumps_def() == again.dumps_def()
+    assert validity(first)["valid"]
+    assert len(first.cells) == 242
+
+    document = defio.parse(first.dumps_def())
+    assert defio.dumps(document) == first.dumps_def()
+    components = {component.name: component for component in document.components}
+    assert len(components) == len(first.cells)
+    for placed in first.cells:
+        component = components[placed.cell.name]
+        assert component.macro == placed.cell.macro
+        assert component.placement.status == "PLACED"
+        assert component.placement.x == placed.x
+        assert component.placement.y == placed.y
+        assert component.placement.orientation == placed.orientation
+    pins = {pin.name: pin for pin in document.pins}
+    assert len(pins) == len(first.pins)
+    for expected in first.pins:
+        pin = pins[expected["name"]]
+        words = document._words(pin.statement)
+        placed = words.index("PLACED")
+        assert words[placed + 1:placed + 6] == [
+            "(", str(expected["x"]), str(expected["y"]), ")", "N"]
+        assert pin.net == next(net["name"] for net in first.nets
+                               if ("PIN", expected["name"]) in net["connections"])
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("pdk_name,drive,macro", [
+    ("gf180mcu", 2, "gf180mcu_fd_sc_mcu7t5v0__inv_2"),
+    ("sky130", 4, "sky130_fd_sc_hd__inv_4"),
+    ("ihp-sg13g2", 2, "sg13g2_inv_2"),
+])
+def test_physical_drive_selects_the_exact_mapped_variant(pdk_name, drive, macro):
+    design = ladder("inverter")
+    raw = design["cells"][0]
+    raw["physical"] = {"family": "inv", "drive": drive,
+                       "pin_map": {"a": "I" if pdk_name == "gf180mcu" else "A",
+                                   "out": "ZN" if pdk_name == "gf180mcu" else "Y"}}
+    raw["cell"] = macro
+    result = place(load(pdk_name), design, seed=47, iterations=0)
+    assert result.cells[0].cell.macro == macro
+    assert validity(result)["valid"]
+
+
+@pytest.mark.slow
+def test_physical_variant_disagreement_is_not_silently_rewritten():
+    design = ladder("inverter")
+    raw = design["cells"][0]
+    raw["physical"] = {"family": "inv", "drive": 2,
+                       "pin_map": {"a": "I", "out": "ZN"}}
+    raw["cell"] = "gf180mcu_fd_sc_mcu7t5v0__inv_1"
+    with pytest.raises(ValueError, match="disagrees with physical family/drive"):
+        place(load("gf180mcu"), design, iterations=0)
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("pdk_name", ["gf180mcu", "sky130", "ihp-sg13g2"])
+def test_exact_pdk_identity_is_required_for_mapped_cells(pdk_name):
+    design = ladder("inverter")
+    design["pdk"] = f"{pdk_name}-wrong-variant"
+    design["cells"][0]["kind"] = "NOT_A_GENERIC_CELL"
+    design["cells"][0]["cell"] = {
+        "gf180mcu": "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+        "sky130": "sky130_fd_sc_hd__inv_1",
+        "ihp-sg13g2": "sg13g2_inv_1",
+    }[pdk_name]
+    with pytest.raises(ValueError, match="no physical mapping"):
+        place(load(pdk_name), design, iterations=0)
+
+
+@pytest.mark.slow
+def test_mapped_pin_must_exist_on_the_real_lef_macro():
+    design = ladder("inverter")
+    design["cells"][0]["physical"] = {
+        "family": "inv", "drive": 1, "pin_map": {"a": "NOT_A_REAL_PIN", "out": "ZN"}}
+    with pytest.raises(ValueError, match="has no mapped pin"):
+        place(load("gf180mcu"), design, iterations=0)
+
+
+@pytest.mark.slow
+def test_net_cannot_silently_drop_an_undeclared_top_terminal():
+    design = ladder("inverter")
+    design["nets"][0]["drivers"][0]["pin"] = "undeclared"
+    with pytest.raises(ValueError, match="undeclared top-level pin"):
+        place(load("gf180mcu"), design, iterations=0)
