@@ -260,7 +260,8 @@ def parse(text: str) -> DEFDocument:
             # this to one line, which reparses to the identical logical model.
             is_pin_continuation = (
                 section is not None and section.name == "PINS"
-                and first == "+" and section.statements
+                and first == "+" and current.tokens
+                and current.tokens[0].text == "+" and section.statements
                 and section.statements[-1].tokens
                 and section.statements[-1].tokens[0].text == "-"
             )
