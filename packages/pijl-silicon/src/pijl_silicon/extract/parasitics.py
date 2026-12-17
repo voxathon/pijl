@@ -10,7 +10,7 @@ from fractions import Fraction
 from math import isfinite
 from typing import Iterable, Mapping
 
-from .geometry import Region
+from .geometry import Region, intersect, region_polygons
 
 
 def conductor_capacitance(regions: Iterable[Region], process, layer: str = "m1") -> dict:
@@ -217,13 +217,66 @@ def _sidewall_coupling(nets, process):
                                 })
     return records
 
+
+def _interlayer_overlap(nets, process):
+    """Measure explicit projected-area ``defaultoverlap`` capacitors.
+
+    Each record is top-to-bottom from the installed nominal deck.  Only
+    positive-area overlap between different physical nets is covered.  Grounded
+    capacitance, Magic's shielding/substrate redistribution, and sideoverlap
+    are deliberately left untouched.
+    """
+    terms = getattr(process, "interlayer_overlap_attofarad", {}) or {}
+    records = []
+    ordered_nets = tuple(sorted(nets, key=lambda item: item[0]))
+    for left_index, (left_name, left_layers) in enumerate(ordered_nets):
+        for right_name, right_layers in ordered_nets[left_index + 1:]:
+            for top in sorted(terms):
+                for bottom, coefficient in sorted(terms[top].items()):
+                    if not isfinite(coefficient) or coefficient < 0:
+                        raise ValueError(f"{process.family}: invalid {top}/{bottom} overlap coefficient")
+                    # Assign top/bottom without depending on net input order.
+                    if top in left_layers and bottom in right_layers:
+                        from_net, to_net = left_name, right_name
+                        top_regions = left_layers[top]
+                        bottom_regions = right_layers[bottom]
+                    elif top in right_layers and bottom in left_layers:
+                        from_net, to_net = right_name, left_name
+                        top_regions = right_layers[top]
+                        bottom_regions = left_layers[bottom]
+                    else:
+                        continue
+                    area_nm2 = 0
+                    for upper in top_regions:
+                        for lower in bottom_regions:
+                            # Region slabs are already disjoint; intersect
+                            # polygons rather than treating Region as iterable.
+                            polygons = region_polygons((upper,))
+                            for overlap in intersect(polygons, region_polygons((lower,))):
+                                area_nm2 += overlap.area_nm2
+                    if area_nm2 <= 0:
+                        continue
+                    capacitance_af = coefficient * area_nm2 / 1_000_000.0
+                    if not isfinite(capacitance_af):
+                        raise ValueError(f"{process.family}: invalid {top}/{bottom} overlap capacitance")
+                    records.append({
+                        "from_net": from_net, "to_net": to_net,
+                        "top_layer": top, "bottom_layer": bottom,
+                        "kind": "defaultoverlap",
+                        "overlap_area_nm2": area_nm2,
+                        "overlap_cap_af_um2": coefficient,
+                        "capacitance_farad": capacitance_af * 1e-18,
+                    })
+    return records
+
 def physical_parasitics(nets: Iterable[tuple[str, Mapping[str, Iterable[Region]]]],
                         process) -> tuple[dict, dict[str, float]]:
     """Build an explicit partial report from connectivity-owned layer regions.
 
     The initial increment measures every supported layer's grounded area/perim
-    capacitance and rectangular Metal1 lumped resistance.  Other resistance,
-    wells and interlayer coupling remain absent, not zero.
+    capacitance and rectangular Metal1 lumped resistance.  Explicit deck
+    projected-area coupling is pairwise and separate from grounded totals.
+    Other resistance, wells, shielding and sideoverlap remain absent, not zero.
     """
     nets = tuple(nets)
     entries = []
@@ -254,7 +307,9 @@ def physical_parasitics(nets: Iterable[tuple[str, Mapping[str, Iterable[Region]]
         regions = tuple(layer_regions["m1"])
         component, missing = rectangular_lumped_resistance(regions, process, "m1")
         resistor_entries.append({"net": name, **component})
-    coupling_records = _sidewall_coupling(nets, process)
+    overlap_records = _interlayer_overlap(nets, process)
+    sidewall_records = _sidewall_coupling(nets, process)
+    coupling_records = sidewall_records + overlap_records
     report = {
         "status": "partial",
         "model": "nominal_magic_connected_conductor_subsets",
@@ -267,25 +322,30 @@ def physical_parasitics(nets: Iterable[tuple[str, Mapping[str, Iterable[Region]]
             "well_capacitance": False,
             "overlap_capacitance": "grounded substrate defaultoverlap only",
             "sideoverlap_capacitance": "grounded substrate defaultsideoverlap only",
-            "interlayer_overlap_capacitance": False,
+            "interlayer_overlap_capacitance": sorted(
+                f"{top}/{bottom}" for top, bottoms in
+                (getattr(process, "interlayer_overlap_attofarad", {}) or {}).items()
+                for bottom in bottoms) or False,
             "interlayer_sideoverlap_capacitance": False,
             "sidewall_coupling": False,
             "metal1_sidewall_coupling": any(
-                item["layer"] == "m1" for item in coupling_records),
-            "sidewall_coupling_layers": sorted({item["layer"] for item in coupling_records}),
+                item["layer"] == "m1" for item in sidewall_records),
+            "sidewall_coupling_layers": sorted({item["layer"] for item in sidewall_records}),
             "sidewall_shielding": False,
             "distributed_network": False,
         },
         "coupling_capacitances": coupling_records,
+        "interlayer_overlap_capacitances": overlap_records,
         "resistance_components": resistor_entries,
         "unmodeled_resistance_regions": unmodeled_resistance,
         "magic_agreement": None,
         "source": process.source,
         "note": ("Connected non-channel conductor grounded C and rectangular Metal1 "
                  "lumped-R "
-                 "geometry subsets only. Nonrectangular/other-layer R, wells, "
-                 "to substrate are decomposed in each component; interlayer overlap, "
-                 "sideoverlap and shielding are not modeled; same-layer sidewall pairs "
+                 "geometry subsets only. Nonrectangular/other-layer R and wells "
+                 "remain absent; grounded area/perimeter interactions "
+                 "sideoverlap and shielding are not modeled; explicit projected-area "
+                 "interlayer overlap records are reported separately; same-layer sidewall pairs "
                  "on supplied routing geometry are reported separately without "
                  "a shielding model. Lumped R "
                  "is not Magic node R or a distributed network; Magic agreement "
