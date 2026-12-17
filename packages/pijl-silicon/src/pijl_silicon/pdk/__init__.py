@@ -8,8 +8,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-_PACKAGE = Path(__file__).resolve().parents[3]
-DEFAULT_LOCK = _PACKAGE / "pdks.lock"
+_PACKAGED_LOCK = Path(__file__).resolve().with_name("pdks.lock")
+DEFAULT_LOCK = (_PACKAGED_LOCK if _PACKAGED_LOCK.is_file()
+                else Path(__file__).resolve().parents[3] / "pdks.lock")
 
 
 @dataclass(frozen=True)

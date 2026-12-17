@@ -126,6 +126,7 @@ silicon = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "pijl-silicon" },
     { name = "pytest" },
 ]
 
@@ -140,7 +141,10 @@ requires-dist = [
 provides-extras = ["silicon"]
 
 [package.metadata.requires-dev]
-dev = [{ name = "pytest", specifier = ">=9.1.1" }]
+dev = [
+    { name = "pijl-silicon", editable = "packages/pijl-silicon" },
+    { name = "pytest", specifier = ">=9.1.1" },
+]
 
 [[package]]
 name = "pijl-silicon"
