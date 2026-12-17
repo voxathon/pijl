@@ -1818,3 +1818,85 @@ def test_sky130_real_cell_lu_diagnostics_preserve_magic_rectangles(cell, expecte
         if violation["rule"] in {"LU.2", "LU.3", "nwell.4"}
     ]
     assert actual == expected
+
+
+def test_directional_contact_image_positive_and_negative_controls():
+    """Declared contact planes feed only directional surround, not raw LI."""
+    deck = drc.parse_deck('''# pijl-silicon DRC deck: test
+format pijl-drc 1
+rule test.directional surround ndc/li *li 80 0 directional "directional"
+rule test.width width *li 50 "width"
+''')
+    # The raw LI image stops 10 nm short of the required top surround.  The
+    # declared contact plane reaches the exact 80 nm boundary. It supplies
+    # the missing plane edge without changing the raw layer or width rule.
+    layers = {
+        "ndc/li": [[100, 100, 200, 200]],
+        "*li": [[100, 20, 200, 270]],
+    }
+    images = {"ndc/li": [[100, 20, 200, 280]]}
+    baseline = drc.check(deck, layers)
+    result = drc.check(deck, layers, contact_images=images)
+    assert [(v["rule"], v["box"]) for v in baseline["violations"]] == [
+        ("test.directional", [100, 100, 200, 200]),
+    ]
+    assert result["violations"] == []
+    assert layers["*li"] == [[100, 20, 200, 270]]
+
+    # One nanometre short remains a genuine violation; an empty declared
+    # image is also a negative control, not permission to ignore the rule.
+    short = drc.check(deck, layers, contact_images={"ndc/li": [[100, 20, 200, 279]]})
+    assert [(v["rule"], v["box"]) for v in short["violations"]] == [
+        ("test.directional", [100, 100, 200, 200]),
+    ]
+    empty = drc.check(deck, layers, contact_images={"ndc/li": []})
+    assert [(v["rule"], v["box"]) for v in empty["violations"]] == [
+        ("test.directional", [100, 100, 200, 200]),
+    ]
+
+
+def test_directional_contact_image_does_not_relax_other_rule_kinds():
+    deck = drc.parse_deck('''# pijl-silicon DRC deck: test
+format pijl-drc 1
+rule test.full surround ndc/li *li 80 "full"
+rule test.spacing spacing ndc/li ndc/li 50 touching "spacing"
+''')
+    layers = {"ndc/li": [[100, 100, 200, 200]], "*li": [[20, 20, 280, 300]]}
+    images = {"ndc/li": [[0, 0, 300, 400]]}
+    baseline = drc.check(deck, layers)
+    result = drc.check(deck, layers, contact_images=images)
+    assert result["violations"] == baseline["violations"]
+    assert result["violations"] == []
+    # The same full rule remains violated when its only top coverage is the
+    # declared image; contact_images never supplies material to full surround.
+    missing = drc.check(deck, {"ndc/li": layers["ndc/li"], "*li": [[100, 100, 200, 200]]},
+                        contact_images=images)
+    assert missing["violations"] == drc.check(
+        deck, {"ndc/li": layers["ndc/li"], "*li": [[100, 100, 200, 200]]})["violations"]
+    assert any(v["rule"] == "test.full" for v in missing["violations"])
+
+
+def test_sky130_real_xor2_contact_image_removes_only_false_li5():
+    """Installed xor2: Magic has 14 errors and no li.5#2 at this cut."""
+    from pijl_silicon.pdk import load
+    from pijl_silicon.pdk.gds_adapter import gds_polygons
+
+    root = Path(os.environ.get("PDK_ROOT", "/opt/pdks"))
+    pdk = load("sky130", root=root)
+    gds = root / "sky130A/libs.ref/sky130_fd_sc_hd/gds/sky130_fd_sc_hd.gds"
+    deck = drc.sky130_deck()
+    geometry = gds_polygons(pdk, gds, deck, top="sky130_fd_sc_hd__xor2_1")
+    raw_before = dict(geometry.polygons)
+    baseline = drc.check(deck, geometry.polygons)
+    result = drc.check(deck, geometry.polygons, contact_images=geometry.contact_images)
+
+    def pairs(report):
+        return [(v["rule"], v["box"]) for v in report["violations"]]
+
+    before = pairs(baseline)
+    after = pairs(result)
+    assert before.count(("li.5#2", [635, 415, 805, 585])) == 1
+    assert after == [v for v in before if v != ("li.5#2", [635, 415, 805, 585])]
+    assert len(before) == 15
+    assert len(after) == 14
+    assert geometry.polygons == raw_before
