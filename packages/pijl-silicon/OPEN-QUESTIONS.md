@@ -1771,3 +1771,45 @@ were respectively `6bcc5051ac2acd9d4ef5a2ead300aed6dc77983e1faad1bc8a936869cd1d8
 `750c256a7795b6ac5c74e971d677b44f0566d3d1e3a963a28ffe1ce614095dc8`.
 The new short CDL SHA256 is
 `1ca32f9769354bbf03a3d32a01caf4db9df4fd0046ba72dad22ba27f594bb966`.
+
+### OQ-009 continuation — clean and known-error controls now use the same explicit style
+
+The bare-cell clean control previously inherited Magic's default style while
+its known-error control selected `drc(full)`.  A controlled A/B read the style
+at `drc check` on the unchanged installed NAND2 GDS.  The inherited style was
+`drc(fast)` on all three PDKs.  Results were GF180 0 / sky130 0 / IHP 0 under
+`drc(fast)`, and GF180 0 / sky130 **7** / IHP 0 under `drc(full)`.  The seven
+sky130 full-DRC boxes are real, not filtered: one `nwell.4` covering the N-well,
+three `LU.2`, and three `LU.3` covering the individual diffusion regions.
+
+The bare `sky130_fd_sc_hd__nand2_1` GDS has no substrate/well tap cell or
+surrounding placement wrapper.  These full-DRC results are therefore expected
+for this tapless-cell context; they are not evidence that an assembled row is
+clean and must not be relabeled as clean.  A full-DRC gate for an assembled
+layout still has to see and resolve them.  In particular,
+`compare_cell_drc.py` continues to select `drc(full)` unchanged, so its sky130
+bare-cell full-style violations remain visible.
+
+For this specific positive/injected-geometry control pair, both paths now
+explicitly select `drc(fast)` and emit a `STYLE` marker.  `parse_result`
+rejects a missing, duplicate, or different style, and records `drc_style` in
+its JSON.  This changes no Magic rule, reason, box, PDK input, expected
+predicate, or full-DRC comparator.  The injected geometry remains exactly
+20 x 10 internal units with its extent preflight and continues to produce one
+metal1 minimum-area violation on every PDK.  The reason for choosing fast here
+is limited and explicit: it preserves the established bare-cell scope while
+making both controls identical, without waiving the full-DRC tap findings.
+
+Real same-style execution after the repair returned GF180 clean/error = 0/1,
+sky130 = 0/1, IHP = 0/1, all with `drc_style=drc(fast)`.  The errors were GF180
+`M1.3`, sky130 `met1.6`, and IHP `M1.d`.  Focused command:
+
+```sh
+PDK_ROOT=/opt/pdks PYTHONPATH=packages/pijl-silicon/src \
+  uv run --no-project --with numpy --with pytest python -m pytest -q \
+  --tb=short packages/pijl-silicon/tests/test_oracle.py \
+  -k 'MagicDRCOracleTests or real_magic_drc_clean_and_negative_controls_all_pdks'
+```
+
+Result: `6 passed, 73 deselected in 25.25s`.  This is control compatibility
+evidence only, not a stage, parity, freeze or sign-off claim.
