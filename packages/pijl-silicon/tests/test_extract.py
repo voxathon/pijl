@@ -519,12 +519,49 @@ def test_real_sky130_routed_inverter_devices_vias_and_rc(tmp_path):
         # The six physical output vertices are p0..p5.  MCON is the p2->p3
         # resistor, not an additional p6 vertex; Y terminates on li1 at p5.
         # Four actual GDS wire rectangles produce four wire edges plus one
-        # via: 0.36/0.14um M1, 2.21/0.14um M1, then 0.435/0.17um and
-        # 0.275/0.17um LI1.  No zero-length centreline edge adds resistance.
+        # via.  Lengths/widths are independently specified below and checked
+        # against the PDK sheet-resistance and area/fringe equations rather
+        # than copied from extractor resistance output.
         ({"PIN/y": "__port/inverter/2/0:p0", "inverter/3/Y": "__port/inverter/2/0:p5"},
          (0.3214285714285714, 1.9732142857142856,
           32.752941176470586, 20.705882352941178, 9.3), 2.942654198e-16),
     )
+    # Independent physical control for the formerly stale p6/p5 and 5/6-edge
+    # expectations.  These are centreline vertices and rectangle dimensions,
+    # not extractor output: Y crosses MCON between p2 and p3 and terminates
+    # on LI1 at p5.  A contact changes layers through a resistor; it does not
+    # append another centreline vertex.
+    # RouteResult currently reports point.layer through a reversed layer
+    # table (route-owned JSON/DEF bug).  Do not bless that mapping here:
+    # independent physical dimensions and GDS rectangles are the control.
+    wire_dimensions = (
+        # (length um, width um, physical layer, resistance entry)
+        (0.36, 0.14, "m1", 0),
+        (2.21, 0.14, "m1", 1),
+        (0.435, 0.17, "li1", 2),
+        (0.275, 0.17, "li1", 3),
+    )
+    output = rc["nets"][1]
+    ids = [f"__port/inverter/2/0:p{index}" for index in range(6)]
+    assert [(edge["kind"], edge["from"], edge["to"])
+            for edge in output["edges"]] == [
+        # Canonical JSON groups the four wires before the explicit via.
+        ("wire", ids[0], ids[1]), ("wire", ids[1], ids[2]),
+        ("wire", ids[3], ids[4]), ("wire", ids[4], ids[5]),
+        ("via", ids[2], ids[3]),
+    ]
+    from pijl_silicon.extract.process import process as physical_process
+    models = physical_process("sky130")
+    independent_capacitance = 0.0
+    for length, width, layer, edge_index in wire_dimensions:
+        resistance = models.sheet_resistance_ohm[layer] * length / width
+        assert output["edges"][edge_index]["resistance_ohm"] == pytest.approx(
+            resistance, rel=1e-12)
+        independent_capacitance += 1e-18 * (
+            models.area_cap_af_um2[layer] * length * width
+            + models.perimeter_cap_af_um[layer] * 2.0 * (length + width))
+    assert independent_capacitance == pytest.approx(2.942654198e-16, abs=1e-28)
+
     for net, (terminals, resistances, total_capacitance) in zip(rc["nets"], expected):
         assert net["terminals"] == terminals
         assert [edge["kind"] for edge in net["edges"]].count("via") == 1
