@@ -375,12 +375,15 @@ class DerivedLayerResolver:
                     raw_geometry.setdefault(vendor, raw_geometry[alias])
         parser = _CifParser(cifin_text, spec.style)
         if spec.family == "sky130":
-            # Parse only the four LU error-plane blocks.  Other CIF-output
-            # styles contain unrelated fill operations and same-named paint
-            # recipes and are not valid CIF-input declarations.
+            # Parse only the installed DRC-style planes used by the four LU
+            # error-plane blocks.  ``pwell_in_dnwell`` is a templayer operand
+            # of ntap_missing, not a raw GDS stream or Magic public type.
+            # Other CIF-output styles contain unrelated fill operations and
+            # same-named paint recipes and are not valid input declarations.
             output_text = spec.tech.with_name("sky130A-cifout.tech").read_text(encoding="utf-8")
             lines = output_text.splitlines()
-            for name in ("dptap_reach", "dptap_missing", "ptap_missing", "ntap_missing"):
+            for name in ("pwell_in_dnwell", "dptap_reach", "dptap_missing",
+                         "ptap_missing", "ntap_missing"):
                 start = next(i for i, line in enumerate(lines)
                              if line.strip().split()[:2] == ["templayer", name])
                 stop = next((i for i in range(start + 1, len(lines))
