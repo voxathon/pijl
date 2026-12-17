@@ -1,0 +1,93 @@
+{
+  "corpus": "OQ-014 external DEF inputs",
+  "fixtures": [
+    {
+      "path": "openroad/openroad/grt/test/gcd_sky130.def",
+      "source_url": "https://github.com/The-OpenROAD-Project/OpenROAD",
+      "commit": "6cfc71caed308df93d29c6af5e515e9d832be047",
+      "source_path": "openroad/grt/test/gcd_sky130.def",
+      "sha256": "23a8acb189a68248df1ae64f4893084bcfd518fa310407dacd8b470a3e387060",
+      "bytes": 219675,
+      "license": "BSD-3-Clause",
+      "attribution": "The OpenROAD Project and contributors",
+      "coverage": "sky130 placed"
+    },
+    {
+      "path": "openroad/openroad/pdn/test/sky130_temp_sensor/4_cts.def",
+      "source_url": "https://github.com/The-OpenROAD-Project/OpenROAD",
+      "commit": "6cfc71caed308df93d29c6af5e515e9d832be047",
+      "source_path": "openroad/pdn/test/sky130_temp_sensor/4_cts.def",
+      "sha256": "bcd8afc4aec41d94db6d859d2791aa4398c92fb10810e94b1a0aa92292085cbe",
+      "bytes": 241673,
+      "license": "BSD-3-Clause",
+      "attribution": "The OpenROAD Project and contributors",
+      "coverage": "sky130 placed"
+    },
+    {
+      "path": "openroad/openroad/drt/test/gcd_sky130hd.def",
+      "source_url": "https://github.com/The-OpenROAD-Project/OpenROAD",
+      "commit": "6cfc71caed308df93d29c6af5e515e9d832be047",
+      "source_path": "openroad/drt/test/gcd_sky130hd.def",
+      "sha256": "4fed76dc9471682752140a8f7daa4ac9b34187c19255436772b228ffbecf6048",
+      "bytes": 13294,
+      "license": "BSD-3-Clause",
+      "attribution": "The OpenROAD Project and contributors",
+      "coverage": "sky130 placed smoke"
+    },
+    {
+      "path": "openroad/openroad/tap/test/gf180/aes.def",
+      "source_url": "https://github.com/The-OpenROAD-Project/OpenROAD",
+      "commit": "6cfc71caed308df93d29c6af5e515e9d832be047",
+      "source_path": "openroad/tap/test/gf180/aes.def",
+      "sha256": "13f857327734c75b4ca3d5244aae9b2f43ff637b3109f5bc5eb9121db725baba",
+      "bytes": 2050280,
+      "license": "BSD-3-Clause",
+      "attribution": "The OpenROAD Project and contributors",
+      "coverage": "gf180 mostly unplaced"
+    },
+    {
+      "path": "openroad/openroad/pdn/test/gf180_data/floorplan.def",
+      "source_url": "https://github.com/The-OpenROAD-Project/OpenROAD",
+      "commit": "6cfc71caed308df93d29c6af5e515e9d832be047",
+      "source_path": "openroad/pdn/test/gf180_data/floorplan.def",
+      "sha256": "63bd5e972540f0515d1ed0e033a763603b4f119055940d630821a502f31daca8",
+      "bytes": 367151,
+      "license": "BSD-3-Clause",
+      "attribution": "The OpenROAD Project and contributors",
+      "coverage": "gf180 IO ring floorplan"
+    },
+    {
+      "path": "openroad/openroad/pdn/test/ihp_tensorcore/floorplan.def",
+      "source_url": "https://github.com/The-OpenROAD-Project/OpenROAD",
+      "commit": "6cfc71caed308df93d29c6af5e515e9d832be047",
+      "source_path": "openroad/pdn/test/ihp_tensorcore/floorplan.def",
+      "sha256": "1d214c2ac6b3297f30fc79a91380a39e400042a39d9e2b1ff50cfec941358913",
+      "bytes": 12205,
+      "license": "BSD-3-Clause",
+      "attribution": "The OpenROAD Project and contributors",
+      "coverage": "ihp-sg13g2 IO/macro floorplan only"
+    },
+    {
+      "path": "openroad/openroad/pdn/test/ihp_ethmac/floorplan.def",
+      "source_url": "https://github.com/The-OpenROAD-Project/OpenROAD",
+      "commit": "6cfc71caed308df93d29c6af5e515e9d832be047",
+      "source_path": "openroad/pdn/test/ihp_ethmac/floorplan.def",
+      "sha256": "0319c08d431163b8d72ac09687963f057da118123ec90be79cdc6155bfc3f919",
+      "bytes": 53420,
+      "license": "BSD-3-Clause",
+      "attribution": "The OpenROAD Project and contributors",
+      "coverage": "ihp-sg13g2 IO/macro floorplan only"
+    },
+    {
+      "path": "caravel/def/caravel_clocking.def",
+      "source_url": "https://github.com/efabless/caravel",
+      "commit": "27cbe49c90ba5362ad52c9968dd98e035c30c74f",
+      "source_path": "def/caravel_clocking.def",
+      "sha256": "3709507902fa8e6aa7b6d19fed0caa5ee436c0697c87845936c35648753644f2",
+      "bytes": 444904,
+      "license": "Apache-2.0",
+      "attribution": "Efabless Corporation and contributors",
+      "coverage": "sky130 routed"
+    }
+  ]
+}
