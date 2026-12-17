@@ -18,7 +18,7 @@ INV = "gf180mcu_fd_sc_mcu7t5v0__inv_1"
 
 
 @pytest.mark.slow
-def test_real_gf180_inv_devices_connectivity_and_null_parasitics():
+def test_real_gf180_inv_devices_connectivity_and_metal1_parasitics():
     process = pdk.load("gf180mcu")
     result = extract(read_gds(process.cell_gds_path), process, top=INV)
     assert [(d.model, d.width_um, d.length_um, d.terminals) for d in result.devices] == [
@@ -26,11 +26,18 @@ def test_real_gf180_inv_devices_connectivity_and_null_parasitics():
         ("pfet_05v0", 1.22, 0.5, ("ZN", "I", "VDD", "VNW")),
     ]
     assert result.ports == ("VSS", "VDD", "ZN", "I", "VNW", "VPW")
-    assert all(n["resistance_ohm"] is None and n["capacitance_farad"] is None
-               for n in result.nets)
+    assert all(n["resistance_ohm"] is None for n in result.nets)
+    measured = {n["name"]: n["capacitance_farad"] for n in result.nets}
+    # Hand-computed from unioned GDS Metal1 and installed Magic deck:
+    # C = 7 aF/um2 * area + 5 aF/um * full perimeter.  These are not
+    # Magic's full node totals (which include other layers and coupling).
+    assert measured == pytest.approx({"VSS": 3.411957072e-16, "VDD": 3.611468088e-16,
+                                      "ZN": 2.828698752e-16, "I": 1.155291e-16}, rel=1e-12)
     data = json.loads(result.json())
     assert data["oracle"] == {"magic": None, "lvs": None}
-    assert data["parasitics"]["status"] == "not_implemented"
+    assert data["parasitics"]["status"] == "partial"
+    assert data["parasitics"]["coverage"]["sidewall_coupling"] is False
+    assert data["parasitics"]["magic_agreement"] is None
     assert data["diagnostics"]["device_count"] == 2
 
 
@@ -67,7 +74,7 @@ def test_real_sky130_inv_licon_poly_li_devices_and_well_labels():
     assert [(d.ad_um2, d.as_um2, d.pd_um, d.ps_um) for d in result.devices] == [
         (0.169, 0.169, 1.82, 1.82), (0.26, 0.26, 2.52, 2.52)]
     assert set(result.ports) == {"VGND", "VPWR", "Y", "A", "VPB", "VNB"}
-    assert result.as_dict()["parasitics"]["status"] == "not_implemented"
+    assert result.as_dict()["parasitics"]["status"] == "partial"
 
 
 @pytest.mark.slow
@@ -430,11 +437,14 @@ def test_real_gf180_routed_inverter_devices_connectivity_and_rc(tmp_path):
     assert {net["name"]: net["labels"] for net in result.nets} == {
         "VSS": ["VSS"], "VDD": ["VDD"], "y": ["ZN", "y"], "a": ["I", "a"],
     }
-    # Device extraction remains honest about its absent whole-layout RC model;
-    # only the separately requested, GDS-verified routed-wire RC is populated.
+    # Device extraction reports its bounded Metal1 capacitance subset explicitly;
+    # the separately requested, GDS-verified routed-wire RC remains independent.
     data = json.loads(result.json())
-    assert data["parasitics"]["status"] == "not_implemented"
-    assert all(net["resistance_ohm"] is None and net["capacitance_farad"] is None
+    assert data["parasitics"]["status"] == "partial"
+    assert data["parasitics"]["coverage"]["sidewall_coupling"] is False
+    assert data["parasitics"]["magic_agreement"] is None
+    assert all(net["resistance_ohm"] is None for net in data["nets"])
+    assert all(net["capacitance_farad"] is not None and net["capacitance_farad"] >= 0
                for net in data["nets"])
 
     rc = extract_routed_rc(routed, tmp_path / "inverter.gds", process)
@@ -500,7 +510,9 @@ def test_real_sky130_routed_inverter_devices_vias_and_rc(tmp_path):
     # Device extraction does not pretend that its device-only netlist already
     # contains the routed parasitics requested separately below.
     data = json.loads(result.json())
-    assert data["parasitics"]["status"] == "not_implemented"
+    assert data["parasitics"]["status"] == "partial"
+    assert data["parasitics"]["coverage"]["sidewall_coupling"] is False
+    assert data["parasitics"]["magic_agreement"] is None
 
     rc = extract_routed_rc(routed, tmp_path / "inverter.gds", process)
     assert rc["status"] == "complete"
@@ -768,4 +780,4 @@ def test_real_sky130_routed_nand2_keeps_both_gate_nets_separate(tmp_path):
     assert by_name["Y"]["labels"] == ["Y"]
     assert by_name["__net_2"]["port"] is False
     assert len(result.devices) == 4
-    assert json.loads(result.json())["parasitics"]["status"] == "not_implemented"
+    assert json.loads(result.json())["parasitics"]["status"] == "partial"
