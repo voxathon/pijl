@@ -511,6 +511,11 @@ class DerivedLayerResolver:
         self.labels: dict[str, list[tuple[str, np.ndarray]]] | None = None
         self.set_labels(labels)
         self.geometry: dict[str, np.ndarray] = {}
+        # While a CIF declaration is executing, its named plane contains the
+        # result accumulated so far.  Operations later in that declaration
+        # (including copyup forwarding) read this plane rather than restarting
+        # the declaration.  Keep it separate from the completed-result cache.
+        self.partial_geometry: dict[str, np.ndarray] = {}
         self.evaluating: set[str] = set()
         self.evaluated: set[str] = set()
         self.hierarchical = False
@@ -551,6 +556,7 @@ class DerivedLayerResolver:
         clone.labels = None
         clone.set_labels(labels)
         clone.geometry = {}
+        clone.partial_geometry = {}
         clone.evaluating = set()
         clone.evaluated = set()
         clone.hierarchical = False
@@ -866,12 +872,22 @@ class DerivedLayerResolver:
                     self.evaluating.remove(name)
             raise UnresolvedSelectorError(f"no base CIF definition or Magic alias for {name!r}")
         if name in self.evaluating:
+            # Magic CIF declarations operate on an accumulated named plane.
+            # A later operation may legally read that plane (IHP ptaparea does
+            # so through ptapcheck before copying its result back).  Only an
+            # already-started declaration has this value; a dependency cycle
+            # with no accumulated paint remains a hard error.
+            if name in self.partial_geometry:
+                return self.partial_geometry[name]
             raise ValueError(f"cyclic CIF definition: {name}")
         self.evaluating.add(name)
+        missing = object()
+        previous_partial = self.partial_geometry.get(name, missing)
         try:
             contributions = []
             for current in self.definition_sequences.get(name, (definition,)):
                 result = self._merge(self._source(s) for s in current.sources)
+                self.partial_geometry[name] = result
                 for operation, operand in current.operations:
                     if operation == "tagged":
                         tag, source = operand
@@ -896,12 +912,17 @@ class DerivedLayerResolver:
                     else:
                         raise UnresolvedSelectorError(
                             f"CIF {operation} at line {current.lineno} for {name} is not implemented")
+                    self.partial_geometry[name] = result
                 contributions.append(result)
             result = self._merge(contributions)
             self.geometry[name] = result
             self.evaluated.add(name)
             return result
         finally:
+            if previous_partial is missing:
+                self.partial_geometry.pop(name, None)
+            else:
+                self.partial_geometry[name] = previous_partial
             self.evaluating.remove(name)
 
     def expand(self, name: str) -> tuple[str, ...]:

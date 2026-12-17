@@ -858,6 +858,108 @@ def test_ihp_tagged_rejects_unsupplied_wrong_and_off_paint_labels() -> None:
         resolver = template.with_geometry(raw, labels=labels)
         assert resolver._tagged("sub!", resolver._source("DIFF"), "DIFF").size == 0
 
+def _ihp_ptaparea_fixture():
+    template = drc.derived.DerivedLayerResolver(
+        drc.derived.source_spec("ihp-sg13g2", "/opt/pdks"), {}
+    )
+    raw = {
+        "DIFF": [(0, 0, 100, 100), (200, 0, 300, 100)],
+        "PSD": [(0, 0, 100, 100), (200, 0, 300, 100)],
+        "SUBCUT": [(0, 0, 100, 100), (200, 0, 300, 100)],
+        "THKOX": [], "HVEMITTER": [], "DIGITALID": [],
+        "LBE": [], "PBE": [], "NWELL": [], "NSDBLOCK": [],
+        "PWELLBLK": [], "POLY": [], "CONT": [], "NSD": [],
+        "RES": [], "DNWELL": [],
+    }
+    labels = {"DIFF": {"sub!": (25, 25, 25, 25),
+                       "other": (225, 25, 225, 25)}}
+    return template.with_geometry(raw, labels=labels)
+
+
+@pytest.mark.slow
+def test_ihp_ptaparea_copyup_reads_its_accumulated_plane_without_recursing():
+    # Installed lines 483--488: ``and SUBCUT,ptapcheck`` precedes
+    # ``copyup ptapcheck`` in the same ptaparea declaration.  Both operations
+    # see the accumulated ptaparea plane; neither restarts its recipe.
+    resolver = _ihp_ptaparea_fixture()
+    assert resolver.evaluate("ptaparea").tolist() == [[0, 0, 100, 100]]
+    assert resolver.evaluate("ptapcheck").tolist() == [[0, 0, 100, 100]]
+    assert resolver.partial_geometry == {}
+
+
+@pytest.mark.slow
+def test_ihp_psd_excludes_only_the_completed_tagged_ptaparea():
+    resolver = _ihp_ptaparea_fixture()
+    assert resolver.selector("psd").tolist() == [[200, 0, 300, 100]]
+
+
+def _acyclic_copyup_control_resolver():
+    template = drc.derived.DerivedLayerResolver(
+        drc.derived.source_spec("ihp-sg13g2", "/opt/pdks"), {}
+    )
+    resolver = object.__new__(drc.derived.DerivedLayerResolver)
+    resolver.definitions = template.definitions.copy()
+    resolver.definitions["local_area"] = drc.derived.CifDefinition(
+        "local_area", 1, ("DIFF",), (("copyup", ("localcheck",)),), True
+    )
+    resolver.definitions["xlocalcheck"] = drc.derived.CifDefinition(
+        "xlocalcheck", 2, ("localcheck",), (("copyup", ("localcheck",)),), True
+    )
+    resolver.definitions["localcheck"] = drc.derived.CifDefinition(
+        "localcheck", 1, (), (), True
+    )
+    resolver.definition_sequences = {
+        name: (definition,) for name, definition in resolver.definitions.items()
+    }
+    resolver.check_copyups = {
+        "localcheck": (("local_area", 1, 0, False),
+                       ("xlocalcheck", 2, 0, False)),
+    }
+    resolver.check_definitions = {
+        "localcheck": resolver.definitions["localcheck"],
+    }
+    resolver.raw_geometry = {}
+    resolver.ignored_sources = set()
+    resolver.wildcard_sources = set()
+    resolver.raw_identities = {"DIFF": (22, 0)}
+    resolver.label_sources = set()
+    resolver.aliases = {}
+    resolver.derived_synonyms = {}
+    resolver.drawn_only_input_layers = set()
+    resolver._pending_raw = {"DIFF": [(0, 0, 100, 100)]}
+    resolver.labels = {}
+    resolver.geometry = {}
+    resolver.partial_geometry = {}
+    resolver.evaluating = set()
+    resolver.evaluated = set()
+    resolver.hierarchical = False
+    resolver.incoming_copyups = set()
+    return resolver
+
+
+def test_copyup_acyclic_control_keeps_one_local_contribution():
+    # This is the non-cyclic shape used by the existing x...check forwarders:
+    # a sourced generator copies its result, then xlocalcheck forwards the
+    # completed check plane.  Partial-plane handling must not double it.
+    resolver = _acyclic_copyup_control_resolver()
+    assert resolver.evaluate("localcheck").tolist() == [[0, 0, 100, 100]]
+    assert resolver.partial_geometry == {}
+
+
+def test_copyup_cycle_without_accumulated_paint_still_fails_closed():
+    resolver = _acyclic_copyup_control_resolver()
+    resolver.definitions["loop_a"] = drc.derived.CifDefinition(
+        "loop_a", 3, ("loop_b",), (), True
+    )
+    resolver.definitions["loop_b"] = drc.derived.CifDefinition(
+        "loop_b", 4, ("loop_a",), (), True
+    )
+    with pytest.raises(ValueError, match="cyclic CIF definition: loop_a"):
+        resolver.evaluate("loop_a")
+    assert resolver.evaluating == set()
+    assert resolver.partial_geometry == {}
+
+
 def test_width_does_not_fragment_wide_cross_at_manhattan_t_join():
     # Every short 200-high strip outside the stem is a violation, while the
     # full-width material spanning the stem is retained.  The old per-strip
