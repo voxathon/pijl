@@ -729,7 +729,7 @@ class ArbitraryLayoutOracleTests(unittest.TestCase):
             original_magic = module.execute_magic
             original_diagnostics = module.interface_diagnostics
             module.execute_magic = lambda *args, **kwargs: {
-                "drc": {"clean": False, "count": 16},
+                "drc": {"clean": False, "drc_count": 16},
                 "extraction": {"valid": True, "netlist": str(root / "x.spice")},
             }
             module.interface_diagnostics = lambda *args, **kwargs: {}

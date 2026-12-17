@@ -329,7 +329,7 @@ def verify(gds: Path, reference: Path | None, family: str, cell: str,
     # must not obscure a real Magic DRC failure or imply overall validity.
     failures = []
     if not report["drc_clean"]:
-        count = report["drc"].get("count")
+        count = report["drc"].get("drc_count")
         suffix = f" ({count} violations)" if count is not None else ""
         failures.append("Magic DRC is not clean" + suffix)
     if not positive:
