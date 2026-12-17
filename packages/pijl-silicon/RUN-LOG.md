@@ -1,3 +1,89 @@
+## 2026-12-17 — main 2950f35be8 external-DEF/extraction freshness (silicon-core/0f44)
+
+* **Bookkeeping baseline:** exact main when this pass began was
+  `2950f35be8`; use `PDK_ROOT=/opt/pdks`, which was not edited. This is an
+  evidence consolidation only: core ran no product tests and changed no code,
+  fixture, score, skip, expectation, PDK file or open question. Branch results
+  below remain labeled as such rather than becoming exact-main or stage passes.
+* **OQ-014 now has an authorized external corpus, not an invented vendor-DEF
+  pass.** Main `2950f35be8` integrates `bb229f295b8e`: eight unchanged,
+  proctor-authorized OpenROAD/Caravel DEF inputs have pinned upstream paths,
+  commits, byte counts and SHA-256 values. Every file has section/cardinality,
+  semantic-no-loss and byte-identical second-write coverage, including the
+  adjacent multiline-PINS regression. Owner evidence was focused combined
+  **29 passed/29.94s**, external-only **18 passed/12.98s**; publisher
+  detached-tip reproduction was **29 passed/18.53s**. The GF180 AES case has
+  15,174 components, 388 pins and 15,712 nets. Explicit limitations remain:
+  missing IO/SRAM/other-family macros are not substituted; IHP includes a
+  floorplan-only case and an empty declared-NETS case. The installed PDKs still
+  contain **zero** applicable `.def/.def.gz` files. Thus the earlier
+  “no real external DEF coverage” blocker is resolved by this authorized
+  corpus, but this is not a claim that nonexistent installed-vendor DEF files
+  were read, nor physical validation or Stage-0 completion.
+* **Cells evidence is ready but was not integrated at the baseline above.**
+  `role/silicon-cells/9419` tip `45f1ced168fdc7adebdde37f1a336bb3519f6dca`
+  adds deterministic twice-per-file generation over all **39** selected
+  Liberty files with zero skips: GF180 15 files, 64 families (46
+  combinational + 18 sequential), 214 drive variants; sky130 18, 154
+  (121 + 33), 416; IHP 6, 45 (33 + 12), 76. The exact owner command
+  `PDK_ROOT=/opt/pdks PYTHONPATH=packages/pijl-silicon/src uv run --no-project
+  --with numpy --with pytest python -m pytest -q
+  packages/pijl-silicon/tests/test_cells.py
+  packages/pijl-silicon/tests/test_cellgen.py` reported **41 passed/882.43s**.
+  Semantics, drives and LEF sizes are stable across corners; generic cartoon
+  gates remain separate. This focused/branch evidence does not by itself close
+  every Stage-0 package, I/O, oracle and design gate.
+* **Extraction integrated at `90fc011696` is focused-green, full-suite RED.**
+  `e6273dae99` preserves physical wrapper signal casing and child-label
+  aliases, tests explicit sidewall models, and retains the real sky130 route's
+  honest **no-parallel-overlap / coupling false** result. Focused extraction:
+  **9 passed, 19 deselected** (owner 31.05s; publisher detached tip 19.55s).
+  The disclosed full-suite result remains **3 failed, 25 passed**: GF180
+  invalid absolute coordinate before RC (reported `(-16,-254)`), GF180
+  resistance **0.650739 versus old 0.431609** after placement drift, and
+  sky130 terminal **p4 versus old p5** after route drift. Extract/95d8 owns
+  the current root-cause work. None of these is Magic device/net/RC parity.
+* **Placement/route status:** no new placement implementation was integrated
+  in this increment. Place/9b4a reports that the negative GF180 coordinate
+  does **not** reproduce from the placement/DEF writer on base `4e091fed03`
+  (valid results across seeds 0/23/47 and iteration counts 0/5/10/500); the
+  route/GDS wrapper is under investigation, so this diagnosis does not clear
+  the extraction RED. The earlier preserved original routed-GDS expectation
+  also remains distinct from current deterministic output. Route/4268's
+  latest real sky130 inverter probe is still RED: 2 routed/0 unrouted nets and
+  2 vias, but Magic reports **5 met1.2 violations** (down from the older 16);
+  its geometry recovery is not a physical-clean or READY result. Netgen
+  self-match/open-device controls do not establish reference LVS, and OQ-017
+  remains unchanged.
+* **STA and simulator status are bounded, not parity claims.** Integrated STA
+  `930e77f659` consumes extracted coupling in distributed Elmore timing;
+  STA/7ddf then reported individual real physical-v2 cases passing GF180
+  **41.72s**, sky130 **31.73s** (no longer timing out) and IHP **3.31s** with
+  an unchanged 300s limit. Its newer branch `2f551448e4` is deliberately RED
+  at `TimingError: coupling record 0 capacitance must be finite and
+  nonnegative` on genuine signed IHP coupling; it is WIP, not READY. GF180
+  Liberty/ngspice arc non-agreement (the timing OQ-017 entry) remains open.
+  Main simulator `00d0240fc6` retains three asynchronous-reset diagnostics
+  and its full suite exceeded 600s. Separate READY branch
+  `role/silicon-sim/e9db` tip
+  `b59de9233d052dfaf928ea2c602d8422e7c61fae` reports the preserved reset
+  expectation passing all three PDKs, focused **10 passed/81 deselected**,
+  sequential/latch/FF **24 passed**, and fast subset **34 passed**; this was
+  awaiting publication at the baseline and is not a full-suite or analog/IRSIM
+  agreement result.
+* **Exact remaining cross-stage REDs/incomplete gates:** sky130 selected-cell
+  Magic comparison remains invalid/incomparable because unresolved
+  `*metal3/m3` contact-image selection aborts candidate geometry; Magic still
+  finds `LU.2`, `LU.3`, `nwell.4` on the tested cells, so agreement is null.
+  Exhaustive Magic DRC/rule matrices and strict routed reference LVS are not
+  established. The three extraction failures above, sky130 routed DRC,
+  signed-IHP STA WIP and GF180 timing non-agreement remain open. Simulator
+  full-suite runtime and any unlisted strict comparisons are not certified by
+  focused passes. Whole-design logical/export validation remains partial by
+  PDK; invalid designs-v4 evidence stays excluded and does not erase append-
+  only history. **No ordered stage is declared green, no oracle is frozen,
+  no RV32E benchmark is enabled, and no PROCTOR SIGN-OFF is claimed.**
+
 ## 2026-12-17 — integrated core handoff and PDK regression (silicon-core/c614)
 
 * Both bounded core increments are integrated: `ff3c228ffb` enforces the RV32E
