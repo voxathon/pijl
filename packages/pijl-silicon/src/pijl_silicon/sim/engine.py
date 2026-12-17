@@ -273,16 +273,19 @@ class SwitchSimulator:
                     # A known rail behind an unknown gate contributes only its
                     # own polarity.  A conducting VDD/PMOS path cannot turn
                     # into a low drive, whether or not a parallel path exists.
-                    # With neither terminal definite, retain both possibilities
-                    # so stored X state is never resolved by gate polarity.
+                    # An X-gated switch propagates existing drive, never an
+                    # invented opposite rail.  This lets a definite path
+                    # dominate an undriven uncertain channel while stored X
+                    # remains represented by storage-charge semantics.
                     possible = INPUT_STRENGTH * attenuation[device]
                     if sources[other] and values[other] == 0:
                         low[node] = max(low[node], possible)
                     elif sources[other] and values[other] == 1:
                         high[node] = max(high[node], possible)
-                    else:
-                        high[node] = max(high[node], possible)
-                        low[node] = max(low[node], possible)
+                    elif high[other] > 0:
+                        high[node] = max(high[node], high[other] * attenuation[device])
+                    elif low[other] > 0:
+                        low[node] = max(low[node], low[other] * attenuation[device])
         # A value reached through an uncertain channel is conditional on that
         # channel conducting.  An independent definite path does not erase an
         # opposite possibility: with an X gate both channel states remain live,
