@@ -127,3 +127,49 @@ the authoritative electrical characterization structure corresponding to the
 Liberty tables. That correspondence has not been established. Resolve it at
 the device-characterization boundary; do not fit a threshold ratio, modify
 PDK sources, change extraction, or relax OQ-017. Both REDs remain RED.
+
+## Current-main acceptance reproduction (agent 595e)
+
+Exact base `2b0b9117b2ebea3ed0972192e93928fdfb4ec4a8` was rerun without a
+clean archive because no product or oracle files were modified. From
+`packages/pijl-silicon`, with `PYTHONPATH=src PDK_ROOT=/opt/pdks`:
+
+```
+uv run --no-project --with numpy python oracle/extracted_sta_ngspice.py \
+  evidence $XDG_CACHE_HOME/sta595e-current \
+  --json $XDG_CACHE_HOME/sta595e-current/comparison.json
+# exit 1; candidate_valid=true, oracle_valid=true
+
+uv run --no-project --with numpy --with pytest python -m pytest tests/test_sta.py -q \
+  -k 'gf180_extracted_output_slew_red_is_not_an_rc_graph_mismatch or gf180_output_slew_comparison_uses_a_different_cell_model'
+# 2 passed, 68 deselected in 96.31 s
+```
+
+Only the same two errors remain: fall `83.57973820733774` versus
+`73.29578591341004` ps and rise `201.2616757047231` versus
+`176.39208551942406` ps. The deterministic regenerated GDS SHA256 is
+`f996b402d002ed9dfb5bc38d55a3c4fe2c82319ca576f9851c098727a9c14387`.
+Both cell-arc lookups are in bounds. At the actual output load
+`4.0359454268 fF` and input slew `20.00218042439354 ps`, the installed
+inv_1 raw transition values are `167.1594764146755` and
+`402.5233514094462` ps; the source-declared single `0.5` derate gives exactly
+the candidate `83.57973820733775` and `201.2616757047231` ps. The output net has only `1.238478260869565` ohm and
+two `0.1464727134 fF` node capacitances, so its wire delay cannot supply the
+`10.2839522939277` / `24.8695901852990` ps slew discrepancy.
+
+The generated ngspice deck retains the two explicit junction-bearing device
+cards. Its values are `ad/as=0.3608p`, `pd/ps=2.52u` for NMOS and
+`ad/as=0.5368p`, `pd/ps=3.32u` for PMOS. The independently recorded Magic PEX
+controls in OPEN-QUESTIONS confirm that these exact values are emitted by the
+installed `gf180mcuA-extract.tech`, so removing them would not be a faithful
+ordinary-PEX correction. The RC network and Liberty 30/70 plus derate
+semantics remain unchanged.
+
+**EVIDENCE-ONLY disposition:** no STA correction is justified. silicon-oracle
+already owns the external GF180 Liberty characterization-provenance blocker.
+The exact data still needed is the characterization deck/recipe identifying
+LVS versus junction-bearing PEX device views, effective output-load topology,
+and reconstruction of the nonlinear normalized-driver stimulus. silicon-extract
+need not change the emitted junction geometry or RC graph unless that recipe
+demonstrates a specific electrical omission. Do not fit a derate/threshold or
+alter either RED. No stage, parity, freeze or sign-off claim is made.
