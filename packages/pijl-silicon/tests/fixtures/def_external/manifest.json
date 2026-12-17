@@ -10,7 +10,99 @@
       "bytes": 219675,
       "license": "BSD-3-Clause",
       "attribution": "The OpenROAD Project and contributors",
-      "coverage": "sky130 placed"
+      "coverage": "sky130 placed",
+      "pdk_family": "sky130",
+      "installed_lef": [
+        "sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef",
+        "sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_ef_sc_hd.lef"
+      ],
+      "expected_sections": [
+        {
+          "name": "VIAS",
+          "count": 3,
+          "statements": 3
+        },
+        {
+          "name": "COMPONENTS",
+          "count": 1360,
+          "statements": 1360
+        },
+        {
+          "name": "PINS",
+          "count": 54,
+          "statements": 54
+        },
+        {
+          "name": "SPECIALNETS",
+          "count": 2,
+          "statements": 2
+        },
+        {
+          "name": "NETS",
+          "count": 411,
+          "statements": 411
+        }
+      ],
+      "expected_components": 1360,
+      "expected_pins": 54,
+      "expected_nets": 411,
+      "referenced_macro_count": 53,
+      "missing_macros": [
+        "sky130_fd_sc_hs__a21boi_1",
+        "sky130_fd_sc_hs__a21oi_1",
+        "sky130_fd_sc_hs__a21oi_4",
+        "sky130_fd_sc_hs__a22oi_1",
+        "sky130_fd_sc_hs__and2_1",
+        "sky130_fd_sc_hs__and2_2",
+        "sky130_fd_sc_hs__and2_4",
+        "sky130_fd_sc_hs__and2b_2",
+        "sky130_fd_sc_hs__and3_1",
+        "sky130_fd_sc_hs__buf_8",
+        "sky130_fd_sc_hs__clkbuf_1",
+        "sky130_fd_sc_hs__clkbuf_4",
+        "sky130_fd_sc_hs__clkbuf_8",
+        "sky130_fd_sc_hs__decap_4",
+        "sky130_fd_sc_hs__dfxtp_1",
+        "sky130_fd_sc_hs__dfxtp_2",
+        "sky130_fd_sc_hs__dfxtp_4",
+        "sky130_fd_sc_hs__inv_1",
+        "sky130_fd_sc_hs__inv_2",
+        "sky130_fd_sc_hs__mux2_1",
+        "sky130_fd_sc_hs__nand2_1",
+        "sky130_fd_sc_hs__nand2_2",
+        "sky130_fd_sc_hs__nand2_4",
+        "sky130_fd_sc_hs__nand2_8",
+        "sky130_fd_sc_hs__nand2b_1",
+        "sky130_fd_sc_hs__nand2b_2",
+        "sky130_fd_sc_hs__nand2b_4",
+        "sky130_fd_sc_hs__nand3_1",
+        "sky130_fd_sc_hs__nand3_4",
+        "sky130_fd_sc_hs__nand3b_1",
+        "sky130_fd_sc_hs__nand4_2",
+        "sky130_fd_sc_hs__nand4_4",
+        "sky130_fd_sc_hs__nor2_1",
+        "sky130_fd_sc_hs__nor2_2",
+        "sky130_fd_sc_hs__nor2_4",
+        "sky130_fd_sc_hs__nor2_8",
+        "sky130_fd_sc_hs__nor2b_2",
+        "sky130_fd_sc_hs__nor3_1",
+        "sky130_fd_sc_hs__nor3_2",
+        "sky130_fd_sc_hs__nor4_2",
+        "sky130_fd_sc_hs__nor4_4",
+        "sky130_fd_sc_hs__o21a_1",
+        "sky130_fd_sc_hs__o21ai_1",
+        "sky130_fd_sc_hs__o21ai_4",
+        "sky130_fd_sc_hs__o2bb2ai_1",
+        "sky130_fd_sc_hs__o31ai_1",
+        "sky130_fd_sc_hs__or2_1",
+        "sky130_fd_sc_hs__or2_2",
+        "sky130_fd_sc_hs__tap_1",
+        "sky130_fd_sc_hs__xnor2_2",
+        "sky130_fd_sc_hs__xnor2_4",
+        "sky130_fd_sc_hs__xor2_2",
+        "sky130_fd_sc_hs__xor2_4"
+      ],
+      "macro_validation": "limited_missing_macros"
     },
     {
       "path": "openroad/openroad/pdn/test/sky130_temp_sensor/4_cts.def",
@@ -21,7 +113,58 @@
       "bytes": 241673,
       "license": "BSD-3-Clause",
       "attribution": "The OpenROAD Project and contributors",
-      "coverage": "sky130 placed"
+      "coverage": "sky130 placed",
+      "pdk_family": "sky130",
+      "installed_lef": [
+        "sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef",
+        "sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_ef_sc_hd.lef"
+      ],
+      "expected_sections": [
+        {
+          "name": "VIAS",
+          "count": 12,
+          "statements": 12
+        },
+        {
+          "name": "REGIONS",
+          "count": 1,
+          "statements": 1
+        },
+        {
+          "name": "COMPONENTS",
+          "count": 1491,
+          "statements": 1491
+        },
+        {
+          "name": "PINS",
+          "count": 38,
+          "statements": 38
+        },
+        {
+          "name": "SPECIALNETS",
+          "count": 3,
+          "statements": 3
+        },
+        {
+          "name": "NETS",
+          "count": 155,
+          "statements": 155
+        },
+        {
+          "name": "GROUPS",
+          "count": 1,
+          "statements": 1
+        }
+      ],
+      "expected_components": 1491,
+      "expected_pins": 38,
+      "expected_nets": 155,
+      "referenced_macro_count": 28,
+      "missing_macros": [
+        "HEADER",
+        "SLC"
+      ],
+      "macro_validation": "limited_missing_macros"
     },
     {
       "path": "openroad/openroad/drt/test/gcd_sky130hd.def",
@@ -32,7 +175,40 @@
       "bytes": 13294,
       "license": "BSD-3-Clause",
       "attribution": "The OpenROAD Project and contributors",
-      "coverage": "sky130 placed smoke"
+      "coverage": "sky130 placed smoke",
+      "pdk_family": "sky130",
+      "installed_lef": [
+        "sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef",
+        "sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_ef_sc_hd.lef"
+      ],
+      "expected_sections": [
+        {
+          "name": "VIAS",
+          "count": 4,
+          "statements": 4
+        },
+        {
+          "name": "COMPONENTS",
+          "count": 66,
+          "statements": 66
+        },
+        {
+          "name": "PINS",
+          "count": 1,
+          "statements": 1
+        },
+        {
+          "name": "NETS",
+          "count": 8,
+          "statements": 8
+        }
+      ],
+      "expected_components": 66,
+      "expected_pins": 1,
+      "expected_nets": 8,
+      "referenced_macro_count": 23,
+      "missing_macros": [],
+      "macro_validation": "all_referenced_macros_resolved"
     },
     {
       "path": "openroad/openroad/tap/test/gf180/aes.def",
@@ -43,7 +219,73 @@
       "bytes": 2050280,
       "license": "BSD-3-Clause",
       "attribution": "The OpenROAD Project and contributors",
-      "coverage": "gf180 mostly unplaced"
+      "coverage": "gf180 mostly unplaced",
+      "pdk_family": "gf180",
+      "installed_lef": [
+        "gf180mcuA/libs.ref/gf180mcu_fd_sc_mcu7t5v0/lef/gf180mcu_fd_sc_mcu7t5v0.lef"
+      ],
+      "expected_sections": [
+        {
+          "name": "COMPONENTS",
+          "count": 15174,
+          "statements": 15174
+        },
+        {
+          "name": "PINS",
+          "count": 388,
+          "statements": 388
+        },
+        {
+          "name": "NETS",
+          "count": 15712,
+          "statements": 15712
+        }
+      ],
+      "expected_components": 15174,
+      "expected_pins": 388,
+      "expected_nets": 15712,
+      "referenced_macro_count": 38,
+      "missing_macros": [
+        "gf180mcu_fd_sc_mcu9t5v0__addh_1",
+        "gf180mcu_fd_sc_mcu9t5v0__and2_2",
+        "gf180mcu_fd_sc_mcu9t5v0__and2_4",
+        "gf180mcu_fd_sc_mcu9t5v0__and3_2",
+        "gf180mcu_fd_sc_mcu9t5v0__and4_2",
+        "gf180mcu_fd_sc_mcu9t5v0__aoi211_2",
+        "gf180mcu_fd_sc_mcu9t5v0__aoi21_2",
+        "gf180mcu_fd_sc_mcu9t5v0__aoi221_2",
+        "gf180mcu_fd_sc_mcu9t5v0__aoi22_2",
+        "gf180mcu_fd_sc_mcu9t5v0__clkinv_2",
+        "gf180mcu_fd_sc_mcu9t5v0__dffq_2",
+        "gf180mcu_fd_sc_mcu9t5v0__inv_2",
+        "gf180mcu_fd_sc_mcu9t5v0__inv_3",
+        "gf180mcu_fd_sc_mcu9t5v0__inv_4",
+        "gf180mcu_fd_sc_mcu9t5v0__inv_8",
+        "gf180mcu_fd_sc_mcu9t5v0__mux2_2",
+        "gf180mcu_fd_sc_mcu9t5v0__nand2_2",
+        "gf180mcu_fd_sc_mcu9t5v0__nand2_4",
+        "gf180mcu_fd_sc_mcu9t5v0__nand3_2",
+        "gf180mcu_fd_sc_mcu9t5v0__nand3_4",
+        "gf180mcu_fd_sc_mcu9t5v0__nand4_2",
+        "gf180mcu_fd_sc_mcu9t5v0__nor2_2",
+        "gf180mcu_fd_sc_mcu9t5v0__nor2_4",
+        "gf180mcu_fd_sc_mcu9t5v0__nor3_2",
+        "gf180mcu_fd_sc_mcu9t5v0__nor4_2",
+        "gf180mcu_fd_sc_mcu9t5v0__oai211_2",
+        "gf180mcu_fd_sc_mcu9t5v0__oai21_2",
+        "gf180mcu_fd_sc_mcu9t5v0__oai221_2",
+        "gf180mcu_fd_sc_mcu9t5v0__oai22_2",
+        "gf180mcu_fd_sc_mcu9t5v0__oai31_2",
+        "gf180mcu_fd_sc_mcu9t5v0__or2_2",
+        "gf180mcu_fd_sc_mcu9t5v0__or2_4",
+        "gf180mcu_fd_sc_mcu9t5v0__or3_2",
+        "gf180mcu_fd_sc_mcu9t5v0__or4_2",
+        "gf180mcu_fd_sc_mcu9t5v0__xnor2_2",
+        "gf180mcu_fd_sc_mcu9t5v0__xnor3_2",
+        "gf180mcu_fd_sc_mcu9t5v0__xor2_2",
+        "gf180mcu_fd_sc_mcu9t5v0__xor3_2"
+      ],
+      "macro_validation": "limited_missing_macros"
     },
     {
       "path": "openroad/openroad/pdn/test/gf180_data/floorplan.def",
@@ -54,7 +296,49 @@
       "bytes": 367151,
       "license": "BSD-3-Clause",
       "attribution": "The OpenROAD Project and contributors",
-      "coverage": "gf180 IO ring floorplan"
+      "coverage": "gf180 IO ring floorplan",
+      "pdk_family": "gf180",
+      "installed_lef": [
+        "gf180mcuA/libs.ref/gf180mcu_fd_sc_mcu7t5v0/lef/gf180mcu_fd_sc_mcu7t5v0.lef"
+      ],
+      "expected_sections": [
+        {
+          "name": "COMPONENTS",
+          "count": 1328,
+          "statements": 1328
+        },
+        {
+          "name": "PINS",
+          "count": 29,
+          "statements": 29
+        },
+        {
+          "name": "SPECIALNETS",
+          "count": 29,
+          "statements": 29
+        },
+        {
+          "name": "NETS",
+          "count": 0,
+          "statements": 0
+        }
+      ],
+      "expected_components": 1328,
+      "expected_pins": 29,
+      "expected_nets": 0,
+      "referenced_macro_count": 9,
+      "missing_macros": [
+        "gf180mcu_fd_io__bi_24t",
+        "gf180mcu_fd_io__cor",
+        "gf180mcu_fd_io__dvdd",
+        "gf180mcu_fd_io__dvss",
+        "gf180mcu_fd_io__fill1",
+        "gf180mcu_fd_io__fill10",
+        "gf180mcu_fd_io__fill5",
+        "gf180mcu_fd_io__in_c",
+        "gf180mcu_fd_io__in_s"
+      ],
+      "macro_validation": "limited_missing_macros"
     },
     {
       "path": "openroad/openroad/pdn/test/ihp_tensorcore/floorplan.def",
@@ -65,7 +349,47 @@
       "bytes": 12205,
       "license": "BSD-3-Clause",
       "attribution": "The OpenROAD Project and contributors",
-      "coverage": "ihp-sg13g2 IO/macro floorplan only"
+      "coverage": "ihp-sg13g2 IO/macro floorplan only",
+      "pdk_family": "ihp-sg13g2",
+      "installed_lef": [
+        "ihp-sg13g2/libs.ref/sg13g2_stdcell/lef/sg13g2_stdcell.lef"
+      ],
+      "expected_sections": [
+        {
+          "name": "COMPONENTS",
+          "count": 32,
+          "statements": 32
+        },
+        {
+          "name": "PINS",
+          "count": 4,
+          "statements": 4
+        },
+        {
+          "name": "SPECIALNETS",
+          "count": 4,
+          "statements": 4
+        },
+        {
+          "name": "NETS",
+          "count": 0,
+          "statements": 0
+        }
+      ],
+      "expected_components": 32,
+      "expected_pins": 4,
+      "expected_nets": 0,
+      "referenced_macro_count": 7,
+      "missing_macros": [
+        "sg13g2_Corner",
+        "sg13g2_IOPadIOVdd",
+        "sg13g2_IOPadIOVss",
+        "sg13g2_IOPadIn",
+        "sg13g2_IOPadOut30mA",
+        "sg13g2_IOPadVdd",
+        "sg13g2_IOPadVss"
+      ],
+      "macro_validation": "limited_missing_macros"
     },
     {
       "path": "openroad/openroad/pdn/test/ihp_ethmac/floorplan.def",
@@ -76,7 +400,41 @@
       "bytes": 53420,
       "license": "BSD-3-Clause",
       "attribution": "The OpenROAD Project and contributors",
-      "coverage": "ihp-sg13g2 IO/macro floorplan only"
+      "coverage": "ihp-sg13g2 IO/macro floorplan only",
+      "pdk_family": "ihp-sg13g2",
+      "installed_lef": [
+        "ihp-sg13g2/libs.ref/sg13g2_stdcell/lef/sg13g2_stdcell.lef"
+      ],
+      "expected_sections": [
+        {
+          "name": "COMPONENTS",
+          "count": 1,
+          "statements": 1
+        },
+        {
+          "name": "PINS",
+          "count": 216,
+          "statements": 216
+        },
+        {
+          "name": "SPECIALNETS",
+          "count": 2,
+          "statements": 2
+        },
+        {
+          "name": "NETS",
+          "count": 11552,
+          "statements": 0
+        }
+      ],
+      "expected_components": 1,
+      "expected_pins": 216,
+      "expected_nets": 0,
+      "referenced_macro_count": 1,
+      "missing_macros": [
+        "RM_IHPSG13_1P_256x48_c2_bm_bist"
+      ],
+      "macro_validation": "limited_missing_macros"
     },
     {
       "path": "caravel/def/caravel_clocking.def",
@@ -87,7 +445,45 @@
       "bytes": 444904,
       "license": "Apache-2.0",
       "attribution": "Efabless Corporation and contributors",
-      "coverage": "sky130 routed"
+      "coverage": "sky130 routed",
+      "pdk_family": "sky130",
+      "installed_lef": [
+        "sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef",
+        "sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_ef_sc_hd.lef"
+      ],
+      "expected_sections": [
+        {
+          "name": "VIAS",
+          "count": 3,
+          "statements": 3
+        },
+        {
+          "name": "COMPONENTS",
+          "count": 1574,
+          "statements": 1574
+        },
+        {
+          "name": "PINS",
+          "count": 18,
+          "statements": 18
+        },
+        {
+          "name": "SPECIALNETS",
+          "count": 2,
+          "statements": 2
+        },
+        {
+          "name": "NETS",
+          "count": 339,
+          "statements": 339
+        }
+      ],
+      "expected_components": 1574,
+      "expected_pins": 18,
+      "expected_nets": 339,
+      "referenced_macro_count": 68,
+      "missing_macros": [],
+      "macro_validation": "all_referenced_macros_resolved"
     }
   ]
 }

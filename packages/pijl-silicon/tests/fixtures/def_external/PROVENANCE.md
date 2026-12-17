@@ -54,8 +54,28 @@ canonical DEF writers may legally change whitespace and statement layout.
 This corpus supplements, and does not replace, the existing honest checks that
 the installed PDK cell libraries themselves ship no vendor DEF. Only the
 Caravel sky130 input is routed DEF coverage. The two IHP inputs are IO/macro
-floorplans only, with no standard-cell placement or routed nets. Some inputs
-reference IO, pad, or other macros absent from the installed filtered standard
-cell LEF libraries; those are named limitations of physical/macro validation,
-not successful macro-resolution checks. Round-trip tests exercise DEF I/O and
-do not establish DRC, LVS, placement validity, or routing correctness.
+floorplans only, with no standard-cell placement or routed nets. The manifest names the exact installed LEF files and every unavailable macro.
+Round-trip success is DEF I/O coverage only, never a macro-resolution pass for
+an entry with missing macros:
+
+* `openroad/grt/test/gcd_sky130.def`: 53 unique `sky130_fd_sc_hs__...` macros
+  are missing; the installed standard-cell family is `sky130_fd_sc_hd`.
+* `openroad/pdn/test/sky130_temp_sensor/4_cts.def`: custom macros `HEADER` and
+  `SLC` are missing; all 26 sky130 `hd`/`ef` macros resolve.
+* `openroad/tap/test/gf180/aes.def`: 38 unique
+  `gf180mcu_fd_sc_mcu9t5v0__...` macros are missing; the installed family is
+  `gf180mcu_fd_sc_mcu7t5v0`.
+* `openroad/pdn/test/gf180_data/floorplan.def`: all nine referenced
+  `gf180mcu_fd_io__...` IO/fill macros are missing.
+* `openroad/pdn/test/ihp_tensorcore/floorplan.def`: all seven `sg13g2_IOPad...`
+  and `sg13g2_Corner` macros are missing.
+* `openroad/pdn/test/ihp_ethmac/floorplan.def`: SRAM macro
+  `RM_IHPSG13_1P_256x48_c2_bm_bist` is missing.
+* `openroad/drt/test/gcd_sky130hd.def` (23 unique macros) and
+  `caravel/def/caravel_clocking.def` (68 unique macros) have no missing macros
+  when both installed sky130 `hd` and `ef` LEF files are loaded.
+
+No alternative-family name rewriting or macro substitution is performed.
+Round-trip tests exercise DEF I/O and do not establish DRC, LVS, placement
+validity, or routing correctness. The original PDK-vendor-empty checks remain
+in `test_def.py` and are deliberately not changed by this external corpus.
