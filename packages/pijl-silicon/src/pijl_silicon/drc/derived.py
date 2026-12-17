@@ -468,6 +468,12 @@ class DerivedLayerResolver:
                         )
                         self.definitions.setdefault(spelling, self.definitions[source_name])
         self.contact_cif_sources: dict[str, str] = {}
+        if spec.family == "sky130":
+            for contact, target in (("via2", "m3c"), ("v2", "m3c"),
+                                    ("via1", "m2c"), ("v1", "m2c")):
+                if contact in self.contacts and target in self.definition_sequences:
+                    self.definition_sequences[contact] = self.definition_sequences[target]
+                    self.definitions[contact] = self.definitions[target]
         if spec.family == "ihp-sg13g2":
             # The technology's types table declares v1/via1, v2/via2, ... as
             # spellings of the same Magic contact.  The corresponding CALMA
@@ -1160,6 +1166,15 @@ class DerivedLayerResolver:
                     # image on that plane, so it is exactly the CIF mN plane.
                     chunks.append(self.evaluate(plane))
                     continue
+                if (self.spec.family == "sky130" and name.lstrip("*") in self.magic_type_names
+                        and plane in self.definitions):
+                    # DRC selectors such as *metal3/m3 name a paint type and
+                    # its CIF plane.  This is the plane's connected image,
+                    # not a contact declaration lookup (via3 is a different
+                    # sky130 tile type).  The installed mN definition is the
+                    # authoritative geometry.
+                    chunks.append(self.evaluate(plane))
+                    continue
                 if plane == "a" and name not in self.contacts and (name in self.aliases or name in self.definitions):
                     # A selector suffix restricts generated paint to one Magic
                     # plane.  It is not a CIF layer rename.  This also covers
@@ -1167,9 +1182,13 @@ class DerivedLayerResolver:
                     # contact types retain their residue-specific handling.
                     chunks.append(self.evaluate(name))
                     continue
+                name = name.lstrip("*")
+                contact_planes = set(self.contacts[name]) if name in self.contacts else set()
+                if self.spec.family == "sky130":
+                    contact_planes.update({"m2", "m3", "m4", "m5", "metal2", "metal3", "metal4", "metal5"})
                 if name in self.contacts and (
-                        plane in {"m1", "metal1", *self.contacts[name]}
-                        or self.derived_synonyms.get(plane) in self.contacts[name]):
+                        plane in {"m1", "metal1", *contact_planes}
+                        or self.derived_synonyms.get(plane) in contact_planes):
                     # GDS CALMA contact imports are drawn contact tiles, not
                     # CIF-output grow/shrink rectangles.  Magic preserves the
                     # connected cut region on the metal plane; its /a residue
