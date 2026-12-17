@@ -3538,3 +3538,72 @@ verification unchanged, ordinary strict negative controls detected, and
 removed-device final verification `0`; inverter removed equates remain the
 raw `0 0`.  No strict verdict, GDS/DEF bytes, label, PDK, fixture, tolerance,
 OQ-017, skip, stage, parity, freeze or sign-off claim changed.
+
+## OQ-004 continuation — NAND2 residual counts are injected-reference topology (oracle/7de5)
+
+Bounded root-cause was rerun on current main
+`14576416a914a3d8f538864802e8952a439ad27f`, after `f4178c8d10`.  The
+unmodified place/route commands in the preceding OQ-004 entries regenerated
+the exact NAND2 artifacts: GDS SHA-256
+`9d14e0089c871f2c24fcfb949e3af9e2daeb2caed607effaa42179ec8fb69ab5`, routed
+DEF SHA-256 `3efde0c31f2dfc6458218bb16f16b98858a1a1a3155fde0d47d710111194f09b`.
+With `$W` containing those files, the native reproduction is:
+
+```
+PDK_ROOT=/opt/pdks python3 oracle/routed_lvs.py nand2 \
+  --gds "$W/nand.gds" --routed-def "$W/nand_r.def" \
+  --evidence-dir "$W/evidence" --json "$W/report.json"
+cat "$W/evidence/logical_top_alias_netgen/initial_strict.out"
+cat "$W/evidence/logical_top_removed_alias_netgen/initial_strict.out"
+cat "$W/evidence/logical_top_removed_alias_netgen/netgen.log"
+```
+
+The oracle command returned 1.  DRC stayed clean and child LVS true; strict
+top LVS stayed false with exactly `y/ZN`, `a/A1`, and `b/A2`.  Positive and
+negative native logs are retained under the evidence paths above.  The
+positive child comparison is 4 devices/8 nets versus 4/8 and uniquely
+matches.  The positive wrapper is one child/7 nets on each side and uniquely
+matches before its explicit pin-table mismatches.  Native positive aliases
+`A1/a`, `A2/b`, and `ZN/y` all return 1; `verify equivalent` returns 1 and
+`ORACLE_NODES` contains `{A1 a} {A2 b} {ZN y}` plus the four supply/well
+classes.  This is separate connectivity evidence only, not a strict pass.
+
+The residual 4-versus-3 devices and 8-versus-7 nets occur only in the
+**deliberately edited negative reference**, not in the positive routed
+layout.  `remove_one_device` deletes the installed-reference line
+`X_i_1 net_0 A2 VSS VPW nfet_05v0 W=8.2e-07 L=6e-07`.  The edited child
+therefore has two PMOS and one NMOS (three devices), while the extracted
+child still has two PMOS and two NMOS (four).  Deletion also removes the only
+remaining reference to `VSS`; netgen reports
+`Cell gf180mcu_fd_sc_mcu7t5v0__nand2_1 disconnected node: VSS`.  It retains
+`net_0` as a dangling source/drain node of `X_i_0`, so the edited child has
+seven nets.  Thus 8 versus 7 is the native net count of that intentionally
+incomplete reference (including its dangling `net_0`), not a missing net in
+the routed GDS and not an alias-substitution artifact.
+
+Netgen then prints `Flattening non-matched subcircuits` for both sides.  Its
+completed strict child and wrapper comparisons both report `Netlists do not
+match`; the ordinary negative-control predicates remain true.  In the
+negative alias log all three explicit equates return `1 1 1`, but final
+`verify equivalent` returns `0`.  Its native node classes include
+`{{VPW /gf180mcu_fd_sc_mcu7t5v0__nand2_1_0/a_245_68# VSS} {VPW gf180mcu_fd_sc_mcu7t5v0__nand2_10/net_0}}`,
+which directly exposes the differing internal/supply connectivity after the
+injected deletion.  Successful equate calls cannot turn this damaged
+reference into a match, and the predicate corrected by `f4178c8d10` still
+requires the completed final mismatch plus the independent strict negative
+controls.
+
+The independent inverter seed-0 rerun also reproduced GDS SHA-256
+`33a8dde89bb0e2e396c33c50ca66c1cd185f773d5b2edeb02b2d6aafd50c4a73`, DEF
+SHA-256 `3f32059f60bdf5e4a204d380cc7dcf11aee83da07f13ce4c332e1ae552918807`,
+strict `y/ZN,a/I`, positive equates/verify `1 1`/`1`, and negative final
+verify `0`.  Focused
+`RoutedLvsControlTests or DefPinAliasTests or ExplicitNetgenAliasTests`
+reproduced 12 passed, 105 deselected, 4 subtests passed.
+
+Disposition: **no routed connectivity defect and no further oracle
+correction are justified for this residual-count symptom**.  Owner handoff:
+retain the existing route/GDS logical-top TEXT naming issue separately; do
+not change route geometry, extraction, aliases, strict LVS, or negative
+controls to address 4/3 and 8/7.  No route/DRC/PDK/fixture/tolerance,
+OQ-017, skip, freeze, stage, parity, or sign-off claim changed.
