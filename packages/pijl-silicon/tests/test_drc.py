@@ -208,6 +208,36 @@ def test_surround_tests_only_boundary_touching_inner():
     assert drc.check(deck, bad)["violation_count"] > 0
 
 
+def test_resolved_magic_residue_selector_does_not_match_composite_key():
+    # gds_polygons returns one entry per complete source selector.  The ordinary
+    # pdiff geometry in this composite key is not HV pdiff: Magic's *hvpdiff
+    # residue expansion is empty for this standard-voltage-only geometry.
+    deck = drc.Deck("exact-resolved-selector", (
+        _rule("surround", ("*hvpdiff", "allnwell"), 620),
+    ))
+    layers = {
+        "*pdiff,*hvpdiff": [(0, 0, 100, 100)],
+        "allnwell": [(-620, -620, 720, 720)],
+    }
+    assert drc.check(deck, layers)["ok"]
+
+
+def test_overhang_checks_only_diffusion_to_fet_boundaries():
+    # Act.c measures source/drain overhang at the two vertical FET edges.  Its
+    # top and bottom edges face poly, not *ndiff, and cannot trigger the rule.
+    deck = drc.Deck("fet-overhang", (
+        _rule("overhang", ("*pdiff", "pfet"), 100),
+    ))
+    good = {"*pdiff": [(0, 0, 100, 100), (200, 0, 300, 100)],
+            "pfet": [(100, 0, 200, 100)]}
+    assert drc.check(deck, good)["ok"]
+    short = dict(good, **{"*pdiff": [(20, 0, 100, 100), (200, 0, 300, 100)]})
+    violations = drc.check(deck, short)["violations"]
+    assert [(v["rule"], v["box"]) for v in violations] == [
+        ("directed", [100, 0, 100, 100])
+    ]
+
+
 def test_overhang_rejects_short_contact_enclosure():
     deck = drc.Deck("overhang", (_rule("overhang", ("metal", "cut"), 5),))
     good = {"cut": [(20, 20, 30, 30)], "metal": [(15, 15, 35, 35)]}

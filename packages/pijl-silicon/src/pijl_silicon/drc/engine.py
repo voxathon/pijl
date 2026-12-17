@@ -410,6 +410,13 @@ def _layer_rects(layers: Mapping[str, Any], selector: str) -> np.ndarray:
     names = [s.strip() for s in selector.split(",") if s.strip()]
     chunks = []
     for name in names:
+        # GDS geometry producers return already-resolved, complete source
+        # selectors as keys.  An exact binding is authoritative: a composite
+        # key such as ``*pdiff,*hvpdiff`` is not itself an hvpdiff residue and
+        # must never re-enter Magic's DBTechName wildcard matching here.
+        if name in layers:
+            chunks.append(parse_rects(layers[name]))
+            continue
         matched = False
         for key, val in layers.items():
             key_name = key.rsplit(":", 1)[0] if ":" in key else key
@@ -961,8 +968,27 @@ def _outward_violations(inner: np.ndarray, outer: np.ndarray, distance: int,
 
 
 def check_overhang(a: np.ndarray, b: np.ndarray, distance: int, *, option: str = "") -> list[dict[str, Any]]:
-    """Magic overhang: material ``a`` extends around touching ``b``."""
-    return _outward_violations(b, a, distance, option=option)
+    """Magic overhang: material ``a`` extends around touching ``b``.
+
+    DRCtech.c installs this check on b/a tile edges.  A boundary of ``b``
+    which does not touch ``a`` has no trigger: in particular, the channel
+    sides of a FET face poly and are not source/drain overhang violations.
+    """
+    raw = _outward_violations(b, a, distance, option=option)
+    selected = []
+    for diagnostic in raw:
+        x0, y0, x1, y1 = diagnostic["bbox"]
+        if y0 == y1:
+            x = (x0 + x1) / 2
+            inside = 1 if _point_covered(b, x, y0 + 0.5) else -1
+            if _point_covered(a, x, y0 - inside * 0.5):
+                selected.append(diagnostic)
+        else:
+            y = (y0 + y1) / 2
+            inside = 1 if _point_covered(b, x0 + 0.5, y) else -1
+            if _point_covered(a, x0 - inside * 0.5, y):
+                selected.append(diagnostic)
+    return selected
 
 
 def check_extend(a: np.ndarray, b: np.ndarray, distance: int, *, option: str = "") -> list[dict[str, Any]]:
