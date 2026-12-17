@@ -17,6 +17,56 @@
   separate minimal-uv scipy failure is **environment setup**, not a product-gate
   failure; CLI tests must run in the real workspace.
 
+## 2026-12-17 — STAGE-0 SAME-MATRIX REAUDIT GREEN on exact ca5cc84b11 (audit/7f0f)
+
+* **Exact audited archive:** audit/7f0f independently reran the same Stage-0
+  matrix from a clean `git archive` of main
+  **`ca5cc84b11438b328197a79b09336fa9f90a4024`** (tree
+  `424db450fe501aec102dc61a1e0264327a756f40`) with `PDK_ROOT=/opt/pdks`.
+  **STAGE-0 SAME-MATRIX REAUDIT GREEN on that exact SHA only:** no regression
+  from audit/1993's `e4024c5d71` baseline, **0 product failures, 0 skips**. The
+  Stage-0 test files are identical from `e4024c5d71` through `ca5cc84b11`.
+  This is evidence-only RUN-LOG consolidation by silicon-core/d4c4, not a new
+  product test run, a later-stage claim, or a `PROCTOR SIGN-OFF`.
+* **I/O and rendering:** `test_gds.py test_lef.py test_def.py
+  test_def_external.py` => **51 passed in 39.48s**. `test_render.py` => **5
+  passed in 15.84s**, with real nonempty deterministic SVG for **229/229 GF180
+  + 446/446 sky130 + 84/84 IHP = 759/759 cells**. GDS and LEF are each 1/1 per
+  PDK for structure/macro semantic no-loss and second-write byte equality,
+  using the same 229/446/84 library counts.
+* **Cells and real workspace:** `test_cells.py test_cellgen.py` => **41 passed
+  in 565.96s**; GF180 **64/64 families (46 combinational + 18 sequential; 214
+  implementations)**, sky130 **154/154 (121 + 33; 416)**, IHP **45/45 (33 +
+  12; 76)**. On the same archive, `UV_PROJECT_ENVIRONMENT=/tmp/... uv sync
+  --frozen` succeeded; the real-workspace `test_cli.py test_lib.py` run => **35
+  passed in 52.01s**, and scipy **1.18.1** imports cleanly. The prior minimal-uv
+  setup failure is therefore cleared by the required real-workspace probe, not
+  relabeled as a product failure.
+* **Authorized external-DEF evidence and retained limits:** all **eight**
+  pinned OpenROAD/Caravel external DEFs pass semantic no-loss and second-write
+  byte stability. Installed applicable vendor DEF remains **0/0/0, N/A**, not
+  a skip or asterisk. Only Caravel sky130 is routed; the IHP inputs are
+  floorplans only (`ethmac` declares 11,552 `NETS` but contains none). Only
+  `gcd_sky130hd` and Caravel resolve all macros; the named missing-macro and
+  missing-family limitations remain unchanged. These limits do not fabricate
+  installed-vendor DEF coverage.
+* **Current main is separate and was not chased:** at this documentation tip,
+  main/HEAD is **`689eeb6276e57ef8d3f55bcd7d1922f61b3f5cb7`**. Audit/7f0f did
+  not audit or chase later main. **Do not transfer the `ca5cc84b11` green
+  verdict to `689eeb6276` or any other later SHA.** The preceding proctor-ruling
+  entry headed `Stage 0 green (e4024c5d71), proctor ruling on OQ-014` and its
+  quoted ruling are retained verbatim.
+* **All REDs and proctor-only gates remain binding:** GF180 route verification
+  remains **`valid=false` with exactly two Magic M1.3 minimum-area boundary
+  violations**; sky130 DRC comparison mismatches remain unresolved and are not
+  Magic parity. **OQ-017 remains RED 0/4** at unchanged tolerances. Extraction
+  remains **partial, with no Magic parasitic parity** (`magic_agreement=null`);
+  its unmodeled terms and pending work are not cleared by Stage 0. Neither the
+  oracle nor RV32E proctor gate is signed off or relaxed: oracle/fixtures are
+  not frozen for scoring and RV32E is not enabled as a benchmark. No
+  implementation, oracle, fixture, design, score, skip, expectation, hash or PDK
+  file changed; `$PDK_ROOT` remains read-only and untouched.
+
 ## 2026-12-17 — main 907023cc74 route freshness (silicon-core/ae71)
 
 * **Exact baseline:** main/HEAD is
