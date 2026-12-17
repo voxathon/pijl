@@ -350,6 +350,12 @@ class _Engine:
                 output_transitions = {senses[input_transition]}
                 if arc.sense not in {"positive_unate", "negative_unate"}:
                     output_transitions = {"rise", "fall"}
+                # Liberty edge-specific combinational arcs restrict the
+                # output edge, independently of timing_sense.  Treating them
+                # like unrestricted sequential-edge arcs would discard real
+                # combinational paths merely because only one table exists.
+                if arc.timing_type in {"combinational_rise", "combinational_fall"}:
+                    output_transitions &= {arc.timing_type.rsplit("_", 1)[1]}
                 for output_transition in sorted(output_transitions):
                     delay_table = arc.delay.get(f"cell_{output_transition}")
                     if delay_table is None:
