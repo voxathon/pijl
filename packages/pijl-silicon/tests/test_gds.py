@@ -355,3 +355,98 @@ def test_gds_geometry_supports_legacy_six_argument_construction():
     no_ignored = GDSGeometry("top", 1000, {}, {}, ())
     assert no_ignored.ignored_shapes == 0
     assert no_ignored.as_dict()["ignored_shapes"] == 0
+
+
+def test_magic_wiring_contact_plane_images_are_source_driven():
+    from pijl_silicon.pdk.gds_adapter import contact_plane_images, magic_wiring
+
+    tech = """planes
+  active,a
+  locali,li1,li
+end
+types
+  active ndiff
+  locali li
+end
+wiring
+  scalefactor 10
+  contact ndc 170 ndiff 40 60 li 0 80
+end
+"""
+    declaration = magic_wiring(tech).contacts[0]
+    assert (declaration.contact, declaration.layer1, declaration.surround1,
+            declaration.extend1, declaration.layer2, declaration.surround2,
+            declaration.extend2) == ("ndc", "ndiff", 40, 60, "li", 0, 80)
+
+    class Resolver:
+        spec = type("Spec", (), {"scalefactor_nm": 10})()
+        contacts = {"ndc": ("ndiff", "locali")}
+        aliases = {}
+
+        def selector(self, name):
+            if name != "ndc":
+                raise KeyError(name)
+            return [(635, 415, 805, 585)]
+
+    images = contact_plane_images(Resolver(), tech)
+    assert images["ndc/li"] == ((635, 335, 805, 665),)
+    assert images["ndc/li"] == images["ndc/locali"]
+    assert images["ndc/a"] == ((595, 355, 845, 645),)
+
+
+def test_magic_wiring_rejects_malformed_extended_declaration():
+    from pijl_silicon.pdk.gds_adapter import magic_wiring
+
+    tech = """wiring
+  scalefactor 10
+  contact ndc 170 ndiff 40 nope li 0 80
+end
+"""
+    with pytest.raises(ValueError, match="non-integer"):
+        magic_wiring(tech)
+
+
+def test_sky130_xor2_magic_contact_image_and_raw_geometry():
+    from pijl_silicon import pdk
+    from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
+    from pijl_silicon.pdk.gds_adapter import gds_polygons
+    from pijl_silicon.drc.sky130 import deck
+
+    root = os.environ.get("PDK_ROOT")
+    if not root:
+        pytest.skip("PDK_ROOT is not installed")
+    p = pdk.load("sky130", root=root)
+    geometry = gds_polygons(p, p.cell_gds_path, deck(),
+                            top="sky130_fd_sc_hd__xor2_1")
+    assert geometry.contact_images["ndc/li"] == geometry.contact_images["ndc/locali"]
+    assert (635, 335, 805, 665) in geometry.contact_images["ndc/li"]
+    assert (635, 335, 805, 665) not in geometry.contact_images["ndc/a"]
+    # The additive image is not unioned into the existing derived selector.
+    assert (635, 335, 805, 665) not in geometry.polygons["ndc/li"]
+    # Raw locali may merge into larger shapes, but never gains this image.
+    assert (635, 335, 805, 665) not in geometry.polygons["*locali,rli"]
+    resolver = DerivedLayerResolver(source_spec("sky130", root), {})
+    assert "ndc" in resolver.contacts
+
+
+@pytest.mark.parametrize("family", ["gf180mcu", "sky130", "ihp-sg13g2"])
+def test_installed_magic_wiring_and_plane_declarations_parse(family):
+    from pijl_silicon import pdk
+    from pijl_silicon.pdk.gds_adapter import (
+        magic_plane_aliases, magic_type_planes, magic_wiring,
+    )
+
+    root = os.environ.get("PDK_ROOT")
+    if not root:
+        pytest.skip("PDK_ROOT is not installed")
+    p = pdk.load(family, root=root)
+    text = p.oracle["magic_tech"].read_text(encoding="utf-8")
+    wiring = magic_wiring(text)
+    assert wiring.scalefactor > 0
+    assert wiring.contacts
+    planes = magic_plane_aliases(text)
+    types = magic_type_planes(text)
+    assert planes and types
+    for declaration in wiring.contacts:
+        assert declaration.layer1 in types
+        assert declaration.layer2 in types
