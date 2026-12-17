@@ -84,6 +84,40 @@ def test_gf180_clkinv_lookup_matches_independent_decimal() -> None:
         assert off_grid.extrapolated == ()
 
 
+def test_gf180_clkinv_graph_boundaries_are_explicit(gf_library) -> None:
+    """OQ-017 diagnostic: expose every boundary of the one-cell calculation."""
+    design = netlist(
+        [("u0", GF)],
+        [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
+         net("z", endpoint("u0", "ZN"), [{"pin": "z"}])],
+        ["a"], ["z"])
+    report = analyze(design, "gf180mcu", input_slew_s=20e-12,
+                     output_loads_f={"z": 3.743e-15})
+    assert report["load_model"] == "fanout"
+    assert set(report["net_loads_f"]) == {"a", "z"}
+    assert all(value == pytest.approx(3.743e-15, abs=1e-30)
+               for value in report["net_loads_f"].values())
+    assert report["pins"]["u0.I"]["rise"]["slew_s"] == 20e-12
+    assert report["pins"]["u0.I"]["fall"]["slew_s"] == 20e-12
+    assert len(report["arc_delays"]) == 2
+    expected_ps = {"rise": (252.24489836989334, 368.63077077882874),
+                   "fall": (180.22272086939022, 241.85306902797344)}
+    for output_transition, (delay_ps, table_slew_ps) in expected_ps.items():
+        arc = next(item for item in report["arc_delays"]
+                   if item["output_transition"] == output_transition)
+        assert (arc["from"], arc["to"], arc["timing_type"]) == ("u0.I", "u0.ZN", "combinational")
+        assert arc["extrapolated"] == []
+        assert arc["delay_s"] * 1e12 == pytest.approx(delay_ps, rel=1e-12)
+        assert arc["output_slew_s"] * 1e12 == pytest.approx(table_slew_ps * 0.5, rel=1e-12)
+        pin = report["pins"]["u0.ZN"][output_transition]
+        assert pin["arrival_s"] == arc["delay_s"]
+        assert pin["slew_s"] == arc["output_slew_s"]
+        path = next(item for item in report["longest_paths"]
+                    if item["endpoint"] == "z" and item["transition"] == output_transition)
+        assert path["table_slew_s"] * 1e12 == pytest.approx(table_slew_ps, rel=1e-12)
+        assert path["slew_s"] == arc["output_slew_s"]
+
+
 def test_bilinear_interpolation_and_extrapolation_are_explicit():
     lookup = interpolate((0.0, 1.0), ((0.0, 2.0), (10.0, 12.0)), 0.25,
                          (0.0, 2.0), 0.5)
