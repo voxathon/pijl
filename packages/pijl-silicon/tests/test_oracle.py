@@ -1055,6 +1055,77 @@ class ArbitraryLayoutOracleTests(unittest.TestCase):
 
 
 class RoutedLvsControlTests(unittest.TestCase):
+
+    def test_alias_negative_verdict_is_required_by_wrapper(self):
+        module = load("routed_lvs")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            gds = root / "inverter.gds"
+            gds.write_bytes(b"caller supplied routed GDS; external execution is mocked")
+            (root / "routed.def").write_text("mock DEF supplied for wrapper control\n")
+            extracted = root / "work/top_magic_extract.spice"
+            extracted.parent.mkdir()
+            extracted.write_text(
+                ".subckt inverter I ZN VDD VSS VNW VPW\n"
+                "X0 VSS ZN I VDD VNW VPW "
+                "gf180mcu_fd_sc_mcu7t5v0__inv_1\n.ends inverter\n")
+            original_magic = module.execute_magic
+            original_compare = module.compare_netlists
+            original_verify = module.verify_explicit_aliases
+            original_analyze = module.analyze_def_pin_aliases
+            calls = []
+            module.execute_magic = lambda *args, **kwargs: {
+                "drc": {"clean": True, "drc_count": 0},
+                "extraction": {"valid": True, "netlist": str(extracted)}}
+
+            def fake_compare(reference, layout, cell, family, evidence, **kwargs):
+                calls.append((cell, evidence.name))
+                evidence.mkdir(exist_ok=True)
+                if "removed_device" in evidence.name:
+                    return {"valid": False, "mismatch_valid": True,
+                            "not_checked_reported": False, "returncode": 0}
+                if cell == "inverter":
+                    return {"valid": False, "mismatch_valid": False,
+                            "returncode": 0, "circuits_match_uniquely": True,
+                            "netlists_match_uniquely": True,
+                            "pin_mismatch_reported": True,
+                            "comparison_log_present": True, "lvs_done": True,
+                            "comparison_log_tail": (
+                                "y |ZN **Mismatch**\na |I **Mismatch**\n")}
+                return {"valid": True, "mismatch_valid": False,
+                        "not_checked_reported": False, "returncode": 0}
+
+            def fake_verify(*, workspace, **kwargs):
+                # Simulate a negative control incorrectly reported equivalent:
+                # even otherwise positive alias evidence must remain RED.
+                return {"valid": True, "returncode": 0,
+                        "all_equates_succeeded": True, "verify_completed": True,
+                        "verify_equivalent": "1", "cell": "inverter", "aliases": []}
+
+            def fake_analyze(*args, **kwargs):
+                # Keep this control focused on the wrapper's final verdict;
+                # alias parsing itself is covered independently above.
+                return {"valid": True, "binding_valid": True, "bindings": []}
+
+            module.compare_netlists = fake_compare
+            module.verify_explicit_aliases = fake_verify
+            module.analyze_def_pin_aliases = fake_analyze
+            try:
+                report = module.verify_routed(
+                    gds, "inverter", root / "evidence", pdk_root=Path("/opt/pdks"),
+                    routed_def=root / "routed.def")
+            finally:
+                module.execute_magic = original_magic
+                module.compare_netlists = original_compare
+                module.verify_explicit_aliases = original_verify
+                module.analyze_def_pin_aliases = original_analyze
+            self.assertFalse(report["logical_connectivity_match"])
+            self.assertFalse(report["valid"])
+            self.assertIn("explicit DEF/LEF pin-alias connectivity comparison is RED",
+                          report["failure"])
+            self.assertTrue(report["top_negative_control_detected"])
+            self.assertEqual(len(calls), 4)
+
     def test_reference_and_separate_strict_results_preserve_red_labels(self):
         module = load("routed_lvs")
         with tempfile.TemporaryDirectory() as temporary:
@@ -1171,7 +1242,8 @@ class DefPinAliasTests(unittest.TestCase):
                     for name, net in pins.items()) + "END PINS\n"
                 f"NETS {len(nets)}\n" + "\n".join(nets) + "\nEND NETS\nEND DESIGN\n")
 
-    def analyze(self, design, def_source, raw=None, unique=True):
+    def analyze(self, design, def_source, raw=None, unique=True,
+                netgen_result=None):
         module = load("routed_pin_aliases")
         root = self.temporary
         spec = load("routed_lvs").DESIGNS[design]
@@ -1195,13 +1267,16 @@ class DefPinAliasTests(unittest.TestCase):
         routed_def = root / f"{design}.def"
         routed_def.write_text(def_source)
         bindings = [{"reference": left, "layout": right} for left, right in rows]
+        if netgen_result is None:
+            netgen_result = {"returncode": 0, "valid": True, "cell": design,
+                             "aliases": bindings, "all_equates_succeeded": True,
+                             "verify_completed": True, "verify_equivalent": "1"}
         return module.analyze_def_pin_aliases(
             routed_def, design, spec["child"], reference, extracted, raw,
             pdk_root=Path("/opt/pdks"), unique_match=unique,
             negative_result={"returncode": 0, "valid": False,
                              "mismatch_valid": True, "not_checked_reported": False},
-            netgen_result={"returncode": 0, "valid": True, "cell": design,
-                           "aliases": bindings})
+            netgen_result=netgen_result)
 
     def setUp(self):
         self.tempdir = tempfile.TemporaryDirectory()
@@ -1252,6 +1327,35 @@ class DefPinAliasTests(unittest.TestCase):
         self.assertTrue(result["binding_valid"])
         self.assertFalse(result["valid"])
         self.assertIn("unique_match", result["failure"])
+
+    def test_alias_valid_field_cannot_hide_failed_equates_or_verification(self):
+        child = "gf180mcu_fd_sc_mcu7t5v0__inv_1"
+        source = self.def_text("inverter", "u1", child,
+                               [("a", "I"), ("y", "ZN")])
+        result = self.analyze("inverter", source, netgen_result={
+            "returncode": 0, "valid": True, "cell": "inverter",
+            "aliases": [{"reference": "a", "layout": "I"},
+                        {"reference": "y", "layout": "ZN"}],
+            "all_equates_succeeded": False,
+            "verify_completed": False,
+            "verify_equivalent": None,
+        })
+        self.assertTrue(result["binding_valid"])
+        self.assertFalse(result["netgen_alias_comparison_valid"])
+        self.assertFalse(result["valid"])
+        self.assertIn("explicit netgen alias", result["failure"])
+
+    def test_missing_native_verdict_fields_are_fail_closed(self):
+        child = "gf180mcu_fd_sc_mcu7t5v0__inv_1"
+        source = self.def_text("inverter", "u1", child,
+                               [("a", "I"), ("y", "ZN")])
+        result = self.analyze("inverter", source, netgen_result={
+            "returncode": 0, "valid": True, "cell": "inverter",
+            "aliases": [{"reference": "a", "layout": "I"},
+                        {"reference": "y", "layout": "ZN"}],
+        })
+        self.assertFalse(result["netgen_alias_comparison_valid"])
+        self.assertFalse(result["valid"])
 
 
 class LayoutContractDiagnosticTests(unittest.TestCase):

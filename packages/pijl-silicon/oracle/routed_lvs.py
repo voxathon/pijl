@@ -230,7 +230,7 @@ def verify_routed(gds: Path, design: str, evidence: Path, *,
             netgen_result=top_alias)
         alias_negative_ok = (top_negative_ok and negative_alias_ok)
         alias_valid = (child_ok and alias["binding_valid"] and alias["valid"]
-                       and negative_ok and top_negative_ok)
+                       and negative_ok and alias_negative_ok)
         report["def_pin_alias_evidence"] = alias
         report["logical_connectivity_match"] = alias_valid
         report["routed_def"] = {
