@@ -694,6 +694,38 @@ packages/pijl-silicon/tests/test_oracle.py -k CellDRCAgreementTests`
 returned **3 passed, 87 deselected**. This makes a RED disagreement visible;
 it does not translate a DRC rule, fix geometry, or establish parity.
 
+### Exact `340dbb2625` selector rerun: LU.2.1 resolves; contact-image execution remains RED
+
+The fixed comparator was run from its committed file (SHA-256
+`69fc8966883abf214ecdb4e98797b812907ce07e05e875215b3e9fb6e82ea48e`)
+against a clean `git archive 340dbb2625` of `packages/pijl-silicon/src` and
+`pdks.lock`, ensuring the 193-rule source was actually tested rather than the
+older 183-rule worktree source:
+
+```sh
+git archive 340dbb2625 packages/pijl-silicon/src \
+  packages/pijl-silicon/pdks.lock | tar -x -C /tmp/oracle5599-main340
+PDK_ROOT=/opt/pdks \
+PYTHONPATH=/tmp/oracle5599-main340/packages/pijl-silicon/src:packages/pijl-silicon/oracle \
+uv run --no-project --with numpy python \
+  packages/pijl-silicon/oracle/compare_cell_drc.py sky130 \
+  sky130_fd_sc_hd__inv_1 sky130_fd_sc_hd__nand2_1 \
+  --output /tmp/oracle5599-exact340-sky130.json
+```
+
+Elapsed 540 s; wrapper exit 1; report SHA-256
+`0b7cfb6639aaadbb4328467dd101510a8d4025148f5551d3bf780786da195008`.
+Magic completed validly for both cells and reported exactly
+`{LU.2:1, LU.3:1, nwell.4:1}` on each. The previous
+`dptap_missing`/`LU.2.1` selector error is no longer present. Instead both
+candidate runs fail during geometry construction with
+`UnresolvedSelectorError: contact image '*metal3/m3' is not an active-plane
+drawn tile`. Consequently `ours_valid=false`, `ours_errors=2`, no translated
+rules execute, and agreement is **null** for both cells. This is valid Magic
+execution plus a candidate execution blocker, not a DRC mismatch count and
+not parity. No source, deck, fixture, tolerance or expected result was
+changed during this reproduction.
+
 ## OQ-016 — Arbitrary-layout Magic/netgen workflow validated; routed slice still open
 
 `oracle/layout_verification.py` runs Magic DRC and hierarchical LVS extraction
