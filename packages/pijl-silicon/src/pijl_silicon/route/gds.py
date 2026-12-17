@@ -16,6 +16,15 @@ ALIASES = {
  "sky130": {"li1":"li1", "met1":"m1", "met2":"m2", "met3":"m3", "met4":"m4", "met5":"m5", "mcon":"mcon", "via":"via1", "via1":"via1", "via2":"via2", "via3":"via3", "via4":"via4"},
  "ihp-sg13g2": {"metal1":"m1", "metal2":"m2", "metal3":"m3", "metal4":"m4", "metal5":"m5", "topmetal1":"m6", "topmetal2":"m7", "cont":"cont", "via1":"via1", "via2":"via2", "via3":"via3", "via4":"via4", "topvia1":"via5", "topvia2":"via6"},
 }
+# Physical wrapper TEXT may use the installed primitive-cell interface while
+# logical DEF/net names remain unchanged.  This is deliberately not a generic
+# case fold: GF180's established hierarchical wrapper has lower-case a/y, and
+# unrelated user port names are never renamed.  Source: the installed sky130
+# inv/nand LEF and SPICE signal declarations use A/B/Y (including clkinv Y).
+PHYSICAL_PORT_NAMES = {
+ "sky130": {"a":"A", "b":"B", "y":"Y"},
+}
+
 # DEF orientation to GDS rotation and reflection.  GDS reflects X (y -> -y)
 # before applying its angle.
 ORIENT = {"N":(0,False), "E":(90,False), "S":(180,False), "W":(270,False),
@@ -180,7 +189,9 @@ def write_routed_gds(result, path, pdk):
     # top-cell text order for the extracted port order; do not separate the
     # ground rail from the other power rail with body labels.
     supply_order = ("VDD", "VSS", "VNW", "VPW", "VPWR", "VGND")
-    port_order = [pin.name for pin in result.document.pins]
+    port_names = PHYSICAL_PORT_NAMES.get(pdk.name, {})
+    port_order = [port_names.get(pin.name, pin.name)
+                  for pin in result.document.pins]
     port_order.extend(name for name in supply_order if name not in port_order)
     supply=[]
     for comp in result.document.components:
@@ -219,7 +230,7 @@ def write_routed_gds(result, path, pdk):
         if not same_layer:
             raise ValueError(f"DEF pin {pin.name} has no routed metal on its declared layer {pin_layer}")
         layer_name,box=same_layer[0]
-        labels.append((pin.name,layer_name,x,y))
+        labels.append((port_names.get(pin.name, pin.name),layer_name,x,y))
     # One label per physical supply net, at a connected top-cell rail centre.
     # Well/body supplies have no rail, so their own well PORT is sufficient.
     body_labels = set()

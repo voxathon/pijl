@@ -599,3 +599,46 @@ END DESIGN
             assert not (lo < 5920 and hi > 4960)
     assert any(p.layer == 1 for p in a.points)
 
+
+
+@slow
+def test_sky130_gds_uses_primitive_signal_port_spelling(tmp_path):
+    """Physical wrapper ports match the installed primitive's exact case.
+
+    Generic logical ports remain lower-case in DEF/JSON.  Only sky130's
+    source-backed physical TEXT names are translated; GF180's established
+    lower-case wrapper and its byte-exact GDS are not affected.
+    """
+    import hashlib
+    import json
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text
+    from pijl_silicon.route.gds import write_routed_gds
+    from pijl_silicon.io.gds import read
+
+    generic = Path(__file__).parents[1] / "designs/inverter/v1/generic.json"
+    sky = pdk.load("sky130")
+    placed = defio.parse(text(place(sky, json.loads(generic.read_text()))))
+    result = route(placed, sky)
+    assert [pin.name for pin in result.document.pins] == ["a", "y"]
+    assert [(instance, pin) for net in result.nets
+            for instance, pin in net.connections if instance == "PIN"] == [
+                ("PIN", "a"), ("PIN", "y")]
+    output = tmp_path / "sky130-inverter.gds"
+    write_routed_gds(result, output, sky)
+    labels = [(element.first(25).values()[0].rstrip("\0"), element.layer,
+               element.first(22).values()[0])
+              for element in read(output).structures[-1].elements
+              if element.kind == 12]
+    assert [name for name, _layer, _texttype in labels] == [
+        "A", "Y", "VPWR", "VGND", "VNB", "VPB"]
+    assert set(labels) == {("A", 68, 16), ("Y", 68, 16),
+                           ("VPWR", 68, 16), ("VGND", 68, 16),
+                           ("VNB", 122, 16), ("VPB", 64, 16)}
+
+    gf180 = pdk.load("gf180mcu")
+    gf_placed = defio.parse(text(place(gf180, json.loads(generic.read_text()))))
+    gf_output = tmp_path / "gf180-inverter.gds"
+    write_routed_gds(route(gf_placed, gf180), gf_output, gf180)
+    assert hashlib.sha256(gf_output.read_bytes()).hexdigest() == (
+        "854c0b53fdd6492410cb981efb9b7493b84726c183c98c1693d9e51a8e51be27")
