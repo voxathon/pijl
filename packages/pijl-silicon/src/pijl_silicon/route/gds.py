@@ -21,7 +21,8 @@ ALIASES = {
 # case fold: GF180's established hierarchical wrapper has lower-case a/y, and
 # unrelated user port names are never renamed.  Source: the installed sky130
 # inv/nand LEF and SPICE signal declarations use A/B/Y (including clkinv Y).
-PHYSICAL_PORT_NAMES = {
+# This is only an explicit-macro fallback; placed pin maps take precedence.
+FALLBACK_PHYSICAL_PORT_NAMES = {
  "sky130": {"a":"A", "b":"B", "y":"Y"},
 }
 
@@ -98,6 +99,33 @@ def _transform_box(box, orient:str, unit:int):
 
 def _inside(point, box):
     return box[0]<=point[0]<=box[2] and box[1]<=point[1]<=box[3]
+
+def physical_port_names(document, pdk_name: str):
+    """Return physical GDS TEXT spellings for logical top-level DEF ports.
+
+    Logical net and pin names remain untouched for extraction/RC consumers.
+    """
+    names = {}
+    if pdk_name == "sky130":
+        for net in document.nets:
+            logical = [pin for instance, pin in net.connections if instance == "PIN"]
+            physical = [pin for instance, pin in net.connections if instance != "PIN"]
+            for name in logical:
+                for primitive_pin in physical:
+                    previous = names.setdefault(name, primitive_pin)
+                    if previous != primitive_pin:
+                        raise ValueError(
+                            f"ambiguous physical top port {name!r}: "
+                            f"{previous!r} versus {primitive_pin!r}")
+        owners = {}
+        for logical, physical in names.items():
+            previous = owners.setdefault(physical, logical)
+            if previous != logical:
+                raise ValueError(
+                    f"physical top port {physical!r} is shared by "
+                    f"logical ports {previous!r} and {logical!r}")
+    return names
+
 
 def mappings(pdk):
     ids={v.name:v.key for v in pdk.gds_layers()}
@@ -189,7 +217,7 @@ def write_routed_gds(result, path, pdk):
     # top-cell text order for the extracted port order; do not separate the
     # ground rail from the other power rail with body labels.
     supply_order = ("VDD", "VSS", "VNW", "VPW", "VPWR", "VGND")
-    port_names = PHYSICAL_PORT_NAMES.get(pdk.name, {})
+    port_names = physical_port_names(result.document, pdk.name)
     port_order = [port_names.get(pin.name, pin.name)
                   for pin in result.document.pins]
     port_order.extend(name for name in supply_order if name not in port_order)

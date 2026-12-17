@@ -1,4 +1,6 @@
 """Focused real-PDK routing vertical slice and deterministic failure tests."""
+
+import json
 from importlib import import_module
 from pathlib import Path
 
@@ -642,3 +644,43 @@ def test_sky130_gds_uses_primitive_signal_port_spelling(tmp_path):
     write_routed_gds(route(gf_placed, gf180), gf_output, gf180)
     assert hashlib.sha256(gf_output.read_bytes()).hexdigest() == (
         "854c0b53fdd6492410cb981efb9b7493b84726c183c98c1693d9e51a8e51be27")
+
+
+
+@pytest.mark.parametrize(
+    ("source", "logical_ports", "physical_ports"),
+    [
+        ("nand2/v2/sky130.json", ["a", "b", "y"], ["A", "B", "Y"]),
+        ("inverter/v3/sky130.json", ["a", "y"], ["A", "Y"]),
+    ],
+)
+def test_sky130_physical_wrapper_uses_placed_def_connectivity(
+        source, logical_ports, physical_ports):
+    """Writer-only check, independent of the currently red multi-pin routes."""
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text
+    from pijl_silicon.route.gds import physical_port_names
+
+    design_path = Path(__file__).parents[1] / "designs" / source
+    design = json.loads(design_path.read_text())
+    process = pdk.load("sky130")
+    placed = defio.parse(text(place(process, design, seed=0)))
+    assert [pin.name for pin in placed.pins] == logical_ports
+    names = physical_port_names(placed, process.name)
+    assert [names[pin] for pin in logical_ports] == physical_ports
+    # This mapping is only for physical TEXT: no mutation of the placed DEF.
+    assert [pin.name for pin in placed.pins] == logical_ports
+
+
+def test_physical_wrapper_rejects_shared_primitive_port_names():
+    """Distinct logical outputs must not become one physical port name."""
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import dumps
+    from pijl_silicon.route.gds import physical_port_names
+
+    design_path = Path(__file__).parents[1] / "designs/half_adder/v3/sky130.json"
+    design = json.loads(design_path.read_text())
+    process = pdk.load("sky130")
+    placed = defio.parse(dumps(place(process, design, seed=0)))
+    with pytest.raises(ValueError, match="physical top port 'X' is shared"):
+        physical_port_names(placed, process.name)
