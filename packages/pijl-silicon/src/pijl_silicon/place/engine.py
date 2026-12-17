@@ -584,19 +584,30 @@ def optimize(placement: Placement, *, iterations: int | None = None) -> Placemen
         box = corner_for_origin(p.x, p.y, p.cell.width, p.cell.height, p.orientation)
         return box[0] + box[2], box[1] + box[3]
 
-    def net_value(ni: int) -> int:
-        points = []
+    pin_points = {"PIN:" + p["name"]: (2 * p["x"], 2 * p["y"])
+                  for p in current.pins}
+
+    def net_extents(ni: int):
+        # HPWL and RUDY use the same exact bounds.  Index top-level pins once
+        # rather than scanning the complete port list for every net visit.
+        xs, ys = [], []
         for key in connections[ni]:
             if isinstance(key, int):
-                p = current.cells[key]
-                points.append(center(p))
+                point = center(current.cells[key])
             else:
-                pin = next(p for p in current.pins if "PIN:" + p["name"] == key)
-                points.append((2 * pin["x"], 2 * pin["y"]))
-        if len(points) < 2:
+                point = pin_points[key]
+            xs.append(point[0])
+            ys.append(point[1])
+        if len(xs) < 2:
+            return None
+        return min(xs), max(xs), min(ys), max(ys)
+
+    def net_value(ni: int) -> int:
+        extents = net_extents(ni)
+        if extents is None:
             return 0
-        xs, ys = zip(*points)
-        return max(xs) - min(xs) + max(ys) - min(ys)
+        lo_x, hi_x, lo_y, hi_y = extents
+        return hi_x - lo_x + hi_y - lo_y
 
     values = [net_value(i) for i in range(len(connections))]
     current_value = sum(values)
@@ -609,20 +620,14 @@ def optimize(placement: Placement, *, iterations: int | None = None) -> Placemen
     x0, y0, x1, y1 = current.die_area
     bin_area = Fraction((x1 - x0) * (y1 - y0), bins * bins)
 
-    def net_spread(ni: int):
-        points = []
-        for key in connections[ni]:
-            if isinstance(key, int):
-                p = current.cells[key]
-                points.append(center(p))
-            else:
-                pin = next(p for p in current.pins if "PIN:" + p["name"] == key)
-                points.append((2 * pin["x"], 2 * pin["y"]))
-        if len(points) < 2:
+    def net_spread(ni: int, extents=None):
+        if extents is None:
+            extents = net_extents(ni)
+        if extents is None:
             return ()
-        xs, ys = zip(*points)
-        lo_x, hi_x = Fraction(min(xs), 2), Fraction(max(xs), 2)
-        lo_y, hi_y = Fraction(min(ys), 2), Fraction(max(ys), 2)
+        lo_x2, hi_x2, lo_y2, hi_y2 = extents
+        lo_x, hi_x = Fraction(lo_x2, 2), Fraction(hi_x2, 2)
+        lo_y, hi_y = Fraction(lo_y2, 2), Fraction(hi_y2, 2)
         ix0 = max(0, min(bins - 1, int((lo_x - x0) * bins / (x1 - x0))))
         ix1 = max(0, min(bins - 1, int((hi_x - x0) * bins / (x1 - x0))))
         iy0 = max(0, min(bins - 1, int((lo_y - y0) * bins / (y1 - y0))))
@@ -664,13 +669,18 @@ def optimize(placement: Placement, *, iterations: int | None = None) -> Placemen
         current.cells = candidate
         delta = 0
         replacements = {}
-        for ni in affected:
-            value = net_value(ni)
+        extents = {ni: net_extents(ni) for ni in affected}
+        for ni, extent in extents.items():
+            if extent is None:
+                value = 0
+            else:
+                value = extent[1] - extent[0] + extent[3] - extent[2]
             replacements[ni] = value
             delta += value - values[ni]
         value = current_value + delta
         candidate_density = density.copy()
-        candidate_spreads = {ni: net_spread(ni) for ni in affected}
+        candidate_spreads = {ni: net_spread(ni, extent)
+                             for ni, extent in extents.items()}
         for ni, spread in candidate_spreads.items():
             for index, weight in spreads[ni]:
                 candidate_density[index] -= weight
