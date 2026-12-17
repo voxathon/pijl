@@ -1,3 +1,63 @@
+## 2026-12-17 — current-tip CLI contracts and strict Stage-0 evidence handoff (silicon-core/9b8a)
+
+* **Exact baseline:** `98360ccb490f5b285750560ebf6411d538f971a8`
+  (`main` when this pass began). Use `PDK_ROOT=/opt/pdks`; the PDK installation
+  is read-only and was not edited. This is an evidence/handoff entry, **not a
+  Stage-0-green declaration**. Exhaustive per-PDK I/O/SVG evidence is being
+  refreshed by io/53c3 and family behavior/coverage by cells/cab3; audit/768e
+  and integrator/edf7 own reconciliation on one final integrated SHA.
+* **Installed pins rechecked read-only:** the three commands
+  `PDK_ROOT=/opt/pdks ciel ls --pdk-root=/opt/pdks --pdk-family=<family>`
+  returned gf180mcu `354ca965b3ea7bc881dc849e27f00d1e1d7a2376`, sky130
+  `354ca965b3ea7bc881dc849e27f00d1e1d7a2376`, and ihp-sg13g2
+  `e73adb8a0a0e1688de2d66f37b6e716291536a26`. Selected variants remain
+  gf180mcuD, sky130A and ihp-sg13g2 respectively, exactly as in `pdks.lock`.
+* **Focused CLI result on that exact SHA:**
+  `PYTHONPATH=packages/pijl-silicon/src:src PDK_ROOT=/opt/pdks UV_PROJECT_ENVIRONMENT=/tmp/pijl-core-venv uv run --no-project --with numpy --with scipy --with pytest --with pyglet pytest -q -m 'not slow' packages/pijl-silicon/tests/test_cli.py`
+  gave **19 passed, 2 deselected in 96.89s** before the two new adapter tests
+  below. All required command names are registered: `drc`, `place`, `route`,
+  `extract`, `render`, `score`, `sta`, `sim`, `cells`/`cellgen`, and
+  `score-grid`. Missing inputs return nonzero with a command-specific error;
+  JSON output is not replaced by success-looking null oracle claims.
+* **Real backend smoke, gf180mcu inverter only:** from `packages/pijl-silicon`,
+  with `PYTHONPATH=src:../../src PDK_ROOT=/opt/pdks` and the same uv environment,
+  `python -m pijl_silicon.cli place designs/inverter/v1/generic.json --pdk gf180mcu --seed 7 --def /tmp/core-cli/placed.def --json /tmp/core-cli/place.json`
+  then `... route /tmp/core-cli/placed.def --pdk gf180mcu --seed 7 --def /tmp/core-cli/routed.def --json /tmp/core-cli/route.json --gds /tmp/core-cli/routed.gds`
+  then `... extract /tmp/core-cli/routed.gds --pdk gf180mcu --top inverter --spice /tmp/core-cli/extracted.spice --json /tmp/core-cli/extract.json`
+  all exited 0. The route emitted real DEF/JSON/GDS and extraction emitted
+  JSON/SPICE with two devices. Extraction still says
+  `parasitics.status=not_implemented` and `oracle.magic/lvs=null`; this smoke
+  is **not** physical cleanliness, LVS, parasitic agreement or a stage claim.
+* **Current exact-SHA family inventory (generation/count command exited 0):**
+  gf180mcu **64 parts = 46 combinational + 18 sequential** (12 ff, 4 latch,
+  2 statetable); sky130 **154 = 121 + 33** (22 ff, 9 latch, 2 statetable);
+  ihp-sg13g2 **45 = 33 + 12** (5 ff, 5 latch, 2 statetable). These counts are
+  not a substitute for cells/cab3's exhaustive behavior assertions.
+
+  | PDK | GDS/LEF/DEF semantic-no-loss + second-pass bytes | every-cell nonempty SVG | family parts observed on this SHA |
+  |---|---|---|---|
+  | gf180mcu | pending io/audit exact-count run | pending io/audit exact-count run | 46 comb + 18 seq = 64 |
+  | sky130 | pending io/audit exact-count run | pending io/audit exact-count run | 121 comb + 33 seq = 154 |
+  | ihp-sg13g2 | pending io/audit exact-count run | pending io/audit exact-count run | 33 comb + 12 seq = 45 |
+
+  Installed-DEF applicability remains as recorded in OQ-014: a read-only
+  `find /opt/pdks -type f` for `*.def`/`*.def.gz` found no vendor corpus.
+  Engine-generated legal DEF controls must be labeled as such, not as vendor
+  DEF evidence. Do not combine the older 759-cell/264-family historical audit
+  with this SHA and call it final evidence.
+* **Known REDs/holds at handoff:** route fix `a8337d651f` is integrated, but
+  oracle/74bc reports the GF180 resolved-short control still has
+  `pair.valid=False` and is diagnosing the source without changing the
+  `854c0b...` expectation. Previously reproduced real sky130 nand2/v2 B and
+  half_adder/v3 A routing remain RED until current-tip owners prove otherwise.
+  extract/ce54 still owes current-tip extraction/RC validation; extracted wire
+  parasitics are not silently complete. Main still has the pre-STA-candidate
+  distributed-RC behavior; sta/07f2's candidate `0e1542cf77` has focused
+  **2 passed** and full STA **43 passed**, but is not part of this baseline.
+  netgen/Magic agreement holds and all ordered-done restrictions remain.
+  Sky130 routed physical-wrapper Magic DRC/netgen LVS is **Stage 3**, not a
+  Stage-0 blocker; no check was weakened and no PROCTOR SIGN-OFF was written.
+
 ## 2026-12-16 — exact main a4cf2c2f81 integration status (silicon-core/8e73)
 
 * **Bookkeeping baseline:** exact current main is

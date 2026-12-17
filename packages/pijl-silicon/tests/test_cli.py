@@ -257,3 +257,57 @@ def test_sta_output_creates_missing_parent(tmp_path, monkeypatch, capsys):
     report = json.loads(output.read_text(encoding="utf-8"))
     assert report["format"] == "pijl-silicon-sta"
     assert capsys.readouterr().out == ""
+
+
+def test_route_cli_forwards_every_output_to_the_backend(tmp_path, capsys, monkeypatch):
+    """The CLI is a thin adapter; route owns DEF/GDS/JSON serialization."""
+    seen = {}
+
+    class Result:
+        def json(self):
+            raise AssertionError("stdout serialization must not duplicate --json output")
+
+    def fake_route_file(source, silicon_pdk, *, seed, def_output, json_output, gds_output):
+        seen.update(source=source, pdk=silicon_pdk.name, seed=seed,
+                    def_output=def_output, json_output=json_output, gds_output=gds_output)
+        for output in (def_output, json_output, gds_output):
+            Path(output).write_bytes(b"backend output\n")
+        return Result()
+
+    monkeypatch.setattr("pijl_silicon.route.route_file", fake_route_file)
+    outputs = {kind: tmp_path / f"routed.{kind}" for kind in ("def", "json", "gds")}
+    assert main(["route", "placed.def", "--pdk", "gf180mcu", "--seed", "17",
+                 "--def", str(outputs["def"]), "--json", str(outputs["json"]),
+                 "--gds", str(outputs["gds"])]) == 0
+    assert capsys.readouterr().out == ""
+    assert seen == {"source": "placed.def", "pdk": "gf180mcu", "seed": 17,
+                    "def_output": outputs["def"], "json_output": outputs["json"],
+                    "gds_output": outputs["gds"]}
+    assert all(path.read_bytes() == b"backend output\n" for path in outputs.values())
+
+
+def test_extract_cli_forwards_top_and_both_outputs(tmp_path, capsys, monkeypatch):
+    seen = {}
+
+    class Result:
+        def json(self):
+            raise AssertionError("stdout serialization must not duplicate --json output")
+
+    def fake_extract_file(source, silicon_pdk, top=None, *, spice_output, json_output):
+        seen.update(source=source, pdk=silicon_pdk.name, top=top,
+                    spice_output=spice_output, json_output=json_output)
+        Path(spice_output).write_text("* backend SPICE\n", encoding="utf-8")
+        Path(json_output).write_text('{"oracle":{"magic":null,"lvs":null}}\n', encoding="utf-8")
+        return Result()
+
+    monkeypatch.setattr("pijl_silicon.extract.extract_file", fake_extract_file)
+    spice = tmp_path / "extracted.spice"
+    report = tmp_path / "extract.json"
+    assert main(["extract", "routed.gds", "--pdk", "sky130", "--top", "inverter",
+                 "--spice", str(spice), "--json", str(report)]) == 0
+    assert capsys.readouterr().out == ""
+    assert seen == {"source": "routed.gds", "pdk": "sky130", "top": "inverter",
+                    "spice_output": spice, "json_output": report}
+    assert spice.read_text(encoding="utf-8") == "* backend SPICE\n"
+    assert json.loads(report.read_text(encoding="utf-8"))["oracle"] == {
+        "magic": None, "lvs": None}
