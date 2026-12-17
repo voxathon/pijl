@@ -2691,3 +2691,96 @@ owned oracle correction is justified by this experiment; this is an
 intentional placement-lineage incompatibility with the old byte identity,
 not repeated-run drift or an oracle failure.  No freeze, sign-off, skip,
 stage, parity, score or RV32E claim follows.
+
+## OQ-004 continuation — independent current-main GF180 NAND2 seed disposition
+
+Independent clean-archive probe on exact main
+`c18282ff49a70db5da284c2688aca2fd26ac8651`. No oracle, production,
+design/reference, expectation, fixture or PDK file was modified. The archive
+and all outputs were outside the source worktree, with
+`PDK_ROOT=/opt/pdks`, `PYTHONDONTWRITEBYTECODE=1`, and the archived
+`packages/pijl-silicon/src` on `PYTHONPATH`. The design was the archived
+`packages/pijl-silicon/designs/nand2/v2/gf180mcu.json`, SHA-256
+`d432e7cd28484faf3c1af416538c9d7189ebe0b22c003a32ce424e024287b23a`.
+
+For each seed, the commands, run from the archive root, were:
+
+```sh
+uv run --no-project --with numpy python -m pijl_silicon.cli place \
+  packages/pijl-silicon/designs/nand2/v2/gf180mcu.json --pdk gf180mcu \
+  --seed SEED --def OUT/placed.def --json OUT/placed.json
+uv run --no-project --with numpy python -m pijl_silicon.cli route \
+  OUT/placed.def --pdk gf180mcu --seed SEED --def OUT/routed.def \
+  --gds OUT/routed.gds --json OUT/routed.json
+```
+
+Seed 0 placed successfully but route returned 1 before producing GDS:
+
+```text
+pijl silicon: route: net __port/nand2/2/0 cannot reach
+('nand2/4', 'A2') without crossing LEF OBS, another pin, or a prior net
+```
+
+This is a route reachability failure, not an oracle comparison. Seed 23 placed
+and routed successfully: 3 routed nets, 0 unrouted, 4 vias, 43770 DBU
+wirelength. Its `routed.def`, `routed.gds` and `routed.json` SHA-256 values
+were respectively
+`6f38eced44c22b4fcd460bf43386d2f7466dd7bdb7bf49e4241b18cadda369de`,
+`f1681cce53b125f54dbcb74810c815d32cba42982f31634f4821f4be65fe8b8e`
+and
+`a6dfa12a92ee2ebe231aff361b949f50e866e92c7419ba24524a60966d2c54a3`.
+
+For a fully resolved independent reference, a temporary file outside the
+source archive contained this wrapper followed by the verbatim installed
+`.SUBCKT gf180mcu_fd_sc_mcu7t5v0__nand2_1` through `.ENDS` from
+`gf180mcuA/libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice`:
+
+```spice
+.SUBCKT nand2 A1 A2 ZN VDD VSS VNW VPW
+X0 A1 A2 ZN VDD VNW VPW VSS gf180mcu_fd_sc_mcu7t5v0__nand2_1
+.ENDS nand2
+```
+
+The temporary reference SHA-256 was
+`d5e4a90dc5eb1ad8bbe542cd5bd93c08b31f80ea6a278f5d1a7c004f7eed1a70`;
+its unresolved-subcircuit and missing-port diagnostics were both empty. The
+unchanged oracle command was:
+
+```sh
+uv run --no-project python packages/pijl-silicon/oracle/layout_verification.py \
+  gf180mcu --cell nand2 --gds OUT/routed.gds --reference OUT/reference.spice \
+  --evidence-dir OUT/evidence-spice --json OUT/oracle-spice.json
+```
+
+It returned 1: `valid=false`, `drc_clean=false`, `lvs_match=false`, and
+`negative_control_detected=false`. Magic returned 0 but reported exactly two
+`Metal1 minimum area < 0.1444um^2 (M1.3)` violations, at nanometre boxes
+approximately `[-190, 8830, -130, 9090]` and
+`[-190, 9390, -130, 9650]`. Independent inspection of the emitted top-level
+GDS boundaries found an A and a B Metal1 via pad, each nominally
+`0.38 x 0.26 um` at `x=-0.19..0.19 um`, extending beyond the top-cell die edge
+at `x=0`; Magic retains only the approximately `0.06 x 0.13 um` fragments in
+those two marker boxes. The original geometry and DRC result remain RED; no
+fill, clipping, enlarged pin, or DRC waiver was introduced.
+
+The same GDS was extracted with unchanged Magic. Netgen's positive comparison
+reported `Circuits match uniquely`, `Netlists match uniquely`, and
+`Cell pin lists are equivalent` for both the leaf and wrapper; comparison log
+SHA-256 was
+`f0f559298ca5388bce98158943f69b543cc74a60cd6ca911bcbb80391081c1e8`.
+It still reported wrapper pin-name mismatches `ZN|y`, `A1|a`, and `A2|b`.
+The physical GDS has only one NAND2 instance, so the extracted top wrapper is
+`X... VDD VSS y a b VNW VPW ...`; the generic top names are not converted to
+the installed GF180 primitive's `A1/A2/ZN` spellings. This is positive
+connectivity evidence only, not a clean LVS result.
+
+The unchanged removed-device control removed the wrapper's only `X0`, not a
+leaf transistor. Netgen consequently reported an empty reference wrapper and
+`Not checked`; `negative_control_detected=false` is correct and that control
+must not be counted as a completed detected negative. In the first invocation
+the byte-identical temporary reference was named `nand2.reference.cdl`; this
+Debian netgen-lvs rejected that suffix with `ReadNetlist: don't know type of
+file`. Renaming only the temporary copy to `nand2_reference.spice` produced
+the comparison above. No installed file or oracle predicate was changed to do
+so, and no fixture or frozen status is implied. OQ-017 and all pre-existing
+REDs are unchanged.
