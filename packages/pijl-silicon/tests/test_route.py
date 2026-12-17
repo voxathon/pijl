@@ -834,3 +834,49 @@ def test_real_gf180mcu_nand2_seed_zero_retries_constrained_order():
     assert [net.name for net in result.nets] == [
         "__port/nand2/2/0", "__port/nand2/1/0", "__port/nand2/3/0"]
     assert {net.name for net in result.nets} == {net.name for net in placed.def_document().nets}
+
+
+@slow
+def test_sky130_point_layers_survive_json_def_and_gds(tmp_path):
+    """LEF indices are not positional indices into reversed display order."""
+    from pijl_silicon.place import place
+    from pijl_silicon.route.gds import write_routed_gds
+
+    silicon_pdk = pdk.load("sky130")
+    design = json.loads((Path(__file__).parents[1] /
+                         "designs/inverter/v2/sky130.json").read_text())
+    placed = place(silicon_pdk, design, seed=0, iterations=0)
+    result = route(placed.def_document(), silicon_pdk, seed=0)
+    names = {layer.index: layer.name for layer in result.layers}
+    assert names[0] == "li1" and names[1] == "met1"
+    report = json.loads(result.json())
+    assert report["layers"][0]["name"] == "li1"
+    for net, emitted in zip(result.nets, report["nets"]):
+        assert [point["layer"] for point in emitted["points"]] == [
+            names[point.layer] for point in net.points]
+    assert result.nets[0].points[0].layer == 1
+    assert report["nets"][0]["points"][0]["layer"] == "met1"
+    assert report["nets"][0]["points"][-1]["layer"] == "li1"
+
+    output = tmp_path / "inverter.def"
+    route_file(placed.def_document(), silicon_pdk, seed=0, def_output=output)
+    text = output.read_text()
+    assert "+ ROUTED met1 ( * * ) ( 1380 * )" in text
+    assert "+ NEW li1 ( * * )" in text
+    assert defio.dumps(defio.parse(defio.dumps(defio.read(output)))) == defio.dumps(defio.read(output))
+
+    gds = tmp_path / "inverter.gds"
+    again = tmp_path / "again.gds"
+    write_routed_gds(result, gds, silicon_pdk)
+    write_routed_gds(route(placed.def_document(), silicon_pdk, seed=0), again, silicon_pdk)
+    assert gds.read_bytes() == again.read_bytes()
+
+
+def test_layer_index_lookup_uses_declared_indices_not_tuple_position():
+    from pijl_silicon.route import layer_by_index
+    layers = (RoutingLayer("met1", 1, "HORIZONTAL", 1, 0, 1, 1),
+              RoutingLayer("li1", 0, "VERTICAL", 1, 0, 1, 1))
+    assert layer_by_index(layers, 0).name == "li1"
+    assert layer_by_index(layers, 1).name == "met1"
+    with pytest.raises(RouteError, match="unknown routing layer index 2"):
+        layer_by_index(layers, 2)

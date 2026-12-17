@@ -6,7 +6,7 @@ from pathlib import Path
 from ..io import gds as io
 from ..io import lef
 from .geometry import pin_access
-from . import _top_pin_geometry, _via_models, _path_geometry
+from . import _top_pin_geometry, _via_models, _path_geometry, layer_by_index
 
 # LEF routing/via names to source-tracked Magic raw-GDS names.  This table is
 # deliberately explicit: numeric layer guessing and unknown-layer fallbacks
@@ -180,7 +180,7 @@ def net_gds_boxes(result, pdk, *, gds_db_unit: float | None = None):
                 assert box.layer_name is not None
                 layer_name=box.layer_name
             else:
-                layer_name=result.layers[box.layer].name
+                layer_name=layer_by_index(result.layers, box.layer).name
             out.append((net.name,resolve(layer_name),
                         (coord(box.x0),coord(box.y0),coord(box.x1),coord(box.y1))))
     return tuple(out)
@@ -189,7 +189,7 @@ def net_gds_boxes(result, pdk, *, gds_db_unit: float | None = None):
 def write_routed_gds(result, path, pdk):
     resolve=mappings(pdk)
     # Validate all mappings before creating an output file.
-    used={l.name for n in result.nets for p in n.points for l in [result.layers[p.layer]]}
+    used={l.name for n in result.nets for p in n.points for l in [layer_by_index(result.layers, p.layer)]}
     via_models = _via_models(pdk, result.layers)
     used |= {name for model in via_models.values() for name, _ in model.rectangles}
     used |= {via.cut for net in result.nets for via in net.vias}
@@ -204,7 +204,7 @@ def write_routed_gds(result, path, pdk):
     for net in result.nets:
         route_boxes[net.name]=[
             ((box.layer_name if box.layer is None
-              else result.layers[box.layer].name),
+              else layer_by_index(result.layers, box.layer).name),
              (box.x0,box.y0,box.x1,box.y1))
             for box in _path_geometry(net,result.layers,via_models,unit)]
     # Power/body pins not present in placed DEF still need physical wrapper
@@ -252,7 +252,7 @@ def write_routed_gds(result, path, pdk):
         # point (sky130 top I/Os are placed on li1 but access through mcon to
         # met1); choosing that later segment would emit MET1PIN where Magic
         # requires LIPIN and silently lose the top-level port.
-        pin_layer = result.layers[point.layer].name.lower()
+        pin_layer = layer_by_index(result.layers, point.layer).name.lower()
         same_layer=[item for item in candidates
                     if item[0].lower() == pin_layer]
         if not same_layer:
