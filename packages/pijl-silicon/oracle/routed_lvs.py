@@ -29,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from layout_verification import compare_netlists, execute_magic, paths, sha256
 from netgen_controls import device_edit_preflight, remove_one_device, subcircuit_span
 from routed_pin_aliases import analyze_def_pin_aliases
+from routed_alias_netgen import verify_explicit_aliases
 
 SCHEMA = "pijl-silicon-routed-lvs/v2"
 DESIGNS = {
@@ -196,6 +197,38 @@ def verify_routed(gds: Path, design: str, evidence: Path, *,
             routed_def, design, child, reference, extracted,
             top_result.get("comparison_log_tail", ""), pdk_root=pdk_root,
             strict_result=top_result, negative_result=top_negative_result)
+        # Netgen initializes node classes during compare.  Apply the exact
+        # DEF/LEF aliases only after that comparison, then require every
+        # native equate to succeed and a fresh unique verification.  The
+        # original strict report and physical labels remain unchanged.
+        bindings = alias.get("bindings", [])
+        setup = paths(pdk_root, "gf180mcu")["netgen"]
+        alias_pairs = [(b["reference"], b["layout"]) for b in bindings]
+        top_alias = verify_explicit_aliases(
+            reference=reference, extracted=extracted, cell=design, aliases=alias_pairs,
+            setup=setup, workspace=evidence / "logical_top_alias_netgen",
+            netgen=netgen) if alias.get("binding_valid") else {
+                "valid": False, "returncode": None, "design": design, "equates": [],
+                "failure": "DEF/LEF alias binding validation failed"}
+        negative_alias = verify_explicit_aliases(
+            reference=negative, extracted=extracted, cell=design, aliases=alias_pairs,
+            setup=setup, workspace=evidence / "logical_top_removed_alias_netgen",
+            netgen=netgen) if alias.get("binding_valid") else {
+                "valid": False, "returncode": None, "design": design, "equates": [],
+                "failure": "DEF/LEF alias binding validation failed"}
+        negative_alias_ok = (negative_alias.get("returncode") == 0
+                             and negative_alias.get("valid") is False
+                             and negative_alias.get("all_equates_succeeded") is True
+                             and negative_alias.get("verify_completed") is True
+                             and negative_alias.get("verify_equivalent") == "0")
+        report["controls"]["logical_top_alias_netgen"] = top_alias
+        report["controls"]["logical_top_removed_alias_netgen"] = negative_alias
+        alias = analyze_def_pin_aliases(
+            routed_def, design, child, reference, extracted,
+            top_result.get("comparison_log_tail", ""), pdk_root=pdk_root,
+            strict_result=top_result, negative_result=top_negative_result,
+            netgen_result=top_alias)
+        alias_negative_ok = (top_negative_ok and negative_alias_ok)
         alias_valid = (child_ok and alias["binding_valid"] and alias["valid"]
                        and negative_ok and top_negative_ok)
         report["def_pin_alias_evidence"] = alias

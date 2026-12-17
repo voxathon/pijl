@@ -3445,3 +3445,47 @@ Commands after the local comparator correction:
 = 3 passed, 103 deselected. The real `evidence` command still exits 1 with the
 same two `output_slew_s` errors. All generated artifacts are scratch-only
 under `$XDG_CACHE_HOME`, not committed and not frozen.
+
+## OQ-004 continuation — explicit post-compare netgen aliases (oracle/ca06)
+
+Main `49361d9925` preserved strict GF180 wrapper pin mismatches and only
+independently analyzed DEF/LEF bindings.  Netgen 1.5.133 experiments established
+that ordered `equate classes` declarations made *before* `lvs` are discarded by
+`compare` when it initializes node classes.  They are not valid alias evidence:
+good, swapped and duplicated ordered lists all printed `Circuits match uniquely`.
+The supported native sequence for these populated wrappers is ordinary `lvs`,
+then exact `equate nodes "-circuit1 <cell>" <layout-pin> "-circuit2 <cell>"
+<reference-pin>` for each independently proven DEF/LEF binding, then
+`verify equivalent`.  No netlist, physical label, setup file or PDK is modified.
+
+The new `oracle/routed_alias_netgen.py` requires every equate status to be `1`,
+a completed verification result (`0` or `1`, never a Tcl/netgen diagnostic), and
+result `1` for a positive alias comparison.  The original strict `lvs_match`
+and CLI exit remain RED.  A removed-child alias control is required to complete
+verification with result `0`; equate failures are not themselves accepted as
+fault detection because netgen may return `Unable to equate` after a bad initial
+comparison.  Installed-netgen unit controls show exact aliases pass, swapped
+aliases mismatch, an unknown layout pin fails, and an empty reference has
+incomplete verification and fails closed.
+
+Reproduction on current-main regenerated GF180 inverter seed 0 and NAND2 seed
+23 (same source GDS SHA256 values as OQ-004 prior evidence):
+
+```
+PDK_ROOT=/opt/pdks python3 oracle/routed_lvs.py inverter \
+  --gds $W/inv.gds --routed-def $W/inv_r.def \
+  --evidence-dir $W/inv_new_evidence --json $W/inv_new_report.json
+PDK_ROOT=/opt/pdks python3 oracle/routed_lvs.py nand2 \
+  --gds $W/nand.gds --routed-def $W/nand_r.def \
+  --evidence-dir $W/nand_new_evidence --json $W/nand_new_report.json
+```
+
+Both returned 1.  In both reports `child_lvs_match=true`, original strict
+`lvs_match=false`, the original physical pin mismatch rows remain, and explicit
+`logical_connectivity_match=true`.  Positive inverter equates were `[1,1]`,
+NAND2 `[1,1,1]`; both final verifications were `1`.  Removed-device positive
+strict controls stayed RED, and removed-device alias verifications were `0`.
+`valid=false` remains because this is explicit connectivity evidence, not a
+renamed/normalized strict pin-table LVS pass.  Non-slow `tests/test_oracle.py`
+reproduced 87 passed, 25 deselected.  This is comparison evidence only, not LVS
+sign-off, stage, parity, freeze or PROCTOR approval.

@@ -1194,11 +1194,14 @@ class DefPinAliasTests(unittest.TestCase):
         raw += "Circuits match uniquely.\nNetlists match uniquely.\nLVS Done.\n"
         routed_def = root / f"{design}.def"
         routed_def.write_text(def_source)
+        bindings = [{"reference": left, "layout": right} for left, right in rows]
         return module.analyze_def_pin_aliases(
             routed_def, design, spec["child"], reference, extracted, raw,
             pdk_root=Path("/opt/pdks"), unique_match=unique,
             negative_result={"returncode": 0, "valid": False,
-                             "mismatch_valid": True, "not_checked_reported": False})
+                             "mismatch_valid": True, "not_checked_reported": False},
+            netgen_result={"returncode": 0, "valid": True, "cell": design,
+                           "aliases": bindings})
 
     def setUp(self):
         self.tempdir = tempfile.TemporaryDirectory()
@@ -2387,3 +2390,56 @@ def test_extracted_comparator_retains_red_slew_and_missing_oracle():
         (work / "reference.json").write_text(json.dumps({"status": "error"}), encoding="utf-8")
         with pytest.raises(Exception):
             module.compare(work)
+
+
+class ExplicitNetgenAliasTests(unittest.TestCase):
+    """Exercise installed netgen with tiny standalone subcircuits."""
+    def setUp(self):
+        self.tempdir = tempfile.TemporaryDirectory()
+        self.root = Path(self.tempdir.name)
+        self.layout = self.root / "layout.spice"
+        self.reference = self.root / "reference.spice"
+        self.layout.write_text(
+            ".subckt inverter I ZN VDD VSS VNW VPW\n"
+            "X0 I ZN VDD VSS VNW VPW child\n.ends inverter\n"
+            ".subckt child I ZN VDD VSS VNW VPW\n"
+            "M0 ZN I VSS VSS nfet_05v0 w=0.65u l=0.5u\n"
+            "M1 ZN I VDD VDD pfet_05v0 w=1u l=0.5u\n.ends child\n")
+        self.reference.write_text(
+            ".subckt inverter a y VDD VSS VNW VPW\n"
+            "X0 a y VDD VSS VNW VPW child\n.ends inverter\n"
+            ".subckt child a y VDD VSS VNW VPW\n"
+            "M0 y a VSS VSS nfet_05v0 w=0.65u l=0.5u\n"
+            "M1 y a VDD VDD pfet_05v0 w=1u l=0.5u\n.ends child\n")
+        self.setup = Path("/opt/pdks/gf180mcuA/libs.tech/netgen/gf180mcuA_setup.tcl")
+
+    def run_alias(self, name, aliases):
+        module = load("routed_alias_netgen")
+        return module.verify_explicit_aliases(
+            reference=self.reference, extracted=self.layout, cell="inverter",
+            aliases=aliases, setup=self.setup, workspace=self.root / name)
+
+    def test_good_alias_verifies_and_wrong_alias_is_mismatch(self):
+        good = self.run_alias("good", [("a", "I"), ("y", "ZN")])
+        self.assertEqual(good["returncode"], 0)
+        self.assertEqual(good["equate_results"], ["1", "1"])
+        self.assertTrue(good["verify_completed"])
+        self.assertTrue(good["valid"], good.get("stdout_tail"))
+        self.assertTrue(good["initial_strict_pin_mismatch_reported"])
+        wrong = self.run_alias("wrong", [("a", "ZN"), ("y", "I")])
+        self.assertEqual(wrong["returncode"], 0)
+        self.assertTrue(wrong["verify_completed"])
+        self.assertFalse(wrong["valid"])
+
+    def test_missing_alias_and_incomplete_verify_are_fail_closed(self):
+        wrong_pin = self.run_alias("missing", [("a", "NOT_A_PIN"), ("y", "ZN")])
+        self.assertFalse(wrong_pin["valid"])
+        empty = self.root / "empty.spice"
+        empty.write_text(".subckt inverter a y VDD VSS VNW VPW\n.ends inverter\n")
+        module = load("routed_alias_netgen")
+        result = module.verify_explicit_aliases(
+            reference=empty, extracted=self.layout, cell="inverter",
+            aliases=[("a", "I"), ("y", "ZN")], setup=self.setup,
+            workspace=self.root / "empty")
+        self.assertFalse(result["valid"])
+        self.assertFalse(result["verify_completed"])
