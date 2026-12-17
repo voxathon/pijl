@@ -94,6 +94,21 @@ def materialize_reference(design: str, workspace: Path, *,
     return destination, provenance
 
 
+def alias_negative_control_detected(result: dict[str, Any]) -> bool:
+    """Require a fresh native mismatch, not successful equates on damaged circuits.
+
+    Netgen can reject ``equate nodes`` after the initial comparison has already
+    flattened non-matching subcircuits.  Such an ``Unable`` result is not fault
+    detection by itself: the caller must independently require the ordinary
+    strict removed-device mismatch.  Here, only a completed final verification
+    that still disagrees qualifies the alias-aware control.
+    """
+    return bool(result.get("returncode") == 0
+                and result.get("valid") is False
+                and result.get("verify_completed") is True
+                and result.get("verify_equivalent") == "0")
+
+
 def _comparison_summary(result: dict[str, Any]) -> dict[str, Any]:
     """Retain the full logs separately while exposing exact strict predicates."""
     keys = ("command", "returncode", "valid", "mismatch_valid",
@@ -216,11 +231,11 @@ def verify_routed(gds: Path, design: str, evidence: Path, *,
             netgen=netgen) if alias.get("binding_valid") else {
                 "valid": False, "returncode": None, "design": design, "equates": [],
                 "failure": "DEF/LEF alias binding validation failed"}
-        negative_alias_ok = (negative_alias.get("returncode") == 0
-                             and negative_alias.get("valid") is False
-                             and negative_alias.get("all_equates_succeeded") is True
-                             and negative_alias.get("verify_completed") is True
-                             and negative_alias.get("verify_equivalent") == "0")
+        # Positive aliases require every native equate.  A deliberately damaged
+        # circuit can instead make equates fail after netgen flattens unmatched
+        # children; only the fresh final mismatch (plus top_negative_ok below)
+        # validates that negative control.
+        negative_alias_ok = alias_negative_control_detected(negative_alias)
         report["controls"]["logical_top_alias_netgen"] = top_alias
         report["controls"]["logical_top_removed_alias_netgen"] = negative_alias
         alias = analyze_def_pin_aliases(
