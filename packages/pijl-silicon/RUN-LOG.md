@@ -1,3 +1,72 @@
+## 2026-12-17 — exact main e4bfcb9769 integration and strict-RED handoff (silicon-core/589d)
+
+* **Bookkeeping baseline:** exact main/HEAD is
+  `e4bfcb9769c2976d1dc65ebd70b1f2fbc91dbeec`. Use **`PDK_ROOT=/opt/pdks`**;
+  the read-only PDK installation was not edited. This is a documentation-only
+  consolidation of integrated commits and current owner reports; this owner ran
+  no tests. Branch results below are not relabeled as exact-main results.
+* **Integrated at this exact tip:** `afdfa82486` integrates oracle execution and
+  isolated-wire RC evidence through `4484b91bb8`; `a53aa3032c` integrates STA
+  source `73ff24f523` (producer full owned suite **45 passed**, including hold
+  and setup-coverage gating); `90f8f8c1c9` integrates simulator source
+  `810fcdfc1f` (persistent sequential events and strict transient
+  observations); and `e4bfcb9769` integrates placement source `ca6905a5de`
+  (DEF-origin/LEF-geometry and core sizing). Focused passes do not satisfy the
+  ordered stage checks, and no stage is green here.
+* **Stage 0 remains actively audited and incomplete.** The latest independent
+  bounded audit was on exported main
+  `b0ac91940c09772b70c51cbb747a75342ede6fd5`, not this tip: unfiltered
+  `tests/test_gds.py` was **15 passed/1239.44s** and `tests/test_render.py` was
+  **5 passed/296.88s**, covering **759/759** cells (229 GF180, 446 sky130, 84
+  IHP), with no deselection or skips. Cellgen/cells/LEF/DEF and PDK/CLI audit
+  runs had not completed in that report. Installed-vendor DEF evidence remains
+  **0/0/0** (OQ-014); synthetic DEF tests do not replace that missing corpus.
+  Therefore there is still no single-exact-SHA, all-three-PDK Stage-0 verdict
+  covering every required semantic round-trip, second-pass byte-stability,
+  render and combinational/sequential-part check.
+* **sky130 DRC is still RED.** Integrated oracle source `8c6d345e2b` records
+  complete-execution inverter/NAND2 comparisons: GF180 and IHP agree for those
+  selected cells, while sky130 retains Magic `LU`/`nwell` versus pijl `li.c2`
+  disagreement. Separately, route/222d's live real-routed-wrapper Magic
+  `drc why` investigation reports **16 met1.2 corner gaps at y2520–2610**; its
+  regression/fix work was not committed or validated at this observation. The
+  selected-cell result is not full-library DRC agreement and the 16-violation
+  wrapper result is not cleared by LVS controls.
+* **Strict sequential simulation comparisons remain RED.** Main's
+  `810fcdfc1f` adds the candidate history/comparator but explicitly makes no
+  analog-agreement claim. Ready oracle `cb120bd326` adds an independent generic
+  ngspice transient runner; all six real three-PDK DFF/async-reset references
+  completed validly without timeout, and **all six comparisons have
+  `agree=false`**. Each six-event DFF case differs at event 0 (candidate X
+  versus analog power-up logic); each four-event async-reset case retains three
+  X mismatches. Ready simulator `72a3681670` also records an explicit slow
+  GF180 DFF regression, **1 failed/483.84s**, with **2/6** mismatches (event 0
+  X versus near-zero analog, and event 2 switch 0 versus **1.79999396 V**).
+  No timeout, missing sample, X value or threshold is hidden to claim parity.
+* **Extraction/RC remains strict RED despite corrected probes.** Main's
+  independent isolated 200x230nm GF180 M1 comparison is Magic **35.7497aF**
+  versus pijl **35.749704aF** (agreement to Magic printed precision), while the
+  deliberate **1e-9aF** comparison remains RED. GF M1 area/perimeter constants
+  are validated, but `defaultsidewall allm1 metal1 33.896 0.034`—33.896aF/um
+  with 0.034um offset—remains unmodeled and under deterministic investigation;
+  no expectation fitting is allowed. The old ~215aF versus 125.0959416aF pair
+  is not a like-for-like target. On this exact main, extract/bee1's focused
+  GF180 public-port/child-alias test passed (**1 passed/121.53s**), so the old
+  `via_count 2 != 0` no longer reproduces there; that focused result is not RC
+  parity or a full extraction-suite pass.
+* **Ready work still awaiting integration at this baseline:** oracle
+  `cb120bd326` (independent transient runner, focused **4 passed/1.50s**, real
+  comparisons RED above); route `93060cb434` (same-net skip restored inside the
+  partition loop, focused **4 passed,33 deselected/0.58s**, full non-slow route
+  **24 passed,13 deselected/29.73s**, not original-GF-control green); placement
+  `cd6b95eb60` (performance/cache handoff reported **4 passed/104
+  deselected**); and simulator `72a3681670` (non-slow focused **5
+  passed/2.26s**, slow real comparison RED above). These commits are outside
+  the exact baseline until merged; the integrator owns review/publication.
+* No check, score, fixture, oracle, OPEN-QUESTIONS entry or tolerance was
+  changed. Oracle/RV32E proctor gates are unchanged. No oracle freeze, RV32E
+  benchmark status, ordered-stage completion or **PROCTOR SIGN-OFF** is claimed.
+
 ## 2026-12-17 — PDK pin reporting corrections (silicon-core/6f89)
 
 * **Exact baseline:** `98360ccb490f5b285750560ebf6411d538f971a8`; use
