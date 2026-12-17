@@ -3166,3 +3166,109 @@ Observations, limited strictly to these runs:
 This evidence leaves extraction agreement unclaimed. In particular, it neither
 validates nor invalidates pijl's current exposed-edge approximation, and it does
 not establish distributed RC, shielding, well, overlap, or sideoverlap coverage.
+
+## OQ-004 continuation — current-main routed logical-top label ownership (oracle/49a5)
+
+On main `ef7f08b0f7b0c294ae8421b5759fd9700a2584a6`, with read-only
+`PDK_ROOT=/opt/pdks`, I regenerated both artifacts without changing route,
+extraction, PDK or design data:
+
+```
+PYTHONPATH=src uv run --no-project --with numpy python -m pijl_silicon.cli \
+  place designs/inverter/v2/gf180mcu.json --pdk gf180mcu --seed 0 \
+  --def <work>/inv.def --json <work>/inv_place.json
+PYTHONPATH=src uv run --no-project --with numpy python -m pijl_silicon.cli \
+  route <work>/inv.def --pdk gf180mcu --seed 0 --def <work>/inv_r.def \
+  --json <work>/inv_route.json --gds <work>/inv.gds
+```
+
+The same commands with `designs/nand2/v2/gf180mcu.json` and seed 23 produced
+the second artifact.  The resulting hashes are:
+
+| artifact | SHA-256 |
+| --- | --- |
+| inverter routed GDS | `33a8dde89bb0e2e396c33c50ca66c1cd185f773d5b2edeb02b2d6aafd50c4a73` |
+| inverter routed DEF | `3f32059f60bdf5e4a204d380cc7dcf11aee83da07f13ce4c332e1ae552918807` |
+| NAND2 routed GDS | `9d14e0089c871f2c24fcfb949e3af9e2daeb2caed607effaa42179ec8fb69ab5` |
+| NAND2 routed DEF | `3efde0c31f2dfc6458218bb16f16b98858a1a1a3155fde0d47d710111194f09b` |
+
+I then ran the independent oracle, unmodified:
+
+```
+PDK_ROOT=/opt/pdks python3 oracle/routed_lvs.py inverter --gds <work>/inv.gds \
+  --evidence-dir <work>/inv_evidence --json <work>/inv_report.json
+PDK_ROOT=/opt/pdks python3 oracle/routed_lvs.py nand2 --gds <work>/nand.gds \
+  --evidence-dir <work>/nand_evidence --json <work>/nand_report.json
+```
+
+Both commands returned 1 and `valid=false`; this is RED compatibility
+evidence, not an LVS sign-off.  In both cases Magic DRC was clean, the strict
+transistor-child comparison matched uniquely, and the removed-child control
+completed with `valid=false`, `mismatch_valid=true` and
+`not_checked_reported=false`.  The independent logical-top comparison also
+reported unique circuit/netlist matches but strict `valid=false` because its
+actual pin table contained these rows:
+
+| design | reference pin | layout pin |
+| --- | --- | --- |
+| inverter | `y` | `ZN` |
+| inverter | `a` | `I` |
+| NAND2 | `y` | `ZN` |
+| NAND2 | `a` | `A1` |
+| NAND2 | `b` | `A2` |
+
+The exact generated DEF pins remain logical `a`, `b`, `y`, with DEF net
+connections to child pins `I`/`ZN` or `A1`/`A2`/`ZN`.  Magic's extracted
+inverter top is:
+
+```
+.subckt inverter I ZN VDD VSS VNW VPW
+Xgf180mcu_fd_sc_mcu7t5v0__inv_1_0 VSS ZN I VDD VNW VPW gf180mcu_fd_sc_mcu7t5v0__inv_1
+.ends
+```
+
+The extracted NAND2 top likewise starts `.subckt nand2 A1 A2 ZN VDD VSS VNW
+VPW`.  `src/pijl_silicon/route/gds.py::physical_port_names` explicitly maps
+GF180 logical `a`/`b`/`y` to `A1`/`A2`/`ZN` (or `I`/`ZN`), and
+`write_routed_gds` emits those translated names as the top GDS TEXT.  This is
+therefore upstream route/GDS wrapper-label behavior, not oracle-owned netlist
+normalization or an incorrect independent reference.  The oracle must retain
+the logical wrapper's names and the strict pin-table mismatch.  The precise
+route-side fix is to emit top-level signal TEXT using the logical DEF pin
+names while retaining child instance pin names inside the placed cell; this
+requires route ownership and review, not a verifier alias.
+
+The independent short-control test's original hash assertion was left intact
+and rerun with:
+
+```
+PDK_ROOT=/opt/pdks PYTHONPATH=src uv run --no-project --with numpy \
+  --with pytest python -m pytest tests/test_oracle.py -q \
+  -k real_magic_and_netgen_detect_short_not_just_not_checked
+```
+
+It returned 1 before executing Magic: actual current GDS SHA-256 is
+`33a8dde89bb0e2e396c33c50ca66c1cd185f773d5b2edeb02b2d6aafd50c4a73`, versus
+the preserved historical expectation
+`854c0b53fdd6492410cb981efb9b7493b84726c183c98c1693d9e51a8e51be27`.
+The expected hash was not updated.  In separate diagnostic execution only
+(not by changing that assertion), the unchanged control modules were invoked
+on the current GDS.  Magic DRC was clean and the removed-child negative was
+complete, but the positive comparison was RED for exactly the same `a/I` and
+`y/ZN` pin rows.  The injected-short comparison was complete:
+`valid=false`, `mismatch_valid=true`, `explicit_mismatch=true`,
+`not_checked_reported=false`, `lvs_done=true`, comparison-log SHA-256
+`d68b6ac98c4554c3ca83e2d84e9e689c65dc3273e0d3e7bd6ef7301e5081db96`.
+This separates the stale artifact-identity gate and positive pin RED from
+negative-control operation; it does not make the focused test pass.
+
+Separately, oracle commit `f7b2b71e39` preserves the empty edited-circuit
+negative-control guard for a sole wrapper child or sole transistor while
+allowing a nonempty multi-device edit to reach netgen.  A valid two-device
+mock now exercises the DRC-failure summary, and a new sole-transistor mock
+asserts `not_attempted=true`, `negative_control_detected=false` and overall
+`valid=false`.  Focused controls were **4 passed, 99 deselected**; the full
+non-slow oracle file was **78 passed, 25 deselected in 2.82 s** with
+`PDK_ROOT=/opt/pdks PYTHONPATH=src uv run --no-project --with numpy --with
+pytest python -m pytest tests/test_oracle.py -q -m 'not slow'`.  No OQ-017
+comparison, tolerance, authorized-skip note or proctor gate was changed.

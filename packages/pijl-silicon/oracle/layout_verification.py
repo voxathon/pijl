@@ -322,15 +322,22 @@ def verify(gds: Path, reference: Path | None, family: str, cell: str,
                 broken, extracted, cell, family, negative_dir, netgen=netgen,
                 pdk_root=pdk_root)
         else:
-            # An empty wrapper cannot establish a removed-device control.
-            # Netgen may print unique match plus Not checked; do not launch it
-            # and do not reinterpret that as a detected fault.
+            # An empty edited circuit (sole wrapper child or sole transistor)
+            # cannot establish a removed-device mismatch.  Do not launch
+            # netgen or reinterpret "Not checked" as success.
             report["controls"]["open_device"] = {
                 "valid": False, "mismatch_valid": False,
                 "not_attempted": True,
                 "failure": "invalid removed-device control selection: "
                            + edit["edit_preflight"]["failure"],
             }
+        if edit["edit_preflight"]["nonzero_device_comparison_possible"]:
+            # More than one original device can remain connected even when
+            # another retained X line is hierarchical rather than a leaf.
+            # Netgen must still complete an explicit mismatch.
+            report["controls"]["open_device"] = compare_netlists(
+                broken, extracted, cell, family, negative_dir, netgen=netgen,
+                pdk_root=pdk_root)
     positive = report["controls"]["self_match"]["valid"]
     negative = report["controls"].get("open_device", {}).get("valid")
     negative_detected = report["controls"].get("open_device", {}).get(
