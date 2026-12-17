@@ -779,7 +779,7 @@ def test_route_rc_identity_uses_only_design_pin_map() -> None:
               "cells": [{"id": "u0", "kind": "physical_inv",
                          "physical": {"family": "inv", "pin_map": {"a": "I", "out": "ZN"}}}],
               "nets": [{"name": "in", "drivers": [{"pin": "a"}],
-                        "loads": [{"cell": "u0", "pin": "I", "lane": 0}]},
+                        "loads": [{"cell": "u0", "pin": "a", "lane": 0}]},
                        {"name": "out", "drivers": [{"cell": "u0", "pin": "ZN", "lane": 0}],
                         "loads": [{"pin": "y"}]}]}
     def rc(terminals):
