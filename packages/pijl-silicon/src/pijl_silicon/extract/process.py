@@ -36,6 +36,10 @@ class Process:
     source: str
     via_contact_resistance_mohm: Mapping[str, float] | None = None
     via_aliases: Mapping[str, str] | None = None
+    # Magic defaultsidewall is pairwise edge coupling, not a substrate term.
+    # Values are aF/um^2 and um respectively, as written in the installed deck.
+    sidewall_cap_af_um2: Mapping[str, float] | None = None
+    sidewall_offset_um: Mapping[str, float] | None = None
 
     def __post_init__(self):
         if self.via_aliases is None:
@@ -61,6 +65,8 @@ def _gf180() -> Process:
         "gf180mcuA-extract.tech variants () nominal",
         {"m2c": 4500.0, "m3c": 4500.0},
         {"Via1": "m2c", "Via2": "m3c"},
+        sidewall_cap_af_um2={"m1": 33.896},
+        sidewall_offset_um={"m1": 0.034},
     )
 
 
