@@ -1525,21 +1525,15 @@ def test_undriven_unknown_channel_cannot_invent_opposite_definite_drive():
     assert event.nodes["pulled"].strength == pytest.approx(INPUT_STRENGTH)
 
 
-@pytest.mark.slow
-def test_real_sky130_fah_preserves_remaining_010_x_mismatches():
-    """Real fah remains RED: no state seeding or weakened X contention.
 
-    The undriven-channel fix resolves six of eight vectors.  At 010 the
-    remaining two output mismatches are preserved explicitly.
-    """
+@pytest.mark.slow
+def test_real_sky130_fah_matches_all_eight_liberty_vectors():
+    """Real fah agrees without state seeding or weakened X contention."""
     from pijl_silicon.sim.libcheck import check_cell
     report = check_cell("sky130", "sky130_fd_sc_hd__fah_1",
                         pdk_root="/opt/pdks")
-    assert report["ok"] is False
+    assert report["ok"] is True
     assert report["vector_count"] == 8
-    assert len(report["errors"]) == 2
-    assert all(error["inputs"] == {"A": 0, "B": 1, "CI": 0}
-               and error["kind"] == "output-mismatch"
-               and error["observed"] == "X"
-               for error in report["errors"])
-    assert {error["pin"] for error in report["errors"]} == {"COUT", "SUM"}
+    assert report["errors"] == []
+    assert all(row["observed"] == row["expected"] and row["converged"]
+               for row in report["vectors"])
