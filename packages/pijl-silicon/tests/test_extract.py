@@ -1083,17 +1083,18 @@ def test_real_gf180_routed_seed23_nand2_via1_connects_child_pin_labels(tmp_path)
 
     result = extract(tmp_path / "routed.gds", process, top=routed.document.design)
     assert [(d.model, d.terminals) for d in result.devices] == [
-        ("nfet_05v0", ("__net_3", "A2", "VSS", "VPW")),
-        ("pfet_05v0", ("ZN", "A2", "VDD", "VNW")),
-        ("nfet_05v0", ("__net_3", "A1", "ZN", "VPW")),
-        ("pfet_05v0", ("ZN", "A1", "VDD", "VNW")),
+        ("nfet_05v0", ("__net_3", "b", "VSS", "VPW")),
+        ("pfet_05v0", ("y", "b", "VDD", "VNW")),
+        ("nfet_05v0", ("__net_3", "a", "y", "VPW")),
+        ("pfet_05v0", ("y", "a", "VDD", "VNW")),
     ]
-    assert result.ports == ("VSS", "VDD", "ZN", "A2", "A1", "VNW", "VPW")
+    assert result.ports == ("VSS", "VDD", "y", "b", "a", "VNW", "VPW")
     by_name = {net["name"]: net for net in result.nets}
-    assert by_name["A1"]["labels"] == ["A1"]
-    assert by_name["A2"]["labels"] == ["A2"]
-    assert by_name["A1"]["layers"] == ["metal1", "metal2", "poly"]
-    assert by_name["A2"]["layers"] == ["metal1", "metal2", "poly"]
+    assert by_name["a"]["labels"] == ["A1", "a"]
+    assert by_name["b"]["labels"] == ["A2", "b"]
+    assert by_name["y"]["labels"] == ["ZN", "y"]
+    assert by_name["a"]["layers"] == ["metal1", "metal2", "poly"]
+    assert by_name["b"]["layers"] == ["metal1", "metal2", "poly"]
     assert by_name["__net_3"]["port"] is False
     assert all(item["layer"] != 35 for item in result.diagnostics["ignored_identities"])
     assert json.loads(result.json())["parasitics"]["status"] == "partial"
@@ -1117,12 +1118,12 @@ def test_real_gf180_routed_seed0_inverter_exact_artifact_regression(tmp_path):
         "f996b402d002ed9dfb5bc38d55a3c4fe2c82319ca576f9851c098727a9c14387")
     result = extract(tmp_path / "inverter.gds", process, top=routed.document.design)
     assert [(d.model, d.terminals) for d in result.devices] == [
-        ("nfet_05v0", ("ZN", "I", "VSS", "VPW")),
-        ("pfet_05v0", ("ZN", "I", "VDD", "VNW")),
+        ("nfet_05v0", ("y", "a", "VSS", "VPW")),
+        ("pfet_05v0", ("y", "a", "VDD", "VNW")),
     ]
-    assert result.ports == ("VSS", "VDD", "ZN", "I", "VNW", "VPW")
+    assert result.ports == ("VSS", "VDD", "y", "a", "VNW", "VPW")
     assert {net["name"]: net["labels"] for net in result.nets} == {
-        "VSS": ["VSS"], "VDD": ["VDD"], "ZN": ["ZN"], "I": ["I"]}
+        "VSS": ["VSS"], "VDD": ["VDD"], "y": ["ZN", "y"], "a": ["I", "a"]}
 
 
 @pytest.mark.slow
@@ -1610,8 +1611,8 @@ def test_real_sky130_routed_supply_met1_composite_source_planes(tmp_path):
     # supply net or GDS-text-only attachment was introduced.
     from pijl_silicon.extract.magic_nodes import map_magic_nodes_to_routed_rc
     ext = ("tech sky130A\nscale 1000 1 1\n"
-           'node "VGND" 0 0 23 544 m1\n'
-           'node "VPWR" 0 0 23 1088 m1\n')
+           'node "VGND" 0 0 115 272 m1\n'
+           'node "VPWR" 0 0 115 544 m1\n')
     assert map_magic_nodes_to_routed_rc(routed, source, process, ext) == {
         "VGND": ("VGND", "inverter/3/VGND:met1:0"),
         "VPWR": ("VPWR", "inverter/3/VPWR:met1:0"),
@@ -1649,7 +1650,7 @@ def test_real_sky130_routed_supply_composite_rejects_every_missing_plane(tmp_pat
     # A real MCON is removed while its LI and met1 PIN remain.
     damaged = without(library, cell, lambda element: (
         element.kind == gds_io.BOUNDARY and (element.layer, element.datatype) == (67, 44)
-        and element.xy[:, 0].min() == 1065 and element.xy[:, 1].min() == 2635))
+        and element.xy[:, 0].min() == 605 and element.xy[:, 1].min() == -85))
     path = tmp_path / "no-mcon.gds"
     gds_io.write(damaged, path)
     with pytest.raises(RcExtractionError, match="exact LI/mcon/met1-PIN source composite"):
