@@ -196,7 +196,33 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
             while p is not None:
                 out.append(p)
                 p = parent[p]
-            return [Point(*v) for v in out[::-1]]
+            result = out[::-1]
+            # A terminal on a higher layer may have been reached through a
+            # lower-layer access, which is not an A* parent vertex.  If the
+            # first higher-layer segment is followed immediately by a via,
+            # its via pad and the terminal's implicit access can form a
+            # concave same-metal notch.  Exchange only these two Manhattan
+            # legs; the other bend is terminal-aligned and has identical
+            # length/vias.  Keep A*'s actual foreign-obstacle and via checks:
+            # this is geometry repair, not a permission to cross blockers.
+            for i, q in enumerate(result):
+                if i == 0 or q[0] != start[0] or q[1:] != (start[1], start[2]):
+                    continue
+                if i + 2 >= len(result):
+                    continue
+                bend, via = result[i + 1], result[i + 2]
+                if i + 3 >= len(result) or via[0] == q[0] or bend[0] != q[0]:
+                    continue
+                alternative = (q[0], via[1], q[2])
+                first = (q, alternative)
+                second = (alternative, via)
+                if (alternative != q and alternative != via
+                        and edge_clear(*first) and edge_clear(*second)
+                        and via_clear(via, result[i + 3], path_vias[bend])
+                        and all(edge_clear(a, b) for a, b in zip(result[i + 3:], result[i + 4:]) if a[0] == b[0])):
+                    result[i + 1] = alternative
+                break
+            return [Point(*v) for v in result]
         layer, x, y = p
         xs, ys, xi, yi = coords[layer]
         moves = []
