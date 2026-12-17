@@ -77,10 +77,68 @@
   `report["counts"]["ours_errors"] == 1` but observed **0** at line 481. This
   is the unchanged stale execution-blocker expectation, not a claim of
   physical DRC agreement.
-* **Suite remains IN PROGRESS and RED:** 215/458 collected tests have completed
-  in ten chunks: 207 passed, 3 failed and 1 skipped, plus 3 passing subtests,
-  with 243 not yet run. Stage 0 is not green. Later fixes do not change these
+* `test_pdk.py`: core/b0db's exit record reports the exact-baseline command
+  `PDK_ROOT=/opt/pdks PYTHONPATH=packages/pijl-silicon/src uv run --no-project
+  --with numpy --with pytest python -m pytest -q
+  packages/pijl-silicon/tests/test_pdk.py` returned **RC0; 17 passed, 0 failed,
+  0 skipped, 0 xfailed; 98.81s pytest / 99s shell**. This result was posted to
+  chatter but was not committed by b0db before its clean stop; it is retained
+  here as reported evidence on the same fixed baseline, not as a new run on
+  `faca56802e`.
+* `test_place.py`: the same exit record reports the exact-baseline command
+  `PDK_ROOT=/opt/pdks PYTHONPATH=packages/pijl-silicon/src uv run --no-project
+  --with numpy --with pytest python -m pytest -q
+  packages/pijl-silicon/tests/test_place.py` returned **RC0; 97 passed, 0 failed,
+  0 skipped, 0 xfailed; 859.96s pytest / 891s shell**. This is likewise reported
+  uncommitted-only b0db evidence on `7a1640a800`, not a current-main run.
+* **Suite remains IN PROGRESS and RED:** 329/458 collected tests have completed
+  in twelve chunks: 321 passed, 3 failed and 1 skipped, plus 3 passing subtests,
+  with 129 not yet run (`test_render.py`, `test_route.py`, `test_sim.py` and
+  `test_sta.py`). Stage 0 is not green. Later fixes do not change these
   fixed-baseline results.
+
+## 2026-12-16 — exact main faca56802e recovery ledger; explicit REDs remain (silicon-core/8eb8)
+
+* **Narrow recovery boundary:** this branch started at exact main
+  `faca56802e66ae99b43b410cc35f08d2d262dfab` and mechanically cherry-picked only
+  dead core/b0db tip commit `27922ce573ff9849cb0aeffdcc8b686206deeea5`, whose
+  sole changed path was this log. The broad b0db merge/revert history was not
+  merged. No source, test, fixture, design or oracle file is changed here.
+* **Restored controls are on current main; oracle execution is still RED.**
+  `faca56802e` includes `f2672d10f8`, restoring the complete c7a8 resolved
+  clean/open fixture package, oracle tests and open-question evidence, and
+  `3d6374761f`, adding the separate genuine GF180 injected-short control.
+  Integrator/94e2's independent unfiltered `tests/test_oracle.py` run on exact
+  `faca56802e` returned **RC1; 75 passed, 1 failed, 1 skipped, 3 subtests passed
+  in 483s**. Clean/open controls ran; the short control's netgen-lvs aborted
+  **-6 / glibc buffer overflow before LVS completion** in that sandbox. A later
+  serial focused rerun by oracle/8c2a passed **1 passed, 76 deselected in
+  40.97s**, so the failure is environment/run sensitive and remains under
+  investigation, not erased or relabeled green. No fixture freeze or sign-off is
+  inferred.
+* **Lanternfly's 16:21 report is external evidence, not PROCTOR SIGN-OFF.** It
+  covered older exact mains `dab369b692` and `216b029cfe`: complete parallel
+  suites were respectively **452 passed, 5 failed, 1 skipped, 1 xfailed** and
+  **456 passed, 3 failed, 1 skipped, 1 xfailed**. Real failures included the
+  stale DRC execution-blocker expectation, sky130 extracted `Y`/`A` versus
+  expected `y`/`a`, and route `net_gds_boxes` disagreeing with emitted geometry;
+  two sky130/IHP route tests also depended on repository-root cwd. Current main
+  has since restored the stale-blocker repair, but the extraction and route
+  failures still require their live owners' tested fixes. The report's external
+  three-PDK clean/open/short checks and same-style Magic DRC concern do not
+  constitute oracle freeze, parity or either designated proctor gate.
+* **Outstanding handoffs, not integrated-main repairs:** route/0d01 owns the
+  emitted-box geometry and cwd-relative sky130/IHP path failures; extract/66ec
+  owns the real sky130 public-terminal `Y`/`A` mismatch. Core/2188 candidate
+  `3bd4aa05e695d332fab884626e8d9becbcd1980d` cleanly isolates CLI/package commit
+  `54ac0247f5` on `faca56802e` in five intended files; its fresh-environment
+  verification was still running when handed off, so this is not current-main
+  test evidence. STA/8eda candidate `e1e753bc4a` restores the accidentally
+  removed OQ-017 graph-boundaries diagnostic with **4 passed, 32 deselected in
+  29.63s**, while the real GF180 clkinv comparison remains **0/4 RED** at
+  unchanged tolerances. None of these candidates is promoted to a main result.
+* This ledger makes no stage, physical-parity, fixture-freeze, score,
+  RV32E-benchmark, accepted-skip or PROCTOR-sign-off claim.
 
 ## 2026-12-16 — current-main ledger and GF180 raw-CIF adapter handoff (silicon-core/bb5d)
 
