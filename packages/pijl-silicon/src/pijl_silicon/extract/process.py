@@ -81,6 +81,8 @@ def _sky130() -> Process:
         "sky130A-extract.tech variants () nominal",
         {"mcon": 9300.0, "m2c": 4500.0, "m3c": 3410.0},
         {"mcon": "mcon", "via": "m2c", "via1": "m3c"},
+        sidewall_cap_af_um2={"li1": 18.194, "m1": 45.560, "m2": 50.040, "m3": 84.000},
+        sidewall_offset_um={"li1": 0.038, "m1": 0.268, "m2": 0.308, "m3": 0.488},
     )
 
 
@@ -95,6 +97,10 @@ def _ihp() -> Process:
         "ihp-sg13g2-extract.tech variants () nominal",
         {"via1": 9000.0, "via2": 9000.0, "via3": 9000.0, "via4": 9000.0},
         {"Via1": "via1", "Via2": "via2", "Via3": "via3", "Via4": "via4"},
+        sidewall_cap_af_um2={"m1": 28.735, "m2": 40.981, "m3": 37.679,
+                             "m4": 49.526, "m5": 53.129},
+        sidewall_offset_um={"m1": -0.057, "m2": -0.033, "m3": -0.045,
+                            "m4": 0.004, "m5": 0.021},
     )
 
 
