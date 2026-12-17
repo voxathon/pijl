@@ -3607,3 +3607,140 @@ retain the existing route/GDS logical-top TEXT naming issue separately; do
 not change route geometry, extraction, aliases, strict LVS, or negative
 controls to address 4/3 and 8/7.  No route/DRC/PDK/fixture/tolerance,
 OQ-017, skip, freeze, stage, parity, or sign-off claim changed.
+
+## GF180 extracted-STA slew follow-up — Magic device cards and Liberty input-definition limit
+
+Evidence-only continuation on exact main
+`ce32ed5784b5f33e71acc07b570f83c0277dc311`.  This section makes no product,
+oracle, extraction, tolerance, fixture, skip, OQ-017, stage/parity or sign-off
+change.  The two `output_slew_s` comparisons remain RED.
+
+A fresh run of the unchanged extracted-path oracle was made from
+`packages/pijl-silicon` with
+
+```
+W=${XDG_CACHE_HOME:-/tmp}/oracle-dcf1-red
+rm -rf "$W"; mkdir -p "$W"
+PYTHONPATH=src PDK_ROOT=/opt/pdks \
+  uv run --no-project --with numpy python oracle/extracted_sta_ngspice.py \
+  evidence "$W" --json "$W/comparison.json" >"$W/run.stdout" 2>&1
+```
+
+The command exited 1.  Both `candidate_valid` and `oracle_valid` are true,
+`agree` is false, and the only `errors` are the two established slew failures:
+
+| transition | candidate slew (ps) | oracle slew (ps) | allowed absolute (ps) |
+|---|---:|---:|---:|
+| fall | 83.57973820733774 | 73.29578591341004 | 7.329578591341005 |
+| rise | 201.2616757047231 | 176.39208551942406 | 17.639208551942408 |
+
+The relative/absolute tolerance remains 0.1/5 ps.  Path delay remains inside
+its check: fall candidate/reference are 128.38119735470505/132.73318615724796
+ps and rise are 284.9325710684701/270.6307663818006 ps.  The generated
+comparison JSON SHA256 is
+`dba985f6836a7bf6af51fbdb9db2c611aa1c79b0affd4d5a47cceef10e8dbd57`.
+The unchanged non-slow STA controls also pass:
+
+```
+PYTHONPATH=src PDK_ROOT=/opt/pdks \
+  uv run --no-project --with numpy --with pytest \
+  python -m pytest tests/test_sta.py -m 'not slow' -q
+# 22 passed, 48 deselected in 34.20s
+```
+
+### What the installed Magic inputs establish
+
+The installed `gf180mcuA-extract.tech` explicitly declares the standard-cell
+FET models as `device msubcircuit` entries with `a1=as p1=ps a2=ad p2=pd`.
+Thus Magic's own extraction path is instructed to emit junction geometry.
+An independent, temporary-output Magic run used no pijl extraction code and
+no modified PDK file.  With `W=${XDG_CACHE_HOME:-/tmp}/oracle-dcf1-magic`,
+`GF` set to the installed `gf180mcuA` variant directory, and
+`CELL=gf180mcu_fd_sc_mcu7t5v0__inv_1`, a separate `$W/$MODE.tcl` was written
+for each `MODE` in `mag`, `gds`, and `lvs`:
+
+```
+puts "DCF1_TECH [tech name]"
+# mag/lvs: load {$GF/libs.ref/gf180mcu_fd_sc_mcu7t5v0/mag/$CELL.mag}
+# gds:     gds read {$GF/libs.ref/gf180mcu_fd_sc_mcu7t5v0/gds/gf180mcu_fd_sc_mcu7t5v0.gds}
+load gf180mcu_fd_sc_mcu7t5v0__inv_1
+extract all
+# lvs: ext2spice lvs
+# mag/gds: ext2spice lvs off
+ext2spice cthresh 0
+ext2spice rthresh 0
+ext2spice -o {$W/$MODE.spice}
+quit -noprompt
+```
+
+Each was run in its temporary work directory using Magic 8.3 revision 715:
+
+```
+PDK_ROOT="$(dirname "$GF")" /usr/local/bin/magic -dnull -noconsole \
+  -rcfile "$GF/libs.tech/magic/gf180mcuA.magicrc" <"$W/$MODE.tcl" \
+  >"$W/$MODE.stdout" 2>&1
+```
+
+All three report `DCF1_TECH gf180mcuA` and `DCF1_DONE`.  The `.mag` and `lvs`
+SPICE outputs have identical SHA256
+`99107458ed9dae0019f197179afa1da991a4e06829ff5149773716858b6c889d`.
+The GDS output differs in subcircuit port order but emits the same two device
+cards and the same junction values:
+
+```
+X0 ZN I VSS VPW nfet_05v0 ad=0.3608p pd=2.52u as=0.3608p ps=2.52u w=0.82u l=0.6u
+X1 ZN I VDD VNW pfet_05v0 ad=0.5368p pd=3.32u as=0.5368p ps=3.32u w=1.22u l=0.5u
+```
+
+Those values independently equal the current extracted-path deck's device
+geometry (the net/instance names differ as expected).  Therefore omitting
+those fields is not a faithful model of ordinary Magic PEX for this installed
+cell.  Conversely, the installed `gf180mcu_fd_sc_mcu7t5v0.spice` contains
+only W/L on its `inv_1` devices.  This confirms that two different installed
+netlist views exist; it does **not** identify which view was used to create
+the Liberty tables.  In particular, the STA/724f no-junction waveform match
+is an equivalence between two such deck choices under this stimulus, not
+external evidence of Liberty characterization correspondence.
+
+Relevant installed-input SHA256 values are: Liberty
+`a846211df4953489abd9bca74dd2ae59cbc44b7d5643b99965d4dfd05f76287a`,
+cell SPICE `0e126c5e10e45e705a83acfa47f6fd2c4ef0357e99c339dec43cdc16bfb13664`,
+cell MAG `fe26550988ef4f01fb65f0fa85ff8992c58834d3e9553169986f8fd83c3ff2ee`,
+and Magic extraction tech
+`f71fb50efe166038df9d4247746f88acab8d86e5a958e0ebb9e5214812ee41a2`.
+A recursive name search of the installed GF180 variant for
+`charact|liberate|siliconsmart|hspice|spectre|eldo|finesim|ultrasim|testbench|slew|linx|primetime`
+found zero files.  A text search of files below 2 MB for
+`liberate|siliconsmart|hspice|spectre|characterization|charactize` found only
+an unrelated `hspice` simulator option in `libs.tech/xschem/xschemrc`, not a
+characterization recipe.
+
+### Slew definition and the remaining unknown
+
+The installed TT Liberty library unambiguously declares 50% delay crossings,
+30%/70% slew crossings, and `slew_derate_from_library : 0.5`.  Its
+`input_net_transition`/`total_output_net_capacitance` tables are therefore
+interpreted by the current code as 30--70% transition times after dividing
+`transition_time` by 0.5, not as 20--80% times.  The present ngspice oracle's
+0.54/1.26 V measurements are exactly 30%/70% of 1.8 V.  There is no basis in
+these inputs to replace them with 20%/80%, a 50%-crossing subtraction, or a
+factor fitted to either RED.
+
+There is nevertheless an independent uncontrolled stimulus difference.  The
+same Liberty file supplies nonlinear `normalized_driver_waveform` tables for
+rise and fall and attaches them to cell inputs.  The oracle deck instead uses
+`VIN a 0 PWL(0 0 100p 0 200p 1.8 3000p 1.8 3100p 0 5n 0)`, an ideal 100 ps
+linear ramp.  Liberty does not say that its tables were generated using that
+PWL.  A nonlinear-waveform simulation would be a separate sensitivity probe,
+not a repair or a replacement oracle, and was not used to fit either failure.
+
+**Disposition:** retain both slew REDs and the present thresholds/tolerances.
+The installed evidence supports including ad/pd/as/ps in an ordinary Magic PEX
+deck, and supports the 30--70% raw-slew measurement with the declared 0.5
+Library derate.  It does not establish whether the Liberty generator used a
+junction-free LVS netlist, a parasitic-extracted netlist, or a particular
+load/device/source topology.  The precise remaining unknown is the missing
+Liberty characterization recipe and its correspondence to the installed LVS,
+Magic PEX, and normalized-driver-waveform views.  No defensible mapping from
+the no-junction coincidence to a production correction can be made from the
+installed bundle alone.
