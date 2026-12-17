@@ -953,3 +953,96 @@ def test_real_route_rc_physical_v2_identity_feeds_sta(tmp_path, family: str) -> 
     assert sum(arc["timing_type"] == "distributed_elmore_wire"
                for arc in report["arc_delays"]) == 2
     assert not any(d["code"] == "cartoon_no_real_delay" for d in report["diagnostics"])
+
+
+def _coupled_single_cell_rc(capacitance: float = 2e-15):
+    return {"format": "pijl-silicon-extracted-rc", "version": 1,
+            "model": "distributed_elmore", "status": "complete",
+            "coverage": {"coupling_capacitance": True},
+            "nets": [
+                {"name": "a", "root": "ar",
+                 "nodes": [{"id": "ar", "capacitance_farad": 0.0},
+                           {"id": "ap", "capacitance_farad": 0.0}],
+                 "edges": [{"from": "ar", "to": "ap", "resistance_ohm": 0.0}],
+                 "terminals": {"a": "ar", "u0.I": "ap"}},
+                {"name": "y", "root": "yr",
+                 "nodes": [{"id": "yr", "capacitance_farad": 1e-15},
+                           {"id": "yp", "capacitance_farad": 0.0}],
+                 "edges": [{"from": "yr", "to": "yp", "resistance_ohm": 50.0}],
+                 "terminals": {"u0.ZN": "yr", "y": "yp"}}],
+            "coupling_capacitances": [
+                {"from_net": "a", "from_node": "ap", "to_net": "y", "to_node": "yp",
+                 "capacitance_farad": capacitance}]}
+
+
+def test_extracted_coupling_uses_explicit_conservative_miller_elmore(gf_library):
+    design = netlist([("u0", GF)],
+                     [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
+                      net("y", endpoint("u0", "ZN"), [{"pin": "y"}])], ["a"], ["y"])
+    coupled = _coupled_single_cell_rc()
+    report = analyze(design, gf_library, parasitics=coupled, output_loads_f={"y": 2e-15})
+    # Each endpoint sees 2*C.  The y:yp contribution is charged through the
+    # 50-ohm victim edge; a:ap has no upstream resistance in that input tree.
+    assert report["net_loads_f"]["y"] == pytest.approx(7e-15)
+    assert report["net_loads_f"]["a"] == pytest.approx(4e-15)
+    wire = next(a for a in report["arc_delays"]
+                if a["timing_type"] == "distributed_elmore_wire" and a["to"] == "y")
+    assert wire["delay_s"] == pytest.approx(50.0 * 6e-15)
+    assert report["coupling_model"] == "worst_case_opposite_switching_miller_2x_at_both_endpoints"
+    assert report["coupling_capacitor_count"] == 1
+    assert report["timing_assumptions"]["coupling"].startswith("2C at each endpoint")
+    assert report["diagnostics"][-1]["code"] == "coupling_worst_case_miller"
+    uncoupled = _coupled_single_cell_rc(0.0)
+    uncoupled["coupling_capacitances"] = []
+    uncoupled["coverage"]["coupling_capacitance"] = False
+    control = analyze(design, gf_library, parasitics=uncoupled, output_loads_f={"y": 2e-15})
+    assert control["net_loads_f"]["y"] == pytest.approx(3e-15)
+    assert control["coupling_capacitor_count"] == 0
+    assert control["coupling_model"] is None
+
+
+def test_extracted_coupling_rejects_unknown_identity_and_missing_coverage(gf_library):
+    design = netlist([("u0", GF)],
+                     [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
+                      net("y", endpoint("u0", "ZN"), [{"pin": "y"}])], ["a"], ["y"])
+    unknown = _coupled_single_cell_rc()
+    unknown["coupling_capacitances"][0]["to_node"] = "missing"
+    with pytest.raises(TimingError, match="unknown nodes"):
+        analyze(design, gf_library, parasitics=unknown)
+    missing_coverage = _coupled_single_cell_rc()
+    missing_coverage["coverage"]["coupling_capacitance"] = False
+    with pytest.raises(TimingError, match="explicit coupling coverage"):
+        analyze(design, gf_library, parasitics=missing_coverage)
+
+
+def test_extracted_coupling_survives_declared_physical_terminal_mapping(gf_library):
+    design = netlist([("u0", GF), ("u1", GF)],
+                     [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
+                      net("y", endpoint("u0", "ZN"), [endpoint("u1", "I")])], ["a"], ["y"])
+    rc = {"format": "pijl-silicon-extracted-rc", "version": 1,
+          "model": "distributed_elmore", "status": "complete",
+          "coverage": {"coupling_capacitance": True},
+          "nets": [
+              {"name": "a", "root": "ar", "physical_pin_map": {"PIN/a": "ar"},
+               "nodes": [{"id": "ar", "capacitance_farad": 0.0}],
+               "edges": [], "terminals": {"PIN/a": "ar", "u0/I": "ar"}},
+              {"name": "y", "root": "driver",
+               "physical_pin_map": {"u0/ZN": "driver", "u1/I": "sink"},
+               "nodes": [{"id": "driver", "capacitance_farad": 1e-15},
+                         {"id": "sink", "capacitance_farad": 0.0}],
+               "edges": [{"from": "driver", "to": "sink", "resistance_ohm": 25.0}],
+               "terminals": {"u0/ZN": "driver", "u1/I": "sink"}}],
+          "coupling_capacitances": [
+              {"from_net": "a", "from_node": "ar", "to_net": "y", "to_node": "sink",
+               "capacitance_farad": 3e-15}]}
+    aligned = align_routed_rc_to_design(rc, design)
+    y_record = next(n for n in aligned["nets"] if n["name"] == "y")
+    assert y_record["terminals"]["u1.I"] == "sink"
+    assert aligned["coupling_capacitances"][0]["to_node"] == "sink"
+    report = analyze(design, gf_library, parasitics=aligned, output_loads_f={"y": 0.0})
+    assert report["net_loads_f"]["y"] == pytest.approx(7e-15)
+    assert report["net_loads_f"]["a"] == pytest.approx(6e-15)
+    assert report["coupling_capacitor_count"] == 1
+    wire = next(a for a in report["arc_delays"]
+                if a["timing_type"] == "distributed_elmore_wire" and a["to"] == "u1.I")
+    assert wire["delay_s"] == pytest.approx(25.0 * 6e-15)

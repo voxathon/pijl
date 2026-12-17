@@ -37,6 +37,9 @@ class RCNetwork:
     delays: dict[str, tuple[float, float]]
     total_capacitance_f: float
     topology: dict[str, Any] | None = None
+    # Worst-case opposite-switching Miller contributions by extracted node.
+    # These are explicit extraction records, not fitted capacitance values.
+    coupling_capacitance: dict[str, float] | None = None
 
     def terminal_delays(self, capacitance_f: dict[str, float]) -> dict[str, float]:
         """Return each terminal's Elmore delay including terminal loads.
@@ -52,6 +55,8 @@ class RCNetwork:
         if unknown:
             raise TimingError(f"distributed net {self.name!r} has loads at unknown terminals: {unknown}")
         node_capacitance = dict(self.capacitance)
+        for node, value in (self.coupling_capacitance or {}).items():
+            node_capacitance[node] += value
         for terminal, value in capacitance_f.items():
             value = _number(value, f"{self.name}.{terminal} terminal capacitance")
             node = self.terminals[terminal]
@@ -224,9 +229,56 @@ def read_parasitics(value: Any) -> dict[str, RCNetwork]:
     distributed_envelope = isinstance(value, dict) and value.get("model") == "distributed_elmore"
     if distributed_envelope and value.get("format") != "pijl-silicon-extracted-rc":
         raise TimingError("distributed parasitics require format pijl-silicon-extracted-rc")
+    coupling_by_net: dict[str, dict[str, float]] = {}
+    coupling_count = 0
+    if distributed_envelope:
+        raw_coupling = value.get("coupling_capacitances", [])
+        if not isinstance(raw_coupling, list):
+            raise TimingError("coupling_capacitances must be a list")
+        # Opposite switching gives a conservative Miller factor of two.  The
+        # same factor is applied on both endpoints for the worst-case graph.
+        # This is not a claim to resolve actual simultaneous aggressor timing.
+        seen: set[tuple[Any, ...]] = set()
+        for index, record in enumerate(raw_coupling):
+            if not isinstance(record, dict):
+                raise TimingError(f"coupling record {index} must be an object")
+            fields = tuple(record.get(key) for key in
+                           ("from_net", "from_node", "to_net", "to_node"))
+            if any(not isinstance(field, str) or not field for field in fields):
+                raise TimingError(f"coupling record {index} needs explicit net and node identities")
+            identity = (fields, record.get("capacitance_farad"))
+            if identity in seen:
+                raise TimingError(f"coupling record {index} is a duplicate")
+            seen.add(identity)
+            if "capacitance_farad" not in record or record["capacitance_farad"] is None:
+                raise TimingError(f"coupling record {index} has missing/null capacitance")
+            capacitance = _number(record["capacitance_farad"], f"coupling record {index} capacitance")
+            miller = 2.0 * capacitance
+            for net_name, node in (fields[:2], fields[2:]):
+                coupling_by_net.setdefault(net_name, {})
+                coupling_by_net[net_name][node] = coupling_by_net[net_name].get(node, 0.0) + miller
+            coupling_count += 1
     for name, item in _entries(value):
         if name in result:
             raise TimingError(f"parasitics repeat net {name!r}")
         distributed = distributed_envelope or item.get("model") == "distributed_elmore" or "nodes" in item or "edges" in item
-        result[name] = _distributed(name, item) if distributed else _lumped(name, item)
+        network = _distributed(name, item) if distributed else _lumped(name, item)
+        coupling = coupling_by_net.pop(name, {})
+        unknown = sorted(set(coupling) - set(network.capacitance))
+        if unknown:
+            raise TimingError(f"coupling net {name!r} references unknown nodes: {unknown}")
+        if coupling:
+            if not distributed:
+                raise TimingError(f"coupling net {name!r} requires distributed extracted topology")
+            network = RCNetwork(network.name, network.model, network.root, network.capacitance,
+                                network.edges, network.terminals, network.delays,
+                                network.total_capacitance_f + sum(coupling.values()), network.topology,
+                                coupling)
+        result[name] = network
+    if coupling_by_net:
+        raise TimingError(f"coupling records reference unknown nets: {sorted(coupling_by_net)}")
+    if coupling_count and distributed_envelope:
+        coverage = value.get("coverage")
+        if not isinstance(coverage, dict) or coverage.get("coupling_capacitance") is not True:
+            raise TimingError("nonempty coupling records require explicit coupling coverage")
     return result
