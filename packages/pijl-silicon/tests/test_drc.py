@@ -69,6 +69,22 @@ def test_derived_presence_checks_are_nonempty_not_width_checks():
     assert drc.check(deck, {})["ok"]
 
 
+def test_cifmaxwidth_zero_preserves_disjoint_component_diagnostics():
+    # Magic drcListallError appends every callback's coordinate box to the
+    # dictionary value for a rule message; the dictionary key is not a unique
+    # per-reason error count.  In particular, cifmaxwidth 0 (the installed
+    # sky130 ntap_missing/ptap_missing rules) must not collapse two regions.
+    deck = drc.parse_deck(
+        'rule LU.2 presence ptap_missing 0 "P tap must be within 15um"\n'
+    )
+    result = drc.check(deck, {
+        "ptap_missing": [(0, 0, 260, 650), (410, 0, 670, 650)],
+    })
+    assert [v["box"] for v in result["violations"]] == [
+        [0, 0, 260, 650], [410, 0, 670, 650],
+    ]
+    assert len({(v["rule"], v["message"]) for v in result["violations"]}) == 1
+
 
 def test_sky130_ordinary_paint_plane_selector_is_not_a_contact():
     resolver = drc.derived.DerivedLayerResolver(
