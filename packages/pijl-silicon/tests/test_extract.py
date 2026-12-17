@@ -1055,15 +1055,15 @@ def test_existing_real_three_pdk_overlap_reports_remain_partial():
         assert report["coverage"]["distributed_network"] is False
 
 @pytest.mark.slow
-def test_real_gf180_nand2_disconnected_public_input_labels_stay_red(tmp_path):
-    """A router path that misses a cell pin must not become a label alias.
+def test_real_gf180_routed_seed23_nand2_via1_connects_child_pin_labels(tmp_path):
+    """The real seed-23 route connects child labels through M1/Via1/M2.
 
-    On the seed-23 routed NAND2, the two child input labels are at y=5320 nm,
-    while both horizontal M1 access wires are centred at y=5600 nm with
-    half-width 115 nm.  Their 165 nm edge gap makes the top-level and child
-    spellings physically different nets.  Preserve that hard failure rather
-    than manufacturing a four-transistor connected network.
+    Child A1/A2 TEXT points sit outside their pin rectangles.  Binding those
+    points to unrelated route metal was never valid.  The actual physical
+    connection is each child M1 pin to routed M2 through the emitted Via1;
+    extraction must include that stack rather than discard it as ignored GDS.
     """
+    import hashlib
     import importlib
     from pijl_silicon.place import place
     from pijl_silicon.place.defout import text as def_text
@@ -1074,10 +1074,49 @@ def test_real_gf180_nand2_disconnected_public_input_labels_stay_red(tmp_path):
     placed = defio.parse(def_text(place(process, json.loads(source.read_text()),
                                        seed=23, iterations=0)))
     routed = route_file(placed, process, gds_output=tmp_path / "routed.gds", seed=23)
-    assert routed.metrics["unrouted_nets"] == 0  # route's claim, not a connectivity pass
-    with pytest.raises(ExtractionError) as failure:
-        extract(tmp_path / "routed.gds", process, top=routed.document.design)
-    message = str(failure.value)
-    assert "one physical port label occurs on multiple nets" in message
-    assert "A1" in message and "A2" in message
-    assert "[4, 7]" in message and "[5, 6]" in message
+    assert routed.metrics["unrouted_nets"] == 0
+    assert hashlib.sha256((tmp_path / "routed.gds").read_bytes()).hexdigest() == (
+        "9d14e0089c871f2c24fcfb949e3af9e2daeb2caed607effaa42179ec8fb69ab5")
+
+    result = extract(tmp_path / "routed.gds", process, top=routed.document.design)
+    assert [(d.model, d.terminals) for d in result.devices] == [
+        ("nfet_05v0", ("__net_3", "A2", "VSS", "VPW")),
+        ("pfet_05v0", ("ZN", "A2", "VDD", "VNW")),
+        ("nfet_05v0", ("__net_3", "A1", "ZN", "VPW")),
+        ("pfet_05v0", ("ZN", "A1", "VDD", "VNW")),
+    ]
+    assert result.ports == ("VSS", "VDD", "ZN", "A2", "A1", "VNW", "VPW")
+    by_name = {net["name"]: net for net in result.nets}
+    assert by_name["A1"]["labels"] == ["A1"]
+    assert by_name["A2"]["labels"] == ["A2"]
+    assert by_name["A1"]["layers"] == ["metal1", "metal2", "poly"]
+    assert by_name["A2"]["layers"] == ["metal1", "metal2", "poly"]
+    assert by_name["__net_3"]["port"] is False
+    assert all(item["layer"] != 35 for item in result.diagnostics["ignored_identities"])
+    assert json.loads(result.json())["parasitics"]["status"] == "partial"
+
+
+@pytest.mark.slow
+def test_real_gf180_routed_seed0_inverter_exact_artifact_regression(tmp_path):
+    """The required seed-0 inverter artifact remains deterministic and connected."""
+    import hashlib
+    import importlib
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text as def_text
+    from pijl_silicon.route import route_file
+    defio = importlib.import_module("pijl_silicon.io.def")
+    source = Path(__file__).parents[1] / "designs/inverter/v1/generic.json"
+    process = pdk.load("gf180mcu")
+    placed = defio.parse(def_text(place(process, json.loads(source.read_text()),
+                                       seed=0, iterations=0)))
+    routed = route_file(placed, process, gds_output=tmp_path / "inverter.gds", seed=0)
+    assert hashlib.sha256((tmp_path / "inverter.gds").read_bytes()).hexdigest() == (
+        "33a8dde89bb0e2e396c33c50ca66c1cd185f773d5b2edeb02b2d6aafd50c4a73")
+    result = extract(tmp_path / "inverter.gds", process, top=routed.document.design)
+    assert [(d.model, d.terminals) for d in result.devices] == [
+        ("nfet_05v0", ("ZN", "I", "VSS", "VPW")),
+        ("pfet_05v0", ("ZN", "I", "VDD", "VNW")),
+    ]
+    assert result.ports == ("VSS", "VDD", "ZN", "I", "VNW", "VPW")
+    assert {net["name"]: net["labels"] for net in result.nets} == {
+        "VSS": ["VSS"], "VDD": ["VDD"], "ZN": ["ZN"], "I": ["I"]}

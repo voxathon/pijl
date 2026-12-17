@@ -162,6 +162,12 @@ def extract(source, pdk, top: str | None = None) -> ExtractionResult:
     dualgate = union(by_identity[(55, 0)])
     contacts = union(by_identity[(33, 0)])
     m1 = union(by_identity[(34, 0)])
+    # Raw identities for every conductor/via layer emitted by the installed
+    # GF180 GDS interface (35/0 Via1 ... 82/0 Via5).
+    metal_regions = [union(by_identity.get(identity, ())) for identity in
+                     ((34, 0), (36, 0), (42, 0), (46, 0), (81, 0))]
+    via_regions = [union(by_identity.get(identity, ())) for identity in
+                   ((35, 0), (38, 0), (40, 0), (41, 0), (82, 0))]
 
     # Every poly/implant channel is a candidate.  Later net assignment also
     # proves that its source/drain diffusion and gate are physically reached.
@@ -198,9 +204,12 @@ def extract(source, pdk, top: str | None = None) -> ExtractionResult:
     # Connectivity initially consists of independent physical regions on each
     # conducting layer.  Contacts join the overlapping regions in a union-find.
     poly_regions = union(region_polygons(poly))
-    conducting = [*nonfet, *poly_regions, *m1]
+    metal_count = [len(regions) for regions in metal_regions]
+    conducting = [*nonfet, *poly_regions,
+                  *(region for regions in metal_regions for region in regions)]
     kinds = (["diffusion"] * len(nonfet) + ["poly"] * len(poly_regions) +
-             ["metal1"] * len(m1))
+             [f"metal{level + 1}" for level, regions in enumerate(metal_regions)
+              for _ in regions])
     parent = list(range(len(conducting)))
 
     def root(i):
@@ -221,6 +230,39 @@ def extract(source, pdk, top: str | None = None) -> ExtractionResult:
         # contact connection: only one poly and/or one diffusion plus metal.
         for i in reached[1:]:
             join(reached[0], i)
+    # The installed Magic stack connects adjacent metals only through its
+    # explicit via layer.  Routed cell wrappers need this physical stack:
+    # their M2 access wires can overlap a child pin even when its GDS TEXT
+    # attachment point is outside that pin.  Label placement must never
+    # substitute for conductor connectivity.  Index the boundaries so a large
+    # route does not introduce an O(vias * all-metal-regions) hot loop.
+    metal_start = len(nonfet) + len(poly_regions)
+    metal_offsets = [metal_start]
+    for count in metal_count:
+        metal_offsets.append(metal_offsets[-1] + count)
+    for level, vias in enumerate(via_regions):
+        if not vias:
+            continue
+        lower_indices = range(metal_offsets[level], metal_offsets[level + 1])
+        upper_indices = range(metal_offsets[level + 1], metal_offsets[level + 2])
+        lower_boxes = np.asarray([conducting[i].bbox for i in lower_indices])
+        upper_boxes = np.asarray([conducting[i].bbox for i in upper_indices])
+        for via in vias:
+            x0, y0, x1, y1 = via.bbox
+            # touches_positive requires area overlap, not merely an edge.
+            lower = np.flatnonzero((lower_boxes[:, 0] < x1) & (lower_boxes[:, 2] > x0) &
+                                   (lower_boxes[:, 1] < y1) & (lower_boxes[:, 3] > y0))
+            upper = np.flatnonzero((upper_boxes[:, 0] < x1) & (upper_boxes[:, 2] > x0) &
+                                   (upper_boxes[:, 1] < y1) & (upper_boxes[:, 3] > y0))
+            # Bounding boxes only cull candidates: non-rectangular metal
+            # regions still require exact positive-area polygon contact.
+            lower = [metal_offsets[level] + int(i) for i in lower
+                     if touches_positive(via, conducting[metal_offsets[level] + int(i)])]
+            upper = [metal_offsets[level + 1] + int(j) for j in upper
+                     if touches_positive(via, conducting[metal_offsets[level + 1] + int(j)])]
+            for i in lower:
+                for j in upper:
+                    join(i, j)
     # Merge roots, retaining deterministic geometry order.
     components: dict[int, list[int]] = {}
     for i in range(len(conducting)):
@@ -245,7 +287,7 @@ def extract(source, pdk, top: str | None = None) -> ExtractionResult:
         if (text.layer, text.datatype) in ((21, 10), (204, 10)):
             # Well labels are handled after bulk net assignment below.
             continue
-        hits = [net_for_region[i] for i in range(len(nonfet) + len(poly_regions), len(conducting))
+        hits = [net_for_region[i] for i in range(metal_start, metal_offsets[1])
                 if conducting[i].contains(x, y)]
         if len(hits) != 1:
             raise ExtractionError(f"metal port label {text.text!r} at {(x, y)} has {len(hits)} nets")
