@@ -699,7 +699,19 @@ def route(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, seed: int
     total_length = 0
     total_vias = 0
     from .grid import route_two
-    for net in doc.nets:
+
+    # On multi-row designs, route highest terminal access first so a prior
+    # input's vertical access cannot wall off a lower fanout terminal on a
+    # neighbouring instance.  Single-cell vertical slices retain DEF order.
+    # This is deterministic constrained-net ordering, not altered connectivity.
+    ordered_nets = (sorted(doc.nets, key=lambda net: (
+        -max((point.y for connection in net.connections
+              for point in pin_points[connection]), default=-1),
+        min((point.y for connection in net.connections
+             for point in pin_points[connection]), default=-1),
+        net.name,
+    )) if len(doc.components) > 1 else list(doc.nets))
+    for net in ordered_nets:
         if net.routed_layers:
             raise RouteError(f"net {net.name} already contains routing; route expects placed DEF")
         connections = tuple(net.connections)
