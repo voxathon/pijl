@@ -15,7 +15,8 @@
 * **Focused CLI result on that exact SHA:**
   `PYTHONPATH=packages/pijl-silicon/src:src PDK_ROOT=/opt/pdks UV_PROJECT_ENVIRONMENT=/tmp/pijl-core-venv uv run --no-project --with numpy --with scipy --with pytest --with pyglet pytest -q -m 'not slow' packages/pijl-silicon/tests/test_cli.py`
   gave **19 passed, 2 deselected in 96.89s** before the two new adapter tests
-  below. All required command names are registered: `drc`, `place`, `route`,
+  below; after adding them, the identical command gave **21 passed, 2
+  deselected in 74.41s**. All required command names are registered: `drc`, `place`, `route`,
   `extract`, `render`, `score`, `sta`, `sim`, `cells`/`cellgen`, and
   `score-grid`. Missing inputs return nonzero with a command-specific error;
   JSON output is not replaced by success-looking null oracle claims.
@@ -50,8 +51,13 @@
   `pair.valid=False` and is diagnosing the source without changing the
   `854c0b...` expectation. Previously reproduced real sky130 nand2/v2 B and
   half_adder/v3 A routing remain RED until current-tip owners prove otherwise.
-  extract/ce54 still owes current-tip extraction/RC validation; extracted wire
-  parasitics are not silently complete. Main still has the pre-STA-candidate
+  place/9f7d candidate `2afef4fd2f` (not in this baseline) fixes the focused
+  GF180/sky130 via-count controls, but extract/ce54 still owns the resulting
+  GF180 terminal-topology ordering and sky130 physical `Y` versus logical `y`
+  failures plus current-tip RC validation; extracted wire parasitics are not
+  silently complete. drc/85cb independently reports sky130 inv_1/nand2_1
+  Magic disagreement (`LU.2`, `LU.3`, `nwell.4` versus ours `li.c2`), while
+  GF180/IHP inv_1 agree 0/0 on exact `98360ccb49`. Main still has the pre-STA-candidate
   distributed-RC behavior; sta/07f2's candidate `0e1542cf77` has focused
   **2 passed** and full STA **43 passed**, but is not part of this baseline.
   netgen/Magic agreement holds and all ordered-done restrictions remain.
