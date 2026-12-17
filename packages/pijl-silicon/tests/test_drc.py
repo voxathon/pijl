@@ -1190,7 +1190,10 @@ def test_ihp_installed_mask_hint_scopes_and_empty_execution():
     for name in ("magic.344", "magic.346", "magic.348", "magic.350", "magic.352", "magic.354"):
         assert by_name[name].scope == ("exception", "MASKHINTS_SRAMID")
     assert by_name["CntB.h1"].scope == ("exception", "MASKHINTS_CONTBAR")
-    assert by_name["CntB.b"].scope == ("exemption", "MASKHINTS_CONTBAR")
+    # Installed ihp-sg13g2-drc.tech has one active exception scope for both
+    # CONTBAR rules.  CntB.b is not an exemption (Magic DRCtech.c uses one
+    # drcCurException state for both directives).
+    assert by_name["CntB.b"].scope == ("exception", "MASKHINTS_CONTBAR")
     # Raw allcont shapes are no longer mistaken for ContBar when its property
     # region is absent.  This changes execution, not rule inclusion.
     empty = {name: [] for name in ("allcont", "m1")}
@@ -1208,6 +1211,39 @@ def test_mask_hint_nonempty_spacing_scope_is_not_synthetic_boundary():
     assert drc.check(deck, layers)["violation_count"] == 1
     outside = layers | {"MASKHINTS_TEST": [[1000, 1000, 1100, 1100]]}
     assert drc.check(deck, outside)["violation_count"] == 0
+
+
+def test_ihp_contbar_spacing_requires_hint_and_remains_executable_inside_it():
+    # Two independent square cuts 180nm apart: no CONTBAR property means no
+    # CntB.b triggering edge, exactly as DRCbasic.c lines 921-956 specify.
+    layers = {"allcont": [[0, 0, 160, 160], [340, 0, 500, 160]]}
+    outside = drc.check(drc.ihp_sg13g2._DECK, layers, allow_unresolved=True)
+    assert "CntB.b" not in {v["rule"] for v in outside["violations"]}
+
+    # This correction is source fidelity, not suppression: explicit CONTBAR
+    # paint still executes the same rule and retains its spacing diagnostic.
+    inside = drc.check(
+        drc.ihp_sg13g2._DECK,
+        layers | {"MASKHINTS_CONTBAR": [[0, 0, 500, 160]]},
+        allow_unresolved=True,
+    )
+    assert [(v["rule"], v["value"]) for v in inside["violations"]
+            if v["rule"] == "CntB.b"] == [("CntB.b", 180)]
+
+
+def test_ihp_contbar_scopes_match_fresh_installed_source_translation():
+    translated = drc.magic.translate_magic_drc(
+        Path("/opt/pdks/ihp-sg13g2/libs.tech/magic/ihp-sg13g2-drc.tech").read_text(),
+        scalefactor=10,
+    )
+    installed = {r.name: r.scope for r in translated.deck.rules
+                 if r.name in {"CntB.h1", "CntB.b"}}
+    snapshot = {r.name: r.scope for r in drc.ihp_sg13g2._DECK.rules
+                if r.name in installed}
+    assert snapshot == installed == {
+        "CntB.h1": ("exception", "MASKHINTS_CONTBAR"),
+        "CntB.b": ("exception", "MASKHINTS_CONTBAR"),
+    }
 
 
 def test_cif_mask_hints_executes_not_square_and_feeds_exception():
