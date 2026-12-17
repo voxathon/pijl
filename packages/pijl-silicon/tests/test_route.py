@@ -365,10 +365,11 @@ def test_net_gds_boxes_match_actual_emitted_route_rectangles():
             for e in read(output).structures[-1].elements if e.kind==8]
     expected=[(ids[0],ids[1],box) for _net,ids,box in net_gds_boxes(result,silicon_pdk)]
     assert actual == expected
+    # The deterministic shortest paths are direct horizontal Metal1 spans.
+    # Exact expected rectangles prevent an endpoint-only assertion from
+    # hiding spurious necks or other unrequested detours.
     assert [(net,box) for net,ids,box in net_gds_boxes(result,silicon_pdk)] == [
-        ("__port/inverter/1/0",(-115,1565,115,2075)),
         ("__port/inverter/1/0",(-115,1565,988,1795)),
-        ("__port/inverter/2/0",(3245,1565,3475,2075)),
         ("__port/inverter/2/0",(1315,1565,3475,1795)),
     ]
     # Known physical dimensions catch a shared helper/writer scale error.
@@ -445,7 +446,7 @@ def test_mapped_inverter_gds_resolves_via_and_text_layers(
     from pijl_silicon.io.gds import read
 
     silicon_pdk = pdk.load(family)
-    source = Path(f"packages/pijl-silicon/designs/inverter/v2/{family}.json")
+    source = Path(__file__).parents[1] / f"designs/inverter/v2/{family}.json"
     netlist = json.loads(source.read_text(encoding="utf-8"))
     placed = defout.parse(defout.text(place(silicon_pdk, netlist)))
     result = route(placed, silicon_pdk)
