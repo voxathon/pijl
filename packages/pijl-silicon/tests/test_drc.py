@@ -1741,3 +1741,56 @@ def test_sky130_contact_li_image_without_classified_cut_is_empty():
          "NWELL": [], "PSDM": [], "PPLUS": [], "RPM": [], "URPM": [],
          "DIODE": [], "HVI": [], "LVTN": []})
     assert resolver.selector("ndc/li").size == 0
+
+
+@pytest.mark.parametrize(
+    ("cell", "expected"),
+    [
+        (
+            "sky130_fd_sc_hd__inv_1",
+            [
+                ("LU.2", [340, 235, 600, 885]),
+                ("LU.2", [750, 235, 1010, 885]),
+                ("LU.3", [340, 1485, 600, 2485]),
+                ("LU.3", [750, 1485, 1010, 2485]),
+                ("nwell.4", [-190, 1305, 1570, 2910]),
+            ],
+        ),
+        (
+            "sky130_fd_sc_hd__nand2_1",
+            [
+                ("LU.2", [155, 235, 415, 885]),
+                ("LU.2", [565, 235, 835, 885]),
+                ("LU.2", [985, 235, 1245, 885]),
+                ("LU.3", [155, 1485, 415, 2485]),
+                ("LU.3", [565, 1485, 835, 2485]),
+                ("LU.3", [985, 1485, 1245, 2485]),
+                ("nwell.4", [-190, 1305, 1570, 2910]),
+            ],
+        ),
+    ],
+    ids=("inv_1", "nand2_1"),
+)
+def test_sky130_real_cell_lu_diagnostics_preserve_magic_rectangles(cell, expected):
+    """Real GDS checks retain every disjoint LU and nwell diagnostic.
+
+    The expected boxes come from Magic 8.3.715's installed drc(full) run on
+    these same cells.  Its raw LU coordinates are on a 5 nm/internal-unit
+    grid (``[cif scale out]`` prints 0.004999999888241291 um), not 10 nm.
+    This product regression is independent of the oracle comparator.
+    """
+    from pijl_silicon.pdk import load
+    from pijl_silicon.pdk.gds_adapter import gds_polygons
+
+    root = Path(os.environ.get("PDK_ROOT", "/opt/pdks"))
+    pdk = load("sky130", root=root)
+    gds = root / "sky130A/libs.ref/sky130_fd_sc_hd/gds/sky130_fd_sc_hd.gds"
+    deck = drc.sky130_deck()
+    geometry = gds_polygons(pdk, gds, deck, top=cell)
+    result = drc.check(deck, geometry.polygons)
+    actual = [
+        (violation["rule"], violation["box"])
+        for violation in result["violations"]
+        if violation["rule"] in {"LU.2", "LU.3", "nwell.4"}
+    ]
+    assert actual == expected
