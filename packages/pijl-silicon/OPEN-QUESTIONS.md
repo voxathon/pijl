@@ -2063,3 +2063,31 @@ Result: RC0, **1 passed in 1.27s**. The real ngspice result was valid and the
 comparison retained all four fresh-state Q/storage mismatches. This is a
 successful execution of an honest mismatch-preserving diagnostic, not analog
 or switch parity and not sequential behavior evidence.
+
+### GF180 resolved-short-control reproducibility after placement 89efff9 (oracle/14aa)
+
+The exact-main `a4cf2c2f81` focused control initially failed before running
+Magic: seed-0 route produced GDS SHA-256
+`594bed0bbfdbb40b933417ff565f5cbc566b0972afad0a5ce462b919bac0f8c1`,
+not the previously recorded
+`854c0b53fdd6492410cb981efb9b7493b84726c183c98c1693d9e51a8e51be27`.
+Independent archives reproduce `854c0b...` at both `012dff6bbf` and
+`1051048b6a`; integrated placement `1ed70e9` (producer `89efff960e`) is the
+first tested ancestor producing `594bed...`.  That source-backed placement
+fix expands the legal GF180 boundary-pin floorplan from one row to seven and
+changes the legal route.  This is not timestamp or repeated-run drift.
+
+The unchanged control scripts were then run against the current `594bed...`
+GDS.  They returned DRC clean, clean-positive match, explicit child-device-open
+mismatch, and explicit genuine-short mismatch; both negatives had
+`mismatch_valid=true` and `not_checked_reported=false`, and the short had
+`lvs_done=true`.  Netgen log SHA-256 values for positive/open/short are
+respectively
+`f3fe6ce1dddf2abe5fe475aef1354d37e6ad45e39cf9bbd7c5377675ec4f711b`,
+`953be96d341313b89c07897b26a737ef6daf8de9979e28faadfca09e1ddcc99b`, and
+`cd6ad9a3ff52e1dc0bd7ea539d8bdc494f459865097e0153b3e35ee73d313822`.
+Only the current reproducibility expectation in `tests/test_oracle.py` was
+updated.  The earlier evidence above, all versioned fixtures, comparison
+predicates, tolerances, oracle scripts and PDK data remain unchanged.  This
+is one GF180 inverter control result, not a stage, parity, freeze or sign-off
+claim.
