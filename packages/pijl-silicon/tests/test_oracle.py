@@ -1041,6 +1041,65 @@ class NetgenInvocationRegressionTests(unittest.TestCase):
             self.assertEqual(reference.read_bytes(), reference_bytes)
             self.assertEqual(extracted.read_bytes(), extracted_bytes)
 
+    def test_long_cell_words_use_verified_symlinks_without_touching_netlists(self):
+        module = load("layout_verification")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            workspace = root / "work"
+            workspace.mkdir()
+            # The word limit applies to path + space + cell, not path alone.
+            prefix = root / ("p" * (191 - len(str(root))))
+            prefix.mkdir()
+            reference = prefix / "r.cdl"
+            extracted = prefix / "e.cdl"
+            reference_bytes = b".subckt inverter a y\nX0 a y missing\n.ends\n"
+            extracted_bytes = b".subckt inverter a y\n.ends\n"
+            reference.write_bytes(reference_bytes)
+            extracted.write_bytes(extracted_bytes)
+            cell = "inverter"
+            self.assertGreater(len(str(reference)) + len(cell) + 1, 202)
+            self.assertLess(len(str(reference)), 203)
+            seen = {}
+
+            class Completed:
+                returncode = -6
+                stdout = "*** buffer overflow detected ***: terminated\n"
+
+            def fake_run(command, **kwargs):
+                seen["command"] = command
+                seen["kwargs"] = kwargs
+                return Completed()
+
+            original = module.subprocess.run
+            module.subprocess.run = fake_run
+            try:
+                result = module.compare_netlists(
+                    reference, extracted, cell, "gf180mcu", workspace,
+                    netgen="netgen-lvs", pdk_root=Path("/opt/pdks"))
+            finally:
+                module.subprocess.run = original
+            self.assertEqual(seen["command"][3], "oracle-reference.cdl inverter")
+            self.assertEqual(seen["command"][4], "oracle-extracted.spice inverter")
+            inputs = result["invocation_inputs"]
+            self.assertEqual(inputs["reference"], str(reference))
+            self.assertEqual(inputs["extracted"], str(extracted))
+            self.assertEqual(Path(inputs["reference_symlink"]).resolve(), reference)
+            self.assertEqual(Path(inputs["extracted_symlink"]).resolve(), extracted)
+            self.assertEqual(reference.read_bytes(), reference_bytes)
+            self.assertEqual(extracted.read_bytes(), extracted_bytes)
+            self.assertFalse(result["valid"])
+            self.assertFalse(result["lvs_done"])
+
+            # Reusing a link for another input must fail closed, never replace it.
+            other = prefix / "other.cdl"
+            other.write_bytes(b".subckt inverter a y\n.ends\n")
+            with self.assertRaisesRegex(FileExistsError, "unrelated netgen input"):
+                module.compare_netlists(
+                    reference, other, cell, "gf180mcu", workspace,
+                    netgen="netgen-lvs", pdk_root=Path("/opt/pdks"))
+            self.assertEqual(Path(inputs["extracted_symlink"]).resolve(), extracted)
+            self.assertEqual(other.read_bytes(), b".subckt inverter a y\n.ends\n")
+
     def test_normalized_invocation_retains_real_mismatch_rows(self):
         module = load("layout_verification")
         with tempfile.TemporaryDirectory() as temporary:
