@@ -2283,3 +2283,81 @@ geometry.  Any other approximately 215-aF artifact needs its original GDS
 and `.ext`; the prior quoted number is not evidence of a current isolated-
 wire mismatch.  Broad device/routed/coupling extraction agreement remains
 outside this selected-wire result.
+
+### GF180 original-hash reproduction on exact bae9bde130 (oracle/b357, 2026-12-17)
+
+The requested source was exactly
+`bae9bde130c85352d5bf2445cb03cab14df2538e`.  Two independent clean exports
+were made, each with `git archive "$REV" | tar -x -C "$RUN/tree"`.  From each
+export, with repository root as working directory, the direct commands were:
+
+```
+PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 \
+PYTHONPATH="$RUN/tree/packages/pijl-silicon/src:$RUN/tree/src" \
+uv run --no-project --with numpy python -m pijl_silicon.cli place \
+  "$RUN/out/inverter.json" --pdk gf180mcu --seed 0 \
+  --def "$RUN/out/placed.def" --json "$RUN/out/placed.json"
+PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 \
+PYTHONPATH="$RUN/tree/packages/pijl-silicon/src:$RUN/tree/src" \
+uv run --no-project --with numpy python -m pijl_silicon.cli route \
+  "$RUN/out/placed.def" --pdk gf180mcu --seed 0 \
+  --def "$RUN/out/routed.def" --gds "$RUN/out/routed.gds" \
+  --json "$RUN/out/routed.json"
+```
+
+The input was copied from the exported
+`designs/inverter/v2/gf180mcu.json`; canonicalizing it with `json.dumps`
+exactly as the test does gives the prior identity
+`7ccb93ac18923e1d9d38a11fa093942a97ca01c1c6d4766bf65c78c88bf21aa5`
+(759 bytes).  Both clean runs produced all of these same hashes and sizes:
+
+| artifact | SHA-256 | bytes |
+|---|---|---:|
+| placed DEF | `d52c5690d4266513c7d4664aa21c2fe759a4678773fd6cecd7ebbbab09500f87` | 681 |
+| placed JSON | `4cfeb23510a8ec00ee554d99aa0af36ca58a22b3702085df6221becda5d1661b` | 2,645 |
+| routed DEF | `3f32059f60bdf5e4a204d380cc7dcf11aee83da07f13ce4c332e1ae552918807` | 751 |
+| routed JSON | `8ca57ca4153a7ec9b91543a21da1f2ebb9cc41a28d7e661c3bb96d597de6d661` | 1,868 |
+| routed GDS | `1d8920e5dc4653628b55feac0058242896ebcf24f12616d7919e5a4afcf78c11` | 1,451,340 |
+
+`cmp` confirmed byte identity between the two runs for the input, all five
+artifacts above and both CLI stdout JSON files.  The runtimes were 39.54 s and
+32.97 s.  Thus current output is deterministic but is **not** the original
+expected GDS
+`854c0b53fdd6492410cb981efb9b7493b84726c183c98c1693d9e51a8e51be27`.
+The first divergence remains the placed DEF, before routing.
+
+A further clean-archive revision matrix isolated the new identity:
+
+| source | placed DEF SHA-256 / bytes | routed GDS SHA-256 / bytes |
+|---|---|---|
+| `2afef4fd2f` (`ca6905a5de` parent) | `8b35b7d3cc35bdd0e87793670231745253b357a4dac5db29227ead919f121521` / 1,074 | `3ed7ca19daf3bf7cbd8042d73f285b5dc471655c4ef30db825f7e57943674d49` / 1,451,468 |
+| `ca6905a5de` | `d52c5690...` / 681 | `1d8920e5...` / 1,451,340 |
+| `cd6b95eb60` | `d52c5690...` / 681 | `1d8920e5...` / 1,451,340 |
+
+All placed/routed DEF, JSON and GDS files from `cd6b95eb60` were byte-identical
+to `ca6905a5de`.  The parent-to-`ca6905a5de` placed-DEF diff changes DIEAREA
+from 10080x70560 to 10080x23520 DBU, removes rows 1 through 6, and moves pins
+`a` and `y` from (0,34720)/(10080,35840) to (0,11200)/(10080,12320).
+The cell remains at (1120,7840), orientation N.  This matches that revision's
+source change removing boundary-port-driven core-height inflation; the cache
+revision does not change this control's coordinates or bytes.
+
+The exact focused test was also run from a fresh `bae9bde130` export with:
+
+```
+PDK_ROOT=/opt/pdks DISPLAY=:99 PYTHONDONTWRITEBYTECODE=1 \
+PYTHONPATH="$RUN/tree/packages/pijl-silicon/src:$RUN/tree/src" \
+uv run --no-project --with numpy --with scipy --with pytest python -m pytest \
+  packages/pijl-silicon/tests/test_oracle.py -q --tb=short \
+  -k 'Gf180ResolvedShortControl and real_magic_and_netgen'
+```
+
+It returned **1 failed, 88 deselected in 29.94 s**.  The failure is the
+unchanged assertion: actual `1d8920e5...` versus expected `854c0b53...`.
+Execution stops at that assertion, so this run supplies no new Magic/netgen
+verdict and must not be represented as one.  No fixture, expected hash,
+comparison predicate, tolerance, PDK data or oracle behavior was changed.
+The RED is preserved for placement-owner review; this is source-lineage and
+reproducibility evidence only, not a freeze, sign-off, parity, score or stage
+claim.  No installed vendor DEF corpus was used or inferred; OQ-014 remains
+an independent missing-corpus issue.
