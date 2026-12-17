@@ -3272,3 +3272,76 @@ non-slow oracle file was **78 passed, 25 deselected in 2.82 s** with
 `PDK_ROOT=/opt/pdks PYTHONPATH=src uv run --no-project --with numpy --with
 pytest python -m pytest tests/test_oracle.py -q -m 'not slow'`.  No OQ-017
 comparison, tolerance, authorized-skip note or proctor gate was changed.
+
+## New extracted-path GF180 inverter probe — executable, comparison RED (oracle/b62c)
+
+This entry is evidence-only disposition of the killed oracle/591e salvage
+`ebb73d2e5f`; it is not OQ-017 diagnosis, an authorized new skip, a fixture
+freeze, or a stage/parity/RV32E/PROCTOR claim. The official OQ-017 comparison,
+its RED 0/4 result, tolerances, decks and existing skip list are unchanged.
+The recovered file was absent from main and initially could not import
+(`sta_ngspice` has no `_errors`). Its RC adapter also assumed integer node IDs
+and reversed the output RC terminals relative to the actual exporter.
+
+The bounded correction adds a local comparator implementing the unchanged
+OQ-017 numerical criterion (`max(5 ps, 10% * abs(reference))`), maps the
+actual exported `terminals` name-to-node-ID values, and wires the output from
+cell `inverter/3/ZN` to port `PIN/y`. No reference value, tolerance, model,
+PDK, route, STA or extraction code was changed. The deck contains the GDS
+extracted transistor subcircuit plus the same exported RC graph passed to
+STA; this is a distinct probe, not the official cell-arc OQ-017 result.
+
+From `packages/pijl-silicon`, with a fresh work directory:
+
+```sh
+WORK="$XDG_CACHE_HOME/extracted-inverter"; rm -rf "$WORK"; mkdir -p "$WORK"
+PYTHONPATH=src PDK_ROOT=/opt/pdks uv run --no-project --with numpy \
+  python oracle/extracted_sta_ngspice.py run "$WORK" --json "$WORK/reference.json"
+# RC 0; real /usr/bin/ngspice RC 0, 10020 waveform samples
+PYTHONPATH=src PDK_ROOT=/opt/pdks uv run --no-project --with numpy \
+  python oracle/extracted_sta_ngspice.py evidence "$WORK" --json "$WORK/comparison.json"
+# RC 1 because comparison remains RED; it regenerates the same reference and
+# candidate, writes all evidence, and does not silently accept mismatches.
+```
+
+The final `comparison.json` has `candidate_valid=true`, `oracle_valid=true`,
+all ten metrics present, and `agree=false`. Exact RED metrics:
+
+* fall output slew: STA 83.579738207337746 ps vs ngspice
+  36.64789295670502 ps, tolerance 5 ps.
+* rise output slew: STA 201.26167570472309 ps vs ngspice
+  88.196042759712032 ps, tolerance 8.819604275971204 ps.
+
+The other eight metrics pass the stated numerical criterion. Fall path/cell
+delays are 128.38119735470505/128.37862396877372 ps candidate versus
+132.73318615724796/132.72683948226486 ps reference. Rise path/cell delays
+are 284.9325710684701/284.92999768253884 ps versus
+270.6307663818006/270.62437031848136 ps. No diagnosis or expectation tuning
+was performed from this single probe.
+
+Evidence SHA-256 values from that completed run:
+`comparison.json=c336fd7b0920da8807f26cf5ee0baaf8f1392c99e1cd6b5ad5fbb856f6812872`,
+`reference.cir=8c1e291358245d55ff99ccd65536f4c135aad7895f9891518ab7eef2bc993a9d`,
+`extracted.spice=1beeb9b18111ccc5ee76b25c399803b8d1720da0e967a4cce6e4857a26be03fc`,
+`rc.json=cf93eefd9c5aafbff36d9fc7b00e3e74f19bd290ff04208f36296451e1181b21`,
+`wave.dat=1a6ba7c558cd8f5b1b0d152d03cce46e6d0fbcd81f8adb39e2086d7c9ac4332d`.
+Generated artifacts stay outside the repository and are not frozen fixtures.
+
+Synthetic tests cover named terminal mapping, reversed/invalid RC rejection,
+and preservation of RED slew at unchanged tolerance:
+
+```sh
+PYTHONPATH=src PDK_ROOT=/opt/pdks uv run --no-project --with numpy --with pytest \
+  python -m pytest tests/test_oracle.py -q -k 'extracted_adapter or extracted_comparator'
+# RC 0: 3 passed, 102 deselected in 0.25s.
+```
+
+An additional inherited-tree non-slow run was **not clean**:
+`79 passed, 1 failed, 25 deselected in 2.82s`. The isolated pre-existing
+failure is
+`ArbitraryLayoutOracleTests::test_overall_valid_failure_names_drc_despite_lvs_and_negative_success`:
+its synthetic one-transistor reference now produces `selection_valid=false`,
+hence `negative_control_detected=false`. Neither this correction nor the new
+probe touches `layout_verification.py` or that test. This failure is recorded
+rather than normalized away; no broad repair was attempted in this bounded
+assignment.
