@@ -1631,3 +1631,40 @@ def test_bloat_all_pairs_multiple_seed_and_target_rectangles():
     assert actual.tolist() == expected
     np.testing.assert_array_equal(actual, resolver._bloat_all(
         seeds, np.concatenate((connected_target, other_target))))
+
+
+def test_sky130_mcon_images_use_mcon_not_whole_metal_or_li_plane():
+    """MCON, LI and MET1 are disjoint controls for both contact residues."""
+    cut = [100, 200, 270, 370]
+    raw = {
+        "MCON": [cut],
+        "LI": [[1000, 1000, 1400, 1400]],
+        "LI1": [[1000, 1000, 1400, 1400]],
+        "MET1": [[0, 0, 500, 600]],
+        "MET2": [[2000, 2000, 2500, 2600]],
+    }
+    resolver = drc.derived.DerivedLayerResolver(
+        drc.derived.source_spec("sky130", "/opt/pdks"), raw)
+    assert resolver.selector("mcon/m1").tolist() == [cut]
+    assert resolver.selector("mcon/li").tolist() == [cut]
+
+    no_cut = drc.derived.DerivedLayerResolver(
+        drc.derived.source_spec("sky130", "/opt/pdks"), dict(raw, MCON=[]))
+    assert no_cut.selector("mcon/m1").size == 0
+    assert no_cut.selector("mcon/li").size == 0
+
+
+def test_sky130_obsmcon_has_no_mcon_cut_without_installed_input():
+    """The via-obstruction contact must not inherit functional MCON cuts."""
+    raw = {
+        "MCON": [[100, 200, 270, 370]],
+        "LI": [[1000, 1000, 1400, 1400]],
+        "LI1": [[1000, 1000, 1400, 1400]],
+        "MET1": [[0, 0, 500, 600]],
+        "LIBLOCK": [[50, 50, 450, 550]],
+    }
+    resolver = drc.derived.DerivedLayerResolver(
+        drc.derived.source_spec("sky130", "/opt/pdks"), raw)
+    assert resolver.contacts["obsmcon"] == ("obsli", "metal1")
+    assert resolver.selector("obsmcon/m1").size == 0
+    assert resolver.selector("mcon/m1").tolist() == [[100, 200, 270, 370]]
