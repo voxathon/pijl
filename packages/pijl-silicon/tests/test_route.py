@@ -9,7 +9,8 @@ import pytest
 slow = pytest.mark.slow
 
 from pijl_silicon import pdk
-from pijl_silicon.route import RouteError, RoutingLayer, Point, route, route_file
+from pijl_silicon.route import RouteBox, RouteError, RoutingLayer, Point, route, route_file
+from pijl_silicon.route.grid import route_two
 
 
 defio = import_module("pijl_silicon.io.def")
@@ -684,3 +685,32 @@ def test_physical_wrapper_rejects_shared_primitive_port_names():
     placed = defio.parse(dumps(place(process, design, seed=0)))
     with pytest.raises(ValueError, match="physical top port 'X' is shared"):
         physical_port_names(placed, process.name)
+
+def test_same_net_terminal_shadow_does_not_block_its_own_access():
+    """A one-DBU connection site must not fence off its own outgoing wire."""
+    layers = (RoutingLayer("met1", 0, "HORIZONTAL", 1.0, 0.0, 0.1, 0.1),)
+    start = Point(0, 0, 500)
+    end = Point(0, 1000, 500)
+    left = (0, 500, 1, 501)
+    right = (1000, 500, 1001, 501)
+    blockers = {0: [RouteBox(*left, "signal"), RouteBox(*right, "signal")]}
+    path = route_two(start, end, layers, {}, 100, (0, 0, 2000, 2000),
+                     blockers, [(0, left), (0, right)], net="signal")
+    assert path[0] == start and path[-1] == end
+    assert len(path) >= 2
+
+
+def test_same_net_filter_keeps_foreign_pin_spacing_intact():
+    layers = (RoutingLayer("met1", 0, "HORIZONTAL", 1.0, 0.0, 0.1, 0.1),)
+    start = Point(0, 0, 500)
+    end = Point(0, 1000, 500)
+    left = (0, 500, 1, 501)
+    right = (1000, 500, 1001, 501)
+    # This full-width foreign pin leaves no legal same-layer crossing.  Own-net
+    # filtering must never turn it into an exempt connection-site corridor.
+    foreign = (0, 450, 2000, 550)
+    blockers = {0: [RouteBox(*left, "signal"), RouteBox(*right, "signal"),
+                     RouteBox(*foreign, "other")]}
+    with pytest.raises(ValueError, match="no obstruction-free route"):
+        route_two(start, end, layers, {}, 100, (0, 0, 2000, 2000),
+                  blockers, [(0, left), (0, right)], net="signal")
