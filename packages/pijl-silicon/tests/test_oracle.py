@@ -293,6 +293,7 @@ def test_real_magic_drc_clean_and_negative_controls_all_pdks():
     assert {(r["family"], r["control"], r["passed"]) for r in rows} == {
         (family, control, True) for family in ("gf180mcu", "sky130", "ihp-sg13g2")
         for control in ("real_cell", "known_error")}
+    assert {r["drc_style"] for r in rows} == {"drc(fast)"}
 
 
 @pytest.mark.slow
@@ -344,7 +345,8 @@ class MagicDRCOracleTests(unittest.TestCase):
         message = "Metal1 minimum area < 0.083um^2 (met1.6)"
         encoded = base64.b64encode(message.encode()).decode()
         out = (f"PIJL_ORACLE_DRC_BEGIN\nPIJL_ORACLE_DRC_TECH sky130A\n"
-               f"PIJL_ORACLE_DRC_CIF_SCALE 0.005\nPIJL_ORACLE_DRC_LOADED bad\n"
+               f"PIJL_ORACLE_DRC_CIF_SCALE 0.005\nPIJL_ORACLE_DRC_STYLE drc(fast)\n"
+               f"PIJL_ORACLE_DRC_LOADED bad\n"
                f"PIJL_ORACLE_DRC_GEOMETRY 0 0 20 10\n"
                f"PIJL_ORACLE_DRC_EXTENT 0 0 20 10\nPIJL_ORACLE_DRC_COUNT 1\n"
                f"PIJL_ORACLE_DRC_WHY_COUNT 1\nPIJL_ORACLE_DRC_WHY {encoded}\n"
@@ -359,12 +361,37 @@ class MagicDRCOracleTests(unittest.TestCase):
         self.assertEqual(result["violations"][0]["box_nm"], ["0.000", "0.000", "100.000", "50.000"])
         self.assertEqual(result["violations"][0]["message"], message)
 
+    def test_both_controls_select_and_report_the_same_explicit_style(self):
+        module = load("magic_drc")
+        for source in (module.script(None, "bad", True),
+                       module.script(Path("cell.gds"), "good", False)):
+            self.assertEqual(source.count("drc style drc(fast)\n"), 1)
+            self.assertIn("PIJL_ORACLE_DRC_STYLE [drc list style]", source)
+        self.assertIn("units internal\nbox 0 0 20 10",
+                      module.script(None, "bad", True))
+
+    def test_parser_rejects_missing_or_unselected_style(self):
+        module = load("magic_drc")
+        out = ("PIJL_ORACLE_DRC_TECH sky130A\nPIJL_ORACLE_DRC_CIF_SCALE 0.005\n"
+               "PIJL_ORACLE_DRC_STYLE drc(fast)\nPIJL_ORACLE_DRC_LOADED good\n"
+               "PIJL_ORACLE_DRC_EXTENT 0 0 1 1\nPIJL_ORACLE_DRC_COUNT 0\n"
+               "PIJL_ORACLE_DRC_WHY_COUNT 0\nPIJL_ORACLE_DRC_END ok\n")
+        result = module.parse_result("sky130", "good", False, ["magic"], 0,
+                                     out, None, "rc")
+        self.assertEqual(result["drc_style"], "drc(fast)")
+        for invalid in (out.replace("PIJL_ORACLE_DRC_STYLE drc(fast)\n", ""),
+                        out.replace("drc(fast)", "drc(full)")):
+            with self.assertRaisesRegex(RuntimeError, "DRC style|STYLE"):
+                module.parse_result("sky130", "good", False, ["magic"], 0,
+                                    invalid, None, "rc")
+
     def test_negative_control_rejects_technology_dependent_lambda_extent(self):
         module = load("magic_drc")
         self.assertIn("units internal\nbox 0 0 20 10", module.script(None, "bad", True))
         message = base64.b64encode(b"Metal1 minimum area (M1.3)").decode()
         out = ("PIJL_ORACLE_DRC_TECH gf180mcuA\n"
                "PIJL_ORACLE_DRC_CIF_SCALE 0.005\n"
+               "PIJL_ORACLE_DRC_STYLE drc(fast)\n"
                "PIJL_ORACLE_DRC_GEOMETRY 0 0 200 100\n"
                "PIJL_ORACLE_DRC_LOADED bad\n"
                "PIJL_ORACLE_DRC_EXTENT 0 0 200 100\n"
@@ -379,6 +406,7 @@ class MagicDRCOracleTests(unittest.TestCase):
     def test_missing_end_marker_fails_even_with_zero_exit(self):
         parse_result = load("magic_drc").parse_result
         out = ("PIJL_ORACLE_DRC_TECH sky130A\nPIJL_ORACLE_DRC_CIF_SCALE 0.005\n"
+               "PIJL_ORACLE_DRC_STYLE drc(fast)\n"
                "PIJL_ORACLE_DRC_LOADED good\nPIJL_ORACLE_DRC_EXTENT 0 0 1 1\n"
                "PIJL_ORACLE_DRC_COUNT 0\nPIJL_ORACLE_DRC_WHY_COUNT 0\n")
         with self.assertRaises(RuntimeError):
