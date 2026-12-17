@@ -785,7 +785,10 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
             except KeyError as exc:
                 raise RouteError(f"no fixed DEFAULT via for {lower.name}/{upper.name}") from exc
             via_models.append(Via(via_def.name, lower.name, upper.name, via_def.cut, v.x, v.y))
-        routed = RoutedNet(net.name, connections, tuple(path), tuple(via_models))
+        # A seed rotates which terminal is the physical path source.  Report
+        # the same cyclic terminal set in that source-first order so downstream
+        # RC extraction can verify the root without guessing by DEF order.
+        routed = RoutedNet(net.name, tuple(ordered), tuple(path), tuple(via_models))
         total_vias += len(via_models)
         total_length += sum(abs(b.x - a.x) + abs(b.y - a.y)
                             for a, b in zip(path, path[1:]) if a.layer == b.layer)
