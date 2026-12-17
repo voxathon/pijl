@@ -50,6 +50,36 @@ def test_spacing_corner_and_touching_modes():
     assert drc.check(touching_ok, layers_overlap)["ok"] is True
 
 
+
+def test_touching_ok_uses_cross_layer_contact_component_not_union():
+    """Minimal Magic pc-vs-li probe: only li.3, not li.c2, fires."""
+    rule = drc.Rule(name="li.c2", kind="spacing",
+                    layers=("coreli,pc,ndc,nsc,pdc,psc,mcon", "allli,*obsli"),
+                    value=140, qualifier="touching_ok")
+    layers = {
+        "coreli,pc,ndc,nsc,pdc,psc,mcon": [(0, 0, 200, 200)],
+        "allli,*obsli": [(0, 0, 200, 200), (220, 0, 420, 200)],
+    }
+    # The contact and its enclosing LI are one component.  Spacing between
+    # the two remaining LI components is the separately translated li.3 rule.
+    result = drc.check(drc.Deck("contact-component", (rule,)), layers)
+    assert result["ok"]
+
+    no_second_li = {name: value[:1] for name, value in layers.items()}
+    assert drc.check(drc.Deck("contact-component", (rule,)), no_second_li)["ok"]
+
+
+def test_touching_ok_keeps_separated_contact_and_li():
+    rule = drc.Rule(name="li.c2", kind="spacing",
+                    layers=("coreli,pc,ndc,nsc,pdc,psc,mcon", "allli,*obsli"),
+                    value=140, qualifier="touching_ok")
+    layers = {
+        "coreli": [(0, 0, 100, 100)],
+        "allli,*obsli": [(120, 0, 300, 100)],
+    }
+    result = drc.check(drc.Deck("contact-component", (rule,)), layers)
+    assert [v["value"] for v in result["violations"]] == [20]
+
 def test_merge_layer_disjoint_and_surround_directional():
     layers = {"m1": np.array([[0, 0, 200, 400], [200, 0, 400, 400]]),
               "v1": np.array([[100, 100, 200, 200]])}

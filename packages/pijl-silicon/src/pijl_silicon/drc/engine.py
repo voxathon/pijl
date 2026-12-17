@@ -214,6 +214,28 @@ def _components(rects: np.ndarray) -> list[np.ndarray]:
     return [r[idx] for idx in groups.values()]
 
 
+
+def _outside_cross_layer_paint(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """Remove A tiles whose interiors overlap B for ``touching_ok``.
+
+    Magic's predicate is area-overlap based.  This matters for an active
+    contact residue enclosed by LI: the LI has no hole boundary at the cut,
+    so comparing only boundary segments can invent a positive distance to
+    the far-away outside edge.  Disjoint edge/corner contact remains in the
+    normal zero-distance handling in :func:`check_spacing`.
+    """
+    a, b = parse_rects(a), parse_rects(b)
+    if not len(a) or not len(b):
+        return a
+    keep: list[int] = []
+    for i, ar in enumerate(a):
+        overlap = ((b[:, 0] < ar[2]) & (b[:, 2] > ar[0])
+                   & (b[:, 1] < ar[3]) & (b[:, 3] > ar[1]))
+        if not np.any(overlap):
+            keep.append(i)
+    return a[keep]
+
+
 def _shape_geometry(rects: np.ndarray) -> dict[str, Any]:
     """Return exact rectangles, bbox, area and union boundary edges.
 
@@ -537,6 +559,10 @@ def check_spacing(rule: Rule, a: np.ndarray, b: np.ndarray,
                   same: bool) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     lim = rule.value
+    if not same and rule.qualifier == "touching_ok":
+        # A contact residue enclosed in LI has no coincident LI boundary.
+        # Exclude its positive-area overlap before measuring boundary gaps.
+        a = _outside_cross_layer_paint(a, b)
     ca = _components(a)
     cb = ca if same else _components(b)
     for i in range(len(ca)):
