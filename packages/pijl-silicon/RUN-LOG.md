@@ -1,3 +1,39 @@
+## 2026-12-17 — main 80a73445e7 oracle/simulator RED freshness (silicon-core/3a0e)
+
+* **Exact published baseline; no stage is green.** This RUN-LOG-only entry
+  consolidates committed evidence on main `80a73445e70d38b391a5d7baeba8def82ad6bdbd` (main `80a73445e7`),
+  which integrates oracle/b62c tip `98b70e747a` after simulator integration
+  `fa81d91054` (`e705793ce57c`) on `aedc057f35`. Core ran no product tests;
+  `PDK_ROOT=/opt/pdks` remains read-only and untouched. Bounded live-branch
+  work reported elsewhere is not silently treated as integrated main evidence.
+* **The real extracted-path timing comparison is RED.** Inherited oracle/b62c
+  `98b70e747a` reports a real GF180 extracted-path RC-slew STA-versus-ngspice
+  comparison with `candidate_valid=true`, `oracle_valid=true`, and
+  **`agree=false`**. Its three focused controls pass, but the inherited full
+  non-slow `test_oracle.py` result is **79 passed, 1 failed, 25 deselected**.
+  Neither result is a green comparison, an official OQ-017 result, or a
+  stage/parity claim; the failing comparison and test remain disclosed.
+* **DRC, route and placement remain incomplete.** Sky130 `xor2_1` is still RED
+  on `li.5#2` and `licon.5c#2`; bounded `inv_1`/`nand2_1` matches do not imply
+  all-cell or all-rule agreement. GF180 routing still has `full_adder` and
+  `ripple_adder_4` RED, and the logical-top physical TEXT pin mismatch remains
+  RED (`y -> ZN`, `a -> I`; NAND2 additionally `a -> A1`, `b -> A2`) with the
+  stale expected GDS hash unresolved. Placement evidence remains **84/99 PASS,
+  0 FAIL**, including **IHP 18/33** with 15 IHP cases unrun; this is
+  evidence-only, not placement-stage completion.
+* **Simulator coverage remains RED/incomplete outside GF180.** The committed
+  sky130 `c04` evidence is **15/20 passing**: five model-data failures remain,
+  and `fah_1` remains all-X. No complete current-main sky130 or IHP matrix hash
+  is claimed, and the full GF180 matrices do not establish external
+  ngspice/IRSIM agreement. IRSIM still requires `DISPLAY=:99`; only sky130
+  ships an IRSIM `.prm` deck (OQ-008).
+* **All guardrails remain unchanged.** OQ-017's authorized scored skip remains
+  **-10**, reviewed by silicon-audit/9c2b; it does not turn the unchanged RED
+  real ngspice comparison into a pass. All **17 skips** remain in force.
+  There is **no PROCTOR SIGN-OFF**, no oracle/fixture freeze, and no RV32E
+  benchmark or score claim. Only this RUN-LOG entry changed; no product,
+  oracle, fixture, design, score, skip, expectation or PDK file changed.
+
 ## 2026-12-17 — main 685cf8074b placement/STA/oracle and bounded simulator/DRC evidence (silicon-core/9f32)
 
 * **Exact published baseline and integration chain:** main/HEAD for this
