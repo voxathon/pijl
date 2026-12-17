@@ -1003,7 +1003,7 @@ def test_extracted_coupling_uses_explicit_conservative_miller_elmore(gf_library)
                       net("y", endpoint("u0", "ZN"), [{"pin": "y"}])], ["a"], ["y"])
     coupled = _coupled_single_cell_rc()
     report = analyze(design, gf_library, parasitics=coupled, output_loads_f={"y": 2e-15})
-    # Each endpoint sees 2*C.  The y:yp contribution is charged through the
+    # Each endpoint sees 2*abs(C).  The y:yp contribution is charged through the
     # 50-ohm victim edge; a:ap has no upstream resistance in that input tree.
     assert report["net_loads_f"]["y"] == pytest.approx(7e-15)
     assert report["net_loads_f"]["a"] == pytest.approx(4e-15)
@@ -1012,7 +1012,7 @@ def test_extracted_coupling_uses_explicit_conservative_miller_elmore(gf_library)
     assert wire["delay_s"] == pytest.approx(50.0 * 6e-15)
     assert report["coupling_model"] == "worst_case_opposite_switching_miller_2x_at_both_endpoints"
     assert report["coupling_capacitor_count"] == 1
-    assert report["timing_assumptions"]["coupling"].startswith("2C at each endpoint")
+    assert report["timing_assumptions"]["coupling"].startswith("2*abs(C) at each endpoint")
     assert report["diagnostics"][-1]["code"] == "coupling_worst_case_miller"
     uncoupled = _coupled_single_cell_rc(0.0)
     uncoupled["coupling_capacitances"] = []

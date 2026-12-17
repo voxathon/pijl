@@ -183,7 +183,7 @@ class _Engine:
         if self.coupling_records:
             self.diagnostic(
                 "coupling_worst_case_miller",
-                "Extracted coupling capacitors use conservative opposite-switching 2C at both endpoints",
+                "Extracted coupling capacitors use conservative opposite-switching 2*abs(C) at both endpoints",
                 capacitor_count=self.coupling_records)
 
     def diagnostic(self, code: str, message: str, **details: Any) -> None:
@@ -803,7 +803,7 @@ class _Engine:
                 "corner_analysis": "nominal_single_corner_no_min_max_derating",
                 "hold_clock_model": "zero_cycle_same_edge_zero_skew_zero_uncertainty",
                 "conditional_arcs": "included_without_boolean_evaluation",
-                "coupling": ("2C at each endpoint for conservative opposite switching; aggressor windows, direction correlation and crosstalk waveforms are not resolved"
+                "coupling": ("2*abs(C) at each endpoint for conservative opposite switching; aggressor windows, direction correlation and crosstalk waveforms are not resolved"
                              if self.coupling_records else None),
                 "unimplemented_constraint_checks": ["recovery_removal", "minimum_pulse_width", "minimum_period"],
             },
