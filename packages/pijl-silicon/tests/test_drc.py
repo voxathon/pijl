@@ -217,7 +217,9 @@ def test_merge_layer_disjoint_and_surround_directional():
     assert drc.check(deck, layers)["ok"] is True
     enc = drc.parse_deck("rule V surround v1 m1 60 40 directional\n")
     assert drc.check(enc, layers)["ok"] is True
-    bad = {"m1": np.array([[95, 100, 205, 220]]), "v1": np.array([[100, 100, 200, 200]])}
+    # A small contact cannot satisfy the reverse reach through its own body.
+    bad = {"m1": np.array([[95, 100, 205, 220]]),
+           "v1": np.array([[120, 120, 160, 160]])}
     assert drc.check(enc, bad)["ok"] is False
 
 
@@ -354,11 +356,12 @@ def _rule(kind, layers, value, value2=0, qualifier="", option=""):
     return drc.Rule("directed", kind, tuple(layers), value, value2, qualifier, "", selectors=(option,) if option else ())
 
 
-def test_directional_surround_requires_opposite_sides_only():
+def test_directional_surround_checks_same_edge_reverse_reach():
     deck = drc.Deck("directional", (_rule("surround", ("cut", "metal"), 10, qualifier="directional"),))
-    both_x = {"cut": [(20, 20, 30, 30)], "metal": [(0, 20, 50, 30)]}
+    both_x = {"cut": [(20, 20, 28, 28)], "metal": [(0, 20, 50, 28)]}
     assert drc.check(deck, both_x)["violation_count"] == 0
-    only_one = {"cut": [(20, 20, 30, 30)], "metal": [(20, 20, 50, 30)]}
+    # The 8-unit contact is shorter than the 10-unit inward reach.
+    only_one = {"cut": [(20, 20, 28, 28)], "metal": [(20, 20, 50, 28)]}
     assert drc.check(deck, only_one)["violation_count"] > 0
 
 
@@ -923,12 +926,13 @@ def test_gf180_active_contact_image_classifies_raw_cut_by_residue():
 def test_directional_surround_uses_both_thresholds_as_alternatives():
     rule = drc.Rule("CO.6", "surround", ("cut", "metal"), 55, 35, "directional")
     cut = [(0, 0, 160, 260)]
-    # Exact (55,35) and (35,55) both satisfy one complete opposite-side pair.
+    # Exact (55,35) and (35,55) satisfy the forward edge trigger.
     for outer in ([(-55, -35, 215, 295)], [(-35, -55, 195, 315)]):
         assert drc.check(drc.Deck("directional", (rule,)), {"cut": cut, "metal": outer})["ok"]
-    # Neither pair reaches its threshold.
+    # A small contact cannot supply the inward 55-unit reach either.
     assert not drc.check(drc.Deck("directional", (rule,)),
-                         {"cut": cut, "metal": [(-35, -34, 195, 294)]})["ok"]
+                         {"cut": [(0, 0, 34, 34)],
+                          "metal": [(-35, -34, 69, 68)]})["ok"]
 
 
 def test_triggered_overhang_ignores_channel_sides_and_checks_endcaps():
