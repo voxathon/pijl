@@ -574,6 +574,13 @@ def optimize(placement: Placement, *, iterations: int | None = None) -> Placemen
                 incident[key].append(ni)
 
     def center(p):
+        # Legal rows use only N/FS.  Their transformed lower-left corners are
+        # exactly (x,y) and (x-width,y), respectively.  Keeping this hot path
+        # integral is byte-equivalent to the general DEF geometry helper.
+        if p.orientation == "N":
+            return 2 * p.x + p.cell.width, 2 * p.y + p.cell.height
+        if p.orientation == "FS":
+            return 2 * p.x - p.cell.width, 2 * p.y + p.cell.height
         box = corner_for_origin(p.x, p.y, p.cell.width, p.cell.height, p.orientation)
         return box[0] + box[2], box[1] + box[3]
 
@@ -710,22 +717,36 @@ def _repack(rows, cells, sw):
     # quadratic in core height on the 952-cell register file).
     row_at_y = {row.y: i for i, row in enumerate(rows)}
     for p in cells:
-        box = corner_for_origin(p.x, p.y, p.cell.width, p.cell.height, p.orientation)
-        row = row_at_y.get(box[1])
+        # N/FS are the only legal row orientations.  This direct corner is the
+        # exact special case of corner_for_origin; retain its general fallback
+        # for callers exercising another DEF orientation.
+        if p.orientation == "N":
+            left, bottom = p.x, p.y
+        elif p.orientation == "FS":
+            left, bottom = p.x - p.cell.width, p.y
+        else:
+            box = corner_for_origin(p.x, p.y, p.cell.width, p.cell.height, p.orientation)
+            left, bottom = box[0], box[1]
+        row = row_at_y.get(bottom)
         if row is None:
-            row = min(range(len(rows)), key=lambda i: abs(rows[i].y - box[1]))
-        grouped[row].append(p)
+            row = min(range(len(rows)), key=lambda i: abs(rows[i].y - bottom))
+        grouped[row].append((left, p.cell.name, p))
     result = []
     for i, row in enumerate(rows):
         offset = row.x
-        for p in sorted(grouped[i], key=lambda p: (corner_for_origin(
-                p.x, p.y, p.cell.width, p.cell.height, p.orientation)[0], p.cell.name)):
+        # tuple.sort is stable and compares these cached scalar keys directly,
+        # avoiding a geometry-transform callback for every comparison.
+        for left, name, p in sorted(grouped[i]):
             if offset + p.cell.width > row.x + row.count * sw:
                 raise ValueError("row overflow during legalization")
-            result.append(PlacedCell(
-                p.cell, *origin_for_corner(offset, row.y, p.cell.width,
-                                            p.cell.height, row.orientation),
-                row.orientation))
+            if row.orientation == "N":
+                origin = (offset, row.y)
+            elif row.orientation == "FS":
+                origin = (offset + p.cell.width, row.y)
+            else:
+                origin = origin_for_corner(offset, row.y, p.cell.width,
+                                           p.cell.height, row.orientation)
+            result.append(PlacedCell(p.cell, *origin, row.orientation))
             offset += p.cell.width
     return tuple(sorted(result, key=lambda p: p.cell.name))
 
