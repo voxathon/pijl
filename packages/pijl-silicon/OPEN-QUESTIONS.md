@@ -280,10 +280,13 @@ cannot produce an explicit simulation with it in this installation:
   `irsimexec`, yet passes `-noconsole` in Tcl argv. The parser reports
   `Unknown switch: -noconsole` and prints its usage; it then waits interactively
   until timeout.
-* Invoking that installed interpreter directly avoids the wrapper inconsistency:
-  `DISPLAY=:99 /usr/lib/x86_64-linux-gnu/irsim/tcl/irsimexec <prm> <inverter.sim> -@<inverter.cmd>`
-  returns 1 with `Error in startup script: invalid command name
-  "configuration"` at PRM line 2 (the deck is sourced as Tcl).
+* Invoking that installed interpreter directly avoids the wrapper inconsistency,
+  but it is a wish-style launcher and requires Tcl's `--` end-of-options marker.
+  Without `--`, it sources the first filename as a Tcl startup script and returns
+  1 with `invalid command name "configuration"` at PRM line 2. That line is a
+  semicolon-delimited PRM comment, not a deck command. Adding `--` removes this
+  launcher error and reaches IRSIM's actual PRM parser; it does not make the
+  simulation pass.
 * Adding the parser's documented `-s` option reaches its PRM parser but reports
   repeated `(sky130A_tt_nom_27.prm,20): unknown electrical parameter: (device)`
   through the remaining `device nfet`/`device pfet` declarations, followed by
@@ -294,7 +297,13 @@ supplied display and raw failure. Exact command:
 ```
 DISPLAY=:99 PDK_ROOT=/opt/pdks python3 packages/pijl-silicon/oracle/irsim_probe.py sky130 --evidence-dir /tmp/irsim-display
 ```
-returns 1 with no `high` or `low` result and the raw `configuration` error.
+Before the launcher fix this returned 1 with no `high` or `low` result and the
+raw `configuration` error. With `--`, the same command instead reports `unknown
+electrical parameter: (device)` for PRM lines 20--30, 33--34 and 37--38, then
+`Too many errors`; it still returns 1 with no `high` or `low` result. Both with
+and without the optional `-s`, the installed Debian parser cannot load this
+unmodified deck. No deck conversion or omission of declarations is treated as
+equivalent.
 No successful switch-level check is claimed. A different-role reviewer has been
 requested on chatter for proposed GF180/IHP IRSIM skip entries; those proposals
 are not accepted skips and do not alter any freeze/sign-off gate.

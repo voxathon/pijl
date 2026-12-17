@@ -430,86 +430,83 @@ def _layer_rects(layers: Mapping[str, Any], selector: str) -> np.ndarray:
     return _merge_layer(np.concatenate(chunks, axis=0))
 
 def check_width(rule: Rule, layer: np.ndarray) -> list[dict[str, Any]]:
-    """Check local Manhattan width against opposing *unoccupied* boundaries.
+    """Check Magic's opposing-boundary width rule on exact Manhattan geometry.
 
-    This is the exact DRC meaning of width for orthogonal geometry: every
-    boundary point must have at least the required distance to material in
-    the perpendicular direction.  Long L/T shapes are not rejected merely
-    because one stripe is narrow; only a geometrically narrow segment is.
+    A point violates width only when both opposing boundaries in one axis are
+    closer than the rule limit.  In particular, a narrow arm at an L/T join is
+    legal where the perpendicular material run provides the required width.
+    The previous implementation omitted that perpendicular run test and
+    consequently reported ordinary cell-library corner and join geometry.
     """
     out: list[dict[str, Any]] = []
     lim = rule.value
     for comp in _components(layer):
-        geo = _shape_geometry(comp)
-        r = geo["rects"]
-        if len(r) == 0:
+        r = parse_rects(comp)
+        if not len(r):
             continue
-        # Candidate interval boundaries are all coordinate lines.  A strip
-        # has a width violation iff both opposite material surfaces at its
-        # center are closer than the limit.  Evaluate each elementary strip
-        # rather than its local rectangle width to handle L/T joins.
         xs = np.unique(np.concatenate((r[:, 0], r[:, 2])))
         ys = np.unique(np.concatenate((r[:, 1], r[:, 3])))
-        for xi in range(len(xs) - 1):
-            x0, x1 = int(xs[xi]), int(xs[xi + 1])
-            if x1 <= x0:
-                continue
-            active_x = r[(r[:, 0] <= x0) & (r[:, 2] >= x1)]
-            for yi in range(len(ys) - 1):
-                y0, y1 = int(ys[yi]), int(ys[yi + 1])
-                active = active_x[(active_x[:, 1] <= y0) & (active_x[:, 3] >= y1)]
-                if len(active) == 0:
+        # Exact midpoint sampling: a cell is occupied iff its center lies
+        # in one of the inclusive input rectangles.
+        occupied = np.zeros((len(ys) - 1, len(xs) - 1), dtype=bool)
+        for j in range(len(ys) - 1):
+            for i in range(len(xs) - 1):
+                x = (int(xs[i]) + int(xs[i + 1])) / 2
+                y = (int(ys[j]) + int(ys[j + 1])) / 2
+                occupied[j, i] = bool(np.any(
+                    (r[:, 0] <= x) & (r[:, 2] >= x)
+                    & (r[:, 1] <= y) & (r[:, 3] >= y)
+                ))
+        # Each entry is one narrow maximal run.  Coalesce equal runs on
+        # adjacent grid lines into a deterministic diagnostic rectangle.
+        horizontal: dict[tuple[int, int], tuple[int, int]] = {}
+        for j in range(occupied.shape[0]):
+            i = 0
+            while i < occupied.shape[1]:
+                if not occupied[j, i]:
+                    i += 1
                     continue
-                # Material run in y at this x strip.
-                intervals = []
-                for yy0, yy1 in sorted((int(a[1]), int(a[3])) for a in active):
-                    if intervals and intervals[-1][1] >= yy0:
-                        intervals[-1] = (intervals[-1][0], max(intervals[-1][1], yy1))
-                    else:
-                        intervals.append((yy0, yy1))
-                for ya, yb in intervals:
-                    # The x-strip may be a wide neck or a narrow one.  Find
-                    # contiguous x material through the same y midpoint and
-                    # check its perpendicular width at this center.
-                    ymid = (ya + yb) / 2
-                    # nearest horizontal surfaces above/below this strip
-                    # at the current x are exactly ya,yb; if narrow, flag.
-                    # But if another x strip extends material laterally, the
-                    # width in y remains ya..yb and is a valid width witness.
-                    if yb - ya < lim:
-                        # Avoid duplicate reports for elementary strips in the
-                        # same narrow run by collapsing to the run rectangle.
-                        box = (x0, ya, x1, yb)
-                        if not any(d["box"] == list(box) for d in out):
-                            out.append(_diag(rule, box, int(yb - ya)))
-        # Check the perpendicular direction too (vertical x-width).
-        for yi in range(len(ys) - 1):
-            y0, y1 = int(ys[yi]), int(ys[yi + 1])
-            for xi in range(len(xs) - 1):
-                x0, x1 = int(xs[xi]), int(xs[xi + 1])
-                active = r[(r[:, 0] <= x0) & (r[:, 2] >= x1) &
-                           (r[:, 1] <= y0) & (r[:, 3] >= y1)]
-                if len(active) == 0:
+                start = i
+                while i + 1 < occupied.shape[1] and occupied[j, i + 1]:
+                    i += 1
+                stop = i
+                i += 1
+                if int(xs[stop + 1] - xs[start]) < lim:
+                    horizontal[(j, start)] = (stop, int(xs[stop + 1] - xs[start]))
+        # Use a reversed key order so the same coalescing loop works along y.
+        vertical: dict[tuple[int, int], tuple[int, int]] = {}
+        for i in range(occupied.shape[1]):
+            j = 0
+            while j < occupied.shape[0]:
+                if not occupied[j, i]:
+                    j += 1
                     continue
-                intervals = []
-                for xx0, xx1 in sorted((int(a[0]), int(a[2])) for a in active):
-                    if intervals and intervals[-1][1] >= xx0:
-                        intervals[-1] = (intervals[-1][0], max(intervals[-1][1], xx1))
-                    else:
-                        intervals.append((xx0, xx1))
-                for xa, xb in intervals:
-                    if xb - xa < lim:
-                        box = (xa, y0, xb, y1)
-                        if not any(d["box"] == list(box) for d in out):
-                            out.append(_diag(rule, box, int(xb - xa)))
-        # Remove witnesses that lie entirely inside a valid wider cross-section
-        # in the perpendicular direction (L/T inner strips can otherwise look
-        # narrow only because a neighboring strip contributes material).
-        # A direct conservative boundary check follows: each reported strip
-        # is valid only if the full x/y span at its center is narrow.
-        filtered = list(out)
-        out = filtered
+                start = j
+                while j + 1 < occupied.shape[0] and occupied[j + 1, i]:
+                    j += 1
+                stop = j
+                j += 1
+                if int(ys[stop + 1] - ys[start]) < lim:
+                    vertical[(i, start)] = (stop, int(ys[stop + 1] - ys[start]))
+
+        for (j, start), (stop, value) in horizontal.items():
+            end = stop
+            j2 = j + 1
+            while (j2, start) in horizontal and horizontal[(j2, start)][0] == stop:
+                end = horizontal.pop((j2, start))[0]
+                j2 += 1
+            out.append(_diag(rule, (int(xs[start]), int(ys[j]),
+                                    int(xs[end + 1]), int(ys[j2])), value))
+        for (i, start), (stop, value) in vertical.items():
+            end = stop
+            i2 = i + 1
+            while (i2, start) in vertical and vertical[(i2, start)][0] == stop:
+                end = vertical.pop((i2, start))[0]
+                i2 += 1
+            out.append(_diag(rule, (int(xs[i]), int(ys[start]),
+                                    int(xs[i2]), int(ys[end + 1])), value))
     return out
+
 
 def check_area(rule: Rule, layer: np.ndarray) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
