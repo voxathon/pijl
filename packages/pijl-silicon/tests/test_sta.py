@@ -1584,3 +1584,91 @@ def test_gf180_extracted_output_slew_red_is_not_an_rc_graph_mismatch(tmp_path):
         port_slew = abs(crossings["y"]["70"] - crossings["y"]["30"])
         assert abs(cell_slew - port_slew) < 3e-18
         assert summary["reference"] == pytest.approx(port_slew * 1e12)
+
+
+@pytest.mark.slow
+def test_gf180_output_slew_has_no_source_faithful_threshold_fit(tmp_path, gf_library):
+    """Independent-cell controls preserve the output-slew RED disposition.
+
+    Use the installed inv_1 subcircuit (not its extracted diodes), three
+    Liberty load columns, and a linear 100 ps input ramp. Neither raw NLDM
+    10--90 nor library-derated 30--70 agrees across this independent load
+    matrix. Their measured waveform ratios vary with load and direction, so
+    these controls cannot justify changing the parser or fitting the two
+    original extracted-cell mismatches.
+    """
+    import os
+    import subprocess
+    import sys
+
+    package = Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(package / "oracle"))
+    import extracted_sta_ngspice as probe
+
+    sys.path.pop(0)
+    cell = "gf180mcu_fd_sc_mcu7t5v0__inv_1"
+    arc = next(item for item in gf_library.arcs[(cell, "ZN")]
+               if item.related_pin == "I")
+    ngspice = Path("/opt/pdks/gf180mcuA/libs.tech/ngspice")
+    spice = Path("/opt/pdks/gf180mcuA/libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice")
+    rows_by_load = {}
+    for external_f in (2.414e-15, 3.743e-15, 7.378e-15):
+        name = f"ideal-{external_f * 1e15:g}"
+        deck = f"""* Independent installed-cell threshold control; not an oracle change.
+.temp 25
+.include {ngspice / 'design.ngspice'}
+.lib {ngspice / 'sm141064.ngspice'} typical
+.include {spice}
+VDD vdd 0 1.8
+VSS vss 0 0
+VNW vnw 0 1.8
+VPW vpw 0 0
+VIN a 0 PWL(0 0 100p 0 200p 1.8 3000p 1.8 3100p 0 5n 0)
+XDUT a zn vdd vnw vpw vss {cell}
+CLOAD zn 0 {external_f:.17g}
+.control
+set wr_singlescale
+set wr_vecnames
+tran 0.5p 5n 0 0.5p
+wrdata {tmp_path / (name + '.dat')} v(a) v(zn)
+.endc
+"""
+        path = tmp_path / (name + ".cir")
+        path.write_text(deck)
+        result = subprocess.run(["/usr/bin/ngspice", "-b", str(path)],
+                                cwd=ngspice, env=dict(os.environ, PDK_ROOT="/opt/pdks"),
+                                text=True, capture_output=True, timeout=60)
+        assert result.returncode == 0, result.stdout + result.stderr
+        rows = []
+        for line in (tmp_path / (name + ".dat")).read_text().splitlines():
+            try:
+                values = tuple(float(value) for value in line.split())
+            except ValueError:
+                continue
+            if len(values) == 3 and all(math.isfinite(value) for value in values):
+                rows.append(values)
+        assert len(rows) > 100
+        measurements = {}
+        for transition, lo, hi in (("fall", 100e-12, 1e-9),
+                                    ("rise", 2.9e-9, 4.5e-9)):
+            crossings = {pct: probe._cross(rows, 2, 1.8 * pct / 100, lo, hi)
+                         for pct in (10, 30, 70, 90)}
+            raw = gf_library.table_seconds(
+                arc.transition[f"{transition}_transition"],
+                20.002180424393537e-12, external_f).value * 1e12
+            slew30_70 = abs(crossings[70] - crossings[30]) * 1e12
+            slew10_90 = abs(crossings[90] - crossings[10]) * 1e12
+            assert raw / slew10_90 > 1.06
+            assert raw * 0.5 / slew30_70 > 1.20
+            measurements[transition] = (raw, slew30_70, slew10_90)
+        rows_by_load[external_f] = measurements
+
+    # A linear-waveform 10--90 to 30--70 conversion would be exactly two.
+    # Real measured ratios vary materially, and no fitted ratio is introduced.
+    ratios = [slew10_90 / slew30_70
+              for values in rows_by_load.values()
+              for _, slew30_70, slew10_90 in values.values()]
+    assert max(ratios) - min(ratios) > 0.12
+    assert gf_library.thresholds["slew_lower_threshold_pct_rise"] == 30.0
+    assert gf_library.thresholds["slew_upper_threshold_pct_rise"] == 70.0
+    assert float(gf_library.thresholds["slew_derate_from_library"]) == 0.5
