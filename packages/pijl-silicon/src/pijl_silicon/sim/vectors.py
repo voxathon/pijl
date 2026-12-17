@@ -11,6 +11,7 @@ import argparse
 import hashlib
 import json
 import os
+from math import isfinite
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -49,7 +50,9 @@ def read_events(source: str | os.PathLike[str] | Iterable[dict[str, Any]]) -> li
             raise NetlistError(f"event {index} has no input values")
         if "time" in event:
             if isinstance(event["time"], bool) or not isinstance(event["time"], (int, float)):
-                raise NetlistError(f"event {index} time is not numeric")
+                raise NetlistError(f"event {index} time must be a finite number")
+            if not isfinite(event["time"]):
+                raise NetlistError(f"event {index} time must be a finite number")
             inputs["time"] = event["time"]
         result.append(inputs)
     return result
