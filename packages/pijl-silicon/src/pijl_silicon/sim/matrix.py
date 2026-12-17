@@ -1,18 +1,20 @@
 """Deterministic own-engine coverage over generated standard-cell families.
 
-This module deliberately compares only the switch engine with its independent
-Liberty behavioral model.  It is neither a transistor-model nor an external
-simulator comparison.  Reports contain no timings, host paths, or generated
-artifacts, so repeated runs are byte-for-byte comparable.
+This module compares only the switch engine with its independent Liberty
+behavioral model. It is not a transistor-model or external-simulator
+comparison. Reports contain no timings, host paths, or generated artifacts,
+so repeated runs are byte-for-byte comparable.
 """
 from __future__ import annotations
 
 from itertools import product
-from typing import Any
+from typing import Any, Mapping, Sequence
 
+from ..cells.boolean import parse_expression
 from ..cells.lef import read_macros
 from ..cells.liberty import load as load_liberty
 from ..cells.model import CellPart, build_parts
+from ..cells.sequential import SequentialBehavior
 from ..pdk import load as load_pdk
 from .libcheck import check_cell, check_sequential_cell
 from .netlist import Netlist
@@ -73,6 +75,178 @@ def combinational_family_matrix(family: str, *, pdk_root: str = "/opt/pdks",
     return _summary(family, pdk.ciel_hash, "combinational", families, len(parts))
 
 
+def _control_pair(part: CellPart, expression_text: str,
+                  base: Mapping[str, bool | int]) -> tuple[dict, dict]:
+    """Return inactive/active assignments without vendor pin-name special cases."""
+    expression = parse_expression(expression_text)
+    controls = sorted(expression.names() & set(part.inputs))
+    if not controls:
+        raise ValueError(f"{part.family}: control expression has no primary input")
+    inactive = active = None
+    for values in product((False, True), repeat=len(controls)):
+        candidate = dict(base)
+        candidate.update(zip(controls, values))
+        if expression.evaluate(candidate):
+            active = candidate
+        else:
+            inactive = candidate
+    if inactive is None or active is None:
+        raise ValueError(f"{part.family}: control is not controllable")
+    return inactive, active
+
+
+def _async_expressions(part: CellPart) -> list[tuple[str, Any]]:
+    if part.memory is None:
+        return []
+    return [(kind, parse_expression(text)) for kind in ("clear", "preset")
+            if (text := getattr(part.memory, kind))]
+
+
+def _async_base(part: CellPart, asserted: str | None = None) -> dict[str, bool]:
+    """Choose the first lexicographic input with the requested async state."""
+    controls = _async_expressions(part)
+    for values in product((False, True), repeat=len(part.inputs)):
+        candidate = dict(zip(part.inputs, values))
+        results = {kind: expression.evaluate(candidate) for kind, expression in controls}
+        if all(value == (kind == asserted) for kind, value in results.items()):
+            return candidate
+    raise ValueError(f"{part.family}: no input assignment for async {asserted or 'inactive'}")
+
+
+def _table_event(part: CellPart, row, base: Mapping[str, bool | int]) -> dict:
+    table = part.state_table
+    event = dict(base)
+    for name, value in zip(table.inputs, row.current[:len(table.inputs)]):
+        if value not in ("-", "N"):
+            event[name] = value == "1"
+    return event
+
+
+def _sequential_case(part: CellPart, asserted: str | None = None) -> dict[str, Any]:
+    """Build one initialized functional or asynchronous-control history."""
+    base = _async_base(part, asserted)
+    initial_state = dict.fromkeys(SequentialBehavior(part).state_names, False)
+    if part.memory is not None and part.memory.kind == "ff":
+        inactive, active = _control_pair(part, part.memory.clocked_on, base)
+        initialization = [inactive, active]
+        previous = inactive
+        if asserted is None:
+            other = dict(base)
+            controlled = set(parse_expression(part.memory.clocked_on).names())
+            controlled.update(name for _, expression in _async_expressions(part)
+                              for name in expression.names())
+            for name in part.inputs:
+                if name not in controlled:
+                    other[name] = not base[name]
+            other_inactive, other_active = _control_pair(
+                part, part.memory.clocked_on, other)
+            events = [other_inactive, other_active, inactive, active]
+        else:
+            events = [inactive, active, inactive]
+    elif part.memory is not None:
+        inactive, active = _control_pair(part, part.memory.enable, base)
+        initialization = [active, inactive]
+        previous = active
+        if asserted is None:
+            other = dict(base)
+            controlled = set(parse_expression(part.memory.enable).names())
+            controlled.update(name for _, expression in _async_expressions(part)
+                              for name in expression.names())
+            for name in part.inputs:
+                if name not in controlled:
+                    other[name] = not base[name]
+            other_inactive, other_active = _control_pair(part, part.memory.enable, other)
+            events = [other_inactive, other_active, inactive, active]
+        else:
+            events = [inactive, active, inactive]
+    else:
+        table = part.state_table
+        behavior = SequentialBehavior(part)
+        zero = dict.fromkeys(table.state, False)
+        binary_rows = [row for row in table.rows
+                       if all(value in ("0", "1") for value in row.next_state)]
+        if not binary_rows:
+            raise ValueError(f"{part.family}: no binary initialization row")
+        one_state = {name: value == "1" for name, value in zip(table.state, binary_rows[0].next_state)}
+        hold_rows = [row for row in table.rows if row.next_state == tuple("N" for _ in table.state)]
+        if not binary_rows or not hold_rows:
+            raise ValueError(f"{part.family}: state table lacks binary initialization/hold rows")
+        initialize = _table_event(part, binary_rows[0], base)
+        if behavior.step(initialize, zero, initialize) != one_state:
+            raise ValueError(f"{part.family}: first binary state-table row does not initialize zero")
+        initialization = [initialize]
+        previous = initialize
+        if len(binary_rows) < 2:
+            raise ValueError(f"{part.family}: state table lacks a second binary state")
+        one = _table_event(part, binary_rows[1], base)
+        hold = _table_event(part, hold_rows[0], base)
+        events = [one, hold, initialize, hold]
+    return {
+        "case": "function" if asserted is None else f"async-{asserted}",
+        "initialization": initialization, "initial_state": initial_state,
+        "previous_inputs": previous, "events": events,
+    }
+
+
+def _sequential_cases(part: CellPart) -> list[dict[str, Any]]:
+    """Cover function and each asynchronous control for one generated family."""
+    return [_sequential_case(part)] + [
+        _sequential_case(part, kind) for kind, _ in _async_expressions(part)]
+
+
+def _checked_case(family: str, part: CellPart, case: Mapping[str, Any],
+                  pdk_root: str) -> dict[str, Any]:
+    checked = check_sequential_cell(
+        family, part.variants[0].cell, case["events"],
+        initial_state=case["initial_state"], previous_inputs=case["previous_inputs"],
+        initial_events=case["initialization"], pdk_root=pdk_root)
+    return {"case": case["case"], "ok": checked["ok"],
+            "initialization_vector_count": checked["initialization_vector_count"],
+            "vector_count": checked["vector_count"],
+            "initialization": checked["initialization"],
+            "vectors": checked["vectors"], "errors": checked["errors"]}
+
+
+def sequential_family_matrix(family: str, *, pdk_root: str = "/opt/pdks",
+                             parts=None) -> dict[str, Any]:
+    """Run explicit deterministic histories for every generated sequential family.
+
+    Drive siblings are counted, with the minimum-drive cell as representative.
+    Initialization/output mismatches, X/Z and nonconvergence are retained as
+    failures; no case is skipped or initialized from the Liberty state.
+    """
+    pdk, loaded = generated_parts(family, pdk_root=pdk_root)
+    parts = loaded if parts is None else parts
+    netlist = Netlist.load(family, root=pdk_root)
+    families = []
+    for part in parts:
+        if not part.sequential:
+            continue
+        report = _base(part, netlist.cell(part.variants[0].cell))
+        report.update(initialization_vector_count=0, case_count=0,
+                      vector_count=0, cases=[], errors=[])
+        if report["unsupported_devices"]:
+            report["errors"].append({"kind": "model-data",
+                "message": "PDK transistor model invalid or devices unsupported"})
+        else:
+            try:
+                for case in _sequential_cases(part):
+                    checked = _checked_case(family, part, case, pdk_root)
+                    report["cases"].append(checked)
+                    report["case_count"] += 1
+                    report["initialization_vector_count"] += checked["initialization_vector_count"]
+                    report["vector_count"] += checked["vector_count"]
+                    report["errors"].extend({"case": case["case"], **error}
+                                            for error in checked["errors"])
+            except Exception as exc:
+                report["errors"].append({"kind": "engine-error", "message": str(exc)})
+        report["ok"] = (not report["errors"] and bool(report["cases"])
+                        and all(case["ok"] for case in report["cases"]))
+        report["status"] = "pass" if report["ok"] else "fail"
+        families.append(report)
+    return _summary(family, pdk.ciel_hash, "sequential", families, len(parts))
+
+
 def _summary(family: str, ciel_hash: str, mode: str, families: list[dict[str, Any]],
              part_count: int) -> dict[str, Any]:
     report = {
@@ -90,13 +264,18 @@ def _summary(family: str, ciel_hash: str, mode: str, families: list[dict[str, An
         "passed_families": report["pass_count"],
         "failed_families": report["fail_count"],
         "vectors": sum(item.get("vector_count", 0) for item in families),
+        "initialization_vectors": sum(item.get("initialization_vector_count", 0)
+                                      for item in families),
         "skipped": 0,
     }
     return report
 
 
-def run_family_matrix(family: str, *, pdk_root: str = "/opt/pdks") -> dict[str, Any]:
-    """Run both exhaustive combinational and explicit sequential histories."""
-    # Imported lazily to keep combinational diagnostics usable during work on
-    # sequential matrices.  Both sections still fail rather than skip errors.
-    return combinational_family_matrix(family, pdk_root=pdk_root)
+def run_family_matrix(family: str, *, pdk_root: str = "/opt/pdks",
+                      mode: str = "combinational") -> dict[str, Any]:
+    """Run the selected own-engine/Liberty family matrix, never an oracle."""
+    if mode == "combinational":
+        return combinational_family_matrix(family, pdk_root=pdk_root)
+    if mode == "sequential":
+        return sequential_family_matrix(family, pdk_root=pdk_root)
+    raise ValueError("matrix mode must be 'combinational' or 'sequential'")

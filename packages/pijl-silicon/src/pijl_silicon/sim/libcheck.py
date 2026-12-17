@@ -39,15 +39,19 @@ def check_sequential_cell(
     *,
     initial_state: Mapping[str, bool | int],
     previous_inputs: Mapping[str, bool | int] | None = None,
+    initial_events: Sequence[Mapping[str, bool | int]] = (),
     pdk_root: str | None = None,
 ) -> dict[str, Any]:
     """Compare explicit transistor events with Liberty sequential behavior.
 
     ``initial_state`` is mandatory: this checker never guesses a reset state.
     Flip-flops also need ``previous_inputs`` so the first event has a defined
-    clock edge.  Events contain binary signal inputs only; power supplies and
-    transistor strengths are not Liberty state.  No mismatch is converted to
-    a skip, and the candidate is not initialized from the reference model.
+    clock edge.  ``initial_events`` are transistor-only preroll immediately
+    before ``events``. Their observations are retained; the final preroll
+    output is checked against the independent model.  Events contain binary
+    signal inputs only; power supplies and transistor strengths are not
+    Liberty state. No mismatch is converted to a skip, and the candidate is
+    not initialized from the reference model.
     """
     pdk, library, part = _load_part(family, cell, pdk_root)
     if not part.sequential:
@@ -65,12 +69,21 @@ def check_sequential_cell(
                 "errors": [{"kind": "input-pins", "liberty": inputs,
                             "transistor": list(graph.inputs)}], "vectors": [],
                 "initial_state": dict(initial_state)}
+    def validate_events(sequence, section):
+        normalized_sequence = []
+        for index, event in enumerate(sequence):
+            if set(event) != set(inputs) or any(value not in (0, 1, False, True) for value in event.values()):
+                raise ValueError(f"{family}/{cell}: {section} event {index} must contain binary inputs exactly {inputs}")
+            normalized_sequence.append(dict(event))
+        return normalized_sequence
+
     normalized: list[dict[str, bool | int]] = []
     for index, event in enumerate(events):
         if set(event) != set(inputs) or any(value not in (0, 1, False, True) for value in event.values()):
             raise ValueError(f"{family}/{cell}: event {index} must contain binary inputs exactly {inputs}")
         normalized.append(dict(event))
     previous = None if previous_inputs is None else dict(previous_inputs)
+    normalized_initial = validate_events(initial_events, "initialization")
     reference_preroll: list[dict[str, bool | int]] = []
     if part.memory is not None and part.memory.kind == "ff":
         if previous is None or set(previous) != set(inputs) or any(value not in (0, 1, False, True) for value in previous.values()):
@@ -79,12 +92,60 @@ def check_sequential_cell(
         # that prior history, then any event-0 clock edge, to the reference;
         # never initialize the transistor engine from this behavioral state.
         state = behavior.step(previous, state, previous)
-        if normalized:
+        if normalized and not normalized_initial:
             state = behavior.step(normalized[0], state, previous)
-    result = simulate_events(graph, normalized, event_order=sequential_event_order(part))
+
+    # Run preroll and functional stimulus as one transistor history.  Do not
+    # include the artificial previous-input event in reported initialization.
+    all_events = normalized_initial + normalized
+    offset = 0
+    if previous is not None:
+        all_events = [previous] + all_events
+        offset = 1
+    result = simulate_events(graph, all_events, event_order=sequential_event_order(part))
     errors.extend(result.diagnostics["errors"])
+    initialization_rows = []
+    preroll = [previous] if previous is not None else []
+    preroll.extend(normalized_initial)
+    reference_previous = preroll[0] if preroll else previous
+    for index, event in enumerate(preroll[1:] if previous is not None else preroll):
+        try:
+            next_state = behavior.step(event, state, reference_previous)
+            expected = behavior.outputs(next_state)
+        except (KeyError, ValueError) as error:
+            next_state = dict(state)
+            expected = {}
+            errors.append({"kind": "liberty-state", "initialization_event": index,
+                           "message": str(error)})
+        snapshot = result.events[index + offset]
+        if not snapshot.converged:
+            errors.append({"kind": "nonconvergence", "initialization_event": index,
+                           "message": snapshot.error})
+        mismatches = []
+        if index == len(normalized_initial) - 1:
+            for name, value in expected.items():
+                expected_text = "1" if value else "0"
+                observed = snapshot.outputs.get(name)
+                if observed != expected_text:
+                    mismatches.append({"pin": name, "expected": expected_text, "observed": observed})
+        errors.extend({"kind": "initialization-mismatch", "initialization_event": index,
+                       "inputs": event, **entry} for entry in mismatches)
+        initialization_rows.append({
+            "event": index, "inputs": event, "state_before": state,
+            "state_after": next_state,
+            "expected": {name: "1" if value else "0" for name, value in expected.items()},
+            "observed": dict(snapshot.outputs), "converged": snapshot.converged,
+            "mismatches": mismatches,
+            "errors": ([{"kind": "nonconvergence", "message": snapshot.error}]
+                       if not snapshot.converged else []) + [
+                {"kind": "initialization-mismatch", **entry} for entry in mismatches],
+        })
+        state = next_state
+        reference_previous = event
+    previous = reference_previous
+    functional_events = result.events[offset + len(normalized_initial):]
     rows = []
-    for index, (event, snapshot) in enumerate(zip(normalized, result.events)):
+    for index, (event, snapshot) in enumerate(zip(normalized, functional_events)):
         row_errors: list[Any] = []
         try:
             next_state = behavior.step(event, state, previous)
@@ -116,7 +177,9 @@ def check_sequential_cell(
     return {"ok": not errors, "pdk": family, "cell": cell, "library": library.name,
             "kind": part.kind, "inputs": inputs, "state_names": list(behavior.state_names),
             "initial_state": {name: bool(value) for name, value in initial_state.items()},
-            "previous_inputs": previous_inputs, "vectors": rows, "errors": errors,
+            "previous_inputs": previous_inputs, "initialization": initialization_rows,
+            "vectors": rows, "errors": errors,
+            "initialization_vector_count": len(initialization_rows),
             "vector_count": len(rows)}
 
 def check_cell(family: str, cell: str, *, pdk_root: str | None = None) -> dict[str, Any]:

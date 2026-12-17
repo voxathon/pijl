@@ -1386,3 +1386,41 @@ def test_family_matrix_missing_models_fail_never_skip():
     report = _summary("gf180mcu", "source", "combinational", [item], 1)
     assert report["summary"]["failed_families"] == 1
     assert report["skip_count"] == 0
+
+
+def test_family_matrix_sequential_smoke_and_determinism():
+    """Both storage model forms run real preroll, not reference-state injection."""
+    from pijl_silicon.sim.matrix import generated_parts, sequential_family_matrix
+    _, parts = generated_parts("gf180mcu")
+    parts = [part for part in parts
+             if part.sequential and part.family in {"dffq", "latq", "icgtp"}]
+    assert [part.family for part in parts] == ["dffq", "icgtp", "latq"]
+    first = sequential_family_matrix("gf180mcu", parts=parts)
+    second = sequential_family_matrix("gf180mcu", parts=parts)
+    assert json.dumps(first, sort_keys=True) == json.dumps(second, sort_keys=True)
+    assert first["mode"] == "sequential"
+    assert first["summary"]["families"] == 3
+    assert first["summary"]["failed_families"] == 0
+    assert first["summary"]["vectors"] == 12
+    assert first["summary"]["initialization_vectors"] == 5
+    assert first["external_oracle"] is None
+    assert "elapsed" not in json.dumps(first)
+    dff = first["families"][0]["cases"][0]
+    assert dff["initialization_vector_count"] == 2
+    # Power-up X is retained even though the second preroll event captures 0.
+    assert [row["observed"]["Q"] for row in dff["initialization"]] == ["X", "0"]
+    assert all(row["observed"]["Q"] in {"0", "1"} for row in dff["vectors"])
+
+
+def test_family_matrix_sequential_preserves_initialization_failure():
+    from pijl_silicon.sim import matrix
+    from pijl_silicon.sim.matrix import generated_parts
+    _, parts = generated_parts("gf180mcu")
+    part = next(part for part in parts if part.family == "dffq")
+    case = matrix._sequential_case(part)
+    case = dict(case, initialization=[dict(case["initialization"][0])])
+    checked = matrix._checked_case("gf180mcu", part, case, "/opt/pdks")
+    assert not checked["ok"]
+    assert checked["initialization"][0]["observed"]["Q"] == "X"
+    assert any(error["kind"] == "initialization-mismatch"
+               for error in checked["errors"])
