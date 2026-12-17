@@ -1154,3 +1154,51 @@ def test_real_ihp_routed_seed0_nand2_metal_stack_preserves_public_names(tmp_path
     assert by_name["__net_2"]["port"] is False
     assert result.diagnostics["geometry_model"] == "IHP CONT/Metal1..Metal7/Via1..Via6"
     assert json.loads(result.json())["parasitics"]["status"] == "partial"
+
+
+def test_installed_nand2_shared_diffusion_matches_magic_junction_geometry():
+    """Shared S/D islands are divided between gates, not double counted.
+
+    Independent Magic 8.3 extractions of the installed NAND2 GDS cells report
+    these exact junction areas/perimeters for the shared internal island and
+    the outer supply/output terminal.  Our deterministic channel geometry
+    order and symmetric D/S naming are intentionally retained; only physical
+    per-terminal values are compared against Magic.  The values below also
+    assert that both gates on each series stack receive their own share:
+    charging the complete shared island twice (the prior error) gave
+    GF180 0.2624/2.28, sky130 0.1755/1.84, and IHP 0.2812/2.24.
+    """
+    from pijl_silicon.extract import extract
+    cases = {
+        "gf180mcu": (
+            "gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+            [("nfet_05v0", "A2", 0.1312, 0.3608, 1.14, 2.52),
+             ("pfet_05v0", "A2", 0.2938, 0.4972, 1.65, 3.14),
+             ("nfet_05v0", "A1", 0.1312, 0.3608, 1.14, 2.52),
+             ("pfet_05v0", "A1", 0.2938, 0.4972, 1.65, 3.14)],
+        ),
+        "sky130": (
+            "sky130_fd_sc_hd__nand2_1",
+            [("sky130_fd_pr__nfet_01v8", "B", 0.08775, 0.169, 0.92, 1.82),
+             ("sky130_fd_pr__pfet_01v8_hvt", "B", 0.135, 0.26, 1.27, 2.52),
+             ("sky130_fd_pr__nfet_01v8", "A", 0.08775, 0.169, 0.92, 1.82),
+             ("sky130_fd_pr__pfet_01v8_hvt", "A", 0.135, 0.26, 1.27, 2.52)],
+        ),
+        "ihp-sg13g2": (
+            "sg13g2_nand2_1",
+            [("sg13_lv_nmos", "B", 0.1406, 0.2516, 1.12, 2.16),
+             ("sg13_lv_pmos", "B", 0.2128, 0.3808, 1.5, 2.92),
+             ("sg13_lv_nmos", "A", 0.1406, 0.2516, 1.12, 2.16),
+             ("sg13_lv_pmos", "A", 0.2128, 0.3808, 1.5, 2.92)],
+        ),
+    }
+    for family, (cell, expected) in cases.items():
+        process = pdk.load(family)
+        result = extract(process.cell_gds_path, process, top=cell)
+        actual = [(d.model, d.terminals[1], d.ad_um2, d.as_um2, d.pd_um, d.ps_um)
+                  for d in result.devices]
+        assert actual == expected, family
+        # Shared internal nodes are derived connectivity, never package ports.
+        internal = {d.terminals[0] for d in result.devices if d.model.endswith(("nfet_05v0", "01v8", "nmos"))}
+        assert len(internal) == 1, family
+        assert all(not name.startswith(("VSS", "VGND", "ZN", "Y")) for name in internal)

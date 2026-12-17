@@ -198,3 +198,24 @@ def touches_positive(a: Region, b: Region) -> bool:
             if min(x1, u1) > max(x0, u0) and min(y1, v1) > max(y0, v0):
                 return True
     return False
+
+
+def diffusion_terminal_geometry(region, channels):
+    """Return one gate's junction area/perimeter in integer nanometre units.
+
+    Magic apportions a source/drain region shared by multiple adjacent gates
+    among those gates instead of charging its complete junction geometry to
+    every transistor.  An unshared terminal therefore retains its full
+    region.  Keep the calculation in nanometres until SPICE unit conversion
+    so equal shares of integer-grid geometry remain deterministic.
+    """
+    x0, y0, x1, y1 = region.bbox
+    adjacent = 0
+    for channel in channels:
+        cx0, cy0, cx1, cy1 = channel.bbox
+        if (min(y1, cy1) > max(y0, cy0)
+                and (cx1 == x0 or cx0 == x1)):
+            adjacent += 1
+    if adjacent == 0:
+        raise ValueError(f"diffusion region at {region.bbox} has no adjacent channel")
+    return region.area_nm2 / adjacent, region.perimeter_nm / adjacent
