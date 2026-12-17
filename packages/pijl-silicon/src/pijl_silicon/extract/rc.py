@@ -7,6 +7,7 @@ against that GDS.  A geometry-only guess is never treated as connectivity.
 from __future__ import annotations
 
 from fractions import Fraction
+from functools import lru_cache
 from math import isfinite
 import json
 from pathlib import Path
@@ -26,6 +27,18 @@ def _number(value: float) -> float:
     return result
 
 
+@lru_cache(maxsize=8)
+def _installed_macros(cell_lef_path: str) -> dict[str, object]:
+    """Cache immutable installed cell macros across nets in one extraction.
+
+    Routed extraction reconstructs terminal access for every net.  Reparsing a
+    full standard-cell LEF for each net is quadratic in net count and dominated
+    the physical-v2 sky130 probe even after GDS units were reused.
+    """
+    from ..io import lef
+    return {macro.name: macro for macro in lef.read(cell_lef_path).macros}
+
+
 def _terminal_indices(result, routed, pdk) -> tuple[int, ...]:
     """Match terminals to the exact access vertices used by the router.
 
@@ -34,7 +47,7 @@ def _terminal_indices(result, routed, pdk) -> tuple[int, ...]:
     pin geometry retains the historical endpoint convention; anything richer
     must provide physical terminal geometry instead of guessing by order.
     """
-    from ..route import Point, _macro_geometry, _top_pin_geometry
+    from ..route import Point, _top_pin_geometry
     from ..route.geometry import macro_geometry, pin_access
 
     document = result.document
@@ -43,7 +56,7 @@ def _terminal_indices(result, routed, pdk) -> tuple[int, ...]:
     component_pins = {}
     if any(instance != "PIN" for instance, _pin in routed.connections):
         try:
-            macros = _macro_geometry(pdk)
+            macros = _installed_macros(str(pdk.cell_lef_path))
             geometry = macro_geometry(document, macros,
                                       {layer.name: layer.index for layer in layers})
             component_pins = geometry.pins
@@ -130,9 +143,15 @@ def sidewall_coupling(left: tuple[int, int, int, int],
     if len(candidates) != 1:
         return None
     overlap_nm, gap_nm = candidates[0]
+    # IHP M1..M3 have negative installed offsets.  Magic preserves the signed
+    # quotient when gap + offset is negative; rejecting that finite result
+    # would discard real deck behavior.  Only the exact singularity is
+    # unsupported.  Decimal-rational arithmetic avoids treating 0.057 - 0.057
+    # as a nonzero binary-float residue.
+    exact_denominator = Fraction(gap_nm, 1000) + Fraction(str(offset_um))
+    if exact_denominator == 0:
+        raise RcExtractionError("zero sidewall separation denominator")
     denominator = gap_nm / 1000.0 + offset_um
-    if denominator <= 0.0:
-        return -1.0
     return capacitance_af_um2 * (overlap_nm / 1000.0) / denominator
 
 
@@ -376,8 +395,6 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
                                          process.sidewall_offset_um.get(layer))
             if coupling is None:
                 continue
-            if coupling < 0.0:
-                raise RcExtractionError("non-positive sidewall separation denominator")
             coupling_records.append({"from_net": left_net, "from_node": f"{left_net}:p{left_segment}",
                                      "to_net": right_net, "to_node": f"{right_net}:p{right_segment}",
                                      "capacitance_farad": _number(coupling * 1e-18)})

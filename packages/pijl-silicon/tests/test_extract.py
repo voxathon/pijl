@@ -380,7 +380,7 @@ def test_multiterminal_rc_rejects_missing_or_ambiguous_access():
                            "DIEAREA ( 0 0 ) ( 10000 8000 ) ;\nPINS 1 ;\n"
                            "- a + NET n + DIRECTION INPUT + USE SIGNAL + LAYER Metal1 "
                            "+ FIXED ( 0 0 ) N ;\nEND PINS\nEND DESIGN")
-    layers = (RoutingLayer("Metal1", 0, "HORIZONTAL", .56, 0, .23, .23),)
+    layers = (RoutingLayer("Metal1", 0, "HORIZONTAL", .56, 0, .16, .23),)
     net = RoutedNet("n", (("PIN", "a"), ("PIN", "missing")),
                     (Point(0, 0, 0), Point(0, 2000, 0)))
     result = RouteResult(document, "gf180mcu", 0, (net,), layers, {})
@@ -554,11 +554,18 @@ def test_magic_gf180_sidewall_uses_edge_overlap_and_gap_not_pitch():
     assert sidewall_coupling((0, 0, 2000, 230), (3000, 460, 5000, 690), 33.896, 0.034) is None
 
 
-def test_magic_gf180_sidewall_rejects_nonpositive_denominator():
-    from pijl_silicon.extract.rc import sidewall_coupling
-    # Physical rectangles may touch but may not overlap; a negative gap with
-    # a positive offset is still a legal Magic rule denominator.
-    assert sidewall_coupling((0, 0, 2000, 230), (0, 230, 2000, 460), 33.896, -0.034) == -1.0
+def test_magic_sidewall_preserves_signed_ihp_and_rejects_only_singularity():
+    from pijl_silicon.extract.rc import RcExtractionError, sidewall_coupling
+    # Independent Magic 8.3r715 probes with installed nominal IHP M1: two
+    # 2.0 x 0.16 um rectangles print -2128.52 aF at a 0.030 um gap and
+    # +4420.77 aF at 0.070 um.  Assert the exact deck arithmetic, not fitted
+    # rounded output.  Magic therefore preserves finite negative coupling.
+    negative = sidewall_coupling((0, 0, 2000, 160), (0, 190, 2000, 350), 28.735, -0.057)
+    assert negative == pytest.approx(-28.735 * 2.0 / 0.027, abs=1e-9)
+    positive = sidewall_coupling((0, 0, 2000, 160), (0, 230, 2000, 390), 28.735, -0.057)
+    assert positive == pytest.approx(28.735 * 2.0 / 0.013, abs=1e-9)
+    with pytest.raises(RcExtractionError, match="zero sidewall separation denominator"):
+        sidewall_coupling((0, 0, 2000, 160), (0, 217, 2000, 377), 28.735, -0.057)
 
 
 @pytest.mark.parametrize(("family", "routing_layer", "layer", "capacitance", "offset"), [
@@ -609,3 +616,65 @@ def test_installed_multipdk_sidewall_produces_exact_cross_net_record(
     }]
     assert report["coverage"]["coupling_capacitance"] is True
     assert report["coverage"]["coupling_model"] == "Magic defaultsidewall edge overlap"
+
+
+def test_ihp_signed_coupling_survives_real_gds_extraction():
+    """The installed negative offset must not erase finite Magic coupling."""
+    import importlib
+    from pijl_silicon.extract.rc import extract_routed_rc
+    from pijl_silicon.route import Point, RoutedNet, RouteResult, RoutingLayer
+    from pijl_silicon.route.gds import boundary, net_gds_boxes
+
+    defio = importlib.import_module("pijl_silicon.io.def")
+    statements = ["VERSION 5.8 ;", "DESIGN top ;", "UNITS DISTANCE MICRONS 2000 ;",
+                  "DIEAREA ( 0 0 ) ( 10000 8000 ) ;", "PINS 4 ;"]
+    for name, net_name, y in (("a0", "a", 0), ("a1", "a", 0),
+                              ("b0", "b", 340), ("b1", "b", 340)):
+        x = 0 if name.endswith("0") else 2000
+        statements.append(f"- {name} + NET {net_name} + DIRECTION INPUT + USE SIGNAL "
+                          f"+ LAYER Metal1 + FIXED ( {x} {y} ) N ;")
+    statements += ["END PINS", "END DESIGN"]
+    layers = (RoutingLayer("Metal1", 0, "HORIZONTAL", .56, 0, .16, .23),)
+    nets = tuple(RoutedNet(name, (("PIN", f"{name}0"), ("PIN", f"{name}1")),
+                           (Point(0, 0, y), Point(0, 2000, y)))
+                 for name, y in (("a", 0), ("b", 340)))
+    result = RouteResult(defio.parse("\n".join(statements)), "ihp-sg13g2", 0,
+                         nets, layers, {})
+    silicon_pdk = pdk.load("ihp-sg13g2")
+    from pijl_silicon.io.gds import GDSLibrary, GDSRecord, GDSStructure, BGNSTR, STRNAME, ENDSTR
+    structure = GDSStructure("top", prefix=[GDSRecord(BGNSTR, 0, b"\0" * 24),
+                                               GDSRecord(STRNAME, 3, b"top")],
+                              suffix=[GDSRecord(ENDSTR, 0)])
+    for _name, identity, box in net_gds_boxes(result, silicon_pdk, gds_db_unit=1e-9):
+        structure.elements.append(boundary(*identity, box))
+    from pijl_silicon.io.gds import UNITS, encode_real8
+    library = GDSLibrary(prefix=[GDSRecord(UNITS, 5, encode_real8(0.001) + encode_real8(1e-9))],
+                         structures=[structure], suffix=[])
+    report = extract_routed_rc(result, library, silicon_pdk)
+    # Edge gap = 260 - 230 = 30 nm, matching the independent Magic -2128.52 aF probe.
+    expected_aF = 28.735 * 2.0 / (0.030 - 0.057)
+    assert report["coupling_capacitances"][0]["capacitance_farad"] == pytest.approx(
+        expected_aF * 1e-18, rel=1e-15)
+    assert report["coupling_capacitances"][0]["capacitance_farad"] < 0.0
+
+
+def test_terminal_macro_reconstruction_reads_installed_lef_once(monkeypatch):
+    from pijl_silicon.extract import rc
+    from pijl_silicon.io import lef
+
+    silicon_pdk = pdk.load("sky130")
+    path = str(silicon_pdk.cell_lef_path)
+    original = lef.read
+    calls = []
+    def counted_read(source):
+        calls.append(source)
+        return original(source)
+    monkeypatch.setattr(lef, "read", counted_read)
+    rc._installed_macros.cache_clear()
+    try:
+        first = rc._installed_macros(path)
+        second = rc._installed_macros(path)
+    finally:
+        rc._installed_macros.cache_clear()
+    assert first is second
+    assert len(calls) == 1
