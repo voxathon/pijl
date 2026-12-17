@@ -1079,7 +1079,7 @@ def test_real_gf180_routed_seed23_nand2_via1_connects_child_pin_labels(tmp_path)
     routed = route_file(placed, process, gds_output=tmp_path / "routed.gds", seed=23)
     assert routed.metrics["unrouted_nets"] == 0
     assert hashlib.sha256((tmp_path / "routed.gds").read_bytes()).hexdigest() == (
-        "9d14e0089c871f2c24fcfb949e3af9e2daeb2caed607effaa42179ec8fb69ab5")
+        "148b6a649b57acf8893bfffd094155f5eab3892984b75385137a34ce5863b2df")
 
     result = extract(tmp_path / "routed.gds", process, top=routed.document.design)
     assert [(d.model, d.terminals) for d in result.devices] == [
@@ -1114,7 +1114,7 @@ def test_real_gf180_routed_seed0_inverter_exact_artifact_regression(tmp_path):
                                        seed=0, iterations=0)))
     routed = route_file(placed, process, gds_output=tmp_path / "inverter.gds", seed=0)
     assert hashlib.sha256((tmp_path / "inverter.gds").read_bytes()).hexdigest() == (
-        "33a8dde89bb0e2e396c33c50ca66c1cd185f773d5b2edeb02b2d6aafd50c4a73")
+        "f996b402d002ed9dfb5bc38d55a3c4fe2c82319ca576f9851c098727a9c14387")
     result = extract(tmp_path / "inverter.gds", process, top=routed.document.design)
     assert [(d.model, d.terminals) for d in result.devices] == [
         ("nfet_05v0", ("ZN", "I", "VSS", "VPW")),
@@ -1565,3 +1565,152 @@ def test_magic_physical_pin_mapping_is_exact_instance_local_and_fail_closed():
     # Removing the source graph removes the identity: no GDS-text fallback.
     assert map_magic_nodes_to_routed_rc(
         replace(base, physical_pins=()), None, process, ext) == {}
+
+
+@pytest.mark.slow
+def test_real_sky130_routed_supply_met1_composite_source_planes(tmp_path):
+    """LEF met1 access is attached through actual LI/MCON, not invented M1."""
+    import importlib
+    from pijl_silicon.extract.rc import extract_routed_rc
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text as def_text
+    from pijl_silicon.route import route_file
+
+    process = pdk.load("sky130")
+    design = json.loads(Path("designs/inverter/v1/generic.json").read_text())
+    defio = importlib.import_module("pijl_silicon.io.def")
+    document = defio.parse(def_text(place(process, design, seed=0, iterations=0)))
+    source = tmp_path / "inverter.gds"
+    routed = route_file(document, process, seed=0, gds_output=source)
+    assert [(pin.net, pin.layer, pin.box) for pin in routed.physical_pins
+            if pin.layer.lower() == "met1"] == [
+        ("VGND", "met1", (920, 4960, 3680, 5920)),
+        ("VPWR", "met1", (920, 10400, 3680, 11360)),
+    ]
+    rc = extract_routed_rc(routed, source, process)
+    assert [(item["net"], item["node"], item["box_nm"],
+             item["capacitance_farad"], item["source_attachment"])
+            for item in rc["physical_pin_nodes"]] == [
+        ("VGND", "inverter/3/VGND:met1:0", [460, 2480, 1840, 2960], 0.0,
+         {"kind": "li1+mcon+met1-pin",
+          "li1_box_nm": [460, 2635, 1840, 2805],
+          "mcon_box_nm": [1065, 2635, 1235, 2805],
+          "met1_pin_point_nm": [1150, 2720]}),
+        ("VPWR", "inverter/3/VPWR:met1:0", [460, 5200, 1840, 5680], 0.0,
+         {"kind": "li1+mcon+met1-pin",
+          "li1_box_nm": [460, 5355, 1840, 5525],
+          "mcon_box_nm": [1065, 5355, 1235, 5525],
+          "met1_pin_point_nm": [1150, 5440]}),
+    ]
+    physical = read_gds(source)
+    assert not any(element.kind == 4 and (element.layer, element.datatype) == (68, 20)
+                   for structure in physical.structures
+                   for element in structure.elements)
+    # The same exact points still map to the same physical vertices; no global
+    # supply net or GDS-text-only attachment was introduced.
+    from pijl_silicon.extract.magic_nodes import map_magic_nodes_to_routed_rc
+    ext = ("tech sky130A\nscale 1000 1 1\n"
+           'node "VGND" 0 0 23 544 m1\n'
+           'node "VPWR" 0 0 23 1088 m1\n')
+    assert map_magic_nodes_to_routed_rc(routed, source, process, ext) == {
+        "VGND": ("VGND", "inverter/3/VGND:met1:0"),
+        "VPWR": ("VPWR", "inverter/3/VPWR:met1:0"),
+    }
+
+
+@pytest.mark.slow
+def test_real_sky130_routed_supply_composite_rejects_every_missing_plane(tmp_path):
+    """PIN, LI and MCON are each mandatory; damage never manufactures M1."""
+    import importlib
+    from dataclasses import replace
+    from pijl_silicon.extract.rc import RcExtractionError, extract_routed_rc
+    from pijl_silicon.io import gds as gds_io
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text as def_text
+    from pijl_silicon.route import route_file
+
+    process = pdk.load("sky130")
+    design = json.loads(Path("designs/inverter/v1/generic.json").read_text())
+    defio = importlib.import_module("pijl_silicon.io.def")
+    document = defio.parse(def_text(place(process, design, seed=0, iterations=0)))
+    source = tmp_path / "inverter.gds"
+    routed = route_file(document, process, seed=0, gds_output=source)
+    library = read_gds(source)
+    top = library.structure("inverter")
+    cell = library.structure("sky130_fd_sc_hd__inv_1")
+
+    def without(source_library, structure, predicate):
+        return replace(source_library, structures=tuple(
+            replace(item, elements=[element for element in item.elements
+                                    if not (item.name == structure.name and predicate(element))])
+            if item.name == structure.name else item
+            for item in source_library.structures))
+
+    # A real MCON is removed while its LI and met1 PIN remain.
+    damaged = without(library, cell, lambda element: (
+        element.kind == gds_io.BOUNDARY and (element.layer, element.datatype) == (67, 44)
+        and element.xy[:, 0].min() == 1065 and element.xy[:, 1].min() == 2635))
+    path = tmp_path / "no-mcon.gds"
+    gds_io.write(damaged, path)
+    with pytest.raises(RcExtractionError, match="exact LI/mcon/met1-PIN source composite"):
+        extract_routed_rc(routed, path, process)
+
+    damaged = without(library, cell, lambda element: (
+        element.kind == gds_io.BOUNDARY and (element.layer, element.datatype) == (67, 20)
+        and element.xy[:, 0].min() == 0 and element.xy[:, 1].min() == 2635))
+    path = tmp_path / "no-li.gds"
+    gds_io.write(damaged, path)
+    with pytest.raises(RcExtractionError, match="exact LI/mcon/met1-PIN source composite"):
+        extract_routed_rc(routed, path, process)
+
+    damaged = without(library, top, lambda element: (
+        element.kind == gds_io.TEXT and element.first(gds_io.STRING).text() == "VGND"))
+    path = tmp_path / "no-pin.gds"
+    gds_io.write(damaged, path)
+    with pytest.raises(RcExtractionError, match="exact LI/mcon/met1-PIN source composite"):
+        extract_routed_rc(routed, path, process)
+
+    # A moved LEF source box cannot be rescued by a nearby physical rail.
+    pins = routed.physical_pins
+    moved = replace(pins[0], box=(pins[0].box[0] - 2000, pins[0].box[1],
+                                  pins[0].box[2], pins[0].box[3]),
+                    point=(pins[0].point[0] - 1000, pins[0].point[1]))
+    with pytest.raises(RcExtractionError, match="exact LI/mcon/met1-PIN source composite"):
+        extract_routed_rc(replace(routed, physical_pins=(moved,) + pins[1:]),
+                          source, process)
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(("family", "expected"), [
+    ("gf180mcu", {"VDD", "VSS", "VNW", "VPW"}),
+    ("ihp-sg13g2", {"VDD", "VSS"}),
+])
+def test_real_routed_same_drawing_plane_supply_controls_unchanged(tmp_path, family, expected):
+    """GF180/IHP retain exact full drawing-plane coverage and all source pins."""
+    import importlib
+    from dataclasses import replace
+    from pijl_silicon.extract.rc import RcExtractionError, extract_routed_rc
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text as def_text
+    from pijl_silicon.route import route_file
+
+    process = pdk.load(family)
+    design = json.loads(Path("designs/inverter/v1/generic.json").read_text())
+    defio = importlib.import_module("pijl_silicon.io.def")
+    document = defio.parse(def_text(place(process, design, seed=0, iterations=0)))
+    source = tmp_path / "inverter.gds"
+    routed = route_file(document, process, seed=0, gds_output=source)
+    rc = extract_routed_rc(routed, source, process)
+    assert {item["net"] for item in rc["physical_pin_nodes"]} == expected
+    assert len(rc["physical_pin_nodes"]) == len(routed.physical_pins)
+    assert all("source_attachment" not in item and item["capacitance_farad"] == 0.0
+               for item in rc["physical_pin_nodes"])
+    assert [item["node"] for item in rc["physical_pin_nodes"]] == [
+        pin.vertex for pin in routed.physical_pins]
+    pins = routed.physical_pins
+    moved = replace(pins[0], box=(pins[0].box[0] - 2000, pins[0].box[1],
+                                  pins[0].box[2], pins[0].box[3]),
+                    point=(pins[0].point[0] - 1000, pins[0].point[1]))
+    with pytest.raises(RcExtractionError, match="placed LEF rectangle is not fully present"):
+        extract_routed_rc(replace(routed, physical_pins=(moved,) + pins[1:]),
+                          source, process)
