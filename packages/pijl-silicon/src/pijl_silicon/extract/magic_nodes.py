@@ -190,6 +190,7 @@ def map_magic_nodes_to_routed_rc(result, source, pdk, ext_text: str) -> dict[str
     vertices = _routed_vertices(result, pdk)
     labels = _gds_label_points(result, source, pdk)
     mapped: dict[str, tuple[str, str]] = {}
+    owners: dict[tuple[str, str], str] = {}
     for magic_name, point in magic_points.items():
         physical = vertices.get(point)
         if physical is None:
@@ -200,6 +201,15 @@ def map_magic_nodes_to_routed_rc(result, source, pdk, ext_text: str) -> dict[str
         declared = labels.get(magic_name)
         if declared is not None and point not in declared:
             continue
+        owner = owners.get(physical)
+        if owner is not None:
+            # One .ext representative point belongs to one electrical node.
+            # Distinct node records cannot both claim the same distributed RC
+            # vertex; aliases belong in equiv records, not fabricated nodes.
+            raise MagicNodeMapError(
+                f"ambiguous Magic nodes {owner!r} and {magic_name!r} share "
+                f"routed RC vertex {physical!r}")
+        owners[physical] = magic_name
         mapped[magic_name] = physical
     return mapped
 
