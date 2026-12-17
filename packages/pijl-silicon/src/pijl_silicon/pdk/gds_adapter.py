@@ -10,7 +10,7 @@ annotation identities are inventoried, not guessed into layers.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import TYPE_CHECKING
 
@@ -24,13 +24,18 @@ if TYPE_CHECKING:
 class GDSGeometry:
     """Mapped, Manhattan GDS polygons and explicit coverage diagnostics."""
 
+    # Preserve the established six-positional-argument construction contract.
+    # Physical labels were added later and remain optional; an independently
+    # owned mapping avoids sharing mutable diagnostic state between instances.
     top: str
     dbu_per_um: Fraction
     polygons: dict[str, tuple[np.ndarray, ...]]
-    labels: dict[str, dict[str, tuple[tuple[int, int, int, int], ...]]]
     layer_counts: dict[str, int]
     ignored_identities: tuple[tuple[int, int, int], ...]
-    ignored_shapes: int
+    ignored_shapes: int = 0
+    labels: dict[str, dict[str, tuple[tuple[int, int, int, int], ...]]] = field(
+        default_factory=dict
+    )
 
     def as_dict(self) -> dict:
         return {
