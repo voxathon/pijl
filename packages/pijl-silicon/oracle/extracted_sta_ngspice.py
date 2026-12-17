@@ -10,13 +10,14 @@ No tolerance or expected result is inferred from ngspice. The unchanged
 OQ-017 comparison criterion (10% of reference OR 5 ps) is used. Delay and
 slew are both checked; slew is physical 30/70 times the Liberty derate of
 0.5, exactly as in OQ-017. A nonzero exit denotes a failed comparison, not
-an oracle failure to execute.
+an oracle failure to execute. This extracted-path probe is separate from the
+official OQ-017 cell-arc comparison and does not diagnose or replace it.
 
 Standalone reproduction (from packages/pijl-silicon; /tmp is ephemeral):
 
     WORK="$XDG_CACHE_HOME/extracted-inverter"; mkdir -p "$WORK"
     PYTHONPATH=src PDK_ROOT=/opt/pdks uv run --no-project --with numpy \
-      python oracle/extracted_sta_ngspice.py run "$WORK" --json "$WORK/comparison.json"
+      python oracle/extracted_sta_ngspice.py run "$WORK" --json "$WORK/reference.json"
     PYTHONPATH=src PDK_ROOT=/opt/pdks uv run --no-project --with numpy \
       python oracle/extracted_sta_ngspice.py candidate "$WORK" --json "$WORK/sta.json"
 
@@ -38,12 +39,8 @@ import shutil
 import subprocess
 from typing import Any
 
-try:
-    from .sta_ngspice import _errors
-except ImportError:
-    from sta_ngspice import _errors
-
 # Do not tune these: OQ-017's criterion is intentionally reused verbatim.
+# This is local because sta_ngspice has no exported per-metric comparator.
 TOLERANCE = {"relative": 0.10, "absolute_s": 5.0e-12}
 DESIGN = Path("designs/inverter/v2/gf180mcu.json")
 VDD = 1.8
@@ -57,6 +54,30 @@ FALL_START_S = 3000.0e-12
 FALL_END_S = 3100.0e-12
 STOP_S = 5.0e-9
 STEP_S = 0.5e-12
+
+
+def _errors(values: dict[str, dict[str, float]], *, relative: float,
+            absolute_s: float) -> list[str]:
+    """Compare every supplied pair using max(absolute, relative*reference).
+
+    Missing, nonnumeric and nonfinite values are errors.  The reference is
+    never used to change a candidate value or the comparison criterion.
+    """
+    errors: list[str] = []
+    for name, pair in values.items():
+        if not isinstance(pair, dict) or "candidate" not in pair or "reference" not in pair:
+            errors.append(f"{name}: missing candidate/reference")
+            continue
+        candidate, reference = pair["candidate"], pair["reference"]
+        if (not isinstance(candidate, (int, float)) or isinstance(candidate, bool)
+                or not isinstance(reference, (int, float)) or isinstance(reference, bool)
+                or not math.isfinite(candidate) or not math.isfinite(reference)):
+            errors.append(f"{name}: non-finite or nonnumeric candidate/reference")
+            continue
+        tolerance = max(absolute_s, relative * abs(reference))
+        if abs(candidate - reference) > tolerance:
+            errors.append(f"{name}: |{candidate:.17g}-{reference:.17g}|>{tolerance:.17g}")
+    return errors
 
 
 def _sha(path: Path) -> str:
@@ -110,12 +131,16 @@ def make_deck(root: Path, top: str, rc: dict[str, Any], work: Path) -> str:
     is read from that exact file. The RC export is added separately because
     the current GDS SPICE emitter intentionally omits wire parasitics. This
     is the same distributed_elmore network passed to STA, not a fitted RC.
+    Exported terminals map terminal names to string node IDs; they are not a
+    set of integer IDs.
     """
     variant = root / "gf180mcuA"
     subckt = (work / "extracted.spice").read_text()
     line = next(x for x in subckt.splitlines() if x.lower().startswith(".subckt "))
     ports = line.split()[2:]
     port_for = {"VSS": "vss", "VDD": "vdd", "ZN": "zn", "I": "i", "VNW": "vnw", "VPW": "vpw"}
+    if set(ports) != set(port_for) or len(ports) != len(port_for):
+        raise ValueError(f"unexpected extracted ports: {ports}")
     instance_nodes = " ".join(port_for[x] for x in ports)
     nets = rc["nets"]
     input_net = next(n for n in nets if "inverter/1" in n["name"])
@@ -129,26 +154,51 @@ def make_deck(root: Path, top: str, rc: dict[str, Any], work: Path) -> str:
         "VDD vdd 0 1.8", "VSS vss 0 0", "VNW vnw 0 1.8", "VPW vpw 0 0",
         "VIN a 0 PWL(0 0 100p 0 200p 1.8 3000p 1.8 3100p 0 5n 0)",
     ]
-    def emit_net(net: dict[str, Any], root_node: str, leaf_node: str) -> None:
-        # Export uses one root and one cell terminal. Preserve all intermediate
-        # nodes and every edge (also supports future >2-terminal exports).
+    node_names: dict[tuple[str, str], str] = {}
+
+    def emit_net(net: dict[str, Any], root_node: str, leaf_node: str,
+                 root_terminal: str, leaf_terminal: str) -> None:
         nodes = net["nodes"]
         terminals = net["terminals"]
-        def node_name(node_id: int) -> str:
-            if node_id in terminals:
+        if root_terminal not in terminals or leaf_terminal not in terminals:
+            raise ValueError(f"missing RC terminals for {net['name']}")
+        root_id = terminals[root_terminal]
+        leaf_id = terminals[leaf_terminal]
+        if root_id == leaf_id or root_id not in {n["id"] for n in nodes} or leaf_id not in {n["id"] for n in nodes}:
+            raise ValueError(f"invalid RC terminals for {net['name']}")
+
+        def node_name(node_id: str) -> str:
+            if node_id == root_id:
+                return root_node
+            if node_id == leaf_id:
                 return leaf_node
-            return root_node if node_id == 0 else f"n_{net['name'].replace('/', '_')}_{node_id}"
+            return "n_" + net["name"].replace("/", "_") + "_" + node_id.rsplit(":p", 1)[-1]
+
         for node in nodes:
-            if float(node["capacitance_farad"]) < 0:
-                raise ValueError("negative exported capacitance")
-            if float(node["capacitance_farad"]):
-                lines.append(f"C_{node_name(node['id'])} {node_name(node['id'])} 0 {node['capacitance_farad']:.17g}")
+            node_id = node["id"]
+            node_names[(net["name"], node_id)] = node_name(node_id)
+            capacitance = float(node["capacitance_farad"])
+            if not math.isfinite(capacitance) or capacitance < 0:
+                raise ValueError("invalid exported capacitance")
+            if capacitance:
+                lines.append(f"C_{node_name(node_id)} {node_name(node_id)} 0 {capacitance:.17g}")
         for index, edge in enumerate(net["edges"]):
-            source_id = next(k for k in nodes if k["id"] == edge["from"])
-            lines.append(f"R_{net['name'].replace('/', '_')}_{index} {node_name(edge['from'])} {node_name(edge['to'])} {edge['resistance_ohm']:.17g}")
-    emit_net(input_net, "a", "i")
+            resistance = float(edge["resistance_ohm"])
+            if not math.isfinite(resistance) or resistance < 0:
+                raise ValueError("invalid exported resistance")
+            lines.append(f"R_{net['name'].replace('/', '_')}_{index} "
+                         f"{node_name(edge['from'])} {node_name(edge['to'])} {resistance:.17g}")
+
+    emit_net(input_net, "a", "i", "PIN/a", "inverter/3/I")
     lines.append(f"XDUT {instance_nodes} {top}")
-    emit_net(output_net, "y", "zn")
+    emit_net(output_net, "zn", "y", "inverter/3/ZN", "PIN/y")
+    for index, coupling in enumerate(rc.get("coupling_capacitances", [])):
+        left = node_names[(coupling["from_net"], coupling["from_node"])]
+        right = node_names[(coupling["to_net"], coupling["to_node"])]
+        capacitance = float(coupling["capacitance_farad"])
+        if not math.isfinite(capacitance) or capacitance < 0:
+            raise ValueError("invalid exported coupling capacitance")
+        lines.append(f"C_COUPLING_{index} {left} {right} {capacitance:.17g}")
     lines += [
         f"CLOAD y 0 {OUTPUT_LOAD_F:.17g}",
         ".control", "set wr_singlescale", "set wr_vecnames",
@@ -266,11 +316,14 @@ def compare(work: Path, candidate: Path | None = None) -> dict[str, Any]:
     report = json.loads((candidate or work / "sta.json").read_text())
     values: dict[str, dict[str, Any]] = {}
     for transition in ("fall", "rise"):
-        arc = next(a for a in report["arc_delays"] if a.get("cell")
-                   and a.get("output_transition") == transition)
+        arcs = [a for a in report["arc_delays"] if a.get("cell")
+                and a.get("output_transition") == transition]
+        if len(arcs) != 1:
+            raise ValueError(f"expected exactly one {transition} cell arc, got {len(arcs)}")
+        arc = arcs[0]
         output = report["pins"]["y"][transition]
         ref = reference["references"][transition]
-        # arrival is the whole a->y path, including both RC wire contributions.
+        # Arrival is the whole a->y path, including both RC wire contributions.
         candidate_delay = output["arrival_s"]
         values[transition] = {
             "path_delay_s": {"candidate": candidate_delay, "reference": ref["path_delay_s"]},
@@ -300,13 +353,17 @@ def compare(work: Path, candidate: Path | None = None) -> dict[str, Any]:
                                       "input_physical_slew_s", "slew_derate", "output_load_f",
                                       "ramp_s", "thresholds", "samples", "command", "returncode")},
               "reference_inputs": reference["inputs"]}
-    # Use the established comparator exactly; all 8 metrics are checked.
+    # All 10 metrics are checked; no missing metric is silently dropped.
     errors = _errors({f"{m['transition']}.{m['metric']}": {"candidate": m["candidate"], "reference": m["reference"]}
                       for m in metrics}, **TOLERANCE)
+    if len(metrics) != 10:
+        errors.append(f"incomplete comparison: {len(metrics)} metrics instead of 10")
     result["errors"] = errors
     result["agree"] = not errors
     result["candidate_valid"] = not report.get("errors")
     result["oracle_valid"] = reference.get("status") == "complete" and reference.get("returncode") == 0
+    if not result["candidate_valid"] or not result["oracle_valid"]:
+        result["agree"] = False
     result["summary_ps"] = {f"{m['transition']}.{m['metric']}": {
         "candidate": _ps(m["candidate"]), "reference": _ps(m["reference"]),
         "candidate_minus_reference": _ps(m["candidate"] - m["reference"])} for m in metrics}
@@ -314,7 +371,7 @@ def compare(work: Path, candidate: Path | None = None) -> dict[str, Any]:
 
 
 def evidence(work: Path, *, pdk_root: Path | None = None) -> dict[str, Any]:
-    ref = run_reference(work, pdk_root=pdk_root)
+    run_reference(work, pdk_root=pdk_root)
     candidate = run_candidate(work)
     comparison = compare(work)
     comparison["engine_command"] = "PYTHONPATH=src PDK_ROOT=/opt/pdks uv run --no-project --with numpy python oracle/extracted_sta_ngspice.py evidence WORK"

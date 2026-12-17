@@ -2099,3 +2099,116 @@ def test_real_magic_inv1_whole_cell_rc_other_pdks(
     for name, net in report["ext"]["per_net"].items():
         assert Decimal(net["lumped_resistance_ohm"]) >= 0, name
         assert Decimal(net["substrate_capacitance_aF"]) >= 0, name
+
+
+# Extracted-path probe contract tests.  These synthetic controls validate only
+# the local RC/STA measurement adapter; they do not manufacture oracle
+# agreement and are not a stage, parity, or fixture claim.
+def _extracted_probe_module():
+    return load("extracted_sta_ngspice")
+
+
+def _simple_extracted_rc():
+    return {
+        "units": {"capacitance_farad": 1.0, "resistance_ohm": 1.0},
+        "nets": [
+            {"name": "in", "root": "in:p0", "terminals": {"PIN/a": "in:p0", "inverter/3/I": "in:p1"},
+             "nodes": [{"id": "in:p0", "capacitance_farad": 1e-15},
+                       {"id": "in:p1", "capacitance_farad": 2e-15}],
+             "edges": [{"from": "in:p0", "to": "in:p1", "resistance_ohm": 10.0, "kind": "wire"}]},
+            {"name": "out", "root": "out:p0", "terminals": {"inverter/3/ZN": "out:p0", "PIN/y": "out:p1"},
+             "nodes": [{"id": "out:p0", "capacitance_farad": 3e-15},
+                       {"id": "out:p1", "capacitance_farad": 4e-15}],
+             "edges": [{"from": "out:p0", "to": "out:p1", "resistance_ohm": 20.0, "kind": "wire"}]},
+        ],
+    }
+
+
+def test_extracted_adapter_uses_named_rc_terminals_not_route_order():
+    module = _extracted_probe_module()
+    rc = _simple_extracted_rc()
+    rc["nets"][0]["name"] = "__port/inverter/1/0"
+    rc["nets"][1]["name"] = "__port/inverter/2/0"
+    with tempfile.TemporaryDirectory() as temporary:
+        work = Path(temporary)
+        (work / "extracted.spice").write_text(
+            ".subckt inverter VSS VDD ZN I VNW VPW\n.ends inverter\n", encoding="utf-8")
+        deck = module.make_deck(Path("/opt/pdks"), "inverter", rc, work)
+        assert "R___port_inverter_1_0_0 a i 10" in deck
+        assert "C_a a 0 1.0000000000000001e-15" in deck and "C_i i 0 2.0000000000000002e-15" in deck
+        assert "R___port_inverter_2_0_0 zn y 20" in deck
+        assert "R___port_inverter_2_0_0 y zn" not in deck
+        assert "C_y y 0 4.0000000000000003e-15" in deck and "C_zn zn 0 2.9999999999999998e-15" in deck
+
+
+def test_extracted_adapter_rejects_invalid_terminal_graph_without_rewriting_rc():
+    module = _extracted_probe_module()
+    rc = _simple_extracted_rc()
+    rc["nets"][0]["name"] = "__port/inverter/1/0"
+    rc["nets"][1]["name"] = "__port/inverter/2/0"
+    rc["nets"][0]["terminals"] = {"PIN/a": "in:missing", "inverter/3/I": "in:p0"}
+    with tempfile.TemporaryDirectory() as temporary:
+        work = Path(temporary)
+        (work / "extracted.spice").write_text(
+            ".subckt inverter VSS VDD ZN I VNW VPW\n.ends inverter\n", encoding="utf-8")
+        # Invalid terminal identity is an explicit error, never an implicit
+        # swap, guessed route-order mapping, or normalized agreement.
+        with pytest.raises(ValueError, match="invalid RC terminals"):
+            module.make_deck(Path("/opt/pdks"), "inverter", rc, work)
+
+
+def test_extracted_comparator_retains_red_slew_and_missing_oracle():
+    module = _extracted_probe_module()
+    candidate = {
+        "arc_delays": [{"cell": "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+                        "from": "inverter/3.I", "to": "inverter/3.ZN",
+                        "input_transition": "rise", "output_transition": "fall",
+                        "delay_s": 100e-12, "output_slew_s": 50e-12,
+                        "extrapolated": []},
+                       {"cell": "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+                        "from": "inverter/3.I", "to": "inverter/3.ZN",
+                        "input_transition": "fall", "output_transition": "rise",
+                        "delay_s": 100e-12, "output_slew_s": 50e-12,
+                        "extrapolated": []}],
+        "pins": {
+            "inverter/3.I": {"rise": {"arrival_s": 10e-12},
+                              "fall": {"arrival_s": 10e-12}},
+            "inverter/3.ZN": {"fall": {"arrival_s": 110e-12},
+                               "rise": {"arrival_s": 110e-12}},
+            "y": {"fall": {"arrival_s": 102e-12, "slew_s": 60e-12},
+                  "rise": {"arrival_s": 102e-12, "slew_s": 60e-12}},
+        },
+        "thresholds": {
+            "input_threshold_pct_rise": 50, "input_threshold_pct_fall": 50,
+            "output_threshold_pct_rise": 50, "output_threshold_pct_fall": 50,
+            "slew_lower_threshold_pct_rise": 30, "slew_upper_threshold_pct_rise": 70,
+            "slew_lower_threshold_pct_fall": 30, "slew_upper_threshold_pct_fall": 70,
+            "slew_derate_from_library": "0.5",
+        },
+    }
+    measurements = {
+        edge: {"path_delay_s": 110e-12, "output_slew_s": 10e-12,
+               "cell_delay_s": 100e-12, "input_rc_delay_s": 10e-12,
+               "output_rc_delay_s": 2e-12}
+        for edge in ("rise", "fall")
+    }
+    reference = {"schema": "pijl-silicon-extracted-ngspice/1", "status": "complete",
+                 "top": "inverter", "returncode": 0, "references": measurements,
+                 "inputs": {}, "corner": "typical", "temperature_c": 25.0,
+                 "vdd_v": 1.8, "input_table_slew_s": 20e-12,
+                 "input_physical_slew_s": 40e-12, "slew_derate": 0.5,
+                 "output_load_f": 3.743e-15, "ramp_s": {},
+                 "thresholds": {}, "samples": 0, "command": []}
+    with tempfile.TemporaryDirectory() as temporary:
+        work = Path(temporary)
+        (work / "sta.json").write_text(json.dumps(candidate), encoding="utf-8")
+        (work / "reference.json").write_text(json.dumps(reference), encoding="utf-8")
+        result = module.compare(work)
+        assert not result["agree"]
+        assert result["candidate_valid"] and result["oracle_valid"]
+        assert len(result["errors"]) == 2
+        assert all("output_slew_s" in error for error in result["errors"])
+        assert result["tolerance"] == {"relative": 0.10, "absolute_s": 5e-12}
+        (work / "reference.json").write_text(json.dumps({"status": "error"}), encoding="utf-8")
+        with pytest.raises(Exception):
+            module.compare(work)
