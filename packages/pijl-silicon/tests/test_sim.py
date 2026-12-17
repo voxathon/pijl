@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from pijl_silicon.pdk import load
+from pijl_silicon.sim.diagnose import real_cell_dc_report, compare_independent_dc, report_json
 from pijl_silicon.sim import (
     Logic, Netlist, NetlistError, flatten, parse_spice, read_spice, simulate,
     simulate_events, transistor_parts, candidate_vectors, read_events,
@@ -888,3 +889,77 @@ def test_combinational_liberty_cli_json_is_deterministic(tmp_path):
         capture_output=True, check=False)
     assert duplicate.returncode == 1
     assert json.loads(duplicate.stdout)["errors"][0]["kind"] == "input-error"
+
+
+GF180_LATQ = "gf180mcu_fd_sc_mcu7t5v0__latq_1"
+GF180_LATQ_VECTORS = [{"D": d, "E": e} for d, e in ((0, 0), (1, 0), (0, 1), (1, 1))]
+GF180_LATQ_OBSERVATIONS = {"Q": "Q", "storage": "net5"}
+
+
+def _latq_diagnosis():
+    candidate = real_cell_dc_report("gf180mcu", GF180_LATQ, GF180_LATQ_VECTORS,
+                                    GF180_LATQ_OBSERVATIONS, root=Path("/opt/pdks"))
+    # Independent ngspice observations from oracle/32da 508876d203.  These are
+    # not an imported candidate fixture and do not claim sequential truth.
+    reference = {"cell": GF180_LATQ, "valid": True,
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "observations": [{"label": "Q", "node": "Q"},
+                         {"label": "storage", "node": "XDUT.net5"}],
+        "measured": [{"inputs": vector, "observed_volts": {"Q": q, "storage": storage}}
+            for vector, q, storage in zip(GF180_LATQ_VECTORS,
+                [1.079166e-08, 1.079166e-08, 1.079166e-08, 1.8],
+                [1.8, 1.8, 1.8, 1.284019e-07])]}
+    return compare_independent_dc(candidate, reference)
+
+
+def test_real_gf180_latq_preserves_sequential_dc_diagnostic():
+    diagnosis = _latq_diagnosis()
+    assert diagnosis["mismatch_count"] == 4
+    assert not diagnosis["all_levels_match"]
+    assert [row["observations"]["Q"]["reference_level"] for row in diagnosis["measured"]] == ["0", "0", "0", "1"]
+    assert [row["observations"]["Q"]["switch"] for row in diagnosis["measured"]] == ["X", "X", "0", "1"]
+    assert [row["observations"]["storage"]["switch"] for row in diagnosis["measured"]] == ["X", "X", "1", "0"]
+    assert diagnosis["analysis"] == "bounded-dc-level-only-not-sequential-switch-or-irsim-agreement"
+    assert report_json(diagnosis) == report_json(_latq_diagnosis())
+
+
+def test_cell_dc_diagnostic_rejects_different_protocol_or_state():
+    from copy import deepcopy
+    from pijl_silicon.sim.diagnose import real_cell_dc_report, compare_independent_dc
+    from pathlib import Path
+    candidate = real_cell_dc_report("gf180mcu", GF180_LATQ, GF180_LATQ_VECTORS,
+                                     GF180_LATQ_OBSERVATIONS, root=Path("/opt/pdks"))
+    reference = {"cell": GF180_LATQ, "valid": True,
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "observations": [{"label": "Q", "node": "Q"}, {"label": "storage", "node": "XDUT.net5"}],
+        "measured": [{"inputs": vector, "observed_volts": {"Q": 0.0, "storage": 1.8}}
+                     for vector in GF180_LATQ_VECTORS]}
+    changed = deepcopy(reference)
+    changed["analysis"] = "sequential-truth"
+    with pytest.raises(ValueError, match="independent DC"):
+        compare_independent_dc(candidate, changed)
+    changed = deepcopy(reference)
+    changed["observations"] = [{"label": "Q", "node": "Q"}]
+    with pytest.raises(ValueError, match="observation"):
+        compare_independent_dc(candidate, changed)
+    changed = deepcopy(reference)
+    changed["measured"][0]["observed_volts"]["Q"] = 0.8
+    result = compare_independent_dc(candidate, changed)
+    assert result["measured"][0]["observations"]["Q"]["reference_level"] == "X"
+    assert result["mismatch_count"] >= 1
+
+
+@pytest.mark.slow
+def test_real_gf180_latq_independent_ngspice_dc_comparison(tmp_path):
+    pytest.importorskip("ngspice_cell_dc")
+    from ngspice_cell_dc import reference
+    candidate = real_cell_dc_report("gf180mcu", GF180_LATQ, GF180_LATQ_VECTORS,
+                                    GF180_LATQ_OBSERVATIONS, root=Path("/opt/pdks"))
+    analog = reference(Path("/opt/pdks"), "gf180mcu", GF180_LATQ, ("D", "E"),
+        GF180_LATQ_VECTORS, (("Q", "Q"), ("storage", "XDUT.net5")), evidence=tmp_path)
+    diagnosis = compare_independent_dc(candidate, analog)
+    assert analog["valid"], analog["errors"]
+    assert diagnosis["mismatch_count"] == 4
+    assert not diagnosis["all_levels_match"]
+    assert (tmp_path / "reference.cir").is_file()
+    assert (tmp_path / "ngspice.stdout.txt").is_file()
