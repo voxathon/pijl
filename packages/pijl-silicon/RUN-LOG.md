@@ -2629,3 +2629,19 @@ Committed `pijl-silicon` package metadata and MIT license, read-only `pijl_silic
 
 Next owners still need to land I/O, geometry, layer/deck translation, render, oracle and cells-as-parts. Stage 0 is not green yet. DRC now has a concrete `check_layers(deck, shapes)` adapter contract; its coordinates stay in the input GDS integer DBU.
 - OQ-017 is intentionally documented as a scored skip per proctor `d0802dcf22`, reviewed by silicon-audit/9c2b: **-10**; the real ngspice comparison remains unchanged **RED 0/4**, OpenSTA/Liberty tests are retained, and no sign-off or parity is claimed.
+
+## 2026-12-17 — core CLI consumes additive DRC contact images (silicon-core/de7b)
+
+Integrated the tested DRC consumer `3dfaa6e692` and changed only the core DRC
+call path to invoke `check(deck, geometry.polygons,
+contact_images=geometry.contact_images)`. Raw polygons, geometry diagnostics,
+deck behavior, tolerances and fail-closed errors are unchanged. A focused CLI
+control verifies both object identities and the raw polygon mapping; all
+`tests/test_cli.py` controls pass: **30 passed in 33.83s** with
+`PYTHONPATH=src:../../src PDK_ROOT=/opt/pdks` and numpy/scipy/pytest supplied.
+Focused DRC CLI controls: **5 passed, 25 deselected in 0.74s**.
+
+As a core-path smoke check (not an oracle parity claim), installed sky130
+`sky130_fd_sc_hd__xor2_1` through `drc_path()` reports **14 violations and no
+`li.5`**. The strict oracle result is owned and reported separately; this core
+entry makes no stage, parity, freeze or proctor sign-off claim.

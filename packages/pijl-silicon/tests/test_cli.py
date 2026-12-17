@@ -196,7 +196,8 @@ def test_drc_cli_emits_engine_json_and_honours_top(tmp_path, capsys, monkeypatch
         seen.update(pdk=pdk.name, source=source, top=top, deck=deck)
         return geometry
 
-    def fake_check(deck, polygons):
+    def fake_check(deck, polygons, *, contact_images):
+        assert contact_images is geometry.contact_images
         assert deck is seen["deck"]
         assert polygons == geometry.polygons
         return {"format": "pijl-silicon-drc", "version": 1, "deck": deck.name,
@@ -221,6 +222,32 @@ def test_drc_cli_emits_engine_json_and_honours_top(tmp_path, capsys, monkeypatch
     assert "agree" not in result
 
 
+def test_drc_cli_forwards_contact_images_and_preserves_raw_polygons(tmp_path, capsys, monkeypatch):
+    from pijl_silicon.pdk.gds_adapter import GDSGeometry
+
+    raw_polygons = {"locali": ((0, 0, 100, 200),)}
+    contact_images = {"ndc/li": ((635, 335, 805, 665),)}
+    geometry = GDSGeometry("chosen", 1000, raw_polygons, {"locali": 1}, (), 0,
+                           contact_images=contact_images)
+    monkeypatch.setattr("pijl_silicon.pdk.gds_adapter.gds_polygons",
+                        lambda *args, **kwargs: geometry)
+    seen = {}
+
+    def fake_check(deck, polygons, *, contact_images):
+        seen.update(polygons=polygons, contact_images=contact_images)
+        assert polygons is raw_polygons
+        assert contact_images is geometry.contact_images
+        return {"ok": True, "violations": []}
+
+    monkeypatch.setattr("pijl_silicon.drc.engine.check", fake_check)
+    assert main(["drc", str(tmp_path / "cell.gds"), "--pdk", "sky130"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert seen == {"polygons": raw_polygons, "contact_images": contact_images}
+    assert geometry.polygons is raw_polygons
+    assert geometry.polygons == raw_polygons
+    assert result["geometry"]["contact_image_counts"] == {"ndc/li": 1}
+
+
 def test_drc_output_is_deterministic_and_suppresses_stdout(tmp_path, capsys, monkeypatch):
     from pijl_silicon.pdk.gds_adapter import GDSGeometry
 
@@ -228,7 +255,7 @@ def test_drc_output_is_deterministic_and_suppresses_stdout(tmp_path, capsys, mon
     monkeypatch.setattr("pijl_silicon.pdk.gds_adapter.gds_polygons",
                         lambda *args, **kwargs: geometry)
     monkeypatch.setattr("pijl_silicon.drc.engine.check",
-                        lambda deck, polygons: {"format": "pijl-silicon-drc", "version": 1,
+                        lambda deck, polygons, *, contact_images: {"format": "pijl-silicon-drc", "version": 1,
                                                 "deck": deck.name, "ok": True,
                                                 "violation_count": 0, "violations": [],
                                                 "metrics": []})
@@ -266,7 +293,7 @@ def test_drc_input_and_output_failures_have_stable_nonzero_status(tmp_path, caps
     monkeypatch.setattr("pijl_silicon.pdk.gds_adapter.gds_polygons",
                         lambda *args, **kwargs: geometry)
     monkeypatch.setattr("pijl_silicon.drc.engine.check",
-                        lambda deck, polygons: {"ok": True, "violations": []})
+                        lambda deck, polygons, *, contact_images: {"ok": True, "violations": []})
     assert main(["drc", "cell.gds", "--pdk", "gf180mcu",
                  "--output", str(tmp_path)]) == 1
     captured = capsys.readouterr()
