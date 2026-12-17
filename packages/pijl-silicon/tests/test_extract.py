@@ -1260,7 +1260,8 @@ def test_routed_rc_accepts_real_same_net_magic_cap_without_analytic_guess():
 
 
 def test_routed_rc_magic_coupling_fails_closed_on_unmapped_or_unknown_nodes():
-    from pijl_silicon.extract.magic_coupling import MagicCouplingError, apply_magic_coupling
+    from pijl_silicon.extract.magic_coupling import (
+        MagicCouplingError, apply_magic_coupling)
     report = {"nets": [{"name": "signal", "nodes": [{"id": "signal:p0"}]}],
               "coupling_capacitances": [], "coverage": {}}
     with pytest.raises(MagicCouplingError, match="unmapped Magic coupling node"):
@@ -1349,12 +1350,14 @@ def test_magic_node_mapper_uses_exact_gf180_point_layer_and_preserves_partial_fa
     ext = real.read_text()
     mapping = map_magic_nodes_to_routed_rc(result, tmp_path / "inverter.gds", pdk, ext)
     assert mapping == {
-        "I": ("__port/inverter/1/0", "__port/inverter/1/0:p0"),
+        "VSS": ("VSS", "inverter/3/VSS:Metal1:0"),
         "ZN": ("__port/inverter/2/0", "__port/inverter/2/0:p0"),
+        "VDD": ("VDD", "inverter/3/VDD:Metal1:0"),
+        "I": ("__port/inverter/1/0", "__port/inverter/1/0:p0"),
+        "VNW": ("VNW", "inverter/3/VNW:Nwell:0"),
+        "VPW": ("VPW", "inverter/3/VPW:Pwell:0"),
     }
-    # The missing supply vertices are an input-graph boundary, not missing
-    # physical metal.  Prove the child rails/wells contain Magic's exact
-    # representative points while retaining the fail-closed route mapping.
+    # Source-backed exact point/layer identities, not global nets or well routes.
     from pijl_silicon.io import gds as gds_io
     from pijl_silicon.extract.geometry import union as geometry_union
     physical = gds_io.convert_to_dbu(
@@ -1380,9 +1383,20 @@ def test_magic_node_mapper_uses_exact_gf180_point_layer_and_preserves_partial_fa
     assert {net.name for net in result.nets} == {
         "__port/inverter/1/0", "__port/inverter/2/0"
     }
-    # Physical polygons and labels must not silently manufacture route RC
-    # vertices.  These are the exact upstream missing-net negative controls.
-    assert not any(name in mapping for name in ("VDD", "VSS", "VNW", "VPW"))
+    # Physical polygons and labels alone cannot manufacture identities.
+    for name in ("VDD", "VSS", "VNW", "VPW"):
+        pin = next(p for p in result.physical_pins if p.net == name)
+        assert mapping[name] == (name, pin.vertex)
+        assert pin.instance == "inverter/3" and pin.pin == name
+        assert pin.point == ((pin.box[0] + pin.box[2]) // 2,
+                             (pin.box[1] + pin.box[3]) // 2)
+    # Removing physical_pins restores the old map: labels/polygons cannot
+    # synthesize supply or well identities.
+    from dataclasses import replace
+    without_physical = replace(result, physical_pins=())
+    routed_only = map_magic_nodes_to_routed_rc(
+        without_physical, tmp_path / "inverter.gds", pdk, ext)
+    assert routed_only == {"I": mapping["I"], "ZN": mapping["ZN"]}
     assert magic_node_points(ext)[0] == "gf180mcuA"
     # No suffix, slash, case-fold, nearest-point or cell-pin aliases.
     assert "gf180mcu_fd_sc_mcu7t5v0__inv_1_0.I" not in mapping
@@ -1392,24 +1406,20 @@ def test_magic_node_mapper_uses_exact_gf180_point_layer_and_preserves_partial_fa
     assert "I" not in moved_map and "ZN" in moved_map
     from pijl_silicon.extract.magic_nodes import mapping_failures
     failures = mapping_failures(ext, mapping)
-    assert any('cap "VNW" "I" 158.38' in item for item in failures)
-    # Every real raw capacitor except the I/ZN pair still has an unmapped
-    # supply/well endpoint.  No subset is promoted into a whole-cell
-    # Magic parasitic attachment.
-    assert len(failures) == 9
-    assert failures == [
-        'unmapped Magic coupling node(s) VNW: cap "VNW" "I" 158.38',
-        'unmapped Magic coupling node(s) VNW, VSS: cap "VNW" "VSS" 2.02894',
-        'unmapped Magic coupling node(s) VNW, VDD: cap "VNW" "VDD" 87.9517',
-        'unmapped Magic coupling node(s) VNW: cap "VNW" "ZN" 61.089',
-        'unmapped Magic coupling node(s) VSS: cap "I" "VSS" 85.6757',
-        'unmapped Magic coupling node(s) VDD: cap "I" "VDD" 70.8684',
-        'unmapped Magic coupling node(s) VSS, VDD: cap "VSS" "VDD" 2.32441',
-        'unmapped Magic coupling node(s) VSS: cap "VSS" "ZN" 86.4139',
-        'unmapped Magic coupling node(s) VDD: cap "VDD" "ZN" 108.467',
-    ]
+    # Identity is complete, but physical pins are not distributed RC vertices.
+    assert failures == []
+    assert len(mapping_failures(ext, routed_only)) == 9
+    assert any('cap "VNW" "I" 158.38' in item
+               for item in mapping_failures(ext, routed_only))
+    from pijl_silicon.extract.magic_coupling import (
+        MagicCouplingError, apply_magic_coupling)
+    from pijl_silicon.extract.rc import extract_routed_rc
+    with pytest.raises(MagicCouplingError, match="unknown routed RC node"):
+        apply_magic_coupling(extract_routed_rc(result, tmp_path / "inverter.gds", pdk),
+                             ext, mapping)
     assert not any('cap "I" "ZN" 167.919' in item for item in failures)
-    assert any('cap "VNW" "I" 158.38' in item for item in mapping_failures(ext, moved_map))
+    assert len(mapping_failures(ext, moved_map)) == 4
+    assert all("I" in item for item in mapping_failures(ext, moved_map))
 
     # An internal name is irrelevant, but a unique exact representative point
     # on a real routed vertex is sufficient physical identity.
@@ -1428,6 +1438,7 @@ def test_magic_node_mapper_uses_exact_gf180_point_layer_and_preserves_partial_fa
         result, tmp_path / "inverter.gds", pdk, moved_supply)
     assert "VDD" not in supply_map
     assert "ZN" in supply_map
+    assert {"VSS", "VNW", "VPW"} <= set(supply_map)
 
     # Two distinct electrical nodes cannot silently share one physical RC
     # identity.  This is inconsistent/ambiguous extraction, not an alias.
@@ -1449,3 +1460,68 @@ def test_magic_node_mapper_rejects_ambiguity_non_grid_and_bad_scale():
         magic_node_points("tech gf180mcuA\nscale 1000 1 0.00001\nnode a 0 0 1 0 m1\n")
 
 
+
+def test_magic_physical_pin_mapping_is_exact_instance_local_and_fail_closed():
+    """Two-instance controls need no frozen fixture or fabricated DEF nets."""
+    from dataclasses import replace
+    from pijl_silicon.route import PhysicalPin, RouteResult
+    from pijl_silicon.extract.magic_nodes import (
+        MagicNodeMapError, map_magic_nodes_to_routed_rc)
+    from pijl_silicon.extract.magic_coupling import (
+        MagicCouplingError, apply_magic_coupling)
+    process = globals()["pdk"].load("gf180mcu")
+    layers = [SimpleNamespace(name="Metal1")]
+    document = SimpleNamespace(units_per_micron=2000)
+
+    def pin(instance, net, layer="Metal1", point=(3000, 4000), suffix=0):
+        return PhysicalPin(
+            vertex=f"{instance}/{net}:{layer}:{suffix}", instance=instance,
+            pin=net, net=net, layer=layer, point=point,
+            box=(point[0] - 250, point[1] - 250,
+                 point[0] + 250, point[1] + 250))
+    base = RouteResult(document, "gf180mcu", 0, (), layers, {},
+                       physical_pins=(pin("u0", "VDD"),))
+    ext = 'tech gf180mcuA\nscale 1000 1 0.5\nnode "VDD" 0 0 300 400 m1\n'
+    mapping = map_magic_nodes_to_routed_rc(base, source=None, pdk=process, ext_text=ext)
+    assert mapping == {"VDD": ("VDD", "u0/VDD:Metal1:0")}
+
+    # Another placed instance is a distinct identity, never a global VDD
+    # alias; a 5 nm point movement is not snapped to the source centre.
+    two = replace(base, physical_pins=base.physical_pins + (
+        pin("u1", "VDD", point=(5000, 4000)),))
+    two_ext = ext + 'node "u1.VDD" 0 0 500 400 m1\n'
+    mapped = map_magic_nodes_to_routed_rc(two, None, process, two_ext)
+    assert mapped["VDD"] == ("VDD", "u0/VDD:Metal1:0")
+    assert mapped["u1.VDD"] == ("VDD", "u1/VDD:Metal1:0")
+    assert map_magic_nodes_to_routed_rc(
+        two, None, process, ext.replace("300 400", "301 400")) == {}
+
+    # Same source net/layer/point at two instances is ambiguous, not a
+    # fabricated global supply connection.
+    collision = replace(base, physical_pins=base.physical_pins + (
+        pin("u1", "VDD"),))
+    with pytest.raises(MagicNodeMapError, match="ambiguous physical vertex"):
+        map_magic_nodes_to_routed_rc(collision, None, process, ext)
+
+    # Metal cannot satisfy a well identity; well vertices are not added to RC.
+    wells = replace(base, physical_pins=(
+        pin("u0", "VNW", layer="Nwell"),
+        pin("u0", "VPW", layer="Pwell"),
+    ))
+    well_ext = ('tech gf180mcuA\nscale 1000 1 0.5\n'
+                'node "VNW" 0 0 300 400 nw\n'
+                'node "VPW" 0 0 300 400 pw\n')
+    assert map_magic_nodes_to_routed_rc(wells, None, process, well_ext) == {
+        "VNW": ("VNW", "u0/VNW:Nwell:0"),
+        "VPW": ("VPW", "u0/VPW:Pwell:0"),
+    }
+    assert map_magic_nodes_to_routed_rc(base, None, process, well_ext) == {}
+    with pytest.raises(MagicCouplingError, match="unknown routed RC node"):
+        apply_magic_coupling(
+            {"nets": {}, "metrics": {}},
+            'tech gf180mcuA\nscale 1000 1 0.5\ncap "VNW" "VPW" 1\n',
+            map_magic_nodes_to_routed_rc(wells, None, process, well_ext))
+
+    # Removing the source graph removes the identity: no GDS-text fallback.
+    assert map_magic_nodes_to_routed_rc(
+        replace(base, physical_pins=()), None, process, ext) == {}
