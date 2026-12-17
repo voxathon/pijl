@@ -1,10 +1,20 @@
 """Focused DEF model, no-loss and deterministic writer tests."""
 import importlib
+import os
+from pathlib import Path
 
 import pytest
 
 
 defio = importlib.import_module("pijl_silicon.io.def")
+
+PDK_ROOT = Path(os.environ.get("PDK_ROOT", "/opt/pdks"))
+PDK_CELL_LIBRARIES = {
+    "gf180mcu": PDK_ROOT / "gf180mcuA/libs.ref/gf180mcu_fd_sc_mcu7t5v0",
+    "sky130": PDK_ROOT / "sky130A/libs.ref/sky130_fd_sc_hd",
+    "ihp-sg13g2": PDK_ROOT / "ihp-sg13g2/libs.ref/sg13g2_stdcell",
+}
+DEF_SUFFIXES = (".def", ".def.gz", ".def.bz2", ".def.xz", ".def.zip")
 
 SAMPLE = r'''VERSION 5.8 ;
 DIVIDERCHAR "/" ;
@@ -69,6 +79,23 @@ def test_unknown_section_and_extensions_are_retained():
     assert defio.dumps(defio.parse(once)) == once
     assert defio.semantic_snapshot(first) == defio.semantic_snapshot(defio.parse(once))
     assert "CUSTOM unknown data ;" in once
+
+
+@pytest.mark.parametrize("family", sorted(PDK_CELL_LIBRARIES))
+def test_installed_cell_library_has_no_vendor_def(family):
+    """Record OQ-014's empty real-input corpus; this is not a DEF round trip.
+
+    Stage 0 remains uncertified.  If a pinned installation later supplies a
+    DEF, this assertion must be replaced by real no-loss/second-pass tests,
+    not satisfied with SAMPLE or any engine-generated placement.
+    """
+    root = PDK_CELL_LIBRARIES[family]
+    if not root.is_dir():
+        pytest.skip(f"PDK cell library not installed: {root}")
+    files = [path for path in root.rglob("*") if path.is_file()]
+    assert files, root
+    assert not [path for path in files
+                if path.name.lower().endswith(DEF_SUFFIXES)]
 
 
 def test_unterminated_input_is_rejected():
