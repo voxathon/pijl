@@ -356,3 +356,51 @@ def test_lef_clock_and_power_use_classification():
     assert dff.uses["VDD"] == "POWER"
     assert dff.uses["VSS"] == "GROUND"
     assert dff.directions["CLK"] == "INPUT"
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    ("name", "corner_files", "families", "combinational", "sequential", "variants"),
+    [
+        ("gf180mcu", 15, 64, 46, 18, 214),
+        ("sky130", 18, 154, 121, 33, 416),
+        ("ihp-sg13g2", 6, 45, 33, 12, 76),
+    ],
+)
+def test_every_installed_liberty_corner_generates_identical_logical_parts(
+    name, corner_files, families, combinational, sequential, variants
+):
+    """Exercise every installed corner, not just the selected typical one.
+
+    Cell identity, function/state semantics, drive assignment and LEF sizing
+    must not depend on PVT annotations. Library names and statetable source
+    formatting are retained in each generated artifact; only those two source
+    annotations are excluded from the cross-corner semantic comparison.
+    """
+    from pijl_silicon import pdk
+
+    silicon_pdk = pdk.load(name)
+    paths = sorted(silicon_pdk.cell_lib_path.parent.glob("*.lib"))
+    assert len(paths) == corner_files
+    assert silicon_pdk.cell_lib_path in paths
+    expected = None
+    for path in paths:
+        parts = generate(path, silicon_pdk.cell_lef_path)
+        assert len(parts) == families
+        assert sum(not part["sequential"] for part in parts) == combinational
+        assert sum(part["sequential"] for part in parts) == sequential
+        assert sum(len(part["variants"]) for part in parts) == variants
+        assert len({part["family"] for part in parts}) == families
+        assert all(part["variants"] for part in parts)
+
+        # Also prove byte determinism independently at every corner.
+        assert dumps(parts) == dumps(generate(path, silicon_pdk.cell_lef_path))
+        semantic = json.loads(dumps(parts))
+        for part in semantic:
+            part["library"] = "corner-independent"
+            if part["state_table"] is not None:
+                part["state_table"].pop("source")
+        normalized = dumps(semantic)
+        if expected is None:
+            expected = normalized
+        assert normalized == expected, path.name
