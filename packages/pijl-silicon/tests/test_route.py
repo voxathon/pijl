@@ -1030,3 +1030,38 @@ def test_gf180_full_adder_seed23_prefix_does_not_block_earlier_input():
     result = route(placed, silicon_pdk, seed=23)
     assert result.metrics["unrouted_nets"] == 0
     assert result.metrics["routed_nets"] == 2
+
+
+def test_negotiated_costs_apply_only_to_explicit_soft_route_geometry():
+    """Congestion search prices old wires, never hard foreign obstacles."""
+    from dataclasses import dataclass
+
+    @dataclass(frozen=True)
+    class SoftBox:
+        x0: int
+        y0: int
+        x1: int
+        y1: int
+        net: str = "old"
+        soft: bool = True
+
+        @property
+        def box(self):
+            return (self.x0, self.y0, self.x1, self.y1)
+
+    layer = RoutingLayer("m1", 0, "HORIZONTAL", 1, 0, .2, .1)
+    start, end = Point(0, 0, 1000), Point(0, 3000, 1000)
+    obstacle = SoftBox(1200, -100, 1800, 2100)
+    blockers = {0: [obstacle]}
+    die = (0, 0, 3000, 3000)
+    detour = route_two(start, end, (layer,), {}, 1000, die, blockers)
+    assert any(point.y == 3000 for point in detour)
+    path = route_two(start, end, (layer,), {}, 1000, die, blockers,
+                     soft_costs={(0, obstacle.box): 10000})
+    assert path[0] == start and path[-1] == end
+    assert any(point.y > 2000 for point in path)
+    # Supplying a cost map does not make ordinary geometry soft.
+    hard = RouteBox(1200, -1000, 1800, 4000, "old")
+    with pytest.raises(ValueError, match="no obstruction-free route"):
+        route_two(start, end, (layer,), {}, 1000, die, {0: [hard]},
+                  soft_costs={(0, hard.box): 10000})
