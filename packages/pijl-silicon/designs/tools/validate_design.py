@@ -173,27 +173,16 @@ class MappedGraph:
         return bindings, library, bitset_bindings
 
 
-    def net_value_for_validation(self, cell: str, pin: str,
-                                 inputs: dict[tuple[str, int], int], bindings: dict,
-                                 state: dict[str, int]) -> int:
-        """Return one settled physical input using a one-output probe graph."""
-        # A shallow document probe avoids duplicating recursive net evaluation.
-        net_name = self.load_net[(cell, pin)]
-        probe = dict(self.doc)
-        probe["outputs"] = list(self.doc["outputs"]) + [{"name": "__probe", "width": 1}]
-        probe["nets"] = [dict(net) for net in self.doc["nets"]]
-        for net in probe["nets"]:
-            net["loads"] = list(net["loads"])
-        probe["nets"] = [net for net in probe["nets"] if net["name"] != net_name]
-        source = next(net for net in self.doc["nets"] if net["name"] == net_name)
-        copied = dict(source)
-        copied["loads"] = list(source["loads"]) + [{"pin": "__probe"}]
-        probe["nets"].append(copied)
-        graph = MappedGraph(probe)
-        return graph.evaluate(inputs, bindings, state=state)[("__probe", 0)]
+    def settled_net_values(self, inputs: dict[tuple[str, int], int], bindings: dict,
+                           mask: int | None = None, state: dict[str, int] | None = None,
+                           extra_nets=()) -> dict[str, int]:
+        """Settle primary outputs and any additional nets in one graph walk.
 
-    def evaluate(self, inputs: dict[tuple[str, int], int], bindings: dict, mask: int | None = None,
-                 state: dict[str, int] | None = None) -> dict[tuple[str, int], int]:
+        The returned physical-net values share the same cycle, driver-conflict,
+        sequential-state and Liberty-function checks as whole-design evaluation.
+        ``extra_nets`` makes register-input cones available without changing
+        which top-level outputs are returned by :meth:`evaluate`.
+        """
         cell_values: dict[tuple[str, str], int] = {}
         net_values: dict[str, int] = {}
         active: set[str] = set()
@@ -230,14 +219,27 @@ class MappedGraph:
             net_values[name] = values[0]
             return values[0]
 
-        result = {}
         for (name, lane), nets in self.primary_output_nets.items():
             values = {net_value(net) for net in nets}
             if len(values) != 1:
                 raise AssertionError(f"{name}[{lane}]: conflicting output nets")
-            result[(name, lane)] = values.pop()
-        return result
+        for name in extra_nets:
+            net_value(name)
+        return net_values
 
+    def net_value_for_validation(self, cell: str, pin: str,
+                                 inputs: dict[tuple[str, int], int], bindings: dict,
+                                 state: dict[str, int]) -> int:
+        """Return one settled physical input without rebuilding the graph."""
+        net_name = self.load_net[(cell, pin)]
+        return self.settled_net_values(inputs, bindings, state=state,
+                                       extra_nets=(net_name,))[net_name]
+
+    def evaluate(self, inputs: dict[tuple[str, int], int], bindings: dict, mask: int | None = None,
+                 state: dict[str, int] | None = None) -> dict[tuple[str, int], int]:
+        net_values = self.settled_net_values(inputs, bindings, mask=mask, state=state)
+        return {endpoint: net_values[nets[0]]
+                for endpoint, nets in self.primary_output_nets.items()}
 
 
 
@@ -257,18 +259,23 @@ def scalar_inputs(doc: dict, case: dict[str, int]) -> dict[tuple[str, int], int]
 def next_register_states(graph: MappedGraph, inputs: dict[tuple[str, int], int],
                          state: dict[str, int], bindings: dict, library: dict) -> dict[str, int]:
     """Capture every DFF simultaneously from the pre-edge Liberty/network state."""
-    # Settle and validate the pre-edge network, including asynchronous outputs.
-    graph.evaluate(inputs, bindings, state=state)
+    # Settle the pre-edge network once, including asynchronous outputs and
+    # every register-input cone needed below.  All DFF inputs must observe the
+    # same pre-edge state; rebuilding a whole graph for each pin only repeats
+    # this identical evaluation.
+    register_cells = [(name, cell) for name, cell in graph.cells.items()
+                      if cell["source_generic_kind"] == "REG"]
+    register_input_nets = [graph.load_net[(name, pin)]
+                           for name, cell in register_cells for pin in cell["pins"]["ins"]]
+    settled = graph.settled_net_values(inputs, bindings, state=state,
+                                       extra_nets=register_input_nets)
     following = {}
-    for name, cell in graph.cells.items():
-        if cell["source_generic_kind"] != "REG":
-            continue
+    for name, cell in register_cells:
         lib_cell = library[cell["kind"]]
         ff = lib_cell.group.first("ff")
         if ff is None or ff.get("clocked_on") != cell["physical"]["pin_map"]["clk"]:
             raise AssertionError(f"{name}: unsupported sequential clocking")
-        values = {pin: graph.net_value_for_validation(name, pin, inputs, bindings, state)
-                  for pin in cell["pins"]["ins"]}
+        values = {pin: settled[graph.load_net[(name, pin)]] for pin in cell["pins"]["ins"]}
         values["IQ"] = state[name]
         clear = ff.get("clear")
         preset = ff.get("preset")
