@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import json
+import os
+from collections import namedtuple
+from types import SimpleNamespace
 from fractions import Fraction
 import struct
 from pathlib import Path
@@ -1283,3 +1286,54 @@ def test_physical_sidewall_coupling_keeps_same_net_boundary_pairs():
         "sidewall_offset_um": pytest.approx(0.034),
         "capacitance_farad": pytest.approx(33.896 * 2.0 / 1.034 * 1e-18, rel=1e-12),
     }]
+
+
+def test_magic_node_mapper_uses_exact_gf180_point_layer_and_preserves_partial_failure(tmp_path):
+    import importlib
+    from pijl_silicon.extract.magic_nodes import (
+        MagicNodeMapError, magic_node_points, map_magic_nodes_to_routed_rc)
+    defio = importlib.import_module("pijl_silicon.io.def")
+    from pijl_silicon import pdk as pdk_lib
+    pdk = pdk_lib.load("gf180mcu")
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text as def_text
+    from pijl_silicon.route import route_file
+    design = json.loads(Path("designs/inverter/v1/generic.json").read_text())
+    placed = place(pdk, design, seed=0, iterations=0)
+    document = defio.parse(def_text(placed))
+    result = route_file(document, pdk, seed=0,
+                        gds_output=tmp_path / "inverter.gds",
+                        def_output=tmp_path / "inverter.def")
+    real = Path(os.environ["XDG_CACHE_HOME"]) / "extract852b" / "flat_inverter.ext"
+    if not real.is_file():
+        pytest.skip("developer-only raw Magic transcript is not a test fixture")
+    ext = real.read_text()
+    mapping = map_magic_nodes_to_routed_rc(result, tmp_path / "inverter.gds", pdk, ext)
+    assert mapping == {
+        "I": ("__port/inverter/1/0", "__port/inverter/1/0:p0"),
+        "ZN": ("__port/inverter/2/0", "__port/inverter/2/0:p0"),
+    }
+    assert magic_node_points(ext)[0] == "gf180mcuA"
+    # No suffix, slash, case-fold, nearest-point or cell-pin aliases.
+    assert "gf180mcu_fd_sc_mcu7t5v0__inv_1_0.I" not in mapping
+    moved = ext.replace('node "I" 51 278.128 0 1120 m1',
+                        'node "I" 51 278.128 1 1120 m1')
+    moved_map = map_magic_nodes_to_routed_rc(result, tmp_path / "inverter.gds", pdk, moved)
+    assert "I" not in moved_map and "ZN" in moved_map
+    from pijl_silicon.extract.magic_nodes import mapping_failures
+    assert any('cap "VNW" "I" 158.38' in item for item in mapping_failures(ext, moved_map))
+    with pytest.raises(MagicNodeMapError, match="technology"):
+        map_magic_nodes_to_routed_rc(result, tmp_path / "inverter.gds", pdk,
+                                     ext.replace("tech gf180mcuA", "tech other"))
+
+
+def test_magic_node_mapper_rejects_ambiguity_non_grid_and_bad_scale():
+    from pijl_silicon.extract.magic_nodes import MagicNodeMapError, magic_node_points
+    with pytest.raises(MagicNodeMapError, match="nonpositive lscale"):
+        magic_node_points("tech gf180mcuA\nscale 1000 1 0\n")
+    with pytest.raises(MagicNodeMapError, match="non-integer"):
+        magic_node_points("tech gf180mcuA\nscale 1000 1 1\nnode a 0 0 1.5 0 m1\n")
+    with pytest.raises(MagicNodeMapError, match="nanometre grid"):
+        magic_node_points("tech gf180mcuA\nscale 1000 1 0.00001\nnode a 0 0 1 0 m1\n")
+
+

@@ -1,0 +1,223 @@
+"""Fail-closed identity between Magic nodes and physical routed vertices.
+
+Magic's ``.ext`` manual defines the coordinate on a ``node`` record as *a*
+point inside that node on the stated layer.  It is not a distributed-RC node
+identifier.  A Magic node can therefore be attached to routed RC only when
+that point and layer identify one and only one actual routed RC vertex.  Text
+names, proximity, connectivity, and cell-pin spellings are never aliases here.
+
+The same manual says that ``extresist`` leaves a coupling capacitor connected
+to one node on each net.  Consequently a mapped pair is one Magic lumped
+endpoint pair, not proof of a particular distributed segment.  An ordinary
+whole-cell extraction also contains supplies, wells and internal device nets;
+those records remain explicit mapping failures instead of being discarded.
+"""
+from __future__ import annotations
+
+from fractions import Fraction
+import shlex
+from typing import Mapping
+
+from ..io import gds
+from ..route.gds import ALIASES, TEXT_LAYERS
+
+
+class MagicNodeMapError(ValueError):
+    """A Magic node has no unique, source-backed routed physical vertex."""
+
+
+def _decimal_int(value: str, description: str) -> int:
+    try:
+        number = Fraction(value)
+    except (ValueError, ZeroDivisionError) as exc:
+        raise MagicNodeMapError(f"{description}: invalid integer {value!r}") from exc
+    if number.denominator != 1:
+        raise MagicNodeMapError(f"{description}: non-integer {value!r}")
+    return int(number)
+
+
+def _magic_point_scale(text: str) -> tuple[str, Fraction]:
+    """Return ``(technology, nanometres per Magic .ext coordinate unit)``.
+
+    The ext(5) unit is centimicrons, i.e. 10 nm, multiplied by ``lscale``.
+    Fraction arithmetic makes the 0.5 GF180 scale (5 nm) exact.
+    """
+    technology = None
+    scale = None
+    for line_number, raw in enumerate(text.splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        try:
+            fields = shlex.split(line, posix=True)
+        except ValueError as exc:
+            raise MagicNodeMapError(f".ext line {line_number}: {exc}") from exc
+        if not fields:
+            continue
+        if fields[0] == "tech":
+            if len(fields) != 2 or technology is not None:
+                raise MagicNodeMapError(f".ext line {line_number}: malformed tech")
+            technology = fields[1]
+        elif fields[0] == "scale":
+            if len(fields) != 4 or scale is not None:
+                raise MagicNodeMapError(f".ext line {line_number}: malformed scale")
+            try:
+                scale = Fraction(fields[3])
+            except (ValueError, ZeroDivisionError) as exc:
+                raise MagicNodeMapError(f".ext line {line_number}: invalid lscale") from exc
+            if scale <= 0:
+                raise MagicNodeMapError(f".ext line {line_number}: nonpositive lscale")
+    if scale is None:
+        # ext(5) specifies all three defaults as one.
+        scale = Fraction(1)
+    return technology, scale
+
+
+def _magic_coordinate(value: str, scale: Fraction) -> Fraction:
+    """Return the exact integer GDS database coordinate (not nanometres)."""
+    result = Fraction(_decimal_int(value, "Magic point"), 1) * scale
+    return result
+
+
+def magic_node_points(text: str) -> tuple[str, dict[str, tuple[int, int, str]]]:
+    """Read exact representative points from every ``node``/``substrate`` record.
+
+    Duplicate declarations and nonintegral GDS coordinates are errors;
+    neither can be resolved by choosing the first record or rounding.
+    """
+    technology, nm_per_unit = _magic_point_scale(text)
+    points: dict[str, tuple[int, int, str]] = {}
+    for line_number, raw in enumerate(text.splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        try:
+            fields = shlex.split(line, posix=True)
+        except ValueError as exc:
+            raise MagicNodeMapError(f".ext line {line_number}: {exc}") from exc
+        if not fields or fields[0] not in {"node", "substrate"}:
+            continue
+        if len(fields) < 7:
+            raise MagicNodeMapError(f".ext line {line_number}: short {fields[0]} record")
+        name = fields[1]
+        if name in points:
+            raise MagicNodeMapError(f".ext line {line_number}: duplicate node {name!r}")
+        x_raw = _decimal_int(fields[4], f".ext line {line_number} x")
+        y_raw = _decimal_int(fields[5], f".ext line {line_number} y")
+        x = _magic_coordinate(fields[4], nm_per_unit * 10)
+        y = _magic_coordinate(fields[5], nm_per_unit * 10)
+        if x.denominator != 1 or y.denominator != 1:
+            raise MagicNodeMapError(
+                f".ext line {line_number}: point {name!r} is not on the nanometre grid")
+        points[name] = (int(x), int(y), fields[6].lower())
+    if technology is None:
+        raise MagicNodeMapError(".ext has no tech declaration")
+    return technology, points
+
+
+def _routed_vertices(result, pdk) -> dict[tuple[Fraction, Fraction, str], tuple[str, str]]:
+    vertices: dict[tuple[Fraction, Fraction, str], tuple[str, str]] = {}
+    unit = result.document.units_per_micron
+    for net in result.nets:
+        for index, point in enumerate(net.points):
+            # Compare exact DEF nanometre coordinates to Magic's physical
+            # coordinates; never pass through a float or assume GDS rounding.
+            x = Fraction(point.x * 1000, unit)
+            y = Fraction(point.y * 1000, unit)
+            layer_name = result.layers[point.layer].name
+            magic_layer = ALIASES.get(pdk.name, {}).get(layer_name.lower(), layer_name.lower())
+            identity = (x, y, magic_layer)
+            old = vertices.get(identity)
+            physical = (net.name, f"{net.name}:p{index}")
+            if old is not None and old != physical:
+                vertices[identity] = None
+            else:
+                vertices[identity] = physical
+    if any(value is None for value in vertices.values()):
+        raise MagicNodeMapError("same point/layer is an ambiguous routed vertex")
+    return vertices
+
+
+def _gds_label_points(result, source, pdk) -> dict[str, set[tuple[int, int, str]]]:
+    """Index real top-level GDS labels, without treating them as net identity."""
+    library = gds.read(source)
+    top = result.document.design
+    structures = [item for item in library.structures if item.name == top]
+    if len(structures) != 1:
+        raise MagicNodeMapError(
+            f"routed GDS must have exactly one top structure {top!r}; got {len(structures)}")
+    structure = structures[0]
+    _user, database_unit = library.units
+    if database_unit <= 0:
+        raise MagicNodeMapError("routed GDS has nonpositive database unit")
+    nm_per_unit = Fraction(str(database_unit)) * 1_000_000_000
+    text_layers = TEXT_LAYERS.get(pdk.name, {})
+    by_layer = {key: name for name, key in text_layers.items()}
+    labels: dict[str, set[tuple[int, int, str]]] = {}
+    for element in structure.elements:
+        if element.kind != gds.TEXT:
+            continue
+        identity = (element.layer, element.datatype)
+        layer = by_layer.get(identity)
+        string = element.first(gds.STRING)
+        xy = element.xy
+        if layer is None or string is None or len(xy) != 1:
+            continue
+        x = int(xy[0, 0]) * nm_per_unit
+        y = int(xy[0, 1]) * nm_per_unit
+        if x.denominator != 1 or y.denominator != 1:
+            raise MagicNodeMapError(f"GDS label {string.text()!r} is not on the nanometre grid")
+        labels.setdefault(string.text(), set()).add((int(x), int(y), layer))
+    return labels
+
+
+def map_magic_nodes_to_routed_rc(result, source, pdk, ext_text: str) -> dict[str, tuple[str, str]]:
+    """Return only exactly evidenced ``Magic node -> (net, RC vertex)`` pairs.
+
+    Unmatched Magic nodes are absent so callers can preserve a partial-map
+    error and list every affected raw capacitor.  Duplicate routed vertices,
+    moved labels, unknown layers and non-routed cell/supply nodes never map.
+    A GDS label is checked only as an additional consistency witness when it
+    exists at the Magic point; labels alone never establish a physical vertex.
+    """
+    technology, magic_points = magic_node_points(ext_text)
+    expected_technology = {
+        "gf180mcu": "gf180mcuA", "sky130": "sky130A", "ihp-sg13g2": "ihp-sg13g2",
+    }.get(pdk.name)
+    if expected_technology is not None and technology != expected_technology:
+        raise MagicNodeMapError(
+            f"Magic technology {technology!r} does not match PDK {expected_technology!r}")
+    vertices = _routed_vertices(result, pdk)
+    labels = _gds_label_points(result, source, pdk)
+    mapped: dict[str, tuple[str, str]] = {}
+    for magic_name, point in magic_points.items():
+        physical = vertices.get(point)
+        if physical is None:
+            continue
+        # If this Magic name is a real top-level GDS label, it must have a
+        # declaration at this exact point.  A moved label must not silently
+        # validate a coordinate match to another physical node.
+        declared = labels.get(magic_name)
+        if declared is not None and point not in declared:
+            continue
+        mapped[magic_name] = physical
+    return mapped
+
+
+def mapping_failures(ext_text: str, node_map: Mapping[str, tuple[str, str]]) -> list[str]:
+    """Preserve every partially mapped raw coupling record as a stable error."""
+    failures = []
+    for line in ext_text.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("cap "):
+            continue
+        fields = shlex.split(stripped, posix=True)
+        if len(fields) == 4 and (fields[1] not in node_map or fields[2] not in node_map):
+            missing = [name for name in fields[1:3] if name not in node_map]
+            failures.append(f"unmapped Magic coupling node(s) {', '.join(missing)}: {stripped}")
+    return failures
+
+
+
+__all__ = ["MagicNodeMapError", "magic_node_points", "map_magic_nodes_to_routed_rc",
+           "mapping_failures"]
