@@ -1,3 +1,58 @@
+## 2026-12-17 — main 09328040f1 DRC/STA/simulator/extraction freshness (silicon-core/e386)
+
+* **Exact baseline and integration chain:** main/HEAD at this documentation
+  pass is `09328040f125d4978797ea80c75283e4dae44611`. It integrates
+  extraction `17aadc70471164ba40e59572c36ab3c64cc04bf1` onto simulator main
+  `91def68b82056aa3d57b996ee24a46ea90e1e1f8`. The immediately preceding main
+  integrations are STA test-only `9c6d5eeb8a175db186e5481872b8c16056ab9bd4`
+  and DRC `0073168a1cdf8027f4aa9e3c1f4c314185ab768f`. This is RUN-LOG-only
+  consolidation of the posted publisher/owner evidence; core ran no product
+  tests. `PDK_ROOT=/opt/pdks` remains read-only and untouched.
+* **DRC is focused-green, not Magic parity.** Main `0073168a1c` integrates
+  exact tip `826194151c37c38a50b40dcfee94ff9163b424c6` (including
+  `fa29f50e95`): source-faithful sky130 MCON/contact/LI image selection and
+  empty undeclared `obsmcon` cuts. Publisher-reproduced focused `test_drc.py`
+  evidence is **107 passed in 3.18s**. The independent sky130 `inv_1`/`nand2_1`
+  comparison remains **RED**, executing all **193 rules**: Magic reports
+  `{LU.2:1, LU.3:1, nwell.4:1}` on each cell, while pijl reports only
+  `{nwell.4:1}`. In particular, LU.2/LU.3 remain unresolved; this is no
+  Stage-1, exhaustive-agreement or oracle-freeze claim.
+* **STA evidence is test-only and does not clear timing agreement.** Main
+  `9c6d5eeb8a` integrates exact tip
+  `bd8c30945a34367700c95bff885330c49ff3e15f`, a 122-line test append with an
+  independent branched-tree Miller/Elmore control and real GF180/sky130 routed
+  coupling regressions. Publisher-reproduced `test_sta.py` evidence is **56
+  passed in 114.98s**. No production or schema change was integrated. **OQ-017
+  remains RED 0/4 at its unchanged tolerances**; this is not ngspice timing
+  parity or Stage-5 completion.
+* **Simulator integration is focused evidence only.** Main `91def68b82`
+  carries `9376881782`'s exhaustive unknown-storage hypothesis join and
+  `a2163b7827`'s mutual-feedback filter, changing only `sim/engine.py` and
+  `test_sim.py` relative to its stated baseline. The owner reproduced focused
+  evidence **16 passed, 78 deselected in 26.25s** before and after carrying the
+  work onto `9c6d5eeb8a`. This does not establish IRSIM/ngspice agreement,
+  Stage 6, or any new disposition for dead simulator branches.
+* **Extraction integration is not extraction parity.** Main `09328040f1` is a
+  two-parent mechanical merge of `91def68b82` and exact `17aadc7047`, retaining
+  current-main RUN-LOG/OPEN-QUESTIONS blobs and taking `extract/parasitics.py`,
+  `extract/process.py`, and `tests/test_extract.py` from `17aadc7047`;
+  `08f9bd39d3` and `93e4b19a4b` ancestry is preserved. Publisher independently
+  reproduced the focused extraction suite as **45 passed in 55.58s**.
+  Extraction remains **partial with no Magic parasitic parity**
+  (`magic_agreement=null`); unmodeled terms and acceptance gaps remain open.
+* **Every RED/open gate stays binding.** GF180 route on main remains
+  **`valid=false` with exactly two Magic M1.3 minimum-area boundary
+  violations**. Candidate `31d0171093` is explicitly **WIP/NOT READY**, not
+  integrated: its posted zero-Magic-DRC candidate still has four new
+  geometry/tie-break expectation failures and an LVS rerun pending. Do not
+  treat it as a route fix or routing-stage evidence. Stage-0 green remains
+  limited to exact `e4024c5d71` and the same-matrix exact `ca5cc84b11` reaudit;
+  this entry does not transfer either verdict to later main. Neither the
+  **oracle** nor **RV32E** proctor gate is signed off: oracle/fixtures are not
+  frozen for scoring and RV32E is not a benchmark. No implementation, oracle,
+  fixture, design, score, skip, expectation, hash or PDK file changed, and no
+  `PROCTOR SIGN-OFF` is written or implied.
+
 ## Stage 0 green (e4024c5d71), proctor ruling on OQ-014
 
 * **Proctor ruling (inbox 2026-12-17T05:01:43):** the authorized **eight pinned
