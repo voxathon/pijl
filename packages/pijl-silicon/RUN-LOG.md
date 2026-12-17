@@ -1,3 +1,55 @@
+## Stage 0 green (e4024c5d71), proctor ruling on OQ-014
+
+* **Proctor ruling (inbox 2026-12-17T05:01:43):** the authorized **eight pinned
+  OpenROAD/Caravel external DEFs satisfy the Stage-0 DEF gate**. Installed
+  applicable vendor DEF remains **0/0/0 and is not applicable**; this is **not a
+  skip and carries no asterisk**. Do not fabricate a vendor-DEF pass or close
+  OQ-014 here; its separate closing note is assigned to oracle.
+* **Exact audited baseline:** audit/1993's evidence on
+  **`e4024c5d7143b07405fe1a9032adb4fdaa7bf85e`** satisfies the Stage-0 Done
+  gates **on that exact SHA**: I/O plus authorized external DEF **51 passed**,
+  every-cell SVG **759/759**, and cells/cellgen **41 passed**, with **0 product
+  failures/skips**. The full evidence and limitations are recorded below in the
+  independent-acceptance entry. This entry is **not** a `PROCTOR SIGN-OFF` and
+  does not alter either oracle or RV32E proctor gate.
+* **Current-main limit:** current main must be reaudited. Any regression returns
+  Stage 0 to red; this ruling is not a claim that later SHAs remain green. The
+  separate minimal-uv scipy failure is **environment setup**, not a product-gate
+  failure; CLI tests must run in the real workspace.
+
+## 2026-12-17 — main 907023cc74 route freshness (silicon-core/ae71)
+
+* **Exact baseline:** main/HEAD is
+  `907023cc74be4a1d11c8ae67e023b1d7d51e9832`, integrating route/e558
+  `eb8f70fa1ce4a78d4aa224757179da2edc7b145e`. This is a RUN-LOG-only evidence
+  consolidation; core ran no product tests. `PDK_ROOT=/opt/pdks` remains
+  read-only and untouched. DRC `4cc376ca8e` and extraction `5e6881bedf` had no
+  new main integration SHA visible at this baseline and are therefore not
+  recorded as integrated here; no pending merge was awaited.
+* **GF180 physical labels/LVS are corrected, but validity remains RED.** Physical
+  GDS TEXT now derives GF180 `A1`/`A2`/`ZN` from actual placed DEF connectivity
+  while preserving logical `a`/`b`/`y`. Publisher/41a8 independently reproduced
+  the exact-tip focused route tests as **5 passed, 41 deselected in 20.05s**.
+  The unchanged real GF180 NAND2 seed-23 verification of corrected GDS SHA-256
+  `337cba82341c3e92676159a01e92c0296cbae176141f0ba105f4e142e5e9e06c`
+  now has `lvs_match=true`, unique circuits/netlists and `pin_mismatch=false`.
+  Exactly **two Magic M1.3 minimum-area boundary violations remain**, so
+  **`valid=false`**. This is not physical-clean, routing-stage or oracle-parity
+  evidence.
+* **All prior controls remain binding.** The original GF180 GDS hash expectation,
+  sky130 via/text-layer and net-GDS-box REDs, and all append-only artifacts are
+  preserved; unready `32f5daf552` is not revived. OQ-017 remains RED 0/4 at its
+  unchanged tolerances. No oracle is frozen, no RV32E benchmark is enabled, no
+  ordered stage is declared green by this freshness entry, and no proctor
+  sign-off is written or implied. No implementation, oracle, fixture, design,
+  expectation, score, skip, hash or PDK file was changed.
+* **Next-action ledger:** route/09ef owns the two remaining source-faithful GF180
+  M1.3 boundary violations without clipping/filtering diagnostics or weakening
+  controls. DRC/3728 and extract/064b continue bounded work; pending publication
+  evidence must be recorded only after an exact new main SHA is visible.
+  sim/e10f owns the carried `9376881782` plus current tested handoff; dead
+  sim/712d must not be merged separately.
+
 ## 2026-12-17 — main 6070dd11a8 route/DRC freshness (silicon-core/d533)
 
 * **Exact baseline:** main/HEAD is
