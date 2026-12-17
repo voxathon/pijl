@@ -407,6 +407,16 @@ class _Engine:
                 self.diagnostic("conditional_arc", "Conditional Liberty arc included conservatively; Boolean condition was not evaluated",
                                 cell=arc.cell, output=arc.output, related_pin=arc.related_pin)
 
+    def _wire_rc_slew(self, delay: float, transition: str) -> float:
+        """First-order RC transition in the Liberty table slew domain."""
+        if delay == 0.0:
+            return 0.0
+        lower = self.library.thresholds[f"slew_lower_threshold_pct_{transition}"]
+        upper = self.library.thresholds[f"slew_upper_threshold_pct_{transition}"]
+        if not 0.0 <= lower < upper < 100.0:
+            raise TimingError(f"invalid Liberty {transition} slew thresholds: {lower}, {upper}")
+        return delay * math.log((100.0 - lower) / (100.0 - upper))
+
     def initialize(self) -> None:
         driven_nodes = {driver for driver, _ in self.netlist.nets.values()
                         if driver is not None}
@@ -507,31 +517,40 @@ class _Engine:
                 continue
             for load in loads:
                 delay = self.wire_delays.get((net, load), 0.0)
-                if delay:
-                    for wire_transition in ("rise", "fall"):
-                        source_value = source.get(wire_transition)
-                        if source_value is not None:
-                            self.arcs.append({"from": driver, "to": load,
-                                              "input_transition": wire_transition, "output_transition": wire_transition,
-                                              "delay_s": delay, "slew_s": source_value.slew,
-                                              "arrival_s": source_value.arrival + delay,
-                                              "timing_type": ("distributed_elmore_wire" if net in self.distributed_parasitics
-                                                              else "lumped_elmore_wire")})
                 values = {}
                 for transition in ("rise", "fall"):
                     value = source.get(transition)
                     if value is None:
                         continue
+                    # The Elmore value is the first-order time constant at this
+                    # sink, including branch resistances and this net's bounded
+                    # Miller capacitance.  Propagating only its arrival
+                    # increment but reusing the driver's slew made every
+                    # downstream Liberty lookup independent of wire RC.  For a
+                    # first-order exponential, the table-domain transition is
+                    # tau*ln((100-low)/(100-high)); add it to the incoming
+                    # transition as an explicit approximation rather than
+                    # pretending to recover the waveform.
+                    rc_slew = self._wire_rc_slew(delay, transition)
+                    wire_slew = value.slew + rc_slew
                     predecessor = None
                     if delay:
                         predecessor = {"from": driver, "to": load, "input_transition": transition,
                                        "output_transition": transition, "delay_s": delay,
                                        "cell": None, "timing_type": ("distributed_elmore_wire" if net in self.distributed_parasitics
                                            else "lumped_elmore_wire"),
-                                       "conditional": False, "extrapolated": []}
+                                       "conditional": False, "extrapolated": [],
+                                       "driver_table_slew_s": value.slew if value.table_slew else None,
+                                       "driver_slew_s": value.slew,
+                                       "rc_slew_s": rc_slew, "slew_s": wire_slew,
+                                       "output_slew_s": (self.library.output_slew_s(wire_slew)
+                                                         if value.table_slew else wire_slew)}
                         if value.predecessor:
                             predecessor["previous"] = value.predecessor
-                    values[transition] = Transition(value.arrival + delay, value.slew,
+                        self.arcs.append({key: item for key, item in predecessor.items()
+                                          if key not in {"previous", "conditional", "extrapolated"}} |
+                                         {"arrival_s": value.arrival + delay})
+                    values[transition] = Transition(value.arrival + delay, wire_slew,
                                                     predecessor or value.predecessor, value.cartoon,
                                                     value.table_slew)
                 existing = self.states.get(load, PinState())
@@ -814,6 +833,12 @@ class _Engine:
                 "conditional_arcs": "included_without_boolean_evaluation",
                 "coupling": ("2*abs(C) at each endpoint for conservative opposite switching; aggressor windows, direction correlation and crosstalk waveforms are not resolved"
                              if self.coupling_records else None),
+                "wire_slew": {
+                    "model": "additive_first_order_elmore",
+                    "equation": "driver_slew + elmore_delay*ln((100-slew_lower_pct)/(100-slew_upper_pct))",
+                    "scope": "Liberty table slew domain",
+                    "accuracy": "conservative approximation; not a simulated waveform",
+                },
                 "unimplemented_constraint_checks": ["recovery_removal", "minimum_pulse_width", "minimum_period"],
             },
             "paths": sequential_paths, "timing_corner": self.library.name.split("__")[-1],
@@ -838,8 +863,11 @@ class _Engine:
             "cartoon_paths": [path for path in candidates if path["contains_cartoon"]],
             "diagnostics": [unique_diagnostics[key] for key in sorted(unique_diagnostics)],
             "arcs": sorted(unique_arcs.values(), key=lambda item: json.dumps(item, sort_keys=True)),
-            "arc_delays": [{key: value for key, value in arc.items() if key in {"cell", "from", "to", "input_transition", "output_transition", "delay_s", "timing_type", "extrapolated", "conditional", "constraint"}} | {"output_slew_s": (self.library.output_slew_s(arc["table_slew_s"])
-                                  if arc.get("table_slew_s") is not None else arc["slew_s"])}
+            "arc_delays": [{key: value for key, value in arc.items() if key in {"cell", "from", "to", "input_transition", "output_transition", "delay_s", "timing_type", "extrapolated", "conditional", "constraint",
+                             "driver_table_slew_s", "driver_slew_s", "rc_slew_s", "slew_s"}} |
+                         {"output_slew_s": (arc["output_slew_s"] if "output_slew_s" in arc else
+                                            self.library.output_slew_s(arc["table_slew_s"])
+                                            if arc.get("table_slew_s") is not None else arc["slew_s"])}
              for arc in sorted(unique_arcs.values(), key=lambda item: json.dumps(item, sort_keys=True))],
         }
 

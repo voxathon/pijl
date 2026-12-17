@@ -5,6 +5,7 @@ These are table/graph checks only: no ngspice agreement or stage-green claim.
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 import pytest
@@ -519,7 +520,7 @@ def test_distributed_rc_uses_external_load_at_mapped_node(gf_library):
 
 @pytest.mark.slow
 def test_distributed_input_wire_is_not_double_counted_in_cell_arc(gf_library):
-    """An input Elmore delay changes arrival once, not the Liberty cell delay."""
+    """Input Elmore arrival is counted once and its slew feeds Liberty once."""
     design = netlist([("u0", GF)],
                      [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
                       net("y", endpoint("u0", "ZN"), [{"pin": "y"}])], ["a"], ["y"])
@@ -529,8 +530,10 @@ def test_distributed_input_wire_is_not_double_counted_in_cell_arc(gf_library):
                                                 {"id": "p", "capacitance_farad": 1e-15}],
         "edges": [{"from": "r", "to": "p", "resistance_ohm": 50.0}],
         "terminals": {"a": "r", "u0.I": "p"}}]}
-    report = analyze(design, gf_library, parasitics=rc, output_loads_f={"y": 2e-15})
-    baseline = analyze(design, gf_library, output_loads_f={"y": 2e-15})
+    report = analyze(design, gf_library, parasitics=rc, input_slew_s=20e-12,
+                     output_loads_f={"y": 2e-15})
+    baseline = analyze(design, gf_library, input_slew_s=20e-12,
+                       output_loads_f={"y": 2e-15})
     path = report["critical_path"]
     baseline_path = baseline["critical_path"]
     expected_wire = next(arc["delay_s"] for arc in report["arc_delays"]
@@ -538,17 +541,26 @@ def test_distributed_input_wire_is_not_double_counted_in_cell_arc(gf_library):
     assert path["arcs"][0]["timing_type"] == "distributed_elmore_wire"
     assert path["arcs"][0]["delay_s"] == pytest.approx(expected_wire, rel=1e-12)
     assert expected_wire > 50.0 * 1e-15  # u0.I's characterized load is also downstream.
-    assert path["arcs"][1]["delay_s"] == pytest.approx(
-        baseline_path["arcs"][0]["delay_s"], rel=1e-12)
+    input_transition = path["arcs"][0]["output_transition"]
+    lower = gf_library.thresholds[f"slew_lower_threshold_pct_{input_transition}"]
+    upper = gf_library.thresholds[f"slew_upper_threshold_pct_{input_transition}"]
+    degraded_slew = 20e-12 + expected_wire * math.log(
+        (100.0 - lower) / (100.0 - upper))
+    liberty_arc = next(arc for arc in gf_library.arcs[(GF, "ZN")]
+                       if arc.related_pin == "I" and not arc.conditional
+                       and f"cell_{path['transition']}" in arc.delay)
+    expected_cell = gf_library.table_seconds(
+        liberty_arc.delay[f"cell_{path['transition']}"], degraded_slew, 2e-15).value
+    assert path["arcs"][1]["delay_s"] == pytest.approx(expected_cell, rel=1e-12)
     assert path["arrival_s"] == pytest.approx(
-        baseline_path["arrival_s"] + expected_wire, rel=1e-12, abs=1e-24)
+        expected_wire + expected_cell, rel=1e-12, abs=1e-24)
     assert path["arrival_s"] == pytest.approx(
         sum(arc["delay_s"] for arc in path["arcs"]), rel=1e-12, abs=1e-24)
     cell_arc = next(arc for arc in report["arc_delays"]
                     if arc["timing_type"] == "combinational"
                     and arc["output_transition"] == path["transition"])
-    assert cell_arc["delay_s"] == pytest.approx(
-        baseline_path["arcs"][0]["delay_s"], rel=1e-12)
+    assert cell_arc["delay_s"] == pytest.approx(expected_cell, rel=1e-12)
+    assert abs(expected_cell - baseline_path["arcs"][0]["delay_s"]) > 1e-14
 
 
 @pytest.mark.slow
@@ -1357,3 +1369,71 @@ def test_physical_zero_load_is_explicit_and_source_characterization_is_in_bounds
     assert not any("table_extrapolation" in item
                    for item in bounded["diagnostics"])
     assert bounded["net_loads_f"][output_load_name] == characterized_load
+
+
+@pytest.mark.slow
+def test_branched_rc_wire_slew_uses_elmore_and_liberty_thresholds(gf_library):
+    """Hand-derived RC slew must feed, not merely precede, the next cell arc."""
+    design = netlist(
+        [("u0", GF), ("u1", GF)],
+        [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
+         net("n", endpoint("u0", "ZN"), [endpoint("u1", "I")]),
+         net("y", endpoint("u1", "ZN"), [{"pin": "y"}])], ["a"], ["y"])
+    cap = gf_library.pin_capacitance(GF, "I")
+    rc = {"format": "pijl-silicon-extracted-rc", "version": 1,
+          "model": "distributed_elmore", "nets": [{
+              "name": "n", "root": "driver",
+              "nodes": [{"id": "driver", "capacitance_farad": 1e-15},
+                        {"id": "stem", "capacitance_farad": 2e-15},
+                        {"id": "sink", "capacitance_farad": 3e-15}],
+              "edges": [{"from": "driver", "to": "stem", "resistance_ohm": 100.0},
+                        {"from": "stem", "to": "sink", "resistance_ohm": 20.0}],
+              "terminals": {"u0.ZN": "driver", "u1.I": "sink"}}]}
+    report = analyze(design, gf_library, input_slew_s=20e-12,
+                     output_loads_f={"y": 1e-15}, parasitics=rc)
+    tau = 100.0 * (6e-15 + cap) + 20.0 * (3e-15 + cap)
+    factors = {edge: math.log(
+        (100.0 - gf_library.thresholds[f"slew_lower_threshold_pct_{edge}"]) /
+        (100.0 - gf_library.thresholds[f"slew_upper_threshold_pct_{edge}"]))
+        for edge in ("rise", "fall")}
+    for edge in ("rise", "fall"):
+        driver = report["pins"]["u0.ZN"][edge]["slew_s"]
+        sink = report["pins"]["u1.I"][edge]["slew_s"]
+        assert report["pins"]["u1.I"][edge]["arrival_s"] == pytest.approx(
+            report["pins"]["u0.ZN"][edge]["arrival_s"] + tau, rel=1e-12)
+        assert sink == pytest.approx(driver + tau * factors[edge], rel=1e-12)
+    wire = next(arc for arc in report["arc_delays"]
+                if arc["timing_type"] == "distributed_elmore_wire")
+    assert wire["delay_s"] == pytest.approx(tau, rel=1e-12)
+    assert wire["rc_slew_s"] == pytest.approx(tau * factors[wire["output_transition"]], rel=1e-12)
+    assert wire["slew_s"] == pytest.approx(
+        wire["driver_slew_s"] + wire["rc_slew_s"], rel=1e-12)
+    assert wire["output_slew_s"] == pytest.approx(
+        wire["slew_s"] * float(gf_library.thresholds["slew_derate_from_library"]), rel=1e-12)
+    assert report["timing_assumptions"]["wire_slew"]["model"] == "additive_first_order_elmore"
+    assert dumps(report) == dumps(analyze(
+        design, gf_library, input_slew_s=20e-12,
+        output_loads_f={"y": 1e-15}, parasitics=rc))
+
+
+@pytest.mark.slow
+def test_lumped_rc_wire_slew_matches_hand_derived_elmore(gf_library):
+    design = netlist(
+        [("u0", GF), ("u1", GF)],
+        [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
+         net("n", endpoint("u0", "ZN"), [endpoint("u1", "I")]),
+         net("y", endpoint("u1", "ZN"), [{"pin": "y"}])], ["a"], ["y"])
+    cap = gf_library.pin_capacitance(GF, "I")
+    report = analyze(design, gf_library, input_slew_s=20e-12,
+                     output_loads_f={"y": 1e-15},
+                     parasitics={"n": {"resistance_ohm": 100.0,
+                                       "capacitance_farad": 2e-15}})
+    tau = 100.0 * (cap + 1e-15)
+    lower = gf_library.thresholds["slew_lower_threshold_pct_fall"]
+    upper = gf_library.thresholds["slew_upper_threshold_pct_fall"]
+    assert report["pins"]["u1.I"]["fall"]["slew_s"] == pytest.approx(
+        report["pins"]["u0.ZN"]["fall"]["slew_s"] +
+        tau * math.log((100.0 - lower) / (100.0 - upper)) *
+        float(gf_library.thresholds["slew_derate_from_library"]), rel=1e-12)
+    assert report["pins"]["u1.I"]["fall"]["arrival_s"] == pytest.approx(
+        report["pins"]["u0.ZN"]["fall"]["arrival_s"] + tau, rel=1e-12)
