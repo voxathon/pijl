@@ -381,21 +381,6 @@ class DerivedLayerResolver:
             if target in self.raw_identities:
                 self.raw_identities.setdefault(source, self.raw_identities[target])
         definitions = parser.base()
-        if spec.family in {"gf180mcuD", "sky130", "ihp-sg13g2"}:
-            # Installed aliases refer to physical Magic tile names; CIF uses
-            # abbreviations such as ndif/mvndif and met1. These are explicit
-            # style-name bindings, never geometry invented from a prefix.
-            for long_name, short_names in {
-                "ndiff": ("ndif",), "pdiff": ("pdif",),
-                "mvndiff": ("mvndif",), "mvpdiff": ("mvpdif",),
-                "m1": ("met1", "metal1"), "m2": ("met2", "metal2"),
-                "m3": ("met3", "metal3"), "m4": ("met4", "metal4"),
-                "m5": ("met5", "metal5"), "poly": ("poly",),
-                "locali": ("li",),
-            }.items():
-                if long_name in parser.definitions:
-                    for short_name in short_names:
-                        parser.definitions.setdefault(short_name, parser.definitions[long_name])
         self.definitions: dict[str, CifDefinition] = {}
         self.definition_sequences: dict[str, tuple[CifDefinition, ...]] = {}
         self.definition_order: list[str] = []
@@ -408,6 +393,26 @@ class DerivedLayerResolver:
             if definition.name not in self.definition_order:
                 self.definition_order.append(definition.name)
         self.definition_sequences = {name: tuple(seq) for name, seq in self.definition_sequences.items()}
+        if spec.family in {"gf180mcuD", "sky130", "ihp-sg13g2"}:
+            # Installed Magic types spell physical paint names such as
+            # metal5/m5/met5 while CIF declares only m5.  Bind these exact
+            # spellings to the compiled source declaration and its complete
+            # sequence.  Adding parser keys cannot work: parser.base() was
+            # already materialized and retains each declaration's own name.
+            for source_name, spellings in {
+                "ndiff": ("ndif",), "pdiff": ("pdif",),
+                "mvndiff": ("mvndif",), "mvpdiff": ("mvpdif",),
+                "m1": ("met1", "metal1"), "m2": ("met2", "metal2"),
+                "m3": ("met3", "metal3"), "m4": ("met4", "metal4"),
+                "m5": ("met5", "metal5"), "poly": ("poly",),
+                "locali": ("li",),
+            }.items():
+                if source_name in self.definition_sequences:
+                    for spelling in spellings:
+                        self.definition_sequences.setdefault(
+                            spelling, self.definition_sequences[source_name]
+                        )
+                        self.definitions.setdefault(spelling, self.definitions[source_name])
         self.contact_cif_sources: dict[str, str] = {}
         for contact in self.contacts:
             sequence = self.definition_sequences.get(contact, ())
