@@ -1813,3 +1813,98 @@ PDK_ROOT=/opt/pdks PYTHONPATH=packages/pijl-silicon/src \
 
 Result: `6 passed, 73 deselected in 25.25s`.  This is control compatibility
 evidence only, not a stage, parity, freeze or sign-off claim.
+
+## OQ-017 continuation — independent clkinv deck semantics audit; no oracle change justified
+
+This is scratch-only diagnostic execution evidence on exact main
+`517612e4944a8bc6380252005237fdfe075aaf54`, not a replacement reference,
+fixture, agreement result or sign-off. No installed PDK file, official deck,
+candidate, comparison result, tolerance or threshold was changed. Raw scratch
+artifacts were retained locally under `oracle/.scratch-oq017-003e/`; that
+uncommitted directory is not a frozen fixture. The installed source hashes
+remain SPICE `0e126c5e10e45e705a83acfa47f6fd2c4ef0357e99c339dec43cdc16bfb13664`,
+Liberty `a846211df4953489abd9bca74dd2ae59cbc44b7d5643b99965d4dfd05f76287a`,
+`design.ngspice` `7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561`
+and `sm141064.ngspice` `69a7ab877344a6d477fdd11440457f64e7ad88a624504a737a161da463de8bc8`.
+
+The installed cell definition at SPICE lines 2266--2270 is exactly one
+`X_i_0 ZN I VSS VPW nfet_05v0 W=4.8e-07 L=6e-07` and one
+`X_i_1 ZN I VDD VNW pfet_05v0 W=1.22e-06 L=5e-07`. In the active typical
+`fets_mm` section at lines 46950--46992, `nfet_05v0` directly contains
+`m0 d g s b nfet_06v0 ... w=w` and `pfet_05v0` directly contains
+`m0 d g s b pfet_06v0 ... w=w`. Neither contains the `xr1`/`xr2`
+`nplus_u_m2`/`pplus_u_m2` SAB resistors found only in the separate
+`nfet_06v0_dss`/`pfet_06v0_dss` definitions. The official deck instantiates
+that shipped cell verbatim, so substituting DSS would change the device
+semantics rather than repair them.
+
+For each scratch variant, `sta_ngspice.make_deck` was left unchanged except
+for the named DUT or condition; real `/usr/bin/ngspice -b` ran from the
+installed `libs.tech/ngspice` directory with `PDK_ROOT=/opt/pdks`. The
+unchanged `read_waveform` and `measure` routines measured every successful
+run. Each successful variant below returned 0 for both transitions, produced
+6014 samples, measured the input physical 30--70 interval as exactly 40 ps,
+and preserved the exact 150 ps input midpoint. Output slew is the measured
+physical 30--70 interval times one Liberty derate of 0.5. All values below
+are picoseconds; delay is input 50% to output 50%.
+
+| DUT / condition | output-rise delay | output-rise derated slew | output-fall delay | output-fall derated slew |
+| --- | ---: | ---: | ---: | ---: |
+| shipped cell, official conditions | 206.221163 | 65.106558 | 152.660851 | 42.742153 |
+| verbatim two-device plain `05v0` | 206.221163 | 65.106558 | 152.660851 | 42.742153 |
+| direct plain inner `06v0` | 206.221163 | 65.106558 | 152.660851 | 42.742153 |
+| both `06v0_dss` | 426.356516 | 157.606005 | 299.168954 | 103.635108 |
+| NFET DSS only | 313.143330 | 106.564439 | 214.913318 | 70.541209 |
+| PFET DSS only | 320.270376 | 115.904532 | 237.260982 | 75.640938 |
+| shipped, explicit `.temp 25` | 205.805856 | 64.914627 | 152.259384 | 42.592016 |
+| shipped, Magic junction geometry | 240.676516 | 79.652262 | 176.391439 | 52.309876 |
+
+The shipped, explicit plain `05v0` and direct plain `06v0` waveforms are
+byte-identical, not merely close: rise SHA-256 is
+`fa0275c61db0adce897f78ab89ae5409de6ee538cb0ecf448c57d9b55fe42187`
+and fall SHA-256 is
+`a8a99d768bfd23484f9b4d87eaa1392b4f52e8061e028e033bf88629917c5172`.
+These are also the hashes of the original official reference waveforms. The
+DSS alternatives are substantially slower, including at low load, and cannot
+explain the installed Liberty's faster low-load delays/slews. An attempted
+DSS `s_sab=0 d_sab=0` control failed transient convergence and was rejected;
+it is not used as numerical evidence or worked around.
+
+The stimulus and load semantics were independently checked from the generated
+deck. `VIN` is a full-rail PWL with breakpoints 100 and 200 ps, hence its
+30--70 interval is 40 ps and its Liberty-normalized index is 20 ps; delay is
+relative to its exact 150 ps midpoint. `CLOAD zn 0 3.7430000000000003e-15`
+is the sole specified output load. The output-rise/fall 30 and 70% crossings
+are selected by the unchanged measurement routine and multiplied once by
+0.5. Explicit `.temp 25` differs from the shipped nominal run by less than
+0.5 ps and does not explain the mismatch. Load-only controls, changing no
+other deck semantics, gave:
+
+| CLOAD | rise delay / derated slew (ps) | fall delay / derated slew (ps) |
+| ---: | ---: | ---: |
+| 1 fF | 109.039448 / 25.877931 | 89.257676 / 16.910550 |
+| 3.743 fF | 206.221163 / 65.106558 | 152.660851 / 42.742153 |
+| 10 fF | 418.388914 / 154.590589 | 291.819752 / 101.666757 |
+| 52.4 fF | 1836.658708 / 760.971729 | 1224.687827 / 500.964110 |
+
+An independent Magic 8.3 extraction of the installed clkinv GDS returned 0
+and selected the same plain `nfet_05v0`/`pfet_05v0`, with no DSS devices. It
+supplied NMOS `ad=as=0.2112p`, `pd=ps=1.84u` and PMOS
+`ad=as=0.5368p`, `pd=ps=3.32u`. Adding exactly those junction areas and
+perimeters to the shipped schematic devices gives the slower final row above.
+The default and `ext2spice lvs` outputs were byte-identical (SHA-256
+`d08cda89836c1a693adb3eb6b89c1e3120aea72fe016b5099a9f69d1959b0f36`)
+and contained no additional resistance/capacitance cards. Magic's `.ext`
+file contains coupling-cap records, but they were not converted into guessed
+lumped loads or fitted parameters.
+
+Conclusion: the official clkinv deck's device bindings, source/drain
+semantics, ramp, thresholds, single slew derate and load are faithful to the
+installed sources. Neither DSS substitution nor the omitted schematic
+junction geometry can account for Liberty being faster; both make ngspice
+slower. No oracle defect was proven, so `oracle/sta_ngspice.py`, the official
+references and comparison predicates remain unchanged. This also does not
+prove that the installed Liberty was characterized from this exact schematic
+or that any candidate/PDK model is universally correct. The established RED
+comparison must remain visible; parameter fitting, switching the official
+DUT to DSS and rewriting expected values are not justified by this audit.

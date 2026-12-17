@@ -1,0 +1,75 @@
+{
+  "artifacts": {
+    "fall": {
+      "deck_sha256": "38461eee71359aa2aa4fd179ddcc90a614267147ac09ccd5e73caae67e3d6445",
+      "stdout_sha256": "47444e6cc5a9f0239a6254415e74e12c235034599e72b0696e84cd682081c645"
+    },
+    "rise": {
+      "deck_sha256": "d30f7b9cf8f2b0e5d76fdfb41d44ef0ad40ca24f80e6c86caf885092311e926c",
+      "stdout_sha256": "58dd0d11be26245a5fa212ccaedafb07058d61599232048b117a4e5f01fb1219"
+    }
+  },
+  "cell": "gf180mcu_fd_sc_mcu7t5v0__clkinv_1",
+  "errors": [],
+  "input_liberty_slew_s": 2e-11,
+  "input_physical_slew_s": 4e-11,
+  "kind": "clkinv",
+  "load_f": 3.743e-15,
+  "measurements": {
+    "fall": {
+      "delay_s": 1.5266085103190774e-10,
+      "input_30_s": 1.3e-10,
+      "input_50_s": 1.5e-10,
+      "input_70_s": 1.7e-10,
+      "output_30_s": 3.4722852836126356e-10,
+      "output_50_s": 3.0266085103190774e-10,
+      "output_70_s": 2.6174422171859066e-10,
+      "output_slew_s": 4.274215332133645e-11,
+      "physical_input_slew_s": 4.000000000000002e-11,
+      "physical_output_slew_s": 8.54843066426729e-11,
+      "returncode": 0,
+      "samples": 6014
+    },
+    "rise": {
+      "delay_s": 2.0622116295052867e-10,
+      "input_30_s": 1.7e-10,
+      "input_50_s": 1.5e-10,
+      "input_70_s": 1.3e-10,
+      "output_30_s": 2.943673334645963e-10,
+      "output_50_s": 3.5622116295052867e-10,
+      "output_70_s": 4.245804503032316e-10,
+      "output_slew_s": 6.510655841931764e-11,
+      "physical_input_slew_s": 4.000000000000002e-11,
+      "physical_output_slew_s": 1.3021311683863528e-10,
+      "returncode": 0,
+      "samples": 6014
+    }
+  },
+  "ngspice": "/usr/bin/ngspice",
+  "oracle_valid": true,
+  "sources": [
+    {
+      "path": "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice",
+      "sha256": "0e126c5e10e45e705a83acfa47f6fd2c4ef0357e99c339dec43cdc16bfb13664"
+    },
+    {
+      "path": "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__tt_025C_1v80.lib",
+      "sha256": "a846211df4953489abd9bca74dd2ae59cbc44b7d5643b99965d4dfd05f76287a"
+    },
+    {
+      "path": "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/ngspice/design.ngspice",
+      "sha256": "7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561"
+    },
+    {
+      "path": "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/ngspice/sm141064.ngspice",
+      "sha256": "69a7ab877344a6d477fdd11440457f64e7ad88a624504a737a161da463de8bc8"
+    }
+  ],
+  "supply_v": 1.8,
+  "thresholds": {
+    "delay_pct": 50,
+    "slew_derate": 0.5,
+    "slower_pct": 30,
+    "upper_pct": 70
+  }
+}

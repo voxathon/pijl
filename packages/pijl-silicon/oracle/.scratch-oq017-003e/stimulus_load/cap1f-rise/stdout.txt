@@ -1,0 +1,40 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: independent clkinv rise liberty threshold reference
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        1.8
+vss                                          0
+vnw                                        1.8
+vpw                                          0
+i                                          1.8
+zn                                 1.78724e-08
+vin#branch                                   0
+vpw#branch                         2.44279e-20
+vnw#branch                        -1.89862e-12
+vss#branch                         1.89884e-12
+vdd#branch                        -2.20171e-16
+
+ Reference value :  1.35250e-10
+ Reference value :  3.02750e-10
+ Reference value :  4.28750e-10
+ Reference value :  6.37250e-10
+ Reference value :  9.93250e-10
+ Reference value :  1.10975e-09
+ Reference value :  1.22175e-09
+ Reference value :  1.38775e-09
+ Reference value :  1.51675e-09
+ Reference value :  1.96425e-09
+ Reference value :  2.43425e-09
+No. of Data Rows : 6014
+Note: Simulation executed from .control section 

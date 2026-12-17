@@ -1,0 +1,64 @@
+Note: Starting dynamic gmin stepping
+Warning: Dynamic gmin stepping failed
+Note: Starting true gmin stepping
+Warning: True gmin stepping failed
+Note: Starting source stepping
+Warning: source stepping failed
+Note: Transient op started
+Note: Transient op finished successfully
+
+Note: No compatibility mode selected!
+
+
+Circuit: independent clkinv rise liberty threshold reference
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        1.8
+vss                                          0
+vnw                                        1.8
+vpw                                          0
+i                                          1.8
+zn                                 -0.00115438
+xdut.x_i_0.d1                      -0.00115438
+xdut.x_i_0.s1                     -1.30658e-14
+xdut.x_i_1.d1                      -0.00115438
+xdut.x_i_1.s1                              1.8
+vin#branch                         1.41076e-08
+vpw#branch                         1.24598e-08
+vnw#branch                         1.31895e-08
+vss#branch                         -1.2596e-07
+vdd#branch                         1.86265e-09
+
+ Reference value :  0.00000e+00
+ Reference value :  1.57750e-10
+ Reference value :  2.80750e-10
+ Reference value :  4.24750e-10
+ Reference value :  5.57250e-10
+ Reference value :  7.08125e-10
+ Reference value :  8.09063e-10
+ Reference value :  8.45695e-10
+ Reference value :  8.69164e-10
+ Reference value :  8.94851e-10
+ Reference value :  9.05080e-10
+ Reference value :  9.07601e-10
+ Reference value :  9.15898e-10
+ Reference value :  9.15992e-10
+ Reference value :  9.21945e-10
+ Reference value :  9.21958e-10
+ Reference value :  9.40582e-10
+ Reference value :  9.57319e-10
+doAnalyses: TRAN:  Timestep too small; time = 9.57819e-10, timestep = 6.25e-25: trouble with node "vin#branch"
+
+
+tran simulation(s) aborted
+Note: No ".plot", ".print", or ".fourier" lines; no simulations run
+
+No. of Data Rows : 2327

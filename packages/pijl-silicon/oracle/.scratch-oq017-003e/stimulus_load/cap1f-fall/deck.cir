@@ -1,0 +1,18 @@
+independent clkinv fall Liberty threshold reference
+.include /opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/ngspice/design.ngspice
+.lib /opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/ngspice/sm141064.ngspice typical
+.include /opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice
+VDD vdd 0 1.8
+VSS vss 0 0
+VNW vnw 0 1.8
+VPW vpw 0 0
+VIN i 0 PWL(0 0 1e-10 0 2.0000000000000001e-10 1.8 3e-09 1.8)
+XDUT i zn vdd vnw vpw vss gf180mcu_fd_sc_mcu7t5v0__clkinv_1
+CLOAD zn 0 1.0000000000000001e-15
+.control
+set wr_singlescale
+set wr_vecnames
+tran 0.5p 3e-09 0 0.5p
+wrdata /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-003e/packages/pijl-silicon/oracle/.scratch-oq017-003e/stimulus_load/cap1f-fall/waveform.dat v(i) v(zn)
+.endc
+.end
