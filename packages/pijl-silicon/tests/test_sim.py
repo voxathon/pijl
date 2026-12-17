@@ -849,3 +849,43 @@ def test_combinational_slice_rejects_empty_and_duplicate_coverage():
         check_combinational_cells("gf180mcu", [], pdk_root="/opt/pdks")
     with pytest.raises(ValueError, match="unique"):
         check_combinational_cells("gf180mcu", ["inv", "inv"], pdk_root="/opt/pdks")
+
+
+@pytest.mark.slow
+def test_combinational_liberty_cli_json_is_deterministic(tmp_path):
+    """The real-cell Liberty report is available without a Python API caller."""
+    import os
+    import subprocess
+    import sys
+
+    env = dict(os.environ, PDK_ROOT="/opt/pdks", PYTHONPATH="src")
+    command = [
+        sys.executable, "-m", "pijl_silicon.sim.libcheck",
+        "gf180mcu_fd_sc_mcu7t5v0__inv_1", "--pdk", "gf180mcu",
+        "--pdk-root", "/opt/pdks",
+    ]
+    first = subprocess.run(command, cwd=Path(__file__).resolve().parents[1],
+                           env=env, text=True, capture_output=True, check=False)
+    assert first.returncode == 0, first.stderr
+    report = json.loads(first.stdout)
+    assert report["ok"] is True
+    assert report["cell_count"] == 1 and report["vector_count"] == 2
+    assert [row["observed"]["ZN"] for row in report["cells"][0]["vectors"]] == ["1", "0"]
+    second = subprocess.run(command, cwd=Path(__file__).resolve().parents[1],
+                            env=env, text=True, capture_output=True, check=False)
+    assert second.returncode == 0 and second.stdout == first.stdout
+    output = tmp_path / "liberty.json"
+    written = subprocess.run([*command, "--output", str(output)],
+                             cwd=Path(__file__).resolve().parents[1], env=env,
+                             text=True, capture_output=True, check=False)
+    assert written.returncode == 0 and written.stdout == ""
+    assert output.read_text() == first.stdout
+
+    duplicate = subprocess.run([
+        sys.executable, "-m", "pijl_silicon.sim.libcheck", "inv", "inv",
+        "--pdk", "gf180mcu", "--pdk-root", "/opt/pdks",
+    ], cwd=Path(__file__).resolve().parents[1], env=env, text=True,
+        capture_output=True, check=False)
+    assert duplicate.returncode == 1
+    assert json.loads(duplicate.stdout)["errors"][0]["kind"] == "input-error"
+
