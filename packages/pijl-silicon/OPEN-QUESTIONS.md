@@ -777,6 +777,38 @@ PDK_ROOT=/opt/pdks PYTHONPATH=src uv run --no-project --with numpy --with pytest
 # 21 passed, 11 deselected in 0.94s
 ```
 
+## Routed GF180 logical-pin alias evidence — 2026-12-17
+
+The inverter and NAND2 routed-GDS comparisons have a reproducible, non-sign-off
+explanation for their **netgen pin-table rows only**.  The routed DEF `NETS`
+explicitly binds `( PIN a )` to the expected cell instance's `I` (or `A1`),
+`( PIN b )` to `A2`, and `( PIN y )` to `ZN`; the installed GF180 LEF declares
+those exact internal pin names.  This is explicit source connectivity evidence,
+not a case-fold, pin-order guess, or inferred alias table.
+
+`oracle/routed_lvs.py --routed-def ...` now records a separate
+`logical_connectivity_match` verdict from `oracle/routed_pin_aliases.py`.  It
+requires exact DEF/LEF bindings for every raw mismatch row, preservation and
+one-to-one accounting of every reference/physical top label, netgen's completed
+unique topology apart from the pin table, and detected child **and logical-top**
+removed-device controls.  It does not invoke `equate pins`/`equate classes`,
+rewrite either circuit, rename a port, or alter netgen setup.  Raw `lvs_match`,
+aggregate `valid`, and CLI exit status remain RED for the pin-table mismatch;
+this separate connectivity result is **not LVS sign-off**.  A DEF input swapped
+`a/A1` and `b/A2` remains an unexplained mismatch rather than being permuted to
+pass.  The NAND2 duplicate-port product guard, OQ-017 and OQ-008 are unchanged.
+
+Reproduced on role/silicon-oracle/a4f9 from main `44a773da5d`: inverter GDS
+`33a8dde89bb0e2e396c33c50ca66c1cd185f773d5b2edeb02b2d6aafd50c4a73` and NAND2
+GDS `9d14e0089c871f2c24fcfb949e3af9e2daeb2caed607effaa42179ec8fb69ab5`.
+Both Magic DRC and child LVS are clean, both removed-device controls are
+positive, both alias connectivity verdicts are true, and both strict top LVS
+commands exit 1 with the original pin rows.  There is no remaining
+*irreducible alias-source ambiguity* for these two single-cell designs; the
+irreducible compatibility fact is netgen's top pin-name mismatch itself, kept
+visible and RED.  This evidence does not freeze a fixture or generalize to
+multi-cell arbitrary alias inference.
+
 ## OQ-017 — First real CLI-routed GF180 inverter reaches Magic; LVS not established
 
 On an independent `git archive role/silicon-io/7c09` at `847ead6e18` (including

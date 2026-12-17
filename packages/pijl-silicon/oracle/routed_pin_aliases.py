@@ -22,9 +22,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from layout_verification import paths
 
 
-_DEF_CONNECTION = re.compile(r"\(\s*(PIN|\S+)\s+(\S+)\s*\)")
-
-
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -53,10 +50,15 @@ def _def_net_records(text: str, keyword: str, *, required: bool = True) -> list[
                 raise ValueError(f"unparsed record in DEF {keyword}: {raw.strip()[:80]}")
             continue
         net, tail = match.groups()
+        # Connections precede routing/attributes and start at the beginning
+        # of their token stream.  Parenthesized route coordinates cannot be
+        # mistaken for a connection.
         connections = []
-        for kind, pin in _DEF_CONNECTION.findall(tail):
-            if kind == "PIN" or kind != "PIN":
-                connections.append({"kind": kind, "pin": pin})
+        for conn in re.finditer(r"\(\s*(PIN|\S+)\s+(\S+)\s*\)", tail):
+            prefix = tail[:conn.start()]
+            if re.search(r"\+\s*[A-Za-z_]", prefix):
+                break
+            connections.append({"kind": conn.group(1), "pin": conn.group(2)})
         records.append({"net": net, "connections": connections})
     if not records:
         raise ValueError(f"DEF {keyword} contains no nets")
