@@ -34,11 +34,29 @@ def conductor_capacitance(regions: Iterable[Region], process, layer: str = "m1")
     capacitance_farad = capacitance_af * 1e-18
     if not isfinite(capacitance_farad) or capacitance_farad < 0:
         raise ValueError(f"{process.family}: invalid {layer} capacitance")
+    # In the installed nominal decks, defaultoverlap/defaultsideoverlap to the
+    # substrate use exactly these same area/perimeter coefficients.  This is a
+    # decomposition of the existing substrate term, not another capacitance and
+    # not an interlayer Magic coupling/shielding model.
     return {
         "kind": "area_perimeter_capacitance", "layer": layer,
         "area_nm2": area_nm2, "perimeter_nm": perimeter_nm,
         "area_cap_af_um2": area_coefficient,
         "perimeter_cap_af_um": perimeter_coefficient,
+        "substrate_interactions": {
+            "defaultoverlap": {
+                "to": "substrate", "reference_net": "substrate",
+                "area_nm2": area_nm2,
+                "overlap_cap_af_um2": area_coefficient,
+                "capacitance_farad": area_coefficient * area_um2 * 1e-18,
+            },
+            "defaultsideoverlap": {
+                "to": "substrate", "reference_net": "substrate",
+                "perimeter_nm": perimeter_nm,
+                "sideoverlap_cap_af_um": perimeter_coefficient,
+                "capacitance_farad": perimeter_coefficient * perimeter_um * 1e-18,
+            },
+        },
         "capacitance_farad": capacitance_farad,
     }
 
@@ -140,55 +158,63 @@ def _boundary_edges(net_regions):
 
 
 def _sidewall_coupling(nets, process):
-    """Compute nominal Magic ``defaultsidewall`` pairs on exposed M1 edges.
+    """Compute nominal Magic ``defaultsidewall`` pairs on exposed edges.
 
-    Only same-layer, positive-gap parallel overlap is covered.  The report is
-    deliberately separate from grounded C; no shielding or other-layer model
-    is inferred.  Ordered net pairs avoid counting the two facing edges twice.
+    Every routing layer with an installed coefficient and supplied physical
+    geometry is handled independently.  Only same-layer, positive-gap parallel
+    overlap is covered.  Ordered net pairs avoid counting the two facing edges
+    twice.  This remains a pairwise subset: shielding and other-layer overlap
+    are not inferred, and no coupling is folded into grounded node C.
     """
     if not process.sidewall_cap_af_um2 or not process.sidewall_offset_um:
         return []
     nets = tuple(nets)
-    edges = _boundary_edges([(name, tuple(layers.get("m1", ())))
-                             for name, layers in nets])
+    layers = tuple(layer for layer in sorted(process.sidewall_cap_af_um2)
+                   if layer in process.sidewall_offset_um)
+    edges = {}
+    for layer in layers:
+        for key, intervals in _boundary_edges(
+                [(name, tuple(layer_regions.get(layer, ())))
+                 for name, layer_regions in nets]).items():
+            edges[(layer, *key)] = intervals
     records = []
-    for left_index, (left_name, left_layers) in enumerate(nets):
+    for left_index, (left_name, _left_layers) in enumerate(nets):
         for right_name, _right_layers in nets[left_index + 1:]:
-            layer = "m1"
-            coefficient = process.sidewall_cap_af_um2.get(layer)
-            offset = process.sidewall_offset_um.get(layer)
-            if coefficient is None or offset is None:
-                continue
-            for (net, axis, fixed, normal), intervals in sorted(edges.items()):
-                if net != left_name:
-                    continue
-                for (other, other_axis, other_fixed, other_normal), other_intervals in sorted(edges.items()):
-                    if other != right_name or other_axis != axis or other_normal != -normal:
+            for layer in layers:
+                coefficient = process.sidewall_cap_af_um2[layer]
+                offset = process.sidewall_offset_um[layer]
+                for (edge_layer, net, axis, fixed, normal), intervals in sorted(edges.items()):
+                    if edge_layer != layer or net != left_name:
                         continue
-                    gap_nm = (other_fixed - fixed) * normal
-                    if gap_nm <= 0:
-                        continue
-                    for start, end in intervals:
-                        for other_start, other_end in other_intervals:
-                            overlap_nm = min(end, other_end) - max(start, other_start)
-                            if overlap_nm <= 0:
-                                continue
-                            denominator_exact = Fraction(gap_nm, 1000) + Fraction(str(offset))
-                            if denominator_exact == 0:
-                                raise ValueError(f"{process.family}: zero {layer} sidewall denominator")
-                            capacitance_af = (coefficient * (overlap_nm / 1000.0)
-                                              / float(denominator_exact))
-                            capacitance = capacitance_af * 1e-18
-                            if not isfinite(capacitance):
-                                raise ValueError(f"{process.family}: invalid {layer} sidewall capacitance")
-                            records.append({
-                                "from_net": left_name, "to_net": right_name,
-                                "layer": layer, "kind": "defaultsidewall",
-                                "overlap_nm": overlap_nm, "gap_nm": gap_nm,
-                                "sidewall_cap_af_um2": coefficient,
-                                "sidewall_offset_um": offset,
-                                "capacitance_farad": capacitance,
-                            })
+                    for (other_layer, other, other_axis, other_fixed, other_normal), other_intervals in sorted(edges.items()):
+                        if (other_layer != layer or other != right_name
+                                or other_axis != axis or other_normal != -normal):
+                            continue
+                        gap_nm = (other_fixed - fixed) * normal
+                        if gap_nm <= 0:
+                            continue
+                        for start, end in intervals:
+                            for other_start, other_end in other_intervals:
+                                overlap_nm = min(end, other_end) - max(start, other_start)
+                                if overlap_nm <= 0:
+                                    continue
+                                denominator_exact = (Fraction(gap_nm, 1000)
+                                                     + Fraction(str(offset)))
+                                if denominator_exact == 0:
+                                    raise ValueError(f"{process.family}: zero {layer} sidewall denominator")
+                                capacitance_af = (coefficient * (overlap_nm / 1000.0)
+                                                  / float(denominator_exact))
+                                capacitance = capacitance_af * 1e-18
+                                if not isfinite(capacitance):
+                                    raise ValueError(f"{process.family}: invalid {layer} sidewall capacitance")
+                                records.append({
+                                    "from_net": left_name, "to_net": right_name,
+                                    "layer": layer, "kind": "defaultsidewall",
+                                    "overlap_nm": overlap_nm, "gap_nm": gap_nm,
+                                    "sidewall_cap_af_um2": coefficient,
+                                    "sidewall_offset_um": offset,
+                                    "capacitance_farad": capacitance,
+                                })
     return records
 
 def physical_parasitics(nets: Iterable[tuple[str, Mapping[str, Iterable[Region]]]],
@@ -197,7 +223,7 @@ def physical_parasitics(nets: Iterable[tuple[str, Mapping[str, Iterable[Region]]
 
     The initial increment measures every supported layer's grounded area/perim
     capacitance and rectangular Metal1 lumped resistance.  Other resistance,
-    wells, overlap, sideoverlap and coupling remain absent, not zero.
+    wells and interlayer coupling remain absent, not zero.
     """
     nets = tuple(nets)
     entries = []
@@ -239,10 +265,15 @@ def physical_parasitics(nets: Iterable[tuple[str, Mapping[str, Iterable[Region]]
             "metal1_rectangular_lumped_resistance": True,
             "resistance": False,
             "well_capacitance": False,
-            "overlap_capacitance": False,
-            "sideoverlap_capacitance": False,
+            "overlap_capacitance": "grounded substrate defaultoverlap only",
+            "sideoverlap_capacitance": "grounded substrate defaultsideoverlap only",
+            "interlayer_overlap_capacitance": False,
+            "interlayer_sideoverlap_capacitance": False,
             "sidewall_coupling": False,
-            "metal1_sidewall_coupling": bool(coupling_records),
+            "metal1_sidewall_coupling": any(
+                item["layer"] == "m1" for item in coupling_records),
+            "sidewall_coupling_layers": sorted({item["layer"] for item in coupling_records}),
+            "sidewall_shielding": False,
             "distributed_network": False,
         },
         "coupling_capacitances": coupling_records,
@@ -253,8 +284,10 @@ def physical_parasitics(nets: Iterable[tuple[str, Mapping[str, Iterable[Region]]
         "note": ("Connected non-channel conductor grounded C and rectangular Metal1 "
                  "lumped-R "
                  "geometry subsets only. Nonrectangular/other-layer R, wells, "
-                 "overlap and sideoverlap are not modeled; M1 sidewall pairs are "
-                 "reported separately without a shielding model. Lumped R "
+                 "to substrate are decomposed in each component; interlayer overlap, "
+                 "sideoverlap and shielding are not modeled; same-layer sidewall pairs "
+                 "on supplied routing geometry are reported separately without "
+                 "a shielding model. Lumped R "
                  "is not Magic node R or a distributed network; Magic agreement "
                  "has not been established."),
     }

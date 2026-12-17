@@ -65,8 +65,8 @@ def _gf180() -> Process:
         "gf180mcuA-extract.tech variants () nominal",
         {"m2c": 4500.0, "m3c": 4500.0},
         {"Via1": "m2c", "Via2": "m3c"},
-        sidewall_cap_af_um2={"m1": 33.896},
-        sidewall_offset_um={"m1": 0.034},
+        sidewall_cap_af_um2={"m1": 33.896, "m2": 45.790, "m3": 54.507},
+        sidewall_offset_um={"m1": 0.034, "m2": 0.116, "m3": 0.188},
     )
 
 
