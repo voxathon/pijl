@@ -1,8 +1,0 @@
-{
-  "argv": [
-    "/usr/bin/ngspice",
-    "-b",
-    "/tmp/pijl-sta-ngspice-tkdkfw78/fall.cir"
-  ],
-  "cwd": "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/ngspice"
-}

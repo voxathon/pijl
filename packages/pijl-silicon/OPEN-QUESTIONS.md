@@ -1819,9 +1819,10 @@ evidence only, not a stage, parity, freeze or sign-off claim.
 This is scratch-only diagnostic execution evidence on exact main
 `517612e4944a8bc6380252005237fdfe075aaf54`, not a replacement reference,
 fixture, agreement result or sign-off. No installed PDK file, official deck,
-candidate, comparison result, tolerance or threshold was changed. Raw scratch
-artifacts were retained locally under `oracle/.scratch-oq017-003e/`; that
-uncommitted directory is not a frozen fixture. The installed source hashes
+candidate, comparison result, tolerance or threshold was changed. The diagnostic decks and
+artifacts were scratch-only under `oracle/.scratch-oq017-003e/` and were
+removed after extracting the reported measurements; they are not a frozen
+fixture. The installed source hashes
 remain SPICE `0e126c5e10e45e705a83acfa47f6fd2c4ef0357e99c339dec43cdc16bfb13664`,
 Liberty `a846211df4953489abd9bca74dd2ae59cbc44b7d5643b99965d4dfd05f76287a`,
 `design.ngspice` `7e222f050318388f37543a64fbd0be55cc15e4b93f57501a09f7c159c4c9e561`
