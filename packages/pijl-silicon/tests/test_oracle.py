@@ -475,6 +475,34 @@ class CellDRCAgreementTests(unittest.TestCase):
 
     """Agreement needs executed-rule evidence, not two zero totals."""
 
+    def test_magic_cif_scale_uses_actual_printed_sky130_five_nm(self):
+        import compare_cell_drc
+        self.assertEqual(compare_cell_drc.internal_nm_from_cif_scale(
+            "0.004999999888241291"), 5)
+        self.assertEqual(compare_cell_drc.internal_nm_from_cif_scale("0.05"), 50)
+        self.assertEqual(compare_cell_drc.internal_nm_from_cif_scale("0.01"), 10)
+        for invalid in ("0", "-0.01", "0.00123456789", "not-a-number"):
+            with self.assertRaises(ValueError):
+                compare_cell_drc.internal_nm_from_cif_scale(invalid)
+
+    def test_tcl_dictionary_expansion_retains_each_coordinate_for_a_message(self):
+        import compare_cell_drc
+        import base64
+        message = base64.b64encode(b"repeated reason").decode()
+        output = f"""ORACLE_REASON_TOTAL 1
+ORACLE_BEGIN
+ORACLE_REASON={message}
+ORACLE_VIOLATION {message} 0,0,1,1
+ORACLE_VIOLATION {message} 2,3,4,5
+ORACLE_RECTANGLE_TOTAL 2
+ORACLE_END
+"""
+        records, error = compare_cell_drc._magic_violations(output)
+        self.assertIsNone(error)
+        self.assertEqual(len(records), 2)
+        self.assertEqual([r["internal_box"] for r in records],
+                         [[0, 0, 1, 1], [2, 3, 4, 5]])
+
     def test_repeated_magic_reason_expands_every_distinct_rectangle(self):
         import compare_cell_drc
         from pijl_silicon.drc.engine import Deck, Rule

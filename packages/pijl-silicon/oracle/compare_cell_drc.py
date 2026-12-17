@@ -22,8 +22,6 @@ import tempfile
 from typing import Any
 from environment import FAMILIES, INSTALLED, variant_root
 
-INTERNAL_NM = {"gf180mcu": 50, "sky130": 10, "ihp-sg13g2": 10}
-
 
 def deck_for(family: str):
     if family == "gf180mcu":
@@ -71,6 +69,27 @@ def _magic_violations(output: str) -> tuple[list[dict[str, Any]], str | None]:
     except (ValueError, UnicodeError) as exc:
         return [], f"Invalid Magic DRC violation record: {exc}"
     return records, None
+
+
+def internal_nm_from_cif_scale(scale_text: str) -> int:
+    """Validate Magic's printed um/internal scale and return integral nm.
+
+    Tcl prints a float approximation (for example sky130 0.004999999888241291).
+    Accept only a value within one printed-precision unit of an integer nm;
+    never silently round a genuinely fractional or out-of-range conversion.
+    """
+    try:
+        scale = Decimal(scale_text)
+    except InvalidOperation as error:
+        raise ValueError(f"Magic CIF scale is invalid: {scale_text!r}") from error
+    nm = scale * 1000
+    nearest = nm.to_integral_value()
+    if not scale.is_finite() or scale <= 0 or abs(nm - nearest) > Decimal("0.000001"):
+        raise ValueError(f"Magic CIF scale is not a safe integral-nm conversion: {scale_text!r}")
+    value = int(nearest)
+    if value <= 0 or value > 1000:
+        raise ValueError(f"Magic CIF scale has unsupported nm/internal value: {value}")
+    return value
 
 
 def magic(root: Path, family: str, cell: str, work: Path, gds: Path | None = None) -> dict[str, Any]:
@@ -130,18 +149,18 @@ def magic(root: Path, family: str, cell: str, work: Path, gds: Path | None = Non
     count_text = next((line.split(" ", 1)[1] for line in output.splitlines()
                        if line.startswith("ORACLE_RECTANGLE_TOTAL ")), None)
     scale_error = None
-    scale = None
+    internal_nm = None
     try:
-        scale = Decimal(scale_text) if scale_text is not None else None
-        if scale is None or scale <= 0:
-            scale_error = "Magic CIF scale is missing or nonpositive."
-    except InvalidOperation:
-        scale_error = f"Magic CIF scale is invalid: {scale_text!r}"
-    if scale is not None:
+        if scale_text is None:
+            raise ValueError("Magic CIF scale is missing")
+        internal_nm = internal_nm_from_cif_scale(scale_text)
+    except (InvalidOperation, ValueError) as error:
+        scale_error = str(error)
+    if internal_nm is not None:
         for record in records:
             # Decimal strings preserve the exact scale conversion; integral nm
             # is checked by location_agreement before comparison to our ints.
-            record["box_nm"] = [str(Decimal(v) * INTERNAL_NM[family]) for v in record["internal_box"]]
+            record["box_nm"] = [str(Decimal(v) * internal_nm) for v in record["internal_box"]]
     count = int(count_text) if count_text is not None and count_text.isdigit() else None
     valid = (run.returncode == 0 and tech == variant and loaded == cell
              and output.count("ORACLE_BEGIN") == 1 and output.count("ORACLE_END") == 1
@@ -155,7 +174,7 @@ def magic(root: Path, family: str, cell: str, work: Path, gds: Path | None = Non
             "drc_count": count,
             "magic_reason_total": int(reason_total),
             "cif_scale_um_per_internal_unit_printed": scale_text,
-            "internal_nm_per_unit": INTERNAL_NM[family],
+            "internal_nm_per_unit": internal_nm,
             "violations": records, "record_error": record_error or scale_error,
             "output_tail": output[-12000:] if not valid else None}
 
@@ -209,8 +228,9 @@ def agreement(deck: Any, magic_result: dict[str, Any], ours_result: dict[str, An
     if execution_error:
         return None, execution_error
     source_ids = source_reason_ids(deck)
-    magic_counts = Counter(magic_result["reason_ids"])
     magic_counts = Counter(v["reason_id"] for v in magic_result.get("violations", []))
+    if "violations" not in magic_result:
+        magic_counts = Counter(magic_result["reason_ids"])
     # The expanded rectangle multiset, not unique-reason labels, is authoritative.
     untranslated = sorted(set(magic_counts) - set(source_ids))
     if untranslated:
@@ -295,7 +315,9 @@ def compare(root: Path, family: str, selected: list[str], gds: Path | None = Non
             ours_result = ours(root, family, cell, deck, gds=gds)
             count_agreement, comparison_note = agreement(deck, magic_result, ours_result)
             exact_agreement, location_note = location_agreement(deck, magic_result, ours_result)
-            magic_counts = Counter(v["reason_id"] for v in magic_result.get("violations", []))
+            magic_counts = (Counter(v["reason_id"] for v in magic_result["violations"])
+                            if "violations" in magic_result
+                            else Counter(magic_result["reason_ids"]))
             our_counts = Counter(ours_result.get("by_rule", {}))
             magic_events, our_events, _ = location_events(deck, magic_result, ours_result)
             report["cells"].append({"cell": cell, "magic": magic_result,
