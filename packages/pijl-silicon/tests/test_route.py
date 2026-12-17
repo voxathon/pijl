@@ -789,3 +789,27 @@ def test_collinear_terminal_track_does_not_hide_via_notch_repair():
     assert Point(1, 3220, 8740) not in path
     assert Point(1, 3220, 8840) not in path
     assert path[-1] == end
+
+
+@slow
+@pytest.mark.parametrize("version", ["v1", "v2"])
+def test_gf180_half_adder_orders_constrained_terminal_nets(version: str):
+    """Higher fanout terminals route before their access becomes a wall."""
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text
+    process = pdk.load("gf180mcu")
+    design_name = "generic" if version == "v1" else "gf180mcu"
+    design = json.loads((Path(__file__).parents[1] /
+                         f"designs/half_adder/{version}/{design_name}.json").read_text())
+    placed = defio.parse(text(place(process, design, seed=0)))
+
+    routed = route(placed, process, seed=0)
+
+    assert routed.metrics["routed_nets"] == 4
+    assert routed.metrics["unrouted_nets"] == 0
+    assert routed.metrics["wirelength_dbu"] == 85090
+    assert routed.metrics["via_count"] == 9
+    assert [net.name for net in routed.nets] == [
+        "__port/half_adder/2/0", "__port/half_adder/4/0",
+        "__port/half_adder/1/0", "__port/half_adder/3/0",
+    ]
