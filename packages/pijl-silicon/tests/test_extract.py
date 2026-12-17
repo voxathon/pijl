@@ -111,16 +111,16 @@ def test_real_place_route_gds_rc_global_rectangle_identity(tmp_path):
                         gds_output=tmp_path / "routed.gds")
     assert result.metrics["routed_nets"] == 2
     assert all(not n.vias and len(n.connections) == 2 for n in result.nets)
-    # Absolute dimensional regression: 3,360 DEF DBU at 2,000 DBU/um is
-    # 1,680 nm.  This catches a shared writer/helper scale error that a pure
-    # self-consistency comparison cannot detect.
+    # Absolute dimensional regression: the legal current placement puts the
+    # input port at 11,200 DEF DBU; at 2,000 DBU/um this is 5,600 nm.  This
+    # catches a shared writer/helper scale error without freezing cell origins.
     from pijl_silicon.io.gds import read as read_gds_file, convert_to_dbu, flatten_gds
     library = read_gds_file(tmp_path / "routed.gds")
     assert library.units[1] == 1e-9
     flat = convert_to_dbu(flatten_gds(library, result.document.design), Fraction(1000))
     routed_boxes = [shape.points for shape in flat.shapes
                     if shape.kind == "boundary" and shape.path == (flat.top,)]
-    assert any(min(int(point[1]) for point in points) <= 1680 <=
+    assert any(min(int(point[1]) for point in points) <= 5600 <=
                max(int(point[1]) for point in points) for points in routed_boxes)
     data = extract_routed_rc(result, tmp_path / "routed.gds", process)
     assert data["model"] == "distributed_elmore"
@@ -449,8 +449,8 @@ def test_real_gf180_routed_inverter_devices_connectivity_and_rc(tmp_path):
     ]
     for net, resistance, capacitance, terminals in zip(
         rc["nets"],
-        (0.43160869565217386, 0.8452173913043478),
-        (5.243950188e-17, 9.828366360000003e-17),
+        (0.6507391304347826, 1.283478260869565),
+        (8.132802948e-17, 1.514604888e-16),
         ({"PIN/a": "__port/inverter/1/0:p0",
           "inverter/3/I": "__port/inverter/1/0:p1"},
          {"PIN/y": "__port/inverter/2/0:p0",
@@ -513,12 +513,12 @@ def test_real_sky130_routed_inverter_devices_vias_and_rc(tmp_path):
         "__port/inverter/1/0", "__port/inverter/2/0",
     ]
     expected = (
-        ({"PIN/a": "__port/inverter/1/0:p0", "inverter/3/A": "__port/inverter/1/0:p5"},
-         (0.33035714285714285, 0.1607142857142857, 32.0, 13.176470588235292, 9.3),
-         1.217360337e-16),
+        ({"PIN/a": "__port/inverter/1/0:p0", "inverter/3/A": "__port/inverter/1/0:p4"},
+         (0.7410714285714286, 32.0, 13.176470588235292, 9.3),
+         1.431957938e-16),
         ({"PIN/y": "__port/inverter/2/0:p0", "inverter/3/Y": "__port/inverter/2/0:p6"},
-         (1.1517857142857142, 0.15625, 0.1294642857142857,
-          28.98823529411765, 13.176470588235292, 9.3), 1.692166963e-16),
+         (1.9732142857142856, 0.16964285714285712, 0.27678571428571425,
+          32.752941176470586, 20.705882352941178, 9.3), 3.660859858e-16),
     )
     for net, (terminals, resistances, total_capacitance) in zip(rc["nets"], expected):
         assert net["terminals"] == terminals
