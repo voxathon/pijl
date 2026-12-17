@@ -10,7 +10,9 @@ The same manual says that ``extresist`` leaves a coupling capacitor connected
 to one node on each net.  Consequently a mapped pair is one Magic lumped
 endpoint pair, not proof of a particular distributed segment.  An ordinary
 whole-cell extraction also contains supplies, wells and internal device nets;
-those records remain explicit mapping failures instead of being discarded.
+internal device nodes without an exact physical vertex remain explicit mapping
+failures instead of being discarded.  Supply/well mappings are identities in
+route's instance-local physical-pin graph, not global connectivity or RC edges.
 """
 from __future__ import annotations
 
@@ -115,26 +117,41 @@ def magic_node_points(text: str) -> tuple[str, dict[str, tuple[int, int, str]]]:
     return technology, points
 
 
-def _routed_vertices(result, pdk) -> dict[tuple[Fraction, Fraction, str], tuple[str, str]]:
-    vertices: dict[tuple[Fraction, Fraction, str], tuple[str, str]] = {}
+def _magic_layer(layer_name: str, pdk) -> str:
+    """Translate source LEF layer identity to Magic's extraction-plane name."""
+    # Wells are instance geometry, never routing.  Their installed Magic
+    # extraction names are nevertheless the point/layer identities nw/pw.
+    return {"nwell": "nw", "pwell": "pw"}.get(
+        layer_name.lower(),
+        ALIASES.get(pdk.name, {}).get(layer_name.lower(), layer_name.lower()))
+
+
+def _routed_vertices(result, pdk) -> dict[tuple[Fraction, Fraction, str], tuple[str, str] | None]:
+    vertices: dict[tuple[Fraction, Fraction, str], tuple[str, str] | None] = {}
     unit = result.document.units_per_micron
-    for net in result.nets:
-        for index, point in enumerate(net.points):
-            # Compare exact DEF nanometre coordinates to Magic's physical
-            # coordinates; never pass through a float or assume GDS rounding.
-            x = Fraction(point.x * 1000, unit)
-            y = Fraction(point.y * 1000, unit)
-            layer_name = result.layers[point.layer].name
-            magic_layer = ALIASES.get(pdk.name, {}).get(layer_name.lower(), layer_name.lower())
-            identity = (x, y, magic_layer)
-            old = vertices.get(identity)
-            physical = (net.name, f"{net.name}:p{index}")
-            if old is not None and old != physical:
-                vertices[identity] = None
-            else:
-                vertices[identity] = physical
+    physical_points = [
+        *((point.x, point.y, result.layers[point.layer].name,
+           (net.name, f"{net.name}:p{index}"))
+          for net in result.nets for index, point in enumerate(net.points)),
+        # Route's separate source-backed graph carries exact placed LEF
+        # POWER/GROUND rectangles.  Consume it explicitly; a GDS label or a
+        # coincident polygon alone never creates one of these vertices.
+        *((pin.point[0], pin.point[1], pin.layer, (pin.net, pin.vertex))
+          for pin in result.physical_pins),
+    ]
+    for x_dbu, y_dbu, layer_name, physical in physical_points:
+        # Compare exact DEF nanometre coordinates to Magic's physical
+        # coordinates; never pass through a float or assume GDS rounding.
+        x = Fraction(x_dbu * 1000, unit)
+        y = Fraction(y_dbu * 1000, unit)
+        identity = (x, y, _magic_layer(layer_name, pdk))
+        old = vertices.get(identity)
+        if old is not None and old != physical:
+            vertices[identity] = None
+        else:
+            vertices[identity] = physical
     if any(value is None for value in vertices.values()):
-        raise MagicNodeMapError("same point/layer is an ambiguous routed vertex")
+        raise MagicNodeMapError("same point/layer is an ambiguous physical vertex")
     return vertices
 
 
@@ -167,7 +184,8 @@ def _gds_label_points(result, source, pdk) -> dict[str, set[tuple[int, int, str]
         y = int(xy[0, 1]) * nm_per_unit
         if x.denominator != 1 or y.denominator != 1:
             raise MagicNodeMapError(f"GDS label {string.text()!r} is not on the nanometre grid")
-        labels.setdefault(string.text(), set()).add((int(x), int(y), layer))
+        labels.setdefault(string.text(), set()).add(
+            (int(x), int(y), _magic_layer(layer, pdk)))
     return labels
 
 
@@ -175,8 +193,9 @@ def map_magic_nodes_to_routed_rc(result, source, pdk, ext_text: str) -> dict[str
     """Return only exactly evidenced ``Magic node -> (net, RC vertex)`` pairs.
 
     Unmatched Magic nodes are absent so callers can preserve a partial-map
-    error and list every affected raw capacitor.  Duplicate routed vertices,
-    moved labels, unknown layers and non-routed cell/supply nodes never map.
+    error and list every affected raw capacitor.  Duplicate physical vertices,
+    moved labels, unknown layers and nodes without a routed or source-backed
+    physical-pin vertex never map.
     A GDS label is checked only as an additional consistency witness when it
     exists at the Magic point; labels alone never establish a physical vertex.
     """
@@ -188,7 +207,9 @@ def map_magic_nodes_to_routed_rc(result, source, pdk, ext_text: str) -> dict[str
         raise MagicNodeMapError(
             f"Magic technology {technology!r} does not match PDK {expected_technology!r}")
     vertices = _routed_vertices(result, pdk)
-    labels = _gds_label_points(result, source, pdk)
+    # Source GDS is an optional consistency witness, never the source of
+    # physical-pin identity.  Synthetic/source-only mappings need no GDS read.
+    labels = _gds_label_points(result, source, pdk) if source is not None else {}
     mapped: dict[str, tuple[str, str]] = {}
     owners: dict[tuple[str, str], str] = {}
     for magic_name, point in magic_points.items():
