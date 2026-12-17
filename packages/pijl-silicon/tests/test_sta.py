@@ -293,6 +293,84 @@ def test_real_sky130_and_ihp_liberty_sequential_paths(pdk_name, lib_suffix, inv,
     assert path["required_period_s"] == pytest.approx(launch + inv_delay + setup, rel=1e-12)
     assert report["max_clock_hz"] == pytest.approx(1.0 / (launch + inv_delay + setup), rel=1e-12)
 
+    # Minimum analysis is independent of the latest-arrival path selection.
+    # Recompute the installed hold constraint from the same raw table slew;
+    # slack is earliest data arrival minus hold in the declared same-edge,
+    # zero-skew/zero-uncertainty model.
+    holds = report["hold_analysis"]["hold_checks"]
+    assert len(holds) == 2 and all(item["status"] == "checked" for item in holds)
+    hold_path = next(item for item in holds if item["transition"] == path["transition"])
+    hold_arc = next(a for a in library.arcs[(ff, "D")]
+                    if a.timing_type.startswith("hold_"))
+    expected_hold = library.table_seconds(
+        hold_arc.constraint[f"{path['transition']}_constraint"],
+        path["table_slew_s"], 0.02e-9).value
+    assert hold_path["arrival_s"] <= path["arrival_s"]
+    assert hold_path["hold_s"] == pytest.approx(expected_hold, rel=1e-12)
+    assert hold_path["slack_s"] == pytest.approx(
+        hold_path["arrival_s"] - expected_hold, rel=1e-12)
+    assert report["setup_endpoint_coverage"]["status"] == "complete"
+
+
+@pytest.mark.slow
+def test_hold_uses_earliest_arrival_and_extracted_data_wire_delay(gf_library):
+    design = netlist(
+        [("ff", DFF), ("u0", GF)],
+        [net("clk", {"pin": "clk"}, [endpoint("ff", "CLKN")]),
+         net("q", endpoint("ff", "Q"), [endpoint("u0", "I")]),
+         net("d", endpoint("u0", "ZN"), [endpoint("ff", "D")])],
+        ["clk"], [])
+    kwargs = dict(clock_slew_s=0.02e-9)
+    without_rc = analyze(design, gf_library, **kwargs)
+    rc = {"d": {"resistance_ohm": 1000.0, "capacitance_farad": 2e-15}}
+    with_rc = analyze(design, gf_library, parasitics=rc, **kwargs)
+    before = without_rc["hold_analysis"]["hold_checks"]
+    after = with_rc["hold_analysis"]["hold_checks"]
+    assert len(before) == len(after) == 2
+    for early, delayed in zip(before, after):
+        endpoint_cap = gf_library.pin_capacitance_for_transition(
+            DFF, "D", early["transition"])
+        expected_wire = 1000.0 * (endpoint_cap + 1e-15)
+        wire_arc = next(arc for arc in delayed["arcs"]
+                        if arc["timing_type"] == "lumped_elmore_wire")
+        assert wire_arc["delay_s"] == pytest.approx(expected_wire, rel=1e-12)
+        # Adding C also changes the upstream inverter's characterized delay
+        # and output slew; the actual wire component must nevertheless be the
+        # independently computed sink-C plus half-wire-C Elmore delay.
+        assert delayed["arrival_s"] > early["arrival_s"] + expected_wire
+        assert delayed["hold_s"] == pytest.approx(
+            gf_library.table_seconds(
+                next(a for a in gf_library.arcs[(DFF, "D")]
+                     if a.timing_type.startswith("hold_")).constraint[
+                         f"{delayed['transition']}_constraint"],
+                delayed["table_slew_s"], 0.02e-9).value, rel=1e-12)
+        assert delayed["arrival_s"] <= next(
+            path["arrival_s"] for path in with_rc["sequential_paths"]
+            if path["transition"] == delayed["transition"])
+
+
+@pytest.mark.slow
+def test_uncovered_setup_endpoint_withholds_whole_design_max_clock(gf_library):
+    design = netlist(
+        [("ff", DFF), ("orphan", DFF), ("u0", GF)],
+        [net("clk", {"pin": "clk"}, [endpoint("ff", "CLKN"),
+                                      endpoint("orphan", "CLKN")]),
+         net("q", endpoint("ff", "Q"), [endpoint("u0", "I")]),
+         net("d", endpoint("u0", "ZN"), [endpoint("ff", "D")]),
+         net("undriven", None, [endpoint("orphan", "D")])],
+        ["clk"], [])
+    report = analyze(design, gf_library, clock_slew_s=0.02e-9)
+    assert report["setup_endpoint_coverage"] == {
+        "status": "incomplete", "expected_endpoints": ["ff.D", "orphan.D"],
+        "covered_endpoints": ["ff.D"], "missing_endpoints": ["orphan.D"]}
+    assert report["critical_path"]["required_period_s"] > 0
+    assert report["max_clock_hz"] is None
+    assert any(item["code"] == "missing_setup_path" and
+               item["endpoint"] == "orphan.D" for item in report["diagnostics"])
+    unknown = next(item for item in report["hold_analysis"]["hold_checks"]
+                   if item["endpoint"] == "orphan.D")
+    assert unknown["status"] == "unknown" and unknown["slack_s"] is None
+
 
 @pytest.mark.slow
 def test_extracted_null_rc_is_explicit_error_not_zero(gf_library):
@@ -600,7 +678,14 @@ def test_real_register_file_v2_sequential_and_vector_output_paths():
     assert len(report["sequential_paths"]) == 512
     assert report["critical_path"]["endpoint"].endswith(".SE")
     assert report["critical_path"]["required_period_s"] > 0
-    assert report["max_clock_hz"] > 0
+    # Scan SI endpoints have no launch path in this append-only design.  The
+    # 512 covered setup paths remain useful, but cannot prove a whole-design
+    # max clock while any other setup endpoint is uncovered.
+    assert report["setup_endpoint_coverage"]["status"] == "incomplete"
+    assert len(report["setup_endpoint_coverage"]["missing_endpoints"]) == 128
+    assert all(endpoint.endswith(".SI")
+               for endpoint in report["setup_endpoint_coverage"]["missing_endpoints"])
+    assert report["max_clock_hz"] is None
 
 
 @pytest.mark.slow

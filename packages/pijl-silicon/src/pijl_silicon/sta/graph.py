@@ -149,6 +149,7 @@ class _Engine:
     input_slew: dict[str, float]
     output_loads: dict[str, float]
     clock_slew: float
+    latest: bool = field(default=True, kw_only=True)
     states: dict[str, PinState] = field(default_factory=dict)
     arcs: list[dict[str, Any]] = field(default_factory=list)
     diagnostics: list[dict[str, Any]] = field(default_factory=list)
@@ -157,6 +158,7 @@ class _Engine:
     output_nets: dict[str, str] = field(default_factory=dict, init=False)
     input_nets: dict[str, tuple[str, ...]] = field(default_factory=dict, init=False)
     cell_output_nets: dict[str, tuple[str, ...]] = field(default_factory=dict, init=False)
+    _diagnostic_keys: set[str] = field(default_factory=set, init=False)
 
     def __post_init__(self) -> None:
         # Net membership is invariant during analysis. Index it once instead
@@ -177,7 +179,11 @@ class _Engine:
                 self.input_nets[load] = self.input_nets.get(load, ()) + (name,)
 
     def diagnostic(self, code: str, message: str, **details: Any) -> None:
-        self.diagnostics.append({"code": code, "message": message, **details})
+        item = {"code": code, "message": message, **details}
+        key = json.dumps(item, sort_keys=True)
+        if key not in self._diagnostic_keys:
+            self._diagnostic_keys.add(key)
+            self.diagnostics.append(item)
 
     def output_net(self, node: str) -> str | None:
         return self.output_nets.get(node)
@@ -366,11 +372,14 @@ class _Engine:
         return candidates
 
     def _choose(self, state: PinState, candidates: list[tuple[str, Transition, Arc, tuple[str, ...]]]) -> None:
-        for transition, value, arc, extrapolated in sorted(candidates, key=lambda item: (item[0], -item[1].arrival, str(item[1].predecessor))):
+        for transition, value, arc, extrapolated in sorted(candidates, key=lambda item: (
+                item[0], -item[1].arrival if self.latest else item[1].arrival, str(item[1].predecessor))):
             previous = state.get(transition)
-            if previous is None or value.arrival > previous.arrival:
+            selected = previous is None or (value.arrival > previous.arrival if self.latest
+                                            else value.arrival < previous.arrival)
+            if selected:
                 state.set(transition, value)
-            if previous is None or value.arrival > previous.arrival:
+            if selected:
                 self.arcs.append({"cell": arc.cell, **{k: v for k, v in value.predecessor.items() if k != "previous"},
                                   "arrival_s": value.arrival, "slew_s": value.slew})
             if extrapolated:
@@ -554,7 +563,57 @@ class _Engine:
                 if remaining[target] == 0:
                     ready.append(target)
                     ready.sort()
-        return self.report(clock_period, loops)
+        return self.report(clock_period, loops) if self.latest else self.minimum_report(clock_period)
+
+    def minimum_report(self, clock_period: float | None) -> dict[str, Any]:
+        """Earliest-data hold analysis on the same graph and characterized RC.
+
+        This deliberately uses zero-cycle, same-edge checks with zero skew and
+        uncertainty.  Those are analysis assumptions, not extra Liberty data;
+        recovery/removal and pulse-width checks remain separate constraints.
+        """
+        checks = []
+        for (kind, endpoint), arcs in sorted(self.library.arcs.items()):
+            setup_arcs = [arc for arc in arcs if arc.timing_type.startswith("setup_")]
+            if not setup_arcs:
+                continue
+            cells = sorted(cell for cell, cell_kind in self.netlist.cells.items()
+                           if cell_kind == kind and not self._latch(cell))
+            hold_arcs = [arc for arc in arcs if arc.timing_type.startswith("hold_")]
+            for cell in cells:
+                for transition in ("rise", "fall"):
+                    source = self.states.get(f"{cell}.{endpoint}")
+                    final = None if source is None else source.get(transition)
+                    path = self._path(final, f"{cell}.{endpoint}", transition)
+                    if path is None:
+                        checks.append({"endpoint": f"{cell}.{endpoint}", "transition": transition,
+                                       "status": "unknown", "arrival_s": None, "hold_s": None,
+                                       "slack_s": None, "reason": "no earliest data path"})
+                        continue
+                    candidates = []
+                    for arc in hold_arcs:
+                        table = arc.constraint.get(f"{transition}_constraint")
+                        if table is None:
+                            continue
+                        lookup = self.library.table_seconds(table, final.slew, self.clock_slew)
+                        candidates.append((lookup.value, arc, lookup.extrapolated))
+                    if not candidates:
+                        checks.append({"endpoint": f"{cell}.{endpoint}", "transition": transition,
+                                       "status": "unsupported", "arrival_s": final.arrival,
+                                       "hold_s": None, "slack_s": None,
+                                       "reason": "no hold table for this data transition"})
+                        continue
+                    hold, arc, extrapolated = max(candidates, key=lambda item: item[0])
+                    path.update(hold_s=hold, slack_s=final.arrival - hold,
+                                hold_extrapolated=list(extrapolated), hold_conditional=arc.conditional,
+                                hold_timing_type=arc.timing_type, status="checked")
+                    checks.append(path)
+        worst = [check["slack_s"] for check in checks if check["slack_s"] is not None]
+        return {"format": "pijl-silicon-sta-hold", "version": 1,
+                "analysis": "minimum", "clock_period_s": clock_period,
+                "hold_checks": checks,
+                "worst_hold_slack_s": min(worst) if worst else None,
+                "diagnostics": self.diagnostics}
 
     def _path(self, final: Transition | None, endpoint: str, transition: str) -> dict[str, Any] | None:
         if final is None:
@@ -675,10 +734,26 @@ class _Engine:
                                 latch=latch,
                                 timing_assumption=("transparent latch: no time borrowing/window constraints; arrival+setup is not a max-clock bound" if latch else None))
                     sequential_paths.append(path)
-        bounded_sequential_paths = [path for path in sequential_paths if path["required_period_s"] is not None]
-        bounded_sequential_paths.sort(key=lambda path: (-path["required_period_s"], path["endpoint"], path["transition"]))
-        critical = bounded_sequential_paths[0] if bounded_sequential_paths else (candidates[0] if candidates else None)
-        required = bounded_sequential_paths[0]["required_period_s"] if bounded_sequential_paths else None
+        setup_endpoints = sorted(
+            f"{cell}.{pin}" for (kind, pin), arcs in self.library.arcs.items()
+            if any(arc.timing_type.startswith("setup_") for arc in arcs)
+            for cell, cell_kind in self.netlist.cells.items()
+            if cell_kind == kind and not self._latch(cell))
+        bounded = [path for path in sequential_paths if path["required_period_s"] is not None]
+        covered_endpoints = {item["endpoint"] for item in bounded}
+        missing_endpoints = [endpoint for endpoint in setup_endpoints
+                             if endpoint not in covered_endpoints]
+        for endpoint in missing_endpoints:
+            self.diagnostic("missing_setup_path",
+                            f"{endpoint}: no launch-to-setup timing path; whole-design max clock is unknown",
+                            endpoint=endpoint)
+        setup_coverage = {"status": "complete" if not missing_endpoints else "incomplete",
+                          "expected_endpoints": setup_endpoints,
+                          "covered_endpoints": sorted(covered_endpoints & set(setup_endpoints)),
+                          "missing_endpoints": missing_endpoints}
+        bounded.sort(key=lambda path: (-path["required_period_s"], path["endpoint"], path["transition"]))
+        critical = bounded[0] if bounded else (candidates[0] if candidates else None)
+        required = bounded[0]["required_period_s"] if bounded and not missing_endpoints else None
         if critical is None and (self.netlist.cells or self.netlist.outputs):
             self.diagnostic("no_critical_path",
                             "No timed output, sequential endpoint, or flagged cartoon path is available; critical delay is unknown")
@@ -712,6 +787,13 @@ class _Engine:
             "max_clock_frequency_hz": None if not required or required <= 0 else 1.0 / required,
             "max_clock_hz": None if not required or required <= 0 else 1.0 / required,
             "critical_path": critical, "sequential_paths": sequential_paths,
+            "setup_endpoint_coverage": setup_coverage,
+            "timing_assumptions": {
+                "corner_analysis": "nominal_single_corner_no_min_max_derating",
+                "hold_clock_model": "zero_cycle_same_edge_zero_skew_zero_uncertainty",
+                "conditional_arcs": "included_without_boolean_evaluation",
+                "unimplemented_constraint_checks": ["recovery_removal", "minimum_pulse_width", "minimum_period"],
+            },
             "paths": sequential_paths, "timing_corner": self.library.name.split("__")[-1],
             "path_coverage": {
                 "status": ("incomplete" if unreachable_outputs or partially_reachable_outputs else "complete"),
@@ -792,8 +874,9 @@ def analyze(netlist: Netlist | dict[str, Any] | str | Path, pdk: Any, *,
     if unknown_outputs:
         raise TimingError(f"output_loads_f references unknown outputs: {', '.join(unknown_outputs)}")
     lumped, distributed = _parasitics(parasitics)
-    engine = _Engine(design, library, lumped, distributed, input_slew,
-                     {key: value for key, value in output_load.items() if key != "*"}, clock_slew)
+    engine_args = (design, library, lumped, distributed, input_slew,
+                   {key: value for key, value in output_load.items() if key != "*"}, clock_slew)
+    engine = _Engine(*engine_args)
     for name, net in distributed.items():
         driver, loads = design.nets.get(name, (None, ()))
         terminals = set(net.terminals)
@@ -807,7 +890,17 @@ def analyze(netlist: Netlist | dict[str, Any] | str | Path, pdk: Any, *,
     unknown_nets = sorted((set(engine.parasitics) | set(engine.distributed_parasitics)) - set(design.nets))
     if unknown_nets:
         raise TimingError(f"parasitics reference unknown nets: {', '.join(unknown_nets)}")
-    return engine.run(period)
+    report = engine.run(period)
+    earliest = _Engine(*engine_args, latest=False).run(period)
+    report["hold_analysis"] = {key: value for key, value in earliest.items()
+                               if key not in {"diagnostics"}}
+    hold_diagnostics = []
+    for diagnostic in earliest["diagnostics"]:
+        key = json.dumps(diagnostic, sort_keys=True)
+        if key not in engine._diagnostic_keys:
+            hold_diagnostics.append(diagnostic)
+    report["hold_analysis"]["diagnostics"] = hold_diagnostics
+    return report
 
 
 def dumps(report: dict[str, Any]) -> str:
