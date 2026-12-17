@@ -1470,3 +1470,74 @@ def test_lumped_rc_wire_slew_matches_hand_derived_elmore(gf_library):
         float(gf_library.thresholds["slew_derate_from_library"]), rel=1e-12)
     assert report["pins"]["u1.I"]["fall"]["arrival_s"] == pytest.approx(
         report["pins"]["u0.ZN"]["fall"]["arrival_s"] + tau, rel=1e-12)
+
+
+def test_gf180_inv_extracted_probe_load_and_slew_have_no_fit(gf_library) -> None:
+    """Exact inputs of the real extracted inverter/ngspice probe.
+
+    The RC load is 2*0.1464727134 fF plus the independent 3.743 fF port
+    capacitor. With the exact pre-simulated 20.0021804244 ps table slew,
+    independently interpolate both installed inv_1 transition tables.
+    These are source-table expectations, not values fitted to ngspice.
+    """
+    from decimal import Decimal
+
+    cell = "gf180mcu_fd_sc_mcu7t5v0__inv_1"
+    arc = next(item for item in gf_library.arcs[(cell, "ZN")]
+               if item.related_pin == "I")
+    input_slew = Decimal("20.002180424393537")  # ps, table domain
+    load = Decimal("4.0359454268")  # fF == 0.0040359454268 pF
+    table_slew_ps = {}
+    for transition in ("fall", "rise"):
+        table = arc.transition[f"{transition}_transition"]
+        x0, x1 = (Decimal(str(value)) for value in table.index_1[:2])
+        y1, y2 = (Decimal(str(value)) for value in table.index_2[1:3])
+        assert (x0, x1) == (Decimal("0.02"), Decimal("0.1027"))
+        assert (y1, y2) == (Decimal("0.002414"), Decimal("0.007378"))
+        row0, row1 = table.values[0], table.values[1]
+        u = (input_slew / 1000 - x0) / (x1 - x0)
+        v = (load / 1000 - y1) / (y2 - y1)
+        low = Decimal(str(row0[1])) * (1 - v) + Decimal(str(row0[2])) * v
+        high = Decimal(str(row1[1])) * (1 - v) + Decimal(str(row1[2])) * v
+        table_slew_ps[transition] = (low * (1 - u) + high * u) * 1000
+        lookup = gf_library.table_seconds(table, float(input_slew) * 1e-12,
+                                          float(load) * 1e-15)
+        assert lookup.extrapolated == ()
+        assert lookup.value * 1e12 == pytest.approx(float(table_slew_ps[transition]), rel=2e-15)
+        assert gf_library.output_slew_s(lookup.value) == lookup.value * 0.5
+    assert float(table_slew_ps["fall"]) == pytest.approx(float(Decimal("167.15947641467549")), rel=2e-15)
+    assert float(table_slew_ps["rise"]) == pytest.approx(float(Decimal("402.52335140944618")), rel=2e-15)
+
+
+def test_gf180_inv_extracted_candidate_is_one_table_lookup() -> None:
+    """Pin down the actual RED candidate without invoking or changing its oracle.
+
+    A 1.238478260869565 ohm output wire contributes only 4.08 fs of slew.
+    Driver values below are exactly one table transition times Liberty's 0.5
+    derate; the independently calculated RC slew additions are then 2.040729
+    fs at each port. No second derate or RC/load adjustment is justified.
+    """
+    design = netlist(
+        [("u0", "gf180mcu_fd_sc_mcu7t5v0__inv_1")],
+        [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
+         net("z", endpoint("u0", "ZN"), [{"pin": "y"}])],
+        ["a"], ["y"])
+    parasitics = {"z": {"model": "distributed_elmore", "root": "driver",
+                        "nodes": [{"id": "driver", "capacitance_farad": 1.464727134e-16},
+                                  {"id": "port", "capacitance_farad": 1.464727134e-16}],
+                        "edges": [{"from": "driver", "to": "port",
+                                   "resistance_ohm": 1.238478260869565}],
+                        "terminals": {"u0.ZN": "driver", "y": "port"}}}
+    report = analyze(design, "gf180mcu", input_slew_s=20.002180424393537e-12,
+                     output_loads_f={"y": 3.743e-15}, parasitics=parasitics)
+    assert report["net_loads_f"]["z"] == pytest.approx(4.0359454268e-15, rel=2e-15)
+    assert report["diagnostics"] == []
+    expected = {"fall": 167.15947641467549e-12, "rise": 402.52335140944618e-12}
+    for transition, table_slew in expected.items():
+        arc = next(item for item in report["arc_delays"]
+                   if item.get("cell") and item["output_transition"] == transition)
+        assert arc["output_slew_s"] == pytest.approx(table_slew * 0.5, rel=2e-15)
+        output = report["pins"]["y"][transition]
+        output["slew_s"] == pytest.approx(arc["output_slew_s"] + 4.083939765716739e-15, rel=2e-15)
+    assert report["pins"]["y"]["fall"]["slew_s"] * 1e12 == pytest.approx(83.58177893584322, abs=5e-12)
+    assert report["pins"]["y"]["rise"]["slew_s"] * 1e12 == pytest.approx(201.26371643322858, abs=5e-12)
