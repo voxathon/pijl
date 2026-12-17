@@ -205,6 +205,22 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
             # legs; the other bend is terminal-aligned and has identical
             # length/vias.  Keep A*'s actual foreign-obstacle and via checks:
             # this is geometry repair, not a permission to cross blockers.
+            # A* may retain a redundant one-track vertex before a via.  It
+            # hides the terminal/bend/via pattern from the repair below, so
+            # first remove only strictly collinear same-layer points.  This
+            # changes no centreline, via, terminal, or obstacle decision.
+            compact = []
+            for point in result:
+                compact.append(point)
+                while len(compact) >= 3:
+                    a, b, c = compact[-3:]
+                    if (a[0] == b[0] == c[0]
+                            and ((a[1] == b[1] == c[1])
+                                 or (a[2] == b[2] == c[2]))):
+                        compact.pop(-2)
+                    else:
+                        break
+            result = compact
             for i, q in enumerate(result):
                 if i + 3 >= len(result):
                     continue
