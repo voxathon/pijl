@@ -64,6 +64,15 @@ COMMANDS = ("launch", "gui", "prefs", "run", "list", "bench", "export-sv", "asm"
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if argv in (["silicon", "--help"], ["silicon", "-h"], ["silicon"]):
+        # The root parser otherwise consumes the only help flag before reaching
+        # the delegated parser. Bare silicon is command discovery, not launch.
+        try:
+            from pijl_silicon.cli import main as silicon
+        except ImportError:
+            print("pijl: silicon support is not installed; install pijl[silicon]", file=sys.stderr)
+            return 1
+        return silicon([])
     args = _parser().parse_args(argv if _has_command(argv) else ["launch", *argv])
     if args.data:
         os.environ["PIJL_DATA"] = args.data
@@ -88,6 +97,8 @@ def main(argv: list[str] | None = None) -> int:
         except ImportError:
             print("pijl: silicon support is not installed; install pijl[silicon]", file=sys.stderr)
             return 1
+        if not args.silicon_args:
+            args.silicon_args = ["--help"]
         return silicon(args.silicon_args)
     if args.command == "prefs":
         return _prefs(args)

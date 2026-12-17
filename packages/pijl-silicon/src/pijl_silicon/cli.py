@@ -169,7 +169,13 @@ def drc_path(source, *, pdk, structure=None):
             "geometry": geometry.as_dict(), **result}
 
 def main(argv: list[str] | None = None) -> int:
+    if argv is not None and not argv:
+        _parser().print_help()
+        return 0
     args = _parser().parse_args(argv)
+    if args.command is None:
+        _parser().print_help()
+        return 0
     if args.command == "score-grid":
         try:
             result = score_grid(args.manifest, available(), seed=args.seed)

@@ -6,6 +6,27 @@ import pytest
 from pijl_silicon.cli import main
 
 
+def test_top_level_help_lists_real_subcommands(capsys):
+    with pytest.raises(SystemExit) as exc:
+        main(["--help"])
+    assert exc.value.code == 0
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    assert "silicon_args ..." not in captured.out
+    for command in ("drc", "place", "route", "extract", "sta", "sim", "score"):
+        assert command in captured.out
+
+
+def test_root_adapter_delegates_top_level_help(capsys):
+    from pijl.cli import main as root_main
+
+    assert root_main(["silicon", "--help"]) == 0
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    assert "silicon_args ..." not in captured.out
+    assert "score-grid" in captured.out
+
+
 def test_score_has_all_null_stage_fields(capsys):
     assert main(["score", "inverter.json", "--pdk", "gf180mcu"]) == 0
     value = json.loads(capsys.readouterr().out)
