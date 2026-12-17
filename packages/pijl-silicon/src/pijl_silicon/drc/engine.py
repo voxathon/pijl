@@ -1136,12 +1136,18 @@ def _directional_contact_outer(
     outer_parts = {part.strip() for part in selector.split(",")}
     # ``*li`` and ``locali`` are compound Magic names, not literal aliases.
     # The installed sky130 selector is written ``*li,rli,coreli``.
+    # Retain the exact ``contact/plane`` selector too.  In particular, IHP
+    # M1.c1 checks ``pdc,psc/m1`` against ``*m1,rm1``; filtering these names
+    # as raw cuts silently discards Magic's contact-on-metal image.
+    inner_parts = set(inner_parts)
     outer_parts.update(part.lstrip("*") for part in tuple(outer_parts))
     selected = []
     for name, boxes in contact_images.items():
-        if "/" not in name or name not in inner_parts:
+        if "/" not in name:
             continue
         contact, plane = name.rsplit("/", 1)
+        if name not in inner_parts and contact not in inner_parts:
+            continue
         plane_aliases = {plane}
         if plane == "li":
             plane_aliases.update({"locali", "rli", "coreli"})
