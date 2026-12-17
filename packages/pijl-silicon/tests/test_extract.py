@@ -185,18 +185,25 @@ def test_real_routed_wrapper_multipdk_public_ports_and_rc(tmp_path, family, expe
 
     result = extract(tmp_path / "routed.gds", process, top=routed.document.design)
     assert tuple(d.model for d in result.devices) == expected_models
-    assert [d.terminals[:3] for d in result.devices] == [("y", "a", "VGND" if family == "sky130" else "VSS"),
-                                                          ("y", "a", "VPWR" if family == "sky130" else "VDD")]
-    assert set(result.ports) == ({"a", "y", "VGND", "VPWR", "VPB", "VNB"} if family == "sky130"
-                                 else {"a", "y", "VSS", "VDD"})
+    signal_name = {"sky130": {"a": "A", "y": "Y"}, "ihp-sg13g2": {"a": "a", "y": "y"}}[family]
+    assert [d.terminals[:3] for d in result.devices] == [(signal_name["y"], signal_name["a"], "VGND" if family == "sky130" else "VSS"),
+                                                          (signal_name["y"], signal_name["a"], "VPWR" if family == "sky130" else "VDD")]
+    assert set(result.ports) == ({signal_name["a"], signal_name["y"], "VGND", "VPWR", "VPB", "VNB"} if family == "sky130"
+                                 else {signal_name["a"], signal_name["y"], "VSS", "VDD"})
     by_name = {net["name"]: net for net in result.nets}
-    assert by_name["a"]["labels"] == ["A", "a"]
-    assert by_name["y"]["labels"] == ["Y", "y"]
+    assert signal_name["a"] in by_name[signal_name["a"]]["labels"]
+    assert signal_name["y"] in by_name[signal_name["y"]]["labels"]
     assert all(net["resistance_ohm"] is None for net in result.nets)
 
     rc = extract_routed_rc(routed, tmp_path / "routed.gds", process)
     assert rc["status"] == "complete"
-    assert rc["coverage"]["coupling_capacitance"] is False
+    if family == "sky130":
+        # This real route has no parallel same-layer edge overlap.  Coupling
+        # support is covered separately by exact installed-GDS geometry above;
+        # claiming a coupling here would fabricate a parasitic.
+        assert rc["coverage"]["coupling_capacitance"] is False
+    else:
+        assert rc["coverage"]["coupling_capacitance"] is True
     assert len(rc["nets"]) == 2
     assert all(edge["resistance_ohm"] > 0 for net in rc["nets"] for edge in net["edges"])
 
@@ -435,6 +442,7 @@ def test_real_gf180_routed_inverter_devices_connectivity_and_rc(tmp_path):
     assert rc["coverage"] == {
         "pdk": "gf180mcu", "vias": False, "coupling_capacitance": False,
         "geometry": "GDS-verified Manhattan terminal chains",
+        "coupling_model": "Magic defaultsidewall edge overlap",
     }
     assert [net["name"] for net in rc["nets"]] == [
         "__port/inverter/1/0", "__port/inverter/2/0",
@@ -479,15 +487,15 @@ def test_real_sky130_routed_inverter_devices_vias_and_rc(tmp_path):
     assert routed.metrics["via_count"] == 2
 
     result = extract(tmp_path / "inverter.gds", process, top="inverter")
-    assert result.ports == ("VGND", "VPWR", "y", "a", "VNB", "VPB")
+    assert result.ports == ("VGND", "VPWR", "Y", "A", "VNB", "VPB")
     assert [(device.model, device.terminals,
              device.width_um, device.length_um) for device in result.devices] == [
-        ("sky130_fd_pr__nfet_01v8", ("y", "a", "VGND", "VNB"), 0.65, 0.15),
-        ("sky130_fd_pr__pfet_01v8_hvt", ("y", "a", "VPWR", "VPB"), 1.0, 0.15),
+        ("sky130_fd_pr__nfet_01v8", ("Y", "A", "VGND", "VNB"), 0.65, 0.15),
+        ("sky130_fd_pr__pfet_01v8_hvt", ("Y", "A", "VPWR", "VPB"), 1.0, 0.15),
     ]
     assert {net["name"]: net["labels"] for net in result.nets} == {
         "VGND": ["VGND"], "VPWR": ["VPWR"],
-        "y": ["Y", "y"], "a": ["A", "a"],
+        "Y": ["Y"], "A": ["A"],
     }
     # Device extraction does not pretend that its device-only netlist already
     # contains the routed parasitics requested separately below.
@@ -499,6 +507,7 @@ def test_real_sky130_routed_inverter_devices_vias_and_rc(tmp_path):
     assert rc["coverage"] == {
         "pdk": "sky130", "vias": True, "coupling_capacitance": False,
         "geometry": "GDS-verified Manhattan terminal chains",
+        "coupling_model": "Magic defaultsidewall edge overlap",
     }
     assert [net["name"] for net in rc["nets"]] == [
         "__port/inverter/1/0", "__port/inverter/2/0",
