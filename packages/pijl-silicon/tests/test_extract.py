@@ -255,8 +255,8 @@ def _gf180_via_case():
     # Absolute independently derived dimensions: 2um M1 at 0.23um width,
     # 2um M2 at 0.23um width, plus exact LEF landing/cut rectangles.
     assert [(ids, box) for _name, ids, box in expected] == [
-        ((34, 0), (-115, -115, 1115, 115)),
-        ((36, 0), (885, -115, 1115, 1115)),
+        ((34, 0), (0, 0, 1115, 115)),
+        ((36, 0), (885, 0, 1115, 1115)),
         ((35, 0), (870, -130, 1130, 130)),
         ((34, 0), (810, -130, 1190, 130)),
         ((36, 0), (810, -140, 1190, 140)),
@@ -282,7 +282,7 @@ def test_gf180_real_via_geometry_and_installed_deck_resistance():
     # Via1 maps to m2c by the installed Magic stack, not by fitting RC.
     assert via[0]["resistance_ohm"] == pytest.approx(4.5)
     assert len(wire) == 2
-    assert [x["resistance_ohm"] for x in wire] == pytest.approx([.090 * Fraction(1230, 230)] * 2)
+    assert [x["resistance_ohm"] for x in wire] == pytest.approx([.090 * Fraction(2230, 230), .090 * Fraction(1000, 230)])
     assert set(net["terminals"]) == {"i/I", "PIN/y"}
 
 
@@ -364,13 +364,13 @@ def test_multiterminal_rc_uses_real_def_pin_access(family, routing_layer):
     assert extracted["terminals"] == {"PIN/a": "n:p0", "PIN/b": "n:p1", "PIN/c": "n:p2"}
     sheet = float(models.sheet_resistance_ohm[layer_name])
     assert [edge["resistance_ohm"] for edge in extracted["edges"]] == pytest.approx(
-        [sheet * Fraction(1230, 230)] * 2)
+        [sheet * Fraction(2230, 230), sheet * Fraction(1000, 230)])
     # Absolute capacitance from the complete GDS rectangle perimeter.  Magic
     # defaultareacap/defaultperimeter are aF/um^2 and aF/um respectively:
     # area*L*W + perimeter*2*(L+W).  The old 2*L+W hybrid lost one width of
     # fringe and was neither rectangle nor centreline perimeter.
     width_um = 0.23
-    length_um = 1.23  # includes the two half-width end overhangs
+    length_um = 2.23  # boundary-clipped first rectangle plus interior second rectangle
     total_capacitance = (
         float(models.area_cap_af_um2[layer_name]) * length_um * width_um
         + float(models.perimeter_cap_af_um[layer_name]) * 2.0 * (length_um + width_um)
@@ -461,8 +461,8 @@ def test_real_gf180_routed_inverter_devices_connectivity_and_rc(tmp_path):
     ]
     for net, resistance, capacitance, terminals in zip(
         rc["nets"],
-        (0.6507391304347826, 1.283478260869565),
-        (8.132802948e-17, 1.514604888e-16),
+        (0.6057391304347826, 1.2384782608695653),
+        (7.634025408e-17, 1.464727134e-16),
         ({"PIN/a": "__port/inverter/1/0:p0",
           "inverter/3/I": "__port/inverter/1/0:p1"},
          {"PIN/y": "__port/inverter/2/0:p0",
@@ -537,8 +537,8 @@ def test_real_sky130_routed_inverter_devices_vias_and_rc(tmp_path):
         # against the PDK sheet-resistance and area/fringe equations rather
         # than copied from extractor resistance output.
         ({"PIN/y": "__port/inverter/2/0:p0", "inverter/3/Y": "__port/inverter/2/0:p5"},
-         (0.3214285714285714, 1.9732142857142856,
-          32.752941176470586, 20.705882352941178, 9.3), 2.942654198e-16),
+         (0.6428571428571428, 1.9107142857142856,
+          32.752941176470586, 20.705882352941178, 9.3), 3.163481252e-16),
     )
     # Independent physical control for the formerly stale p6/p5 and 5/6-edge
     # expectations.  These are centreline vertices and rectangle dimensions,
@@ -550,8 +550,8 @@ def test_real_sky130_routed_inverter_devices_vias_and_rc(tmp_path):
     # independent physical dimensions and GDS rectangles are the control.
     wire_dimensions = (
         # (length um, width um, physical layer, resistance entry)
-        (0.36, 0.14, "m1", 0),
-        (2.21, 0.14, "m1", 1),
+        (0.72, 0.14, "m1", 0),
+        (2.14, 0.14, "m1", 1),
         (0.435, 0.17, "li1", 2),
         (0.275, 0.17, "li1", 3),
     )
@@ -574,7 +574,7 @@ def test_real_sky130_routed_inverter_devices_vias_and_rc(tmp_path):
         independent_capacitance += 1e-18 * (
             models.area_cap_af_um2[layer] * length * width
             + models.perimeter_cap_af_um[layer] * 2.0 * (length + width))
-    assert independent_capacitance == pytest.approx(2.942654198e-16, abs=1e-28)
+    assert independent_capacitance == pytest.approx(3.163481252e-16, abs=1e-28)
 
     for net, (terminals, resistances, total_capacitance) in zip(rc["nets"], expected):
         assert net["terminals"] == terminals
