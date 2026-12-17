@@ -1,3 +1,91 @@
+## 2026-12-17 — main e625737156 extraction/oracle/STA/route/simulator freshness (silicon-core/1e88)
+
+* **Exact published baseline and integration chain:** main/HEAD for this
+  RUN-LOG-only pass is `e625737156b2613076357d843a4ed62da29b324d`. In order,
+  main `50f15c7393c6fd59d3e360e93f9ff3807b3b3cce` integrates STA tip
+  `1fc8bee34d09af0b9cfa5b5ba8298dccd2d500d3`;
+  `1e6f5f9ad751f66d66c7213060849cc611d9d22a` integrates routed-LVS oracle tip
+  `1c94de6c99a2c7e161a1aaaa6972c9595efdd922`;
+  `3ac5e0f4bd9bb9b82417d049cc6116b8b87bb167` integrates extraction tip
+  `717f79ff4ac1a662f66b792a5d0b464331a30aca`;
+  `ef7f08b0f7b0c294ae8421b5759fd9700a2584a6` integrates route regression tip
+  `5a63ae2a752af0f07be3e66ce31fde34d0be9a41`; and the baseline integrates
+  simulator tip `9d5d7c1c97dd6391ec0067e292b775f3e629123b`. This entry
+  consolidates owner and independent publisher evidence; core ran no product
+  tests. `PDK_ROOT=/opt/pdks` remains read-only and untouched.
+* **Extraction now covers the IHP routed upper stack and public pin aliases.**
+  Exact `717f79ff4a` models installed IHP M1–M7/Via1–Via6 connectivity with
+  exact positive-area via overlap and adds source-faithful M6/M7/top-via process
+  constants. Its real routed seed-0 NAND2 regression has four FETs, five public
+  ports, and single lowercase `a`/`b`/`y` public nets while retaining the A/a,
+  B/b and Y/y child aliases. The previous separate A/a-net blocker is therefore
+  resolved for that exact regression, not by globally case-folding net names.
+  Independent clean-archive publisher evidence is **4 passed** for the focused
+  multi-PDK checks and **51 passed in 49.87 s** for all of `test_extract.py`;
+  the focused checks also retain exact GF180 seed-23/seed-0 GDS hashes and
+  sky130 behavior. Full Magic device/RC agreement remains unestablished.
+* **Routed LVS now separates transistor-child connectivity from logical-top
+  pin labels.** Exact `1c94de6c99` adds caller-supplied-GDS comparison with a
+  materialized installed GF180 child reference, separate Magic DRC, strict
+  netgen-lvs transistor-child positive and removed-child-device negative
+  controls, and a separately reported logical-top pin-table result. Owner
+  evidence for the seed-0 inverter and seed-23 NAND2 is Magic DRC clean, child
+  LVS match, and negative controls detected. **The logical-top comparison is
+  still RED solely on the explicit pin-label predicate:** inverter `y/ZN` and
+  `a/I`; NAND2 `y/ZN`, `a/A1`, and `b/A2`. No renaming or normalization hides
+  that result. Independent clean-archive focused evidence is **2 passed in
+  0.45 s**; the owner also reports full `test_oracle.py` **99 passed, 1 skipped,
+  2 inherited unrelated failures**. This is not an overall LVS-pass claim.
+* **STA propagates extracted RC slew into downstream Liberty lookups.** Exact
+  `1fc8bee34d` propagates lumped/distributed Elmore RC delay into each sink
+  transition using characterized Liberty slew thresholds, then uses that
+  table-domain slew for downstream cell/constraint lookups. Driver, RC and
+  physical-output slew fields are explicit, with library derate confined to the
+  physical domain. Independent clean-archive evidence is **3 passed, 60
+  deselected in 7.91 s** for the RC-slew regressions. Owner evidence is full
+  `test_sta.py` **63 passed in 96.37 s**, plus deterministic real GF180/sky130/
+  IHP inverter/NAND2 STA emission **6/6** (matrix SHA256
+  `374742e80d5da0bac3c28091987238970a6a639f45b26dd4c1d29f6625bf891e`).
+  These are graph/table calculations, not independent ngspice agreement;
+  extraction-term and extrapolation limitations remain.
+* **The route increment is test-only and does not clear the route REDs.** Exact
+  `5a63ae2a75` preserves the inherited GF180 NAND2 physical A1/A2 pin-access
+  regression verbatim; independent clean-archive evidence is **1 passed, 50
+  deselected in 11.74 s**. Bounded owner evidence has GF180 inverter, NAND2 and
+  half_adder route green at seeds 0 and 23, but **full_adder and ripple_adder_4
+  remain RED** under the deterministic router with their failure diagnostics
+  retained. The **four inherited primitive-label/hash failures remain RED**.
+  No route engine, extraction behavior or expected geometry was weakened.
+* **The simulator increment is a lookup cache, not new behavioral acceptance.**
+  Exact `9d5d7c1c97` reuses the immutable generated-Liberty part lookup per
+  `(pdk, cell, root)` so repeated matrix checks stop rebuilding the library;
+  vectors, expected behavior, unknowns, convergence handling and reports are
+  unchanged. Independent clean-archive publisher evidence is family-matrix
+  **4 passed, 94 deselected in 78.48 s**, and `-m 'not slow'` **45 passed, 53
+  deselected in 149.72 s**. The full owned suite exceeded the 1800 s command
+  cap, so there is no full-suite claim. Full family-matrix expansion remains
+  unfinished and external ngspice/IRSIM workflows remain unresolved.
+* **Sky130 DRC still has concrete mismatches despite newer bounded inv/nand
+  evidence.** At earlier integrated main
+  `93dc7856007f217936d6c40c563ada3490242ec5`, DRC/4acc independently reported
+  real `inv_1` and `nand2_1` `passed=true`, 193/193 translated rules executed,
+  zero unsupported, and exact source-rule/nm-box multiset equality. Those two
+  bounded results supersede the older LU.2/LU.3-gap description for those cells
+  only. **Sky130 `xor2_1` remains RED on `li.5#2` and `licon.5c#2`** and is under
+  bounded live investigation; no all-cell or all-rule agreement follows.
+* **All inherited limitations and both independent gates remain binding.**
+  **OQ-017 remains RED 0/4** at unchanged tolerances; its scored skip does not
+  turn the real ngspice disagreement into a pass. All **17 skips** remain
+  unchanged and count against the score. IRSIM still needs `DISPLAY=:99`, only
+  sky130 ships an IRSIM `.prm` deck, and GF180/IHP have none (OQ-008); no
+  IRSIM agreement is inferred from simulator-unit or Liberty checks. Oracle
+  scripts and fixtures remain subject to the proctor-only oracle gate, and
+  RV32E remains barred from benchmark/scoring/stage credit until the separate
+  proctor-only RV32E gate. This entry grants neither approval and makes no
+  ordered-stage completion, parity, fixture-freeze or benchmark claim. Only
+  this RUN-LOG entry changed; no product, oracle, fixture, design, score, skip,
+  expectation or PDK file changed.
+
 ## 2026-12-17 — main 5e8bb1f9a1 extraction connectivity freshness (silicon-core/8e90)
 
 * **Exact published baseline:** main/HEAD for this RUN-LOG-only pass is
