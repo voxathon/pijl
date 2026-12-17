@@ -31,7 +31,8 @@ def _point(value):
     return (value.layer, value.x, value.y) if hasattr(value, "layer") else value
 
 
-def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=None):
+def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=None,
+              soft_costs=None):
     """Find one shortest deterministic path, raising when none exists.
 
     ``access`` contains ``(layer_index, rectangle)`` pairs belonging to the
@@ -146,6 +147,7 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
         if isinstance(candidates, dict):
             candidates = candidates.values()
         clearance = max(0, round(layers[layer].spacing * unit))
+        penalty = 0
         for part in parts:
             for obstacle in candidates:
                 # Ignore only geometry owned by this net, after the own
@@ -164,23 +166,29 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
                 other = (raw[0] - clearance, raw[1] - clearance,
                          raw[2] + clearance, raw[3] + clearance)
                 if overlap(part, other):
-                    return False
-        return True
+                    # Only explicitly marked routed-net geometry may be priced
+                    # during negotiated search.  Pins and OBS remain hard.
+                    if soft_costs is not None and getattr(obstacle, "soft", False):
+                        penalty += soft_costs.get((layer, raw), 0)
+                        continue
+                    return None
+        return penalty
 
     def edge_clear(a, b):
         geometry = wire_box(a, b)
         return clear_on_layer(a[0], geometry, a, b)
 
     def via_clear(a, b, prior_vias=()):
+        penalty = 0
         model = vias.get(tuple(sorted((a[0], b[0]))))
         if model is None:
-            return False
+            return None
         for layer in (layers[a[0]], layers[b[0]]):
             step = round(layer.pitch * unit)
             base = round(layer.offset * unit)
             coordinate = a[1] if layer.direction == "VERTICAL" else a[2]
             if (coordinate - base) % step:
-                return False
+                return None
         for name, rect in model.rectangles:
             if name.lower() not in by_name:
                 continue  # cut layers are validated against cuts separately
@@ -190,10 +198,12 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
                         a[1] + round(x1 * unit), a[2] + round(y1 * unit))
             if not (lo_x <= geometry[0] < geometry[2] <= hi_x
                     and lo_y <= geometry[1] < geometry[3] <= hi_y):
-                return False
-            if not clear_on_layer(layer, geometry, a, b, via=True, prior_vias=prior_vias):
-                return False
-        return True
+                return None
+            shape_penalty = clear_on_layer(layer, geometry, a, b, via=True, prior_vias=prior_vias)
+            if shape_penalty is None:
+                return None
+            penalty += shape_penalty
+        return penalty
 
     serial = 0
     cost = {start: 0}
@@ -253,9 +263,9 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
                 first = (q, alternative)
                 second = (alternative, via)
                 if (alternative != q and alternative != via
-                        and edge_clear(*first) and edge_clear(*second)
-                        and via_clear(via, result[i + 3], path_vias[bend])
-                        and all(edge_clear(a, b) for a, b in zip(result[i + 3:], result[i + 4:]) if a[0] == b[0])):
+                        and edge_clear(*first) is not None and edge_clear(*second) is not None
+                        and via_clear(via, result[i + 3], path_vias[bend]) is not None
+                        and all(edge_clear(a, b) is not None for a, b in zip(result[i + 3:], result[i + 4:]) if a[0] == b[0])):
                     result[i + 1] = alternative
                 break
             return [Point(*v) for v in result]
@@ -286,13 +296,15 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
             if q[1] not in qxs or q[2] not in qys:
                 continue
             if q[0] == layer:
-                if not edge_clear(p, q):
+                edge_penalty = edge_clear(p, q)
+                if edge_penalty is None:
                     continue
-                extra = abs(q[1] - x) + abs(q[2] - y)
+                extra = abs(q[1] - x) + abs(q[2] - y) + edge_penalty
             else:
-                if not via_clear(p, q, path_vias[p]):
+                via_penalty = via_clear(p, q, path_vias[p])
+                if via_penalty is None:
                     continue
-                extra = round(2 * layers[layer].pitch * unit)
+                extra = round(2 * layers[layer].pitch * unit) + via_penalty
             new = cost[p] + extra
             if new < cost.get(q, 10**30):
                 cost[q] = new
