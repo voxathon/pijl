@@ -10,6 +10,7 @@ from pijl_silicon.sim import (
     Logic, Netlist, NetlistError, flatten, parse_spice, read_spice, simulate,
     simulate_events, transistor_parts, candidate_vectors, read_events,
 )
+from pijl_silicon.sim.mapped import simulate_mapped
 
 
 @pytest.fixture(scope="module")
@@ -734,3 +735,37 @@ def test_gf180_register_file_unknown_read_address_exact_consensus():
     row = simulator.step(event(0, 0, 0x00, **{"ra0[0]": "X", "ra1[0]": "X"}))
     assert [row["outputs"][f"rd0[{lane}]"] for lane in range(8)] == ["X"] * 8
     assert [row["outputs"][f"rd1[{lane}]"] for lane in range(8)] == ["X"] * 8
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    ("family", "expected"),
+    [
+        ("gf180mcu", ["1", "0"]),
+        ("sky130", ["1", "0"]),
+        ("ihp-sg13g2", ["1", "0"]),
+    ],
+)
+def test_real_mapped_inverter_artifact_exhaustive(family, expected):
+    """Exercise the checked-in mapping, not an in-memory one-cell netlist."""
+    artifact = (Path(__file__).parents[1] / "designs" / "inverter" / "v2" /
+                f"{family}.json")
+    report = simulate_mapped(artifact, [{"a": 0}, {"a": 1}], pdk_root="/opt/pdks")
+    assert report["event_count"] == 2
+    assert report["converged"] is True
+    assert [row["outputs"]["y"] for row in report["events"]] == expected
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("family", ["gf180mcu", "sky130", "ihp-sg13g2"])
+def test_real_mapped_half_adder_artifact_exhaustive(family):
+    """Both outputs follow independent arithmetic truth on a real two-cell map."""
+    artifact = (Path(__file__).parents[1] / "designs" / "half_adder" / "v2" /
+                f"{family}.json")
+    events = [{"a": a, "b": b} for a in (0, 1) for b in (0, 1)]
+    report = simulate_mapped(artifact, events, pdk_root="/opt/pdks")
+    assert report["event_count"] == 4
+    assert report["converged"] is True
+    for event, row in zip(events, report["events"]):
+        total = event["a"] + event["b"]
+        assert row["outputs"] == {"sum": str(total & 1), "carry": str(total >> 1)}
