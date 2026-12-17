@@ -93,9 +93,11 @@ class Placement:
 def positions(placement: Placement) -> dict[str, tuple[float, float]]:
     """Cell-centre and fixed boundary-port positions in integer DBU."""
     result: dict[str, tuple[float, float]] = {}
+    from .geometry import corner_for_origin
     for placed in placement.cells:
-        result[placed.cell.name] = (2 * placed.x + placed.cell.width,
-                                    2 * placed.y + placed.cell.height)
+        box = corner_for_origin(placed.x, placed.y, placed.cell.width,
+                                placed.cell.height, placed.orientation)
+        result[placed.cell.name] = (box[0] + box[2], box[1] + box[3])
     for pin in placement.pins:
         result["PIN:" + pin["name"]] = (2 * pin["x"], 2 * pin["y"])
     return result
@@ -159,8 +161,9 @@ def congestion(placement: Placement, bins: int = 8) -> dict[str, Any]:
             "fixed_point_scale": scale}
 
 
-def validity(placement: Placement) -> dict[str, Any]:
+def validity(placement: Placement, *, pdk=None) -> dict[str, Any]:
     errors: list[dict[str, Any]] = []
+    pdk_cells = pdk
     x0, y0, x1, y1 = placement.die_area
 
     def report(code: str, cell: str, message: str) -> None:
@@ -170,17 +173,19 @@ def validity(placement: Placement) -> dict[str, Any]:
     for row in placement.rows:
         rows_at_y.setdefault(row.y, []).append(row)
     rectangles = []
+    from .geometry import corner_for_origin
     for p in placement.cells:
         c = p.cell
+        outline = corner_for_origin(p.x, p.y, c.width, c.height, p.orientation)
         if c.name in seen:
             report("duplicate_component", c.name, f"duplicate component {c.name}")
         seen.add(c.name)
-        if p.x < x0 or p.y < y0 or p.x + c.width > x1 or p.y + c.height > y1:
+        if outline[0] < x0 or outline[1] < y0 or outline[2] > x1 or outline[3] > y1:
             report("outside_die", c.name, f"outside die: {c.name}")
-        candidate_rows = rows_at_y.get(p.y, ())
+        candidate_rows = rows_at_y.get(outline[1], ())
         if (not candidate_rows or
-                not any(p.x >= row.x and p.x + c.width <= row.x + row.count * placement.site_width
-                        and (p.x - row.x) % placement.site_width == 0
+                not any(outline[0] >= row.x and outline[2] <= row.x + row.count * placement.site_width
+                        and (outline[0] - row.x) % placement.site_width == 0
                         and row.orientation in {"N", "FS"} and p.orientation == row.orientation
                         for row in candidate_rows)):
             report("off_site", c.name, f"off site: {c.name}")
@@ -188,7 +193,7 @@ def validity(placement: Placement) -> dict[str, Any]:
             report("illegal_macro_size", c.name, f"illegal macro size: {c.name}")
         if p.orientation not in {"N", "FS"}:
             report("unsupported_orientation", c.name, f"unsupported orientation: {c.name}")
-        rectangles.append((p.x, p.y, p.x + c.width, p.y + c.height, c.name))
+        rectangles.append((*outline, c.name))
     rectangles.sort(key=lambda r: (r[0], r[1], r[4]))
     for i, a in enumerate(rectangles):
         for b in rectangles[i + 1:]:
@@ -228,6 +233,13 @@ def validity(placement: Placement) -> dict[str, Any]:
               for code in ("overlap", "off_site", "outside_die", "illegal_macro_size",
                            "duplicate_component", "unsupported_orientation",
                            "duplicate_pin", "off_grid_pin", "non_boundary_pin",
-                           "pin_overlap", "pin_net_membership")}
+                           "pin_overlap", "pin_net_membership", "outside_die_pin")}
+    if pdk_cells:
+        from .geometry import all_macro_pin_boxes, macro_pin_rectangles
+        for instance, pin, box in all_macro_pin_boxes(
+                placement, macro_pin_rectangles(pdk_cells)):
+            if box[0] < x0 or box[1] < y0 or box[2] > x1 or box[3] > y1:
+                report("outside_die_pin", f"{instance}.{pin}",
+                       f"placed LEF pin outside die: {instance}.{pin}")
     return {"valid": not errors, "errors": errors, **counts,
             "overlaps": counts["overlap"], "utilization": occupied / core if core else 0.0}

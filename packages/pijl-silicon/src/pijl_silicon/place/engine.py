@@ -11,6 +11,7 @@ from importlib import import_module
 import numpy as np
 
 from .model import Cell, Placement, Row, PlacedCell, congestion, hpwl, validity
+from .geometry import Origin, corner_for_origin, origin_for_corner
 
 class PlacementError(ValueError):
     """The input cannot produce a legal physical placement."""
@@ -164,10 +165,6 @@ def _pin_obstructions(pdk, rows, cells, unit):
     layers = _layer_models(pdk)
     names = {layer.name: layer.index for layer in layers}
     obstructions = {layer.index: [] for layer in layers}
-
-    class Origin:
-        def __init__(self, x, y):
-            self.x, self.y = x, y
 
     for cell in cells:
         macro = macros[cell.cell.macro]
@@ -411,12 +408,11 @@ def initial_placement(netlist: dict, pdk, *, seed: int = 0) -> Placement:
         raise ValueError(f"{pdk.name}: cells do not fit CORE site {site_name}: {bad[:3]}")
     # 70% area utilization, rounded outwards to whole rows/sites.
     area = sum(c.width * c.height for c in cells)
-    boundary_bits = max((sum(int(port.get("width", 1))
-                             for port in netlist.get(key, ()))
-                         for key in ("inputs", "outputs")), default=0)
-    min_rows = max(1, math.ceil(boundary_bits * sh /
-                                max(1, _boundary_track(pdk)[0])))
-    row_count = max(min_rows, math.ceil(math.sqrt(max(1, area) / 0.70) / sh))
+    # Size the core from cell area.  Boundary capacity scales with core
+    # height and is checked by _pins; treating each port as a whole extra
+    # band of rows made a one-cell design seven rows tall (and fourteen for
+    # a two-bit port), destroying routing length without adding useful sites.
+    row_count = max(1, math.ceil(math.sqrt(max(1, area) / 0.70) / sh))
     sites = max(1, max(c.width // sw for c in cells))
     used = [0] * row_count
     for c in cells:
@@ -427,14 +423,17 @@ def initial_placement(netlist: dict, pdk, *, seed: int = 0) -> Placement:
     # routing escape channel, not a change to cell dimensions or utilization
     # acceptance; it prevents a leftmost power rail from sealing the ports.
     sites += 1
-    width, height = sites * sw, row_count * sh
+    # A physical core halo contains real LEF substrate/power shapes which
+    # intentionally extend beyond the macro outline at row ends.  Macro
+    # outlines still occupy only the declared rows and sites.
+    width, height = (sites + 2) * sw, (row_count + 2) * sh
     die = (0, 0, width, height)
-    rows = tuple(Row(f"ROW_{i}", site_name, 0, i * sh, sites, "FS" if i % 2 else "N")
-                 for i in range(row_count))
+    rows = tuple(Row(f"ROW_{i}", site_name, sw, (i + 1) * sh, sites,
+                     "FS" if i % 2 else "N") for i in range(row_count))
     rng = np.random.default_rng(seed)
     order = list(range(len(cells)))
     rng.shuffle(order)
-    offsets = [0] * row_count
+    offsets = [sw] * row_count
     locations = {}
     for index in order:
         target = min(range(row_count), key=lambda i: (offsets[i], i))
@@ -443,9 +442,12 @@ def initial_placement(netlist: dict, pdk, *, seed: int = 0) -> Placement:
             target = min(range(row_count), key=lambda i: (width - offsets[i], i))
         if offsets[target] + c.width > width:
             raise ValueError("internal row sizing failed")
-        locations[c.name] = (offsets[target], target * sh, "FS" if target % 2 else "N")
+        locations[c.name] = (offsets[target], (target + 1) * sh, "FS" if target % 2 else "N")
         offsets[target] += c.width
-    placed = tuple(PlacedCell(c, *locations[c.name]) for c in cells)
+    placed = tuple(PlacedCell(
+        c, *origin_for_corner(locations[c.name][0], locations[c.name][1],
+                              c.width, c.height, locations[c.name][2]),
+        locations[c.name][2]) for c in cells)
     try:
         pins = _pins(pdk, netlist, die, rows, sw, sh, placed)
     except PlacementError:
@@ -539,12 +541,16 @@ def optimize(placement: Placement, *, iterations: int | None = None) -> Placemen
             if isinstance(key, int):
                 incident[key].append(ni)
 
+    def center(p):
+        box = corner_for_origin(p.x, p.y, p.cell.width, p.cell.height, p.orientation)
+        return box[0] + box[2], box[1] + box[3]
+
     def net_value(ni: int) -> int:
         points = []
         for key in connections[ni]:
             if isinstance(key, int):
                 p = current.cells[key]
-                points.append((2 * p.x + p.cell.width, 2 * p.y + p.cell.height))
+                points.append(center(p))
             else:
                 pin = next(p for p in current.pins if "PIN:" + p["name"] == key)
                 points.append((2 * pin["x"], 2 * pin["y"]))
@@ -569,7 +575,7 @@ def optimize(placement: Placement, *, iterations: int | None = None) -> Placemen
         for key in connections[ni]:
             if isinstance(key, int):
                 p = current.cells[key]
-                points.append((2 * p.x + p.cell.width, 2 * p.y + p.cell.height))
+                points.append(center(p))
             else:
                 pin = next(p for p in current.pins if "PIN:" + p["name"] == key)
                 points.append((2 * pin["x"], 2 * pin["y"]))
@@ -672,17 +678,22 @@ def _repack(rows, cells, sw):
     # quadratic in core height on the 952-cell register file).
     row_at_y = {row.y: i for i, row in enumerate(rows)}
     for p in cells:
-        row = row_at_y.get(p.y)
+        box = corner_for_origin(p.x, p.y, p.cell.width, p.cell.height, p.orientation)
+        row = row_at_y.get(box[1])
         if row is None:
-            row = min(range(len(rows)), key=lambda i: abs(rows[i].y - p.y))
+            row = min(range(len(rows)), key=lambda i: abs(rows[i].y - box[1]))
         grouped[row].append(p)
     result = []
     for i, row in enumerate(rows):
         offset = row.x
-        for p in sorted(grouped[i], key=lambda p: (p.x, p.cell.name)):
+        for p in sorted(grouped[i], key=lambda p: (corner_for_origin(
+                p.x, p.y, p.cell.width, p.cell.height, p.orientation)[0], p.cell.name)):
             if offset + p.cell.width > row.x + row.count * sw:
                 raise ValueError("row overflow during legalization")
-            result.append(PlacedCell(p.cell, offset, row.y, row.orientation))
+            result.append(PlacedCell(
+                p.cell, *origin_for_corner(offset, row.y, p.cell.width,
+                                            p.cell.height, row.orientation),
+                row.orientation))
             offset += p.cell.width
     return tuple(sorted(result, key=lambda p: p.cell.name))
 
@@ -708,15 +719,17 @@ def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
             width = max((c.cell.width for c in initial.cells), default=initial.site_width)
             max_used = 0
             for row in initial.rows:
-                used = sum(c.cell.width for c in initial.cells if c.y == row.y)
+                used = sum(c.cell.width for c in initial.cells
+                           if corner_for_origin(c.x, c.y, c.cell.width, c.cell.height,
+                                                c.orientation)[1] == row.y)
                 max_used = max(max_used, used)
             row_halo = max((row.x for row in initial.rows), default=0)
-            width = max(width + row_halo,
-                        int(np.ceil((max_used / utilization + row_halo) /
+            width = max(width + 2 * row_halo,
+                        int(np.ceil((max_used / utilization + 2 * row_halo) /
                                     initial.site_width)) * initial.site_width)
             initial.die_area = (0, 0, width, initial.die_area[3])
             initial.rows = tuple(Row(r.name, r.site, r.x, r.y,
-                                     width // initial.site_width,
+                                     (width - 2 * row_halo) // initial.site_width,
                                      r.orientation) for r in initial.rows)
             initial.pins = _pins(pdk, expanded, initial.die_area, initial.rows,
                                  initial.site_width, initial.site_height, initial.cells)
