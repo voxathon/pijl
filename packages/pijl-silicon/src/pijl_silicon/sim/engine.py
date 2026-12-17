@@ -179,7 +179,16 @@ class SwitchSimulator:
         """
         high = np.zeros(len(values), dtype=np.float64)
         low = np.zeros(len(values), dtype=np.float64)
-        gate_values = self._last if self._last is not None else values
+        definite_high = np.zeros(len(values), dtype=np.float64)
+        definite_low = np.zeros(len(values), dtype=np.float64)
+        gate_values = (self._last if self._last is not None else values).copy()
+        # Known supplies/inputs dominate any retained X gate label.
+        for node in np.flatnonzero(sources):
+            gate_values[node] = values[node]
+            if values[node] == 0:
+                definite_low[node] = INPUT_STRENGTH
+            elif values[node] == 1:
+                definite_high[node] = INPUT_STRENGTH
         gate_levels = gate_values[self._g]
         on = self._on(gate_levels)
         uncertain = self._uncertain(gate_levels)
@@ -189,9 +198,11 @@ class SwitchSimulator:
         while pending:
             node, drive_strength, value = pending.pop()
             best = low if value == 0 else high
+            definite = definite_low if value == 0 else definite_high
             if drive_strength <= best[node]:
                 continue
             best[node] = drive_strength
+            definite[node] = max(definite[node], drive_strength)
             for device in np.flatnonzero(on & ((self._a == node) | (self._b == node))):
                 other = self._b[device] if self._a[device] == node else self._a[device]
                 if sources[other]:
@@ -199,6 +210,21 @@ class SwitchSimulator:
                 propagated = drive_strength * attenuation[device]
                 if propagated > 0:
                     pending.append((int(other), propagated, value))
+        # A supply whose rail is also the device gate is a known diode pull,
+        # not an uncertain self-loop.  This is a topology/source property and
+        # is independent of the current iterative label at the gate.
+        for device in np.flatnonzero(self._diode):
+            a, b, gate = int(self._a[device]), int(self._b[device]), int(self._g[device])
+            if a == gate and sources[a] and not sources[b] and values[a] in (0, 1):
+                target = high if values[a] == 1 else low
+                definite = definite_high if values[a] == 1 else definite_low
+                target[b] = max(target[b], INPUT_STRENGTH * attenuation[device])
+                definite[b] = max(definite[b], INPUT_STRENGTH * attenuation[device])
+            if b == gate and sources[b] and not sources[a] and values[b] in (0, 1):
+                target = high if values[b] == 1 else low
+                definite = definite_high if values[b] == 1 else definite_low
+                target[a] = max(target[a], INPUT_STRENGTH * attenuation[device])
+                definite[a] = max(definite[a], INPUT_STRENGTH * attenuation[device])
         # An X gate does not select a polarity.  If an uncertain channel
         # connects a driven component to a node, retain both possible drives;
         # a single 0 or 1 here would incorrectly manufacture logic state.
@@ -208,6 +234,12 @@ class SwitchSimulator:
             # an unknown channel.  Ordinary pass gates remain bidirectional.
             if self._diode[device]:
                 a, b = self._a[device], self._b[device]
+                gate = self._g[device]
+                # A supply tied to its own gate is handled above as a known
+                # pull.  Reflecting the output back through that same X gate
+                # would add an opposite conditional polarity to the pull.
+                if gate in (self._a[device], self._b[device]) and sources[gate]:
+                    continue
                 if self._g[device] == a:
                     a, b = b, a
                 if high[a] > 0:
@@ -219,15 +251,37 @@ class SwitchSimulator:
                 if sources[node]:
                     continue
                 other = self._b[device] if self._a[device] == node else self._a[device]
-                if high[other] > 0 or low[other] > 0:
+                if self._g[device] in (self._a[device], self._b[device]):
+                    if high[other] > 0:
+                        high[node] = max(high[node], high[other] * attenuation[device])
+                    if low[other] > 0:
+                        low[node] = max(low[node], low[other] * attenuation[device])
+                elif high[other] > 0 or low[other] > 0:
                     possible = INPUT_STRENGTH * attenuation[device]
                     high[node] = max(high[node], possible)
                     low[node] = max(low[node], possible)
+        # A value reached only through a channel which is currently uncertain
+        # is conditional on that channel conducting.  It is not a simultaneous
+        # 0-and-1 drive.  Resolve the supplied polarity against the opposite
+        # possibility, but let definite paths override a conditional one.
+        for node in range(len(values)):
+            if sources[node]:
+                continue
+            if (definite_high[node] > definite_low[node] and
+                    definite_high[node] >= low[node]):
+                high[node] = definite_high[node]
+                low[node] = 0
+            elif (definite_low[node] > definite_high[node] and
+                  definite_low[node] >= high[node]):
+                high[node] = 0
+                low[node] = definite_low[node]
+            elif high[node] > definite_high[node] or low[node] > definite_low[node]:
+                high[node] = low[node] = max(high[node], low[node])
         strength = np.maximum(high, low)
         for node in range(len(values)):
             if sources[node]:
                 continue
-            if high[node] == low[node] and high[node] > 0:
+            if high[node] > 0 and low[node] > 0:
                 values[node] = 2
             elif high[node] > low[node]:
                 values[node] = 1
