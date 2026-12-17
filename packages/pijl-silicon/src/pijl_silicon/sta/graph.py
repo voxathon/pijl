@@ -262,6 +262,29 @@ class _Engine:
         components.sort()
         return components
 
+    def _load_for_arc(self, net: str | None, output_transition: str,
+                      sense: str) -> float:
+        """Select receiving-pin capacitance from the propagated input edge."""
+        if net is None or net not in self.net_loads:
+            return 0.0
+        _, loads = self.netlist.nets[net]
+        # Liberty edge capacitance is indexed by the *driver's* output edge;
+        # it is not the logical edge after a receiving inverter.  OpenSTA uses
+        # the same convention for lumped-cap load accounting.
+        input_transition = output_transition
+        result = self.net_loads[net]
+        for node in loads:
+            if "." not in node:
+                continue
+            cell_name, pin = node.rsplit(".", 1)
+            if cell_name in self.netlist.cartoons:
+                continue
+            scalar = self.library.pin_capacitance(self.netlist.cells[cell_name], pin)
+            edge = self.library.pin_capacitance_for_transition(
+                self.netlist.cells[cell_name], pin, input_transition)
+            result += edge - scalar
+        return result
+
     def _arc_candidates(self, cell: str, output: str, related: str,
                         launch: PinState, load: float, launch_slew: float | None = None,
                         base_arrival: float | None = None, wire_delay: float = 0.0) -> list[tuple[str, Transition, Arc, tuple[str, ...]]]:
@@ -297,9 +320,11 @@ class _Engine:
                     delay_table = arc.delay.get(f"cell_{output_transition}")
                     if delay_table is None:
                         continue
-                    delay = self.library.table_seconds(delay_table, input_slew, load)
+                    arc_load = self._load_for_arc(self.output_net(f"{cell}.{output}"),
+                                                  output_transition, arc.sense)
+                    delay = self.library.table_seconds(delay_table, input_slew, arc_load)
                     transition_table = arc.transition.get(f"{output_transition}_transition")
-                    transition = (self.library.table_seconds(transition_table, input_slew, load)
+                    transition = (self.library.table_seconds(transition_table, input_slew, arc_load)
                                   if transition_table is not None else None)
                     extrapolated = tuple(sorted(set(delay.extrapolated) |
                                                 (set(transition.extrapolated) if transition else ())))

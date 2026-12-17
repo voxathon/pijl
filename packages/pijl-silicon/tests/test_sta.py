@@ -275,11 +275,13 @@ def test_real_sky130_and_ihp_liberty_sequential_paths(pdk_name, lib_suffix, inv,
     assert [arc["cell"] for arc in path["arcs"]] == [ff, inv]
     assert len(report["paths"]) == 2
     # Independently recompute launch, inverter delay and setup from installed tables.
-    q_cap = library.pin_capacitance(inv, inv_in) + 1e-15
-    d_cap = library.pin_capacitance(ff, "D")
+    # DFF Q rises and therefore presents the inverter's characterized rise
+    # input capacitance (not its scalar pin capacitance) on this path.
+    q_cap = library.pin_capacitance_for_transition(inv, inv_in, "rise") + 1e-15
+    lt, it = path["arcs"][0]["output_transition"], path["arcs"][-1]["output_transition"]
+    d_cap = library.pin_capacitance_for_transition(ff, "D", it)
     launch_arc = next(a for a in library.arcs[(ff, "Q")] if a.sequential_launch and a.related_pin == "CLK")
     inv_arc = next(a for a in library.arcs[(inv, inv_out)] if a.related_pin == inv_in)
-    lt, it = path["arcs"][0]["output_transition"], path["arcs"][-1]["output_transition"]
     launch = library.table_seconds(launch_arc.delay[f"cell_{lt}"], 0.02e-9, q_cap).value
     launch_slew = library.table_seconds(launch_arc.transition[f"{lt}_transition"], 0.02e-9, q_cap).value
     inv_delay = library.table_seconds(inv_arc.delay[f"cell_{it}"], launch_slew, d_cap).value
@@ -708,3 +710,37 @@ def test_gf180_register_loop_matches_independent_opensta(gf_library) -> None:
     assert report["max_clock_hz"] * 4.351460695266e-9 == pytest.approx(1.0, abs=2e-5)
     assert path["contains_cartoon"] is False
     assert path["setup_extrapolated"] == []
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("pdk_name,cell,expected", [
+    ("sky130", "sky130_fd_sc_hd__inv_1", {
+        ("u0", "fall"): (0.024043792859, 0.015706932172),
+        ("u0", "rise"): (0.035743277520, 0.029868455604),
+        ("u1", "fall"): (0.033060368150, 0.023062748834),
+        ("u1", "rise"): (0.042105156928, 0.040906466544),
+        "arrival": 0.068803646067,
+    }),
+])
+def test_real_two_inverter_chains_match_independent_opensta(
+        pdk_name, cell, expected) -> None:
+    """Sky130 OpenSTA 3.2.0 a259399 lumped-cap chain agreement."""
+    pdk = load(pdk_name)
+    library = read_timing_library(pdk.cell_lib_path)
+    design = netlist(
+        [("u0", cell), ("u1", cell)],
+        [net("a", {"pin": "a"}, [endpoint("u0", "A")]),
+         net("n1", endpoint("u0", "Y"), [endpoint("u1", "A")]),
+         net("y", endpoint("u1", "Y"), [{"pin": "y"}])], ["a"], ["y"])
+    report = analyze(design, library, input_slew_s=20e-12,
+                     output_loads_f={"y": 3.743e-15})
+    for arc in report["arc_delays"]:
+        stage = arc["from"].split(".", 1)[0]
+        delay_ns, slew_ns = expected[(stage, arc["output_transition"])]
+        assert arc["delay_s"] * 1e9 == pytest.approx(delay_ns, abs=2e-5)
+        assert arc["output_slew_s"] * 1e9 == pytest.approx(slew_ns, abs=2e-5)
+        assert arc["extrapolated"] == []
+    assert report["critical_path"]["arrival_s"] * 1e9 == pytest.approx(
+        expected["arrival"], abs=2e-5)
+    assert report["critical_path"]["contains_cartoon"] is False
+    assert report["diagnostics"] == []

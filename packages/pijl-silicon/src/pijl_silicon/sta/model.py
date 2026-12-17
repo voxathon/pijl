@@ -285,6 +285,24 @@ class TimingLibrary:
             raise TimingError(f"{cell}.{pin}: Liberty input capacitance is missing")
         return _finite(value, f"{cell}.{pin} capacitance") * self.capacitance_unit_f
 
+    def pin_capacitance_for_transition(self, cell: str, pin: str,
+                                       transition: str | None) -> float:
+        """Return characterized input capacitance for the receiving edge.
+
+        Liberty rise_capacitance/fall_capacitance refine the scalar pin value;
+        an absent edge-specific value deliberately falls back to that scalar.
+        """
+        if transition not in (None, "rise", "fall"):
+            raise TimingError(f"unknown input transition {transition!r}")
+        group = self.cell(cell).pins.get(pin)
+        if group is None:
+            raise TimingError(f"{cell}: no Liberty pin {pin!r}")
+        if transition is not None:
+            value = group.get(f"{transition}_capacitance")
+            if value is not None:
+                return _finite(value, f"{cell}.{pin} {transition}_capacitance") * self.capacitance_unit_f
+        return self.pin_capacitance(cell, pin)
+
     def output_slew_s(self, transition_table_value_s: float) -> float:
         """Convert a Liberty transition-table value to physical 30--70% slew.
 
