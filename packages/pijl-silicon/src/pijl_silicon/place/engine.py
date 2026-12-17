@@ -408,12 +408,11 @@ def initial_placement(netlist: dict, pdk, *, seed: int = 0) -> Placement:
         raise ValueError(f"{pdk.name}: cells do not fit CORE site {site_name}: {bad[:3]}")
     # 70% area utilization, rounded outwards to whole rows/sites.
     area = sum(c.width * c.height for c in cells)
-    boundary_bits = max((sum(int(port.get("width", 1))
-                             for port in netlist.get(key, ()))
-                         for key in ("inputs", "outputs")), default=0)
-    min_rows = max(1, math.ceil(boundary_bits * sh /
-                                max(1, _boundary_track(pdk)[0])))
-    row_count = max(min_rows, math.ceil(math.sqrt(max(1, area) / 0.70) / sh))
+    # Size the core from cell area.  Boundary capacity scales with core
+    # height and is checked by _pins; treating each port as a whole extra
+    # band of rows made a one-cell design seven rows tall (and fourteen for
+    # a two-bit port), destroying routing length without adding useful sites.
+    row_count = max(1, math.ceil(math.sqrt(max(1, area) / 0.70) / sh))
     sites = max(1, max(c.width // sw for c in cells))
     used = [0] * row_count
     for c in cells:

@@ -637,3 +637,18 @@ def test_real_lef_pin_bounds_and_orientation_origins(pdk_name):
     for cell, pin, box in boxes:
         assert result.die_area[0] <= box[0] < box[2] <= result.die_area[2], (cell, pin, box)
     assert all(p.x > 0 for p in result.cells if p.orientation == "FS")
+
+
+def test_single_cell_core_is_not_inflated_by_boundary_track_count():
+    """Regression for 89efff960e: port capacity is not a row multiplier."""
+    source = ROOT / "designs/inverter/v1/generic.json"
+    result = place(load("gf180mcu"), json.loads(source.read_text()), seed=0, iterations=0)
+    assert len(result.rows) == 1
+    assert result.die_area == (0, 0, 10080, 23520)
+    assert [(cell.x, cell.y, cell.orientation) for cell in result.cells] == [(1120, 7840, "N")]
+    assert [(pin["name"], pin["x"], pin["y"]) for pin in result.pins] == [
+        ("a", 0, 11200), ("y", 10080, 12320)]
+    assert validity(result)["valid"]
+    assert result.dumps_def() == place(
+        load("gf180mcu"), json.loads(source.read_text()), seed=0,
+        iterations=0).dumps_def()
