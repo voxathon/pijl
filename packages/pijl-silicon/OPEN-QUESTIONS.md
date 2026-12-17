@@ -265,6 +265,43 @@ Full oracle suite after the two oracle-only fixes:
 -q --tb=short`. No physical-clean, LVS parity, stage, score, freeze or
 sign-off conclusion follows.
 
+## OQ-004/006 execution update — 2026-12-17, not a freeze or sign-off
+
+The dead `ff35f29b23` handoff changed the expected GF180 routed GDS hash to
+`594bed...`; that change is rejected.  The actual first tested route delta is
+`a8337d651f`: filtering same-net obstacles *before* terminal-access
+partitioning changes the seed-0 GDS from the original
+`854c0b53fdd6492410cb981efb9b7493b84726c183c98c1693d9e51a8e51be27`
+to `594bed...`.  Restoring the pre-`a8337d` placement of the same-net owner
+check *inside* the `for part in parts` loop restores the original hash.  This
+is a source diagnosis, not authority to replace the route owner's tests or to
+claim stage completion.
+
+A second independent failure was hidden by long worktree paths: Debian netgen
+1.5.133 aborts with `*** buffer overflow detected ***` when a path plus space
+plus cell-name command word exceeds 202 characters.  Oracle commit
+`921f24cf1b` uses verified workspace-relative symlinks only for such words;
+it preserves exact netlist bytes and all positive/negative predicates.  With
+that invocation fix and the pre-`a8337d` grid partition, two clean archives
+(`/tmp/o74bc1`, `/tmp/o74bc2`) each ran:
+```
+PDK_ROOT=/opt/pdks DISPLAY=:99 \
+PYTHONPATH=packages/pijl-silicon/src:packages/pijl-silicon/oracle \
+uv run --no-project --with numpy --with scipy --with pytest python -m pytest \
+packages/pijl-silicon/tests/test_oracle.py -q --tb=short \
+-k 'Gf180ResolvedShortControl and real_magic_and_netgen'
+```
+Results were `1 passed, 83 deselected in 51.49s` and `1 passed, 83
+deselected in 54.52s`.  Both asserted the original `854c0b...` GDS and the
+original short-control `comp.out` SHA-256
+`750c256a7795b6ac5c74e971d677b44f0566d3d1e3a963a28ffe1ce614095dc8`.
+Magic DRC was clean; the positive control had explicit unique circuit/netlist
+matches; both open and injected-short controls completed as explicit valid
+mismatches with `not_checked_reported=false`.  This establishes execution
+reproducibility for that candidate, not fixture freezing, oracle sign-off,
+or a green route/stage claim.  Current main without the one-hunk route
+correction remains expected-hash RED.
+
 ## OQ-008 — IRSIM display path works, but Debian deck/invocation issues remain
 
 With the host Xvfb, `DISPLAY=:99` removes the former Tk `no display name`

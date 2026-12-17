@@ -1385,12 +1385,11 @@ class Gf180ResolvedShortControlTests(unittest.TestCase):
                                        "--seed", "0", "--def", str(root / "routed.def"),
                                        "--gds", str(root / "routed.gds"),
                                        "--json", str(root / "routed.json")]), 0)
-            # Current-main placement 89efff9 deliberately legalizes this
-            # boundary-pin case with a larger die and different legal route.
-            # Its deterministic output supersedes, but does not rewrite, the
-            # earlier 854c0b... execution recorded in OPEN-QUESTIONS.md.
+            # Keep the original deterministic control identity.  This is not
+            # a baseline regenerated from the latest route output; a routing
+            # change must be independently reviewed before this can pass.
             self.assertEqual(hashlib.sha256((root / "routed.gds").read_bytes()).hexdigest(),
-                             "594bed0bbfdbb40b933417ff565f5cbc566b0972afad0a5ce462b919bac0f8c1")
+                             "854c0b53fdd6492410cb981efb9b7493b84726c183c98c1693d9e51a8e51be27")
             pair = controls.compare(ORACLE / "gf180_inverter_resolved_controls_v1",
                                     root / "routed.gds", root / "clean-open",
                                     pdk_root=Path("/opt/pdks"), magic="/usr/local/bin/magic",
