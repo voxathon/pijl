@@ -185,18 +185,18 @@ def test_real_routed_wrapper_multipdk_public_ports_and_rc(tmp_path, family, expe
 
     result = extract(tmp_path / "routed.gds", process, top=routed.document.design)
     assert tuple(d.model for d in result.devices) == expected_models
-    assert [d.terminals[:3] for d in result.devices] == [("y", "a", "VGND" if family == "sky130" else "VSS"),
-                                                          ("y", "a", "VPWR" if family == "sky130" else "VDD")]
-    assert set(result.ports) == ({"a", "y", "VGND", "VPWR", "VPB", "VNB"} if family == "sky130"
-                                 else {"a", "y", "VSS", "VDD"})
+    assert [d.terminals[:3] for d in result.devices] == [("Y", "A", "VGND" if family == "sky130" else "VSS"),
+                                                          ("Y", "A", "VPWR" if family == "sky130" else "VDD")]
+    assert set(result.ports) == ({"A", "Y", "VGND", "VPWR", "VPB", "VNB"} if family == "sky130"
+                                 else {"A", "Y", "VSS", "VDD"})
     by_name = {net["name"]: net for net in result.nets}
-    assert by_name["a"]["labels"] == ["A", "a"]
-    assert by_name["y"]["labels"] == ["Y", "y"]
+    assert by_name["A"]["labels"] == ["A"]
+    assert by_name["Y"]["labels"] == ["Y"]
     assert all(net["resistance_ohm"] is None for net in result.nets)
 
     rc = extract_routed_rc(routed, tmp_path / "routed.gds", process)
     assert rc["status"] == "complete"
-    assert rc["coverage"]["coupling_capacitance"] is False
+    assert rc["coverage"]["coupling_capacitance"] is True
     assert len(rc["nets"]) == 2
     assert all(edge["resistance_ohm"] > 0 for net in rc["nets"] for edge in net["edges"])
 
