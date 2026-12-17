@@ -602,6 +602,11 @@ def _top_pin_geometry(pin, layers: Sequence[RoutingLayer], unit: int):
         if len(numbers) == 4:
             rect = (min(numbers[0], numbers[2]), min(numbers[1], numbers[3]),
                     max(numbers[0], numbers[2]), max(numbers[1], numbers[3]))
+    if rect is not None:
+        # DEF PINS layer rectangles are relative to the placement origin,
+        # just like LEF PORT rectangles.  Convert them to absolute database
+        # coordinates before using them as physical top-pin blockers/access.
+        rect = (rect[0] + x, rect[1] + y, rect[2] + x, rect[3] + y)
     if rect is None:
         width = pin.value("WIDTH")
         half = max(1, int(round(float(width) * unit)) if width is not None

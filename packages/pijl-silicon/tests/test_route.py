@@ -189,7 +189,7 @@ END DESIGN
     pin = d.pins[0]
     point, rect = _top_pin_geometry(pin, (RoutingLayer("Metal1", 0, "HORIZONTAL", 1, 0, .2, .2),), 1000)
     assert point == Point(0, 3000, 4000)
-    assert rect == (0, 0, 100, 200)
+    assert rect == (3000, 4000, 3100, 4200)
 
 
 def test_same_net_pin_ownership_does_not_turn_foreign_pin_into_access():
