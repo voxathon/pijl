@@ -12,7 +12,8 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from fractions import Fraction
-from typing import TYPE_CHECKING
+import re
+from typing import TYPE_CHECKING, Mapping
 
 import numpy as np
 
@@ -36,6 +37,11 @@ class GDSGeometry:
     labels: dict[str, dict[str, tuple[tuple[int, int, int, int], ...]]] = field(
         default_factory=dict
     )
+    # Additive Magic contact images. Raw paint in ``polygons`` is deliberately
+    # unchanged: the DRC consumer opts into these exact selector bindings.
+    contact_images: dict[str, tuple[tuple[int, int, int, int], ...]] = field(
+        default_factory=dict
+    )
 
     def as_dict(self) -> dict:
         return {
@@ -47,6 +53,7 @@ class GDSGeometry:
                 for source, by_text in sorted(self.labels.items())
             },
             "layer_counts": self.layer_counts,
+            "contact_image_counts": {name: len(boxes) for name, boxes in sorted(self.contact_images.items())},
             "ignored_identities": [
                 {"layer": layer, "datatype": datatype, "shapes": count}
                 for layer, datatype, count in self.ignored_identities
@@ -83,6 +90,181 @@ def _bind_sky130_coreli(resolver) -> None:
         raise ValueError("installed sky130 core-LI CIF definition is missing")
     resolver.definitions["CORELI"] = definition
     resolver.definition_sequences["CORELI"] = (definition,)
+
+
+_MAGIC_INTEGER = re.compile(r"[+-]?[0-9]+")
+
+
+@dataclass(frozen=True, slots=True)
+class WiringContact:
+    """One installed Magic wiring contact, in source wiring units."""
+
+    contact: str
+    size: int
+    layer1: str
+    surround1: int
+    layer2: str
+    surround2: int
+    extend1: int = 0
+    extend2: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class WiringSpec:
+    contacts: tuple[WiringContact, ...]
+    scalefactor: int
+
+
+def _magic_section(text: str, wanted: str) -> list[tuple[int, str]]:
+    """Read a tech section without normalising its declaration grammar."""
+    current: list[tuple[int, str]] | None = None
+    found: list[list[tuple[int, str]]] = []
+    for lineno, original in enumerate(text.splitlines(), 1):
+        stripped = original.strip()
+        # sky130 indents planes entries but writes wiring contacts at column
+        # zero. A section name is a single bare token; declarations remain in
+        # the active section regardless of their indentation.
+        if not original[:1].isspace() and len(stripped.split()) == 1:
+            if current is not None and stripped != "end":
+                found.append(current)
+                current = None
+            if current is None:
+                current = [] if stripped == wanted else None
+        if current is not None and stripped not in {wanted, "end"}:
+            content = stripped.split("#", 1)[0].strip()
+            if content:
+                current.append((lineno, content))
+    if current is not None:
+        found.append(current)
+    if len(found) != 1:
+        raise ValueError(f"Magic tech must contain exactly one {wanted} section")
+    return found[0]
+
+
+def magic_wiring(text: str) -> WiringSpec:
+    """Parse Magic's documented 7/9-token wiring declarations exactly."""
+    lines = _magic_section(text, "wiring")
+    scalefactor = 1
+    contacts: list[WiringContact] = []
+    for lineno, line in lines:
+        words = line.split()
+        if words[0] == "scalefactor":
+            if len(words) != 2 or not _MAGIC_INTEGER.fullmatch(words[1]):
+                raise ValueError(f"invalid Magic wiring scalefactor at line {lineno}")
+            scalefactor = int(words[1])
+            if scalefactor <= 0:
+                raise ValueError("Magic wiring scalefactor must be positive")
+            continue
+        if words[0] != "contact" or len(words) not in (7, 9):
+            raise ValueError(f"Magic wiring line {lineno} must have 7 or 9 arguments")
+        extended = len(words) == 9
+        numeric_indices = (2, 4, 5, 7, 8) if extended else (2, 4, 6)
+        if any(not _MAGIC_INTEGER.fullmatch(words[index]) for index in numeric_indices):
+            raise ValueError(f"non-integer Magic wiring dimension at line {lineno}")
+        contact = WiringContact(
+            words[1], int(words[2]), words[3], int(words[4]),
+            words[6] if extended else words[5], int(words[7] if extended else words[6]),
+            int(words[5]) if extended else 0, int(words[8]) if extended else 0,
+        )
+        if contact.size <= 0 or min(contact.surround1, contact.surround2,
+                                    contact.extend1, contact.extend2) < 0:
+            raise ValueError(f"invalid Magic wiring dimension at line {lineno}")
+        contacts.append(contact)
+    return WiringSpec(tuple(contacts), scalefactor)
+
+
+def magic_plane_aliases(text: str) -> dict[str, tuple[str, ...]]:
+    """Return every Magic tile-plane spelling and its canonical peer names."""
+    result: dict[str, tuple[str, ...]] = {}
+    for lineno, line in _magic_section(text, "planes"):
+        names = tuple(word.strip() for word in line.split(",") if word.strip())
+        if not names:
+            raise ValueError(f"empty Magic plane declaration at line {lineno}")
+        for name in names:
+            if name in result:
+                raise ValueError(f"duplicate Magic plane alias {name!r}")
+            result[name] = names
+    return result
+
+
+def magic_type_planes(text: str) -> dict[str, tuple[str, ...]]:
+    """Map each tile type to the canonical plane declared in ``types``."""
+    planes = magic_plane_aliases(text)
+    result: dict[str, tuple[str, ...]] = {}
+    for lineno, line in _magic_section(text, "types"):
+        words = line.split()
+        if len(words) < 2:
+            raise ValueError(f"invalid Magic type declaration at line {lineno}")
+        plane_name = words[0].lstrip("-")
+        if plane_name not in planes:
+            raise ValueError(f"Magic type {plane_name!r} has no declared plane")
+        for name in words[1].split(","):
+            if name in result and result[name] != planes[plane_name]:
+                raise ValueError(f"Magic tile type {name!r} has multiple planes")
+            result[name] = planes[plane_name]
+    # A wiring layer can itself be a plane name (rather than a tile type).
+    for name, peer_names in planes.items():
+        result.setdefault(name, peer_names)
+    return result
+
+
+def _border_nm(value: int, wiring_scale: int, internal_nm: int) -> int:
+    """Convert source units through Magic's ceil-to-internal-unit operation."""
+    if internal_nm <= 0:
+        raise ValueError("CIF internal scale must be positive")
+    # WireSurround uses WireUnits/source-units per internal unit, rounding up.
+    # Convert the resulting exact rational to nm without binary float error.
+    border = Fraction(-(-value // wiring_scale) * internal_nm)
+    if border.denominator != 1:
+        raise ValueError("contact border is not integral on the nanometre grid")
+    return int(border)
+
+
+def contact_plane_images(
+    resolver,
+    tech_text: str,
+) -> dict[str, tuple[tuple[int, int, int, int], ...]]:
+    """Derive Magic contact/plane images from classified CIF cut residues.
+
+    The contact selector (for example ``ndc``) resolves through the installed
+    CIF declarations to its classified cut (``ndcbase``), not a guessed raw
+    ``CONT`` identity. Each cut is expanded independently by the two wiring
+    surrounds. Route-only ``extend`` values are parsed but do not change this
+    static contact image. No raw LI or other paint is unioned into the result.
+    """
+    wiring = magic_wiring(tech_text)
+    aliases = magic_type_planes(tech_text)
+    images: dict[str, set[tuple[int, int, int, int]]] = {}
+    for declaration in wiring.contacts:
+        # A type-table alias (notably sky130 v4) resolves to the CIF contact.
+        contact = declaration.contact
+        try:
+            cuts = resolver.selector(contact)
+        except (KeyError, ValueError):
+            if contact in resolver.aliases:
+                for candidate in resolver.aliases[contact]:
+                    if candidate in resolver.contacts:
+                        contact = candidate
+                        cuts = resolver.selector(contact)
+                        break
+                else:
+                    continue
+            else:
+                continue
+        if contact not in resolver.contacts:
+            continue
+        for layer, surround in ((declaration.layer1, declaration.surround1),
+                                (declaration.layer2, declaration.surround2)):
+            plane = aliases.get(layer)
+            if plane is None:
+                raise ValueError(f"Magic wiring contact {contact!r} uses unknown plane {layer!r}")
+            border = _border_nm(surround, wiring.scalefactor, resolver.spec.scalefactor_nm)
+            for cut in cuts:
+                x0, y0, x1, y1 = (int(value) for value in cut)
+                box = (x0 - border, y0 - border, x1 + border, y1 + border)
+                for name in plane:
+                    images.setdefault(f"{contact}/{name}", set()).add(box)
+    return {name: tuple(sorted(boxes)) for name, boxes in sorted(images.items())}
 
 
 def _flush_path_polygons(shape) -> tuple[np.ndarray, ...]:
@@ -228,10 +410,12 @@ def gds_polygons(pdk: "Pdk", source, deck, *, top: str | None = None,
         for source, by_text in sorted(raw_labels.items())
     }
     _bind_sky130_coreli(resolver)
+    bound = resolver.with_geometry(raw_geometry, labels=labels)
+    contact_images = contact_plane_images(bound, resolver.spec.tech.read_text(encoding="utf-8"))
     # A complete raw layout legitimately contains layers this particular deck
     # does not reference. This relaxes only the raw-stream completeness check:
     # resolve_deck still requires every requested selector to resolve exactly.
-    resolved = resolver.with_geometry(raw_geometry, labels=labels).resolve_deck(
+    resolved = bound.resolve_deck(
         deck, allow_unused=True
     )
     result = {
@@ -249,7 +433,9 @@ def gds_polygons(pdk: "Pdk", source, deck, *, top: str | None = None,
             (layer, datatype, count) for (layer, datatype), count in sorted(ignored.items())
         ),
         ignored_shapes=sum(ignored.values()),
+        contact_images=contact_images,
     )
 
 
-__all__ = ["GDSGeometry", "gds_polygons"]
+__all__ = ["GDSGeometry", "WiringContact", "WiringSpec", "contact_plane_images",
+           "gds_polygons", "magic_plane_aliases", "magic_type_planes", "magic_wiring"]
