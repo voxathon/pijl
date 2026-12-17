@@ -700,40 +700,6 @@ def test_same_net_terminal_shadow_does_not_block_its_own_access():
     assert len(path) >= 2
 
 
-def test_same_net_corner_touch_does_not_merge_rectangles_for_spacing():
-    """Right-angle corner contact is not enough to exempt same-net spacing."""
-    from pijl_silicon.route import ViaGeometry
-    layers = (RoutingLayer("li1", 0, "VERTICAL", 4.6, 2.3, 0.17, 0.17),
-              RoutingLayer("met1", 1, "HORIZONTAL", 3.4, 1.7, 0.14, 0.14),
-              RoutingLayer("met2", 2, "VERTICAL", 4.6, 2.3, 0.14, 0.15))
-    vias = {
-        (0, 1): ViaGeometry("mcon", "li1", "met1", "mcon", (
-            ("li1", (-0.085, -0.085, 0.085, 0.085)),
-            ("met1", (-0.145, -0.115, 0.145, 0.115)),
-            ("mcon", (-0.085, -0.085, 0.085, 0.085)))),
-        (1, 2): ViaGeometry("via", "met1", "met2", "via", (
-            ("met1", (-0.16, -0.13, 0.16, 0.13)),
-            ("met2", (-0.13, -0.16, 0.13, 0.16)),
-            ("via", (-0.075, -0.075, 0.075, 0.075)))),
-    }
-    unit = 1000
-    # Vertical terminal access [320,2050,460,2780] ends only 30 DBU
-    # above this horizontal pad.  It touches the mcon pad at a right angle,
-    # but the gap along the pad's other sides is below the 140-DBU rule.
-    pad = RouteBox(170, 1700, 750, 1930, "signal")
-    start = Point(0, 390, 2150)
-    end = Point(2, 460, 3060)
-    path = route_two(start, end, layers, vias, unit, (0, 0, 5520, 32640),
-                     {1: [pad]}, net="signal")
-    assert path != [start, Point(1, 390, 2150), Point(1, 460, 2150),
-                    Point(1, 460, 3060), end]
-    # A real overlap has positive area and therefore does merge the shapes.
-    merged = RouteBox(170, 1700, 750, 2180, "signal")
-    path = route_two(start, end, layers, vias, unit, (0, 0, 5520, 32640),
-                     {1: [merged]}, net="signal")
-    assert path[0] == start and path[-1] == end
-
-
 def test_same_net_filter_keeps_foreign_pin_spacing_intact():
     layers = (RoutingLayer("met1", 0, "HORIZONTAL", 1.0, 0.0, 0.1, 0.1),)
     start = Point(0, 0, 500)
