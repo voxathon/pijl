@@ -57,6 +57,48 @@ def _raw_source_identities(pdk: "Pdk"):
     return resolver, by_identity
 
 
+def _flush_path_polygons(shape) -> tuple[np.ndarray, ...]:
+    """Convert a finite-width, flush-ended Manhattan path to closed polygons.
+
+    ``io.gds`` has already applied hierarchy transforms and exact unit scaling
+    to both the centreline and width.  The pinned sky130 standard-cell paths
+    have GDS's default flush ends (PATHTYPE absent or zero), so each segment
+    contributes exactly its centreline extent plus half the width on either
+    side.  Unsupported or fractional geometry remains a hard error.
+    """
+    where = f"raw source {shape.layer}/{shape.datatype} at {'/'.join(shape.path)}"
+    if shape.width is None or shape.width <= 0:
+        raise ValueError(f"GDS path on {where} has no positive finite width")
+    half, remainder = divmod(int(shape.width), 2)
+    if remainder:
+        raise ValueError(
+            f"GDS path on {where} has odd width {shape.width} in integer DBU"
+        )
+    points = np.asarray(shape.points, dtype=np.int64)
+    if len(points) < 2:
+        raise ValueError(f"GDS path on {where} has fewer than two points")
+
+    polygons = []
+    for start, end in zip(points[:-1], points[1:]):
+        x0, y0 = (int(value) for value in start)
+        x1, y1 = (int(value) for value in end)
+        if x0 != x1 and y0 != y1:
+            raise ValueError(f"GDS path on {where} has a non-Manhattan segment")
+        if x0 == x1 and y0 == y1:
+            raise ValueError(f"GDS path on {where} has a zero-length segment")
+        if y0 == y1:
+            left, right = sorted((x0, x1))
+            bottom, top = y0 - half, y0 + half
+        else:
+            bottom, top = sorted((y0, y1))
+            left, right = x0 - half, x0 + half
+        polygons.append(np.asarray(
+            [(left, bottom), (right, bottom), (right, top),
+             (left, top), (left, bottom)], dtype=np.int64
+        ))
+    return tuple(polygons)
+
+
 def gds_polygons(pdk: "Pdk", source, deck, *, top: str | None = None,
                  dbu_per_um: Fraction | int = 1000) -> GDSGeometry:
     """Resolve one deck against a GDS file/library and return exact nm polygons.
@@ -65,8 +107,9 @@ def gds_polygons(pdk: "Pdk", source, deck, *, top: str | None = None,
     same exact identity. The installed Magic CIF declarations, not this adapter,
     derive selectors such as ``alldiffmv``. An undeclared or unresolved selector
     remains a hard failure; it is never treated as an empty layer. Unreferenced
-    annotation/label identities are counted in diagnostics. Geometry kinds
-    unsupported by the DRC engine (including paths) are errors.
+    annotation/label identities are counted in diagnostics. Finite-width,
+    flush-ended Manhattan paths are converted to their exact physical polygons;
+    other geometry kinds unsupported by the DRC engine are errors.
     """
     from ..io.gds import GDSLibrary, read
     convert_to_dbu = globals().get("convert_to_dbu")
@@ -99,13 +142,16 @@ def gds_polygons(pdk: "Pdk", source, deck, *, top: str | None = None,
         if identity not in physical_identities:
             ignored[identity] += 1
             continue
-        if shape.kind != "boundary":
+        if shape.kind == "boundary":
+            raw_rectangles[identity].append(np.asarray(shape.points, dtype=np.int64))
+        elif shape.kind == "path":
+            raw_rectangles[identity].extend(_flush_path_polygons(shape))
+        else:
             raise ValueError(
                 f"GDS {shape.kind} on raw source {identity[0]}/{identity[1]} "
                 f"at {'/'.join(shape.path)} is not supported by the Manhattan "
                 "DRC geometry adapter"
             )
-        raw_rectangles[identity].append(np.asarray(shape.points, dtype=np.int64))
 
     # One immutable set of exact rectangles per CALMA identity. All source names
     # for that identity receive the same arrays; DerivedLayerResolver copies the

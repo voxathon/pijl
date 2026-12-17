@@ -216,3 +216,40 @@ def test_gds_adapter_still_rejects_unresolved_derived_selector(monkeypatch):
     with pytest.raises(UnresolvedSelectorError, match="not_a_real_magic_layer"):
         adapter.gds_polygons(load("gf180mcu"), Library(),
                              parse_deck("rule X width not_a_real_magic_layer 1\n"))
+
+
+@pytest.mark.slow
+def test_sky130_raw_metal1_flush_paths_reach_source_resolver():
+    """The installed inv_1 supply rails must not be discarded or rejected."""
+    from pijl_silicon.drc import parse_deck
+    from pijl_silicon.pdk.gds_adapter import gds_polygons
+
+    pdk = load("sky130")
+    geometry = gds_polygons(
+        pdk, pdk.cell_gds_path, parse_deck("rule M1 width m1 140\n"),
+        top="sky130_fd_sc_hd__inv_1",
+    )
+    assert sorted(geometry.polygons["m1"]) == [
+        [0, -240, 1380, 240], [0, 2480, 1380, 2960],
+    ]
+    assert geometry.layer_counts["m1"] == 2
+
+
+@pytest.mark.parametrize("points,width,message", [
+    ([(0, 0), (100, 0)], 0, "positive finite width"),
+    ([(0, 0), (100, 0)], 481, "odd width"),
+    ([(0, 0), (100, 100)], 480, "non-Manhattan"),
+    ([(0, 0), (0, 0)], 480, "zero-length"),
+])
+def test_gds_adapter_rejects_unsupported_path_geometry(points, width, message):
+    import numpy as np
+    from pijl_silicon.pdk.gds_adapter import _flush_path_polygons
+
+    class Shape:
+        layer, datatype, path = 68, 20, ("top",)
+
+    shape = Shape()
+    shape.points = np.asarray(points)
+    shape.width = width
+    with pytest.raises(ValueError, match=message):
+        _flush_path_polygons(shape)
