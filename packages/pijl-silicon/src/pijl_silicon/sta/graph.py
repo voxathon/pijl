@@ -372,7 +372,10 @@ class _Engine:
                         "table_slew_s": transition.value if transition else None,
                         "extrapolated": list(extrapolated),
                     }
-                    value = Transition(arrival + delay.value + wire_delay,
+                    # ``source`` already includes the distributed input wire
+                    # delay and its predecessor.  Adding ``wire_delay`` again
+                    # would double-count that RC in the cell's arrival.
+                    value = Transition(arrival + delay.value,
                                        transition.value if transition else input_slew,
                                        predecessor, cartoon or cell in self.netlist.cartoons,
                                        transition is not None)
