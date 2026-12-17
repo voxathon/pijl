@@ -191,6 +191,7 @@ class _Engine:
             resistance, wire_cap = self.parasitics.get(name, (0.0, 0.0))
             distributed = self.distributed_parasitics.get(name)
             load = wire_cap
+            terminal_capacitance: dict[str, float] = {}
             if distributed is not None:
                 load = distributed.total_capacitance_f
             for node in loads:
@@ -202,12 +203,15 @@ class _Engine:
                                    self.library.pin_capacitance(self.netlist.cells[cell_name], pin))
                 load += capacitance
                 if distributed is not None:
-                    terminal = distributed.terminals.get(node)
-                    if terminal is not None:
-                        base, path_resistance = distributed.delays[node]
-                        self.wire_delays[(name, node)] = base + path_resistance * capacitance
+                    if node in distributed.terminals:
+                        terminal_capacitance[node] = capacitance
                 else:
                     self.wire_delays[(name, node)] = resistance * (capacitance + wire_cap / 2.0)
+            if distributed is not None:
+                delays = distributed.terminal_delays(terminal_capacitance)
+                for node in loads:
+                    if node in delays:
+                        self.wire_delays[(name, node)] = delays[node]
             self.net_loads[name] = load
             if driver is None and name not in self.parasitics:
                 pass

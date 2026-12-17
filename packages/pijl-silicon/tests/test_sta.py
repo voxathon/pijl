@@ -396,12 +396,12 @@ def test_distributed_rc_tree_is_topology_sensitive_and_deterministic(gf_library)
     left = 100.0 * (9e-15 + 2 * pin_cap) + 20.0 * (3e-15 + pin_cap)
     right = 100.0 * (9e-15 + 2 * pin_cap) + 30.0 * (4e-15 + pin_cap)
     assert report["pins"]["u1.I"]["rise"]["arrival_s"] == pytest.approx(
-        report["pins"]["u0.ZN"]["rise"]["arrival_s"] + left)
+        report["pins"]["u0.ZN"]["rise"]["arrival_s"] + left, rel=1e-12, abs=1e-24)
     assert report["pins"]["u2.I"]["rise"]["arrival_s"] == pytest.approx(
-        report["pins"]["u0.ZN"]["rise"]["arrival_s"] + right)
+        report["pins"]["u0.ZN"]["rise"]["arrival_s"] + right, rel=1e-12, abs=1e-24)
     wire = next(a for a in report["arc_delays"]
                 if a["to"] == "u2.I" and a["timing_type"] == "distributed_elmore_wire")
-    assert wire["delay_s"] == pytest.approx(right)
+    assert wire["delay_s"] == pytest.approx(right, rel=1e-12, abs=1e-24)
 
 
 @pytest.mark.slow
@@ -419,8 +419,12 @@ def test_distributed_rc_uses_external_load_at_mapped_node(gf_library):
     assert report["net_loads_f"]["y"] == pytest.approx(3e-15)
     wire_delay = next(a["delay_s"] for a in report["arc_delays"]
                       if a["to"] == "y" and a["timing_type"] == "distributed_elmore_wire")
-    assert wire_delay == pytest.approx(50.0 * 3e-15)
-    assert report["critical_path"]["arcs"][-1]["delay_s"] == pytest.approx(150e-15)
+    # Root capacitance is downstream of no resistor and therefore adds no
+    # Elmore delay.  The 50 ohm segment sees only p's extracted C and the
+    # explicitly mapped external 2 fF load.
+    assert wire_delay == pytest.approx(50.0 * 2e-15, rel=1e-12, abs=1e-24)
+    assert report["critical_path"]["arcs"][-1]["delay_s"] == pytest.approx(
+        100e-15, rel=1e-12, abs=1e-24)
 
 
 @pytest.mark.slow

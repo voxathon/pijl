@@ -32,10 +32,54 @@ class RCNetwork:
     capacitance: dict[str, float]
     edges: tuple[tuple[str, str, float], ...]
     terminals: dict[str, str]
-    # net -> terminal -> (delay in seconds, shared-path resistance in ohms)
+    # Extracted-C-only terminal -> (delay in seconds, path resistance in ohms).
+    # The graph adds pin/external terminal capacitance through terminal_delays.
     delays: dict[str, tuple[float, float]]
     total_capacitance_f: float
     topology: dict[str, Any] | None = None
+
+    def terminal_delays(self, capacitance_f: dict[str, float]) -> dict[str, float]:
+        """Return each terminal's Elmore delay including terminal loads.
+
+        Extracted node capacitance (including root-node capacitance) and every
+        receiver/external load contribute to all resistors on the paths between
+        the root and that capacitance.  Thus another branch's pin capacitance
+        also contributes to this terminal's delay through a shared stem.
+        """
+        if self.model != "distributed_elmore":
+            raise TimingError("terminal-load Elmore delays require a distributed RC tree")
+        unknown = sorted(set(capacitance_f) - set(self.terminals))
+        if unknown:
+            raise TimingError(f"distributed net {self.name!r} has loads at unknown terminals: {unknown}")
+        node_capacitance = dict(self.capacitance)
+        for terminal, value in capacitance_f.items():
+            value = _number(value, f"{self.name}.{terminal} terminal capacitance")
+            node = self.terminals[terminal]
+            node_capacitance[node] += value
+        children: dict[str, list[str]] = {node: [] for node in self.capacitance}
+        for source, target, _ in self.edges:
+            children[source].append(target)
+        resistance = {(source, target): value for source, target, value in self.edges}
+
+        downstream_capacitance: dict[str, float] = {}
+
+        def downstream(node: str) -> float:
+            if node not in downstream_capacitance:
+                downstream_capacitance[node] = node_capacitance[node] + sum(
+                    downstream(child) for child in children[node])
+            return downstream_capacitance[node]
+
+        # The trees are validated as connected and acyclic at read time.  Sum
+        # R * downstream-C on each terminal's own root path; a maximum over
+        # branch delays would be incorrect for non-critical terminals.
+        path_delay = {self.root: 0.0}
+        frontier = [self.root]
+        while frontier:
+            node = frontier.pop()
+            for child in sorted(children[node]):
+                path_delay[child] = path_delay[node] + resistance[(node, child)] * downstream(child)
+                frontier.append(child)
+        return {terminal: path_delay[node] for terminal, node in self.terminals.items()}
 
 
 def _entries(value: Any) -> list[tuple[str, dict[str, Any]]]:
