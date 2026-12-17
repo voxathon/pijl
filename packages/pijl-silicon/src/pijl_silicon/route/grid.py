@@ -117,11 +117,14 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
         candidates = blockers.get(layer, ())
         if isinstance(candidates, dict):
             candidates = candidates.values()
+        # Remove own geometry before terminal partitioning can turn its pin
+        # shadow into a self-blocker on the outgoing access-wire fragment.
+        # Foreign geometry is never filtered or exempted.
+        candidates = [obstacle for obstacle in candidates
+                      if owner(obstacle) is None or owner(obstacle) != net]
         clearance = max(0, round(layers[layer].spacing * unit))
         for part in parts:
             for obstacle in candidates:
-                if owner(obstacle) is not None and owner(obstacle) == net:
-                    continue
                 raw = box(obstacle)
                 other = (raw[0] - clearance, raw[1] - clearance,
                          raw[2] + clearance, raw[3] + clearance)
