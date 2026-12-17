@@ -55,6 +55,17 @@ class Pdk:
         return self.path("tech_lef")
 
     @property
+    def vendor_def_paths(self) -> tuple[Path, ...]:
+        """Installed DEF inputs for the pinned variant and cell library.
+
+        This is an explicit lock-file inventory, not a filesystem glob.  An
+        empty tuple means the installation ships no applicable vendor DEF;
+        engine-generated placement/routing DEF is a separate test corpus.
+        """
+        return tuple(self.pdk_root / name
+                     for name in self.record["vendor_def_files"])
+
+    @property
     def timing_corner(self) -> str:
         return self.record["typical_corner"]
 
@@ -101,6 +112,9 @@ class Pdk:
             path = self.path(key)
             if not path.exists():
                 raise OSError(f"PDK {self.name}: missing {key}: {path}")
+        for path in self.vendor_def_paths:
+            if not path.is_file():
+                raise OSError(f"PDK {self.name}: missing vendor DEF: {path}")
 
 
 def _lock(lock_path: str | os.PathLike[str] | None = None) -> dict:
