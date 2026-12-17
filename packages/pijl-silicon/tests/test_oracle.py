@@ -1680,7 +1680,7 @@ def test_generic_cell_dc_binds_declared_ports_not_position():
     with pytest.raises(ValueError, match="vector 0"):
         make_cell_dc_deck(Path("/opt/pdks"), "gf180mcu",
             "gf180mcu_fd_sc_mcu7t5v0__latq_1", ("D", "E"),
-            [{"D": 0}], (("Q", "Q"),))
+            [{"D": 0}], (("Q", "Q"),), sample_offsets_s=(2e-9,), event_period_s=4e-9)
 
 
 @pytest.mark.slow
@@ -1697,5 +1697,111 @@ def test_real_generic_gf180_latq_dc_reference(tmp_path):
         [1.079166e-08, 1.079166e-08, 1.079166e-08, 1.8], abs=1e-12)
     assert [row["observed_volts"]["storage"] for row in result["measured"]] == pytest.approx(
         [1.8, 1.8, 1.8, 1.284019e-07], abs=1e-12)
+    assert (tmp_path / "reference.cir").is_file()
+    assert (tmp_path / "ngspice.stdout.txt").is_file()
+
+# --- Generic persistent-history ngspice transient observations -------------
+from ngspice_transient import make_deck as make_transient_deck
+from ngspice_transient import parse_output as parse_transient_output
+from ngspice_transient import reference as transient_reference
+import ngspice_transient
+import subprocess
+
+
+def _transient_metadata():
+    return {"inputs": ["D", "CLK"], "events": [{"D": 0, "CLK": 0},
+            {"D": 1, "CLK": 1}], "event_period_s": 4e-9,
+            "sample_offsets_s": [1e-9, 2e-9],
+            "observations": [{"label": "Q", "node": "Q"}]}
+
+
+def _transient_output():
+    lines = []
+    for event in range(2):
+        for sample in range(2):
+            lines += [f"SEQ_{event}_{sample}_BEGIN",
+                      f"{event + sample}#q = {1.8 if event else 0.0}",
+                      f"SEQ_{event}_{sample}_END"]
+    return "\n".join(lines) + "\n"
+
+
+def test_generic_transient_deck_binds_ports_and_keeps_history(tmp_path):
+    deck, metadata = make_transient_deck(
+        Path("/opt/pdks"), "gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__dffq_1",
+        ("D", "CLK"), [{"D": 0, "CLK": 0}, {"D": 1, "CLK": 1}],
+        (("Q", "Q"),), event_period_s=4e-9, sample_offsets_s=(1e-9, 2e-9))
+    assert metadata["ports"] == ["D", "CLK", "Q", "VDD", "VNW", "VPW", "VSS"]
+    assert "XDUT D CLK Q VDD VNW VPW VSS gf180mcu_fd_sc_mcu7t5v0__dffq_1" in deck
+    assert "PWL(0 0 4.0000000000000002e-09 0 4.0010000000000006e-09 1.8 8.0000000000000005e-09 1.8)" in deck
+    assert "\n.ic " not in deck and " uic\n" not in deck
+    assert deck.count("meas tran") == 4
+    assert "AT=1.0000000000000001e-09" in deck and "AT=6.0000000000000008e-09" in deck
+    # All driven ports are bound by the actual subcircuit order, not guessed
+    # positions. Missing inputs are not implicitly grounded.
+    with pytest.raises(ValueError, match="undriven/unobserved output or unknown supply ports"):
+        make_transient_deck(Path("/opt/pdks"), "gf180mcu",
+            "gf180mcu_fd_sc_mcu7t5v0__dffq_1", ("D",), [{"D": 0}],
+            (("Q", "Q"),), sample_offsets_s=(2e-9,), event_period_s=4e-9)
+    with pytest.raises(ValueError, match="event 0: pins"):
+        make_transient_deck(Path("/opt/pdks"), "gf180mcu",
+            "gf180mcu_fd_sc_mcu7t5v0__dffq_1", ("D", "CLK"),
+            [{"D": 0, "CLK": 0, "BOGUS": 0}], (("Q", "Q"),), sample_offsets_s=(2e-9,), event_period_s=4e-9)
+
+
+def test_generic_transient_strict_parser_indexed_meas_and_controls():
+    metadata = _transient_metadata()
+    text = _transient_output()
+    parsed = parse_transient_output(text, metadata)
+    assert parsed["valid"], parsed["errors"]
+    assert parsed["measured"][0]["samples"][0] == {
+        "time_s": 1e-9, "observed_volts": {"Q": 0.0}}
+    assert parsed["measured"][1]["samples"][1]["time_s"] == pytest.approx(6e-9)
+    assert parsed["measured"][1]["samples"][1]["observed_volts"] == {"Q": 1.8}
+    # Named measurement syntax used by other ngspice builds is accepted too.
+    named = text.replace("0#q", "M_0_0_0").replace("1#q", "M_0_1_0", 1)
+    assert parse_transient_output(named, metadata)["valid"]
+    for damaged in (
+            text.replace("SEQ_0_0_END", "SEQ_0_1_END"),
+            text.replace("0#q", "q ="),
+            text.replace("1#q = 0.0", "1#q = 0.0\n1#q = 1.8"),
+            text.replace("2#q = 1.8", "2#other = 1.8"),
+            text.replace("1#q = 0.0", "1#q = nan"),
+            text + "singular matrix: check node xdut.net1\n"):
+        result = parse_transient_output(damaged, metadata)
+        assert not result["valid"], damaged
+    # Analog values remain numeric; there is no oracle-side thresholding.
+    analog = text.replace("1#q = 0.0", "1#q = 0.83")
+    assert parse_transient_output(analog, metadata)["measured"][0]["samples"][1]["observed_volts"]["Q"] == 0.83
+
+
+def test_generic_transient_timeout_is_invalid_and_preserves_no_observations(tmp_path, monkeypatch):
+    def timeout(*args, **kwargs):
+        raise subprocess.TimeoutExpired(kwargs.get("args", args[0]), kwargs["timeout"],
+                                        output="SEQ_0_0_BEGIN\n0#q = 0\n")
+    monkeypatch.setattr(ngspice_transient.subprocess, "run", timeout)
+    result = transient_reference(Path("/opt/pdks"), "gf180mcu",
+        "gf180mcu_fd_sc_mcu7t5v0__dffq_1", ("D", "CLK"),
+        [{"D": 0, "CLK": 0}], (("Q", "Q"),), event_period_s=4e-9,
+        sample_offsets_s=(2e-9,), timeout_s=1e-6, evidence=tmp_path)
+    assert not result["valid"] and result["timed_out"]
+    assert result["returncode"] is None
+    assert "TimeoutExpired" in result["errors"][0]
+    # Even a partial measurement printed before timeout is not accepted.
+    assert all(not row["samples"][0]["observed_volts"] for row in result["measured"])
+
+
+@pytest.mark.slow
+def test_real_generic_gf180_transient_reference(tmp_path):
+    result = transient_reference(Path("/opt/pdks"), "gf180mcu",
+        "gf180mcu_fd_sc_mcu7t5v0__dffq_1", ("D", "CLK"),
+        [{"D": 0, "CLK": 0}, {"D": 0, "CLK": 1}], (("Q", "Q"),),
+        event_period_s=4e-9, sample_offsets_s=(2e-9,), timeout_s=120,
+        evidence=tmp_path)
+    assert result["valid"], result["errors"]
+    assert result["returncode"] == 0
+    assert [row["samples"][0]["observed_volts"]["Q"]
+            for row in result["measured"]] == pytest.approx(
+                [1.079166e-08, 1.599331e-05], abs=1e-12)
+    assert result["analysis"] == "independent-persistent-transient-settled-levels-not-delay-or-waveform"
     assert (tmp_path / "reference.cir").is_file()
     assert (tmp_path / "ngspice.stdout.txt").is_file()
