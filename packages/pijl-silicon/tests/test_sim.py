@@ -769,3 +769,36 @@ def test_real_mapped_half_adder_artifact_exhaustive(family):
     for event, row in zip(events, report["events"]):
         total = event["a"] + event["b"]
         assert row["outputs"] == {"sum": str(total & 1), "carry": str(total >> 1)}
+
+
+@pytest.mark.slow
+def test_gf180_bounded_combinational_liberty_slice_report():
+    """Real mux/tri-state/AOI cells retain independent exhaustive evidence."""
+    from pijl_silicon.sim.libcheck import check_combinational_cells
+
+    names = [
+        "gf180mcu_fd_sc_mcu7t5v0__aoi21_1",
+        "gf180mcu_fd_sc_mcu7t5v0__mux2_1",
+        "gf180mcu_fd_sc_mcu7t5v0__bufz_1",
+    ]
+    report = check_combinational_cells(
+        "gf180mcu", names, pdk_root="/opt/pdks")
+    assert report["schema"] == "pijl-silicon-liberty-combinational-check/1"
+    assert report["cell_count"] == 3
+    assert report["vector_count"] == 20
+    assert report["ok"] is True
+    assert report["failed_cells"] == []
+    assert [cell["cell"] for cell in report["cells"]] == names
+    assert all(cell["errors"] == [] for cell in report["cells"])
+    assert [row["observed"]["Z"] for row in report["cells"][2]["vectors"]] == [
+        "Z", "Z", "0", "1",
+    ]
+
+
+def test_combinational_slice_rejects_empty_and_duplicate_coverage():
+    from pijl_silicon.sim.libcheck import check_combinational_cells
+
+    with pytest.raises(ValueError, match="at least one"):
+        check_combinational_cells("gf180mcu", [], pdk_root="/opt/pdks")
+    with pytest.raises(ValueError, match="unique"):
+        check_combinational_cells("gf180mcu", ["inv", "inv"], pdk_root="/opt/pdks")

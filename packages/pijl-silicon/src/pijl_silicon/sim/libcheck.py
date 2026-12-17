@@ -8,7 +8,7 @@ order, and every mismatch/unknown/nonconvergence remains in the report.
 from __future__ import annotations
 
 from itertools import product
-from typing import Any, Mapping, Sequence
+from typing import Any, Iterable, Mapping, Sequence
 
 from ..cells.boolean import parse_expression
 from ..cells.lef import read_macros
@@ -182,3 +182,35 @@ def check_cell(family: str, cell: str, *, pdk_root: str | None = None) -> dict[s
     return {"ok": not errors, "pdk": family, "cell": cell, "library": library.name,
             "inputs": inputs, "vectors": rows, "errors": errors,
             "vector_count": len(rows)}
+
+
+def check_combinational_cells(
+    family: str,
+    cells: Iterable[str],
+    *,
+    pdk_root: str | None = None,
+) -> dict[str, Any]:
+    """Check an explicit ordered set of real combinational cells.
+
+    The caller, rather than this helper, chooses library coverage.  Every
+    requested cell gets an independent exhaustive Liberty comparison through
+    :func:`check_cell`; a failing cell never suppresses later results and no
+    result is converted to a skip.  The stable report shape is suitable for
+    CLI/JSON acceptance evidence without storing a generated truth oracle.
+    """
+    names = tuple(cells)
+    if not names:
+        raise ValueError("at least one combinational cell is required")
+    if len(set(names)) != len(names):
+        raise ValueError("combinational cell names must be unique")
+    reports = [check_cell(family, name, pdk_root=pdk_root) for name in names]
+    failures = [name for name, report in zip(names, reports) if not report["ok"]]
+    return {
+        "schema": "pijl-silicon-liberty-combinational-check/1",
+        "pdk": family,
+        "cell_count": len(names),
+        "vector_count": sum(report["vector_count"] for report in reports),
+        "cells": reports,
+        "failed_cells": failures,
+        "ok": not failures,
+    }
