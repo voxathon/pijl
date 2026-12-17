@@ -875,7 +875,7 @@ def test_nonchannel_poly_grounded_capacitance_uses_installed_deck():
         (110.670 * 2.0 + 50.695 * 6.0) * 1e-18, rel=1e-12)
     assert report["resistance_components"] == []
     assert report["coverage"]["well_capacitance"] is False
-    assert report["coverage"]["overlap_capacitance"] is False
+    assert report["coverage"]["overlap_capacitance"] == "grounded substrate defaultoverlap only"
 
 
 @pytest.mark.parametrize(("family", "layer", "coefficient", "offset"), [
@@ -914,7 +914,7 @@ def test_installed_multilayer_exposed_edge_sidewall_coupling(
     assert report["coverage"]["sidewall_shielding"] is False
     assert report["coverage"]["sidewall_coupling"] is False
     assert report["coverage"]["distributed_network"] is False
-    assert report["coverage"]["overlap_capacitance"] is False
+    assert report["coverage"]["overlap_capacitance"] == "grounded substrate defaultoverlap only"
     assert report["magic_agreement"] is None
 
 
@@ -934,3 +934,60 @@ def test_mixed_layer_sidewall_does_not_cross_layers_or_double_count():
         ("m1", 1000, 2000), ("m2", 1000, 2000),
     ]
     assert report["coverage"]["sidewall_coupling_layers"] == ["m1", "m2"]
+
+
+
+@pytest.mark.parametrize(("family", "layer", "area_c", "perimeter_c"), [
+    ("gf180mcu", "m2", 15.016, 33.938),
+    ("sky130", "li1", 36.888, 35.149),
+    ("sky130", "m2", 18.430, 32.926),
+    ("ihp-sg13g2", "m2", 18.180, 34.798),
+    ("ihp-sg13g2", "m3", 11.994, 31.352),
+])
+def test_grounded_overlap_and_sideoverlap_are_exact_substrate_decomposition(
+        family, layer, area_c, perimeter_c):
+    """Independently derive both terms from one 2 x 1 um Manhattan rectangle."""
+    from pijl_silicon.extract.parasitics import physical_parasitics
+
+    rectangle = ((0, 0), (0, 1000), (2000, 1000), (2000, 0), (0, 0))
+    report, _ = physical_parasitics((("N", {layer: union([rectangle])}),),
+                                    process(family))
+    component = report["nets"][0]["components"][0]
+    terms = component["substrate_interactions"]
+    overlap = terms["defaultoverlap"]
+    side = terms["defaultsideoverlap"]
+    assert component["area_nm2"] == 2_000_000
+    assert component["perimeter_nm"] == 6000
+    assert overlap["overlap_cap_af_um2"] == area_c
+    assert side["sideoverlap_cap_af_um"] == perimeter_c
+    assert overlap["capacitance_farad"] == pytest.approx(area_c * 2e-18)
+    assert side["capacitance_farad"] == pytest.approx(perimeter_c * 6e-18)
+    assert overlap["capacitance_farad"] + side["capacitance_farad"] == pytest.approx(
+        component["capacitance_farad"], rel=1e-15)
+    assert report["nets"][0]["capacitance_farad"] == pytest.approx(
+        component["capacitance_farad"], rel=1e-15)
+    assert report["coverage"]["interlayer_overlap_capacitance"] is False
+    assert report["coverage"]["interlayer_sideoverlap_capacitance"] is False
+    assert report["coverage"]["sidewall_shielding"] is False
+    assert report["magic_agreement"] is None
+
+
+def test_real_three_pdk_overlap_sideoverlap_preserve_grounded_totals():
+    """Real pinned-cell geometry uses the deck terms without adding them twice."""
+    for family, top in (("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__inv_1"),
+                        ("sky130", "sky130_fd_sc_hd__inv_1"),
+                        ("ihp-sg13g2", "sg13g2_inv_1")):
+        loaded = pdk.load(family)
+        report = extract(read_gds(loaded.cell_gds_path), loaded,
+                         top=top).as_dict()["parasitics"]
+        for net in report["nets"]:
+            for component in net["components"]:
+                if component["kind"] != "area_perimeter_capacitance":
+                    continue
+                terms = component["substrate_interactions"]
+                assert sum(term["capacitance_farad"] for term in terms.values()
+                           ) == pytest.approx(component["capacitance_farad"], rel=1e-15)
+        assert report["coverage"]["interlayer_overlap_capacitance"] is False
+        assert report["coverage"]["interlayer_sideoverlap_capacitance"] is False
+        assert report["status"] == "partial"
+        assert report["magic_agreement"] is None

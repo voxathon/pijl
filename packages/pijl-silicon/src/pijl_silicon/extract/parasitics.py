@@ -34,11 +34,29 @@ def conductor_capacitance(regions: Iterable[Region], process, layer: str = "m1")
     capacitance_farad = capacitance_af * 1e-18
     if not isfinite(capacitance_farad) or capacitance_farad < 0:
         raise ValueError(f"{process.family}: invalid {layer} capacitance")
+    # In the installed nominal decks, defaultoverlap/defaultsideoverlap to the
+    # substrate use exactly these same area/perimeter coefficients.  This is a
+    # decomposition of the existing substrate term, not another capacitance and
+    # not an interlayer Magic coupling/shielding model.
     return {
         "kind": "area_perimeter_capacitance", "layer": layer,
         "area_nm2": area_nm2, "perimeter_nm": perimeter_nm,
         "area_cap_af_um2": area_coefficient,
         "perimeter_cap_af_um": perimeter_coefficient,
+        "substrate_interactions": {
+            "defaultoverlap": {
+                "to": "substrate", "reference_net": "substrate",
+                "area_nm2": area_nm2,
+                "overlap_cap_af_um2": area_coefficient,
+                "capacitance_farad": area_coefficient * area_um2 * 1e-18,
+            },
+            "defaultsideoverlap": {
+                "to": "substrate", "reference_net": "substrate",
+                "perimeter_nm": perimeter_nm,
+                "sideoverlap_cap_af_um": perimeter_coefficient,
+                "capacitance_farad": perimeter_coefficient * perimeter_um * 1e-18,
+            },
+        },
         "capacitance_farad": capacitance_farad,
     }
 
@@ -205,7 +223,7 @@ def physical_parasitics(nets: Iterable[tuple[str, Mapping[str, Iterable[Region]]
 
     The initial increment measures every supported layer's grounded area/perim
     capacitance and rectangular Metal1 lumped resistance.  Other resistance,
-    wells, overlap, sideoverlap and coupling remain absent, not zero.
+    wells and interlayer coupling remain absent, not zero.
     """
     nets = tuple(nets)
     entries = []
@@ -247,8 +265,10 @@ def physical_parasitics(nets: Iterable[tuple[str, Mapping[str, Iterable[Region]]
             "metal1_rectangular_lumped_resistance": True,
             "resistance": False,
             "well_capacitance": False,
-            "overlap_capacitance": False,
-            "sideoverlap_capacitance": False,
+            "overlap_capacitance": "grounded substrate defaultoverlap only",
+            "sideoverlap_capacitance": "grounded substrate defaultsideoverlap only",
+            "interlayer_overlap_capacitance": False,
+            "interlayer_sideoverlap_capacitance": False,
             "sidewall_coupling": False,
             "metal1_sidewall_coupling": any(
                 item["layer"] == "m1" for item in coupling_records),
@@ -264,7 +284,8 @@ def physical_parasitics(nets: Iterable[tuple[str, Mapping[str, Iterable[Region]]
         "note": ("Connected non-channel conductor grounded C and rectangular Metal1 "
                  "lumped-R "
                  "geometry subsets only. Nonrectangular/other-layer R, wells, "
-                 "overlap and sideoverlap are not modeled; same-layer sidewall pairs "
+                 "to substrate are decomposed in each component; interlayer overlap, "
+                 "sideoverlap and shielding are not modeled; same-layer sidewall pairs "
                  "on supplied routing geometry are reported separately without "
                  "a shielding model. Lumped R "
                  "is not Magic node R or a distributed network; Magic agreement "
