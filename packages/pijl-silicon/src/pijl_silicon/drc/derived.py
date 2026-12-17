@@ -244,7 +244,7 @@ class _CifParser:
                     variant = False
                     continue
                 if keyword not in {"layer", "templayer", "ignore", "labels", "and", "or", "and-not",
-                                   "grow", "shrink", "copyup", "squares", "boundary", "tagged",
+                                   "grow", "shrink", "bloat-all", "copyup", "squares", "boundary", "tagged",
                                    "not-square", "mask-hints", "calma", "scalefactor", "gridlimit", "options"}:
                     active = False
                     variant = False
@@ -289,6 +289,12 @@ class _CifParser:
                 current["ops"].append((keyword, ()))
             elif keyword == "tagged":
                 current["ops"].append((keyword, tuple(words[1:])))
+            elif keyword == "bloat-all":
+                if len(words) != 3:
+                    raise ValueError(f"CIF line {lineno}: bloat-all requires seed and target planes")
+                operands = tuple(tuple(word.split(",")) for word in words[1:])
+                current["ops"].append((keyword, operands))
+                self.raw_sources.update(source for group in operands for source in group)
             elif keyword in {"and", "or", "and-not", "copyup"}:
                 if len(words) < 2:
                     raise ValueError(f"CIF line {lineno}: {keyword} requires an operand")
@@ -376,14 +382,16 @@ class DerivedLayerResolver:
         parser = _CifParser(cifin_text, spec.style)
         if spec.family == "sky130":
             # Parse only the installed DRC-style planes used by the four LU
-            # error-plane blocks.  ``pwell_in_dnwell`` is a templayer operand
-            # of ntap_missing, not a raw GDS stream or Magic public type.
+            # error-plane blocks and their private reach operands.  These
+            # temporaries are not raw GDS streams or Magic public types.
             # Other CIF-output styles contain unrelated fill operations and
             # same-named paint recipes and are not valid input declarations.
             output_text = spec.tech.with_name("sky130A-cifout.tech").read_text(encoding="utf-8")
             lines = output_text.splitlines()
-            for name in ("pwell_in_dnwell", "dptap_reach", "dptap_missing",
-                         "ptap_missing", "ntap_missing"):
+            for name in ("pwell_in_dnwell", "ptap_reach", "ntap_reach",
+                         "nwell_with_tap", "nwell_missing_tap",
+                         "dptap_reach", "dptap_missing", "ptap_missing",
+                         "ntap_missing"):
                 start = next(i for i, line in enumerate(lines)
                              if line.strip().split()[:2] == ["templayer", name])
                 stop = next((i for i in range(start + 1, len(lines))
@@ -797,6 +805,29 @@ class DerivedLayerResolver:
             return parse_rects([])
         return parse_rects(np.concatenate(selected, axis=0))
 
+    @staticmethod
+    def _bloat_all(seeds: np.ndarray, target: np.ndarray) -> np.ndarray:
+        """Return target paint connected to any seed (Magic ``bloat-all``).
+
+        CIFgen.c seeds an unbounded flood at every overlap of the seed and
+        target planes, then paints the whole connected target region.  Target
+        components not reached by a seed remain absent.  Connectivity uses
+        Magic tile edge/corner contact, exactly as ``tagged`` below.
+        """
+        from .engine import _components
+        seeds, target = parse_rects(seeds), parse_rects(target)
+        if not len(seeds) or not len(target):
+            return parse_rects([])
+        selected: list[np.ndarray] = []
+        for component in _components(target):
+            if np.any((component[:, 0, None] <= seeds[:, 2])
+                      & (component[:, 2, None] >= seeds[:, 0])
+                      & (component[:, 1, None] <= seeds[:, 3])
+                      & (component[:, 3, None] >= seeds[:, 1])):
+                selected.append(component)
+        return (parse_rects(np.concatenate(selected, axis=0))
+                if selected else parse_rects([]))
+
     def _source(self, name: str) -> np.ndarray:
         if name in self.check_definitions:
             definition = self.check_definitions[name]
@@ -1060,6 +1091,11 @@ class DerivedLayerResolver:
                         result = self._tagged(str(tag), self._source(str(source)), str(source))
                     elif operation == "or":
                         result = self._merge([result, *(self._source(s) for s in operand)])
+                    elif operation == "bloat-all":
+                        seed_names, target_names = operand
+                        seeds = self._merge(self._source(s) for s in seed_names)
+                        target = self._merge(self._source(s) for s in target_names)
+                        result = self._bloat_all(seeds, target)
                     elif operation == "and":
                         result = self._and(result, self._merge(self._source(s) for s in operand))
                     elif operation == "and-not":
