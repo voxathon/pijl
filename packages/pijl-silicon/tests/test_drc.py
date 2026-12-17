@@ -1900,3 +1900,48 @@ def test_sky130_real_xor2_contact_image_removes_only_false_li5():
     assert len(before) == 15
     assert len(after) == 14
     assert geometry.polygons == raw_before
+
+
+def test_directional_metal_contact_image_preserves_exact_contact_selector():
+    """A comma contact/plane selector is not a list of raw contact names."""
+    deck = drc.parse_deck("""# pijl-silicon DRC deck: test
+format pijl-drc 1
+rule test.m1 surround pdc,psc/m1 *m1,rm1 50 0 directional "directional"
+""")
+    layers = {
+        "pdc,psc/m1": [[100, 100, 200, 200]],
+        "*m1,rm1": [[100, 20, 200, 246]],
+    }
+    images = {"pdc/m1": [[100, 20, 200, 280]]}
+    expected = [("test.m1", [100, 100, 200, 200])]
+    assert [(v["rule"], v["box"]) for v in drc.check(deck, layers)["violations"]] == expected
+    assert drc.check(deck, layers, contact_images=images)["violations"] == []
+    # Either named contact on m1 is a permitted source image.
+    assert drc.check(deck, layers, contact_images={
+        "psc/m1": images["pdc/m1"]})["violations"] == []
+    # An unrelated contact or plane is not evidence for this rule.
+    unrelated = {"ndc/m1": images["pdc/m1"]}
+    assert [(v["rule"], v["box"]) for v in drc.check(
+        deck, layers, contact_images=unrelated)["violations"]] == expected
+    wrong_plane = {"pdc/poly": images["pdc/m1"]}
+    assert [(v["rule"], v["box"]) for v in drc.check(
+        deck, layers, contact_images=wrong_plane)["violations"]] == expected
+
+
+def test_ihp_mux4_declared_contact_images_match_magic_m1c1():
+    """Installed mux4 p contact: raw M1 is 45 nm over the cut, image is 50."""
+    from pijl_silicon.pdk import load
+    from pijl_silicon.pdk.gds_adapter import gds_polygons
+
+    root = Path(os.environ.get("PDK_ROOT", "/opt/pdks"))
+    deck = drc.ihp_sg13g2_deck()
+    pdk = load("ihp-sg13g2", root=root)
+    gds = root / "ihp-sg13g2/libs.ref/sg13g2_stdcell/gds/sg13g2_stdcell.gds"
+    geometry = gds_polygons(pdk, gds, deck, top="sg13g2_mux4_1")
+    violation = ("M1.c1#4", [7095, 2945, 7255, 3105])
+    assert [(v["rule"], v["box"]) for v in drc.check(
+        deck, geometry.polygons)["violations"]] == [violation]
+    assert (7095, 2895, 7255, 3155) in geometry.contact_images["pdc/m1"]
+    assert drc.check(
+        deck, geometry.polygons, contact_images=geometry.contact_images
+    )["violations"] == []
