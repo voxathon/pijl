@@ -912,3 +912,24 @@ def test_gf180_gds_uses_placed_primitive_signal_port_spelling(tmp_path):
                            ("ZN", 34, 10), ("VDD", 34, 10),
                            ("VSS", 34, 10), ("VNW", 21, 10),
                            ("VPW", 204, 10)}
+
+
+@pytest.mark.parametrize("family,version", [
+    ("gf180mcu", "v2/gf180mcu.json"),
+    ("sky130", "v3/sky130.json"),
+    ("ihp-sg13g2", "v3/ihp-sg13g2.json"),
+])
+def test_seed_rotated_path_root_is_first_reported_terminal(family, version):
+    from pijl_silicon.place import place
+    from pijl_silicon.route import _top_pin_geometry
+    silicon_pdk = pdk.load(family)
+    design = json.loads((Path("designs") / "nand2" / version).read_text())
+    placed = place(silicon_pdk, design, seed=23, iterations=0).def_document()
+    result = route(placed, silicon_pdk, seed=23)
+    for net in result.nets:
+        if net.connections[0][0] == "PIN":
+            pin = next(pin for pin in result.document.pins
+                       if pin.name == net.connections[0][1])
+            point, _rect = _top_pin_geometry(
+                pin, result.layers, result.document.units_per_micron)
+            assert net.points[0] == point
