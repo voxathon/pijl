@@ -2150,3 +2150,52 @@ failure and not Stage-0 evidence. No DRC count is ignored and no expectation
 was changed. The wrapper now lists failed gates in its top-level `failure`
 field so a true LVS result cannot hide the DRC cause; `valid` still requires
 DRC clean, positive LVS, and negative detection.
+
+### GF180 original-hash lineage isolation (oracle/2ac5, 2026-12-17)
+
+A controlled clean-archive matrix resolves the apparently contradictory
+`854c0b...` and `594bed...` reports.  It also corrects the earlier incomplete
+statement that the pre-`a8337d` grid partition alone restores the original
+hash: that is true on the route branch's older placement lineage, but not on
+integrated main after placement `1ed70e9` (producer `89efff960e`).
+
+For each source revision, a fresh `git archive` was used with the checked-in
+`designs/inverter/v2/gf180mcu.json`.  The direct CLI commands were the same as
+in the real short-control test: `place ... --pdk gf180mcu --seed 0`, followed
+by `route <placed.def> --pdk gf180mcu --seed 0`.  The environment was
+`PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1` with `uv run --no-project
+--with numpy`.  Results:
+
+| exact source | placed DEF SHA-256 / bytes | routed DEF SHA-256 / bytes | routed GDS SHA-256 / bytes |
+|---|---|---|---|
+| `e77662a17f` | `177166a240a6a7b01e0be2cc838db6b5fe1b7c95e4dd7af3fd70b16c92c0bf50` / 664 | `50bac5180b3b6bf253bebdcd961f4b18d8df247213d35134f2580ed9f52670fa` / 734 | `854c0b53fdd6492410cb981efb9b7493b84726c183c98c1693d9e51a8e51be27` / 1,451,340 |
+| `a8337d651f` | `177166a2...` / 664 | `50bac518...` / 734 | `854c0b53...` / 1,451,340 |
+| `93060cb434` | `177166a2...` / 664 | `50bac518...` / 734 | `854c0b53...` / 1,451,340 |
+| `a4cf2c2f81` | `821ad7b9ba675b0b54aaa54f5a35a63e9b7d72a0dd72caef28f4a9f73fcf3a32` / 1,041 | `163d82c5bfe1f6268939faef310640536e1cbd00f883fc6d7ace2c7e17899844` / 1,406 | `594bed0bbfdbb40b933417ff565f5cbc566b0972afad0a5ce462b919bac0f8c1` / 1,453,004 |
+| `71388d6167` | `821ad7b9...` / 1,041 | `163d82c5...` / 1,406 | `594bed0b...` / 1,453,004 |
+
+The input JSON was identical in every run
+(`7ccb93ac18923e1d9d38a11fa093942a97ca01c1c6d4766bf65c78c88bf21aa5`).
+Thus the first differing artifact is the placed DEF, before the router runs.
+`93060cb434` is not a descendant of `1ed70e9`; it retains the older placement
+implementation.  Both `a4cf2c2f81` and `71388d6167` contain that placement
+integration.  The `93060cb434` grid hunk cannot by itself restore the original
+GDS when overlaid on current main, because its placed-DEF input is different.
+No optional-dependency or repeated-run nondeterminism was found.
+
+Two independent runs each on clean `e77662a17f` and `93060cb434` archives
+produced byte-identical placed JSON/DEF, routed JSON/DEF and GDS, including the
+original `854c0b...` identity.  On a separate clean `93060cb434` archive with
+unchanged oracle `1f35d7b35b`, the exact focused real Magic/netgen short-control
+test was run with repository-root
+`PYTHONPATH=packages/pijl-silicon/src:src`, `PDK_ROOT=/opt/pdks`, and
+`DISPLAY=:99`.  It passed once with `--with numpy --with pytest` (45.64 s) and
+once with `--with numpy --with scipy --with pytest` (48.53 s).  Both runs
+asserted the original hash and completed the real positive/open/short controls.
+
+This is source-lineage evidence, not a request to change routing, placement,
+or the expected hash.  The original `854c0b...` assertion and all fixtures and
+comparison predicates remain unchanged.  Consequently the control remains RED
+on current main rather than being rebound to `594bed...`; any compatibility
+change belongs to the appropriate source owner and requires independent review.
+No freeze, sign-off, stage, parity or score conclusion follows.
