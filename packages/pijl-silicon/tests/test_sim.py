@@ -1467,3 +1467,57 @@ def test_family_matrix_selection_is_exact_and_preserves_full_report_semantics():
     except ValueError as exc:
         wrong_mode = str(exc)
     assert "inv" in wrong_mode
+
+
+def test_definite_vdd_drive_survives_parallel_unknown_pmos_channel():
+    """Hand-derived switch rule for fah_1 VPWR--X5--a_1262_49#.
+
+    ``gate`` is an internal X from equal opposing drivers, so primary-input
+    branch enumeration cannot hide the channel merge.  X5 (gate VSS) is a
+    conducting PMOS and definitely drives out high.  The parallel X-gate PMOS
+    may add another VDD-high path when on, but can never invent a low path.
+    Replacing its gate with VDD makes it genuinely off and must give the same
+    result; removing the definite X5 path leaves the single-channel X case
+    covered by test_unknown_channel_strength_blocker_is_explicit.
+    """
+    graph = flatten(parse_spice("""
+        .subckt conditional out vdd vss
+        xn gate vdd vss vss nfet_05v0 w=1u l=1u
+        xp gate vss vdd vdd pfet_05v0 w=1u l=1u
+        x5 out vss vdd vdd pfet_05v0 w=1u l=1u
+        xu out gate vdd vdd pfet_05v0 w=0.6u l=1u
+        .ends
+    """), "conditional")
+    result = simulate(graph, {})
+    assert result.ok
+    assert result.value("gate") is Logic.UNKNOWN
+    assert result.value("out") is Logic.HIGH
+
+    off = flatten(parse_spice("""
+        .subckt off out vdd vss
+        x5 out vss vdd vdd pfet_05v0 w=1u l=1u
+        xu out vdd vdd vdd pfet_05v0 w=0.6u l=1u
+        .ends
+    """), "off")
+    off_result = simulate(off, {})
+    assert off_result.ok
+    assert off_result.value("out") is Logic.HIGH
+
+
+@pytest.mark.slow
+def test_sky130_fah_conditional_channel_remains_explicit_red():
+    """fah_1 still stays X after initial internal state, despite the minimal fix.
+
+    At A=B=CI=0, X5 is a conducting PMOS from VPWR to a_1262_49#, but that
+    node starts X and remains X; the full SUM/COUT outputs therefore remain X.
+    The hand-derived conditional-channel rule above is fixed without
+    manufacturing state, while a broader initial-uncertainty join for fah_1 is
+    still unresolved.  Keep the real-cell RED explicit rather than seeding
+    internal state or weakening the Liberty truth table.
+    """
+    graph = flatten(Netlist.load("sky130", root="/opt/pdks"),
+                    "sky130_fd_sc_hd__fah_1")
+    result = simulate_events(graph, [{"A": 0, "B": 0, "CI": 0}], reset=True)
+    assert result.ok
+    assert result.events[0].nodes["a_1262_49#"].value == "X"
+    assert result.samples[0] == {"index": 0, "COUT": "X", "SUM": "X"}
