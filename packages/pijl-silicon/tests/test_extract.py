@@ -516,9 +516,14 @@ def test_real_sky130_routed_inverter_devices_vias_and_rc(tmp_path):
         ({"PIN/a": "__port/inverter/1/0:p0", "inverter/3/A": "__port/inverter/1/0:p4"},
          (0.7410714285714286, 32.0, 13.176470588235292, 9.3),
          1.431957938e-16),
-        ({"PIN/y": "__port/inverter/2/0:p0", "inverter/3/Y": "__port/inverter/2/0:p6"},
-         (1.9732142857142856, 0.16964285714285712, 0.27678571428571425,
-          32.752941176470586, 20.705882352941178, 9.3), 3.660859858e-16),
+        # The six physical output vertices are p0..p5.  MCON is the p2->p3
+        # resistor, not an additional p6 vertex; Y terminates on li1 at p5.
+        # Four actual GDS wire rectangles produce four wire edges plus one
+        # via: 0.36/0.14um M1, 2.21/0.14um M1, then 0.435/0.17um and
+        # 0.275/0.17um LI1.  No zero-length centreline edge adds resistance.
+        ({"PIN/y": "__port/inverter/2/0:p0", "inverter/3/Y": "__port/inverter/2/0:p5"},
+         (0.3214285714285714, 1.9732142857142856,
+          32.752941176470586, 20.705882352941178, 9.3), 2.942654198e-16),
     )
     for net, (terminals, resistances, total_capacitance) in zip(rc["nets"], expected):
         assert net["terminals"] == terminals
