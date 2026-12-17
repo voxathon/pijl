@@ -56,3 +56,23 @@ completion is insufficient.  A subsequent correction needs a topology search
 that jointly changes the detailed escape geometry (or negotiated-congestion
 rip-up with path costs/history), while preserving all current physical checks.
 No product or test delta is claimed by this disposition.
+
+## Bounded negotiated-congestion pass (role/silicon-route/2bc0)
+
+Added and retained only an explicit negotiated-cost hook in `grid.route_two`
+(`4a33f7c1d0`, published on main `62b8ebabb8`): only obstacles explicitly
+marked soft are costed, while pins, OBS, off-grid vias and all ordinary
+blockers remain hard.  Focused soft-vs-hard controls pass; no route geometry
+changes for existing successful routes.
+
+An experimental deterministic rip-up/reroute loop was then run over complete
+one-net routes, with history costs and a final pairwise physical conflict
+gate.  It did **not** converge and was discarded; it is not retained or
+claimed.  Even with a 10^6 cost on every foreign wire and via rectangle, each
+net's best legal path still conflicts in the shared boundary-M1 escape region
+(net 1 boundary M1 `(0,12320)--(0,20160)` conflicts with net 2; routing net 2
+instead moves its boundary approach to `(0,13210)--(0,21280)` and conflicts
+with net 1).  No physical check was exempted, and the focused RED remained
+unchanged.  This bounds simple negotiated congestion/history rerouting alone:
+the two-terminal escape needs a topology change rather than another costing
+iteration.
