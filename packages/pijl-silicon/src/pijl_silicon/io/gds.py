@@ -304,14 +304,20 @@ def _decode_real4(raw: bytes) -> float:
 def iter_records(data: bytes) -> Iterator[GDSRecord]:
     offset = 0
     size = len(data)
+    # Zero padding after ENDLIB is common (notably IHP); it is not a
+    # zero-length record.  loads() retains these bytes on the library.
+    # ``any(data[offset:])`` per record rescanned the remaining stream and is
+    # quadratic on a multi-megabyte PDK library.  The all-zero suffix starts
+    # just after the final non-zero byte, so ``offset >= zero_suffix_start``
+    # is exactly equivalent at every record boundary.
+    zero_suffix_start = len(data.rstrip(b"\0"))
+    unpack_from = struct.unpack_from
     while offset < size:
-        # Zero padding after ENDLIB is common (notably IHP); it is not a
-        # zero-length record.  loads() retains these bytes on the library.
-        if not any(data[offset:]):
+        if offset >= zero_suffix_start:
             break
         if size - offset < 4:
             raise GDSError(f"truncated GDS header at byte {offset}")
-        length, record_type, data_type = struct.unpack_from(">HBB", data, offset)
+        length, record_type, data_type = unpack_from(">HBB", data, offset)
         if length < 4 or offset + length > size:
             raise GDSError(f"invalid GDS record length {length} at byte {offset}")
         yield GDSRecord(record_type, data_type, data[offset + 4:offset + length])
