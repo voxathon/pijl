@@ -189,6 +189,18 @@ class SwitchSimulator:
                 definite_low[node] = INPUT_STRENGTH
             elif values[node] == 1:
                 definite_high[node] = INPUT_STRENGTH
+        # Resolve a self-biased supply channel before decoding other gates.
+        # Its definite pull is applied below as well; this does not add a
+        # drive to the other terminal or make an arbitrary X channel conduct.
+        for device in np.flatnonzero(self._diode):
+            a, b, gate = int(self._a[device]), int(self._b[device]), int(self._g[device])
+            # Either channel terminal may carry the supply.  The other is
+            # the gate node (for example VSS-A-A or VDD-A-A).
+            for terminal, other in ((a, b), (b, a)):
+                if (gate == other and sources[terminal] and not sources[other]
+                        and values[terminal] in (0, 1)
+                        and gate_values[other] not in (0, 1)):
+                    gate_values[other] = values[terminal]
         gate_levels = gate_values[self._g]
         on = self._on(gate_levels)
         uncertain = self._uncertain(gate_levels)
