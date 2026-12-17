@@ -762,3 +762,30 @@ def test_terminal_access_via_notch_uses_terminal_aligned_bend():
     assert via_point in path and aligned in path
     assert path[path.index(aligned) + 1] == via_point
     assert path[0] == start and path[-1] == end
+
+
+
+def test_collinear_terminal_track_does_not_hide_via_notch_repair():
+    """The real sky130 route's 8840 track must not preserve a met1 notch."""
+    from pijl_silicon.route import ViaGeometry
+    layers = (RoutingLayer("li1", 0, "VERTICAL", .46, .23, .17, .17),
+              RoutingLayer("met1", 1, "HORIZONTAL", .34, .17, .14, .14))
+    via = ViaGeometry("mcon", "li1", "met1", "mcon", (
+        ("li1", (-.085, -.085, .085, .085)),
+        ("met1", (-.145, -.115, .145, .115)),
+        ("mcon", (-.085, -.085, .085, .085))))
+    # The target rectangle supplies the exact real LI terminal access.  Its
+    # track choice reproduces start, bend, redundant track, via on current
+    # sky130 LEF data without depending on the placement implementation.
+    start, end = Point(1, 7360, 8740), Point(0, 2690, 9390)
+    path = route_two(start, end, layers, {(0, 1): via}, 2000,
+                     (0, 0, 10000, 12000), {},
+                     ((0, (2520, 8840, 2860, 9560)),
+                      (1, (7290, 8670, 7430, 8810))), net="y")
+    terminal, aligned, contact = (Point(1, 7360, 8740),
+                                  Point(1, 7360, 9180),
+                                  Point(1, 3220, 9180))
+    assert path[:3] == [terminal, aligned, contact]
+    assert Point(1, 3220, 8740) not in path
+    assert Point(1, 3220, 8840) not in path
+    assert path[-1] == end
