@@ -282,10 +282,15 @@ class SwitchSimulator:
                         low[node] = max(low[node], possible)
                     elif sources[other] and values[other] == 1:
                         high[node] = max(high[node], possible)
-                    elif high[other] > 0:
-                        high[node] = max(high[node], high[other] * attenuation[device])
-                    elif low[other] > 0:
-                        low[node] = max(low[node], low[other] * attenuation[device])
+                    elif definite_high[other] > 0:
+                        # A conditional candidate depends on an unknown gate
+                        # conducting; it is not an independent source for a
+                        # second uncertain channel.  Propagating only definite
+                        # drive prevents conditional candidates from circulating
+                        # and manufacturing opposite contention elsewhere.
+                        high[node] = max(high[node], definite_high[other] * attenuation[device])
+                    elif definite_low[other] > 0:
+                        low[node] = max(low[node], definite_low[other] * attenuation[device])
         # A value reached through an uncertain channel is conditional on that
         # channel conducting.  An independent definite path does not erase an
         # opposite possibility: with an X gate both channel states remain live,
