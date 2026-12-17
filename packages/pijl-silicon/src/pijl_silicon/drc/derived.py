@@ -996,13 +996,17 @@ class DerivedLayerResolver:
                         result = self._subtract(result, self._merge(self._source(s) for s in operand))
                     elif operation == "not-square":
                         # CIFgen.c:cifNotSquareFunc removes each square tile,
-                        # retaining non-square (bar) geometry.  The operand is
-                        # an empty tuple in the installed source deck.
+                        # retaining non-square (bar) geometry.  Normalize
+                        # touching CIF rectangles into their connected paint
+                        # components first: three abutting square contacts are
+                        # one non-square CONTBAR, not three square contacts.
                         if len(result):
-                            result = np.asarray([
-                                rect for rect in result
-                                if rect[2] - rect[0] != rect[3] - rect[1]
-                            ], dtype=np.int64).reshape((-1, 4))
+                            from .engine import _components
+                            components = [comp for comp in _components(result)
+                                          if (int(comp[:, 2].max() - comp[:, 0].min())
+                                              != int(comp[:, 3].max() - comp[:, 1].min()))]
+                            result = (np.concatenate(components) if components else
+                                      np.empty((0, 4), dtype=np.int64))
                     elif operation == "mask-hints":
                         # CIFOP_MASKHINTS publishes this plane under the
                         # property name for DRC; it does not alter paint.
@@ -1038,13 +1042,19 @@ class DerivedLayerResolver:
 
     def expand(self, name: str) -> tuple[str, ...]:
         if name.startswith("*"):
+            # DBtechname.c: '*' includes Magic types having the named type as
+            # a residue, then stacking contacts having any selected residue.
+            # It does NOT include every paint type on the same plane.  The
+            # installed three-PDK technology files express these generated
+            # residues as contact declarations; keeping the expansion here
+            # avoids turning (for example) psc/psd into *pdiff enclosure.
             base = name[1:]
             bases = self.type_synonyms.get(base, (base,))
             out = list(bases)
             for contact, residues in self.contacts.items():
                 if any(r in bases for r in residues):
                     out.append(contact)
-            return tuple(out)
+            return tuple(dict.fromkeys(out))
         if name in self.aliases:
             expanded: list[str] = []
             seen: set[str] = set()
@@ -1164,7 +1174,63 @@ class DerivedLayerResolver:
                 "contact_cuts": dict(sorted(self.contact_cuts.items())),
                 "resolved": resolved, "unresolved": unresolved}
 
+    def _paint_magic_contacts(self) -> None:
+        """Apply installed Magic paint records to CIF contact residues.
+
+        CIF input supplies residues; DBStdPaintTbl resolves the painted tile.
+        Restrict this final pass to declared single-plane contact classes;
+        multi-plane stacked contacts are deliberately not synthesized.
+        """
+        if self.spec.family != "ihp-sg13g2":
+            return
+        import shlex
+        in_paint = False
+        rules = []
+        for line in self.spec.tech.read_text(encoding="utf-8").splitlines():
+            stripped = line.strip()
+            if not line[:1].isspace():
+                if stripped == "compose":
+                    in_paint = True
+                    continue
+                if in_paint:
+                    break
+            if in_paint and stripped and not stripped.startswith("#"):
+                words = shlex.split(stripped, comments=True)
+                if len(words) >= 4 and words[0] == "paint":
+                    rules.append((words[1], words[2], words[3]))
+        # IHP's classified contact classes share the active plane.  Select
+        # each final contact by the residue type produced at its rectangle.
+        active = {"ndiff", "pdiff", "nsd", "psd"}
+        names = [name for name, residues in self.contacts.items()
+                 if len(residues) == 2 and residues[0] in active]
+        bases = {name: self.evaluate(name) for name in active}
+        painted = {name: [] for name in names}
+        for name in names:
+            for rect in (self.geometry[name] if name in self.geometry else self.evaluate(name)):
+                present = [base for base, rects in bases.items()
+                           if any(max(int(rect[0]), int(b[0])) < min(int(rect[2]), int(b[2]))
+                                  and max(int(rect[1]), int(b[1])) < min(int(rect[3]), int(b[3]))
+                                  for b in rects)]
+                if len(present) != 1:
+                    continue
+                base = present[0]
+                for new, over, result in rules:
+                    if new == base and over in self.geometry:
+                        if any(max(int(rect[0]), int(b[0])) < min(int(rect[2]), int(b[2]))
+                               and max(int(rect[1]), int(b[1])) < min(int(rect[3]), int(b[3]))
+                               for b in self.geometry[over]):
+                            base = result
+                residues = self.contacts[name]
+                matches = [other for other in names
+                           if self.contacts[other][0] == base
+                           and self.contacts[other][1] == residues[1]]
+                if len(matches) == 1:
+                    painted[matches[0]].append(tuple(map(int, rect)))
+        for name in names:
+            self.geometry[name] = parse_rects(painted[name])
+
     def resolve_deck(self, deck: Any, *, allow_unused: bool = False) -> dict[str, np.ndarray]:
+        self._paint_magic_contacts()
         selectors = sorted({selector for rule in deck.rules for selector in rule.layers})
         result = {selector: self.selector(selector) for selector in selectors}
         # CIF ``mask-hints NAME`` creates a DRC-visible property plane.  It is
