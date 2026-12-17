@@ -45,7 +45,7 @@ class Translation:
 # Magic keywords with no geometric check in the current engine.  In particular
 # cif* rules require derived layers and are not approximated as drawn rules.
 _UNSUPPORTED_KINDS = {
-    "angles", "cifmaxwidth", "cifminwidth", "cifspacing", "cifwidth",
+    "angles", "cifminwidth", "cifspacing", "cifwidth",
     "edge4way", "exact_overlap", "maxwidth",
     "area_overlap", "contact", "no_overlap",
 }
@@ -147,20 +147,36 @@ def translate_magic_drc(text: str, *, scalefactor: int,
         if not tokens:
             continue
         kind = tokens[0].lower()
+        if kind == "cifmaxwidth" and (not name.startswith("sky130") or not any(
+                plane in line for plane in ("dptap_missing", "ptap_missing", "ntap_missing", "nwell_missing_tap"))):
+            unsupported.append(UnsupportedMagicRule(
+                lineno, line, "Magic cifmaxwidth is not implemented by the geometry engine"))
+            source_rules += 1
+            continue
+        if kind == "cifmaxwidth":
+            # CIFMAXWIDTH 0 bend_illegal checks an already derived error
+            # plane for presence.  Nonzero width and other qualifiers retain
+            # their distinct, currently unsupported geometry semantics.
+            if len(tokens) < 4 or tokens[2] != "0" or tokens[3] != "bend_illegal":
+                unsupported.append(UnsupportedMagicRule(
+                    lineno, syntax if 'syntax' in locals() else line,
+                    "only Magic cifmaxwidth 0 bend_illegal presence is implemented"))
+                continue
+            kind = "presence"
         if kind in {"exception", "exemption"}:
             if len(tokens) != 2:
                 raise ValueError(f"Magic DRC line {lineno}: malformed {kind} scope")
             scope = ("", "") if tokens[1] == "none" else (kind, "MASKHINTS_" + tokens[1])
             continue
-        if kind not in {"width", "spacing", "surround", "area", "overhang", "extend", "widespacing", "rect_only"} | _UNSUPPORTED_KINDS:
+        if kind not in {"width", "spacing", "surround", "area", "overhang", "extend", "widespacing", "rect_only", "presence"} | _UNSUPPORTED_KINDS:
             continue
         source_rules += 1
+        syntax = line if len(line) <= 240 else line[:237] + "..."
         message = ""
         # shlex removes quotes; recover the message from the original line.
         quoted = re.findall(r'"([^"\\]*(?:\\.[^"\\]*)*)"', line)
         if quoted:
             message = quoted[-1]
-        syntax = line if len(line) <= 240 else line[:237] + "..."
         if kind in _UNSUPPORTED_KINDS:
             unsupported.append(UnsupportedMagicRule(
                 lineno, syntax, f"Magic {kind} is not implemented by the geometry engine"))
@@ -177,7 +193,7 @@ def translate_magic_drc(text: str, *, scalefactor: int,
                 nums = [tokens[2], tokens[3]] if len(tokens) > 3 and tokens[3].isdigit() else [tokens[2]]
                 extras = tokens[1 + len(nums) + 1:]
         else:
-            nlayers = 1 if kind in {"width", "maxwidth", "rect_only"} else 2
+            nlayers = 1 if kind in {"width", "maxwidth", "rect_only", "presence"} else 2
             if len(tokens) < nlayers + 2:
                 reason = "missing layer/value operands"
                 selectors, nums, extras = [], [], []

@@ -359,6 +359,26 @@ class DerivedLayerResolver:
                 if alias in raw_geometry:
                     raw_geometry.setdefault(vendor, raw_geometry[alias])
         parser = _CifParser(cifin_text, spec.style)
+        if spec.family == "sky130":
+            # Parse only the four LU error-plane blocks.  Other CIF-output
+            # styles contain unrelated fill operations and same-named paint
+            # recipes and are not valid CIF-input declarations.
+            output_text = spec.tech.with_name("sky130A-cifout.tech").read_text(encoding="utf-8")
+            lines = output_text.splitlines()
+            for name in ("dptap_reach", "dptap_missing", "ptap_missing", "ntap_missing"):
+                start = next(i for i, line in enumerate(lines)
+                             if line.strip().split()[:2] == ["templayer", name])
+                stop = next((i for i in range(start + 1, len(lines))
+                             if not lines[i][:1].isspace()), len(lines))
+                block = ["style drc", *lines[start:stop], "end"]
+                extra = _CifParser("\n".join(block), "drc")
+                for definition in extra.base():
+                    parser.definitions.setdefault(name, []).append({
+                        "name": definition.name, "lineno": definition.lineno,
+                        "sources": definition.sources, "ops": definition.operations,
+                        "temporary": definition.temporary, "variant": definition.variant,
+                    })
+                    parser.raw_sources.update(definition.sources)
         # Magic CIFrdtech.c parses layer/templayer sources and and/or/and-not
         # operands through CIFParseReadLayers(..., TRUE).  CIFReadNameToType
         # creates an initially empty read plane when such a name is new.
