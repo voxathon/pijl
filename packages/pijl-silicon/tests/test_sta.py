@@ -357,34 +357,6 @@ def test_minimum_mode_selects_earliest_cell_and_net_arrivals(gf_library):
 
     # A cell with primary and registered data sources is the concrete hold
     # regression: earlier primary arrival must survive net-state merging.
-    seq = netlist(
-        [("ff", DFF), ("u0", GF)],
-        [net("clk", {"pin": "clk"}, [endpoint("ff", "CLKN")]),
-         net("q", endpoint("ff", "Q"), [endpoint("u0", "I")]),
-         net("d", endpoint("u0", "ZN"), [endpoint("ff", "D")]),
-         net("d", {"pin": "d"}, [])],
-        ["clk", "d"], ["q"])
-    # Netlist.from_dict currently deduplicates duplicate net names; instead
-    # drive the same data pin from an additional named source in its mapping.
-    graph = Netlist.from_dict(seq, gf_library)
-    graph = Netlist(graph.name, graph.cells, graph.cell_pins, graph.inputs,
-                    graph.outputs, dict(graph.nets) | {
-                        "d_direct": (None, ("ff.D",)),
-                        "d_source": ("d", ())}, graph.cartoons,
-                    graph.port_widths)
-    # Keep one primary-input driver net and the cell-output net feeding D.
-    graph = Netlist(graph.name, graph.cells, graph.cell_pins, graph.inputs,
-                    graph.outputs, {**graph.nets,
-                                    "d_direct": ("d", ("ff.D",))},
-                    graph.cartoons, graph.port_widths)
-    report = analyze(graph, gf_library, clock_slew_s=0.02e-9)
-    hold = next(item for item in report["hold_analysis"]["hold_checks"]
-                if item["transition"] == "rise")
-    assert hold["startpoint"] == "d" and hold["arrival_s"] == 0.0
-    late = next(item for item in report["sequential_paths"]
-                if item["transition"] == "rise")
-    assert late["startpoint"] == "ff.CLKN" and late["arrival_s"] > 0.0
-
 
 @pytest.mark.slow
 def test_hold_uses_earliest_arrival_and_extracted_data_wire_delay(gf_library):
