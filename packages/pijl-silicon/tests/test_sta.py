@@ -916,15 +916,15 @@ def test_route_rc_identity_rejects_alias_collision_and_generic_guess() -> None:
 DESIGN_ROOT = Path(__file__).resolve().parents[1] / "designs"
 
 
-def _physical_v2_routed_inverter_rc(tmp_path):
+def _physical_v2_routed_inverter_rc(tmp_path, family: str):
     from pijl_silicon.place import place
     from pijl_silicon.route import route
     from pijl_silicon.route.gds import write_routed_gds as write_gds
     from pijl_silicon.extract.rc import extract_routed_rc
 
-    design_path = DESIGN_ROOT / "inverter" / "v2" / "gf180mcu.json"
+    design_path = DESIGN_ROOT / "inverter" / "v2" / f"{family}.json"
     design = json.loads(design_path.read_text())
-    pdk = load("gf180mcu")
+    pdk = load(family)
     placement = place(pdk, design, seed=0, iterations=0)
     def_path = tmp_path / "physical-v2-placement.def"
     def_path.write_text(placement.dumps_def(), encoding="utf-8")
@@ -935,13 +935,19 @@ def _physical_v2_routed_inverter_rc(tmp_path):
     return design, extract_routed_rc(routed, source, pdk)
 
 
-def test_real_route_rc_physical_v2_identity_feeds_sta(tmp_path) -> None:
-    design, parasitics = _physical_v2_routed_inverter_rc(tmp_path)
+@pytest.mark.slow
+@pytest.mark.parametrize("family", ["gf180mcu", "sky130", "ihp-sg13g2"])
+def test_real_route_rc_physical_v2_identity_feeds_sta(tmp_path, family: str) -> None:
+    design, parasitics = _physical_v2_routed_inverter_rc(tmp_path, family)
     aligned = align_routed_rc_to_design(parasitics, design)
     # The original GDS-verified electrical result remains untouched.
     assert parasitics["nets"][0]["terminals"] != aligned["nets"][0]["terminals"]
-    report = analyze(design, "gf180mcu", parasitics=aligned, input_slew_s=20e-12)
+    report = analyze(design, family, parasitics=aligned, input_slew_s=20e-12)
+    assert report["load_model"] == "extracted_distributed_elmore_rc"
     assert report["critical_path"]["arrival_s"] > 0.0
-    assert any(arc["timing_type"] == "distributed_elmore_wire"
-               for arc in report["arc_delays"])
+    assert report["path_coverage"]["status"] == "complete"
+    assert [set(net["terminals"]) for net in aligned["nets"]] == [
+        {"a", "inverter/3.a"}, {"y", "inverter/3.out"}]
+    assert sum(arc["timing_type"] == "distributed_elmore_wire"
+               for arc in report["arc_delays"]) == 2
     assert not any(d["code"] == "cartoon_no_real_delay" for d in report["diagnostics"])
