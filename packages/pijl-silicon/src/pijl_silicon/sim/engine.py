@@ -20,6 +20,7 @@ from .event_order import EventOrder, identity_event_order
 
 INPUT_STRENGTH = 1_000_000.0
 _STORAGE_FACTOR = 0.001
+_MAX_ENUMERATED_STORAGE_NODES = 8
 
 
 def logic(value: bool | int | str) -> str:
@@ -330,6 +331,38 @@ class SwitchSimulator:
                         pending.append(other)
         return False
 
+    def _is_storage_hypothesis(self, start: int) -> bool:
+        """Return whether *start* participates in mutual gate feedback.
+
+        This mask is used only for stored-state hypotheses; the broader
+        switch/charge mask remains unchanged.  A single gate controlling a
+        combinational output cone is not an independent state variable.
+        """
+        channels = [[] for _ in self._index]
+        gates = [[] for _ in self._index]
+        for a, b, gate in zip(self._a, self._b, self._g):
+            a, b, gate = int(a), int(b), int(gate)
+            channels[a].append(b)
+            channels[b].append(a)
+            if gate not in (a, b):
+                gates[gate].extend((a, b))
+        for terminal in gates[start]:
+            pending = [terminal]
+            seen = set()
+            while pending:
+                node = pending.pop()
+                if node in seen:
+                    continue
+                seen.add(node)
+                for other in channels[node]:
+                    if other == start:
+                        continue
+                    if start in gates[other]:
+                        return True
+                    if other not in seen:
+                        pending.append(other)
+        return False
+
     def settle(self, drive: Mapping[str, bool | int | str]) -> Snapshot:
         """Settle an event, resolving acyclic primary-input X by enumeration.
 
@@ -339,6 +372,22 @@ class SwitchSimulator:
         branch starts from identical state; values are retained only when all
         branches agree. Feedback/sequential cells stay on the event solver.
         """
+        # A converged all-X fixed point is not evidence that a storage loop
+        # is logically unknown. It can also mean relaxation never chose a
+        # hypothesis for its initial state. Enumerate only unknown, non-supply
+        # storage nodes identified from transistor feedback topology. A value
+        # survives the join only when every binary stored-state hypothesis
+        # produces it. This is not a reset special case or oracle initialization.
+        stored = (np.full(len(self._index), 2, dtype=np.int8)
+                  if self._stored is None else self._stored)
+        supplied = {self._index[name] for name in self._supply} | {
+            self._index[name] for name in drive}
+        uncertain_storage = [i for i in np.flatnonzero(self._feedback & (stored == 2))
+                             if i not in supplied and self._is_storage_hypothesis(i)]
+        if uncertain_storage:
+            if len(uncertain_storage) <= _MAX_ENUMERATED_STORAGE_NODES:
+                return self._settle_storage_uncertainty(drive, uncertain_storage)
+            return self._settle_switch(drive)
         unknown = [name for name, value in drive.items()
                    if isinstance(value, str) and value.upper() == "X"]
         if not unknown or len(unknown) > 4 or self._has_sequential_feedback():
@@ -372,6 +421,52 @@ class SwitchSimulator:
                                  for name in self._index], dtype=np.int8)
         self._charge = np.array([nodes[name].strength for name in self._index],
                                 dtype=np.float64)
+        return snapshot
+
+    def _settle_storage_uncertainty(
+            self, drive: Mapping[str, bool | int | str],
+            uncertain_storage: list[int]) -> Snapshot:
+        """Join settled values over all binary hypotheses for unknown storage.
+
+        Non-feedback X nodes are deliberately not initialized: they are wires
+        whose value must follow from the network. Feedback hypotheses carry
+        only weak storage charge, never input/source strength. Disagreement
+        remains X, and any failed branch makes the complete result fail.
+        """
+        stored = (np.full(len(self._index), 2, dtype=np.int8)
+                  if self._stored is None else self._stored)
+        charge = (np.zeros(len(self._index), dtype=np.float64)
+                  if self._charge is None else self._charge)
+        branches = []
+        for assignment in range(1 << len(uncertain_storage)):
+            branch_stored = stored.copy()
+            branch_charge = charge.copy()
+            for bit, node in enumerate(uncertain_storage):
+                branch_stored[node] = (assignment >> bit) & 1
+                branch_charge[node] = _STORAGE_FACTOR * INPUT_STRENGTH
+            self._stored = branch_stored
+            self._charge = branch_charge
+            branches.append(self._settle_switch(drive))
+        first = branches[0]
+        nodes = {}
+        for name, state in first.nodes.items():
+            states = [branch.nodes[name] for branch in branches]
+            value = states[0].value
+            if any(item.value != value for item in states[1:]):
+                value = "X"
+            kind = "driven" if any(item.source == "driven" for item in states) else state.source
+            nodes[name] = NodeState(value, max(item.strength for item in states), kind)
+        converged = all(branch.converged for branch in branches)
+        errors = sorted({branch.error for branch in branches if branch.error})
+        outputs = {name: nodes[name].value for name in self._outputs}
+        snapshot = Snapshot(first.index, dict(first.inputs), outputs, nodes,
+                            sum(branch.iterations for branch in branches),
+                            converged, "; ".join(errors) or None)
+        if converged:
+            self._stored = np.array(["01XZ".index(nodes[name].value)
+                                     for name in self._index], dtype=np.int8)
+            self._charge = np.array([nodes[name].strength for name in self._index],
+                                    dtype=np.float64)
         return snapshot
 
     def _settle_switch(self, drive: Mapping[str, bool | int | str]) -> Snapshot:

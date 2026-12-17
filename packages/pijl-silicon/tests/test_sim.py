@@ -1227,9 +1227,12 @@ def test_transient_comparator_rejects_missing_or_changed_samples():
     ("sky130", "sky130_fd_sc_hd__dfrtp_1", "D", "RESET_B", "CLK"),
     ("ihp-sg13g2", "sg13g2_dfrbpq_1", "D", "RESET_B", "CLK"),
 ])
-def test_real_reset_sequence_preserves_red_asynchronous_reset_mismatch(
+def test_real_reset_assertion_is_storage_hypothesis_independent(
         family, cell, data, reset, clock):
-    """Real asynchronous reset is currently RED; do not mask it with DC."""
+    """Asserted reset is invariant across all unknown stored-state hypotheses.
+
+    Release retains that driven state; a later clock with D=0 does not change Q.
+    """
     from pijl_silicon.sim.transient import sequential_events
     def event(d, r, c):
         return {data: d, reset: r, clock: c}
@@ -1239,8 +1242,24 @@ def test_real_reset_sequence_preserves_red_asynchronous_reset_mismatch(
         {"Q": "Q"}, sample_offsets_s=(8e-9,), event_period_s=10e-9,
         pdk_root="/opt/pdks")
     assert [row["observed"]["Q"]["value"] for row in report["measured"]] == [
-        "X", "X", "X", "0"]
-    assert report["ok"] is True  # convergence does not mean functional match
+        "X", "0", "0", "0"]
+    assert report["ok"] is True
+
+
+@pytest.mark.parametrize("family,cell,data,reset,clock", [
+    ("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__dffrnq_1", "D", "RN", "CLK"),
+    ("sky130", "sky130_fd_sc_hd__dfrtp_1", "D", "RESET_B", "CLK"),
+    ("ihp-sg13g2", "sg13g2_dfrbpq_1", "D", "RESET_B", "CLK"),
+])
+def test_real_reset_with_ambiguous_clock_preserves_unknown(
+        family, cell, data, reset, clock):
+    """Storage enumeration must not manufacture Q when controls are ambiguous."""
+    from pijl_silicon.sim.transient import sequential_events
+    report = sequential_events(
+        family, cell, [{data: 0, reset: 1, clock: "X"}], {"Q": "Q"},
+        sample_offsets_s=(8e-9,), event_period_s=10e-9, pdk_root="/opt/pdks")
+    assert report["ok"] is True
+    assert report["measured"][0]["observed"]["Q"]["value"] == "X"
 
 
 
