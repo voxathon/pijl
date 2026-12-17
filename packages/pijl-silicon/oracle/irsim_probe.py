@@ -99,7 +99,10 @@ def probe(pdk_root: Path, family: str, executable: str, evidence_dir: Path | Non
             interpreter = Path("/usr/lib/x86_64-linux-gnu/irsim/tcl/irsimexec")
             if interpreter.is_file():
                 executable_path = interpreter
-        command = [str(executable_path), str(parameter), str(netlist), f"-{commands}"]
+        # irsimexec is a wish-style launcher.  Without Tcl's "--" end-of-options
+        # marker, its first filename is sourced as the startup script (hence the
+        # sky130 PRM comment becoming Tcl's invalid "configuration" command).
+        command = [str(executable_path), "--", str(parameter), str(netlist), f"-{commands}"]
         result["command"] = command
         environment = os.environ.copy()
         display_supplied = bool(environment.get("DISPLAY"))
