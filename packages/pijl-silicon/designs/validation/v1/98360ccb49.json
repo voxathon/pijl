@@ -1,0 +1,56 @@
+{
+  "base_commit": "98360ccb49a534fbc4e720ecba26b8fb19d270c1",
+  "checks": [
+    {
+      "command": "cd packages/pijl-silicon/designs && sha256sum -c manifest.sha256",
+      "result": "22 original v1 artifacts OK; no artifact changed",
+      "status": "passed"
+    },
+    {
+      "command": "export UV_PROJECT_ENVIRONMENT=/tmp/pijl-designs-generic-venv && PYTHONPATH=src uv run --no-project --with numpy --with scipy --with pyglet python packages/pijl-silicon/designs/tools/build_ladder.py --check",
+      "result": {
+        "designs": 11,
+        "status": "ok",
+        "vectors": 1820
+      },
+      "scope": "byte-identical generic exports and pijl.engine versus independent scalar evaluation",
+      "status": "passed"
+    },
+    {
+      "command": "cd packages/pijl-silicon && export UV_PROJECT_ENVIRONMENT=/tmp/pijl-designs-map-venv && for pdk in gf180mcu sky130 ihp-sg13g2; do PDK_ROOT=/opt/pdks PYTHONPATH=src uv run --no-project --with numpy --with scipy python designs/tools/map_cells.py --pdk \"$pdk\" --check || exit; done",
+      "result": {
+        "gf180mcu": {
+          "active_exports": 11,
+          "liberty_function_vectors": 6120,
+          "status": "ok"
+        },
+        "ihp-sg13g2": {
+          "active_exports": 11,
+          "liberty_function_vectors": 6248,
+          "status": "ok"
+        },
+        "sky130": {
+          "active_exports": 11,
+          "liberty_function_vectors": 6120,
+          "status": "ok"
+        }
+      },
+      "scope": "byte identity, mapped structure/connectivity and exhaustive per-cell Liberty function checks on every active design/PDK export",
+      "status": "passed"
+    },
+    {
+      "command": "cd packages/pijl-silicon && export UV_PROJECT_ENVIRONMENT=/tmp/pijl-designs-map-venv && designs='inverter nand2 half_adder full_adder ripple_adder_4 ripple_adder_8 ripple_adder_32 mux_tree decoder alu register_file'; for pdk in gf180mcu sky130 ihp-sg13g2; do artifacts=''; for design in $designs; do artifact=$(find \"designs/$design\" -path \"*/$pdk.json\" -printf '%p\\n' | sort -V | tail -1); artifacts=\"$artifacts ${artifact#designs/}\"; done; PDK_ROOT=/opt/pdks PYTHONPATH=src uv run --no-project --with numpy --with scipy python designs/tools/validate_design.py $artifacts || exit; done",
+      "result": "no completed per-PDK result; this combined invocation reached the tool timeout",
+      "status": "incomplete",
+      "timeout_s": 1800
+    }
+  ],
+  "format": "pijl-silicon-design-validation-report",
+  "pdk_root": "/opt/pdks",
+  "remaining_gaps": [
+    "The combined three-PDK whole-design validate_design.py run is not evidenced here; its 1800-second invocation timed out without a completed result.",
+    "These checks are logical/export validation only. They are not physical DRC/LVS, placement/routing, extraction, timing, transistor-level, stage-green, score, oracle-freeze or proctor-sign-off evidence.",
+    "No RV32E artifact, reference, benchmark or score is included."
+  ],
+  "version": 1
+}
