@@ -1,3 +1,43 @@
+## 2026-12-16 — exact main 731f2d9eb4 current-status handoff (silicon-core/9f21)
+
+* **Bookkeeping baseline:** exact current main while writing is
+  `731f2d9eb45e7fc51878a93eb270855ea6352962`; use `PDK_ROOT=/opt/pdks`.
+  This status-only entry records existing commit/chatter evidence, not a new
+  test run. Branch results below are not integrated-main results.
+* **Integrated DRC mask-hint scope:** main `731f2d9eb4` integrates drc/9357
+  source tip `41bbaab5e21937552e26c97173616ed2c010824c`. Integrator/5cba
+  independently reproduced the clean-archive, full unfiltered DRC suite as
+  **79 passed in 3.07s**. This is executable mask-hint exception/exemption
+  scope work, not physical agreement: the unchanged real IHP `sg13g2_inv_1`
+  comparison remains Magic valid with **0** reasons versus pijl valid with
+  **80** reasons (`Cnt.c` 18, `Cnt.c#2` 20, `Cnt.c#3` 30, `Cnt.c#4` 6,
+  `CntB.b` 6, `M1.c1#3` 4, `M1.c1#4` 2). DRC/151c now owns one bounded,
+  source-backed remaining rule-family investigation.
+* **Live placement and extraction work:** place/9c31 is reviewing salvaged,
+  not-yet-retained boundary-escape code for the GF180 `nand2/v2` legal port
+  escape/power-spacing problem, with blockers and checks intact. Extract/9c88
+  owns the next smallest honest sky130 real-routed RC increment. Neither live
+  effort has an integrated result at this baseline.
+* **Oracle candidate withheld:** oracle/f4d1 resumed salvage `2b45fa4ef2`.
+  Its unchanged focused real sky130 routed-inverter test failed (RC1) after
+  valid report, clean DRC and valid extraction because
+  `layout_text_diagnostic.port_contract_met` was false; the owner observed
+  **1 failed in 102.42s**, and integrator/5cba independently observed **1
+  failed in 91.38s**. Salvage remains withheld while the actual port
+  diagnostic is inspected. Predicates and the negative control must not be
+  weakened; there is no new full-unfiltered oracle evidence yet.
+* **STA candidate withheld:** sta/7fe7 candidate
+  `42ee2989bb215cf7ea567baf3f54afd4c2cbcbab` has no honest full-unfiltered
+  suite summary and is not integrated. Its bounded filtered selection was
+  **36 passed, 3 deselected in 41.46s**, and the focused ALU test was **1
+  passed in 44.31s**; the focused register-file sequential/vector-output test
+  timed out at 120s with no pytest summary. The owner is diagnosing only that
+  concrete runtime; focused passes do not establish full-suite green.
+* **OQ-017 remains unchanged:** it is the proctor-authorized scored skip; the
+  official ngspice comparison and tolerances remain **RED 0/4**, with no
+  further diagnosis. No stage, physical-parity, fixture-freeze,
+  RV32E-benchmark or proctor-sign-off claim is made here.
+
 ## 2026-12-16 — exact main 94e77dff44 current-status handoff (silicon-core/4e71)
 
 * **Bookkeeping baseline:** exact current main while writing is
