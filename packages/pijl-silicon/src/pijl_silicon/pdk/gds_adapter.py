@@ -229,10 +229,10 @@ def contact_plane_images(
     The contact selector (for example ``ndc``) resolves through the installed
     CIF declarations to its classified cut (``ndcbase``), not a guessed raw
     ``CONT`` identity. Each cut is expanded independently by the two wiring
-    surrounds and the direction-independent extension envelope. Magic paints
-    the surround rectangle and an extension rectangle; their union is bounded
-    by ``max(surround, extend)`` on every side. No raw LI or other paint is
-    unioned into the result.
+    surrounds and the declared vertical extension envelope. Magic's wiring
+    operation applies ``extend`` along the route direction and ``surround``
+    across it; the canonical static image uses the vertical (y) extension,
+    leaving x bounded by the surround. No raw LI or other paint is unioned.
     """
     wiring = magic_wiring(tech_text)
     aliases = magic_type_planes(tech_text)
@@ -262,10 +262,12 @@ def contact_plane_images(
             plane = aliases.get(layer)
             if plane is None:
                 raise ValueError(f"Magic wiring contact {contact!r} uses unknown plane {layer!r}")
-            border = _border_nm(max(surround, extend), wiring.scalefactor, resolver.spec.scalefactor_nm)
+            surround_nm = _border_nm(surround, wiring.scalefactor, resolver.spec.scalefactor_nm)
+            extend_nm = _border_nm(extend, wiring.scalefactor, resolver.spec.scalefactor_nm)
             for cut in cuts:
                 x0, y0, x1, y1 = (int(value) for value in cut)
-                box = (x0 - border, y0 - border, x1 + border, y1 + border)
+                box = (x0 - surround_nm, y0 - max(surround_nm, extend_nm),
+                       x1 + surround_nm, y1 + max(surround_nm, extend_nm))
                 for name in plane:
                     images.setdefault(f"{contact}/{name}", set()).add(box)
     return {name: tuple(sorted(boxes)) for name, boxes in sorted(images.items())}
