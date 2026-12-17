@@ -551,15 +551,33 @@ devices match model, ordered terminals and W/L: NMOS `ZN I VSS VPW`, PMOS
 agreement evidence, not a fixture, stage completion, or sign-off. The negative
 regression preserving the previous terminal mismatch remains in place.
 
-## OQ-014 — No installed DEF source files in pinned Ciel cell-library trees
+## OQ-014 — Installed vendor-DEF applicability is resolved empty; acceptance blocker remains
 
-An exhaustive `find /opt/pdks/ciel -type f \( -iname '*.def' -o -iname '*.def.gz' \)`
-returned no files, including all three pinned variants' `libs.ref` trees. The
-brief requires DEF reader/writer I/O and a stable second-pass round trip, but
-does not require a vendor DEF file to be present. Therefore a real installed
-DEF-file round-trip check is not applicable in this environment; no synthetic
-fixture or vendor-DEF claim is made. DEF tests should use explicitly labeled
-engine-generated inputs, and the CLI JSON/DEF contract remains required.
+Independent I/O/core evidence integrated at main `d8af7ca98b` exhaustively
+scanned `/opt/pdks` read-only: **20,181 regular files and zero `.def` or
+`.def.gz` files**. A content-marker search also found zero `END DESIGN`
+markers. Selected variant/cell-library regular-file counts were 1,198/253
+(`gf180mcuA`/`gf180mcu_fd_sc_mcu7t5v0`), 3,406/488
+(`sky130A`/`sky130_fd_sc_hd`), and 7,294/404
+(`ihp-sg13g2`/`sg13g2_stdcell`); applicable vendor-DEF counts were **0/0/0**.
+The selected-cell-library searches and an exhaustive whole-`/opt/pdks`
+`.def`/`.def.gz` search both returned zero. Both lock copies explicitly pin
+`vendor_def_files: []`, and the focused DEF suite passed 10 tests.
+
+Therefore no genuine installed vendor-DEF semantic round trip or second-pass
+stability comparison is applicable in this environment. This resolves input
+applicability, **not** the brief's Stage-0 acceptance gate: no nonexistent
+file may be claimed as round-tripped, and a fabricated fixture, skip, pass,
+or sign-off is not a disposition. Engine-generated DEF remains a separately
+labeled synthetic corpus. This precise empty-corpus blocker is recorded for
+outside-proctor disposition.
+
+Exact read-only inventory command:
+
+```sh
+find /opt/pdks -type f \( -iname '*.def' -o -iname '*.def.gz' \) -print
+find /opt/pdks -type f -exec grep -Il 'END DESIGN' {} +
+```
 
 ## OQ-015: transistor-sim agreement protocol and exact-source six-cell result
 
@@ -654,6 +672,28 @@ and reported 6 passed, 32 deselected in 58.77 seconds.  A later real GF180
 inverter rerun after strictness fixes also retained agreement=true and empty
 mismatches/errors.  No skipped fixture is
 declared.
+## OQ-015b — Cell-DRC comparator exposed false-green untranslated Magic reasons
+
+On oracle base `4e091fed03`, before the DRC presence-rule integration, the
+unchanged comparator produced `agreement=true` for sky130 `inv_1` and
+`nand2_1` even though Magic reported `{LU.2:1, LU.3:1, nwell.4:1}` on each
+and pijl-silicon reported no violations. Those Magic reasons were absent
+from that older translated deck; `agreement()` compared only deck-known IDs
+and silently dropped all others. This was a comparator defect, not DRC
+agreement. Reproduce the old behavior only by using the old comparator with
+that base; no fixture or expected DRC result was changed.
+
+`oracle/compare_cell_drc.py` now returns **false** with an explicit
+"outside the translated deck" diagnostic whenever Magic reports an ID absent
+from the complete translated deck. Valid execution is still kept separate
+from agreement; unknown messages still yield incomparable. The unit negative
+control and all existing comparison controls pass: `PYTHONPATH=
+packages/pijl-silicon/src:packages/pijl-silicon/oracle uv run --no-project
+--with numpy --with pytest python -m pytest -q
+packages/pijl-silicon/tests/test_oracle.py -k CellDRCAgreementTests`
+returned **3 passed, 87 deselected**. This makes a RED disagreement visible;
+it does not translate a DRC rule, fix geometry, or establish parity.
+
 ## OQ-016 — Arbitrary-layout Magic/netgen workflow validated; routed slice still open
 
 `oracle/layout_verification.py` runs Magic DRC and hierarchical LVS extraction

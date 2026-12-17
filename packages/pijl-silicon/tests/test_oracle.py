@@ -495,6 +495,23 @@ class CellDRCAgreementTests(unittest.TestCase):
         invalid = dict(ours, valid=False)
         self.assertIsNone(compare_cell_drc.agreement(deck, magic, invalid)[0])
 
+    def test_magic_reason_outside_translated_deck_is_not_agreement(self):
+        import compare_cell_drc
+        from pijl_silicon.drc.engine import Deck, Rule
+
+        deck = Deck("control", [
+            Rule("CO.4", "surround", message="Diffusion overlap (CO.4)"),
+        ])
+        magic = {"valid": True,
+                 "reasons": ["Missing tap (LU.2)"],
+                 "reason_ids": ["LU.2"]}
+        ours = {"valid": True, "by_rule": {},
+                "executed_rules": ["CO.4"], "unsupported_rules": []}
+        agreed, note = compare_cell_drc.agreement(deck, magic, ours)
+        self.assertIs(agreed, False)
+        self.assertIn("LU.2", note)
+        self.assertIn("outside the translated deck", note)
+
 
 @pytest.mark.slow
 @pytest.mark.parametrize("cell_name", [
