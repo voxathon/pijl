@@ -45,6 +45,7 @@ silicon = ["pijl-silicon"]
 
 [dependency-groups]
 dev = [
+    "pijl-silicon",
     "pytest>=9.1.1",
 ]
 
