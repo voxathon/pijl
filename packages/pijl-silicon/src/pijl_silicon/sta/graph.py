@@ -483,7 +483,8 @@ class _Engine:
                 state = PinState()
                 for output_transition, value, _, _ in candidates:
                     previous = state.get(output_transition)
-                    if previous is None or value.arrival > previous.arrival:
+                    if previous is None or (value.arrival > previous.arrival if self.latest
+                                            else value.arrival < previous.arrival):
                         state.set(output_transition, value)
                 self.states[f"{cell}.{output}"] = state
             return
@@ -556,7 +557,8 @@ class _Engine:
                 existing = self.states.get(load, PinState())
                 for transition, value in values.items():
                     previous = existing.get(transition)
-                    if previous is None or value.arrival >= previous.arrival:
+                    if previous is None or (value.arrival >= previous.arrival if self.latest
+                                            else value.arrival <= previous.arrival):
                         existing.set(transition, value)
                 self.states[load] = existing
             for output in self.netlist.outputs:
@@ -639,6 +641,10 @@ class _Engine:
                                        "hold_s": None, "slack_s": None,
                                        "reason": "no hold table for this data transition"})
                         continue
+                    # Hold slack = earliest arrival - required hold.  The most
+                    # pessimistic hold requirement for a fixed data slew is its
+                    # maximum characterized table value, independent of whether
+                    # launch propagation selected earliest or latest.
                     hold, arc, extrapolated = max(candidates, key=lambda item: item[0])
                     path.update(hold_s=hold, slack_s=final.arrival - hold,
                                 hold_extrapolated=list(extrapolated), hold_conditional=arc.conditional,
