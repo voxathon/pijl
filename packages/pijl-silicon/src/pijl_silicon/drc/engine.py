@@ -1116,9 +1116,54 @@ def resolve_selectors(
     return resolved
 
 
+def _directional_contact_outer(
+    outer: np.ndarray,
+    selector: str,
+    inner_selector: str,
+    contact_images: Mapping[str, Any] | None,
+) -> np.ndarray:
+    """Add declared contact images to directional-surround outer material.
+
+    A Magic ``contact/plane`` tile is paint of that plane as well as its cut
+    residue.  GDSGeometry keeps those source-declared images separate from
+    raw polygons.  Only a directional surround with a contact inner selector
+    consumes them here; raw layers and every other rule kind are unchanged.
+    ``locali`` is Magic's layer alias for the LI contact plane.
+    """
+    if not contact_images:
+        return outer
+    inner_parts = {part.strip() for part in inner_selector.split(",")}
+    outer_parts = {part.strip() for part in selector.split(",")}
+    # ``*li`` and ``locali`` are compound Magic names, not literal aliases.
+    # The installed sky130 selector is written ``*li,rli,coreli``.
+    outer_parts.update(part.lstrip("*") for part in tuple(outer_parts))
+    selected = []
+    for name, boxes in contact_images.items():
+        if "/" not in name or name not in inner_parts:
+            continue
+        contact, plane = name.rsplit("/", 1)
+        plane_aliases = {plane}
+        if plane == "li":
+            plane_aliases.update({"locali", "rli", "coreli"})
+        matches = any(
+            candidate in plane_aliases
+            or (candidate == "*" + plane)
+            or (plane == "li" and candidate in {"*li", "li", "coreli", "rli"})
+            for candidate in outer_parts
+        )
+        if matches:
+            selected.append(parse_rects(boxes))
+    if not selected:
+        return outer
+    # Do not canonicalize away a declared image boundary that is needed by
+    # Magic's edge search. This is a temporary rule operand, never raw paint.
+    return np.concatenate([parse_rects(outer), *selected]).astype(np.int64, copy=False)
+
+
 def check(deck: Deck | str, layers: Mapping[str, Any] | Iterable[tuple[str, Any]],
           *, allow_unresolved: bool = False,
-          aliases: Mapping[str, Any] | None = None) -> dict[str, Any]:
+          aliases: Mapping[str, Any] | None = None,
+          contact_images: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """Run a deck and return deterministic JSON diagnostics.
 
     ``layers`` may map names to rectangles/polygons, or be an iterable of
@@ -1213,7 +1258,17 @@ def check(deck: Deck | str, layers: Mapping[str, Any] | Iterable[tuple[str, Any]
             found = check_spacing(rule, la, lb, same)
         elif rule.kind == "surround":
             if rule.qualifier == "directional":
-                raw = check_directional_surround(la, lb, rule.value, rule.value2)
+                directional_outer = (_directional_contact_outer(
+                    lb, rule.layers[1], rule.layers[0], contact_images)
+                    if len(rule.layers) >= 2 else lb)
+                if contact_images and rule.layers and any(
+                        part.strip() in contact_images for part in rule.layers[0].split(",")):
+                    raw = []
+                    for rect in parse_rects(la):
+                        raw.extend(check_directional_surround(
+                            rect.reshape(1, 4), directional_outer, rule.value, rule.value2))
+                else:
+                    raw = check_directional_surround(la, directional_outer, rule.value, rule.value2)
             else:
                 raw = _outward_violations(la, lb, rule.value)
                 if rule.value2:
