@@ -253,3 +253,25 @@ def test_gds_adapter_rejects_unsupported_path_geometry(points, width, message):
     shape.width = width
     with pytest.raises(ValueError, match=message):
         _flush_path_polygons(shape)
+
+
+def test_sky130_uppercase_coreli_uses_installed_coreid_definition():
+    from pijl_silicon.drc import parse_deck
+    from pijl_silicon.pdk.gds_adapter import _bind_sky130_coreli
+    from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
+
+    resolver = DerivedLayerResolver(
+        source_spec("sky130", "/opt/pdks"),
+        {"LI": [(0, 0, 100, 100)], "COREID": [(20, 20, 80, 80)],
+         "LIRES": [], "LISHORT": [], "LITXT": [], "LIPIN": []},
+    )
+    _bind_sky130_coreli(resolver)
+    deck = parse_deck("rule CORE width CORELI 140\n")
+    resolved = resolver.with_geometry(resolver._pending_raw).resolve_deck(
+        deck, allow_unused=True,
+    )
+    assert resolved["CORELI"].tolist() == [[20, 20, 80, 80]]
+    # Ordinary locali excludes COREID; this is not an LI alias or empty plane.
+    assert resolver.selector("locali").tolist() == [
+        [0, 0, 100, 20], [0, 80, 100, 100], [0, 20, 20, 80], [80, 20, 100, 80],
+    ]

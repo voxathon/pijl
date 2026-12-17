@@ -57,6 +57,24 @@ def _raw_source_identities(pdk: "Pdk"):
     return resolver, by_identity
 
 
+def _bind_sky130_coreli(resolver) -> None:
+    """Bind CIF's uppercase core-LI operand to its existing paint definition.
+
+    Installed CIF declares lowercase ``coreli`` from LI/LITXT/LIPIN minus
+    LIRES/LISHORT, intersected with COREID.  Other expressions use the same
+    Magic paint as uppercase ``CORELI``; it is not an independent CALMA stream.
+    """
+    if resolver.spec.family not in {"sky130", "sky130A"}:
+        return
+    if "CORELI" in resolver.definitions or "CORELI" in resolver.raw_identities:
+        return
+    definition = resolver.definitions.get("coreli")
+    if definition is None or definition.name != "coreli":
+        raise ValueError("installed sky130 core-LI CIF definition is missing")
+    resolver.definitions["CORELI"] = definition
+    resolver.definition_sequences["CORELI"] = (definition,)
+
+
 def _flush_path_polygons(shape) -> tuple[np.ndarray, ...]:
     """Convert a finite-width, flush-ended Manhattan path to closed polygons.
 
@@ -165,6 +183,7 @@ def gds_polygons(pdk: "Pdk", source, deck, *, top: str | None = None,
         for identity, names in source_names.items()
         for name in names
     }
+    _bind_sky130_coreli(resolver)
     # A complete raw layout legitimately contains layers this particular deck
     # does not reference. This relaxes only the raw-stream completeness check:
     # resolve_deck still requires every requested selector to resolve exactly.
