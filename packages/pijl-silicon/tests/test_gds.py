@@ -307,3 +307,20 @@ def test_flatten_rejects_nonpositive_magnification_and_bad_arrays():
         gds.flatten_gds(library)
     with pytest.raises(gds.GDSError, match="missing GDS top"):
         gds.flatten_gds(library, "absent")
+
+
+def test_gds_geometry_supports_legacy_six_argument_construction():
+    """The DRC adapter's established geometry form defaults to no omissions."""
+    from pijl_silicon.pdk.gds_adapter import GDSGeometry
+
+    geometry = GDSGeometry("top", 1000, {"m1": ()}, {}, (), 0)
+
+    assert geometry.labels == {}
+    assert geometry.ignored_shapes == 0
+    assert geometry.as_dict()["ignored_shapes"] == 0
+
+    # Explicit producer diagnostics remain authoritative and are not reset by
+    # the backwards-compatible default used by older API consumers.
+    diagnosed = GDSGeometry("top", 1000, {}, {}, (), 0, 3)
+    assert diagnosed.ignored_shapes == 3
+    assert diagnosed.as_dict()["ignored_shapes"] == 3
