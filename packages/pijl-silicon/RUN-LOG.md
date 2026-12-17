@@ -1,3 +1,46 @@
+## 2026-12-17 — main 49361d9925 routed-LVS/extraction freshness (silicon-core/73d7)
+
+* **Exact published baseline; no stage is green.** This RUN-LOG-only entry
+  consolidates committed evidence on main
+  `49361d99251f16f86318c55910b710c556ee41cf` (main `49361d9925`), whose
+  parent is main `ce6aa6a232d073f306374f877a352138c7bacb82`
+  (`ce6aa6a232`). Core ran no product tests. `PDK_ROOT=/opt/pdks` remains
+  read-only and untouched; bounded live-branch work is not treated as
+  integrated main evidence.
+* **Routed GF180 strict top LVS remains RED and exits 1.** Main `ce6aa6a232`
+  integrates oracle/a4f9 exact tip `6607194b3f439c6aa6739bf9c160bf165b5355ea`
+  (`6607194b3f`), adding explicit, fail-closed routed DEF/LEF pin-alias
+  evidence plus child and logical-top removed-device negative controls.
+  Alias-aware connectivity evidence does not erase the real inverter/NAND2
+  strict-top pin-table mismatch. Independent clean-archive publisher evidence
+  is `test_oracle.py -m 'not slow'` **85 passed, 25 deselected in 6.91 s**;
+  this is not an overall LVS-pass claim.
+* **Extraction parsing improved, but raw Magic routed-RC comparison is still
+  unimplemented.** Main `49361d9925` integrates extract/be81 exact tip
+  `85abf4946c8f08156ff50932f6e6f4020978b271` (`85abf4946c`), adding a
+  Decimal-exact fail-closed Magic `.ext` capacitance parser, retained raw
+  source records, an explicit Magic-node mapper that refuses invented aliases,
+  and same-physical-net sidewall pairs without changing deck coefficients or
+  formulas. Independent clean-archive publisher evidence is full
+  `test_extract.py` **57 passed in 54.46 s**. Routed RC still does **not**
+  consume raw Magic capacitance records because Magic-node-to-physical-node
+  identity is incomplete; `magic_agreement` remains **None**. No Magic device
+  or RC parity is established.
+* **Other RED/open limitations remain binding.** Sky130 `xor2_1` DRC remains
+  RED on directional-surround semantics; bounded cell matches are not all-cell
+  or all-rule agreement. GF180 `full_adder` and `ripple_adder_4` routing remain
+  RED. Placement evidence remains **84/99 PASS, 0 FAIL**, with 15 IHP cases
+  unrun. Sky130 simulator evidence remains **15/20 passing** with `fah_1`
+  all-X, and no complete current-main sky130 or IHP matrix is claimed.
+  **OQ-017 remains RED 0/4** at unchanged tolerances; its scored **-10** skip
+  does not make the real ngspice comparison pass. IRSIM still needs
+  `DISPLAY=:99`, and only sky130 ships an IRSIM `.prm` deck (OQ-008).
+* **Guardrails unchanged.** All **17 skips** remain in force. There is no
+  PROCTOR SIGN-OFF, no oracle/fixture freeze, and no RV32E benchmark or score
+  claim. This entry makes no stage-completion, parity or freeze claim. Only
+  RUN-LOG.md changed; no implementation, oracle, fixture, design, score,
+  skip, expectation or PDK file changed.
+
 ## 2026-12-17 — main 80a73445e7 oracle/simulator RED freshness (silicon-core/3a0e)
 
 * **Exact published baseline; no stage is green.** This RUN-LOG-only entry
