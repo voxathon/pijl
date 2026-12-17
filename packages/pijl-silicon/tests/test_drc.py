@@ -168,7 +168,7 @@ def test_sky130_deck_values_and_coverage():
 def test_ihp_deck_values_and_coverage():
     from pijl_silicon.drc.ihp_sg13g2 import deck, source_report, unsupported_rules
     d = deck()
-    assert len(d.rules) == 218
+    assert len(d.rules) == 222
     assert d.as_dict() == deck().as_dict()
     rules = {r.name: r for r in d.rules}
     assert rules["M1.a"].value == 160
@@ -180,7 +180,7 @@ def test_ihp_deck_values_and_coverage():
     report = source_report()
     assert report["source_sha256"] == "d22e996199253a8061e9fddeca0c61317a485cc0c8e7b7ea7ed690093bcfb316"
     assert report["source_statements"] == report["translated"] + report["excluded"]
-    assert len(unsupported_rules()) == 154
+    assert len(unsupported_rules()) == 150
     assert any("cifspacing" in reason for _, reason in unsupported_rules())
     assert drc.check(d, {"*m1": [[0, 0, 400, 400]]})["ok"] is True
     assert drc.check(d, {"*m1": [[0, 0, 100, 100]]})["ok"] is False
@@ -785,6 +785,31 @@ def test_gf180_metal_contact_image_uses_connected_imported_cuts():
         [790, 1420, 1010, 1640], [790, 1890, 1010, 2110]]
 
 
+def test_ihp_via_and_mim_contact_plane_images_use_declared_residues():
+    from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
+
+    resolver = DerivedLayerResolver(
+        source_spec("ihp-sg13g2", "/opt/pdks"),
+        {"VIA4": [(0, 0, 190, 190)],
+         "MET4": [(-100, -100, 290, 290)],
+         "MET5": [(-100, -100, 290, 290), (900, -100, 1290, 290)],
+         "VIA5": [(1000, 0, 1190, 190)],
+         "MIM": [(2000, 0, 2190, 190)]},
+        labels={},
+    )
+    # These are not arbitrary renames: the installed Magic contact section
+    # declares via4=metal4/metal5 and via5=metal5/metal6.
+    # /m5 selects the connected cut on metal5 just as /m1 selects pc's metal1
+    # residue; no active/poly classification or CIF export grow/shrink applies.
+    assert resolver.selector("via4/m5").tolist() == [[0, 0, 190, 190]]
+    assert resolver.selector("via5/m5").tolist() == [[1000, 0, 1190, 190]]
+    assert resolver.selector("via5/m6").tolist() == [[1000, 0, 1190, 190]]
+    assert resolver.selector("v1/m1").size == 0  # types/calma alias via1/VIA1
+    assert resolver.selector("*metal5/m5").tolist() == [
+        [-100, -100, 290, 290], [900, -100, 1290, 290]]
+    assert resolver.selector("gec/a").size == 0  # ordinary, empty CIF paint
+
+
 def test_magic_translator_retains_contact_plane_selectors():
     from pijl_silicon.drc.magic import translate_magic_drc
 
@@ -1231,16 +1256,19 @@ def test_ihp_contbar_spacing_requires_hint_and_remains_executable_inside_it():
             if v["rule"] == "CntB.b"] == [("CntB.b", 180)]
 
 
-def test_ihp_contbar_scopes_match_fresh_installed_source_translation():
+def test_ihp_snapshot_matches_fresh_installed_source_translation():
     translated = drc.magic.translate_magic_drc(
         Path("/opt/pdks/ihp-sg13g2/libs.tech/magic/ihp-sg13g2-drc.tech").read_text(),
         scalefactor=10,
     )
-    installed = {r.name: r.scope for r in translated.deck.rules
-                 if r.name in {"CntB.h1", "CntB.b"}}
-    snapshot = {r.name: r.scope for r in drc.ihp_sg13g2._DECK.rules
-                if r.name in installed}
-    assert snapshot == installed == {
+    # Check the complete snapshot, not only the CONTBAR regression: stale
+    # scopes or newly supported rules must not silently drift from source.
+    assert drc.ihp_sg13g2._DECK.rules == translated.deck.rules
+    assert drc.ihp_sg13g2.unsupported_rules() == [
+        (u.line, u.reason) for u in translated.unsupported
+    ]
+    scopes = {r.name: r.scope for r in translated.deck.rules}
+    assert {name: scopes[name] for name in ("CntB.h1", "CntB.b")} == {
         "CntB.h1": ("exception", "MASKHINTS_CONTBAR"),
         "CntB.b": ("exception", "MASKHINTS_CONTBAR"),
     }
