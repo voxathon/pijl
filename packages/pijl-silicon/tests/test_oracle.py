@@ -2434,6 +2434,50 @@ def test_extracted_adapter_uses_named_rc_terminals_not_route_order():
         assert "C_y y 0 4.0000000000000003e-15" in deck and "C_zn zn 0 2.9999999999999998e-15" in deck
 
 
+@pytest.mark.parametrize("ports, instance", [
+    ("VSS VDD ZN I VNW VPW", "XDUT vss vdd zn i vnw vpw inverter"),
+    ("VSS VDD y a VNW VPW", "XDUT vss vdd zn i vnw vpw inverter"),
+    ("a y VNW VPW VDD VSS", "XDUT i zn vnw vpw vdd vss inverter"),
+])
+def test_extracted_adapter_binds_only_known_primitive_or_logical_ports(ports, instance):
+    """Logical a/y renaming is explicit binding, not positional guessing."""
+    module = _extracted_probe_module()
+    rc = _simple_extracted_rc()
+    rc["nets"][0]["name"] = "__port/inverter/1/0"
+    rc["nets"][1]["name"] = "__port/inverter/2/0"
+    with tempfile.TemporaryDirectory() as temporary:
+        work = Path(temporary)
+        (work / "extracted.spice").write_text(
+            f".subckt inverter {ports}\nXM0 y a VSS VPW nfet_05v0 w=0.82u l=0.6u\n.ends inverter\n",
+            encoding="utf-8")
+        deck = module.make_deck(Path("/opt/pdks"), "inverter", rc, work)
+        assert instance in deck.splitlines()
+        # No source device line or numerical source/load/RC value is edited.
+        assert "VIN a 0 PWL(0 0 100p 0 200p 1.8 3000p 1.8 3100p 0 5n 0)" in deck
+        assert "CLOAD y 0 3.7430000000000003e-15" in deck
+        assert "R___port_inverter_1_0_0 a i 10" in deck
+        assert "R___port_inverter_2_0_0 zn y 20" in deck
+
+
+@pytest.mark.parametrize("ports", [
+    "VSS VDD out in VNW VPW",  # unknown signal names: fail closed
+    "VSS VDD y I VNW VPW",     # mixed interfaces: fail closed
+    "VSS VDD y a VNW",         # missing body terminal: fail closed
+    "VSS VDD y a VNW VPW VDD", # duplicate terminal: fail closed
+])
+def test_extracted_adapter_rejects_unknown_or_mixed_port_interfaces(ports):
+    module = _extracted_probe_module()
+    rc = _simple_extracted_rc()
+    rc["nets"][0]["name"] = "__port/inverter/1/0"
+    rc["nets"][1]["name"] = "__port/inverter/2/0"
+    with tempfile.TemporaryDirectory() as temporary:
+        work = Path(temporary)
+        (work / "extracted.spice").write_text(
+            f".subckt inverter {ports}\n.ends inverter\n", encoding="utf-8")
+        with pytest.raises(ValueError, match="unexpected extracted ports"):
+            module.make_deck(Path("/opt/pdks"), "inverter", rc, work)
+
+
 def test_extracted_adapter_rejects_invalid_terminal_graph_without_rewriting_rc():
     module = _extracted_probe_module()
     rc = _simple_extracted_rc()

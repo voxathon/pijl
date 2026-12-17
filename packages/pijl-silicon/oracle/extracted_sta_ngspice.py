@@ -138,8 +138,18 @@ def make_deck(root: Path, top: str, rc: dict[str, Any], work: Path) -> str:
     subckt = (work / "extracted.spice").read_text()
     line = next(x for x in subckt.splitlines() if x.lower().startswith(".subckt "))
     ports = line.split()[2:]
-    port_for = {"VSS": "vss", "VDD": "vdd", "ZN": "zn", "I": "i", "VNW": "vnw", "VPW": "vpw"}
-    if set(ports) != set(port_for) or len(ports) != len(port_for):
+    # The installed primitive uses I/ZN, while the current routed GF180
+    # wrapper deliberately preserves the logical DEF ports a/y.  Bind only
+    # those two explicitly equivalent source interfaces; never guess by
+    # declaration position or accept arbitrary signal spellings.  Transistor
+    # connectivity, geometry, stimulus, RC and load stay byte-for-byte intact.
+    port_maps = (
+        {"VSS": "vss", "VDD": "vdd", "ZN": "zn", "I": "i", "VNW": "vnw", "VPW": "vpw"},
+        {"VSS": "vss", "VDD": "vdd", "y": "zn", "a": "i", "VNW": "vnw", "VPW": "vpw"},
+    )
+    port_for = next((item for item in port_maps
+                     if len(ports) == len(item) and set(ports) == set(item)), None)
+    if port_for is None:
         raise ValueError(f"unexpected extracted ports: {ports}")
     instance_nodes = " ".join(port_for[x] for x in ports)
     nets = rc["nets"]
