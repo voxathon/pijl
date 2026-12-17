@@ -880,3 +880,34 @@ def test_layer_index_lookup_uses_declared_indices_not_tuple_position():
     assert layer_by_index(layers, 1).name == "met1"
     with pytest.raises(RouteError, match="unknown routing layer index 2"):
         layer_by_index(layers, 2)
+
+
+@slow
+def test_gf180_gds_uses_placed_primitive_signal_port_spelling(tmp_path):
+    """GF180 physical TEXT follows placed A1/A2/ZN connectivity, not a/y guesses."""
+    from pijl_silicon.place import place
+    from pijl_silicon.route.gds import physical_port_names, write_routed_gds
+    from pijl_silicon.io.gds import read
+
+    process = pdk.load("gf180mcu")
+    design = json.loads((Path(__file__).parents[1] /
+                         "designs/nand2/v2/gf180mcu.json").read_text())
+    placed = place(process, design, seed=23, iterations=0).def_document()
+    assert [pin.name for pin in placed.pins] == ["a", "b", "y"]
+    names = physical_port_names(placed, process.name)
+    assert names == {"a": "A1", "b": "A2", "y": "ZN"}
+    # Mapping physical TEXT must not mutate logical DEF connectivity.
+    assert [pin.name for pin in placed.pins] == ["a", "b", "y"]
+    result = route(placed, process, seed=23)
+    output = tmp_path / "gf180-nand2.gds"
+    write_routed_gds(result, output, process)
+    labels = [(element.first(25).values()[0].rstrip("\0"), element.layer,
+               element.first(22).values()[0])
+              for element in read(output).structures[-1].elements
+              if element.kind == 12]
+    assert [name for name, _layer, _texttype in labels] == [
+        "A1", "A2", "ZN", "VDD", "VSS", "VNW", "VPW"]
+    assert set(labels) == {("A1", 34, 10), ("A2", 34, 10),
+                           ("ZN", 34, 10), ("VDD", 34, 10),
+                           ("VSS", 34, 10), ("VNW", 21, 10),
+                           ("VPW", 204, 10)}

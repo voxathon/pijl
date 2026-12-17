@@ -16,15 +16,11 @@ ALIASES = {
  "sky130": {"li1":"li1", "met1":"m1", "met2":"m2", "met3":"m3", "met4":"m4", "met5":"m5", "mcon":"mcon", "via":"via1", "via1":"via1", "via2":"via2", "via3":"via3", "via4":"via4"},
  "ihp-sg13g2": {"metal1":"m1", "metal2":"m2", "metal3":"m3", "metal4":"m4", "metal5":"m5", "topmetal1":"m6", "topmetal2":"m7", "cont":"cont", "via1":"via1", "via2":"via2", "via3":"via3", "via4":"via4", "topvia1":"via5", "topvia2":"via6"},
 }
-# Physical wrapper TEXT may use the installed primitive-cell interface while
-# logical DEF/net names remain unchanged.  This is deliberately not a generic
-# case fold: GF180's established hierarchical wrapper has lower-case a/y, and
-# unrelated user port names are never renamed.  Source: the installed sky130
-# inv/nand LEF and SPICE signal declarations use A/B/Y (including clkinv Y).
-# This is only an explicit-macro fallback; placed pin maps take precedence.
-FALLBACK_PHYSICAL_PORT_NAMES = {
- "sky130": {"a":"A", "b":"B", "y":"Y"},
-}
+# Physical wrapper TEXT uses the actual placed cell's primitive interface
+# while logical DEF/net names remain unchanged.  This is deliberately not a
+# generic case fold: unrelated user port names are never renamed.  Deriving
+# the names from NETS also handles GF180's A1/A2/ZN versus sky130's A/B/Y
+# without a per-cell pinout table.
 
 # DEF orientation to GDS rotation and reflection.  GDS reflects X (y -> -y)
 # before applying its angle.
@@ -105,25 +101,26 @@ def physical_port_names(document, pdk_name: str):
 
     Logical net and pin names remain untouched for extraction/RC consumers.
     """
+    if pdk_name not in {"gf180mcu", "sky130"}:
+        return {}
     names = {}
-    if pdk_name == "sky130":
-        for net in document.nets:
-            logical = [pin for instance, pin in net.connections if instance == "PIN"]
-            physical = [pin for instance, pin in net.connections if instance != "PIN"]
-            for name in logical:
-                for primitive_pin in physical:
-                    previous = names.setdefault(name, primitive_pin)
-                    if previous != primitive_pin:
-                        raise ValueError(
-                            f"ambiguous physical top port {name!r}: "
-                            f"{previous!r} versus {primitive_pin!r}")
-        owners = {}
-        for logical, physical in names.items():
-            previous = owners.setdefault(physical, logical)
-            if previous != logical:
-                raise ValueError(
-                    f"physical top port {physical!r} is shared by "
-                    f"logical ports {previous!r} and {logical!r}")
+    for net in document.nets:
+        logical = [pin for instance, pin in net.connections if instance == "PIN"]
+        physical = [pin for instance, pin in net.connections if instance != "PIN"]
+        for name in logical:
+            for primitive_pin in physical:
+                previous = names.setdefault(name, primitive_pin)
+                if previous != primitive_pin:
+                    raise ValueError(
+                        f"ambiguous physical top port {name!r}: "
+                        f"{previous!r} versus {primitive_pin!r}")
+    owners = {}
+    for logical, physical in names.items():
+        previous = owners.setdefault(physical, logical)
+        if previous != logical:
+            raise ValueError(
+                f"physical top port {physical!r} is shared by "
+                f"logical ports {previous!r} and {logical!r}")
     return names
 
 
