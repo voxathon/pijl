@@ -179,6 +179,8 @@ class SwitchSimulator:
         """
         high = np.zeros(len(values), dtype=np.float64)
         low = np.zeros(len(values), dtype=np.float64)
+        definite_high = np.zeros(len(values), dtype=np.float64)
+        definite_low = np.zeros(len(values), dtype=np.float64)
         gate_values = self._last if self._last is not None else values
         gate_levels = gate_values[self._g]
         on = self._on(gate_levels)
@@ -189,9 +191,11 @@ class SwitchSimulator:
         while pending:
             node, drive_strength, value = pending.pop()
             best = low if value == 0 else high
+            definite = definite_low if value == 0 else definite_high
             if drive_strength <= best[node]:
                 continue
             best[node] = drive_strength
+            definite[node] = max(definite[node], drive_strength)
             for device in np.flatnonzero(on & ((self._a == node) | (self._b == node))):
                 other = self._b[device] if self._a[device] == node else self._a[device]
                 if sources[other]:
@@ -223,11 +227,26 @@ class SwitchSimulator:
                     possible = INPUT_STRENGTH * attenuation[device]
                     high[node] = max(high[node], possible)
                     low[node] = max(low[node], possible)
+        # A value reached only through a channel which is currently uncertain
+        # is conditional on that channel conducting.  It is not a simultaneous
+        # 0-and-1 drive.  Resolve the supplied polarity against the opposite
+        # possibility, but let definite paths override a conditional one.
+        for node in range(len(values)):
+            if sources[node]:
+                continue
+            if definite_high[node] > definite_low[node]:
+                high[node] = definite_high[node]
+                low[node] = definite_low[node]
+            elif definite_low[node] > definite_high[node]:
+                high[node] = definite_high[node]
+                low[node] = definite_low[node]
+            elif high[node] > definite_high[node] or low[node] > definite_low[node]:
+                high[node] = low[node] = max(high[node], low[node])
         strength = np.maximum(high, low)
         for node in range(len(values)):
             if sources[node]:
                 continue
-            if high[node] == low[node] and high[node] > 0:
+            if high[node] > 0 and low[node] > 0:
                 values[node] = 2
             elif high[node] > low[node]:
                 values[node] = 1
