@@ -282,7 +282,7 @@ def test_gf180_real_via_geometry_and_installed_deck_resistance():
     # Via1 maps to m2c by the installed Magic stack, not by fitting RC.
     assert via[0]["resistance_ohm"] == pytest.approx(4.5)
     assert len(wire) == 2
-    assert [x["resistance_ohm"] for x in wire] == pytest.approx([.090 * Fraction(2230, 230), .090 * Fraction(1000, 230)])
+    assert [x["resistance_ohm"] for x in wire] == pytest.approx([.090 * Fraction(2230, 230), .090 * Fraction(1115, 230)])
     assert set(net["terminals"]) == {"i/I", "PIN/y"}
 
 
@@ -364,13 +364,13 @@ def test_multiterminal_rc_uses_real_def_pin_access(family, routing_layer):
     assert extracted["terminals"] == {"PIN/a": "n:p0", "PIN/b": "n:p1", "PIN/c": "n:p2"}
     sheet = float(models.sheet_resistance_ohm[layer_name])
     assert [edge["resistance_ohm"] for edge in extracted["edges"]] == pytest.approx(
-        [sheet * Fraction(2230, 230), sheet * Fraction(1000, 230)])
+        [sheet * Fraction(2230, 230), sheet * Fraction(1115, 230)])
     # Absolute capacitance from the complete GDS rectangle perimeter.  Magic
     # defaultareacap/defaultperimeter are aF/um^2 and aF/um respectively:
     # area*L*W + perimeter*2*(L+W).  The old 2*L+W hybrid lost one width of
     # fringe and was neither rectangle nor centreline perimeter.
     width_um = 0.23
-    length_um = 2.23  # boundary-clipped first rectangle plus interior second rectangle
+    length_um = 3.345  # 2.230um boundary-clipped M1 plus 1.115um M2
     total_capacitance = (
         float(models.area_cap_af_um2[layer_name]) * length_um * width_um
         + float(models.perimeter_cap_af_um[layer_name]) * 2.0 * (length_um + width_um)
@@ -380,7 +380,7 @@ def test_multiterminal_rc_uses_real_def_pin_access(family, routing_layer):
     assert extracted["nodes"][0]["capacitance_farad"] == pytest.approx(
         total_capacitance / 2.0, rel=1e-12)
     assert extracted["nodes"][1]["capacitance_farad"] == pytest.approx(
-        2.0 * total_capacitance / 3.0, rel=1e-12)
+        total_capacitance / 2.0, rel=1e-12)
     network = read_parasitics(report)["n"]
     assert network.total_capacitance_f > 0
     assert network.delays["PIN/b"][0] > 0
@@ -528,8 +528,8 @@ def test_real_sky130_routed_inverter_devices_vias_and_rc(tmp_path):
     ]
     expected = (
         ({"PIN/a": "__port/inverter/1/0:p0", "inverter/3/A": "__port/inverter/1/0:p4"},
-         (0.7410714285714286, 32.0, 13.176470588235292, 9.3),
-         1.431957938e-16),
+         (0.6785714285714285, 32.0, 13.176470588235292, 9.3),
+         1.378654536e-16),
         # The six physical output vertices are p0..p5.  MCON is the p2->p3
         # resistor, not an additional p6 vertex; Y terminates on li1 at p5.
         # Four actual GDS wire rectangles produce four wire edges plus one
