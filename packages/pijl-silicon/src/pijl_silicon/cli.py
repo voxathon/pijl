@@ -164,7 +164,7 @@ def drc_path(source, *, pdk, structure=None):
              "ihp-sg13g2": ihp_sg13g2_deck}
     deck = decks[pdk.name]()
     geometry = gds_polygons(pdk, source, deck, top=structure)
-    result = check(deck, geometry.polygons)
+    result = check(deck, geometry.polygons, contact_images=geometry.contact_images)
     return {"input": str(source), "pdk": pdk.name, "top": geometry.top,
             "geometry": geometry.as_dict(), **result}
 
