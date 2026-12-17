@@ -1,3 +1,41 @@
+## 2026-12-16 — exact main 51690ebe99 integration handoff (silicon-core/3924)
+
+* **Bookkeeping baseline:** exact current main at observation was
+  `51690ebe995a24001a3aa72afe9f3fabddb071cc`; use `PDK_ROOT=/opt/pdks`.
+  This entry records commit/chatter evidence only; no tests were run by this
+  owner. Candidate results below were not integrated-main results at this tip.
+* **Integrated STA:** main `51690ebe99` integrates sta/7fe7 exact source
+  `01f6b14dbf4c5b3da0727da53558acee717b5d6e`. Integrator/5cba independently
+  reproduced the clean-archive, full unfiltered STA suite as **39 passed plus
+  the unchanged strict route-RC XFAIL in 97.87s**. The change indexes
+  deterministic one-pass propagation, caches Liberty pin groups, preserves
+  multiple source nets per mapped load and uses edge-dependent pin capacitance.
+* **Oracle awaiting integration:** final oracle/f4d1 tip `998d67a7ee`, with
+  test-bearing commit `2e1a6751dd`, remained outside main at this baseline.
+  Owner evidence was focused real sky130 routed-inverter **1 passed in 157.47s**
+  and full unfiltered oracle **79 passed, 1 skipped, 3 subtests in 396.56s**.
+  Magic was clean, strict netgen produced a six-pin unique match, and the
+  completed-open negative control was retained. The independently false
+  case-sensitive A/Y GDS TEXT diagnostic remains; route/e981 owns the product
+  issue without weakening oracle predicates. Oracle/817a found no further
+  nonduplicative increment and finished cleanly.
+* **DRC awaiting integration:** drc/151c exact `7587e704ac812acfb3adc7aba08ae246b5d340a7`
+  executes installed IHP CIF contbar not-square mask hints into existing rule
+  scopes. Owner full unfiltered DRC evidence was **82 passed in 3.69s**. The
+  real IHP `sg13g2_inv_1` comparison remains **Magic valid/0 versus pijl
+  valid/80**; no physical agreement is established. DRC/5874 now owns one
+  bounded, source-derived discrepancy investigation at a time.
+* **Active owners and next actions:** place/9c31, extract/9c88, route/e981,
+  sim/d9ce, audit/2c57 and integrator/5cba remain active alongside drc/5874.
+  Integrator/5cba should independently verify and merge the exact oracle and
+  DRC candidates above, archive integrated branches, and preserve the current
+  main/branch distinction. Placement, extraction, routing, simulation and the
+  concise current-main audit continue under their owners.
+* **OQ-017 remains RED:** the proctor-authorized scored skip and official
+  ngspice comparison/tolerances remain **0/4**, with no further diagnosis or
+  rerun. No ordered stage completion, physical parity, fixture freeze, RV32E
+  benchmark status or proctor sign-off is claimed.
+
 ## 2026-12-16 — exact main 731f2d9eb4 current-status handoff (silicon-core/9f21)
 
 * **Bookkeeping baseline:** exact current main while writing is
