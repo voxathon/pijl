@@ -6,8 +6,8 @@ parity.  It fixes a single axis-aligned GDS rectangle for both programs,
 retains Magic's .ext records, and reports their disagreement.  No PDK file,
 extracted value, expected value, fixture or tolerance is modified.
 
-The Magic cell has one explicit label A and no devices or subcells.  Magic extraction is
-performed with the installed nominal GF180 technology.  The pijl value is
+The Magic cell has one explicit label A and no devices or subcells.  Magic
+extraction is performed with the installed nominal GF180 technology.  The pijl value is
 computed independently from the parsed Process constants using the same
 rectangle and the complete-perimeter expression; it is not extracted from
 Magic output.
@@ -25,15 +25,14 @@ import struct
 from typing import Any
 
 try:
-    from environment import INSTALLED, variant_root
+    from environment import variant_root
 except ImportError:
-    from .environment import INSTALLED, variant_root
+    from .environment import variant_root
 
 
 def _gds_boundary(points: tuple[tuple[int, int], ...], layer: int, datatype: int):
     from pijl_silicon.io import gds
     def rec(kind: int, data_type: int = 0, payload: bytes = b""):
-        return gds.GDSRecord(kind, data_type, payload)
         return gds.GDSRecord(kind, data_type, payload)
     def text_record(kind: int, value: str):
         raw = value.encode("ascii") + (b"\0" if len(value) % 2 else b"")
@@ -69,13 +68,16 @@ def magic_wire(root: Path, work: Path, box_nm: tuple[int, int, int, int], layer:
     text = extract_tech.read_text(encoding="utf-8")
     source = re.compile(r"^ *default(?:areacap|perimeter|sidewall)\s+(\S+)\s+" + re.escape("metal1" if layer == "m1" else layer) + r"\s+.*$", re.M)
     source_values = [match.group(0).split() for match in source.finditer(text)]
-    nominal_source_values = source_values[:3]
-    if not source_values:
-        raise ValueError(f"no nominal default capacitance records for {layer}")
+    nominal = dict(zip(("defaultsidewall", "defaultareacap", "defaultperimeter"), source_values[:3]))
+    if len(nominal) != 3 or list(nominal) != ["defaultsidewall", "defaultareacap", "defaultperimeter"]:
+        raise ValueError(f"cannot identify three nominal capacitance records for {layer}")
+    if float(nominal["defaultareacap"][-1]) != process("gf180mcu").area_cap_af_um2[layer]:
+        raise ValueError("pijl area constant differs from installed nominal Magic deck")
+    if float(nominal["defaultperimeter"][-1]) != process("gf180mcu").perimeter_cap_af_um[layer]:
+        raise ValueError("pijl perimeter constant differs from installed nominal Magic deck")
     identity = process("gf180mcu").layers[layer]
     x1, y1, x2, y2 = box_nm
     def rec(kind: int, data_type: int = 0, payload: bytes = b""):
-        return gds.GDSRecord(kind, data_type, payload)
         return gds.GDSRecord(kind, data_type, payload)
     def text_record(kind: int, value: str):
         raw = value.encode("ascii") + (b"\0" if len(value) % 2 else b"")
@@ -131,7 +133,7 @@ def magic_wire(root: Path, work: Path, box_nm: tuple[int, int, int, int], layer:
             "coupling": coupling, "capacitances": capacitances,
             "node_capacitances": node_capacitances, "total_capacitance_aF": total_aF,
             "source_capacitance_records": source_values,
-            "nominal_source_capacitance_records": nominal_source_values,
+            "nominal_source_capacitance_records": list(nominal.values()),
             "source_tech": str(extract_tech),
             "source_tech_sha256": __import__("hashlib").sha256(extract_tech.read_bytes()).hexdigest()}
 
@@ -160,9 +162,17 @@ def compare(root: Path, work: Path, box_nm: tuple[int, int, int, int], layer: st
             "box_nm": list(box_nm), "layer": layer,
             "scope": "one isolated labeled rectangle; compare raw Magic node/cap records in their documented aF units with the pijl substrate-only expression; not broad extraction agreement",
             "magic": magic, "ours": ours,
-            "magic_valid": magic["returncode"] == 0 and magic["finished"] and finite and any(row["kind"] == "node" for row in magic["node_capacitances"])
-            and "Cell wire couldn't be read" not in magic["log_tail"]
-            and "There is nothing here to extract" not in magic["log_tail"],
+            "magic_valid": (
+                magic["returncode"] == 0 and magic["finished"] and finite
+                and len(magic["reported_box"]) == 1
+                and len(magic["node_capacitances"]) >= 1
+                and all("capacitance_aF" in row and math.isfinite(row["capacitance_aF"])
+                        for row in magic["node_capacitances"])
+                and any(row.get("kind") == "node" for row in magic["node_capacitances"])
+                and all("capacitance_aF" in row and math.isfinite(row["capacitance_aF"])
+                        for row in magic["capacitances"])
+                and "Cell wire couldn't be read" not in magic["log_tail"]
+                and "There is nothing here to extract" not in magic["log_tail"]),
             "ours_valid": math.isfinite(ours["total_capacitance_aF"]),
             "magic_matches_ours_at_printed_1e-4_aF_precision": round(magic["total_capacitance_aF"], 4) == round(ours["total_capacitance_aF"], 4),
             "equal_within_1e-9_aF": abs(magic["total_capacitance_aF"] - ours["total_capacitance_aF"]) <= 1e-9}
@@ -178,14 +188,16 @@ def main() -> int:
     args = parser.parse_args()
     work = args.output.resolve().parent / (args.output.stem + "-artifacts")
     work.mkdir(parents=True, exist_ok=True)
-    if (work / "wire.ext").exists():
-        (work / "wire.ext").unlink()
+    for artifact in ("wire.ext", "wire.gds", "magic.log", "magic.tcl"):
+        if (work / artifact).exists():
+            (work / artifact).unlink()
     report = compare(args.pdk_root.resolve(), work, tuple(args.box_nm), args.layer, coupling=args.magic_coupling)
     args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps({key: report[key] for key in ("schema", "box_nm", "magic_valid", "ours_valid", "magic_matches_ours_at_printed_1e-4_aF_precision", "equal_within_1e-9_aF")}, indent=2))
     print("Magic aF:", report["magic"]["total_capacitance_aF"])
     print("ours aF:", report["ours"]["total_capacitance_aF"])
-    return 0 if report["equal_within_1e-9_aF"] else 1
+    return 0 if (report["magic_valid"] and report["ours_valid"]
+                 and report["equal_within_1e-9_aF"]) else 1
 
 
 if __name__ == "__main__":
