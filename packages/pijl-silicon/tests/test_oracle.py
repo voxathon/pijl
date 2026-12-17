@@ -1697,7 +1697,7 @@ def test_generic_cell_dc_binds_declared_ports_not_position():
     with pytest.raises(ValueError, match="vector 0"):
         make_cell_dc_deck(Path("/opt/pdks"), "gf180mcu",
             "gf180mcu_fd_sc_mcu7t5v0__latq_1", ("D", "E"),
-            [{"D": 0}], (("Q", "Q"),), sample_offsets_s=(2e-9,), event_period_s=4e-9)
+            [{"D": 0}], (("Q", "Q"),))
 
 
 @pytest.mark.slow
