@@ -173,7 +173,7 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
         return int(scaled)
     canonical = {}
     ownership = {}
-    for net_name, identity, box in net_gds_boxes(result, pdk_object):
+    for net_name, identity, box in net_gds_boxes(result, pdk_object, gds_db_unit=gds_db_unit):
         item = (identity, box)
         previous = ownership.get(item)
         if previous is not None and previous != net_name:

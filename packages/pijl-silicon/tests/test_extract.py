@@ -559,3 +559,53 @@ def test_magic_gf180_sidewall_rejects_nonpositive_denominator():
     # Physical rectangles may touch but may not overlap; a negative gap with
     # a positive offset is still a legal Magic rule denominator.
     assert sidewall_coupling((0, 0, 2000, 230), (0, 230, 2000, 460), 33.896, -0.034) == -1.0
+
+
+@pytest.mark.parametrize(("family", "routing_layer", "layer", "capacitance", "offset"), [
+    ("sky130", "met1", "m1", 45.560, 0.268),
+    ("ihp-sg13g2", "Metal1", "m1", 28.735, -0.057),
+])
+def test_installed_multipdk_sidewall_produces_exact_cross_net_record(
+        family, routing_layer, layer, capacitance, offset):
+    """Installed nominal decks drive the same GDS-verified coupling schema."""
+    import importlib
+    from pijl_silicon.extract.rc import extract_routed_rc
+    from pijl_silicon.route import Point, RoutedNet, RouteResult, RoutingLayer
+    from pijl_silicon.route.gds import boundary, net_gds_boxes
+    defio = importlib.import_module("pijl_silicon.io.def")
+
+    models = process(family)
+    assert models.sidewall_cap_af_um2[layer] == pytest.approx(capacitance)
+    assert models.sidewall_offset_um[layer] == pytest.approx(offset)
+    statements = ["VERSION 5.8 ;", "DESIGN top ;", "UNITS DISTANCE MICRONS 2000 ;",
+                  "DIEAREA ( 0 0 ) ( 10000 8000 ) ;", "PINS 4 ;"]
+    for name, net_name, y in (("a0", "a", 0), ("a1", "a", 0),
+                              ("b0", "b", 700), ("b1", "b", 700)):
+        x = 0 if name.endswith("0") else 2000
+        statements.append(f"- {name} + NET {net_name} + DIRECTION INPUT + USE SIGNAL "
+                          f"+ LAYER {routing_layer} + FIXED ( {x} {y} ) N ;")
+    statements += ["END PINS", "END DESIGN"]
+    layers = (RoutingLayer(routing_layer, 0, "HORIZONTAL", .56, 0, .23, .23),)
+    nets = tuple(RoutedNet(name, (("PIN", f"{name}0"), ("PIN", f"{name}1")),
+                           (Point(0, 0, y), Point(0, 2000, y)))
+                 for name, y in (("a", 0), ("b", 700)))
+    result = RouteResult(defio.parse("\n".join(statements)), family, 0, nets, layers, {})
+    silicon_pdk = pdk.load(family)
+    from pijl_silicon.io.gds import GDSLibrary, GDSRecord, GDSStructure, BGNSTR, STRNAME, ENDSTR
+    structure = GDSStructure("top", prefix=[GDSRecord(BGNSTR, 0, b"\0" * 24),
+                                               GDSRecord(STRNAME, 3, b"top")],
+                              suffix=[GDSRecord(ENDSTR, 0)])
+    for _name, identity, box in net_gds_boxes(result, silicon_pdk, gds_db_unit=1e-9):
+        structure.elements.append(boundary(*identity, box))
+    from pijl_silicon.io.gds import UNITS, encode_real8
+    library = GDSLibrary(prefix=[GDSRecord(UNITS, 5, encode_real8(0.001) + encode_real8(1e-9))],
+                         structures=[structure], suffix=[])
+    report = extract_routed_rc(result, library, silicon_pdk)
+    # Rectangles have a 0.470 um edge gap.
+    expected_aF = capacitance * 2.0 / (0.470 + offset)
+    assert report["coupling_capacitances"] == [{
+        "from_net": "a", "from_node": "a:p0", "to_net": "b", "to_node": "b:p0",
+        "capacitance_farad": pytest.approx(expected_aF * 1e-18, rel=1e-15),
+    }]
+    assert report["coverage"]["coupling_capacitance"] is True
+    assert report["coverage"]["coupling_model"] == "Magic defaultsidewall edge overlap"
