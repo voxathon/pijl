@@ -138,3 +138,13 @@ No border/growth was added speculatively: the exact combined-plane trigger
 geometry and diagnostic coordinates still need focused failing-first controls
 against both the simple directional contract and the real cell. The strict RED
 comparison is preserved for that bounded follow-up.
+
+Attempted the narrow adjacent-corner helper as failing-first tests using the
+exact pdc/li/locali and pdc/a/pdiff boxes. The old helper rejected both good
+boxes and accepted an opposite-X-only enclosure. The adjacent-corner attempt
+then passed the pdc/a case but still reported left, bottom and top violations
+on the fully enclosed pdc/li/locali case; this falsifies the predicate alone as
+a sufficient source-faithful correction. No output was fitted or expectation
+weakened. Product and test files were restored to HEAD and the attempt was not
+committed. The remaining issue is specifically the cross-plane trigger/model,
+not permission to relax the directional rule globally.
