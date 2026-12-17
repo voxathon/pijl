@@ -263,7 +263,10 @@ def evaluate_aliases(*, def_path: Path, lef_path: Path, design: str, child: str,
                      and netgen_result.get("valid") is True
                      and netgen_result.get("returncode") == 0
                      and netgen_result.get("aliases") == [{"reference": b["reference"], "layout": b["layout"]} for b in bindings]
-                     and netgen_result.get("cell") == design)
+                     and netgen_result.get("cell") == design
+                     and netgen_result.get("all_equates_succeeded") is True
+                     and netgen_result.get("verify_completed") is True
+                     and netgen_result.get("verify_equivalent") == "1")
         report["netgen_alias_comparison"] = netgen_result
         report["netgen_alias_comparison_valid"] = netgen_ok
         report["valid"] = bool(unique_match and required_topology and negative_ok and netgen_ok)
