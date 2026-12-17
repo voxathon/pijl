@@ -157,9 +157,7 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
 
     def edge_clear(a, b):
         geometry = wire_box(a, b)
-        contained = (lo_x <= geometry[0] and lo_y <= geometry[1]
-                     and geometry[2] <= hi_x and geometry[3] <= hi_y)
-        return contained and clear_on_layer(a[0], geometry, a, b)
+        return clear_on_layer(a[0], geometry, a, b)
 
     def via_clear(a, b, prior_vias=()):
         model = vias.get(tuple(sorted((a[0], b[0]))))
@@ -178,9 +176,7 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
             x0, y0, x1, y1 = rect
             geometry = (a[1] + round(x0 * unit), a[2] + round(y0 * unit),
                         a[1] + round(x1 * unit), a[2] + round(y1 * unit))
-            if not (lo_x <= geometry[0] and lo_y <= geometry[1]
-                    and geometry[2] <= hi_x and geometry[3] <= hi_y
-                    and clear_on_layer(layer, geometry, a, b, via=True, prior_vias=prior_vias)):
+            if not clear_on_layer(layer, geometry, a, b, via=True, prior_vias=prior_vias):
                 return False
         return True
 

@@ -656,25 +656,6 @@ def _path_geometry(net: RoutedNet, layers: Sequence[RoutingLayer],
     return out
 
 
-def _legal_pin_access(point: Point, die, layers, via_defs, unit: int) -> Point:
-    """Return an in-die wire/via center for a placed boundary port."""
-    layer = layer_by_index(layers, point.layer)
-    half = max(1, round(layer.width * unit)) / 2
-    margins = [half, half, half, half]
-    for model in via_defs.values():
-        if layer.name not in (model.lower, model.upper):
-            continue
-        for name, rect in model.rectangles:
-            if name == layer.name:
-                margins = [max(margins[0], -round(rect[0] * unit)),
-                           max(margins[1], -round(rect[1] * unit)),
-                           max(margins[2], round(rect[2] * unit)),
-                           max(margins[3], round(rect[3] * unit))]
-    return Point(point.layer,
-        min(max(point.x, die[0] + margins[0]), die[2] - margins[2]),
-        min(max(point.y, die[1] + margins[1]), die[3] - margins[3]))
-
-
 def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, seed: int = 0,
                 constrained: bool = False) -> RouteResult:
     """Route placed DEF on real LEF tracks, pins, OBS and fixed vias.
@@ -726,9 +707,6 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         top_rects[key] = [(point.layer, rect)]
         blockers.setdefault(point.layer, []).append(RouteBox(*rect, terminal_nets.get(key)))
     via_defs = _via_models(pdk, layers)
-    for key in [("PIN", pin.name) for pin in doc.pins]:
-        pin_points[key] = [_legal_pin_access(pin_points[key][0], doc.die_area,
-                                            layers, via_defs, unit)]
     nets: list[RoutedNet] = []
     total_length = 0
     total_vias = 0

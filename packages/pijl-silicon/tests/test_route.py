@@ -880,28 +880,3 @@ def test_layer_index_lookup_uses_declared_indices_not_tuple_position():
     assert layer_by_index(layers, 1).name == "met1"
     with pytest.raises(RouteError, match="unknown routing layer index 2"):
         layer_by_index(layers, 2)
-
-
-@slow
-def test_real_gf180mcu_nand2_boundary_access_is_entirely_in_die():
-    from pijl_silicon.place import place
-    from pijl_silicon.route import _path_geometry, _via_models
-
-    silicon_pdk = pdk.load("gf180mcu")
-    design = json.loads((Path(__file__).parents[1] /
-                         "designs/nand2/v2/gf180mcu.json").read_text())
-    placed = place(silicon_pdk, design, seed=23, iterations=0)
-    result = route(placed.def_document(), silicon_pdk, seed=23)
-    assert result.metrics["routed_nets"] == 3
-    via_models = _via_models(silicon_pdk, result.layers)
-    die = result.document.die_area
-    rectangles = [(net.name, box) for net in result.nets
-                  for box in _path_geometry(net, result.layers, via_models,
-                                            result.document.units_per_micron)]
-    for name, box in rectangles:
-        assert die[0] <= box.x0 <= box.x1 <= die[2], (name, box)
-        assert die[1] <= box.y0 <= box.y1 <= die[3], (name, box)
-    # Both former negative-X access centers now have legal M1 enclosures.
-    assert any(box.layer == 0 and box.x0 == 150 and box.y0 == 17690
-               for _name, box in rectangles)
-    assert result.document.die_area == placed.def_document().die_area

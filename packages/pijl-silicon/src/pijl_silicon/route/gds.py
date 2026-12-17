@@ -6,7 +6,7 @@ from pathlib import Path
 from ..io import gds as io
 from ..io import lef
 from .geometry import pin_access
-from . import _top_pin_geometry, _via_models, _path_geometry, layer_by_index, _legal_pin_access
+from . import _top_pin_geometry, _via_models, _path_geometry, layer_by_index
 
 # LEF routing/via names to source-tracked Magic raw-GDS names.  This table is
 # deliberately explicit: numeric layer guessing and unknown-layer fallbacks
@@ -241,8 +241,6 @@ def write_routed_gds(result, path, pdk):
     labels=[]
     for pin in result.document.pins:
         point,_rect = _top_pin_geometry(pin,result.layers,unit)
-        point = _legal_pin_access(point, result.document.die_area,
-                                  result.layers, via_models, unit)
         x,y=point.x,point.y
         candidates=[(name,box) for name,box in route_boxes.get(pin.net,())
                     if ALIASES[pdk.name].get(name.lower(), name.lower()) in text_layers
