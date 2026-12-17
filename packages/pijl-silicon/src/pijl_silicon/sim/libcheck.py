@@ -214,3 +214,46 @@ def check_combinational_cells(
         "failed_cells": failures,
         "ok": not failures,
     }
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run an explicit combinational Liberty slice as deterministic JSON.
+
+    This is the simulator-owned CLI boundary; it never invokes ngspice/IRSIM.
+    Exit zero means every requested cell matched.  Any mismatch, convergence
+    failure, input error or output error is reported and returns one.
+    """
+    import argparse
+    import json
+    import os
+    import sys
+    from pathlib import Path
+
+    parser = argparse.ArgumentParser(
+        description="Exhaustively compare real combinational cells with Liberty.")
+    parser.add_argument("cells", nargs="+", metavar="CELL")
+    parser.add_argument("--pdk", required=True, choices=("gf180mcu", "sky130", "ihp-sg13g2"))
+    parser.add_argument("--pdk-root", default=os.environ.get("PDK_ROOT", "/opt/pdks"))
+    parser.add_argument("--output", help="write the same JSON bytes here instead of stdout")
+    args = parser.parse_args(argv)
+    try:
+        report = check_combinational_cells(args.pdk, args.cells, pdk_root=args.pdk_root)
+        text = json.dumps(report, indent=2, sort_keys=True) + "\n"
+        if args.output:
+            Path(args.output).write_text(text, encoding="utf-8", newline="\n")
+        else:
+            sys.stdout.write(text)
+        return 0 if report["ok"] else 1
+    except (OSError, ValueError) as error:
+        report = {
+            "schema": "pijl-silicon-liberty-combinational-check/1",
+            "pdk": args.pdk,
+            "ok": False,
+            "errors": [{"kind": "input-error", "message": str(error)}],
+        }
+        sys.stdout.write(json.dumps(report, indent=2, sort_keys=True) + "\n")
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
