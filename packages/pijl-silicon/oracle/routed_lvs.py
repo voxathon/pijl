@@ -28,8 +28,9 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from layout_verification import compare_netlists, execute_magic, paths, sha256
 from netgen_controls import device_edit_preflight, remove_one_device, subcircuit_span
+from routed_pin_aliases import analyze_def_pin_aliases
 
-SCHEMA = "pijl-silicon-routed-lvs/v1"
+SCHEMA = "pijl-silicon-routed-lvs/v2"
 DESIGNS = {
     "inverter": {
         "child": "gf180mcu_fd_sc_mcu7t5v0__inv_1",
@@ -105,7 +106,8 @@ def _comparison_summary(result: dict[str, Any]) -> dict[str, Any]:
 
 def verify_routed(gds: Path, design: str, evidence: Path, *,
                   magic: str = "/usr/local/bin/magic", netgen: str = "netgen-lvs",
-                  pdk_root: Path = Path("/opt/pdks")) -> dict[str, Any]:
+                  pdk_root: Path = Path("/opt/pdks"),
+                  routed_def: Path | None = None) -> dict[str, Any]:
     if design not in DESIGNS:
         raise ValueError(f"unsupported routed-LVS design: {design}")
     gds = gds.resolve(strict=True)
@@ -149,6 +151,15 @@ def verify_routed(gds: Path, design: str, evidence: Path, *,
     negative.write_bytes(modified.encode("utf-8"))
     negative_result = compare_netlists(negative, extracted, child, "gf180mcu", negative_dir,
                                        netgen=netgen, pdk_root=pdk_root)
+    # Alias handling cannot substitute for a top-level fault injection.  The
+    # same child with one removed transistor is also compared at the wrapper;
+    # this catches a future implementation that reports connectivity without
+    # completing a genuine top-level comparison.
+    top_negative_dir = evidence / "logical_top_removed_device"
+    top_negative_dir.mkdir()
+    top_negative_result = compare_netlists(
+        negative, extracted, design, "gf180mcu", top_negative_dir,
+        netgen=netgen, pdk_root=pdk_root)
     if reference.read_bytes() != source_before:
         raise RuntimeError("positive reference changed during negative-control generation")
     rows = pin_mismatch_rows(top_result.get("comparison_log_tail", ""))
@@ -156,6 +167,7 @@ def verify_routed(gds: Path, design: str, evidence: Path, *,
         "child_positive": _comparison_summary(child_result),
         "logical_top": {**_comparison_summary(top_result), "pin_mismatch_rows": rows},
         "child_removed_device": _comparison_summary(negative_result),
+        "logical_top_removed_device": _comparison_summary(top_negative_result),
         "removed_device_edit": {
             "child": child, "removed_instance": removed, "removed_line_number": line,
             "preflight": preflight, "source_unchanged": reference.read_bytes() == source_before,
@@ -167,24 +179,50 @@ def verify_routed(gds: Path, design: str, evidence: Path, *,
     negative_ok = (negative_result.get("valid") is False
                    and negative_result.get("mismatch_valid") is True
                    and not negative_result.get("not_checked_reported"))
+    top_negative_ok = (top_negative_result.get("valid") is False
+                       and top_negative_result.get("mismatch_valid") is True
+                       and not top_negative_result.get("not_checked_reported"))
     report.update(
         drc_clean=magic_result["drc"]["clean"],
         child_lvs_match=child_ok,
         lvs_match=top_ok,
         negative_control_detected=negative_ok,
-        valid=bool(magic_result["drc"]["clean"] and child_ok and top_ok and negative_ok),
+        top_negative_control_detected=top_negative_ok,
+        valid=bool(magic_result["drc"]["clean"] and child_ok and top_ok
+                   and negative_ok and top_negative_ok),
     )
+    if routed_def is not None:
+        alias = analyze_def_pin_aliases(
+            routed_def, design, child, reference, extracted,
+            top_result.get("comparison_log_tail", ""), pdk_root=pdk_root,
+            strict_result=top_result, negative_result=top_negative_result)
+        alias_valid = (child_ok and alias["binding_valid"] and alias["valid"]
+                       and negative_ok and top_negative_ok)
+        report["def_pin_alias_evidence"] = alias
+        report["logical_connectivity_match"] = alias_valid
+        report["routed_def"] = {
+            "path": str(routed_def.resolve()), "sha256": sha256(routed_def)}
+        # ``lvs_match`` and ``valid`` deliberately remain strict.  The alias
+        # verdict is not a top-level LVS pass and never changes the CLI exit.
+    else:
+        report["logical_connectivity_match"] = top_ok
     failures = []
     if not report["drc_clean"]:
         failures.append("Magic DRC is not clean")
     if not child_ok:
         failures.append("netgen transistor-child comparison did not match uniquely")
     if not top_ok:
+        suffix = ("; separate explicit DEF/LEF pin-alias verdict is true, not a strict LVS pass"
+                  if report.get("logical_connectivity_match") and not top_ok else "")
         failures.append("netgen logical-top comparison is RED"
                         + (f": pin mismatches {[(r['reference'], r['layout']) for r in rows]}"
-                           if rows else "; inspect complete netgen logs"))
+                           if rows else "; inspect complete netgen logs") + suffix)
+    if routed_def is not None and not report["logical_connectivity_match"]:
+        failures.append("explicit DEF/LEF pin-alias connectivity comparison is RED")
     if not negative_ok:
         failures.append("netgen child removed-device control was not detected")
+    if not top_negative_ok:
+        failures.append("netgen logical-top removed-device control was not detected")
     if failures:
         report["failure"] = "; ".join(failures)
     return report
@@ -194,6 +232,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("design", choices=tuple(DESIGNS))
     parser.add_argument("--gds", type=Path, required=True)
+    parser.add_argument("--routed-def", type=Path,
+                        help="Caller-routed DEF; independently validate its PIN-to-child aliases "
+                             "as a separate verdict (strict lvs_match/exit remain RED)")
     parser.add_argument("--evidence-dir", type=Path, required=True)
     parser.add_argument("--json", type=Path)
     parser.add_argument("--pdk-root", type=Path,
@@ -202,7 +243,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--netgen", default="netgen-lvs")
     args = parser.parse_args(argv)
     report = verify_routed(args.gds, args.design, args.evidence_dir,
-                           magic=args.magic, netgen=args.netgen, pdk_root=args.pdk_root)
+                           magic=args.magic, netgen=args.netgen, pdk_root=args.pdk_root,
+                           routed_def=args.routed_def)
     text = json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n"
     if args.json:
         args.json.write_text(text, encoding="utf-8")
