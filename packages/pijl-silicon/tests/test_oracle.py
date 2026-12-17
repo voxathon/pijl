@@ -1113,6 +1113,128 @@ class GF180ResolvedControlsV1Tests(unittest.TestCase):
         self.assertEqual(source.read_bytes(), before)
 
 
+class Gf180ResolvedShortControlTests(unittest.TestCase):
+    """Independent genuine short control, separate from the existing open."""
+
+    PACKAGE = ORACLE / "gf180_inverter_resolved_short_control_v1"
+    POSITIVE = ORACLE / "gf180_inverter_resolved_controls_v1" / "positive.reference.cdl"
+
+    def test_versioned_package_is_exactly_one_added_shorting_pmos(self):
+        module = load("gf180_resolved_short_control_v1")
+        positive = self.POSITIVE.read_bytes()
+        short = (self.PACKAGE / "child-device-short.reference.cdl").read_bytes()
+        manifest = json.loads((self.PACKAGE / "provenance.json").read_text())
+        self.assertNotEqual(short, positive)
+        self.assertNotEqual(short, (ORACLE / "gf180_inverter_resolved_controls_v1" /
+                                    "child-device-open.reference.cdl").read_bytes())
+        self.assertEqual(short.replace(module.INJECTED.encode() + b"\n", b"", 1), positive)
+        self.assertEqual(short.count(module.INJECTED.encode() + b"\n"), 1)
+        self.assertEqual(short.count(b"X_i_0 ZN I VSS VPW nfet_05v0"), 1)
+        self.assertEqual(short.count(b"X_i_1 ZN I VDD VNW pfet_05v0"), 1)
+        self.assertEqual(module.INJECTED.split()[1:5], ["ZN", "ZN", "VDD", "VNW"])
+        self.assertEqual(hashlib.sha256(short).hexdigest(), manifest["negative"]["sha256"])
+        self.assertEqual(hashlib.sha256(positive).hexdigest(),
+                         manifest["source_positive"]["sha256"])
+        self.assertTrue(manifest["negative"]["edit_preflight"]["valid"])
+        self.assertTrue(manifest["negative"]["edit_preflight"]
+                        ["original_bytes_recovered_by_single_line_removal"])
+        self.assertTrue(manifest["negative"]["distinct_from_existing_open"])
+        self.assertEqual(manifest["package_version"],
+                         "gf180mcu-inverter-resolved-short-control/v1")
+
+    def test_short_mutation_is_exact_and_rejects_an_existing_mutation(self):
+        module = load("gf180_resolved_short_control_v1")
+        positive = self.POSITIVE.read_text()
+        edited, line = module.inject_short(positive, module.CHILD)
+        self.assertEqual(line, 5)
+        self.assertEqual(edited.replace(module.INJECTED + "\n", "", 1), positive)
+        preflight = module.short_edit_preflight(positive, edited, module.CHILD)
+        self.assertTrue(preflight["valid"])
+        with self.assertRaisesRegex(ValueError, "already exists"):
+            module.inject_short(edited, module.CHILD)
+        relabeled = edited.replace(module.INJECTED + "\n", "", 1)
+        self.assertFalse(module.short_edit_preflight(positive, relabeled,
+                                                     module.CHILD)["valid"])
+
+    def test_append_only_generator_reproduces_bytes_and_refuses_overwrite(self):
+        if not Path("/opt/pdks/ciel/gf180mcu").is_dir():
+            self.skipTest("GF180 PDK not installed")
+        module = load("gf180_resolved_short_control_v1")
+        committed = (self.PACKAGE / "child-device-short.reference.cdl").read_bytes()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            first = module.materialize(self.POSITIVE, root / "new-package",
+                                       root / "first-manifest.json",
+                                       pdk_root=Path("/opt/pdks"))
+            self.assertEqual((root / "new-package/child-device-short.reference.cdl").read_bytes(),
+                             committed)
+            self.assertEqual(first["negative"]["sha256"], hashlib.sha256(committed).hexdigest())
+            self.assertTrue(first["negative"]["distinct_from_existing_open"])
+            self.assertTrue(first["preserved_inputs"]["source_positive_unchanged"])
+            self.assertTrue(first["preserved_inputs"]["existing_open_unchanged"])
+            self.assertTrue(first["preserved_inputs"]["existing_provenance_unchanged"])
+            self.assertTrue(first["preserved_inputs"]["installed_library_unchanged"])
+            with self.assertRaisesRegex(ValueError, "must be new"):
+                module.materialize(self.POSITIVE, root / "new-package",
+                                   root / "second-manifest.json",
+                                   pdk_root=Path("/opt/pdks"))
+            with self.assertRaisesRegex(ValueError, "must be new"):
+                module.materialize(self.POSITIVE, root / "other-package",
+                                   root / "first-manifest.json",
+                                   pdk_root=Path("/opt/pdks"))
+
+    @pytest.mark.slow
+    def test_real_magic_and_netgen_detect_short_not_just_not_checked(self):
+        """Regenerate seed-0 GDS, then run clean positive, open and short."""
+        for executable in ("/usr/local/bin/magic", shutil.which("netgen-lvs")):
+            if not executable or not Path(executable).exists():
+                self.fail("installed Magic and netgen-lvs are both required")
+        if not Path("/opt/pdks/ciel/gf180mcu").is_dir():
+            self.fail("GF180 PDK is required")
+        from pijl_silicon.cli import main as cli_main
+        controls = load("gf180_resolved_controls_v1")
+        shorts = load("gf180_resolved_short_control_v1")
+        design = json.loads((ORACLE.parent / "designs/inverter/v2/gf180mcu.json").read_text())
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            design_path = root / "inverter.json"
+            design_path.write_text(json.dumps(design), encoding="utf-8")
+            self.assertEqual(cli_main(["place", str(design_path), "--pdk", "gf180mcu",
+                                       "--seed", "0", "--def", str(root / "placed.def"),
+                                       "--json", str(root / "placed.json")]), 0)
+            self.assertEqual(cli_main(["route", str(root / "placed.def"), "--pdk", "gf180mcu",
+                                       "--seed", "0", "--def", str(root / "routed.def"),
+                                       "--gds", str(root / "routed.gds"),
+                                       "--json", str(root / "routed.json")]), 0)
+            self.assertEqual(hashlib.sha256((root / "routed.gds").read_bytes()).hexdigest(),
+                             "854c0b53fdd6492410cb981efb9b7493b84726c183c98c1693d9e51a8e51be27")
+            pair = controls.compare(ORACLE / "gf180_inverter_resolved_controls_v1",
+                                    root / "routed.gds", root / "clean-open",
+                                    pdk_root=Path("/opt/pdks"), magic="/usr/local/bin/magic",
+                                    netgen="netgen-lvs")
+            self.assertTrue(pair["valid"], pair)
+            self.assertTrue(pair["drc_clean"])
+            self.assertTrue(pair["positive_complete"])
+            self.assertTrue(pair["negative_complete"])
+            self.assertFalse(pair["positive"]["not_checked_reported"])
+            self.assertFalse(pair["negative"]["not_checked_reported"])
+            self.assertTrue(pair["negative"]["explicit_mismatch"])
+            short = shorts.compare(self.PACKAGE,
+                                   root / "clean-open/work/top_magic_extract.spice",
+                                   root / "short", pdk_root=Path("/opt/pdks"),
+                                   netgen="netgen-lvs")
+            self.assertTrue(short["complete"], short)
+            self.assertTrue(short["lvs_done"])
+            self.assertFalse(short["valid"])
+            self.assertTrue(short["mismatch_valid"])
+            self.assertFalse(short["not_checked_reported"])
+            self.assertTrue(short["explicit_mismatch"])
+            self.assertTrue(short["log_explicit_mismatch"])
+            self.assertIn("pfet_05v0_pijl_short_0", short["comparison_log_tail"])
+            self.assertEqual(short["log_sha256"],
+                             "750c256a7795b6ac5c74e971d677b44f0566d3d1e3a963a28ffe1ce614095dc8")
+
+
 class RoutedNetgenPredicateRegressionTests(unittest.TestCase):
     def test_unique_devices_with_missing_pins_is_not_lvs_match(self):
         module = load("layout_verification")

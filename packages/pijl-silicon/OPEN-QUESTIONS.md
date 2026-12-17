@@ -1727,3 +1727,47 @@ and `passed=true`. That matches the integrated raw-CIF selector fix, which is
 not present in the audit snapshot. Only the harness expectation was updated;
 no DRC code, comparator, fixture, predicate, tolerance or deck changed. This is
 an exact two-cell result, not physical parity or a stage claim.
+
+### GF180 genuine injected-short control (oracle/2c03; additive v1 package)
+
+The existing resolved-controls/v1 clean positive and real child-device-open are
+preserved byte-for-byte (SHA256 respectively
+`9d079cab6867139e1e71687817d0f5b2e031f4d049ea1e2e9cda43b8b9522dd0`,
+`c8aaa6f01f396220e28604537f9c2a186bf6fff691a45319520ded263f40474d`;
+provenance `805d737806a6533d658e095490ec357a54094bf8c375b9d29079ec4d36371e4e`).
+No open is relabeled as a short. The new
+`oracle/gf180_inverter_resolved_short_control_v1/child-device-short.reference.cdl`
+adds exactly `X_pijl_short_0 ZN ZN VDD VNW pfet_05v0 W=1.22e-06 L=5e-07` to
+the installed inv_1 definition. Drain and gate tied to ZN and source to VDD
+make a genuine two-terminal output-to-VDD short; both original transistors,
+all ports and the wrapper are unchanged. Its generator requires new outputs
+and records source/library/generator hashes and exact edit preflight.
+
+On deterministic seed-0 GDS SHA256
+`854c0b53fdd6492410cb981efb9b7493b84726c183c98c1693d9e51a8e51be27`, independent
+Magic + Debian netgen-lvs runs returned: clean positive match, open mismatch
+valid with no `Not checked`, and short mismatch valid with no `Not checked`.
+The short reference/extracted child has 3/2 devices; netgen identifies the
+unmatched shorting PMOS. Short comparison log SHA256 is
+`750c256a7795b6ac5c74e971d677b44f0566d3d1e3a963a28ffe1ce614095dc8`.
+This is a new control and its execution evidence only, not original GF180
+strict-v2 verdict, physical parity, stage, score, freeze or sign-off evidence.
+
+Exact focused regression command (run from `packages/pijl-silicon`):
+`PDK_ROOT=/opt/pdks PYTHONPATH=src uv run --no-project --with numpy --with pytest python3 -m pytest tests/test_oracle.py -k 'Gf180ResolvedShortControl' -q`
+=> RC0, `4 passed, 73 deselected in 11.56s`. The real test itself regenerates
+GDS through the unchanged CLI and separately checks positive/open/short. The
+manual independent reproduction used the same place/route seed-0 commands,
+then `python3 oracle/gf180_resolved_controls_v1.py compare --package-dir
+oracle/gf180_inverter_resolved_controls_v1 --gds <GDS> --evidence-dir <new>
+--magic /usr/local/bin/magic --netgen netgen-lvs` (RC0) and
+`python3 oracle/gf180_resolved_short_control_v1.py compare --package-dir
+oracle/gf180_inverter_resolved_short_control_v1 --extracted
+<clean-open>/work/top_magic_extract.spice --evidence-dir <new> --netgen
+netgen-lvs` (RC0). Netgen process RC was 0 for each completed comparison;
+this is not used alone as success. Positive/open/short comparison-log hashes
+were respectively `6bcc5051ac2acd9d4ef5a2ead300aed6dc77983e1faad1bc8a936869cd1d8f99`,
+`1377c52e5246b12f2b3c9a5b25b5e7aeab14961bb836390454f1c8619e976dde`,
+`750c256a7795b6ac5c74e971d677b44f0566d3d1e3a963a28ffe1ce614095dc8`.
+The new short CDL SHA256 is
+`1ca32f9769354bbf03a3d32a01caf4db9df4fd0046ba72dad22ba27f594bb966`.
