@@ -1074,6 +1074,10 @@ class RoutedLvsControlTests(unittest.TestCase):
             def fake_compare(reference, layout, cell, family, evidence, **kwargs):
                 calls.append(cell)
                 evidence.mkdir(exist_ok=True)
+                if "logical_top_removed_device" in evidence.name:
+                    return {"valid": False, "mismatch_valid": True,
+                            "not_checked_reported": False,
+                            "command": ["netgen-lvs"]}
                 if cell == "inverter":
                     text = ("y |ZN **Mismatch**\n"
                             "a |I **Mismatch**\n")
@@ -1098,7 +1102,8 @@ class RoutedLvsControlTests(unittest.TestCase):
                 module.execute_magic = original_magic
                 module.compare_netlists = original_compare
             self.assertEqual(calls, ["gf180mcu_fd_sc_mcu7t5v0__inv_1",
-                                     "inverter", "gf180mcu_fd_sc_mcu7t5v0__inv_1"])
+                                     "inverter", "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+                                     "inverter"])
             self.assertTrue(report["child_lvs_match"])
             self.assertFalse(report["lvs_match"])
             self.assertTrue(report["negative_control_detected"])
@@ -1106,7 +1111,8 @@ class RoutedLvsControlTests(unittest.TestCase):
             self.assertEqual([(r["reference"], r["layout"]) for r in
                               report["controls"]["logical_top"]["pin_mismatch_rows"]],
                              [("y", "ZN"), ("a", "I")])
-            self.assertEqual(len(calls), 3)
+            self.assertEqual(len(calls), 4)
+            self.assertTrue(report["top_negative_control_detected"])
             ref = root / "evidence/work/inverter.reference.cdl"
             text = ref.read_text()
             self.assertIn(".SUBCKT gf180mcu_fd_sc_mcu7t5v0__inv_1 I ZN VDD VNW VPW VSS", text)
@@ -1146,6 +1152,104 @@ class RoutedLvsControlTests(unittest.TestCase):
             self.assertFalse(report["drc_clean"])
             self.assertFalse(report["valid"])
             self.assertIn("Magic DRC is not clean", report["failure"])
+
+class DefPinAliasTests(unittest.TestCase):
+    """DEF/LEF aliases are a separate verdict, never raw LVS repair."""
+
+    @staticmethod
+    def def_text(design, instance, macro, connections):
+        pins = {"a": "n_a", "b": "n_b", "y": "n_y"}
+        if design == "inverter":
+            pins.pop("b")
+        nets = []
+        for external, child in connections:
+            nets.append(f"- {pins[external]} ( PIN {external} ) ( {instance} {child} ) + USE SIGNAL ;")
+        return (f"VERSION 5.8 ;\nDESIGN {design} ;\n"
+                f"COMPONENTS 1\n- {instance} {macro} + PLACED ( 0 0 ) N ;\nEND COMPONENTS\n"
+                f"PINS {len(pins)}\n" + "".join(
+                    f"- {name} + NET {net} + DIRECTION INPUT + USE SIGNAL ;\n"
+                    for name, net in pins.items()) + "END PINS\n"
+                f"NETS {len(nets)}\n" + "\n".join(nets) + "\nEND NETS\nEND DESIGN\n")
+
+    def analyze(self, design, def_source, raw=None, unique=True):
+        module = load("routed_pin_aliases")
+        root = self.temporary
+        spec = load("routed_lvs").DESIGNS[design]
+        reference = root / f"{design}.reference.cdl"
+        materialize = load("routed_lvs").materialize_reference
+        materialize(design, root, pdk_root=Path("/opt/pdks"))
+        extracted = root / f"{design}.extracted.cdl"
+        if design == "inverter":
+            extracted.write_text(".subckt inverter I ZN VDD VSS VNW VPW\n"
+                                 "X0 VSS ZN I VDD VNW VPW "
+                                 f"{spec['child']}\n.ends inverter\n")
+            rows = [("a", "I"), ("y", "ZN")]
+        else:
+            extracted.write_text(".subckt nand2 A1 A2 ZN VDD VSS VNW VPW\n"
+                                 "X0 VDD VSS ZN A1 A2 VNW VPW "
+                                 f"{spec['child']}\n.ends nand2\n")
+            rows = [("a", "A1"), ("b", "A2"), ("y", "ZN")]
+        if raw is None:
+            raw = "".join(f"{left} |{right} **Mismatch**\n" for left, right in rows)
+        raw += "Circuits match uniquely.\nNetlists match uniquely.\nLVS Done.\n"
+        routed_def = root / f"{design}.def"
+        routed_def.write_text(def_source)
+        return module.analyze_def_pin_aliases(
+            routed_def, design, spec["child"], reference, extracted, raw,
+            pdk_root=Path("/opt/pdks"), unique_match=unique,
+            negative_result={"returncode": 0, "valid": False,
+                             "mismatch_valid": True, "not_checked_reported": False})
+
+    def setUp(self):
+        self.tempdir = tempfile.TemporaryDirectory()
+        self.temporary = Path(self.tempdir.name)
+
+    def tearDown(self):
+        self.tempdir.cleanup()
+
+    def test_explicit_same_net_def_lef_bindings_preserve_both_labels(self):
+        child = "gf180mcu_fd_sc_mcu7t5v0__inv_1"
+        result = self.analyze("inverter", self.def_text(
+            "inverter", "u1", child, [("a", "I"), ("y", "ZN")]))
+        self.assertTrue(result["binding_valid"])
+        self.assertTrue(result["valid"])
+        self.assertEqual(result["layout_pin_labels"],
+                         ["I", "ZN", "VDD", "VSS", "VNW", "VPW"])
+        self.assertEqual(result["unexplained_mismatch_rows"], [])
+        self.assertEqual({row["reference"] for row in result["alias_bindings"]}, {"a", "y"})
+        # Explicitly not an LVS pass: this helper has no lvs_match field and
+        # leaves the original raw table untouched in its evidence.
+
+    def test_nand2_wrong_child_alias_does_not_swap_inputs_to_pass(self):
+        child = "gf180mcu_fd_sc_mcu7t5v0__nand2_1"
+        result = self.analyze("nand2", self.def_text(
+            "nand2", "u1", child, [("a", "A2"), ("b", "A1"), ("y", "ZN")]),
+            raw="a |A1 **Mismatch**\nb |A2 **Mismatch**\ny |ZN **Mismatch**\n")
+        self.assertFalse(result["binding_valid"])
+        self.assertFalse(result["valid"])
+        self.assertEqual([(row["reference"], row["layout"])
+                          for row in result["unexplained_mismatch_rows"]],
+                         [("a", "A1"), ("b", "A2")])
+        self.assertEqual(len(result["alias_bindings"]), 3)
+
+    def test_def_missing_child_instance_is_fail_closed(self):
+        child = "gf180mcu_fd_sc_mcu7t5v0__inv_1"
+        result = self.analyze("inverter", self.def_text(
+            "inverter", "u1", child, [("a", "I"), ("y", "ZN")]).replace(
+                "u1 gf180mcu_fd_sc_mcu7t5v0__inv_1", "other gf180mcu_fd_sc_mcu7t5v0__inv_1"))
+        self.assertFalse(result["binding_valid"])
+        self.assertFalse(result["valid"])
+        self.assertIn("do not exactly explain", result["failure"])
+
+    def test_duplicate_pin_net_never_becomes_connectivity_pass(self):
+        child = "gf180mcu_fd_sc_mcu7t5v0__inv_1"
+        source = self.def_text("inverter", "u1", child, [("a", "I"), ("y", "ZN")])
+        source = source.replace("- n_y ( PIN y )", "- n_a ( PIN y )")
+        result = self.analyze("inverter", source, unique=False)
+        self.assertTrue(result["binding_valid"])
+        self.assertFalse(result["valid"])
+        self.assertIn("unique_match", result["failure"])
+
 
 class LayoutContractDiagnosticTests(unittest.TestCase):
     """Small synthetic records test diagnostics, never fabricated LVS evidence."""
