@@ -236,6 +236,18 @@ def test_missing_capacitance_and_unknown_cell_are_not_silent(gf_library):
         analyze(design, gf_library, output_loads_f={"other": 1e-15})
 
 
+def test_unknown_input_slew_name_is_not_silent(gf_library):
+    design = netlist([("u0", GF)],
+                     [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
+                      net("y", endpoint("u0", "ZN"), [{"pin": "y"}])], ["a"], ["y"])
+    with pytest.raises(TimingError, match="input_slew_s references unknown inputs: typo_a"):
+        analyze(design, gf_library, input_slew_s={"typo_a": 20e-12})
+    # Named and wildcard constraints retain their existing valid behavior.
+    for constraint in ({"a": 20e-12}, {"*": 20e-12}):
+        report = analyze(design, gf_library, input_slew_s=constraint)
+        assert report["pins"]["u0.I"]["rise"]["slew_s"] == 20e-12
+
+
 @pytest.mark.slow
 def test_analyze_file_and_deterministic_json(tmp_path):
     source = tmp_path / "real_clkinv.json"
