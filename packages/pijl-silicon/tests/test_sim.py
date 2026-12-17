@@ -1537,3 +1537,9 @@ def test_real_sky130_fah_matches_all_eight_liberty_vectors():
     assert report["errors"] == []
     assert all(row["observed"] == row["expected"] and row["converged"]
                for row in report["vectors"])
+    # Pin the formerly failing conditional-channel case explicitly, rather
+    # than relying only on the aggregate exhaustive-vector assertion.
+    row = next(row for row in report["vectors"]
+               if row["inputs"] == {"A": 0, "B": 1, "CI": 0})
+    assert row["expected"] == {"COUT": "0", "SUM": "1"}
+    assert row["observed"] == {"COUT": "0", "SUM": "1"}
