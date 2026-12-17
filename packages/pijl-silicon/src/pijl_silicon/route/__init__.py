@@ -645,7 +645,8 @@ def _path_geometry(net: RoutedNet, layers: Sequence[RoutingLayer],
     return out
 
 
-def route(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, seed: int = 0) -> RouteResult:
+def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, seed: int = 0,
+                constrained: bool = False) -> RouteResult:
     """Route placed DEF on real LEF tracks, pins, OBS and fixed vias.
 
     Nets are routed in source order.  Every prior net and every non-terminal
@@ -710,7 +711,7 @@ def route(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, seed: int
         min((point.y for connection in net.connections
              for point in pin_points[connection]), default=-1),
         net.name,
-    )) if len(doc.components) > 1 else list(doc.nets))
+    )) if constrained or len(doc.components) > 1 else list(doc.nets))
     for net in ordered_nets:
         if net.routed_layers:
             raise RouteError(f"net {net.name} already contains routing; route expects placed DEF")
@@ -801,6 +802,29 @@ def route(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, seed: int
                           "routing_algorithm": "obstruction-aware-gridded-astar-v2"})
     _connectivity(result.nets, pin_points)
     return result
+
+def route(placed, pdk, *, seed: int = 0) -> RouteResult:
+    """Route in DEF order, retrying only a failed single-cell multi-row case.
+
+    A successful single-cell route retains its historical geometry and DEF net
+    order.  On a small multi-row cell, however, an earlier input can wall off
+    a later terminal.  The same highest-terminal-first ordering used for
+    multi-instance rows is a deterministic second attempt; no blockers or
+    connectivity checks are relaxed, and a partial route is never returned.
+    """
+    try:
+        return _route_once(placed, pdk, seed=seed)
+    except RouteError as first_error:
+        doc = placed if isinstance(placed, def_io.DEFDocument) else def_io.read(placed)
+        if (len(doc.components) != 1 or "cannot reach" not in str(first_error)):
+            raise
+        try:
+            return _route_once(doc, pdk, seed=seed, constrained=True)
+        except RouteError as retry_error:
+            raise RouteError(
+                f"{first_error}; constrained-order retry also failed: {retry_error}"
+            ) from retry_error
+
 
 def route_file(placed: os.PathLike[str] | str, pdk, *, seed: int = 0,
                def_output: os.PathLike[str] | str | None = None,
