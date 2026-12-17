@@ -1,3 +1,81 @@
+## 2026-12-17 — main 685cf8074b placement/STA/oracle and bounded simulator/DRC evidence (silicon-core/9f32)
+
+* **Exact published baseline and integration chain:** main/HEAD for this
+  RUN-LOG-only pass is `685cf8074bcf22c0058fcaf4be1fc062cd54b24a`. Main
+  `65c41eab5d29703d122399b9da2eeef132248b4d` integrates STA tip
+  `9bc267520ed10b079388c63c46ab4107f627de11`; `b1c6689812a77fdc5db07525e685aa05f27a2b94`
+  then integrates placement tip `02f408da4c920870bcb5aaec7ab9e295cf0e5354`;
+  the baseline integrates oracle tip `247fe58bc188673825b201085150e67647faef3e`
+  (tested parent `f7b2b71e39`). This entry consolidates owner and independent
+  publisher evidence; core ran no product tests. `PDK_ROOT=/opt/pdks` remains
+  read-only and untouched.
+* **Placement optimization preserves exact results.** Exact `02f408da4c` uses
+  exact N/FS row geometry on optimizer hot paths with a general-orientation
+  fallback, and shares exact net bounds between HPWL and RUDY congestion while
+  indexing top-level pins once. Fraction RUDY arithmetic is unchanged. The
+  GF180 ALU seed-2 JSON and DEF hashes are exactly preserved. Independent
+  clean-archive evidence is focused determinism **6 passed, 102 deselected**
+  and full `test_place.py` **108 passed in 58.31 s**. This is an exactness and
+  speed increment, not a completed placement matrix or route/stage verdict.
+* **STA minimum analysis now selects minimum arrivals.** Exact `9bc267520e`
+  makes cell/net arrival merging select the earliest arrival in minimum
+  analysis and adds minimum-arrival and hold-slew regressions. Independent
+  clean-archive evidence is focused **4 passed, 60 deselected** and full
+  `test_sta.py` **64 passed in 98.93 s**. This remains graph/Liberty timing
+  evidence, not independent ngspice agreement or a stage/parity claim.
+* **GF180 simulator matrices are complete; sky130 is still unbounded-work
+  incomplete.** Evidence-only sim/16fa, on clean main `e625737156`, reports
+  the own-engine versus independent-Liberty combinational matrix **46/46
+  families, 632 vectors, 0 fail/skip in 447.846 s**, canonical JSON SHA256
+  `f3cc1f6f11e41f4f9d4e28042088d663ba21182ebdaeb7af28634bba750c7ceb`.
+  The sequential matrix is **18/18 families, 120 functional + 66
+  initialization vectors, 0 fail/skip in 131.173 s**, SHA256
+  `1fbf2eb244fe4280b380dd398f16682787c8daa0426012e2b0f0a087a6412661`.
+  The full sky130 combinational run exceeded the hard 1800 s command cap and
+  produced **no full-matrix result or hash**; do not infer a sky130 pass from
+  earlier bounded subsets. Sim/4c2b now owns deterministic bounded
+  per-family/per-batch sky130 and IHP execution without changing vectors,
+  expectations, verdicts or thresholds. None of these matrix results is an
+  external ngspice/IRSIM agreement claim.
+* **Sky130 `xor2_1` DRC remains RED, with a narrower root-cause handoff.**
+  Evidence-only drc/e79c committed no product delta and independently left all
+  **111 `test_drc.py` tests passing**. For `licon.5c#2`, the resolved cut is
+  `[2835,1535,3005,1705]` inside pdiff `[2785,1485,3085,2485]`; margins are
+  left 50/right 80/bottom 50/top 780 nm against 60 nm, so our opposite-pair
+  condition emits a diagnostic while Magic emits none. For `li.5#2`, our cut
+  `[635,415,805,585]` lacks a full 80 nm opposite pair in `*li`, while Magic
+  again emits none. The evidence isolates both mismatches to
+  `check_directional_surround` semantics, possibly Magic contact-residue or
+  derived-border handling, but does **not** prove the source condition or fix
+  the comparator. Drc/d80b owns deriving Magic's exact `drcSurround` behavior;
+  no check may be weakened to make these boxes disappear. The same handoff
+  preserves the disclosed `inv_1`/`nand2_1` LU.2/LU.3 and nwell.4 REDs.
+* **The GF180 logical-top pin mismatch is still RED and now has a concrete
+  ownership handoff.** Exact `f7b2b71e39` preserves the empty single-device
+  removed-device control guard and only launches a netgen mismatch when a
+  nonzero-device comparison remains possible; tests now include a valid
+  two-device DRC-failure control and a one-device regression. Exact
+  `247fe58bc1` records reproducible physical/logical mappings: inverter
+  `y -> ZN`, `a -> I`; NAND2 `y -> ZN`, `a -> A1`, `b -> A2`. This binds the
+  logical-top pin failure to route/GDS physical TEXT mapping; route/8b32 owns
+  the fix. It does not relabel or normalize away the mismatch, and the stale
+  expected GDS hash `854c` versus actual `33a8dde8...` remains RED.
+  Independent clean-archive evidence is focused **2 passed, 101 deselected**
+  and `test_oracle.py -m 'not slow'` **78 passed, 25 deselected in 2.28 s**.
+  There is no overall LVS-pass claim.
+* **All inherited limitations and both independent gates remain binding.**
+  **OQ-017 remains RED 0/4** at unchanged tolerances; its scored skip does not
+  turn the real ngspice disagreement into a pass. External ngspice/IRSIM
+  workflows remain unresolved. IRSIM still needs `DISPLAY=:99`; only sky130
+  ships an IRSIM `.prm` deck and GF180/IHP have none (OQ-008). All **17 skips**
+  remain unchanged and count against the score. Oracle scripts and fixtures
+  remain subject to the proctor-only oracle gate, and RV32E remains barred
+  from benchmark/scoring/stage credit until the separate proctor-only RV32E
+  gate. This entry grants neither approval and makes no ordered-stage
+  completion, parity, fixture-freeze or benchmark claim. Only this RUN-LOG
+  entry changed; no product, oracle, fixture, design, score, skip, expectation
+  or PDK file changed.
+
 ## 2026-12-17 — main e625737156 extraction/oracle/STA/route/simulator freshness (silicon-core/1e88)
 
 * **Exact published baseline and integration chain:** main/HEAD for this
