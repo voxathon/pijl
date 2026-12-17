@@ -2199,3 +2199,87 @@ comparison predicates remain unchanged.  Consequently the control remains RED
 on current main rather than being rebound to `594bed...`; any compatibility
 change belongs to the appropriate source owner and requires independent review.
 No freeze, sign-off, stage, parity or score conclusion follows.
+
+## OQ-011 continuation — consolidated-main two-cell-per-PDK execution matrix (oracle/6644)
+
+A fresh `git archive a3d453e709` was run with `PDK_ROOT=/opt/pdks`,
+`DISPLAY=:99`, and `PYTHONPATH=packages/pijl-silicon/src:packages/pijl-silicon/oracle`.
+For each family the exact command was:
+
+```sh
+uv run --no-project --with numpy python \
+  packages/pijl-silicon/oracle/compare_cell_drc.py FAMILY INV NAND2 \
+  --output FAMILY.json
+```
+
+All six Magic and pijl-silicon executions completed validly, with no
+unsupported translated rules and no pijl-silicon execution errors.  GF180
+`gf180mcu_fd_sc_mcu7t5v0__inv_1` and `...__nand2_1` each executed 58 translated
+rules and agreed with Magic at zero reasons per source rule.  IHP
+`sg13g2_inv_1` and `sg13g2_nand2_1` each executed 222 translated rules and
+agreed at zero reasons per source rule.  These are selected-cell execution
+results, not whole-library or Stage-1 parity claims.
+
+Sky130 remains RED with complete execution evidence.  Both
+`sky130_fd_sc_hd__inv_1` and `sky130_fd_sc_hd__nand2_1` executed all 183
+translated rules.  Magic reported one each of `LU.2`, `LU.3`, and `nwell.4`
+per cell; pijl-silicon reported none of those and instead reported five
+`li.c2` violations on the inverter and eight on NAND2.  Both comparison notes
+are `Complete deck executed; per-source-reason counts disagree.`  No rule,
+reason, geometry, fixture, expectation, tolerance or acceptance predicate was
+changed or hidden.  This two-cell matrix does not establish location parity,
+per-rule broken-layout coverage, or whole-library agreement.
+
+## OQ-018 — GF180 isolated-wire Magic RC provenance correction (evidence RED)
+
+The previously circulated comparison "Magic approximately 215 aF versus
+pijl-silicon 125.0959416 aF" is not reproducible as a like-for-like single
+rectangle and must not be used as a model-fitting target.  The new
+`oracle/extraction_rc_probe.py` emits the caller's exact GDS rectangle,
+Magic input commands, Magic's reported internal box, source technology hash,
+GDS hash, complete raw `.ext`, and separate `node`, `substrate` and `cap`
+capacitances.  The latter values are in Magic's documented aF units, not fF.
+
+Exact command:
+
+```sh
+PDK_ROOT=/opt/pdks \
+PYTHONPATH=packages/pijl-silicon/src:packages/pijl-silicon/oracle \
+uv run --no-project --with numpy python \
+packages/pijl-silicon/oracle/extraction_rc_probe.py \
+  --output /tmp/pijl-wire-proof/200x230nm.json --box-nm 0 0 200 230
+```
+
+For GDS METAL1 `(34,0)`, this is exactly 200 x 230 nm = 0.2 x 0.23 um, with
+one text `A` at GDS `(100,115)` and text type 10.  The script explicitly runs
+`extract no coupling`, then `extract all`.  Magic reports internal box
+`0 0 40 46`, consistent with its 50 nm input scale, and creates a valid
+`wire.ext`; GDS SHA-256 is
+`940bf4e74389c1195abb8be1b8a014fdab27df2cd124ce54245e5f7aea45caf9`.
+The decisive raw record is:
+
+```
+node "A" 0 35.7497 20 23 m1 ...
+substrate "VSUBS" 0 0 ...
+```
+
+There are no `cap` records for this isolated geometry.  The independently
+computed complete-perimeter expression, using unchanged installed nominal
+`defaultareacap allm1 metal1 29.304` and
+`defaultperimeter allm1 metal1 40.002`, is
+`29.304*0.2*0.23 + 40.002*2*(0.2+0.23) = 35.749704 aF`.
+Magic's raw value therefore agrees to its printed 1e-4-aF precision.  The
+probe retains a deliberately stricter exact-1e-9-aF comparison as RED
+because Magic prints only 1e-4-aF precision; that RED does not contradict
+the meaningful agreement above.  No tolerance, model or expected value was
+changed.
+
+A 2 x 0.23 um run gave Magic 191.889 aF and the independent expression
+191.888760 aF.  A 0.2 x 0.86 um run gave Magic 89.8445 aF and the expression
+89.844528 aF.  These controls confirm consistent geometry and `.ext` units.
+They do not reproduce either 215 or 125.0959416 aF and do not explain the
+unavailable original probe's cell boundary, overlap, style or surrounding
+geometry.  Any other approximately 215-aF artifact needs its original GDS
+and `.ext`; the prior quoted number is not evidence of a current isolated-
+wire mismatch.  Broad device/routed/coupling extraction agreement remains
+outside this selected-wire result.
