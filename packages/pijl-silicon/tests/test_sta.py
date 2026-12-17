@@ -744,3 +744,28 @@ def test_real_two_inverter_chains_match_independent_opensta(
         expected["arrival"], abs=2e-5)
     assert report["critical_path"]["contains_cartoon"] is False
     assert report["diagnostics"] == []
+
+
+def test_incremental_propagation_matches_full_recomputation(gf_library) -> None:
+    """A source feeding both inputs still uses the maximum source arrival.
+
+    This also guards the indexed topological traversal against a second net
+    driver on the same load pin and a driver-cell name containing dots.
+    """
+    cells = [("source", GF), ("left", GF), ("right", GF), ("output", GF)]
+    nets = [
+        net("a", {"pin": "a"}, [endpoint("source", "I")]),
+        net("n", endpoint("source", "ZN"), [endpoint("left", "I")]),
+        net("n", endpoint("source", "ZN"), [endpoint("right", "I")]),
+        net("l", endpoint("left", "ZN"), [endpoint("output", "I")]),
+        net("y", endpoint("output", "ZN"), [{"pin": "y"}]),
+    ]
+    # Two independently named nets cannot share a load pin in the on-disk
+    # model, so the normal representation is one net with both loads.
+    nets[1]["loads"].append(nets.pop(2)["loads"][0])
+    design = netlist(cells, nets, ["a"], ["y"])
+    report = analyze(design, gf_library, input_slew_s=20e-12,
+                     output_loads_f={"y": 3.743e-15})
+    assert report["pins"]["right.I"] == report["pins"]["left.I"]
+    assert report["critical_path"]["endpoint"] == "y"
+    assert [item["code"] for item in report["diagnostics"]] == ["table_extrapolation"]

@@ -154,21 +154,37 @@ class _Engine:
     diagnostics: list[dict[str, Any]] = field(default_factory=list)
     net_loads: dict[str, float] = field(default_factory=dict)
     wire_delays: dict[tuple[str, str], float] = field(default_factory=dict)
+    output_nets: dict[str, str] = field(default_factory=dict, init=False)
+    input_nets: dict[str, tuple[str, ...]] = field(default_factory=dict, init=False)
+    cell_output_nets: dict[str, tuple[str, ...]] = field(default_factory=dict, init=False)
+
+    def __post_init__(self) -> None:
+        # Net membership is invariant during analysis. Index it once instead
+        # of scanning the whole design for every pin and Liberty table lookup.
+        for name, (driver, loads) in self.netlist.nets.items():
+            if driver is not None:
+                if driver in self.output_nets:
+                    raise TimingError(f"{driver}: drives more than one net")
+                self.output_nets[driver] = name
+                cell = driver.rsplit(".", 1)[0] if "." in driver else None
+                if cell is not None:
+                    self.cell_output_nets.setdefault(cell, ())
+                    self.cell_output_nets[cell] += (name,)
+            for load in loads:
+                # A mapped feedback pin may legitimately have both a primary
+                # input and a cell-output source. Preserve every source net;
+                # propagate_nets still chooses the maximum arriving state.
+                self.input_nets[load] = self.input_nets.get(load, ()) + (name,)
 
     def diagnostic(self, code: str, message: str, **details: Any) -> None:
         self.diagnostics.append({"code": code, "message": message, **details})
 
     def output_net(self, node: str) -> str | None:
-        found = [name for name, (driver, _) in self.netlist.nets.items() if driver == node]
-        if len(found) > 1:
-            raise TimingError(f"{node}: drives more than one net")
-        return found[0] if found else None
+        return self.output_nets.get(node)
 
     def driver_net(self, node: str) -> str | None:
-        found = [name for name, (_, loads) in self.netlist.nets.items() if node in loads]
-        if len(found) > 1:
-            raise TimingError(f"{node}: is loaded by more than one net")
-        return found[0] if found else None
+        names = self.input_nets.get(node, ())
+        return names[0] if names else None
 
     def calculate_loads(self) -> None:
         for name, (driver, loads) in self.netlist.nets.items():
@@ -380,7 +396,11 @@ class _Engine:
                 self.states[node] = PinState(Transition(0.0, slew),
                                              Transition(0.0, slew))
         for cell, kind in sorted(self.netlist.cells.items()):
-            if not self._sequential(cell):
+            if not self._sequential(cell) or self._latch(cell):
+                # Edge-triggered outputs are path startpoints. A transparent
+                # latch output is instead derived from its available data and
+                # enable inputs below, rather than inventing an enable launch
+                # at time zero when that enable is not a primary clock input.
                 continue
             for output in self.netlist.cell_pins[cell][1]:
                 state = PinState()
@@ -446,8 +466,10 @@ class _Engine:
                 self.diagnostic("missing_timing_arc", f"{cell}.{output}: no combinational propagation arc", cell=cell, pin=output)
             self.states[f"{cell}.{output}"] = state
 
-    def propagate_nets(self) -> None:
-        for net, (driver, loads) in self.netlist.nets.items():
+    def propagate_nets(self, only_nets: Iterable[str] | None = None) -> None:
+        items = (sorted(self.netlist.nets.items()) if only_nets is None else
+                 ((name, self.netlist.nets[name]) for name in only_nets))
+        for net, (driver, loads) in items:
             if driver is None:
                 continue
             source = self.states.get(driver)
@@ -510,10 +532,17 @@ class _Engine:
                      for node in self.netlist.cells if node not in looped and (not self._sequential(node) or self._latch(node))}
         ready = sorted(node for node, count in remaining.items() if count == 0)
         processed = []
+        # Seed only primary-input and sequential-output nets. Thereafter each
+        # cell is evaluated exactly once in topological order and immediately
+        # propagates its own outputs. Re-evaluating the whole design after
+        # every level made acyclic STA quadratic in cell count.
+        self.propagate_nets(net for net, (driver, _) in self.netlist.nets.items()
+                            if driver is not None and driver in self.states)
         while ready:
             node = ready.pop(0)
             self.propagate_cell(node)
             processed.append(node)
+            self.propagate_nets(self.cell_output_nets.get(node, ()))
             for target in sorted(forward[node]):
                 if target not in remaining:
                     continue
@@ -521,14 +550,6 @@ class _Engine:
                 if remaining[target] == 0:
                     ready.append(target)
                     ready.sort()
-        self.propagate_nets()
-        # Net propagation is done after all cell delays because each net has one
-        # source; all predecessor states are then final.  Re-evaluate combinational
-        # cells once in topological order to consume their newly propagated inputs.
-        for _ in range(len(processed) + 1):
-            for node in processed:
-                self.propagate_cell(node)
-            self.propagate_nets()
         return self.report(clock_period, loops)
 
     def _path(self, final: Transition | None, endpoint: str, transition: str) -> dict[str, Any] | None:
