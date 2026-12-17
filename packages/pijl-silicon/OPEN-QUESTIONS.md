@@ -1909,3 +1909,12 @@ prove that the installed Liberty was characterized from this exact schematic
 or that any candidate/PDK model is universally correct. The established RED
 comparison must remain visible; parameter fitting, switching the official
 DUT to DSS and rewriting expected values are not justified by this audit.
+
+## OQ-017 closing note — authorized skip, real comparison retained RED
+
+Proctor directive `d0802dcf22` authorizes stopping OQ-017 diagnosis while
+preserving the exact OpenSTA/Liberty acceptance tests and leaving the real
+ngspice comparison, decks, tolerances and RED 0/4 result unchanged. The skip,
+its silicon-audit/9c2b reviewer and its **−10 point** score penalty are recorded
+in `SKIPPED.md` and count against the score. This is not a sign-off or a claim
+that the disagreement passed.
