@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from fractions import Fraction
+from functools import lru_cache
 from importlib import import_module
 from typing import Iterable
 
@@ -77,7 +78,8 @@ def placed_rect(numbers: Iterable[float], origin, orientation: str,
     return tuple(int(round(value * units)) for value in result)  # type: ignore[return-value]
 
 
-def macro_pin_rectangles(pdk) -> dict[str, tuple[tuple[str, tuple[float, float, float, float]], ...]]:
+@lru_cache(maxsize=None)
+def _macro_pin_rectangles_key(path) -> dict[str, tuple[tuple[str, tuple[float, float, float, float]], ...]]:
     """Read every local LEF pin rectangle, including abutment power shapes.
 
     Power shapes can deliberately extend beyond a standard-cell outline at
@@ -87,7 +89,7 @@ def macro_pin_rectangles(pdk) -> dict[str, tuple[tuple[str, tuple[float, float, 
     """
     lef = import_module("pijl_silicon.io.lef")
     result = {}
-    for macro in lef.read(pdk.cell_lef_path).macros:
+    for macro in lef.read(path).macros:
         rectangles = []
         for pin in macro.pins:
             for port in pin.ports:
@@ -99,6 +101,10 @@ def macro_pin_rectangles(pdk) -> dict[str, tuple[tuple[str, tuple[float, float, 
                                 rectangles.append((pin.name, tuple(numbers[:4])))
         result[macro.name] = tuple(rectangles)
     return result
+
+
+def macro_pin_rectangles(pdk):
+    return _macro_pin_rectangles_key(str(pdk.cell_lef_path))
 
 
 def all_macro_pin_boxes(placement, rectangles) -> list[tuple[str, str, tuple[int, int, int, int]]]:
