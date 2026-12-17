@@ -687,3 +687,43 @@ def test_terminal_macro_reconstruction_reads_installed_lef_once(monkeypatch):
         rc._installed_macros.cache_clear()
     assert first is second
     assert len(calls) == 1
+
+
+@pytest.mark.slow
+def test_real_sky130_routed_nand2_keeps_both_gate_nets_separate(tmp_path):
+    """Cell LI pin and wrapper wire overlap even without a connecting via."""
+    import importlib
+
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text as def_text
+    from pijl_silicon.route import route_file
+
+    process = pdk.load("sky130")
+    design_path = Path(__file__).resolve().parents[1] / "designs/nand2/v3/sky130.json"
+    design = json.loads(design_path.read_text(encoding="utf-8"))
+    def_io = importlib.import_module("pijl_silicon.io.def")
+    document = def_io.parse(def_text(place(process, design, seed=0)))
+    routed = route_file(document, process, seed=0,
+                        def_output=tmp_path / "nand2.def",
+                        json_output=tmp_path / "route.json",
+                        gds_output=tmp_path / "nand2.gds")
+    assert routed.metrics["unrouted_nets"] == 0
+    assert routed.metrics["via_count"] == 3
+
+    result = extract(tmp_path / "nand2.gds", process, top="nand2")
+    # Independent Magic flatten/extract has four FETs with separate A/B gate
+    # nodes and one unnamed internal node between the stacked nFETs.
+    assert [(device.model, device.terminals[:3]) for device in result.devices] == [
+        ("sky130_fd_pr__nfet_01v8", ("__net_2", "B", "VGND")),
+        ("sky130_fd_pr__pfet_01v8_hvt", ("Y", "B", "VPWR")),
+        ("sky130_fd_pr__nfet_01v8", ("__net_2", "A", "Y")),
+        ("sky130_fd_pr__pfet_01v8_hvt", ("Y", "A", "VPWR")),
+    ]
+    assert result.ports == ("VGND", "VPWR", "Y", "B", "A", "VNB", "VPB")
+    by_name = {net["name"]: net for net in result.nets}
+    assert by_name["A"]["labels"] == ["A"]
+    assert by_name["B"]["labels"] == ["B"]
+    assert by_name["Y"]["labels"] == ["Y"]
+    assert by_name["__net_2"]["port"] is False
+    assert len(result.devices) == 4
+    assert json.loads(result.json())["parasitics"]["status"] == "not_implemented"
