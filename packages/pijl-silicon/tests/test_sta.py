@@ -674,3 +674,37 @@ def test_gf180_two_inverter_chain_matches_independent_opensta(gf_library) -> Non
         0.549722313881, abs=2e-5)
     assert report["critical_path"]["contains_cartoon"] is False
     assert report["diagnostics"] == []
+
+
+@pytest.mark.slow
+def test_gf180_register_loop_matches_independent_opensta(gf_library) -> None:
+    """Sequential launch, combinational feedback and setup against OpenSTA.
+
+    OpenSTA 3.2.0 (a259399c861a807c2592f7097eafdc45338e234f) uses the
+    installed GF180 typical Liberty in lumped_cap mode.  A 10 ns clock has
+    explicit 20 ps clock transitions (not zero-delay input transitions), and
+    q has a 3.743 fF external load.  OpenSTA reports the worst reg-to-reg path
+    at 3.060377359390 ns, a 1.291083335876 ns setup margin, and thus a
+    4.351460695266 ns zero-slack period.
+    """
+    ff = "gf180mcu_fd_sc_mcu7t5v0__dffq_1"
+    design = netlist(
+        [("ff", ff), ("u", GF)],
+        [net("clk", {"pin": "clk"}, [endpoint("ff", "CLK")]),
+         net("q", endpoint("ff", "Q"), [endpoint("u", "I"), {"pin": "q"}]),
+         net("d", endpoint("u", "ZN"), [endpoint("ff", "D")])],
+        ["clk"], ["q"])
+    report = analyze(design, gf_library, clock_slew_s=20e-12,
+                     output_loads_f={"q": 3.743e-15})
+    path = report["critical_path"]
+    assert (path["startpoint"], path["endpoint"], path["transition"]) == (
+        "ff.CLK", "ff.D", "fall")
+    assert path["arrival_s"] * 1e9 == pytest.approx(3.060377359390, abs=2e-5)
+    assert path["launch_delay_s"] * 1e9 == pytest.approx(2.744696140289, abs=2e-5)
+    assert path["arcs"][1]["delay_s"] * 1e9 == pytest.approx(0.315681278706, abs=2e-5)
+    assert path["arcs"][1]["table_slew_s"] * 1e9 == pytest.approx(0.281921654940, abs=2e-5)
+    assert path["setup_s"] * 1e9 == pytest.approx(1.291083335876, abs=2e-5)
+    assert path["required_period_s"] * 1e9 == pytest.approx(4.351460695266, abs=2e-5)
+    assert report["max_clock_hz"] * 4.351460695266e-9 == pytest.approx(1.0, abs=2e-5)
+    assert path["contains_cartoon"] is False
+    assert path["setup_extrapolated"] == []
