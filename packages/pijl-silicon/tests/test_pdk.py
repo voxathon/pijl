@@ -33,6 +33,11 @@ def test_lock_is_next_to_package():
     assert DEFAULT_LOCK.is_file()
 
 
+def test_packaged_lock_matches_repository_pin():
+    packaged = Path(__file__).parents[1] / "src/pijl_silicon/pdk/pdks.lock"
+    assert packaged.read_bytes() == (Path(__file__).parents[1] / "pdks.lock").read_bytes()
+
+
 def test_missing_pin_is_an_error(tmp_path):
     pdk = load("gf180mcu", root=tmp_path)
     with pytest.raises(OSError, match="variant directory"):
