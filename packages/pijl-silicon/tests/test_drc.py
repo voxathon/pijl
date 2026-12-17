@@ -1109,3 +1109,78 @@ def test_ihp_declared_obsm1_type_is_unpainted_not_a_raw_alias():
     assert resolver.selector("m1").tolist() == [[0, 0, 300, 300]]
     with pytest.raises(drc.engine.UnresolvedSelectorError):
         resolver.selector("obsm1_not_declared")
+
+
+def _mask_scope_rule(kind="width", scope="exception"):
+    return drc.engine.Rule(
+        name="scoped", kind=kind, layers=("a",) if kind == "width" else ("a", "b"),
+        value=100, scope=(scope, "MASKHINTS_TEST"),
+        mask_hint_regions=("MASKHINTS_TEST",),
+    )
+
+
+def test_mask_hint_empty_region_and_scoped_width():
+    deck = drc.engine.Deck(name="scope", rules=(_mask_scope_rule(),))
+    layers = {"a": [[0, 0, 50, 100]]}
+    # No property (or a disjoint property) is an empty exception region.
+    assert drc.check(deck, layers)["violation_count"] == 0
+    assert drc.check(deck, layers | {"MASKHINTS_TEST": [[500, 500, 600, 600]]})["violation_count"] == 0
+    assert drc.check(deck, layers | {"MASKHINTS_TEST": [[0, 0, 50, 100]]})["violation_count"] == 1
+    exempt = drc.engine.Deck(name="scope", rules=(_mask_scope_rule(scope="exemption"),))
+    assert drc.check(exempt, layers)["violation_count"] == 1
+    assert drc.check(exempt, layers | {"MASKHINTS_TEST": [[0, 0, 50, 100]]})["violation_count"] == 0
+
+
+def test_mask_hint_scope_survives_text_json_and_translation():
+    source = '''drc
+ variants *
+ width a 10 "ordinary"
+ exception TEST
+ width a 10 "inside"
+ exemption TEST
+ width a 10 "outside"
+ exception none
+ width a 10 "ordinary again"
+end
+'''
+    translated = drc.magic.translate_magic_drc(source, scalefactor=10)
+    assert [r.scope for r in translated.deck.rules] == [
+        ("", ""), ("exception", "MASKHINTS_TEST"),
+        ("exemption", "MASKHINTS_TEST"), ("", ""),
+    ]
+    for deck in (translated.deck, drc.ihp_sg13g2._DECK):
+        text = drc.engine.dump_deck(deck)
+        parsed = drc.engine.parse_deck(text)
+        assert [r.scope for r in parsed.rules] == [r.scope for r in deck.rules]
+        roundtrip = drc.engine.Deck.from_dict(parsed.as_dict())
+        assert [r.scope for r in roundtrip.rules] == [r.scope for r in deck.rules]
+        assert [r.mask_hint_regions for r in roundtrip.rules] == [r.mask_hint_regions for r in deck.rules]
+
+
+def test_ihp_installed_mask_hint_scopes_and_empty_execution():
+    by_name = {r.name: r for r in drc.ihp_sg13g2._DECK.rules}
+    for name in ("Cnt.c", "Cnt.c#2", "Cnt.c#3", "NW.d", "Gat.c"):
+        assert by_name[name].scope == ("exemption", "MASKHINTS_SRAMID")
+    for name in ("Cnt.c#4",):
+        assert by_name[name].scope == ("", "")
+    for name in ("magic.344", "magic.346", "magic.348", "magic.350", "magic.352", "magic.354"):
+        assert by_name[name].scope == ("exception", "MASKHINTS_SRAMID")
+    assert by_name["CntB.h1"].scope == ("exception", "MASKHINTS_CONTBAR")
+    assert by_name["CntB.b"].scope == ("exemption", "MASKHINTS_CONTBAR")
+    # Raw allcont shapes are no longer mistaken for ContBar when its property
+    # region is absent.  This changes execution, not rule inclusion.
+    empty = {name: [] for name in ("allcont", "m1")}
+    result = drc.check(drc.ihp_sg13g2._DECK, empty, allow_unresolved=True)
+    assert not {"CntB.h1", "CntB.b"}.intersection(v["rule"] for v in result["violations"])
+
+
+def test_mask_hint_nonempty_spacing_scope_is_not_synthetic_boundary():
+    rule = _mask_scope_rule("spacing")
+    deck = drc.engine.Deck(name="scope", rules=(rule,))
+    # The two close shapes are wholly in the region.  A region 100 units away
+    # cannot exempt their mutual spacing.
+    layers = {"a": [[0, 0, 100, 100]], "b": [[150, 0, 250, 100]],
+              "MASKHINTS_TEST": [[0, 0, 1000, 1000]]}
+    assert drc.check(deck, layers)["violation_count"] == 1
+    outside = layers | {"MASKHINTS_TEST": [[1000, 1000, 1100, 1100]]}
+    assert drc.check(deck, outside)["violation_count"] == 0

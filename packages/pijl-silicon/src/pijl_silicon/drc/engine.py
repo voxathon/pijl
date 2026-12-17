@@ -40,6 +40,10 @@ class Rule:
     qualifier: str = ""
     message: str = ""
     selectors: tuple[str, ...] = ()
+    # Magic exception/exemption scope; the property is also a geometry
+    # selector, retained explicitly in both text and JSON decks.
+    scope: tuple[str, str] = ("", "")
+    mask_hint_regions: tuple[str, ...] = ()
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -51,6 +55,8 @@ class Rule:
             "qualifier": self.qualifier,
             "message": self.message,
             "selectors": list(self.selectors),
+            "scope": list(self.scope),
+            "mask_hint_regions": list(self.mask_hint_regions),
         }
 
 
@@ -78,6 +84,8 @@ class Deck:
                     qualifier=str(r.get("qualifier", "")),
                     message=str(r.get("message", "")),
                     selectors=tuple(r.get("selectors", ())),
+                    scope=tuple(r.get("scope", ("", ""))),
+                    mask_hint_regions=tuple(r.get("mask_hint_regions", ())),
                 )
                 for r in obj.get("rules", ())
             ],
@@ -606,6 +614,15 @@ def _parse_rule_line(line: str) -> Rule | None:
         raise ValueError(f"bad deck line: {line}") from exc
     if tok[0].lower() == "rule":
         tok = tok[1:]
+    if tok[0].lower() == "mask_hints":
+        if tok[1:] == ["exception", "none"]:
+            return Rule(name="mask_hints.none", kind="mask_hints")
+        if (len(tok) != 3 or tok[1] not in ("exception", "exemption")
+                or not tok[2].startswith("MASKHINTS_")):
+            raise ValueError(f"bad mask-hint scope line: {line}")
+        return Rule(name=f"mask_hints.{tok[2]}", kind="mask_hints",
+                    layers=(tok[2],), scope=(tok[1], tok[2]),
+                    mask_hint_regions=(tok[2],))
     if len(tok) < 4:
         raise ValueError(f"unrecognised rule line: {line}")
     name, kind = tok[0], _KIND_ALIASES.get(tok[1].lower(), tok[1].lower())
@@ -644,16 +661,33 @@ def parse_deck(text: str, name: str = "") -> Deck:
     if stripped.startswith("{"):
         return Deck.from_dict(json.loads(stripped))
     rules: list[Rule] = []
+    scope: tuple[str, str] = ("", "")
     for raw in text.splitlines():
         r = _parse_rule_line(raw)
-        if r is not None:
-            rules.append(r)
+        if r is None:
+            continue
+        if r.kind == "mask_hints":
+            scope = r.scope
+            continue
+        if scope[0]:
+            r = Rule(name=r.name, kind=r.kind, layers=r.layers, value=r.value,
+                     value2=r.value2, qualifier=r.qualifier, message=r.message,
+                     selectors=r.selectors, scope=scope,
+                     mask_hint_regions=(scope[1],))
+        rules.append(r)
     return Deck(name=name, rules=rules)
 
 
 def dump_deck(deck: Deck) -> str:
     lines = [f"# pijl-silicon DRC deck: {deck.name}", "format pijl-drc 1"]
+    previous_scope = ("", "")
     for r in deck.rules:
+        if r.kind == "mask_hints":
+            continue
+        if r.scope != previous_scope:
+            lines.append(f"mask_hints {r.scope[0]} {r.scope[1]}" if r.scope[0]
+                         else "mask_hints exception none")
+        previous_scope = r.scope
         bits = ["rule", r.name, r.kind, *r.layers, str(r.value)]
         if r.value2:
             bits.append(str(r.value2))
@@ -1068,25 +1102,49 @@ def check(deck: Deck | str, layers: Mapping[str, Any] | Iterable[tuple[str, Any]
     diagnostics: list[dict[str, Any]] = []
     metrics: list[dict[str, Any]] = []
     for rule in deck.rules:
+        if rule.kind == "mask_hints":
+            continue
         if rule.kind not in ("width", "spacing", "area", "surround", "maxwidth", "widespacing", "overhang", "extend", "rect_only"):
             if not allow_unresolved:
                 raise ValueError(f"unsupported rule kind in deck: {rule.kind}")
             metrics.append({"rule": rule.name, "unsupported": rule.kind})
             continue
         la = _layer_rects(prepared, rule.layers[0]) if rule.layers else np.empty((0, 4), dtype=np.int64)
+        lb = (np.empty((0, 4), dtype=np.int64) if len(rule.layers) < 2
+              else _layer_rects(prepared, rule.layers[1]))
+        if rule.scope[0]:
+            # DRCbasic.c tests scope at the triggering tile edge.  No
+            # MASKHINTS property means an empty region plane: exceptions
+            # have no triggering edges; exemptions retain all edges.
+            # Restrict both operands so nearby out-of-scope shapes cannot
+            # trigger a cross-layer spacing or enclosure diagnostic.
+            region_selector = rule.mask_hint_regions[0]
+            if region_selector not in prepared:
+                # A missing GDS property is an empty paint plane, not an
+                # unresolved layer declaration and not a reason to skip DRC.
+                prepared[region_selector] = np.empty((0, 4), dtype=np.int64)
+            regions = _layer_rects(prepared, region_selector)
+            if rule.scope[0] == "exception":
+                la = _intersect_layers(la, regions)
+                lb = _intersect_layers(lb, regions)
+            elif rule.scope[0] == "exemption":
+                la = _subtract_layers(la, regions)
+                lb = _subtract_layers(lb, regions)
+            else:
+                raise ValueError(f"unknown mask-hint scope: {rule.scope[0]}")
         found: list[dict[str, Any]] = []
         if rule.kind == "width":
             found = check_width(rule, la)
         elif rule.kind == "area":
             found = check_area(rule, la)
         elif rule.kind == "spacing":
-            lb = _layer_rects(prepared, rule.layers[1]) if len(rule.layers) > 1 else la
+            if len(rule.layers) < 2:
+                lb = la
             same = len(rule.layers) < 2 or rule.layers[0].split(",")[0] == rule.layers[1].split(",")[0]
             # same only when exactly one selector on each side is identical
             same = (len(rule.layers) > 1 and rule.layers[0] == rule.layers[1]) or len(rule.layers) < 2
             found = check_spacing(rule, la, lb, same)
         elif rule.kind == "surround":
-            lb = _layer_rects(prepared, rule.layers[1]) if len(rule.layers) > 1 else np.empty((0, 4), dtype=np.int64)
             if rule.qualifier == "directional":
                 raw = check_directional_surround(la, lb, rule.value, rule.value2)
             else:
@@ -1101,11 +1159,9 @@ def check(deck: Deck | str, layers: Mapping[str, Any] | Iterable[tuple[str, Any]
             raw = check_rect_only(la)
             found = [_diag(rule, d["bbox"]) for d in raw]
         elif rule.kind == "widespacing":
-            lb = _layer_rects(prepared, rule.layers[1])
             raw = check_widespacing(la, lb, rule.value, rule.value2, qualifier=rule.qualifier)
             found = [_diag(rule, d["box"], d["value"]) for d in raw]
         elif rule.kind in {"overhang", "extend"}:
-            lb = _layer_rects(prepared, rule.layers[1])
             fn = check_overhang if rule.kind == "overhang" else check_extend
             if rule.kind == "overhang" and len(rule.layers) > 2:
                 trigger = _layer_rects(prepared, rule.layers[2])
