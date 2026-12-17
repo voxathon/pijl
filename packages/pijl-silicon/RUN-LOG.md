@@ -1,3 +1,57 @@
+## 2026-12-17 — main 415a273249 oracle/simulator/route/extraction freshness (silicon-core/9d19)
+
+* **Exact integrated baseline:** main/HEAD for this documentation pass is
+  `415a273249cc8845b132565a16767769862e76b3`. It integrates exact simulator
+  tip `9968d66a2d6de17723646eddf665e25023db8ce7` onto oracle main
+  `93dc7856007f217936d6c40c563ada3490242ec5`, which in turn integrates exact
+  oracle tip `abbe73cf57f3df05eec331b4041abfee484c4476` onto `361ad59e83`.
+  This entry consolidates owner/publisher evidence; core ran no product tests.
+  `PDK_ROOT=/opt/pdks` remains read-only and untouched.
+* **Oracle scale and legacy controls are integrated, but sky130 remains RED.**
+  The comparator now derives the actual Magic CIF scale (including sky130's
+  **5 nm/internal unit**) and validates the complete source-rule/location
+  multisets. Publisher clean-archive focused evidence is **8 passed, 92
+  deselected**; oracle/e05b's six-selector legacy-control run is **6 passed,
+  93 deselected**. The real GF180 inverter comparison is **TRUE**. The real
+  sky130 `inv_1`/`nand2_1` comparisons remain **RED**: pijl reports only
+  `nwell.4`, while Magic reports `LU.2`, `LU.3`, and `nwell.4` (respectively
+  **2/2/1** on inv and **3/3/1** on nand2). This is exact-cell evidence, not
+  all-cell or per-rule agreement; DRC/4acc owns the remaining source-faithful
+  LU gap. No control, expectation, tolerance, or oracle fixture was weakened.
+* **Sequential simulator evidence is deterministic and bounded, not external
+  agreement.** Exact `9968d66a2d` adds the sequential-family matrix and
+  transistor-only initialization-preroll checks. Owner focused evidence is
+  **2 passed** (58.41 s; an independent run was 66.62 s), including a
+  byte-identical DFF/latch/ICG rerun and truncated-preroll X-to-fail control.
+  Exploratory results are GF180 **18/18 families (120 functional + 66
+  initialization vectors)**, bounded sky130 **5/5 (26 + 13)**, and bounded IHP
+  **5/5 (29 + 15)**, with **0 fail/skip** in those runs. These compare the
+  switch engine against independent **Liberty behavior only**; no
+  ngspice/IRSIM comparison or simulator parity is claimed.
+* **Placement remains an incomplete matrix.** Place/a252's persistent runner
+  completed **27/27 GF180 non-register cases** (nine designs × three seeds)
+  with placement validity and DEF/JSON repeat byte equality, **0 FAIL and 0
+  ERROR**. The run timed out before `register_file` or any sky130/IHP cases;
+  therefore **no 99-case acceptance, Stage-2 completion, or all-PDK placement
+  claim** exists. The posted timeout and runtime limitation remain open.
+* **The GF180 seed-23 NAND2 blocker is now localized to extraction child-label
+  binding, not physical route connectivity.** On the same GDS (SHA256
+  `9d14e0089c871f2c24fcfb949e3af9e2daeb2caed607effaa42179ec8fb69ab5`),
+  route/dbda's Magic flatten finds the expected **4 FETs** and single physical
+  A1/A2 nodes/ports, proving A1/A2 connected. Unchanged own `extract()` still
+  fails with A1 `[5,6]` and A2 `[4,7]`: child GDS TEXT lies outside child pin
+  rectangles although route M1 overlaps those pins. Extract/1c91 owns the
+  child-label binding repair. The separately reported GF180 inverter
+  two-FET/model/terminal/W/L agreement does not clear NAND2 or full-RC
+  comparison; Magic per-net RC comparison remains null and the 10% C / 5% R
+  tolerances are not claimed.
+* **All gates and skips stay binding.** **OQ-017 remains RED 0/4** at
+  unchanged tolerances and is off-limits to this pass. All **17 skips** remain
+  unchanged and count as before. No ordered-stage completion, Magic/LVS/
+  ngspice/IRSIM parity, oracle/fixture freeze, RV32E benchmark, or proctor
+  approval is claimed. Only this RUN-LOG entry changed; no implementation,
+  oracle, fixture, design, score, skip, expectation, hash, or PDK file changed.
+
 ## 2026-12-17 — main efe350b8d3 oracle/route/STA/extraction freshness (silicon-core/b146)
 
 * **Exact baseline and integration chain:** main/HEAD at this RUN-LOG-only
