@@ -2199,3 +2199,33 @@ comparison predicates remain unchanged.  Consequently the control remains RED
 on current main rather than being rebound to `594bed...`; any compatibility
 change belongs to the appropriate source owner and requires independent review.
 No freeze, sign-off, stage, parity or score conclusion follows.
+
+## OQ-011 continuation — consolidated-main two-cell-per-PDK execution matrix (oracle/6644)
+
+A fresh `git archive a3d453e709` was run with `PDK_ROOT=/opt/pdks`,
+`DISPLAY=:99`, and `PYTHONPATH=packages/pijl-silicon/src:packages/pijl-silicon/oracle`.
+For each family the exact command was:
+
+```sh
+uv run --no-project --with numpy python \
+  packages/pijl-silicon/oracle/compare_cell_drc.py FAMILY INV NAND2 \
+  --output FAMILY.json
+```
+
+All six Magic and pijl-silicon executions completed validly, with no
+unsupported translated rules and no pijl-silicon execution errors.  GF180
+`gf180mcu_fd_sc_mcu7t5v0__inv_1` and `...__nand2_1` each executed 58 translated
+rules and agreed with Magic at zero reasons per source rule.  IHP
+`sg13g2_inv_1` and `sg13g2_nand2_1` each executed 222 translated rules and
+agreed at zero reasons per source rule.  These are selected-cell execution
+results, not whole-library or Stage-1 parity claims.
+
+Sky130 remains RED with complete execution evidence.  Both
+`sky130_fd_sc_hd__inv_1` and `sky130_fd_sc_hd__nand2_1` executed all 183
+translated rules.  Magic reported one each of `LU.2`, `LU.3`, and `nwell.4`
+per cell; pijl-silicon reported none of those and instead reported five
+`li.c2` violations on the inverter and eight on NAND2.  Both comparison notes
+are `Complete deck executed; per-source-reason counts disagree.`  No rule,
+reason, geometry, fixture, expectation, tolerance or acceptance predicate was
+changed or hidden.  This two-cell matrix does not establish location parity,
+per-rule broken-layout coverage, or whole-library agreement.
