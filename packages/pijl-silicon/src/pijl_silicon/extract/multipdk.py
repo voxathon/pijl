@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from fractions import Fraction
 
+import numpy as np
+
 from ..io.gds import GDSLibrary, convert_to_dbu, flatten_gds, read
 from .geometry import intersect, region_polygons, subtract, touches_positive, union
 
@@ -19,7 +21,13 @@ def extract_cmos(source, pdk, top):
                    "li1": (67, 20), "mcon": (67, 44), "metal1": (68, 20)} if sky else
                   {"active": (1, 0), "poly": (5, 0), "nplus": (7, 0),
                    "pplus": (14, 0), "nwell": (31, 0), "thickoxide": (22, 0),
-                   "contact": (6, 0), "metal1": (8, 0)})
+                   "contact": (6, 0), "metal1": (8, 0),
+                   "via1": (19, 0), "metal2": (10, 0),
+                   "via2": (29, 0), "metal3": (30, 0),
+                   "via3": (49, 0), "metal4": (50, 0),
+                   "via4": (66, 0), "metal5": (67, 0),
+                   "via5": (125, 0), "metal6": (126, 0),
+                   "via6": (133, 0), "metal7": (134, 0)})
     by_identity = {}
     texts = []
     for shape in layout.shapes:
@@ -84,9 +92,17 @@ def extract_cmos(source, pdk, top):
         contact_specs = [(masks("licon"), {"diffusion", "poly"}, "li1"),
                          (masks("mcon"), {"li1"}, "m1")]
     else:
-        layer_regions = [nonfet, masks("poly"), masks("metal1")]
-        kinds = ["diffusion"] * len(nonfet) + ["poly"] * len(masks("poly")) + ["m1"] * len(masks("metal1"))
+        # Installed IHP raw-GDS stack: Metal1..Metal7 and Via1..TopVia2.
+        # A routed child pin and wrapper port commonly meet through M1/Via1/M2;
+        # dropping either layer silently splits one physical net into aliases.
+        metal = [masks(f"metal{level}") for level in range(1, 8)]
+        layer_regions = [nonfet, masks("poly"), *metal]
+        kinds = (["diffusion"] * len(nonfet) + ["poly"] * len(masks("poly"))
+                 + [f"m{level}" for level, regions in enumerate(metal, 1)
+                    for _ in regions])
         contact_specs = [(masks("contact"), {"diffusion", "poly"}, "m1")]
+        contact_specs.extend((masks(f"via{level}"), {f"m{level}"}, f"m{level + 1}")
+                             for level in range(1, 7))
     conducting = [region for group in layer_regions for region in group]
     parent = list(range(len(conducting)))
 
@@ -105,11 +121,23 @@ def extract_cmos(source, pdk, top):
     # XY landing can overlap unrelated diffusion or an adjacent gate; blindly
     # joining every reached region turns that geometric overlap into a short.
     for contacts, lower_kinds, upper_kind in contact_specs:
+        lower_indices = [i for i, kind in enumerate(kinds) if kind in lower_kinds]
+        upper_indices = [i for i, kind in enumerate(kinds) if kind == upper_kind]
+        lower_boxes = np.asarray([conducting[i].bbox for i in lower_indices])
+        upper_boxes = np.asarray([conducting[i].bbox for i in upper_indices])
         for contact in contacts:
-            lower = [i for i, region in enumerate(conducting)
-                     if kinds[i] in lower_kinds and touches_positive(contact, region)]
-            upper = [i for i, region in enumerate(conducting)
-                     if kinds[i] == upper_kind and touches_positive(contact, region)]
+            x0, y0, x1, y1 = contact.bbox
+            lower = [lower_indices[int(i)] for i in np.flatnonzero(
+                (lower_boxes[:, 0] < x1) & (lower_boxes[:, 2] > x0)
+                & (lower_boxes[:, 1] < y1) & (lower_boxes[:, 3] > y0))]
+            upper = [upper_indices[int(i)] for i in np.flatnonzero(
+                (upper_boxes[:, 0] < x1) & (upper_boxes[:, 2] > x0)
+                & (upper_boxes[:, 1] < y1) & (upper_boxes[:, 3] > y0))]
+            # Bounding boxes only cull candidates.  Exact positive-area
+            # polygon contact prevents edge touch or a nonrectangular bbox
+            # from fabricating connectivity.
+            lower = [i for i in lower if touches_positive(contact, conducting[i])]
+            upper = [i for i in upper if touches_positive(contact, conducting[i])]
             if not lower or not upper:
                 raise ExtractionError(f"contact at {contact.bbox} reaches fewer than two conductors")
             # A LICON cut is either a gate contact or a diffusion contact, not
@@ -256,7 +284,8 @@ def extract_cmos(source, pdk, top):
              "labels": aliases.get(net, []),
              "resistance_ohm": None, "capacitance_farad": None} for net in range(net_count)]
     diagnostics = {"device_count": len(devices), "wire_rc": "partial_connected_conductor_subsets",
-                   "geometry_model": "sky130 LICON/LI1/MCON" if sky else "IHP CONT/Metal1",
+                   "geometry_model": ("sky130 LICON/LI1/MCON" if sky else
+                                      "IHP CONT/Metal1..Metal7/Via1..Via6"),
                    "bulk_policy": "physical well/tie connectivity; no extra bulk ports"}
     from .parasitics import physical_parasitics
     from .process import process as process_model
