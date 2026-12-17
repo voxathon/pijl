@@ -23,12 +23,33 @@ Commands fixed by the brief:
 pijl silicon drc     <design> --pdk P [--json]
 pijl silicon place   <design> --pdk P --seed N
 pijl silicon route   <placed> --pdk P [--seed N]
-pijl silicon extract <gds> --pdk P
-pijl silicon render  <gds|def> --pdk P --svg out.svg
+                     [--def routed.def] [--json route.json] [--gds routed.gds]
+pijl silicon extract <gds> --pdk P [--top STRUCTURE]
+                     [--spice extracted.spice] [--json extract.json]
+pijl silicon render  <gds|def> --pdk P [--top STRUCTURE] --svg out.svg
 pijl silicon score   <design> --pdk P [--seed N]
+pijl silicon sta     <netlist.json> --pdk P [--parasitics rc.json]
+                     [--clock-period-s S] [--input-slew-s S] [--output-load-f F]
+                     [--clock-slew-s S] [--output sta.json]
+pijl silicon sim     <cell.spice> --pdk P [--cell SUBCKT] [--inputs inputs.json]
+                     [--events events.json] [--reset] [--json sim.json]
+pijl silicon cells   --pdk P [--output cells.json]  # alias: cellgen
+pijl silicon score-grid [manifest] [--seed N] [--output grid.json]
 ```
 
-Every command accepts `--pdk P` where `P` is one of `gf180mcu`, `sky130`, `ihp-sg13g2`. The `score` command is the canonical machine-readable summary.
+Every design command accepts `--pdk P` where `P` is one of `gf180mcu`, `sky130`, `ihp-sg13g2`. The `score` command is the canonical machine-readable summary.
+
+The physical adapters do not silently change backend semantics. `place --def`
+and `--json` write the placement backend's products; `place --gds` remains an
+explicit error rather than inventing routes. `route_file(..., def_output=,
+json_output=, gds_output=)` owns all route serialization and its report keeps
+`drc.agree` and `lvs.pass` null until those checks actually run. `extract_file
+(..., top=, spice_output=, json_output=)` owns SPICE/JSON serialization; the
+current device/connectivity report marks wire parasitics `not_implemented` and
+Magic/LVS agreement null. `sta.graph.analyze/dumps` uses SI units and rejects
+unknown timing/RC nets. `sim` emits the switch-level result, preserving X/Z and
+convergence diagnostics. With `--json`/`--output`, successful commands do not
+also print a second JSON document to stdout; output failures return 1.
 
 ## 2. PDK interface (`pijl_silicon.pdk`)
 
