@@ -448,6 +448,27 @@ class DerivedLayerResolver:
                         )
                         self.definitions.setdefault(spelling, self.definitions[source_name])
         self.contact_cif_sources: dict[str, str] = {}
+        if spec.family == "ihp-sg13g2":
+            # The technology's types table declares v1/via1, v2/via2, ... as
+            # spellings of the same Magic contact.  The corresponding CALMA
+            # source is VIA1/VIA2; retain that source identity for /mN image
+            # selection, rather than treating vN as a new contact definition.
+            for line in _section(tech_text, "types"):
+                words = shlex.split(line, comments=True)
+                if len(words) != 2:
+                    continue
+                spellings = words[1].split(",")
+                for candidate in spellings:
+                    if candidate not in self.contacts:
+                        continue
+                    for spelling in spellings:
+                        raw_name = ("VIA" + spelling[1:]
+                                    if spelling.startswith("v") and spelling[1:].isdigit() else "")
+                        if (spelling not in self.contacts and raw_name
+                                and raw_name in self.raw_identities):
+                            self.contacts[spelling] = self.contacts[candidate]
+                            self.definition_sequences[spelling] = self.definition_sequences.get(raw_name, ())
+                            self.contact_cif_sources[spelling] = raw_name
         for contact in self.contacts:
             sequence = self.definition_sequences.get(contact, ())
             sources = {source for definition in sequence for source in definition.sources}
@@ -533,6 +554,11 @@ class DerivedLayerResolver:
                 if alias not in self.definitions and target in self.definitions:
                     self.definitions[alias] = self.definitions[target]
         elif spec.family == "ihp-sg13g2":
+            # DRC plane suffixes use short mN names while Magic contact
+            # declarations use metalN.  These are plane-name synonyms only;
+            # they do not invent a tile or a contact.
+            for index in range(1, 8):
+                self.derived_synonyms[f"m{index}"] = f"metal{index}"
             # Derived well-check planes are CIF temporaries; both source names
             # are documented by the installed copyup statements.
             for target in ("nwelcheck", "hvcheck"):
@@ -1108,12 +1134,22 @@ class DerivedLayerResolver:
                     chunks.append(self.selector(",".join(
                         m + "/" + plane for m in members)))
                     continue
-                if plane == "a" and name in self.aliases:
-                    # A selector suffix restricts the generated paint to one
-                    # Magic plane.  It is not a CIF layer rename.
+                if name.lstrip("*") in self.magic_type_names and self.derived_synonyms.get(plane) == name.lstrip("*"):
+                    # DRC plane suffixes also occur on ordinary paint (IHP
+                    # *metal5/m5).  Unlike /a, this is the contact-independent
+                    # image on that plane, so it is exactly the CIF mN plane.
+                    chunks.append(self.evaluate(plane))
+                    continue
+                if plane == "a" and name not in self.contacts and (name in self.aliases or name in self.definitions):
+                    # A selector suffix restricts generated paint to one Magic
+                    # plane.  It is not a CIF layer rename.  This also covers
+                    # ordinary operation-defined paint such as IHP gec/a;
+                    # contact types retain their residue-specific handling.
                     chunks.append(self.evaluate(name))
                     continue
-                if name in self.contacts and plane in {"m1", "metal1"}:
+                if name in self.contacts and (
+                        plane in {"m1", "metal1", *self.contacts[name]}
+                        or self.derived_synonyms.get(plane) in self.contacts[name]):
                     # GDS CALMA contact imports are drawn contact tiles, not
                     # CIF-output grow/shrink rectangles.  Magic preserves the
                     # connected cut region on the metal plane; its /a residue
