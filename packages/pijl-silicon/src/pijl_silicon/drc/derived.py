@@ -843,6 +843,13 @@ class DerivedLayerResolver:
                 if selected else parse_rects([]))
 
     def _source(self, name: str) -> np.ndarray:
+        if name.startswith("*"):
+            # CIF-output DRC temporaries can consume Magic wildcard paint
+            # selectors (sky130 ntap_missing: *pdiff,*mvpdiff).  A star does
+            # not name a CALMA wildcard stream here: DBtechname expands it to
+            # the painted residue types and their stacking contacts.  Use the
+            # same selector semantics as DRC instead of the empty raw plane.
+            return self.selector(name)
         if name in self.check_definitions:
             definition = self.check_definitions[name]
             if name in self.evaluating and not definition.sources and not definition.operations:

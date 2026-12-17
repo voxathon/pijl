@@ -1552,6 +1552,29 @@ def test_sky130_lu_tap_reach_is_cif_drc_templayer_not_raw_gds():
         resolver.selector("ntap_reach_not_declared")
 
 
+def test_sky130_lu_missing_tap_reads_wildcard_diffusion_paint():
+    # sky130A-cifout.tech style drc:876 and :909 start the missing-tap
+    # temporaries with *ndiff/*pdiff.  Those are Magic paint selectors, not
+    # empty CALMA wildcard streams.  A bare pdiff under an N-well therefore
+    # remains visible to LU.3; without a metal-connected nsc it is missing a
+    # nearby N-tap.
+    raw = {
+        "NWELL": [[0, 0, 1000, 1000]], "PNPID": [], "WELLTXT": [],
+        "WELLPIN": [], "DNWELL": [], "HVI": [], "HVNTM": [],
+        "DIFF": [[200, 200, 600, 600]], "TAP": [], "NSDM": [],
+        "PSDM": [[100, 100, 700, 700]], "POLY": [], "LI": [], "CONT": [],
+    }
+    resolver = drc.derived.DerivedLayerResolver(
+        drc.derived.source_spec("sky130", "/opt/pdks"), raw
+    )
+    assert resolver.selector("pdiff").tolist() == [[200, 200, 600, 600]]
+    assert resolver.selector("*pdiff").tolist() == [[200, 200, 600, 600]]
+    assert resolver.selector("nsc").shape == (0, 4)
+    assert resolver.selector("ntap_reach").shape == (0, 4)
+    assert resolver.selector("ntap_missing").tolist() == [[200, 200, 600, 600]]
+    assert resolver.selector("ptap_missing").shape == (0, 4)
+
+
 def test_sky130_lu_reach_geometry_is_deterministic_and_source_backed():
     # A raw N-well and LICON/NSDM/LI contact generate nsc.  No N-well growth
     # crosses a separate well, and a control without source contact is empty.
