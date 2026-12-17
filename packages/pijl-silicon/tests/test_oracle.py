@@ -2268,6 +2268,31 @@ def _simple_extracted_rc():
     }
 
 
+def test_extracted_waveform_physical_slew_is_not_derated_twice():
+    """A 30--70 waveform interval is already the STA report's physical unit.
+
+    GF180 Liberty has 30/70 thresholds and slew_derate_from_library = 0.5.
+    STA applies that factor to a normalized transition-table value; applying
+    it again to ngspice's measured 30--70 interval is a unit error.
+    """
+    module = _extracted_probe_module()
+    # Complete input and output waveforms let the unchanged crossing finder
+    # exercise every field, rather than bypassing measurement validation.
+    samples = (
+        (0, 0.0, 1.8), (100, 0.0, 1.8), (180, 1.44, 1.8),
+        (200, 1.8, 1.44), (280, 1.8, 0.0), (300, 1.8, 0.0),
+        (3000, 1.8, 0.0), (3080, 1.44, 0.0), (3100, 0.0, 0.36),
+        (3180, 0.0, 1.8), (3200, 0.0, 1.8), (5000, 0.0, 1.8),
+    )
+    rows = [(time_ps * 1e-12, input_v, input_v, output_v, output_v)
+            for time_ps, input_v, output_v in samples]
+    measured = module.measure(rows)
+    for edge in ("rise", "fall"):
+        # 30--70 spans 40 ps of each linear 100 ps full-swing edge.
+        assert measured[edge]["physical_output_slew_s"] == pytest.approx(40e-12)
+        assert measured[edge]["output_slew_s"] == pytest.approx(40e-12)
+
+
 def test_extracted_adapter_uses_named_rc_terminals_not_route_order():
     module = _extracted_probe_module()
     rc = _simple_extracted_rc()

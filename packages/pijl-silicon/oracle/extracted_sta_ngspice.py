@@ -8,9 +8,9 @@ compares the complete primary-input to primary-output path with pijl STA.
 
 No tolerance or expected result is inferred from ngspice. The unchanged
 OQ-017 comparison criterion (10% of reference OR 5 ps) is used. Delay and
-slew are both checked; slew is physical 30/70 times the Liberty derate of
-0.5, exactly as in OQ-017. A nonzero exit denotes a failed comparison, not
-an oracle failure to execute. This extracted-path probe is separate from the
+slew are both checked; output slew is the physical 30/70 waveform interval,
+matching STA reports after their single Liberty table-value conversion. A
+nonzero exit denotes a failed comparison, not an oracle failure to execute. This extracted-path probe is separate from the
 official OQ-017 cell-arc comparison and does not diagnose or replace it.
 
 Standalone reproduction (from packages/pijl-silicon; /tmp is ephemeral):
@@ -249,7 +249,10 @@ def measure(rows: list[tuple[float, ...]]) -> dict[str, dict[str, float]]:
             "input_rc_delay_s": values["i"][50] - values["a"][50],
             "output_rc_delay_s": values["y"][50] - values["zn"][50],
             "physical_output_slew_s": abs(values["y"][70] - values["y"][30]),
-            "output_slew_s": abs(values["y"][70] - values["y"][30]) * DERATE,
+            # This is already the physical 30--70 interval. Liberty's derate
+            # converts normalized transition-table values to this unit; it is
+            # not a second conversion of a directly measured waveform.
+            "output_slew_s": abs(values["y"][70] - values["y"][30]),
             "crossings_s": {k: v for k, v in values.items()},
         }
     return result
