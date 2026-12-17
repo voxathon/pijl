@@ -1235,8 +1235,7 @@ class DerivedLayerResolver:
                     chunks.append(self.evaluate(plane))
                     continue
                 if (self.spec.family == "sky130" and name.lstrip("*") in self.magic_type_names
-                        and name.lstrip("*") not in {"pc", "xpc", "mcon", "obsmcon"}
-                        and name.lstrip("*") not in {"v1", "via1"}
+                        and name.lstrip("*") not in self.contacts
                         and plane in self.definitions):
                     # DRC selectors such as *metal3/m3 name a paint type and
                     # its CIF plane.  This is the plane's connected image,
