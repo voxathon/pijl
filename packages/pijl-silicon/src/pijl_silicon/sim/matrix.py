@@ -8,7 +8,7 @@ so repeated runs are byte-for-byte comparable.
 from __future__ import annotations
 
 from itertools import product
-from typing import Any, Mapping, Sequence
+from typing import Any, Iterable, Mapping, Sequence
 
 from ..cells.boolean import parse_expression
 from ..cells.lef import read_macros
@@ -42,8 +42,29 @@ def _base(part: CellPart, graph) -> dict[str, Any]:
     }
 
 
+def _select_parts(parts, families: Iterable[str] | None, *, sequential: bool):
+    """Select exact generated names without changing source/report ordering.
+
+    Unknown, wrong-mode, duplicate, or explicitly empty selections are input
+    errors.  In particular, a typo must never become zero-family coverage.
+    """
+    if families is None:
+        return list(parts), None
+    requested = tuple(families)
+    if not requested or len(set(requested)) != len(requested):
+        raise ValueError("family selection must be nonempty and contain no duplicates")
+    eligible = [part for part in parts if bool(part.sequential) == sequential]
+    by_name = {part.family: part for part in eligible}
+    missing = [name for name in requested if name not in by_name]
+    if missing:
+        raise ValueError("unknown or wrong-mode generated families: "
+                         + ", ".join(missing))
+    wanted = set(requested)
+    return [part for part in eligible if part.family in wanted], list(requested)
+
+
 def combinational_family_matrix(family: str, *, pdk_root: str = "/opt/pdks",
-                                parts=None) -> dict[str, Any]:
+                                parts=None, families: Iterable[str] | None = None) -> dict[str, Any]:
     """Exhaust every binary input vector of every combinational family.
 
     The minimum-drive generated variant is one representative of the family;
@@ -51,11 +72,10 @@ def combinational_family_matrix(family: str, *, pdk_root: str = "/opt/pdks",
     """
     pdk, loaded = generated_parts(family, pdk_root=pdk_root)
     parts = loaded if parts is None else parts
+    selected, requested = _select_parts(parts, families, sequential=False)
     netlist = Netlist.load(family, root=pdk_root)
     families = []
-    for part in parts:
-        if part.sequential:
-            continue
+    for part in selected:
         report = _base(part, netlist.cell(part.variants[0].cell))
         if not report["unsupported_devices"]:
             try:
@@ -72,7 +92,8 @@ def combinational_family_matrix(family: str, *, pdk_root: str = "/opt/pdks",
                           status="fail")
         report["ok"] = report["status"] == "pass"
         families.append(report)
-    return _summary(family, pdk.ciel_hash, "combinational", families, len(parts))
+    return _summary(family, pdk.ciel_hash, "combinational", families, len(parts),
+                    requested=requested)
 
 
 def _control_pair(part: CellPart, expression_text: str,
@@ -208,7 +229,7 @@ def _checked_case(family: str, part: CellPart, case: Mapping[str, Any],
 
 
 def sequential_family_matrix(family: str, *, pdk_root: str = "/opt/pdks",
-                             parts=None) -> dict[str, Any]:
+                             parts=None, families: Iterable[str] | None = None) -> dict[str, Any]:
     """Run explicit deterministic histories for every generated sequential family.
 
     Drive siblings are counted, with the minimum-drive cell as representative.
@@ -217,11 +238,10 @@ def sequential_family_matrix(family: str, *, pdk_root: str = "/opt/pdks",
     """
     pdk, loaded = generated_parts(family, pdk_root=pdk_root)
     parts = loaded if parts is None else parts
+    selected, requested = _select_parts(parts, families, sequential=True)
     netlist = Netlist.load(family, root=pdk_root)
     families = []
-    for part in parts:
-        if not part.sequential:
-            continue
+    for part in selected:
         report = _base(part, netlist.cell(part.variants[0].cell))
         report.update(initialization_vector_count=0, case_count=0,
                       vector_count=0, cases=[], errors=[])
@@ -244,11 +264,12 @@ def sequential_family_matrix(family: str, *, pdk_root: str = "/opt/pdks",
                         and all(case["ok"] for case in report["cases"]))
         report["status"] = "pass" if report["ok"] else "fail"
         families.append(report)
-    return _summary(family, pdk.ciel_hash, "sequential", families, len(parts))
+    return _summary(family, pdk.ciel_hash, "sequential", families, len(parts),
+                    requested=requested)
 
 
 def _summary(family: str, ciel_hash: str, mode: str, families: list[dict[str, Any]],
-             part_count: int) -> dict[str, Any]:
+             part_count: int, *, requested: Sequence[str] | None = None) -> dict[str, Any]:
     report = {
         "schema": MATRIX_SCHEMA, "pdk": family, "ciel_hash": ciel_hash,
         "mode": mode, "selection": "minimum-drive-per-generated-family",
@@ -259,6 +280,11 @@ def _summary(family: str, ciel_hash: str, mode: str, families: list[dict[str, An
         "fail_count": sum(not item["ok"] for item in families),
         "skip_count": 0, "families": families,
     }
+    if requested is not None:
+        # Selection metadata is emitted only for bounded runs so complete-matrix
+        # reports retain their exact established schema and canonical hashes.
+        report["selected"] = True
+        report["requested_families"] = list(requested)
     report["summary"] = {
         "families": len(families),
         "passed_families": report["pass_count"],
@@ -272,10 +298,11 @@ def _summary(family: str, ciel_hash: str, mode: str, families: list[dict[str, An
 
 
 def run_family_matrix(family: str, *, pdk_root: str = "/opt/pdks",
-                      mode: str = "combinational") -> dict[str, Any]:
-    """Run the selected own-engine/Liberty family matrix, never an oracle."""
+                      mode: str = "combinational",
+                      families: Iterable[str] | None = None) -> dict[str, Any]:
+    """Run a complete or exact-name bounded own-engine/Liberty matrix."""
     if mode == "combinational":
-        return combinational_family_matrix(family, pdk_root=pdk_root)
+        return combinational_family_matrix(family, pdk_root=pdk_root, families=families)
     if mode == "sequential":
-        return sequential_family_matrix(family, pdk_root=pdk_root)
+        return sequential_family_matrix(family, pdk_root=pdk_root, families=families)
     raise ValueError("matrix mode must be 'combinational' or 'sequential'")
