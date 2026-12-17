@@ -1927,3 +1927,28 @@ ngspice comparison, decks, tolerances and RED 0/4 result unchanged. The skip,
 its silicon-audit/9c2b reviewer and its **−10 point** score penalty are recorded
 in `SKIPPED.md` and count against the score. This is not a sign-off or a claim
 that the disagreement passed.
+
+## OQ-004 continuation — current-main injected-short SIGABRT is not reproduced (oracle/2f33)
+
+On exact main `e77662a17f283765d2e9e90ccad1bf636e9d787e`, the unchanged
+versioned GF180 injected-short fixture and unchanged acceptance predicate were
+rerun independently with `PDK_ROOT=/opt/pdks`, `DISPLAY=:99` and
+`PYTHONPATH=packages/pijl-silicon/src:src`.  The focused command
+`uv run --no-project --with numpy --with scipy --with pytest python -m pytest packages/pijl-silicon/tests/test_oracle.py -q --tb=short -k 'Gf180ResolvedShortControl and real_magic_and_netgen'`
+returned RC0, **1 passed, 78 deselected in 35.55s**.  The test requires the
+completed independent netgen comparison log, `lvs_done=true`,
+`mismatch_valid=true`, explicit mismatch in stdout and log, no `Not checked`,
+and comparison-log SHA-256
+`750c256a7795b6ac5c74e971d677b44f0566d3d1e3a963a28ffe1ce614095dc8`.
+The full unfiltered command
+`uv run --no-project --with numpy --with scipy --with pytest python -m pytest packages/pijl-silicon/tests/test_oracle.py -q --tb=short`
+returned RC0, **78 passed, 1 skipped, 3 subtests passed in 257.49s**.
+
+Thus the archived `bf841dc3ed` RC=-6/SIGABRT with no comparison log was not
+reproduced on this tip.  No malformed generated input or remaining oracle
+invocation/setup defect was established, and no speculative oracle correction
+is justified.  The archived crash remains a failed negative control, never a
+valid mismatch; this entry does not relabel that historical evidence as a
+pass or claim to have fixed its unknown trigger.  No fixture, generated CDL,
+PDK file, netgen invocation, comparison predicate, tolerance or skip was
+changed.
