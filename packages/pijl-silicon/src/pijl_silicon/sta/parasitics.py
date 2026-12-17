@@ -22,6 +22,22 @@ def _number(value: Any, what: str) -> float:
     return result
 
 
+def _coupling_number(value: Any, what: str) -> float:
+    """Return a finite signed Magic coupling value.
+
+    Installed IHP sidewall decks have a signed offset, so a negative coupling
+    record is real extraction data rather than a negative timing credit.  The
+    caller applies its absolute value to the conservative Miller bound.
+    """
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise TimingError(f"{what} must be a finite number, not null/string")
+    result = float(value)
+    import math
+    if not math.isfinite(result):
+        raise TimingError(f"{what} must be finite")
+    return result
+
+
 @dataclass(frozen=True, slots=True)
 class RCNetwork:
     """One lumped net or one connected, directed, root-to-terminal RC tree."""
@@ -252,8 +268,8 @@ def read_parasitics(value: Any) -> dict[str, RCNetwork]:
             seen.add(identity)
             if "capacitance_farad" not in record or record["capacitance_farad"] is None:
                 raise TimingError(f"coupling record {index} has missing/null capacitance")
-            capacitance = _number(record["capacitance_farad"], f"coupling record {index} capacitance")
-            miller = 2.0 * capacitance
+            capacitance = _coupling_number(record["capacitance_farad"], f"coupling record {index} capacitance")
+            miller = 2.0 * abs(capacitance)
             for net_name, node in (fields[:2], fields[2:]):
                 coupling_by_net.setdefault(net_name, {})
                 coupling_by_net[net_name][node] = coupling_by_net[net_name].get(node, 0.0) + miller

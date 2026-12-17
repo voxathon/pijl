@@ -953,6 +953,28 @@ def test_real_route_rc_physical_v2_identity_feeds_sta(tmp_path, family: str) -> 
     assert sum(arc["timing_type"] == "distributed_elmore_wire"
                for arc in report["arc_delays"]) == 2
     assert not any(d["code"] == "cartoon_no_real_delay" for d in report["diagnostics"])
+    coupling = parasitics["coupling_capacitances"]
+    assert report["coupling_capacitor_count"] == len(coupling)
+    if coupling:
+        # Consume actual extractor records, not a zero-coupling stand-in.
+        # Each record contributes 2*abs(C) at both endpoints.
+        from copy import deepcopy
+        uncoupled = deepcopy(parasitics)
+        uncoupled["coupling_capacitances"] = []
+        uncoupled["coverage"]["coupling_capacitance"] = False
+        control = analyze(design, family,
+                          parasitics=align_routed_rc_to_design(uncoupled, design),
+                          input_slew_s=20e-12)
+        for net_name in report["net_loads_f"]:
+            expected = 2.0 * sum(abs(record["capacitance_farad"])
+                                 for record in coupling
+                                 if net_name in (record["from_net"], record["to_net"]))
+            assert report["net_loads_f"][net_name] - control["net_loads_f"][net_name] == pytest.approx(
+                expected, rel=1e-12, abs=1e-30)
+        assert report["coupling_model"] == "worst_case_opposite_switching_miller_2x_at_both_endpoints"
+        assert any(d["code"] == "coupling_worst_case_miller" for d in report["diagnostics"])
+    else:
+        assert report["coupling_model"] is None
 
 
 def _coupled_single_cell_rc(capacitance: float = 2e-15):
@@ -981,7 +1003,7 @@ def test_extracted_coupling_uses_explicit_conservative_miller_elmore(gf_library)
                       net("y", endpoint("u0", "ZN"), [{"pin": "y"}])], ["a"], ["y"])
     coupled = _coupled_single_cell_rc()
     report = analyze(design, gf_library, parasitics=coupled, output_loads_f={"y": 2e-15})
-    # Each endpoint sees 2*C.  The y:yp contribution is charged through the
+    # Each endpoint sees 2*abs(C).  The y:yp contribution is charged through the
     # 50-ohm victim edge; a:ap has no upstream resistance in that input tree.
     assert report["net_loads_f"]["y"] == pytest.approx(7e-15)
     assert report["net_loads_f"]["a"] == pytest.approx(4e-15)
@@ -990,7 +1012,7 @@ def test_extracted_coupling_uses_explicit_conservative_miller_elmore(gf_library)
     assert wire["delay_s"] == pytest.approx(50.0 * 6e-15)
     assert report["coupling_model"] == "worst_case_opposite_switching_miller_2x_at_both_endpoints"
     assert report["coupling_capacitor_count"] == 1
-    assert report["timing_assumptions"]["coupling"].startswith("2C at each endpoint")
+    assert report["timing_assumptions"]["coupling"].startswith("2*abs(C) at each endpoint")
     assert report["diagnostics"][-1]["code"] == "coupling_worst_case_miller"
     uncoupled = _coupled_single_cell_rc(0.0)
     uncoupled["coupling_capacitances"] = []
@@ -999,6 +1021,21 @@ def test_extracted_coupling_uses_explicit_conservative_miller_elmore(gf_library)
     assert control["net_loads_f"]["y"] == pytest.approx(3e-15)
     assert control["coupling_capacitor_count"] == 0
     assert control["coupling_model"] is None
+
+
+def test_signed_extracted_coupling_uses_conservative_absolute_miller_bound(gf_library):
+    """Finite signed IHP Magic coupling must not reduce worst-case load."""
+    design = netlist([("u0", GF)],
+                     [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
+                      net("y", endpoint("u0", "ZN"), [{"pin": "y"}])], ["a"], ["y"])
+    signed = analyze(design, gf_library, parasitics=_coupled_single_cell_rc(-2e-15),
+                     output_loads_f={"y": 2e-15})
+    positive = analyze(design, gf_library, parasitics=_coupled_single_cell_rc(2e-15),
+                       output_loads_f={"y": 2e-15})
+    assert signed["net_loads_f"] == positive["net_loads_f"]
+    assert signed["critical_path"] == positive["critical_path"]
+    assert signed["coupling_capacitor_count"] == 1
+    assert "2*abs(C)" in signed["timing_assumptions"]["coupling"]
 
 
 def test_extracted_coupling_rejects_unknown_identity_and_missing_coverage(gf_library):
