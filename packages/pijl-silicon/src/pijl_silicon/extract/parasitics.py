@@ -162,59 +162,60 @@ def _sidewall_coupling(nets, process):
 
     Every routing layer with an installed coefficient and supplied physical
     geometry is handled independently.  Only same-layer, positive-gap parallel
-    overlap is covered.  Ordered net pairs avoid counting the two facing edges
-    twice.  This remains a pairwise subset: shielding and other-layer overlap
-    are not inferred, and no coupling is folded into grounded node C.
+    overlap is covered.  Facing edge keys, rather than logical-net identity,
+    prevent double counting and retain same-physical-net couplings.  Shielding
+    and other-layer overlap are not inferred; coupling is not folded into
+    grounded node C.
     """
     if not process.sidewall_cap_af_um2 or not process.sidewall_offset_um:
         return []
     nets = tuple(nets)
     layers = tuple(layer for layer in sorted(process.sidewall_cap_af_um2)
                    if layer in process.sidewall_offset_um)
-    edges = {}
-    for layer in layers:
-        for key, intervals in _boundary_edges(
-                [(name, tuple(layer_regions.get(layer, ())))
-                 for name, layer_regions in nets]).items():
-            edges[(layer, *key)] = intervals
     records = []
-    for left_index, (left_name, _left_layers) in enumerate(nets):
-        for right_name, _right_layers in nets[left_index + 1:]:
-            for layer in layers:
-                coefficient = process.sidewall_cap_af_um2[layer]
-                offset = process.sidewall_offset_um[layer]
-                for (edge_layer, net, axis, fixed, normal), intervals in sorted(edges.items()):
-                    if edge_layer != layer or net != left_name:
-                        continue
-                    for (other_layer, other, other_axis, other_fixed, other_normal), other_intervals in sorted(edges.items()):
-                        if (other_layer != layer or other != right_name
-                                or other_axis != axis or other_normal != -normal):
+    for layer in layers:
+        coefficient = process.sidewall_cap_af_um2[layer]
+        offset = process.sidewall_offset_um[layer]
+        edges = _boundary_edges(
+            [(name, tuple(layer_regions.get(layer, ())))
+             for name, layer_regions in nets])
+        for (net, axis, fixed, normal), intervals in sorted(edges.items()):
+            # Only a reverse-facing edge can have a positive separation in
+            # this orientation.  Canonical edge-pair ordering below avoids
+            # visiting both directions, including for one physical net.
+            for (other, other_axis, other_fixed, other_normal), other_intervals in sorted(edges.items()):
+                if other_axis != axis or other_normal != -normal:
+                    continue
+                gap_nm = (other_fixed - fixed) * normal
+                if gap_nm <= 0:
+                    continue
+                # Canonical edge-pair identity also handles the same net.
+                left_edge = (net, axis, fixed, normal)
+                right_edge = (other, axis, other_fixed, -normal)
+                if right_edge <= left_edge:
+                    continue
+                denominator_exact = (Fraction(gap_nm, 1000)
+                                     + Fraction(str(offset)))
+                if denominator_exact == 0:
+                    raise ValueError(f"{process.family}: zero {layer} sidewall denominator")
+                for start, end in intervals:
+                    for other_start, other_end in other_intervals:
+                        overlap_nm = min(end, other_end) - max(start, other_start)
+                        if overlap_nm <= 0:
                             continue
-                        gap_nm = (other_fixed - fixed) * normal
-                        if gap_nm <= 0:
-                            continue
-                        for start, end in intervals:
-                            for other_start, other_end in other_intervals:
-                                overlap_nm = min(end, other_end) - max(start, other_start)
-                                if overlap_nm <= 0:
-                                    continue
-                                denominator_exact = (Fraction(gap_nm, 1000)
-                                                     + Fraction(str(offset)))
-                                if denominator_exact == 0:
-                                    raise ValueError(f"{process.family}: zero {layer} sidewall denominator")
-                                capacitance_af = (coefficient * (overlap_nm / 1000.0)
-                                                  / float(denominator_exact))
-                                capacitance = capacitance_af * 1e-18
-                                if not isfinite(capacitance):
-                                    raise ValueError(f"{process.family}: invalid {layer} sidewall capacitance")
-                                records.append({
-                                    "from_net": left_name, "to_net": right_name,
-                                    "layer": layer, "kind": "defaultsidewall",
-                                    "overlap_nm": overlap_nm, "gap_nm": gap_nm,
-                                    "sidewall_cap_af_um2": coefficient,
-                                    "sidewall_offset_um": offset,
-                                    "capacitance_farad": capacitance,
-                                })
+                        capacitance_af = (coefficient * (overlap_nm / 1000.0)
+                                          / float(denominator_exact))
+                        capacitance = capacitance_af * 1e-18
+                        if not isfinite(capacitance):
+                            raise ValueError(f"{process.family}: invalid {layer} sidewall capacitance")
+                        records.append({
+                            "from_net": net, "to_net": other,
+                            "layer": layer, "kind": "defaultsidewall",
+                            "overlap_nm": overlap_nm, "gap_nm": gap_nm,
+                            "sidewall_cap_af_um2": coefficient,
+                            "sidewall_offset_um": offset,
+                            "capacitance_farad": capacitance,
+                        })
     return records
 
 

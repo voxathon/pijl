@@ -1266,3 +1266,20 @@ def test_routed_rc_magic_coupling_fails_closed_on_unmapped_or_unknown_nodes():
     with pytest.raises(MagicCouplingError, match="unknown routed RC node"):
         apply_magic_coupling(report, 'scale 1000 1 1\ncap "a" "b" 1\n',
                              {"a": ("signal", "signal:p0"), "b": ("signal", "signal:p9")})
+
+
+def test_physical_sidewall_coupling_keeps_same_net_boundary_pairs():
+    from pijl_silicon.extract.parasitics import physical_parasitics
+
+    model = process("gf180mcu")
+    lower = ((0, 0), (0, 2000), (1000, 2000), (1000, 0), (0, 0))
+    upper = ((2000, 0), (2000, 2000), (3000, 2000), (3000, 0), (2000, 0))
+    report, _ = physical_parasitics((("signal", {"m1": union([lower, upper])}),), model)
+    assert report["coupling_capacitances"] == [{
+        "layer": "m1", "kind": "defaultsidewall",
+        "from_net": "signal", "to_net": "signal",
+        "overlap_nm": 2000, "gap_nm": 1000,
+        "sidewall_cap_af_um2": pytest.approx(33.896),
+        "sidewall_offset_um": pytest.approx(0.034),
+        "capacitance_farad": pytest.approx(33.896 * 2.0 / 1.034 * 1e-18, rel=1e-12),
+    }]
