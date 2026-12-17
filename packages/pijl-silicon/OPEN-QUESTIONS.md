@@ -2874,3 +2874,101 @@ comparison-log SHA-256
 hierarchical negative control, remove a leaf transistor explicitly (and
 require `mismatch_valid`); never count wrapper-X0 removal or `Not checked`
 as detection. No oracle predicate was changed in this bounded diagnosis.
+
+## OQ-018 — GF180 `inv_1` whole-layout Magic lumped RC execution evidence
+
+This is independent Stage-4 execution evidence on main `efe0177fcd`, not a
+pijl-silicon comparison, tolerance claim, frozen fixture, or stage sign-off.
+BRIEF §6 Stage 4 requires Magic device/net agreement **and** wire parasitics
+within a stated tolerance. The new `oracle/magic_cell_rc.py` only runs Magic
+and retains/decomposes its raw output; it deliberately does not turn missing
+execution into a pass or fit an implementation to these values.
+
+Reproduce the primary pinned GF180 run (external files only):
+
+```sh
+PDK_ROOT=/opt/pdks python3 packages/pijl-silicon/oracle/magic_cell_rc.py \
+  --family gf180mcu --pdk-root /opt/pdks \
+  --evidence-dir /tmp/gf180-inv1-rc --output /tmp/gf180-inv1-rc.json
+# Separate control, not an alternative expectation:
+PDK_ROOT=/opt/pdks python3 packages/pijl-silicon/oracle/magic_cell_rc.py \
+  --family gf180mcu --pdk-root /opt/pdks --no-coupling \
+  --evidence-dir /tmp/gf180-inv1-rc-nocouple \
+  --output /tmp/gf180-inv1-rc-nocouple.json
+```
+
+The script uses the pinned Ciel hash
+`354ca965b3ea7bc881dc849e27f00d1e1d7a2376`, variant `gf180mcuA`, and top cell
+`gf180mcu_fd_sc_mcu7t5v0__inv_1`. The installed Magic rcfile requires its
+`PDK_ROOT` to be the variant parent
+`/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376`;
+the script records and sets that child-process override while the invocation
+uses the requested `/opt/pdks` installation root. Everything under `/opt/pdks`
+remains read-only and unchanged. Magic is **8.3.715**, executable
+`/usr/local/bin/magic`.
+
+Exact Magic argv is `/usr/local/bin/magic -dnull -noconsole -rcfile
+/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/magic/gf180mcuA.magicrc`.
+The retained stdin script executes `extract path .`, `gds read` on the
+installed `gf180mcu_fd_sc_mcu7t5v0.gds`, `load
+gf180mcu_fd_sc_mcu7t5v0__inv_1`, explicit technology/cell markers, `extract do
+local`, `extract do aliases`, `extract do coupling` (or `extract no coupling`
+for the control), `extract do lumped`, `extract all`, `ext2spice lvs`,
+`ext2spice cthresh 0`, `ext2spice rthresh 0`, and `ext2spice -o magic.spice`.
+The complete literal script and command are in the JSON report.
+
+Input SHA-256 values: GDS
+`9555f53bed9df27fb284784c219b5f3af9aef12a3f769971bc73b40cfd76a06d`,
+magicrc `822d5c08860117856f23fe663e95f349401d92337ac370b0ee5f460a868269ef`,
+Magic tech `17a61a4763e8051f2c4f92d39ec553a8c8b7045310cc68a8f1d2d0dd966f8ce8`,
+and extraction tech
+`f71fb50efe166038df9d4247746f88acab8d86e5a958e0ebb9e5214812ee41a2`.
+Two primary invocations returned 0 with all technology/cell/extraction/SPICE
+markers and byte-identical raw artifacts: `.ext`
+`17c9300fdadcda723d589431735544bbd223e21f5d786ed875a47edf7aae4e5d`, SPICE
+`eef4b0e0e2e9800caaea3eb35012bf13e9c4f64c88dd63d788ef64ec2561419f`, and log
+`77869a786bbc5ebf2bf58613fb17671c5a40df51bd169ce6822e52d806333fba`.
+
+The primary `.ext` has `scale 1000 1 0.5`. Per `ext(5)`, raw node R is
+milliohms multiplied by the first scale value, hence the following ohms;
+node/coupling C is attofarads multiplied by the second value. Magic exposes
+one lumped R and substrate C per node, plus pairwise coupling C—not a
+resistor network:
+
+| node | kind | lumped R (ohm) | substrate C (aF) | coupling C to other nodes (aF) |
+|---|---|---:|---:|---|
+| `VSS` | node | 12 | 231.663 | `VNW` 11.5029; `I` 53.0574; `VDD` 21.2252; `ZN` 74.9821 |
+| `ZN` | node | 32 | 104.718 | `VNW` 32.4618; `I` 165.519; `VSS` 74.9821; `VDD` 91.8285 |
+| `VDD` | node | 20 | 169.312 | `VNW` 91.2756; `I` 48.9158; `VSS` 21.2252; `ZN` 91.8285 |
+| `I` | node | 51 | 230.799 | `VNW` 137.811; `VSS` 53.0574; `VDD` 48.9158; `ZN` 165.519 |
+| `VNW` | node | 1197 | 963.48 | `I` 137.811; `VSS` 11.5029; `VDD` 91.2756; `ZN` 32.4618 |
+| `VPW` | substrate | 0 | 0 | none |
+
+There are ten `cap` records and no `resist` records. The SPICE has fifteen C
+records (each coupling plus each node-ground value, including the zero-C
+substrate) and **zero R records**. Magic's command reference explicitly says
+lumped node R is a coarse equal-delay R*C approximation, is not full RC
+extraction, and has no meaning in SPICE; these R values therefore must not be
+presented as `ext2spice` wire resistors. `incident_capacitance_sum_aF` in JSON
+is only arithmetic bookkeeping, not an equivalent grounded C or delay model.
+`ext(5)` also documents that node C normally excludes transistor-gate C.
+These are not total device-plus-wire pin capacitances.
+
+The separate no-coupling run also returned 0. Its `.ext` SHA-256 is
+`d113f8e471403b46f0bb33bd0af411f070f0e9fde322b58d759d732c7ce86d6f`; SPICE is
+`ff538e3ec45cbbd77864787ff9fb1a678b08c1e098118aa163f50a3ed3f7d27d`. It has no
+coupling records; node-ground C becomes `VSS=341.196`, `ZN=282.87`,
+`VDD=361.147`, `I=444.348`, `VNW=963.48`, `VPW=0` aF, while lumped R remains
+`12,32,20,51,1197,0` ohm respectively. Thus enabling/disabling coupling changes
+the node-ground totals as well as adding coupling records. Do not subtract the
+two modes and call that a fitted or physically equivalent per-net model.
+Magic did not expose a per-geometric-segment attribution of these lumped R
+values in this flow; resistance-class area/perimeter raw fields and source
+records remain in the JSON for diagnosis. Full distributed RC (`extresist`) is
+outside this bounded slice and is not claimed.
+
+Focused parser/negative-execution control and the real GF180 run:
+`PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 uv run --no-project --with numpy
+--with pytest python -m pytest -q -p no:cacheprovider
+packages/pijl-silicon/tests/test_oracle.py -k magic_cell_rc` => **2 passed, 91
+deselected**. No OQ-017 content or any prior RED verdict was changed.
