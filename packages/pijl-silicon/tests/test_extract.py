@@ -539,3 +539,23 @@ def test_gf180_sidewall_constants_are_recorded_without_grounding_an_isolated_wir
                 + models.perimeter_cap_af_um["m1"] * 2.0 * (length_um + width_um))
     assert expected == pytest.approx(191.88876, abs=1e-12)
     assert abs(expected - 191.889) > 1e-9
+
+
+def test_magic_gf180_sidewall_uses_edge_overlap_and_gap_not_pitch():
+    from pijl_silicon.extract.rc import sidewall_coupling
+    # Independent Magic 8.3r715 probe: two 2.0x0.23um M1 rectangles at
+    # (0,0)-(2000,230) and (0,460)-(2000,690) nm give 256.788 aF coupling.
+    value = sidewall_coupling((0, 0, 2000, 230), (0, 460, 2000, 690), 33.896, 0.034)
+    assert value == pytest.approx(256.78787878787875, abs=1e-9)
+    # A second independent probe at 0.77um gap prints 84.3184 aF.
+    value = sidewall_coupling((0, 0, 2000, 230), (0, 1000, 2000, 1230), 33.896, 0.034)
+    assert value == pytest.approx(84.318407960199, abs=1e-9)
+    assert sidewall_coupling((0, 0, 2000, 230), (2500, 1000, 4500, 1230), 33.896, 0.034) is None
+    assert sidewall_coupling((0, 0, 2000, 230), (3000, 460, 5000, 690), 33.896, 0.034) is None
+
+
+def test_magic_gf180_sidewall_rejects_nonpositive_denominator():
+    from pijl_silicon.extract.rc import sidewall_coupling
+    # Physical rectangles may touch but may not overlap; a negative gap with
+    # a positive offset is still a legal Magic rule denominator.
+    assert sidewall_coupling((0, 0, 2000, 230), (0, 230, 2000, 460), 33.896, -0.034) == -1.0

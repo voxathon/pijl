@@ -101,6 +101,46 @@ def _terminal_indices(result, routed, pdk) -> tuple[int, ...]:
     return tuple(indices)
 
 
+def sidewall_coupling(left: tuple[int, int, int, int],
+                      right: tuple[int, int, int, int],
+                      capacitance_af_um2: float | None,
+                      offset_um: float | None) -> float | None:
+    """Return one Magic ``defaultsidewall`` coupling in aF.
+
+    Only a positive parallel edge overlap contributes.  Separation is the
+    exact gap between rectangles, not centre-to-centre pitch.  The PDK rule is
+    C0 * overlap_um / (gap_um + offset_um).  A missing rule means unsupported
+    coupling and returns ``None`` rather than silently inventing a constant.
+    """
+    if capacitance_af_um2 is None or offset_um is None:
+        return None
+    lx1, ly1, lx2, ly2 = left
+    rx1, ry1, rx2, ry2 = right
+    horizontal_overlap = min(lx2, rx2) - max(lx1, rx1)
+    vertical_overlap = min(ly2, ry2) - max(ly1, ry1)
+    candidates = []
+    if horizontal_overlap > 0:
+        gap = max(ly1, ry1) - min(ly2, ry2)
+        if gap >= 0:
+            candidates.append((horizontal_overlap, gap))
+    if vertical_overlap > 0:
+        gap = max(lx1, rx1) - min(lx2, rx2)
+        if gap >= 0:
+            candidates.append((vertical_overlap, gap))
+    if not candidates:
+        return None
+    # Disjoint parallel rectangles have one facing-edge pair.  Diagonal or
+    # overlapping boxes have no legal sidewall separation and are omitted;
+    # same-net rectangles never reach this helper.
+    if len(candidates) != 1:
+        return None
+    overlap_nm, gap_nm = candidates[0]
+    denominator = gap_nm / 1000.0 + offset_um
+    if denominator <= 0.0:
+        return -1.0
+    return capacitance_af_um2 * (overlap_nm / 1000.0) / denominator
+
+
 def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
     """Extract real routing-sheet/capacitance models from a routed GDS.
 
@@ -170,6 +210,11 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
                 raise RcExtractionError("top-level route geometry is not an axis-aligned rectangle")
             box = (min(xs), min(ys), max(xs), max(ys))
             top_shapes.setdefault(key, []).append(box)
+
+    # Pairwise same-layer coupling uses the installed Magic sidewall rule.
+    # Rectangles are attributed to exactly one logical net by the route/GDS
+    # checks below; no touching geometry is used to infer connectivity.
+    wire_rectangles = []
 
     records = []
     # The writer emits one shared top-level geometry namespace.  Compare the
@@ -296,6 +341,7 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
             # centreline perimeter and not the former 2*L+W hybrid.
             capacitance = (area_cap * length_um * width_um + fringe_cap * (2.0 * (length_um + width_um))) * 1e-18
             segments.append((index, resistance, capacitance))
+            wire_rectangles.append((routed.name, index, segment_key, box_nm))
         if unused:
             raise RcExtractionError(f"net {routed.name}: canonical rectangles are not attributed to segments/vias")
         for identity_key, box_gds in boxes:
@@ -324,6 +370,23 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
                      for (instance, pin), index in zip(routed.connections, terminal_indices)}
         records.append({"name": routed.name, "root": ids[0], "nodes": nodes,
                         "edges": edges, "terminals": terminals})
+
+    coupling_records = []
+    for left_index, (left_net, left_segment, layer, left_box) in enumerate(wire_rectangles):
+        for right_net, right_segment, other_layer, right_box in wire_rectangles[left_index + 1:]:
+            if left_net == right_net or layer != other_layer:
+                continue
+            coupling = sidewall_coupling(left_box, right_box,
+                                         process.sidewall_cap_af_um2.get(layer),
+                                         process.sidewall_offset_um.get(layer))
+            if coupling is None:
+                continue
+            if coupling < 0.0:
+                raise RcExtractionError("non-positive sidewall separation denominator")
+            coupling_records.append({"from_net": left_net, "from_node": f"{left_net}:p{left_segment}",
+                                     "to_net": right_net, "to_node": f"{right_net}:p{right_segment}",
+                                     "capacitance_farad": _number(coupling * 1e-18)})
+
     for identity in sorted(set(top_shapes) | set(expected_by_identity)):
         if sorted(expected_by_identity.get(identity, [])) != sorted(top_shapes.get(identity, [])):
             raise RcExtractionError("routed GDS rectangles do not match RouteResult")
@@ -331,9 +394,10 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
     return {"format": "pijl-silicon-extracted-rc", "version": 1,
             "model": "distributed_elmore", "status": "complete",
             "coverage": {"pdk": family, "vias": any(n.vias for n in result.nets),
-                         "coupling_capacitance": False,
-                         "geometry": "GDS-verified Manhattan terminal chains"},
-            "nets": records}
+                         "coupling_capacitance": bool(coupling_records),
+                         "geometry": "GDS-verified Manhattan terminal chains",
+                         "coupling_model": "Magic defaultsidewall edge overlap"},
+            "nets": records, "coupling_capacitances": coupling_records}
 
 
 def routed_rc_json(result, source, pdk, top: str | None = None) -> str:
@@ -349,5 +413,5 @@ def extract_routed_rc_file(result, source, pdk, output, top: str | None = None) 
     return data
 
 
-__all__ = ["RcExtractionError", "extract_routed_rc", "routed_rc_json",
+__all__ = ["RcExtractionError", "sidewall_coupling", "extract_routed_rc", "routed_rc_json",
            "extract_routed_rc_file"]
