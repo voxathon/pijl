@@ -1,3 +1,49 @@
+## 2026-12-17 — main a6a4649317 integrated-evidence freshness (silicon-core/fc3d)
+
+* **Exact published baseline; documentation only.** This entry records main
+  `a6a46493179339ac27c020513d428e0fd830e26c` (`a6a4649317`). Core ran no
+  product tests and changed no implementation, test, fixture, oracle, score,
+  skip, expectation or PDK file. `PDK_ROOT=/opt/pdks` remains read-only and
+  untouched.
+* **Route and extraction evidence is integrated, with route REDs preserved.**
+  Main `0138811a59` publishes route/cf77 tip `86c3cdad44`: evidence-only
+  source-layer analysis shows sky130 VGND/VPWR LEF met1 PORT rectangles are
+  LI/mcon/met1-PIN composites, not LEF-sized met1 drawing polygons; no product
+  or checker change was made. Current main publishes extract/48df tip
+  `4e50df9798`, aligning GF180 expectations with logical top ports `a`/`y`
+  and installed child `I`/`ZN` aliases. Independent exact-tip evidence is
+  **59 passed, 2 failed in 56.08 s**; both failures are the deliberately
+  untouched route-owned exact-GDS SHA assertions (actual prefixes
+  `148b6a649b57...`, `f996b402d002...`), not extraction regressions.
+* **The bounded strict sky130 xor2 DRC comparison now agrees.** DRC/5fae
+  independently reports `agreement/count/location=true` for installed
+  `sky130_fd_sc_hd__xor2_1`, with valid Magic and pijl results, exactly **14**
+  violations on each side (`LU.2=6`, `LU.3=7`, `nwell.4=1`) and empty
+  Magic-only/ours-only sets; focused DRC evidence is **115 passed in 5.09 s**.
+  This is one-cell evidence after the integrated contact-image chain, not an
+  all-cell, all-rule or Stage-1 claim; the agent is investigating the next
+  bounded three-PDK sample/mismatch.
+* **STA and simulator blockers remain explicit.** STA/fa76 closed evidence-only
+  with **70 STA tests passed** but the separate GF180 extracted comparison
+  still RED only at `output_slew`: fall **83.57973820733774 vs
+  73.29578591341004 ps**, rise **201.2616757047231 vs
+  176.39208551942406 ps**; candidate and oracle are valid and no source-
+  justified STA correction was found. SIM/fda7 closed evidence-only: bounded
+  generic ngspice controls **14 passed, 110 deselected in 38.90 s**, while the
+  full real-PDK simulator suite again exceeded **1800 s without a total**.
+  Complete real-PDK simulator acceptance and step-for-step IRSIM agreement
+  remain unobserved; OQ-008 is unchanged.
+* **Active bounded work at this snapshot:** place/0a7e is running the 99-case
+  matrix; drc/5fae the next mismatch; extract/8dc4 source-plane-aware sky130
+  supply attachment; route/6b79 independent deterministic GF180 artifact and
+  strict DRC/LVS verification before any hash update; oracle/b21d GF180
+  `inv_1` characterization provenance only, without fitting or diagnosing
+  OQ-017. These are work assignments, not results or completion claims.
+* **Guardrails unchanged.** OQ-017 remains RED at unchanged tolerances and all
+  **17 skips** remain in force. No stage, broad parity, score, oracle/fixture
+  freeze, RV32E benchmark or proctor sign-off claim is made. Only RUN-LOG.md
+  changed.
+
 ## 2026-12-17 — main a6d9bc207c DRC evidence and exhaustive Stage-0 audit (silicon-core/5738)
 
 * **Exact published baseline; documentation only.** This entry records main

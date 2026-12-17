@@ -1,0 +1,317 @@
+{
+  "child_lvs_match": true,
+  "controls": {
+    "child_positive": {
+      "circuits_match_uniquely": true,
+      "command": [
+        "netgen-lvs",
+        "-batch",
+        "lvs",
+        "/tmp/route6b79-oracle-1/work/inverter/evidence/work/inverter.reference.cdl gf180mcu_fd_sc_mcu7t5v0__inv_1",
+        "/tmp/route6b79-oracle-1/work/inverter/evidence/work/top_magic_extract.spice gf180mcu_fd_sc_mcu7t5v0__inv_1",
+        "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/netgen/gf180mcuA_setup.tcl",
+        "/tmp/route6b79-oracle-1/work/inverter/evidence/child_positive/comp.out"
+      ],
+      "comparison_log_present": true,
+      "comparison_log_tail": "\nSubcircuit summary:\nCircuit 1: gf180mcu_fd_sc_mcu7t5v0__inv_1  |Circuit 2: gf180mcu_fd_sc_mcu7t5v0__inv_1  \n-------------------------------------------|-------------------------------------------\nnfet_05v0 (1)                              |nfet_05v0 (1)                              \npfet_05v0 (1)                              |pfet_05v0 (1)                              \nNumber of devices: 2                       |Number of devices: 2                       \nNumber of nets: 6                          |Number of nets: 6                          \n---------------------------------------------------------------------------------------\nCircuits match uniquely.\nNetlists match uniquely.\n\nSubcircuit pins:\nCircuit 1: gf180mcu_fd_sc_mcu7t5v0__inv_1  |Circuit 2: gf180mcu_fd_sc_mcu7t5v0__inv_1  \n-------------------------------------------|-------------------------------------------\nVSS                                        |VSS                                        \nVPW                                        |VPW                                        \nVDD                                        |VDD                                        \nVNW                                        |VNW                                        \nZN                                         |ZN                                         \nI                                          |I                                          \n---------------------------------------------------------------------------------------\nCell pin lists are equivalent.\nDevice classes gf180mcu_fd_sc_mcu7t5v0__inv_1 and gf180mcu_fd_sc_mcu7t5v0__inv_1 are equivalent.\nCircuits match uniquely.\n",
+      "log": "/tmp/route6b79-oracle-1/work/inverter/evidence/child_positive/comp.out",
+      "log_sha256": "507bb22a04ad85f9c5feb2f904d7c596d98b3662e3ebe31ba6c07c44bb9268d8",
+      "lvs_done": true,
+      "mismatch_valid": false,
+      "missing_pin_reported": false,
+      "netgen_stdout": "/tmp/route6b79-oracle-1/work/inverter/evidence/child_positive/netgen.log",
+      "netlists_match_uniquely": true,
+      "not_checked_reported": false,
+      "pin_lists_equivalent_reported": false,
+      "pin_mismatch_reported": false,
+      "returncode": 0,
+      "valid": true
+    },
+    "child_removed_device": {
+      "circuits_match_uniquely": false,
+      "command": [
+        "netgen-lvs",
+        "-batch",
+        "lvs",
+        "/tmp/route6b79-oracle-1/work/inverter/evidence/child_removed_device/reference.cdl gf180mcu_fd_sc_mcu7t5v0__inv_1",
+        "/tmp/route6b79-oracle-1/work/inverter/evidence/work/top_magic_extract.spice gf180mcu_fd_sc_mcu7t5v0__inv_1",
+        "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/netgen/gf180mcuA_setup.tcl",
+        "/tmp/route6b79-oracle-1/work/inverter/evidence/child_removed_device/comp.out"
+      ],
+      "comparison_log_present": true,
+      "comparison_log_tail": "\nCell gf180mcu_fd_sc_mcu7t5v0__inv_1 disconnected node: VPW\nCell gf180mcu_fd_sc_mcu7t5v0__inv_1 disconnected node: VSS\n\nSubcircuit summary:\nCircuit 1: gf180mcu_fd_sc_mcu7t5v0__inv_1  |Circuit 2: gf180mcu_fd_sc_mcu7t5v0__inv_1  \n-------------------------------------------|-------------------------------------------\npfet_05v0 (1)                              |pfet_05v0 (1)                              \n(no matching element)                      |nfet_05v0 (1)                              \nNumber of devices: 1 **Mismatch**          |Number of devices: 2 **Mismatch**          \nNumber of nets: 4 **Mismatch**             |Number of nets: 6 **Mismatch**             \n---------------------------------------------------------------------------------------\nNET mismatches: Class fragments follow (with fanout counts):\nCircuit 1: gf180mcu_fd_sc_mcu7t5v0__inv_1  |Circuit 2: gf180mcu_fd_sc_mcu7t5v0__inv_1  \n\n---------------------------------------------------------------------------------------\n(no matching net)                          |Net: I                                     \n                                           |  nfet_05v0/2 = 1                          \n                                           |  pfet_05v0/2 = 1                          \n                                           |                                           \n(no matching net)                          |Net: ZN                                    \n                                           |  nfet_05v0/(1|3) = 1                      \n                                           |  pfet_05v0/(1|3) = 1                      \n---------------------------------------------------------------------------------------\n\n---------------------------------------------------------------------------------------\nNet: VNW                                   |Net: VNW                                   \n  pfet_05v0/4 = 1                          |  pfet_05v0/4 = 1                          \n                                           |                                           \nNet: I                                     |Net: VDD                                   \n  pfet_05v0/2 = 1                          |  pfet_05v0/(1|3) = 1                      \n                                           |                                           \n(no matching net)                          |Net: VPW                                   \n                                           |  nfet_05v0/4 = 1                          \n                                           |                                           \n(no matching net)                          |Net: VSS                                   \n                                           |  nfet_05v0/(1|3) = 1                      \n---------------------------------------------------------------------------------------\n\n---------------------------------------------------------------------------------------\nNet: ZN                                    |(no matching net)                          \n  pfet_05v0/(1|3) = 1                      |                                           \n                                           |                                           \nNet: VDD                                   |(no matching net)                          \n  pfet_05v0/(1|3) = 1                      |                                           \n---------------------------------------------------------------------------------------\nDEVICE mismatches: Class fragments follow (with node fanout counts):\nCircuit 1: gf180mcu_fd_sc_mcu7t5v0__inv_1  |Circuit 2: gf180mcu_fd_sc_mcu7t5v0__inv_1  \n\n---------------------------------------------------------------------------------------\n(no matching instance)                     |Instance: nfet_05v00                       \n                                           |  (1,3) = (2,1)                            \n                                           |  2 = 2                                    \n                                           |  4 = 1                                    \n                                           |                                           \n---------------------------------------------------------------------------------------\nNetlists do not match.\nNetlists do not match.\n",
+      "log": "/tmp/route6b79-oracle-1/work/inverter/evidence/child_removed_device/comp.out",
+      "log_sha256": "17997a4db09cab75e13fd8076901393efb5e03a453824fee208eba1d891444a2",
+      "lvs_done": true,
+      "mismatch_valid": true,
+      "missing_pin_reported": false,
+      "netgen_stdout": "/tmp/route6b79-oracle-1/work/inverter/evidence/child_removed_device/netgen.log",
+      "netlists_match_uniquely": false,
+      "not_checked_reported": false,
+      "pin_lists_equivalent_reported": false,
+      "pin_mismatch_reported": true,
+      "returncode": 0,
+      "valid": false
+    },
+    "logical_top": {
+      "circuits_match_uniquely": true,
+      "command": [
+        "netgen-lvs",
+        "-batch",
+        "lvs",
+        "/tmp/route6b79-oracle-1/work/inverter/evidence/work/inverter.reference.cdl inverter",
+        "/tmp/route6b79-oracle-1/work/inverter/evidence/work/top_magic_extract.spice inverter",
+        "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/netgen/gf180mcuA_setup.tcl",
+        "/tmp/route6b79-oracle-1/work/inverter/evidence/logical_top/comp.out"
+      ],
+      "comparison_log_present": true,
+      "comparison_log_tail": "\nSubcircuit summary:\nCircuit 1: gf180mcu_fd_sc_mcu7t5v0__inv_1  |Circuit 2: gf180mcu_fd_sc_mcu7t5v0__inv_1  \n-------------------------------------------|-------------------------------------------\nnfet_05v0 (1)                              |nfet_05v0 (1)                              \npfet_05v0 (1)                              |pfet_05v0 (1)                              \nNumber of devices: 2                       |Number of devices: 2                       \nNumber of nets: 6                          |Number of nets: 6                          \n---------------------------------------------------------------------------------------\nCircuits match uniquely.\nNetlists match uniquely.\n\nSubcircuit pins:\nCircuit 1: gf180mcu_fd_sc_mcu7t5v0__inv_1  |Circuit 2: gf180mcu_fd_sc_mcu7t5v0__inv_1  \n-------------------------------------------|-------------------------------------------\nVSS                                        |VSS                                        \nVPW                                        |VPW                                        \nVDD                                        |VDD                                        \nVNW                                        |VNW                                        \nZN                                         |ZN                                         \nI                                          |I                                          \n---------------------------------------------------------------------------------------\nCell pin lists are equivalent.\nDevice classes gf180mcu_fd_sc_mcu7t5v0__inv_1 and gf180mcu_fd_sc_mcu7t5v0__inv_1 are equivalent.\n\nSubcircuit summary:\nCircuit 1: inverter                        |Circuit 2: inverter                        \n-------------------------------------------|-------------------------------------------\ngf180mcu_fd_sc_mcu7t5v0__inv_1 (1)         |gf180mcu_fd_sc_mcu7t5v0__inv_1 (1)         \nNumber of devices: 1                       |Number of devices: 1                       \nNumber of nets: 6                          |Number of nets: 6                          \n---------------------------------------------------------------------------------------\nCircuits match uniquely.\nNetlists match uniquely.\n\nSubcircuit pins:\nCircuit 1: inverter                        |Circuit 2: inverter                        \n-------------------------------------------|-------------------------------------------\nVSS                                        |VSS                                        \ny                                          |y                                          \na                                          |a                                          \nVDD                                        |VDD                                        \nVNW                                        |VNW                                        \nVPW                                        |VPW                                        \n---------------------------------------------------------------------------------------\nCell pin lists are equivalent.\nDevice classes inverter and inverter are equivalent.\nCircuits match uniquely.\n",
+      "log": "/tmp/route6b79-oracle-1/work/inverter/evidence/logical_top/comp.out",
+      "log_sha256": "6bcc5051ac2acd9d4ef5a2ead300aed6dc77983e1faad1bc8a936869cd1d8f99",
+      "lvs_done": true,
+      "mismatch_valid": false,
+      "missing_pin_reported": false,
+      "netgen_stdout": "/tmp/route6b79-oracle-1/work/inverter/evidence/logical_top/netgen.log",
+      "netlists_match_uniquely": true,
+      "not_checked_reported": false,
+      "pin_lists_equivalent_reported": false,
+      "pin_mismatch_reported": false,
+      "pin_mismatch_rows": [],
+      "returncode": 0,
+      "valid": true
+    },
+    "logical_top_alias_netgen": {
+      "design": "inverter",
+      "equates": [],
+      "failure": "DEF/LEF alias binding validation failed",
+      "returncode": null,
+      "valid": false
+    },
+    "logical_top_removed_alias_netgen": {
+      "design": "inverter",
+      "equates": [],
+      "failure": "DEF/LEF alias binding validation failed",
+      "returncode": null,
+      "valid": false
+    },
+    "logical_top_removed_device": {
+      "circuits_match_uniquely": false,
+      "command": [
+        "netgen-lvs",
+        "-batch",
+        "lvs",
+        "/tmp/route6b79-oracle-1/work/inverter/evidence/child_removed_device/reference.cdl inverter",
+        "/tmp/route6b79-oracle-1/work/inverter/evidence/work/top_magic_extract.spice inverter",
+        "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/netgen/gf180mcuA_setup.tcl",
+        "/tmp/route6b79-oracle-1/work/inverter/evidence/logical_top_removed_device/comp.out"
+      ],
+      "comparison_log_present": true,
+      "comparison_log_tail": "ismatch**          |Number of devices: 2 **Mismatch**          \nNumber of nets: 4 **Mismatch**             |Number of nets: 6 **Mismatch**             \n---------------------------------------------------------------------------------------\nNET mismatches: Class fragments follow (with fanout counts):\nCircuit 1: gf180mcu_fd_sc_mcu7t5v0__inv_1  |Circuit 2: gf180mcu_fd_sc_mcu7t5v0__inv_1  \n\n---------------------------------------------------------------------------------------\n(no matching net)                          |Net: I                                     \n                                           |  nfet_05v0/2 = 1                          \n                                           |  pfet_05v0/2 = 1                          \n                                           |                                           \n(no matching net)                          |Net: ZN                                    \n                                           |  nfet_05v0/(1|3) = 1                      \n                                           |  pfet_05v0/(1|3) = 1                      \n---------------------------------------------------------------------------------------\n\n---------------------------------------------------------------------------------------\nNet: VNW                                   |Net: VNW                                   \n  pfet_05v0/4 = 1                          |  pfet_05v0/4 = 1                          \n                                           |                                           \nNet: I                                     |Net: VDD                                   \n  pfet_05v0/2 = 1                          |  pfet_05v0/(1|3) = 1                      \n                                           |                                           \n(no matching net)                          |Net: VPW                                   \n                                           |  nfet_05v0/4 = 1                          \n                                           |                                           \n(no matching net)                          |Net: VSS                                   \n                                           |  nfet_05v0/(1|3) = 1                      \n---------------------------------------------------------------------------------------\n\n---------------------------------------------------------------------------------------\nNet: ZN                                    |(no matching net)                          \n  pfet_05v0/(1|3) = 1                      |                                           \n                                           |                                           \nNet: VDD                                   |(no matching net)                          \n  pfet_05v0/(1|3) = 1                      |                                           \n---------------------------------------------------------------------------------------\nDEVICE mismatches: Class fragments follow (with node fanout counts):\nCircuit 1: gf180mcu_fd_sc_mcu7t5v0__inv_1  |Circuit 2: gf180mcu_fd_sc_mcu7t5v0__inv_1  \n\n---------------------------------------------------------------------------------------\n(no matching instance)                     |Instance: nfet_05v00                       \n                                           |  (1,3) = (2,1)                            \n                                           |  2 = 2                                    \n                                           |  4 = 1                                    \n                                           |                                           \n---------------------------------------------------------------------------------------\nNetlists do not match.\n  Flattening non-matched subcircuits gf180mcu_fd_sc_mcu7t5v0__inv_1 gf180mcu_fd_sc_mcu7t5v0__inv_1\nSubcircuit summary:\nCircuit 1: inverter                        |Circuit 2: inverter                        \n-------------------------------------------|-------------------------------------------\npfet_05v0 (1)                              |pfet_05v0 (1)                              \n(no matching element)                      |nfet_05v0 (1)                              \nNumber of devices: 1 **Mismatch**          |Number of devices: 2 **Mismatch**          \nNumber of nets: 4 **Mismatch**             |Number of nets: 6 **Mismatch**             \n---------------------------------------------------------------------------------------\nNET mismatches: Class fragments follow (with fanout counts):\nCircuit 1: inverter                        |Circuit 2: inverter                        \n\n---------------------------------------------------------------------------------------\n(no matching net)                          |Net: a                                     \n                                           |  nfet_05v0/2 = 1                          \n                                           |  pfet_05v0/2 = 1                          \n                                           |                                           \n(no matching net)                          |Net: y                                     \n                                           |  nfet_05v0/(1|3) = 1                      \n                                           |  pfet_05v0/(1|3) = 1                      \n---------------------------------------------------------------------------------------\n\n---------------------------------------------------------------------------------------\nNet: VNW                                   |Net: VPW                                   \n  pfet_05v0/4 = 1                          |  nfet_05v0/4 = 1                          \n                                           |                                           \nNet: a                                     |Net: VNW                                   \n  pfet_05v0/2 = 1                          |  pfet_05v0/4 = 1                          \n                                           |                                           \n(no matching net)                          |Net: VDD                                   \n                                           |  pfet_05v0/(1|3) = 1                      \n                                           |                                           \n(no matching net)                          |Net: VSS                                   \n                                           |  nfet_05v0/(1|3) = 1                      \n---------------------------------------------------------------------------------------\n\n---------------------------------------------------------------------------------------\nNet: y                                     |(no matching net)                          \n  pfet_05v0/(1|3) = 1                      |                                           \n                                           |                                           \nNet: VDD                                   |(no matching net)                          \n  pfet_05v0/(1|3) = 1                      |                                           \n---------------------------------------------------------------------------------------\nDEVICE mismatches: Class fragments follow (with node fanout counts):\nCircuit 1: inverter                        |Circuit 2: inverter                        \n\n---------------------------------------------------------------------------------------\n(no matching instance)                     |Instance: gf180mcu_fd_sc_mcu7t5v0__inv_1_0 \n                                           |  (1,3) = (2,1)                            \n                                           |  2 = 2                                    \n                                           |  4 = 1                                    \n                                           |                                           \n---------------------------------------------------------------------------------------\nNetlists do not match.\nNetlists do not match.\n",
+      "log": "/tmp/route6b79-oracle-1/work/inverter/evidence/logical_top_removed_device/comp.out",
+      "log_sha256": "1377c52e5246b12f2b3c9a5b25b5e7aeab14961bb836390454f1c8619e976dde",
+      "lvs_done": true,
+      "mismatch_valid": true,
+      "missing_pin_reported": false,
+      "netgen_stdout": "/tmp/route6b79-oracle-1/work/inverter/evidence/logical_top_removed_device/netgen.log",
+      "netlists_match_uniquely": false,
+      "not_checked_reported": false,
+      "pin_lists_equivalent_reported": false,
+      "pin_mismatch_reported": true,
+      "returncode": 0,
+      "valid": false
+    },
+    "removed_device_edit": {
+      "child": "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+      "negative_sha256": "72085fe91b6bac9255a944d1e5d84dd288b9524ef9524547b468383b3ea8c5f8",
+      "preflight": {
+        "added_instances": [],
+        "edited_instance_count": 1,
+        "failure": null,
+        "nonzero_device_comparison_possible": true,
+        "one_instance_removed": true,
+        "original_instance_count": 2,
+        "removed_instances": [
+          "X_i_0 ZN I VSS VPW nfet_05v0 W=8.2e-07 L=6e-07"
+        ],
+        "valid": true
+      },
+      "removed_instance": "X_i_0 ZN I VSS VPW nfet_05v0 W=8.2e-07 L=6e-07",
+      "removed_line_number": 3,
+      "source_unchanged": true
+    }
+  },
+  "def_pin_alias_evidence": {
+    "alias_bindings": [
+      {
+        "instance": "inverter/3",
+        "layout": "I",
+        "macro": "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+        "net": "__port/inverter/1/0",
+        "reference": "a"
+      },
+      {
+        "instance": "inverter/3",
+        "layout": "ZN",
+        "macro": "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+        "net": "__port/inverter/2/0",
+        "reference": "y"
+      }
+    ],
+    "binding_valid": false,
+    "bindings": [
+      {
+        "instance": "inverter/3",
+        "layout": "I",
+        "macro": "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+        "net": "__port/inverter/1/0",
+        "reference": "a"
+      },
+      {
+        "instance": "inverter/3",
+        "layout": "ZN",
+        "macro": "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+        "net": "__port/inverter/2/0",
+        "reference": "y"
+      }
+    ],
+    "def": {
+      "path": "/tmp/route6b79-oracle-1/work/inverter/routed.def",
+      "sha256": "3f32059f60bdf5e4a204d380cc7dcf11aee83da07f13ce4c332e1ae552918807"
+    },
+    "def_summary": {
+      "components": [
+        {
+          "instance": "inverter/3",
+          "macro": "gf180mcu_fd_sc_mcu7t5v0__inv_1"
+        }
+      ],
+      "design": "inverter",
+      "top_pins": [
+        "a",
+        "y"
+      ]
+    },
+    "failure": "ValueError: DEF bindings [('a', 'I'), ('y', 'ZN')] do not exactly explain netgen mismatches []",
+    "kind": "independent-alias-aware-connectivity-not-strict-lvs",
+    "layout_pin_labels": [
+      "a",
+      "y",
+      "VDD",
+      "VSS",
+      "VNW",
+      "VPW"
+    ],
+    "lef": {
+      "path": "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.ref/gf180mcu_fd_sc_mcu7t5v0/lef/gf180mcu_fd_sc_mcu7t5v0.lef",
+      "sha256": "47dadf84c21b20f558d043c36271632f07b1c2c2a595b118e2e1050ebb74349b"
+    },
+    "physical_ports": [
+      "a",
+      "y",
+      "VDD",
+      "VSS",
+      "VNW",
+      "VPW"
+    ],
+    "physical_ports_preserved": true,
+    "reference_pin_labels": [
+      "a",
+      "y",
+      "VDD",
+      "VSS",
+      "VNW",
+      "VPW"
+    ],
+    "reference_ports": [
+      "a",
+      "y",
+      "VDD",
+      "VSS",
+      "VNW",
+      "VPW"
+    ],
+    "schema": "pijl-silicon-routed-pin-aliases/v1",
+    "unexplained_mismatch_rows": [],
+    "unique_match": true,
+    "valid": false
+  },
+  "design": "inverter",
+  "drc_clean": true,
+  "failure": "explicit DEF/LEF pin-alias connectivity comparison is RED",
+  "family": "gf180mcu",
+  "gds": {
+    "path": "/tmp/route6b79-oracle-1/work/inverter/inverter.gds",
+    "sha256": "f996b402d002ed9dfb5bc38d55a3c4fe2c82319ca576f9851c098727a9c14387"
+  },
+  "logical_connectivity_match": false,
+  "lvs_match": true,
+  "magic_drc": {
+    "cif_scale_um_per_internal_unit": "0.004999999888241291",
+    "clean": true,
+    "command": [
+      "/usr/local/bin/magic",
+      "-dnull",
+      "-noconsole",
+      "-rcfile",
+      "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/magic/gf180mcuA.magicrc"
+    ],
+    "control": "real_cell",
+    "drc_count": 0,
+    "drc_style": "drc(fast)",
+    "expected_clean": true,
+    "extent_internal": [
+      0,
+      698,
+      1008,
+      1654
+    ],
+    "family": "gf180mcu",
+    "gds": "/tmp/route6b79-oracle-1/work/inverter/inverter.gds",
+    "loaded_marker": "inverter",
+    "magicrc": "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/magic/gf180mcuA.magicrc",
+    "passed": true,
+    "returncode": 0,
+    "technology": "gf180mcuA",
+    "top": "inverter",
+    "violations": []
+  },
+  "magic_extraction": {
+    "command": [
+      "/usr/local/bin/magic",
+      "-dnull",
+      "-noconsole",
+      "-rcfile",
+      "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/magic/gf180mcuA.magicrc"
+    ],
+    "explicit_finish": true,
+    "explicit_write": true,
+    "extracted_subcircuit": true,
+    "log": "/tmp/route6b79-oracle-1/work/inverter/evidence/work/extract.log",
+    "log_sha256": "4e9d7d25b1da266972f31a12cefb6ae95c98be0660e706a818e223b587b1039d",
+    "log_tail": "\nMagic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.\nStarting magic under Tcl interpreter\nUsing the terminal as the console.\nUsing NULL graphics device.\nProcessing system .magicrc file\nSwitching to WIRING tool.\nSwitching to NETLIST tool.\nSwitching to PICK tool.\nSwitching to BOX tool.\nSourcing design .magicrc for technology gf180mcuA ...\n10 Magic internal units = 1 Lambda\nInput style import: scaleFactor=10, multiplier=2\nThe following types are not handled by extraction and will be treated as non-electrical types:\n    obsactive mvobsactive filldiff fillpoly m1hole obsm1 fillm1 obsv1 m2hole obsm2 fillm2 obsv2 m3hole obsm3 fillm3 glass fillblock lvstext obscomment \nScaled tech values by 10 / 1 to match internal grid scaling\nLoading gf180mcuA Device Generator Menu ...\nUsing technology \"gf180mcuA\", version 1.0.588-177-g354ca96\nWarning: Calma reading is not undoable!  I hope that's OK.\nLibrary written using GDS-II Release 3.0\nLibrary name: gf180mcu_fd_sc_mcu7t5v0\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor4_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai21_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai21_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai21_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai22_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai22_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai22_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai31_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai31_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai31_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai32_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai32_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai32_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai33_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai33_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai33_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai211_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai211_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai211_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai221_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai221_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai221_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai222_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai222_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai222_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or2_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or2_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or2_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or3_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or3_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or3_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or4_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or4_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or4_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffrnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffrnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffrnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffrsnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffrsnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffrsnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffsnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffsnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffsnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__tieh\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__tiel\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xnor2_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xnor2_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xnor2_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xnor3_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xnor3_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xnor3_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xor2_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xor2_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xor2_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xor3_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xor3_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xor3_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fillcap_32\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fillcap_64\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__filltie\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__hold\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__icgtn_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__icgtn_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__icgtn_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__icgtp_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__icgtp_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__icgtp_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__inv_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__inv_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__inv_3\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__inv_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__inv_8\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__inv_12\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__inv_16\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__inv_20\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__invz_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__invz_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__invz_3\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__invz_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__invz_8\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__invz_12\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__invz_16\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latrnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latrnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latrnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latrsnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latrsnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latrsnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latsnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latsnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latsnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__mux2_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__mux2_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__mux2_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__mux4_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__mux4_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__mux4_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand2_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand2_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand2_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand3_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand3_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand3_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand4_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand4_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand4_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor2_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor2_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor2_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor3_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor3_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor3_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor4_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor4_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_8\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_12\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_16\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_20\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkinv_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkinv_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkinv_3\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkinv_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkinv_8\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkinv_12\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkinv_16\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkinv_20\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnrnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnrnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnrnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnrsnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnrsnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnrsnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnsnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnsnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnsnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffrnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffrnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffrnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffrsnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffrsnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffrsnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffsnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffsnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffsnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlya_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlya_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlya_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyb_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyb_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyb_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyc_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyc_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyc_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyd_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyd_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyd_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__endcap\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fill_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fill_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fill_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fill_8\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fill_16\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fill_32\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fill_64\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fillcap_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fillcap_8\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fillcap_16\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__addf_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__addf_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__addf_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__addh_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__addh_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__addh_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and2_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and2_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and2_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and3_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and3_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and3_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and4_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and4_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and4_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__antenna\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi21_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi21_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi21_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi22_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi22_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi22_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi211_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi211_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi211_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi221_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi221_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi221_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi222_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi222_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi222_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__buf_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__buf_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__buf_3\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__buf_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__buf_8\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__buf_12\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__buf_16\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__buf_20\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__bufz_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__bufz_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__bufz_3\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__bufz_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__bufz_8\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__bufz_12\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__bufz_16\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_3\".\nError while reading cell \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_3\" (byte position 1450902): Unknown timestamp format;  setting timestamp to zero.\nReading \"inverter\".\nCIF file read warning: CIF style import: units rescaled by factor of 5 / 1\nCIF file read warning: Input off lambda grid by 3/5; snapped to grid.\nExtracting gf180mcu_fd_sc_mcu7t5v0__inv_1 into gf180mcu_fd_sc_mcu7t5v0__inv_1.ext:\nProcessing gf180mcu_fd_sc_mcu7t5v0__inv_1\nExtracting inverter into inverter.ext:\nProcessing inverter\nexttospice finished.\nORACLE_EXTRACT_END\n",
+    "netlist": "/tmp/route6b79-oracle-1/work/inverter/evidence/work/top_magic_extract.spice",
+    "netlist_sha256": "0e9afe9ed99d4f450c6d6bf7d9ddd4fd51a826c578d8153e7ded0f717eadc9c2",
+    "returncode": 0,
+    "valid": true
+  },
+  "negative_control_detected": true,
+  "reference_provenance": {
+    "child": "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+    "child_definition_sha256": "a8c1e1920d0ae1f306899f6e586ae1f1c62453d03981a88df6f70bb9f3c23495",
+    "child_first_line": 4894,
+    "child_last_line": 4897,
+    "library": "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice",
+    "library_sha256": "0e126c5e10e45e705a83acfa47f6fd2c4ef0357e99c339dec43cdc16bfb13664",
+    "reference": "/tmp/route6b79-oracle-1/work/inverter/evidence/work/inverter.reference.cdl",
+    "reference_sha256": "949ae92ecfa41922442407033ae37e312bfcd468b2d804ba8312c26853d532fa",
+    "wrapper": ".SUBCKT inverter a y VDD VSS VNW VPW\nX0 a y VDD VNW VPW VSS gf180mcu_fd_sc_mcu7t5v0__inv_1\n.ENDS inverter\n"
+  },
+  "routed_def": {
+    "path": "/tmp/route6b79-oracle-1/work/inverter/routed.def",
+    "sha256": "3f32059f60bdf5e4a204d380cc7dcf11aee83da07f13ce4c332e1ae552918807"
+  },
+  "schema": "pijl-silicon-routed-lvs/v2",
+  "status": "not-frozen-not-stage-or-parity-evidence",
+  "top_negative_control_detected": true,
+  "valid": true
+}

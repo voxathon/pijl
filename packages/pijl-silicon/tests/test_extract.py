@@ -142,7 +142,7 @@ def test_real_place_route_gds_rc_global_rectangle_identity(tmp_path):
 
 @pytest.mark.slow
 def test_real_gf180_routed_wrapper_public_ports_and_child_aliases(tmp_path):
-    """The corrected routed GDS exposes physical cell terminals, not aliases."""
+    """The corrected routed GDS exposes logical wrapper ports and child aliases."""
     import importlib
     from pijl_silicon.place import place
     from pijl_silicon.place.defout import text
@@ -157,15 +157,15 @@ def test_real_gf180_routed_wrapper_public_ports_and_child_aliases(tmp_path):
 
     result = extract(tmp_path / "routed.gds", process, top=routed.document.design)
     assert [(d.model, d.terminals) for d in result.devices] == [
-        ("nfet_05v0", ("ZN", "I", "VSS", "VPW")),
-        ("pfet_05v0", ("ZN", "I", "VDD", "VNW")),
+        ("nfet_05v0", ("y", "a", "VSS", "VPW")),
+        ("pfet_05v0", ("y", "a", "VDD", "VNW")),
     ]
-    # The hierarchical physical writer emits the real cell terminals only;
-    # extraction must not invent wrapper aliases that are absent from GDS.
-    assert set(result.ports) == {"I", "ZN", "VDD", "VNW", "VPW", "VSS"}
+    # The hierarchical physical writer emits logical wrapper ports while the
+    # installed child labels remain physical aliases on the same nets.
+    assert set(result.ports) == {"a", "y", "VDD", "VNW", "VPW", "VSS"}
     by_name = {net["name"]: net for net in result.nets}
-    assert by_name["I"]["labels"] == ["I"]
-    assert by_name["ZN"]["labels"] == ["ZN"]
+    assert by_name["a"]["labels"] == ["I", "a"]
+    assert by_name["y"]["labels"] == ["ZN", "y"]
     assert all(net["resistance_ohm"] is None for net in result.nets)
 
     # The same actual artifact must also pass strict global route-rectangle
@@ -433,14 +433,14 @@ def test_real_gf180_routed_inverter_devices_connectivity_and_rc(tmp_path):
     assert routed.metrics["via_count"] == 0
 
     result = extract(tmp_path / "inverter.gds", process, top="inverter")
-    assert result.ports == ("VSS", "VDD", "ZN", "I", "VNW", "VPW")
+    assert result.ports == ("VSS", "VDD", "y", "a", "VNW", "VPW")
     assert [(device.model, device.terminals,
              device.width_um, device.length_um) for device in result.devices] == [
-        ("nfet_05v0", ("ZN", "I", "VSS", "VPW"), 0.82, 0.6),
-        ("pfet_05v0", ("ZN", "I", "VDD", "VNW"), 1.22, 0.5),
+        ("nfet_05v0", ("y", "a", "VSS", "VPW"), 0.82, 0.6),
+        ("pfet_05v0", ("y", "a", "VDD", "VNW"), 1.22, 0.5),
     ]
     assert {net["name"]: net["labels"] for net in result.nets} == {
-        "VSS": ["VSS"], "VDD": ["VDD"], "ZN": ["ZN"], "I": ["I"],
+        "VSS": ["VSS"], "VDD": ["VDD"], "y": ["ZN", "y"], "a": ["I", "a"],
     }
     # Device extraction reports its bounded Metal1 capacitance subset explicitly;
     # the separately requested, GDS-verified routed-wire RC remains independent.
