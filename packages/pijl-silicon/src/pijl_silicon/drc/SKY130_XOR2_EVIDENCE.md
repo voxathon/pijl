@@ -1,4 +1,4 @@
-# sky130 xor2 DRC evidence handoff (main 7ad4780286)
+# sky130 xor2 DRC evidence handoff (31304782af)
 
 Evidence only: no rule, geometry, checker, fixture, or oracle expectation was
 changed. The installed PDK remained read-only.
@@ -148,3 +148,63 @@ a sufficient source-faithful correction. No output was fitted or expectation
 weakened. Product and test files were restored to HEAD and the attempt was not
 committed. The remaining issue is specifically the cross-plane trigger/model,
 not permission to relax the directional rule globally.
+
+## b4b0 bounded continuation: no correction promoted
+
+The exact real-cell RED was reproduced before any edit.  The 113-test run
+reported below included two temporary failing-first combined-plane controls
+and one negative; those temporary tests were restored after the experiment.
+The final product/test tree is unchanged from 31304782af and its 111 tests
+pass.  This is evidence only, not parity or a stage claim.
+
+### Rejected combined-plane union
+
+I implemented the source phrase `setR = setM | set2` as a union of the whole
+inner and outer arrays before the existing global opposite-pair test.  With
+exact `li.5#2` and `licon.5c#2` controls, one deliberately enclosed-plane
+negative failed: a cut at (200,200)-(300,300) inside (100,150)-(400,350) was
+wrongly accepted because the inner geometry extended the search coverage.
+Reducing the outer bound to x=350 preserved the positive li control but the
+real `li.5#2` RED remained.  Product and tests were restored; no partial
+correction was retained.  In particular, global unioning can hide an actual
+enclosure violation and is not a safe interpretation of Magic.
+
+### Trigger source and exact unresolved path
+
+The installed source tree is Magic tag 8.3.715
+(`89d34d60b1ee303c43f3329a921b87549542b440`; upstream master is 2d29aa6a).
+In that source `drcSurround()` assigns the reverse trigger `set2`, then the
+triggered rule `setM | set2`; `drcTile()` handles the reverse search on the
+outside plane and suppresses a result when the second search finds material.
+The current global component/opposite-pair implementation is not that
+per-edge trigger model.  No inferred replacement passed both the negative
+controls and the real cell, so no product correction is claimed.
+
+Direct instrumentation of the exact resolved geometry identifies a separate
+blocking path for `licon.5c#2`:
+
+```
+rule.layers[1] = *pdiff,pfet,scpfet,scpfethvt,ppu,pfethvt,pfetmvt,pfetlvt,rpd
+len(gds_polygons()[exact composite key]) = 2
+len(engine._layer_rects(gds_polygons(), same selector)) = 7
+```
+
+`_layer_rects()` first accepts the exact composite binding, then resolves
+each comma-separated token and wildcard-matches other composite keys.  For
+this real cell that adds unrelated residues/stripes to the active enclosure
+set even though the exact resolved selector is authoritative.  By contrast,
+`li.5#2` resolves 24 rectangles both ways and its exact local geometry is
+inner (635,415)-(805,585), outer (635,335)-(805,655); this remains the
+reverse-trigger directional-search mismatch.  This resolver finding is
+outside the assigned directional-only correction and is recorded, not fixed
+or silently worked around.  Existing test
+`test_resolved_magic_residue_selector_does_not_match_composite_key()` already
+establishes that complete resolved selectors are authoritative.
+
+### Final verification
+
+After restoring product/tests, `test_drc.py` is 111 passed.  The exact
+strict real comparison is still `comparison.agreement=false`, with ours-only
+`li.5#2` (635,415)-(805,585) and `licon.5c#2`
+(2835,1535)-(3005,1705); there are no Magic-only records.  No PDK, oracle,
+fixture, tolerance or stage/freeze/sign-off artifact was changed.
