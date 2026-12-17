@@ -526,6 +526,16 @@ class DerivedLayerResolver:
             sources = {source for definition in sequence for source in definition.sources}
             if len(sources) == 1:
                 self.contact_cif_sources[contact] = next(iter(sources))
+        if spec.family == "sky130":
+            # sky130A-GDS.tech:129 explicitly declares v1 VIA1.  The m2c CIF
+            # recipe above is output paint; /m1 and /m2 must use imported VIA1.
+            for alias in ("v1", "via1"):
+                if "VIA1" in self.raw_identities:
+                    if alias not in self.contacts and "via1" in self.contacts:
+                        self.contacts[alias] = self.contacts["via1"]
+                    if alias not in self.definition_sequences:
+                        self.definition_sequences[alias] = self.definition_sequences.get("via1", ())
+                    self.contact_cif_sources[alias] = "VIA1"
         # CIF contact names can be referenced by Magic's type aliases even
         # when no standalone CIF layer declaration exists.
         for alias, target in {"via1": "m1c", "via2": "m2c", "via3": "m3c", "via4": "m4c"}.items():
@@ -1221,6 +1231,8 @@ class DerivedLayerResolver:
                     chunks.append(self.evaluate(plane))
                     continue
                 if (self.spec.family == "sky130" and name.lstrip("*") in self.magic_type_names
+                        and name.lstrip("*") not in {"pc", "xpc"}
+                        and name.lstrip("*") not in {"v1", "via1"}
                         and plane in self.definitions):
                     # DRC selectors such as *metal3/m3 name a paint type and
                     # its CIF plane.  This is the plane's connected image,
@@ -1251,8 +1263,13 @@ class DerivedLayerResolver:
                     continue
                 if self.spec.family == "sky130":
                     contact_planes.update({"m2", "m3", "m4", "m5", "metal2", "metal3", "metal4", "metal5"})
+                    # Magic's DRC plane suffix is the CIF plane spelling;
+                    # locali is declared on both the ``locali`` and ``li``
+                    # planes in the installed ``planes`` table.
+                    if plane == "li":
+                        contact_planes.add("locali")
                 if name in self.contacts and (
-                        plane in {"m1", "metal1", *contact_planes}
+                        plane in {"m1", "metal1", "li", *contact_planes}
                         or self.derived_synonyms.get(plane) in contact_planes):
                     # GDS CALMA contact imports are drawn contact tiles, not
                     # CIF-output grow/shrink rectangles.  Magic preserves the
@@ -1260,7 +1277,8 @@ class DerivedLayerResolver:
                     # classification is the same contact's poly image.  The
                     # CIF pc grow 145 / shrink 140 sequence is export paint
                     # and must not be used as an imported contact enclosure.
-                    if name not in self.definition_sequences:
+                    if (name not in self.definition_sequences
+                            and name not in self.contact_cif_sources):
                         raise UnresolvedSelectorError(
                             f"contact image {part!r} has no CIF declaration")
                     residues = self.contacts[name][:-1]
@@ -1268,8 +1286,12 @@ class DerivedLayerResolver:
                         raise UnresolvedSelectorError(
                             f"contact image {part!r} has no unique residue plane")
                     raw_name = self.contact_cif_sources.get(name, name)
-                    chunks.append(self._and(self._source(raw_name),
-                                            self.selector("*" + residues[0])))
+                    if (self.spec.family == "sky130" and name in {"v1", "via1"}
+                            and raw_name == "VIA1" and plane in {"m1", "metal1"}):
+                        chunks.append(self._raw(raw_name))
+                    else:
+                        chunks.append(self._and(self._source(raw_name),
+                                                self.selector("*" + residues[0])))
                     continue
                 # Magic's /a image is the contact's residue on the active
                 # plane, not an unclassified GDS cut.  The installed CIF

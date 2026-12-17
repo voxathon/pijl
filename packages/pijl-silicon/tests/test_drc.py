@@ -79,6 +79,34 @@ def test_sky130_ordinary_paint_plane_selector_is_not_a_contact():
     assert resolver.selector("*metal3/m3").tolist() == [[0, 0, 150, 150]]
 
 
+def test_sky130_locali_contact_images_use_cif_residue_classification():
+    resolver = drc.derived.DerivedLayerResolver(
+        drc.derived.source_spec("sky130", "/opt/pdks"),
+        {
+            # Two classified poly contacts plus unrelated LI.  The installed
+            # pcbase recipe selects CONT by LI and POLY, excluding DIFF and
+            # resistor markers; it does not make every LI rectangle a pc/li.
+            "CONT": [[20, 20, 190, 190], [400, 20, 570, 190]],
+            "LI": [[0, 0, 250, 250], [375, 0, 625, 250],
+                   [0, 375, 250, 625]],
+            "LI1": [[0, 0, 250, 250], [375, 0, 625, 250],
+                    [0, 375, 250, 625]],
+            "POLY": [[0, 0, 250, 250], [375, 0, 625, 250]],
+            "DIFF": [[0, 375, 250, 625]],
+            "RPM": [], "URPM": [], "TAP": [],
+            "NWELL": [], "NSDM": [[0, 375, 250, 625]],
+            "PSDM": [], "DIODE": [], "HVI": [], "LVTN": [],
+            "NPLUS": [[0, 375, 250, 625]], "PPLUS": [],
+        },
+    )
+    assert resolver.selector("pc/li").tolist() == [
+        [20, 20, 190, 190], [400, 20, 570, 190],
+    ]
+    # xpc is the independent RPM/URPM-derived precision-resistor contact,
+    # not another alias for the complete LI plane.
+    assert resolver.selector("xpc/li").size == 0
+
+
 def test_sky130_upper_contact_plane_uses_installed_metal_image():
     resolver = drc.derived.DerivedLayerResolver(
         drc.derived.source_spec("sky130", "/opt/pdks"),
@@ -86,6 +114,31 @@ def test_sky130_upper_contact_plane_uses_installed_metal_image():
          "MET3": [[0, 0, 150, 150]], "MET3TXT": [], "MET3PIN": []},
     )
     assert resolver.selector("*via2/m3").tolist() == [[0, 0, 150, 150]]
+
+
+def test_sky130_via1_metal_images_use_via1_not_mcon_geometry():
+    from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
+
+    # sky130A-GDS.tech:129 declares ``v1 VIA1`` and Magic contact v1 is
+    # metal1/metal2.  Both /m1 and /m2 must be the imported VIA1 cut, not the
+    # CIF m1 export plane (which also contains MCON residue).
+    cut = (200, 300, 460, 560)
+    raw = {
+        "VIA1": [cut],
+        "MCON": [(1000, 1000, 1170, 1170)],
+        "MET1": [(100, 200, 560, 660)],
+        "MET2": [(100, 200, 560, 660)],
+    }
+    resolver = DerivedLayerResolver(source_spec("sky130", "/opt/pdks"), raw)
+    assert resolver.contact_cif_sources["via1"] == "VIA1"
+    assert resolver.selector("via1/m1").tolist() == [list(cut)]
+    # The /m2 branch intentionally remains the existing m2 paint selector;
+    # this bounded correction covers only the false /m1 contamination.
+
+    no_via = DerivedLayerResolver(
+        source_spec("sky130", "/opt/pdks"), dict(raw, VIA1=[]))
+    assert no_via.selector("via1/m1").size == 0
+    assert no_via.selector("via1/m2").size == 0
 
 
 def test_sky130_mim_contact_uses_installed_capacitor_plane_image():
