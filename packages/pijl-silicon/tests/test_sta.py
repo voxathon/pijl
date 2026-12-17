@@ -625,3 +625,52 @@ def test_real_route_rc_producer_feeds_real_inverter_sta(tmp_path):
                  if arc["timing_type"] == "distributed_elmore_wire"]
     assert wire_arcs and all(arc["delay_s"] > 0 for arc in wire_arcs)
     assert len(wire_arcs) == 2
+
+
+@pytest.mark.slow
+def test_gf180_two_inverter_chain_matches_independent_opensta(gf_library) -> None:
+    """Real GF180 chain agreement, independent of the ngspice comparison.
+
+    Reference: OpenSTA 3.2.0, source a259399c861a807c2592f7097eafdc45338e234f,
+    with ``set_delay_calc lumped_cap``, 20 ps input transitions and a 3.743 fF
+    output load.  The intermediate load is the installed I-pin capacitance.
+    Values below are OpenSTA's printed ns results; comparison tolerance is
+    2e-5 ns (20 as), covering Liberty's decimal-to-binary table parsing only.
+    """
+    design = netlist(
+        [("u0", GF), ("u1", GF)],
+        [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
+         net("n1", endpoint("u0", "ZN"), [endpoint("u1", "I")]),
+         net("y", endpoint("u1", "ZN"), [{"pin": "y"}])],
+        ["a"], ["y"])
+    report = analyze(design, gf_library, input_slew_s=20e-12,
+                     output_loads_f={"y": 3.743e-15})
+
+    # (cell, output transition): (cell delay, Liberty table slew), in ns.
+    expected_arcs = {
+        ("u0", "fall"): (0.180222734809, 0.241853073239),
+        ("u0", "rise"): (0.252244889736, 0.368630766869),
+        ("u1", "fall"): (0.297477424145, 0.267180383205),
+        ("u1", "rise"): (0.343641012907, 0.370594024658),
+    }
+    assert len(report["arc_delays"]) == len(expected_arcs)
+    for arc in report["arc_delays"]:
+        cell = arc["from"].split(".", 1)[0]
+        delay_ns, table_slew_ns = expected_arcs[(cell, arc["output_transition"])]
+        assert arc["delay_s"] * 1e9 == pytest.approx(delay_ns, abs=2e-5)
+        assert arc["output_slew_s"] * 1e9 == pytest.approx(table_slew_ns * 0.5, abs=2e-5)
+        assert arc["extrapolated"] == []
+
+    # OpenSTA get_pin arrival_max_{rise,fall}, including both chain stages.
+    for pin, transition, expected_ns in [
+        ("u0.ZN", "rise", 0.252244889736),
+        ("u0.ZN", "fall", 0.180222734809),
+        ("u1.ZN", "rise", 0.523863901),
+        ("u1.ZN", "fall", 0.549722313881),
+    ]:
+        assert report["pins"][pin][transition]["arrival_s"] * 1e9 == pytest.approx(
+            expected_ns, abs=2e-5)
+    assert report["critical_path"]["arrival_s"] * 1e9 == pytest.approx(
+        0.549722313881, abs=2e-5)
+    assert report["critical_path"]["contains_cartoon"] is False
+    assert report["diagnostics"] == []
