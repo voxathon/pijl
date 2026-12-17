@@ -150,13 +150,87 @@ def _site(pdk):
     raise ValueError(f"{pdk.name}: no CORE site in LEF")
 
 
-def _pins(pdk, netlist, die, rows, site_width, site_height):
-    """Assign each top-level port a unique, routing-track boundary point.
+def _layer_models(pdk):
+    """Reuse the established technology-LEF routing geometry."""
+    from pijl_silicon.route import _layer_models
+    return _layer_models(pdk)
 
-    Vertical boundary tracks use the same second-layer pitch/offset as the
-    established route backend. Rows provide an initial order, but are not a
-    capacity limit: dense designs continue up each side on the actual routing
-    grid. Coordinates are integer DBU and never share a terminal.
+
+def _pin_obstructions(pdk, rows, cells, unit):
+    """Placed foreign routing-pin rectangles, including power pins."""
+    from pijl_silicon.route import _macro_geometry
+    from pijl_silicon.route.geometry import placed_box
+    macros = _macro_geometry(pdk)
+    layers = _layer_models(pdk)
+    names = {layer.name: layer.index for layer in layers}
+    obstructions = {layer.index: [] for layer in layers}
+
+    class Origin:
+        def __init__(self, x, y):
+            self.x, self.y = x, y
+
+    for cell in cells:
+        macro = macros[cell.cell.macro]
+        origin = Origin(cell.x, cell.y)
+        for pin in macro.pins:
+            for port in pin.ports:
+                for layer in port.layers:
+                    if layer.name not in names:
+                        continue
+                    for shape in layer.shapes:
+                        if shape.kind != "RECT":
+                            continue
+                        numbers = shape.numbers()
+                        if len(numbers) >= 4:
+                            box = placed_box(numbers, origin, cell.orientation, unit)
+                            if box[2] > box[0] and box[3] > box[1]:
+                                obstructions[names[layer.name]].append(box)
+    return layers, obstructions
+
+
+def _escape_is_clear(pdk, die, rows, cells, pin, layers, obstructions, unit):
+    """Check the generated top pin and its local Metal1/Metal2 escape.
+
+    The top pin is a real default-width Metal1 shape.  Also reserve an
+    endpoint via and an arbitrary short horizontal access segment: a point
+    which is legal only because no metal has yet been emitted is not an
+    escape.  Foreign cell pins, notably VDD/VSS, remain hard blockers.
+    """
+    from pijl_silicon.route import _via_models
+    first, second = layers[:2]
+    if first.direction != "HORIZONTAL" or second.direction != "VERTICAL":
+        return True  # route remains authoritative for other stackups
+    x, y = pin["x"], pin["y"]
+    left = x if x == die[0] else x - round(second.pitch * unit)
+    right = x + round(second.pitch * unit) if x == die[0] else x
+    # Prefer a via at the terminal.  Reserve its complete physical shadow;
+    # testing only a zero-area DEF point would repeat the power-rail bug.
+    via = _via_models(pdk, layers).get((first.index, second.index))
+    shapes = []
+    half = round(first.width * unit) / 2
+    shapes.append((first.index, (left - half, y - half, right + half, y + half)))
+    if via is not None:
+        for name, rect in via.rectangles:
+            layer = next((item for item in layers if item.name.lower() == name.lower()), None)
+            if layer is not None:
+                shapes.append((layer.index, tuple(round(v * unit) + (x if i % 2 == 0 else y)
+                                                   for i, v in enumerate(rect))))
+    clearance = {layer.index: max(0, round(layer.spacing * unit)) for layer in layers}
+    for layer, box in shapes:
+        for obstacle in obstructions.get(layer, ()):
+            gap = clearance[layer]
+            if (max(box[0], obstacle[0]) < min(box[2], obstacle[2]) + gap
+                    and max(box[1], obstacle[1]) < min(box[3], obstacle[3]) + gap):
+                return False
+    return True
+
+
+def _pins(pdk, netlist, die, rows, site_width, site_height, cells=()):
+    """Assign each top-level port a unique legal routing-track boundary point.
+
+    Track selection accounts for actual placed foreign LEF pin geometry.  It
+    reserves the top-pin/via shadow and a short access wire, rather than
+    declaring an un-routable point legal merely because it lies on a track.
     """
     x0, y0, x1, y1 = die
     ins = [(p["name"], p.get("width", 1)) for p in netlist.get("inputs", ())]
@@ -176,18 +250,32 @@ def _pins(pdk, netlist, die, rows, site_width, site_height):
             f"{max(ins_count, outs_count)} top-level pins")
     if not capacity and (ins_count or outs_count):
         raise PlacementError("die has no routing track for top-level pins")
-
-    def positions(count):
-        # Centre a contiguous group on the row centreline when possible. The
-        # extra tracks around it are intentional: all pins remain distinct
-        # even when there are many more ports than standard-cell rows.
-        start = max(0, (capacity - count) // 2)
-        return y_values[start:start + count]
-
+    layers, obstructions = _pin_obstructions(pdk, rows, cells, 2000)
     pins = []
+    used = set()
     for direction, ports, x, count in (
             ("INPUT", ins, x0, ins_count), ("OUTPUT", outs, x1, outs_count)):
-        ys = iter(positions(count))
+        candidates = []
+        for y in y_values:
+            pin = {"x": x, "y": y}
+            if _escape_is_clear(pdk, die, rows, cells, pin, layers,
+                                obstructions, 2000):
+                candidates.append(y)
+        if len(candidates) < count:
+            raise PlacementError(
+                f"die side has {len(candidates)} legal boundary escapes but needs {count}")
+        # Deterministic centre-out assignment avoids clustering unrelated
+        # ports in the first legal channel and is stable under extra margins.
+        centre = (y0 + y1) / 2
+        candidates.sort(key=lambda y: (abs(y - centre), y))
+        selected = []
+        for y in candidates:
+            if y not in used:
+                selected.append(y)
+                used.add(y)
+            if len(selected) == count:
+                break
+        ys = iter(sorted(selected))
         for name, width in ports:
             for lane in range(width):
                 label = name if width == 1 else f"{name}[{lane}]"
@@ -330,6 +418,10 @@ def initial_placement(netlist: dict, pdk, *, seed: int = 0) -> Placement:
         target = min(range(row_count), key=lambda i: (used[i], i))
         used[target] += c.width // sw
     sites = max(sites, math.ceil(max(used) / 0.70))
+    # Reserve one empty site at the right of every initial row.  This is a
+    # routing escape channel, not a change to cell dimensions or utilization
+    # acceptance; it prevents a leftmost power rail from sealing the ports.
+    sites += 1
     width, height = sites * sw, row_count * sh
     die = (0, 0, width, height)
     rows = tuple(Row(f"ROW_{i}", site_name, 0, i * sh, sites, "FS" if i % 2 else "N")
@@ -349,7 +441,7 @@ def initial_placement(netlist: dict, pdk, *, seed: int = 0) -> Placement:
         locations[c.name] = (offsets[target], target * sh, "FS" if target % 2 else "N")
         offsets[target] += c.width
     placed = tuple(PlacedCell(c, *locations[c.name]) for c in cells)
-    pins = _pins(pdk, netlist, die, rows, sw, sh)
+    pins = _pins(pdk, netlist, die, rows, sw, sh, placed)
     nets = _nets(netlist, cells, pins)
     result = Placement(netlist.get("name", "design"), pdk.name, seed, 2000, sw, sh,
                        die, rows, placed, pins, nets, {}, ())
@@ -604,7 +696,7 @@ def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
             initial.rows = tuple(Row(r.name, r.site, r.x, r.y, width // initial.site_width, r.orientation)
                                  for r in initial.rows)
             initial.pins = _pins(pdk, expanded, initial.die_area, initial.rows,
-                                 initial.site_width, initial.site_height)
+                                 initial.site_width, initial.site_height, initial.cells)
             initial.metrics = metrics(initial)
             initial.history = ({"iteration": 0, "hpwl_2x_dbu": hpwl(initial), **congestion(initial)},)
         return optimize(initial, iterations=iterations)
