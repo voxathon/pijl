@@ -383,6 +383,7 @@ class DerivedLayerResolver:
             output_text = spec.tech.with_name("sky130A-cifout.tech").read_text(encoding="utf-8")
             lines = output_text.splitlines()
             for name in ("pwell_in_dnwell", "ptap_reach", "ntap_reach",
+                         "nwell_with_tap", "nwell_missing_tap",
                          "dptap_reach", "dptap_missing", "ptap_missing",
                          "ntap_missing"):
                 start = next(i for i, line in enumerate(lines)
@@ -797,6 +798,29 @@ class DerivedLayerResolver:
         if not selected:
             return parse_rects([])
         return parse_rects(np.concatenate(selected, axis=0))
+
+    @staticmethod
+    def _bloat_all(seeds: np.ndarray, target: np.ndarray) -> np.ndarray:
+        """Return target paint connected to any seed (Magic ``bloat-all``).
+
+        CIFgen.c seeds an unbounded flood at every overlap of the seed and
+        target planes, then paints the whole connected target region.  Target
+        components not reached by a seed remain absent.  Connectivity uses
+        Magic tile edge/corner contact, exactly as ``tagged`` below.
+        """
+        from .engine import _components
+        seeds, target = parse_rects(seeds), parse_rects(target)
+        if not len(seeds) or not len(target):
+            return parse_rects([])
+        selected: list[np.ndarray] = []
+        for component in _components(target):
+            if np.any((component[:, 0] <= seeds[:, 2, None])
+                      & (component[:, 2] >= seeds[:, 0, None])
+                      & (component[:, 1] <= seeds[:, 3, None])
+                      & (component[:, 3] >= seeds[:, 1, None])):
+                selected.append(component)
+        return (parse_rects(np.concatenate(selected, axis=0))
+                if selected else parse_rects([]))
 
     def _source(self, name: str) -> np.ndarray:
         if name in self.check_definitions:

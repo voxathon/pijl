@@ -1524,3 +1524,42 @@ def test_sky130_lu_reach_geometry_is_deterministic_and_source_backed():
     )
     assert empty.selector("nsc").shape == (0, 4)
     assert empty.selector("ntap_reach").shape == (0, 4)
+
+
+def test_sky130_nwell_missing_tap_uses_connected_bloat_all():
+    # style drc:1022-1027: nwell_with_tap bloats each nsc/mvnsc seed through
+    # connected nwell,pnp paint; nwell_missing_tap is its exact complement.
+    raw = {
+        "NWELL": [[0, 0, 1000, 1000], [1000, 0, 2000, 1000],
+                  [3000, 0, 4000, 1000]],
+        "PNPID": [], "WELLTXT": [], "WELLPIN": [], "DNWELL": [],
+        "HVI": [], "HVNTM": [], "DIFF": [[100, 100, 900, 900]],
+        "TAP": [], "NSDM": [[0, 0, 1000, 1000]],
+        "LI": [[0, 0, 1000, 1000]], "CONT": [[200, 200, 400, 400]],
+    }
+    resolver = drc.derived.DerivedLayerResolver(
+        drc.derived.source_spec("sky130", "/opt/pdks"), raw
+    )
+    with_tap = resolver.selector("nwell_with_tap")
+    assert with_tap.tolist() == [[0, 0, 1000, 1000], [1000, 0, 2000, 1000]]
+    assert resolver.selector("nwell_missing_tap").tolist() == [
+        [3000, 0, 4000, 1000]
+    ]
+    np.testing.assert_array_equal(resolver.selector("nwell_missing_tap"),
+                                  [[3000, 0, 4000, 1000]])
+    no_contact = resolver.with_geometry(raw | {"CONT": []})
+    assert no_contact.selector("nwell_with_tap").shape == (0, 4)
+    assert no_contact.selector("nwell_missing_tap").tolist() == [
+        [0, 0, 1000, 1000], [1000, 0, 2000, 1000], [3000, 0, 4000, 1000]
+    ]
+
+
+def test_bloat_all_requires_both_planes_and_never_treats_seeds_as_output():
+    resolver = drc.derived.DerivedLayerResolver(
+        drc.derived.source_spec("sky130", "/opt/pdks"), {}
+    )
+    seeds = np.array([[5, 5, 6, 6]])
+    target = np.array([[0, 0, 10, 10], [20, 20, 30, 30]])
+    assert resolver._bloat_all(seeds, target).tolist() == [[0, 0, 10, 10]]
+    assert resolver._bloat_all(seeds, np.empty((0, 4), dtype=np.int64)).shape == (0, 4)
+    assert resolver._bloat_all(np.empty((0, 4), dtype=np.int64), target).shape == (0, 4)
