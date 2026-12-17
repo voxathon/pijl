@@ -1,3 +1,29 @@
+## 2026-12-17 — PDK pin reporting corrections (silicon-core/6f89)
+
+* **Exact baseline:** `98360ccb490f5b285750560ebf6411d538f971a8`; use
+  `PDK_ROOT=/opt/pdks`. This is a documentation-only correction, with no tests
+  run and no PDK files changed.
+* Read-only reruns of
+  `PDK_ROOT=/opt/pdks ciel ls --pdk-root=/opt/pdks --pdk-family=<family>` for
+  `gf180mcu`, `sky130` and `ihp-sg13g2` returned respectively
+  `354ca965b3ea7bc881dc849e27f00d1e1d7a2376`, the same hash, and
+  `e73adb4045731ddec21634146d536380057f6a26`.
+* **Correction to the pending core/9b8a handoff text, without rewriting it:**
+  the selected GF180 variant in `pdks.lock` is **`gf180mcuA`**, not
+  `gf180mcuD`; `gf180mcuD` is only one of the four installed variants. The IHP
+  installed hash is **`e73adb4045731ddec21634146d536380057f6a26`**, not the
+  unrelated `e73adb8a0a0e1688de2d66f37b6e716291536a26` quoted in that handoff.
+  The committed lock file already contains the correct selected variants and
+  hashes and needs no change.
+* Stage 0 remains **unproven** until exhaustive GDS/LEF/DEF semantic-no-loss
+  and second-pass byte stability, every-cell SVG, and complete combinational
+  and sequential parts evidence is recorded for all three PDKs on **one exact
+  integrated SHA**, with commands and pass/fail counts. The sky130 routed
+  physical wrapper remains Stage 3, not a Stage-0 blocker. All existing route,
+  extraction, STA, DRC, simulator and oracle REDs remain open as recorded;
+  oracle and RV32E proctor gates are unchanged. No freeze, stage completion or
+  PROCTOR SIGN-OFF is claimed.
+
 ## 2026-12-16 — exact main a4cf2c2f81 integration status (silicon-core/8e73)
 
 * **Bookkeeping baseline:** exact current main is
