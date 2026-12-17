@@ -1663,3 +1663,67 @@ with reference/extracted device counts 1/2, `not_checked_reported=false`,
 `1377c52e5246b12f2b3c9a5b25b5e7aeab14961bb836390454f1c8619e976dde`.
 No auto-resolution, predicate, tolerance, deck, original artifact or original
 diagnostic was changed. Focused tests: 10 passed, 59 deselected.
+
+### GF180 append-only resolved controls/v1 (oracle/c7a8)
+
+A new explicitly versioned package,
+`oracle/gf180_inverter_resolved_controls_v1/`, pairs a byte-exact copy of the
+`gf180mcu-inverter-resolved/v1` positive with a child-device-open negative.
+Neither original v2 nor the prior resolved-v1 bytes were edited. The positive
+and source hash remains
+`9d079cab6867139e1e71687817d0f5b2e031f4d049ea1e2e9cda43b8b9522dd0`; the
+negative is
+`c8aaa6f01f396220e28604537f9c2a186bf6fff691a45319520ded263f40474d`.
+`gf180_resolved_controls_v1.py` deterministically removes only child line 3,
+`X_i_0 ZN I VSS VPW nfet_05v0 W=8.2e-07 L=6e-07`. Its committed provenance
+binds the generator, source positive, installed library lines 4894--4897, both
+artifacts, and the exact 2-to-1-device edit preflight. It is not frozen and is
+not a stage, parity or sign-off claim.
+
+The new `compare` subcommand independently calls unchanged
+`layout_verification.compare_netlists` and `lvs_predicate` for the two labeled
+controls; it does not redefine a failed primary LVS comparison as a successful
+negative and does not change `verify`, auto-resolve references, or alter a
+predicate, tolerance or deck. On the same seed-0 GDS
+`854c0b53fdd6492410cb981efb9b7493b84726c183c98c1693d9e51a8e51be27`, it
+returned 0 with `drc_clean=true`, `positive_complete=true`,
+`negative_complete=true`, and package `valid=true`. Netgen returned 0 for both.
+Positive: `valid=true`, `mismatch_valid=false`,
+`not_checked_reported=false`, unique circuit/netlist matches and `LVS Done`;
+log SHA-256
+`6bcc5051ac2acd9d4ef5a2ead300aed6dc77983e1faad1bc8a936869cd1d8f99`.
+Negative: `valid=false`, `mismatch_valid=true`,
+`not_checked_reported=false`, explicit stdout/log mismatch and `LVS Done`;
+log SHA-256
+`1377c52e5246b12f2b3c9a5b25b5e7aeab14961bb836390454f1c8619e976dde`.
+
+Separate unchanged full-verifier reruns on that GDS preserved both RED
+results. Original v2 returned 1: `drc_clean=true`, `lvs_match=false`,
+`negative_control_detected=false`; positive log
+`f13b4acf20ea0b453e903c47ca3066b293e2dc0f214348548c3bd30e19026547`,
+pin mismatch true and missing-pin false; wrapper negative `Not checked` true,
+`mismatch_valid=false`, log
+`fd4145511aee1a208a6315e3265520cf5bf76713180e14b0ba42b5aebb86d45c`.
+Prior resolved-v1 returned 1: `drc_clean=true`, `lvs_match=true`,
+`negative_control_detected=false`; positive log
+`6bcc5051ac2acd9d4ef5a2ead300aed6dc77983e1faad1bc8a936869cd1d8f99`;
+wrapper negative `Not checked` true, `mismatch_valid=false`, log
+`d194b91380b308eae5850566d8e29226ee935febae9c6b54d1f440cbc723f681`.
+Focused package/reference/hierarchy/predicate tests: 11 passed, 61
+deselected. Reproducibility checks compared both generated artifacts
+byte-for-byte with the committed versions and confirmed source overwrite
+refusal.
+
+### GF180 real-cell DRC harness expectation update (oracle/c7a8)
+
+The old execution-blocker expectation in `test_oracle.py` was stale, but the
+NW.2a disagreement recorded for main `07359afe4` is not current-main evidence.
+After mechanically merging main `dab369b692`, unchanged
+`compare_cell_drc.compare(Path('/opt/pdks'), 'gf180mcu', [cell])` returned both
+`gf180mcu_fd_sc_mcu7t5v0__inv_1` and
+`gf180mcu_fd_sc_mcu7t5v0__nand2_1` with `magic_valid=1`, `ours_valid=1`,
+`ours_errors=0`, empty Magic reasons, empty pijl `by_rule`, `agreement=true`,
+and `passed=true`. That matches the integrated raw-CIF selector fix, which is
+not present in the audit snapshot. Only the harness expectation was updated;
+no DRC code, comparator, fixture, predicate, tolerance or deck changed. This is
+an exact two-cell result, not physical parity or a stage claim.
