@@ -272,22 +272,18 @@ class SwitchSimulator:
                     possible = INPUT_STRENGTH * attenuation[device]
                     high[node] = max(high[node], possible)
                     low[node] = max(low[node], possible)
-        # A value reached only through a channel which is currently uncertain
-        # is conditional on that channel conducting.  It is not a simultaneous
-        # 0-and-1 drive.  Resolve the supplied polarity against the opposite
-        # possibility, but let definite paths override a conditional one.
+        # A value reached through an uncertain channel is conditional on that
+        # channel conducting.  An independent definite path cannot erase the
+        # other possibility: with an X gate both channel states remain live,
+        # so discarding the conditional polarity would manufacture a logic
+        # value (for example, an asynchronous reset would assert from power-up
+        # X).  Preserve both polarities whenever any candidate came only
+        # through an uncertain channel; definite paths still provide the
+        # strengths used below when no conditional candidate exists.
         for node in range(len(values)):
             if sources[node]:
                 continue
-            if (definite_high[node] > definite_low[node] and
-                    definite_high[node] >= low[node]):
-                high[node] = definite_high[node]
-                low[node] = 0
-            elif (definite_low[node] > definite_high[node] and
-                  definite_low[node] >= high[node]):
-                high[node] = 0
-                low[node] = definite_low[node]
-            elif high[node] > definite_high[node] or low[node] > definite_low[node]:
+            if high[node] > definite_high[node] or low[node] > definite_low[node]:
                 high[node] = low[node] = max(high[node], low[node])
         strength = np.maximum(high, low)
         for node in range(len(values)):
