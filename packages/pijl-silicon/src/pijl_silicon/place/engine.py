@@ -71,11 +71,16 @@ def _parts(pdk):
     return _parts_key(pdk.name, str(pdk.cell_lib_path), str(pdk.cell_lef_path))
 
 
+@lru_cache(maxsize=None)
+def _cell_library(path):
+    """One parsed cell LEF per immutable installed source, not per design."""
+    return import_module("pijl_silicon.io.lef").read(path)
+
+
 def cells_for(pdk, netlist: dict) -> tuple[Cell, ...]:
     """Resolve every logical cell to an actual LEF macro, never a placeholder."""
-    lef = import_module("pijl_silicon.io.lef")
     units = 2000
-    library = lef.read(pdk.cell_lef_path)
+    library = _cell_library(str(pdk.cell_lef_path))
     parts = _parts(pdk)
     cells = []
     for raw in sorted(netlist.get("cells", ()), key=lambda c: c["id"]):
@@ -146,9 +151,8 @@ def cells_for(pdk, netlist: dict) -> tuple[Cell, ...]:
 
 
 def _site(pdk):
-    lef = import_module("pijl_silicon.io.lef")
     for path in (pdk.tech_lef_path, pdk.cell_lef_path):
-        library = lef.read(path)
+        library = _cell_library(str(path))
         for site in library.sites:
             values = {s.keyword: [t.text for t in s.tokens] for s in site.statements}
             if "SIZE" in values and "CLASS" in values and values["CLASS"][1].lower() == "core":
@@ -158,15 +162,28 @@ def _site(pdk):
 
 def _layer_models(pdk):
     """Reuse the established technology-LEF routing geometry."""
+    return _layer_models_key(pdk.name, str(pdk.tech_lef_path))
+
+
+@lru_cache(maxsize=None)
+def _layer_models_key(name, path):
     from pijl_silicon.route import _layer_models
-    return _layer_models(pdk)
+    # The routing scanner takes a PDK-like object, but its identity and all
+    # geometry are derived solely from this immutable technology LEF.
+    return _layer_models(type("TechnologySource", (), {
+        "name": name, "tech_lef_path": path})())
+
+
+@lru_cache(maxsize=None)
+def _macros(path):
+    """Macro objects indexed once for boundary-pin obstruction checks."""
+    return {m.name: m for m in _cell_library(path).macros}
 
 
 def _pin_obstructions(pdk, rows, cells, unit):
     """Placed foreign routing-pin rectangles, including power pins."""
-    from pijl_silicon.route import _macro_geometry
     from pijl_silicon.route.geometry import placed_box
-    macros = _macro_geometry(pdk)
+    macros = _macros(str(pdk.cell_lef_path))
     layers = _layer_models(pdk)
     names = {layer.name: layer.index for layer in layers}
     obstructions = {layer.index: [] for layer in layers}
@@ -198,7 +215,6 @@ def _escape_is_clear(pdk, die, rows, cells, pin, layers, obstructions, unit):
     which is legal only because no metal has yet been emitted is not an
     escape.  Foreign cell pins, notably VDD/VSS, remain hard blockers.
     """
-    from pijl_silicon.route import _via_models
     first, second = layers[:2]
     if first.direction != "HORIZONTAL" or second.direction != "VERTICAL":
         return True  # route remains authoritative for other stackups
@@ -207,7 +223,7 @@ def _escape_is_clear(pdk, die, rows, cells, pin, layers, obstructions, unit):
     right = x + round(second.pitch * unit) if x == die[0] else x
     # Prefer a via at the terminal.  Reserve its complete physical shadow;
     # testing only a zero-area DEF point would repeat the power-rail bug.
-    via = _via_models(pdk, layers).get((first.index, second.index))
+    via = _via_models_key(str(pdk.tech_lef_path), layers).get((first.index, second.index))
     shapes = []
     half = round(first.width * unit) / 2
     shapes.append((first.index, (left - half, y - half, right + half, y + half)))
@@ -225,6 +241,12 @@ def _escape_is_clear(pdk, die, rows, cells, pin, layers, obstructions, unit):
                     and max(box[1], obstacle[1]) < min(box[3], obstacle[3]) + gap):
                 return False
     return True
+
+
+@lru_cache(maxsize=None)
+def _via_models_key(path, layers):
+    from pijl_silicon.route import _via_models
+    return _via_models(type("TechnologySource", (), {"tech_lef_path": path})(), layers)
 
 
 def _pins(pdk, netlist, die, rows, site_width, site_height, cells=()):
@@ -286,9 +308,10 @@ def _pins(pdk, netlist, die, rows, site_width, site_height, cells=()):
     return tuple(pins)
 
 
-def _boundary_track(pdk):
-    """Integer vertical-track pitch/offset from the installed technology LEF."""
-    lines = Path(pdk.tech_lef_path).read_text(encoding="utf-8").splitlines()
+@lru_cache(maxsize=None)
+def _boundary_track_key(path):
+    """Integer vertical-track pitch/offset from one immutable technology LEF."""
+    lines = Path(path).read_text(encoding="utf-8").splitlines()
     i = 0
     while i < len(lines):
         bits = lines[i].strip().split()
@@ -320,7 +343,11 @@ def _boundary_track(pdk):
             i = j + 1
         else:
             i += 1
-    raise PlacementError(f"{pdk.name}: no vertical routing track for top-level pins")
+    raise PlacementError(f"{Path(path).name}: no vertical routing track for top-level pins")
+
+
+def _boundary_track(pdk):
+    return _boundary_track_key(str(pdk.tech_lef_path))
 
 
 def _first_track(minimum, pitch, offset):
