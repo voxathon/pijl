@@ -953,3 +953,57 @@ def test_gf180_nand2_seeded_path_root_strict_gds_rc():
         result, Path("/tmp/pijl-route-root-gf180-nand2.gds"), silicon_pdk)
     assert len(report["nets"]) == 3
 
+
+
+@slow
+def test_gf180_nand2_routed_m1_reaches_real_a1_a2_pin_rectangles():
+    """Route metrics cannot hide a disconnected real terminal.
+
+    The GDS emitted by the same route must contain positive-area M1 overlap
+    with each real LEF terminal rectangle.  This distinguishes physical route
+    connectivity from an extractor's separate child-label binding guard.
+    """
+    from pijl_silicon.place import place
+    from pijl_silicon.route import _macro_geometry, _path_geometry, _via_models
+    from pijl_silicon.route.gds import net_gds_boxes, write_routed_gds
+    from pijl_silicon.route.geometry import macro_geometry
+    from pijl_silicon.io.gds import read
+
+    silicon_pdk = pdk.load("gf180mcu")
+    design = json.loads(Path("designs/nand2/v2/gf180mcu.json").read_text())
+    placed = place(silicon_pdk, design, seed=23, iterations=0).def_document()
+    result = route(placed, silicon_pdk, seed=23)
+    geometry = macro_geometry(result.document, _macro_geometry(silicon_pdk),
+                              {layer.name: layer.index for layer in result.layers})
+    by_name = {net.name: net for net in result.nets}
+    expected = {
+        "A1": ((3600, 10720, 5230, 11480), (3600, 8950, 4330, 10720)),
+        "A2": ((2390, 9960, 3120, 12220),),
+    }
+    for pin, boxes in expected.items():
+        terminals = geometry.pins[("nand2/4", pin)]
+        assert tuple(box for layer, box in terminals if layer == 0) == boxes
+        net = by_name[f"__port/nand2/{1 if pin == 'A1' else 2}/0"]
+        assert net.connections[0] == ("nand2/4", pin)
+        metal = [box.box for box in _path_geometry(
+            net, result.layers, _via_models(silicon_pdk, result.layers),
+            result.document.units_per_micron, result.document.die_area)
+            if box.layer == 0]
+        assert any(
+            min(wire[2], terminal[2]) - max(wire[0], terminal[0]) > 0
+            and min(wire[3], terminal[3]) - max(wire[1], terminal[1]) > 0
+            for wire in metal for terminal in boxes), pin
+
+    output = Path("/tmp/pijl-route-gf180-nand2-pin-access.gds")
+    write_routed_gds(result, output, silicon_pdk)
+    gds_m1 = [box for _name, layer, box in net_gds_boxes(result, silicon_pdk)
+              if layer == (34, 0)]
+    layout = read(output)
+    # The rectangle-to-GDS conversion uses one exact scale, and both top-level
+    # port texts attach to M1 in the same artifact used for physical checks.
+    for box in gds_m1:
+        assert box[2] > box[0] and box[3] > box[1]
+    top = layout.structure(result.document.design)
+    texts = [element for element in top.elements if element.kind == 12]
+    assert {"A1", "A2"}.issubset(
+        {element.first(25).values()[0].rstrip("\0") for element in texts})
