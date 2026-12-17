@@ -89,7 +89,7 @@ def test_gds_adapter_preserves_identity_and_rejects_derived_selector(monkeypatch
     class Library:
         pass
 
-    monkeypatch.setattr(adapter, "flatten_gds", lambda library, top=None: Layout(), raising=False)
+    monkeypatch.setattr(adapter, "flatten_gds", lambda library, top=None, include_text=False: Layout(), raising=False)
     monkeypatch.setattr(adapter, "convert_to_dbu", lambda layout, target: layout, raising=False)
     monkeypatch.setattr(adapter, "read", lambda source: Library(), raising=False)
     value = adapter.gds_polygons(load("gf180mcu"), Library(),
@@ -160,14 +160,17 @@ def test_gds_adapter_supplies_raw_sources_for_derived_selectors(monkeypatch):
         pass
 
     class Resolver:
+        spec = type("Spec", (), {"family": "gf180mcuD"})()
+        label_sources = set()
         raw_identities = {"NWELL": (21, 0), "l01": (21, 0), "DIFF": (22, 0),
                           "NPLUS": (32, 0), "DUALGATE": (55, 0)}
 
         def __init__(self):
             self.raw = None
 
-        def with_geometry(self, raw):
+        def with_geometry(self, raw, labels=None):
             self.raw = raw
+            self.labels = labels
             return self
 
         def resolve_deck(self, deck, *, allow_unused=False):
@@ -188,7 +191,7 @@ def test_gds_adapter_supplies_raw_sources_for_derived_selectors(monkeypatch):
                                                 (22, 0): ["DIFF"],
                                                 (32, 0): ["NPLUS"],
                                                 (55, 0): ["DUALGATE"]}))
-    monkeypatch.setattr(adapter, "flatten_gds", lambda library, top=None: Layout(), raising=False)
+    monkeypatch.setattr(adapter, "flatten_gds", lambda library, top=None, include_text=False: Layout(), raising=False)
     monkeypatch.setattr(adapter, "convert_to_dbu", lambda layout, target: layout, raising=False)
     monkeypatch.setattr(adapter, "read", lambda source: Library(), raising=False)
     value = adapter.gds_polygons(load("gf180mcu"), Library(),
@@ -210,7 +213,7 @@ def test_gds_adapter_still_rejects_unresolved_derived_selector(monkeypatch):
     class Library:
         pass
 
-    monkeypatch.setattr(adapter, "flatten_gds", lambda library, top=None: Layout(), raising=False)
+    monkeypatch.setattr(adapter, "flatten_gds", lambda library, top=None, include_text=False: Layout(), raising=False)
     monkeypatch.setattr(adapter, "convert_to_dbu", lambda layout, target: layout, raising=False)
     monkeypatch.setattr(adapter, "read", lambda source: Library(), raising=False)
     with pytest.raises(UnresolvedSelectorError, match="not_a_real_magic_layer"):
@@ -275,3 +278,65 @@ def test_sky130_uppercase_coreli_uses_installed_coreid_definition():
     assert sorted(resolver.selector("locali").tolist()) == [
         [0, 0, 100, 20], [0, 20, 20, 80], [0, 80, 100, 100], [80, 20, 100, 80],
     ]
+
+
+def test_gds_adapter_transports_exact_text_for_ihp_tagged_selector(monkeypatch):
+    """A real GDS TEXT anchor selects its connected DIFF component only."""
+    import numpy as np
+    from pijl_silicon.drc import parse_deck
+    from pijl_silicon.pdk import gds_adapter as adapter
+
+    class Shape:
+        def __init__(self, kind, layer, datatype, points, text=None):
+            self.kind, self.layer, self.datatype = kind, layer, datatype
+            self.points = np.asarray(points, dtype=np.int64)
+            self.path, self.text, self.width = ("top",), text, None
+
+    left = [(0, 0), (100, 0), (100, 100), (0, 100), (0, 0)]
+    right = [(200, 0), (300, 0), (300, 100), (200, 100), (200, 0)]
+    shapes = [
+        Shape("boundary", 1, 0, left), Shape("boundary", 1, 0, right),
+        Shape("boundary", 14, 0, left), Shape("boundary", 14, 0, right),
+        Shape("boundary", 40, 0, left), Shape("boundary", 40, 0, right),
+        Shape("text", 1, 0, [(25, 25)], "sub!"),
+        Shape("text", 1, 0, [(225, 25)], "other"),
+        Shape("text", 999, 99, [(25, 25)], "unmapped"),
+    ]
+
+    class Layout:
+        top = "top"
+
+    Layout.shapes = tuple(shapes)
+
+    class Library:
+        pass
+
+    monkeypatch.setattr(adapter, "flatten_gds",
+                        lambda library, top=None, include_text=False: Layout(), raising=False)
+    monkeypatch.setattr(adapter, "convert_to_dbu", lambda layout, target: layout, raising=False)
+    monkeypatch.setattr(adapter, "read", lambda source: Library(), raising=False)
+    value = adapter.gds_polygons(
+        load("ihp-sg13g2"), Library(), parse_deck("rule P width ptaparea 1\n")
+    )
+    assert value.polygons["ptaparea"] == ([0, 0, 100, 100],)
+    assert value.labels == {"DIFF": {
+        "other": ((225, 25, 225, 25),), "sub!": ((25, 25, 25, 25),),
+    }}
+    assert value.as_dict()["label_counts"] == {"DIFF": 2}
+    assert value.ignored_identities == ((999, 99, 1),)
+
+
+@pytest.mark.slow
+def test_real_ihp_inverter_transports_only_its_actual_gds_text():
+    from pijl_silicon.drc import parse_deck
+    from pijl_silicon.pdk.gds_adapter import gds_polygons
+
+    pdk = load("ihp-sg13g2")
+    geometry = gds_polygons(
+        pdk, pdk.cell_gds_path, parse_deck("rule M width m1 1\n"),
+        top="sg13g2_inv_1",
+    )
+    assert sorted(geometry.labels["MET1TXT"]) == ["A", "VDD", "VSS", "Y"]
+    assert sum(map(len, geometry.labels["MET1TXT"].values())) == 4
+    assert "sub!" not in geometry.labels["MET1TXT"]
+    assert geometry.as_dict()["label_counts"] == {"MET1TXT": 4}
