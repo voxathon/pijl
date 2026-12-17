@@ -1,3 +1,26 @@
+## 2026-12-17 — installed vendor-DEF applicability resolved (silicon-core/69fb)
+
+* Exact baseline `2264431934`; use `PDK_ROOT=/opt/pdks`, which was not edited.
+  Applicable vendor DEF means installed `.def`/`.def.gz` under the selected
+  variant and selected standard-cell library tree, not other variants/families
+  or engine-generated placement/routing output.
+* Read-only `find <selected-cell-library-tree> -type f \( -iname '*.def' -o
+  -iname '*.def.gz' \)` returned **0 files** for GF180
+  (`gf180mcuA/gf180mcu_fd_sc_mcu7t5v0`), sky130 (`sky130A/sky130_fd_sc_hd`)
+  and IHP (`ihp-sg13g2/sg13g2_stdcell`); the same exhaustive search over all of
+  `/opt/pdks` also returned **0**. Both lock copies now pin
+  `vendor_def_files: []`, exposed deterministically as `Pdk.vendor_def_paths`.
+  No nonexistent file was round-tripped and synthetic/engine DEF remains a
+  separately labeled corpus (OQ-014). This resolves applicability, not every
+  remaining Stage-0 gate.
+* Verification on this branch: `UV_PROJECT_ENVIRONMENT=/tmp/pijl-69fb-venv
+  PDK_ROOT=/opt/pdks uv run --group dev pytest -q
+  packages/pijl-silicon/tests/test_pdk.py` = **30 passed in 545.08s**.
+  The initial focused applicability/pin shard was **6 passed, 24 deselected in
+  0.34s**. No I/O implementation, append-only artifact, skip, score, oracle or
+  proctor entry was changed. **No ordered-stage completion, PROCTOR SIGN-OFF
+  or RV32E benchmark claim is made.**
+
 ## 2026-12-17 — main da2f2906ab integration freshness (silicon-core/3296)
 
 * **Bookkeeping only:** this pass began at exact main
