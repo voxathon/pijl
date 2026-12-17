@@ -1156,7 +1156,7 @@ def check(deck: Deck | str, layers: Mapping[str, Any] | Iterable[tuple[str, Any]
     for rule in deck.rules:
         if rule.kind == "mask_hints":
             continue
-        if rule.kind not in ("width", "spacing", "area", "surround", "maxwidth", "widespacing", "overhang", "extend", "rect_only"):
+        if rule.kind not in ("width", "spacing", "area", "surround", "maxwidth", "widespacing", "overhang", "extend", "rect_only", "presence"):
             if not allow_unresolved:
                 raise ValueError(f"unsupported rule kind in deck: {rule.kind}")
             metrics.append({"rule": rule.name, "unsupported": rule.kind})
@@ -1185,7 +1185,14 @@ def check(deck: Deck | str, layers: Mapping[str, Any] | Iterable[tuple[str, Any]
             else:
                 raise ValueError(f"unknown mask-hint scope: {rule.scope[0]}")
         found: list[dict[str, Any]] = []
-        if rule.kind == "width":
+        if rule.kind == "presence":
+            # CIFMAXWIDTH 0 bend_illegal is a presence check on the already
+            # derived error layer.  Magic paints that layer precisely when
+            # the named well/tap condition is unsatisfied; do not infer the
+            # condition again or approximate it with a drawn-layer width.
+            found = [_diag(rule, _shape_geometry(comp)["bbox"])
+                     for comp in _components(la)]
+        elif rule.kind == "width":
             found = check_width(rule, la)
         elif rule.kind == "area":
             found = check_area(rule, la)

@@ -51,6 +51,24 @@ def test_spacing_corner_and_touching_modes():
 
 
 
+
+def test_derived_presence_checks_are_nonempty_not_width_checks():
+    deck = drc.parse_deck(
+        'rule nwell.4 presence nwell_missing_tap 0 "missing tap"\n'
+        'rule LU.2 presence ptap_missing 0 "far tap"\n'
+    )
+    # A large shape must not evade the zero-width presence rule.
+    layers = {
+        "nwell_missing_tap": [(0, 0, 2000, 2000)],
+        "ptap_missing": [(0, 0, 1000, 1000)],
+    }
+    result = drc.check(deck, layers)
+    assert {v["rule"] for v in result["violations"]} == {"nwell.4", "LU.2"}
+    assert all(v["box"] == [0, 0, 1000, 1000] or v["box"] == [0, 0, 2000, 2000]
+               for v in result["violations"])
+    assert drc.check(deck, {})["ok"]
+
+
 def test_touching_ok_uses_cross_layer_contact_component_not_union():
     """Minimal Magic pc-vs-li probe: only li.3, not li.c2, fires."""
     rule = drc.Rule(name="li.c2", kind="spacing",
@@ -177,10 +195,14 @@ end
 def test_sky130_deck_values_and_coverage():
     from pijl_silicon.drc.sky130 import deck, source_report, unsupported_rules
     d = deck()
-    assert len(d.rules) == 183
+    assert len(d.rules) == 187
     assert d.as_dict() == deck().as_dict()
     rules = {r.name: r for r in d.rules}
     assert rules["met1.1"].value == 140
+    assert rules["nwell.4"].layers == ("nwell_missing_tap",)
+    assert rules["LU.2"].layers == ("ptap_missing",)
+    assert rules["LU.2.1"].layers == ("dptap_missing",)
+    assert rules["LU.3"].layers == ("ntap_missing",)
     assert rules["met1.2"].value == 140
     assert rules["li.6"].value == 56100
     assert rules["li.6"].value2 == 170
@@ -189,7 +211,7 @@ def test_sky130_deck_values_and_coverage():
     report = source_report()
     assert report["source_sha256"] == "4497b06a8cdae7ce41b3c996fde8154ef82067c2e705031f581d2fa8be0f4d01"
     assert report["source_statements"] == report["translated"] + report["excluded"]
-    assert len(unsupported_rules()) == 103
+    assert len(unsupported_rules()) == 99
     assert any("edge4way" in reason for _, reason in unsupported_rules())
     assert drc.check(d, {"*li": [[0, 0, 300, 300]]})["ok"] is True
     assert drc.check(d, {"*li": [[0, 0, 100, 100]]})["ok"] is False
