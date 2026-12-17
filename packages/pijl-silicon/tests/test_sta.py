@@ -518,6 +518,40 @@ def test_distributed_rc_uses_external_load_at_mapped_node(gf_library):
 
 
 @pytest.mark.slow
+def test_distributed_input_wire_is_not_double_counted_in_cell_arc(gf_library):
+    """An input Elmore delay changes arrival once, not the Liberty cell delay."""
+    design = netlist([("u0", GF)],
+                     [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
+                      net("y", endpoint("u0", "ZN"), [{"pin": "y"}])], ["a"], ["y"])
+    rc = {"format": "pijl-silicon-extracted-rc", "version": 1,
+          "model": "distributed_elmore", "nets": [{
+        "name": "a", "root": "r", "nodes": [{"id": "r", "capacitance_farad": 0.0},
+                                                {"id": "p", "capacitance_farad": 1e-15}],
+        "edges": [{"from": "r", "to": "p", "resistance_ohm": 50.0}],
+        "terminals": {"a": "r", "u0.I": "p"}}]}
+    report = analyze(design, gf_library, parasitics=rc, output_loads_f={"y": 2e-15})
+    baseline = analyze(design, gf_library, output_loads_f={"y": 2e-15})
+    path = report["critical_path"]
+    baseline_path = baseline["critical_path"]
+    expected_wire = next(arc["delay_s"] for arc in report["arc_delays"]
+                         if arc["to"] == "u0.I" and arc["output_transition"] == path["transition"])
+    assert path["arcs"][0]["timing_type"] == "distributed_elmore_wire"
+    assert path["arcs"][0]["delay_s"] == pytest.approx(expected_wire, rel=1e-12)
+    assert expected_wire > 50.0 * 1e-15  # u0.I's characterized load is also downstream.
+    assert path["arcs"][1]["delay_s"] == pytest.approx(
+        baseline_path["arcs"][0]["delay_s"], rel=1e-12)
+    assert path["arrival_s"] == pytest.approx(
+        baseline_path["arrival_s"] + expected_wire, rel=1e-12, abs=1e-24)
+    assert path["arrival_s"] == pytest.approx(
+        sum(arc["delay_s"] for arc in path["arcs"]), rel=1e-12, abs=1e-24)
+    cell_arc = next(arc for arc in report["arc_delays"]
+                    if arc["timing_type"] == "combinational"
+                    and arc["output_transition"] == path["transition"])
+    assert cell_arc["delay_s"] == pytest.approx(
+        baseline_path["arcs"][0]["delay_s"], rel=1e-12)
+
+
+@pytest.mark.slow
 @pytest.mark.parametrize("mutation,message", [
     (lambda rc: rc["nets"][0]["edges"].append({"from": "r", "to": "p", "resistance_ohm": 1}), "cycle"),
     (lambda rc: rc["nets"][0].update(root="p"), "cycle"),
