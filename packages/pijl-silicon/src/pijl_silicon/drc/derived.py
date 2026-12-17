@@ -204,6 +204,9 @@ class _CifParser:
         self.raw_sources: set[str] = set()
         self.ignored_sources: set[str] = set()
         self.label_sources: set[str] = set()
+        # CIF operands parsed with newok=TRUE create an implicit read plane.
+        # Keep that parser-internal namespace separate from raw GDS identities.
+        self.implicit_read_planes: set[str] = set()
         self._parse(text)
 
     def _parse(self, text: str) -> None:
@@ -342,6 +345,23 @@ class DerivedLayerResolver:
                 if alias in raw_geometry:
                     raw_geometry.setdefault(vendor, raw_geometry[alias])
         parser = _CifParser(cifin_text, spec.style)
+        # Magic CIFrdtech.c parses layer/templayer sources and and/or/and-not
+        # operands through CIFParseReadLayers(..., TRUE).  CIFReadNameToType
+        # creates an initially empty read plane when such a name is new.
+        # Without a CALMA identity or a layer declaration, GDS cannot paint
+        # that plane (IHP's LI in pdiccopy is the installed example).  This is
+        # CIF-parser state, not a public Magic selector or a guessed raw alias.
+        declared = set(parser.definitions) | set(self.raw_identities)
+        self.implicit_read_planes = {
+            name for name in parser.raw_sources - declared
+            if any(name in definition["sources"]
+                   or any(operation in {"and", "or", "and-not"}
+                          and name in operands
+                   for operation, operands in definition["ops"])
+                   for definitions in parser.definitions.values()
+                   for definition in definitions
+                   if not definition["variant"] or definition["variant"] == "*")
+        }
         # Magic ``active`` declarations are in its compose section.  They
         # spell the same physical paint type, not independent source layers.
         # Bind only alternatives with an installed CIF input definition.
@@ -450,6 +470,7 @@ class DerivedLayerResolver:
                     self.copyup_declarations.append((definition.name, definition.lineno, index,
                                                      tuple(operands), bare_operand))
         self.check_copyups = {name: tuple(entries) for name, entries in self.check_copyups.items()}
+        self.implicit_read_planes.difference_update(self.check_copyups)
         # GDS input does not create ldndiff/ldpdiff or ldndc/ldpdc.
         # The installed CIF-input stream has no definitions for these four
         # Magic types.  They are *drawn* LDD paints whose only installed
@@ -555,6 +576,7 @@ class DerivedLayerResolver:
         clone.contact_residues = self.contact_residues
         clone.contact_cuts = self.contact_cuts
         clone.drawn_only_input_layers = self.drawn_only_input_layers
+        clone.implicit_read_planes = self.implicit_read_planes
         clone.ignored_sources = self.ignored_sources
         clone.output_identities = self.output_identities
         clone.label_sources = self.label_sources
@@ -596,6 +618,12 @@ class DerivedLayerResolver:
             # A declared CALMA stream absent from a particular cell is empty.
             # This does not declare syntax such as METnRES that has no CALMA.
             self._pending_raw[name] = self.raw_identities[name]
+        if name in getattr(self, "implicit_read_planes", ()):
+            # This name was created by Magic's CIF read parser, not by CALMA.
+            # It remains empty under GDS input and cannot be supplied directly.
+            result = parse_rects([])
+            self.raw_geometry[name] = result
+            return result
         if name not in self._pending_raw:
             # CIF ``labels`` can name an optional stream not present in the
             # installed GDS ``calma`` inventory.  With no declared identity it
