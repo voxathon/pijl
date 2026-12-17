@@ -80,13 +80,13 @@ def extract_cmos(source, pdk, top):
     nonfet = subtract(region_polygons(active), region_polygons([term[0] for term in terms]))
     if sky:
         layer_regions = [nonfet, masks("poly"), masks("li1"), masks("metal1")]
-        kinds = ["active"] * len(nonfet) + ["poly"] * len(masks("poly")) + ["li1"] * len(masks("li1")) + ["metal1"] * len(masks("metal1"))
-        contact_specs = [(masks("licon"), {"active", "poly"}, "li1"),
-                         (masks("mcon"), {"li1"}, "metal1")]
+        kinds = ["diffusion"] * len(nonfet) + ["poly"] * len(masks("poly")) + ["li1"] * len(masks("li1")) + ["m1"] * len(masks("metal1"))
+        contact_specs = [(masks("licon"), {"diffusion", "poly"}, "li1"),
+                         (masks("mcon"), {"li1"}, "m1")]
     else:
         layer_regions = [nonfet, masks("poly"), masks("metal1")]
-        kinds = ["active"] * len(nonfet) + ["poly"] * len(masks("poly")) + ["metal1"] * len(masks("metal1"))
-        contact_specs = [(masks("contact"), {"active", "poly"}, "metal1")]
+        kinds = ["diffusion"] * len(nonfet) + ["poly"] * len(masks("poly")) + ["m1"] * len(masks("metal1"))
+        contact_specs = [(masks("contact"), {"diffusion", "poly"}, "m1")]
     conducting = [region for group in layer_regions for region in group]
     parent = list(range(len(conducting)))
 
@@ -126,15 +126,20 @@ def extract_cmos(source, pdk, top):
         for index in members:
             net_for_region[index] = net
     net_count = len(components)
+    net_geometry = {net: {} for net in range(len(components))}
+    for net, members in enumerate(components.values()):
+        for index in members:
+            net_geometry[net].setdefault(kinds[index], []).append(conducting[index])
+
     labels = {}
     public_labels = {}
     # Routed sky130 wrappers use the installed Magic PIN identities for
     # MET1/LI/POLY ports.  Accept those physical labels alongside TXT aliases;
     # only labels on the requested top level declare public wrapper ports.
-    label_layers = ({(68, 5): "metal1", (68, 16): "metal1",
+    label_layers = ({(68, 5): "m1", (68, 16): "m1",
                      (67, 5): "li1", (67, 16): "li1",
                      (66, 5): "poly", (66, 16): "poly"} if sky else
-                    {(8, 25): "metal1", (8, 2): "metal1", (5, 25): "poly"})
+                    {(8, 25): "m1", (8, 2): "m1", (5, 25): "poly"})
     for text in texts:
         kind = label_layers.get((text.layer, text.datatype))
         if kind is None or text.text is None:
@@ -250,7 +255,14 @@ def extract_cmos(source, pdk, top):
     nets = [{"name": names[net], "port": names[net] in all_labels,
              "labels": aliases.get(net, []),
              "resistance_ohm": None, "capacitance_farad": None} for net in range(net_count)]
-    diagnostics = {"device_count": len(devices), "wire_rc": "not_implemented",
+    diagnostics = {"device_count": len(devices), "wire_rc": "partial_connected_conductor_subsets",
                    "geometry_model": "sky130 LICON/LI1/MCON" if sky else "IHP CONT/Metal1",
                    "bulk_policy": "physical well/tie connectivity; no extra bulk ports"}
+    from .parasitics import physical_parasitics
+    from .process import process as process_model
+    measurements = [(net["name"], net_geometry[index]) for index, net in enumerate(nets)]
+    report, capacitances = physical_parasitics(measurements, process_model(pdk.name))
+    report["model_note"] = report.pop("note")
+    diagnostics["parasitics"] = report
+    nets = [dict(net, capacitance_farad=capacitances[net["name"]]) for net in nets]
     return ExtractionResult(layout.top, pdk.name, layout.dbu_per_um, ports, tuple(devices), tuple(nets), diagnostics)

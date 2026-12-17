@@ -781,3 +781,58 @@ def test_real_sky130_routed_nand2_keeps_both_gate_nets_separate(tmp_path):
     assert by_name["__net_2"]["port"] is False
     assert len(result.devices) == 4
     assert json.loads(result.json())["parasitics"]["status"] == "partial"
+
+
+def test_rectangular_metal1_resistance_and_explicit_nonrectangular_limit():
+    from pijl_silicon.extract.geometry import union
+    from pijl_silicon.extract.parasitics import physical_parasitics
+
+    model = process("gf180mcu")
+    # 2 um x 1 um is exactly two squares at the installed 0.09 ohm/square.
+    rectangle = ((0, 0), (0, 1000), (2000, 1000), (2000, 0), (0, 0))
+    report, _ = physical_parasitics((("N", {"m1": union([rectangle])}),), model)
+    component = report["resistance_components"][0]
+    assert component["resistance_ohm"] == pytest.approx(0.18)
+    assert component["regions"] == [{"bbox_nm": [0, 0, 2000, 1000],
+                                     "squares": 2.0, "resistance_ohm": 0.18}]
+    assert report["unmodeled_resistance_regions"] == []
+
+    # An L-shaped region has no unique two-terminal lumped current path.
+    lshape = ((0, 0), (0, 2000), (1000, 2000), (1000, 1000),
+              (2000, 1000), (2000, 0), (0, 0))
+    report, _ = physical_parasitics((("L", {"m1": union([lshape])}),), model)
+    component = report["resistance_components"][0]
+    assert component["resistance_ohm"] is None
+    assert report["unmodeled_resistance_regions"] == [
+        {"layer": "m1", "bbox_nm": [0, 0, 2000, 2000],
+         "reason": "nonrectangular_current_path", "net": "L"}]
+    assert report["nets"][0]["resistance_ohm"] is None
+    assert report["status"] == "partial"
+    assert report["magic_agreement"] is None
+
+
+def test_real_three_pdk_parasitic_geometry_and_lumped_resistance():
+    for family, top, expected_layers in (
+            ("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__inv_1", {"m1"}),
+            ("sky130", "sky130_fd_sc_hd__inv_1", {"m1", "li1"}),
+            ("ihp-sg13g2", "sg13g2_inv_1", {"m1"})):
+        loaded = pdk.load(family)
+        result = extract(read_gds(loaded.cell_gds_path), loaded, top=top)
+        report = result.as_dict()["parasitics"]
+        assert report["status"] == "partial"
+        assert report["magic_agreement"] is None
+        assert report["coverage"]["distributed_network"] is False
+        components = {item["net"]: item for item in report["resistance_components"]}
+        assert components
+        for item in components.values():
+            assert item["layer"] == "m1"
+            assert item["sheet_resistance_ohm_per_square"] > 0
+            if item["resistance_ohm"] is not None:
+                assert item["resistance_ohm"] > 0
+        for item in report["nets"]:
+            if any(c["layer"] == "m1" and c["kind"] == "area_perimeter_capacitance"
+                   for c in item["components"]):
+                assert item["capacitance_farad"] > 0
+        layers = {c["layer"] for item in report["nets"] for c in item["components"]
+                  if c["kind"] == "area_perimeter_capacitance"}
+        assert layers == expected_layers
