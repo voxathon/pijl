@@ -824,3 +824,36 @@ def test_gf180_cif_grow_shrink_operands_are_absolute_nanometres():
     assert grown.tolist() == [[-145, -145, 365, 365]]
     shrunk = resolver._grow(grown, -140)
     assert shrunk.tolist() == [[-5, -5, 225, 225]]
+
+def test_ihp_tagged_selects_exact_label_connected_diff() -> None:
+    from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
+
+    template = DerivedLayerResolver(source_spec("ihp-sg13g2", "/opt/pdks"), {})
+    raw = {
+        "DIFF": [(0, 0, 100, 100), (200, 0, 300, 100)],
+        "PSD": [(0, 0, 100, 100), (200, 0, 300, 100)],
+        "SUBCUT": [(0, 0, 100, 100), (200, 0, 300, 100)],
+        "THKOX": [], "HVEMITTER": [], "DIGITALID": [],
+        "LBE": [], "PBE": [], "NWELL": [], "NSDBLOCK": [],
+        "PWELLBLK": [], "POLY": [], "CONT": [], "NSD": [],
+        "RES": [], "DNWELL": [],
+    }
+    labels = {"DIFF": {"sub!": (25, 25, 25, 25), "other": (225, 25, 225, 25)}}
+    resolver = template.with_geometry(raw, labels=labels)
+    definition = resolver.definitions["ptaparea"]
+    assert definition.operations[0] == ("tagged", ("sub!", "DIFF"))
+    assert drc.parse_rects(resolver._tagged("sub!", resolver._source("DIFF"), "DIFF")).tolist() == [[0, 0, 100, 100]]
+
+
+def test_ihp_tagged_rejects_unsupplied_wrong_and_off_paint_labels() -> None:
+    from pijl_silicon.drc.derived import DerivedLayerResolver, UnresolvedSelectorError, source_spec
+
+    template = DerivedLayerResolver(source_spec("ihp-sg13g2", "/opt/pdks"), {})
+    raw = {"DIFF": [(0, 0, 100, 100)], "PSD": [(0, 0, 100, 100)],
+           "SUBCUT": [(0, 0, 100, 100)]}
+    with pytest.raises(UnresolvedSelectorError, match="tagged 'sub!'.*requires Magic text labels"):
+        template.with_geometry(raw).evaluate("ptaparea")
+    for labels in ({}, {"DIFF": {"SUB!": (25, 25, 25, 25)}},
+                   {"DIFF": {"sub!": (125, 25, 125, 25)}}):
+        resolver = template.with_geometry(raw, labels=labels)
+        assert resolver._tagged("sub!", resolver._source("DIFF"), "DIFF").size == 0

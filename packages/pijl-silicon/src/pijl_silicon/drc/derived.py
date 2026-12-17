@@ -299,7 +299,8 @@ class _CifParser:
 class DerivedLayerResolver:
     """Compile and execute a selected Magic CIF input style exactly in order."""
 
-    def __init__(self, spec: SourceSpec, raw_geometry: Mapping[str, Any]):
+    def __init__(self, spec: SourceSpec, raw_geometry: Mapping[str, Any],
+                 labels: Mapping[str, Any] | None = None) -> None:
         self.spec = spec
         tech_text = spec.tech.read_text(encoding="utf-8")
         cifin_text = spec.cifin.read_text(encoding="utf-8")
@@ -507,13 +508,16 @@ class DerivedLayerResolver:
                 self.derived_synonyms[alias] = target
         self.raw_geometry: dict[str, np.ndarray] = {}
         self._pending_raw = dict(raw_geometry)
+        self.labels: dict[str, list[tuple[str, np.ndarray]]] | None = None
+        self.set_labels(labels)
         self.geometry: dict[str, np.ndarray] = {}
         self.evaluating: set[str] = set()
         self.evaluated: set[str] = set()
         self.hierarchical = False
         self.incoming_copyups: set[str] = set()
 
-    def with_geometry(self, raw_geometry: Mapping[str, Any]) -> "DerivedLayerResolver":
+    def with_geometry(self, raw_geometry: Mapping[str, Any],
+                      labels: Mapping[str, Any] | None = None) -> "DerivedLayerResolver":
         """Reuse parsed installed declarations with a fresh geometry binding.
 
         The source parser is deterministic and immutable after construction;
@@ -544,6 +548,8 @@ class DerivedLayerResolver:
         clone.source_hashes = self.source_hashes
         clone.raw_geometry = {}
         clone._pending_raw = dict(raw_geometry)
+        clone.labels = None
+        clone.set_labels(labels)
         clone.geometry = {}
         clone.evaluating = set()
         clone.evaluated = set()
@@ -597,6 +603,71 @@ class DerivedLayerResolver:
             result = parse_rects(geometry)
         self.raw_geometry[name] = result
         return result
+
+    def set_labels(self, labels: Mapping[str, Any] | None) -> None:
+        """Bind exact Magic label text and rectangles by CIF source.
+
+        ``None`` means that labels were not transported and is intentionally
+        different from an empty mapping.  A ``tagged`` operation cannot safely
+        treat missing label evidence as an empty plane.
+        """
+        if labels is None:
+            self.labels = None
+            return
+        bound: dict[str, list[tuple[str, np.ndarray]]] = {}
+        for source, by_text in labels.items():
+            if not isinstance(by_text, Mapping):
+                raise TypeError("CIF labels must map each source to text -> rectangles")
+            records: list[tuple[str, np.ndarray]] = []
+            for text, rectangles in by_text.items():
+                raw = np.asarray(rectangles, dtype=np.int64)
+                if raw.size == 0:
+                    continue
+                if raw.ndim == 1:
+                    raw = raw.reshape(1, 4)
+                if raw.ndim != 2 or raw.shape[1] != 4:
+                    raise ValueError("CIF label geometry must be one rectangle or an Nx4 array")
+                records.extend((str(text), np.asarray(rect, dtype=np.int64)) for rect in raw)
+            bound[str(source)] = records
+        self.labels = bound
+
+    def _tagged(self, tag: str, drawn: np.ndarray, source: str) -> np.ndarray:
+        """Magic CIF ``tagged tag source`` on connected source paint.
+
+        Magic's CIFgen.c finds exact, case-sensitive labels whose rectangles
+        overlap source paint, then propagates through connected source paint.
+        No other layer is allowed to supply tag connectivity.
+        """
+        if self.labels is None:
+            raise UnresolvedSelectorError(
+                f"CIF tagged {tag!r} on {source!r} requires Magic text labels; "
+                "none were supplied to the geometry adapter"
+            )
+        drawn = parse_rects(drawn)
+        if len(drawn) == 0:
+            return drawn
+        records = list(self.labels.get(source, ()))
+        alias = self.aliases.get(source)
+        if alias is not None and alias != source:
+            records.extend(self.labels.get(alias, ()))
+        if not any(text == tag for text, _ in records):
+            return parse_rects([])
+        from .engine import _components
+        selected: list[np.ndarray] = []
+        for component in _components(drawn):
+            for text, label_rect in records:
+                if text != tag:
+                    continue
+                # CIFgen's overlap test is inclusive, including point labels.
+                if np.any((component[:, 0] <= label_rect[2])
+                          & (component[:, 2] >= label_rect[0])
+                          & (component[:, 1] <= label_rect[3])
+                          & (component[:, 3] >= label_rect[1])):
+                    selected.append(component)
+                    break
+        if not selected:
+            return parse_rects([])
+        return parse_rects(np.concatenate(selected, axis=0))
 
     def _source(self, name: str) -> np.ndarray:
         if name in self.check_definitions:
@@ -802,7 +873,10 @@ class DerivedLayerResolver:
             for current in self.definition_sequences.get(name, (definition,)):
                 result = self._merge(self._source(s) for s in current.sources)
                 for operation, operand in current.operations:
-                    if operation == "or":
+                    if operation == "tagged":
+                        tag, source = operand
+                        result = self._tagged(str(tag), self._source(str(source)), str(source))
+                    elif operation == "or":
                         result = self._merge([result, *(self._source(s) for s in operand)])
                     elif operation == "and":
                         result = self._and(result, self._merge(self._source(s) for s in operand))
