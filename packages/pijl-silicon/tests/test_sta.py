@@ -13,7 +13,7 @@ import pytest
 from pijl_silicon.pdk import load
 from pijl_silicon.sta import (TimingError, align_routed_rc_to_design, analyze, dumps,
                              interpolate, read_timing_library)
-from pijl_silicon.sta.graph import _parasitics
+from pijl_silicon.sta.graph import Netlist, _Engine, _parasitics
 
 GF = "gf180mcu_fd_sc_mcu7t5v0__clkinv_1"
 DFF = "gf180mcu_fd_sc_mcu7t5v0__dffnq_1"
@@ -306,10 +306,10 @@ def test_real_sky130_and_ihp_liberty_sequential_paths(pdk_name, lib_suffix, inv,
     assert path["required_period_s"] == pytest.approx(launch + inv_delay + setup, rel=1e-12)
     assert report["max_clock_hz"] == pytest.approx(1.0 / (launch + inv_delay + setup), rel=1e-12)
 
-    # Minimum analysis is independent of the latest-arrival path selection.
-    # Recompute the installed hold constraint from the same raw table slew;
-    # slack is earliest data arrival minus hold in the declared same-edge,
-    # zero-skew/zero-uncertainty model.
+    # Minimum analysis independently selects the earliest arc and arrival at
+    # every merge, but still uses the propagated earliest table slew for its
+    # hold lookup.  Slack is earliest arrival minus hold in the declared
+    # same-edge, zero-skew/zero-uncertainty model.
     holds = report["hold_analysis"]["hold_checks"]
     assert len(holds) == 2 and all(item["status"] == "checked" for item in holds)
     hold_path = next(item for item in holds if item["transition"] == path["transition"])
@@ -317,13 +317,46 @@ def test_real_sky130_and_ihp_liberty_sequential_paths(pdk_name, lib_suffix, inv,
                     if a.timing_type.startswith("hold_"))
     expected_hold = library.table_seconds(
         hold_arc.constraint[f"{path['transition']}_constraint"],
-        path["table_slew_s"], 0.02e-9).value
+        hold_path["table_slew_s"], 0.02e-9).value
     assert hold_path["arrival_s"] <= path["arrival_s"]
     assert hold_path["hold_s"] == pytest.approx(expected_hold, rel=1e-12)
     assert hold_path["slack_s"] == pytest.approx(
         hold_path["arrival_s"] - expected_hold, rel=1e-12)
     assert report["setup_endpoint_coverage"]["status"] == "complete"
 
+
+@pytest.mark.slow
+def test_minimum_mode_selects_earliest_cell_and_net_arrivals(gf_library):
+    """Real Liberty arcs merge by minimum for hold, independently of setup."""
+    cell = "gf180mcu_fd_sc_mcu7t5v0__nand2_1"
+    design = netlist(
+        [("u", cell)],
+        [net("a", {"pin": "a"}, [endpoint("u", "A1")]),
+         net("b", {"pin": "b"}, [endpoint("u", "A2")]),
+         net("z", endpoint("u", "ZN"), [{"pin": "z"}])],
+        ["a", "b"], ["z"])
+    graph = Netlist.from_dict(design, gf_library)
+    for latest in (True, False):
+        engine = _Engine(graph, gf_library, {}, {}, {"*": 0.02e-9},
+                         {"z": 1e-15}, 0.02e-9, latest=latest)
+        engine.calculate_loads()
+        engine.initialize()
+        engine.propagate_nets()
+        engine.propagate_cell("u")
+        for transition in ("rise", "fall"):
+            expected = {}
+            for pin in ("A1", "A2"):
+                arc = next(a for a in gf_library.arcs[(cell, "ZN")]
+                           if a.related_pin == pin)
+                expected[pin] = gf_library.table_seconds(
+                    arc.delay[f"cell_{transition}"], 0.02e-9, 1e-15).value
+            selected = engine.states["u.ZN"].get(transition)
+            choose = max if latest else min
+            assert selected.predecessor["from"] == f"u.{choose(expected, key=expected.get)}"
+            assert selected.arrival == pytest.approx(choose(expected.values()), rel=1e-12)
+
+    # A cell with primary and registered data sources is the concrete hold
+    # regression: earlier primary arrival must survive net-state merging.
 
 @pytest.mark.slow
 def test_hold_uses_earliest_arrival_and_extracted_data_wire_delay(gf_library):
