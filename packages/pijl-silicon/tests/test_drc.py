@@ -1456,3 +1456,23 @@ def test_installed_ihp_contbar_hint_excludes_square_contacts():
     np.testing.assert_array_equal(
         result, np.asarray([(0, 300, 320, 460)], dtype=np.int64)
     )
+
+
+def test_sky130_lu_pwell_in_dnwell_is_cif_drc_templayer():
+    # sky130A-cifout.tech style drc:801-802 defines this private LU operand
+    # as DNWELL minus NWELL.  ntap_missing consumes it at line 910; it is not
+    # a CALMA raw input, an empty implicit read plane, or a public alias.
+    resolver = drc.derived.DerivedLayerResolver(
+        drc.derived.source_spec("sky130", "/opt/pdks"),
+        {"DNWELL": [(0, 0, 200, 200)], "NWELL": [(0, 0, 100, 100)]},
+    )
+    assert "pwell_in_dnwell" not in resolver.raw_identities
+    assert "pwell_in_dnwell" not in resolver.implicit_read_planes
+    expected = np.asarray(
+        [(0, 100, 200, 200), (100, 0, 200, 100)], dtype=np.int64
+    )
+    np.testing.assert_array_equal(resolver.selector("pwell_in_dnwell"), expected)
+    # Selection is deterministic and reuses the completed source-backed plane.
+    np.testing.assert_array_equal(resolver.selector("pwell_in_dnwell"), expected)
+    with pytest.raises(drc.engine.UnresolvedSelectorError):
+        resolver.selector("pwell_in_dnwell_not_declared")
