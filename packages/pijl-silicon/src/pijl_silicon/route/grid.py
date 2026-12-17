@@ -69,17 +69,32 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
         coords[layer.index] = (xs, ys, {x: i for i, x in enumerate(xs)},
                                {y: i for i, y in enumerate(ys)})
     access = {(l, tuple(b)) for l, b in access}
+    by_name = {x.name.lower(): x.index for x in layers}
+
+    def via_geometry(a):
+        model = vias.get(tuple(sorted((a[0], a[0] + 1))))
+        if model is None:
+            return ()
+        shapes = []
+        for name, rect in model.rectangles:
+            layer = by_name.get(name.lower())
+            if layer is None:
+                continue  # cut layers have no wire-spacing geometry
+            x0, y0, x1, y1 = rect
+            shapes.append((layer, (a[1] + round(x0 * unit), a[2] + round(y0 * unit),
+                                   a[1] + round(x1 * unit), a[2] + round(y1 * unit))))
+        return tuple(shapes)
 
     def wire_box(a, b):
         half = max(1, round(layers[a[0]].width * unit)) / 2
         return (min(a[1], b[1]) - half, min(a[2], b[2]) - half,
                 max(a[1], b[1]) + half, max(a[2], b[2]) + half)
 
-    def clear_on_layer(layer, geometry, a, b=None, via=False):
+    def clear_on_layer(layer, geometry, a, b=None, via=False, prior_vias=()):
         # Only the part of a wire/via actually inside its terminal is exempt.
         # Exempting the whole candidate whenever one endpoint is on a pin lets
         # a long access wire cross unrelated OBS/pins without a spacing check.
-        own = []
+        own = [raw for l, raw in prior_vias if l == layer]
         # Only actual terminal rectangles containing an endpoint are exempt.
         # Never stretch that exemption to the remote endpoint: doing so would
         # hide foreign pins/OBS crossed by the middle of a long access wire.
@@ -114,18 +129,26 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
         # handles positive-width candidates separately.
         if not parts and not own:
             parts = [geometry]
-        candidates = blockers.get(layer, ())
+        candidates = list(blockers.get(layer, ()))
+        candidates.extend(raw for l, raw in prior_vias if l == layer)
         if isinstance(candidates, dict):
             candidates = candidates.values()
-        # Remove own geometry before terminal partitioning can turn its pin
-        # shadow into a self-blocker on the outgoing access-wire fragment.
-        # Foreign geometry is never filtered or exempted.
-        candidates = [obstacle for obstacle in candidates
-                      if owner(obstacle) is None or owner(obstacle) != net]
         clearance = max(0, round(layers[layer].spacing * unit))
         for part in parts:
             for obstacle in candidates:
+                # Ignore only geometry owned by this net, after the own
+                # terminal intersection partition.  Pre-filtering candidates
+                # changes the partition and can split an otherwise valid
+                # access wire into spurious spacing fragments.  Foreign
+                # geometry is never filtered or exempted.
+                if owner(obstacle) is not None and owner(obstacle) == net:
+                    continue
                 raw = box(obstacle)
+                if any(raw == own_box for own_box in own):
+                    # A via pad overlapping its incident wire is connected;
+                    # its already-subtracted intersection needs no recheck.
+                    if overlap(raw, geometry):
+                        continue
                 other = (raw[0] - clearance, raw[1] - clearance,
                          raw[2] + clearance, raw[3] + clearance)
                 if overlap(part, other):
@@ -136,7 +159,7 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
         geometry = wire_box(a, b)
         return clear_on_layer(a[0], geometry, a, b)
 
-    def via_clear(a, b):
+    def via_clear(a, b, prior_vias=()):
         model = vias.get(tuple(sorted((a[0], b[0]))))
         if model is None:
             return False
@@ -146,7 +169,6 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
             coordinate = a[1] if layer.direction == "VERTICAL" else a[2]
             if (coordinate - base) % step:
                 return False
-        by_name = {x.name.lower(): x.index for x in layers}
         for name, rect in model.rectangles:
             if name.lower() not in by_name:
                 continue  # cut layers are validated against cuts separately
@@ -154,13 +176,14 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
             x0, y0, x1, y1 = rect
             geometry = (a[1] + round(x0 * unit), a[2] + round(y0 * unit),
                         a[1] + round(x1 * unit), a[2] + round(y1 * unit))
-            if not clear_on_layer(layer, geometry, a, b, via=True):
+            if not clear_on_layer(layer, geometry, a, b, via=True, prior_vias=prior_vias):
                 return False
         return True
 
     serial = 0
     cost = {start: 0}
     parent = {start: None}
+    path_vias = {start: ()}
     queue = [(0, 0, 0, start)]
     seen = set()
     while queue:
@@ -205,13 +228,14 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
                     continue
                 extra = abs(q[1] - x) + abs(q[2] - y)
             else:
-                if not via_clear(p, q):
+                if not via_clear(p, q, path_vias[p]):
                     continue
                 extra = round(2 * layers[layer].pitch * unit)
             new = cost[p] + extra
             if new < cost.get(q, 10**30):
                 cost[q] = new
                 parent[q] = p
+                path_vias[q] = path_vias[p] + (via_geometry(p) if q[0] != layer else ())
                 serial += 1
                 heuristic = (abs(q[1] - end[1]) + abs(q[2] - end[2])
                              + abs(q[0] - end[0]) * round(2 * layers[layer].pitch * unit))

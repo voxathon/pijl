@@ -686,6 +686,31 @@ def test_physical_wrapper_rejects_shared_primitive_port_names():
     with pytest.raises(ValueError, match="physical top port 'X' is shared"):
         physical_port_names(placed, process.name)
 
+def test_same_net_via_pads_are_path_geometry_not_invisible():
+    """A later stacked via must clear an earlier via on its own path."""
+    from pijl_silicon.route import ViaGeometry
+    layers = (RoutingLayer("li1", 0, "VERTICAL", 4.6, 2.3, 0.17, 0.17),
+              RoutingLayer("met1", 1, "HORIZONTAL", 3.4, 1.7, 0.14, 0.14),
+              RoutingLayer("met2", 2, "VERTICAL", 4.6, 2.3, 0.14, 0.15))
+    vias = {
+        (0, 1): ViaGeometry("mcon", "li1", "met1", "mcon", (
+            ("li1", (-0.085, -0.085, 0.085, 0.085)),
+            ("met1", (-0.145, -0.115, 0.145, 0.115)),
+            ("mcon", (-0.085, -0.085, 0.085, 0.085)))),
+        (1, 2): ViaGeometry("via", "met1", "met2", "via", (
+            ("met1", (-0.16, -0.13, 0.16, 0.13)),
+            ("met2", (-0.13, -0.16, 0.13, 0.16)),
+            ("via", (-0.075, -0.075, 0.075, 0.075)))),
+    }
+    start = Point(0, 390, 2150)
+    end = Point(2, 460, 3060)
+    path = route_two(start, end, layers, vias, 1000, (0, 0, 5520, 32640),
+                     {}, net="signal")
+    # The direct 70-DBU jog places disjoint met1 via pads only 80 DBU apart.
+    assert path != [start, Point(1, 390, 2150), Point(1, 460, 2150),
+                    Point(1, 460, 3060), end]
+
+
 def test_same_net_terminal_shadow_does_not_block_its_own_access():
     """A one-DBU connection site must not fence off its own outgoing wire."""
     layers = (RoutingLayer("met1", 0, "HORIZONTAL", 1.0, 0.0, 0.1, 0.1),)
