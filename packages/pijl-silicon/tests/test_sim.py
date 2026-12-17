@@ -1240,3 +1240,56 @@ def test_real_reset_sequence_preserves_red_asynchronous_reset_mismatch(
     assert [row["observed"]["Q"]["value"] for row in report["measured"]] == [
         "X", "X", "X", "0"]
     assert report["ok"] is True  # convergence does not mean functional match
+
+
+
+def test_multiple_sample_times_share_one_persistent_switch_state():
+    from pijl_silicon.sim.transient import (
+        REFERENCE_SCHEMA, compare_transient_levels, sequential_events)
+    events = [{"D": 0, "CLK": 0}, {"D": 0, "CLK": 1},
+              {"D": 1, "CLK": 0}, {"D": 1, "CLK": 1}]
+    candidate = sequential_events(
+        "gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__dffq_1", events, {"Q": "Q"},
+        sample_offsets_s=(2e-9, 8e-9), event_period_s=10e-9,
+        pdk_root="/opt/pdks")
+    reference = {key: candidate[key] for key in (
+        "family", "cell", "inputs", "observations", "event_period_s",
+        "sample_offsets_s")}
+    measured = []
+    for index, event in enumerate(events):
+        volts = 0.0 if index < 3 else 1.8
+        measured.append({"index": index, "inputs": {key: str(value)
+                        for key, value in event.items()}, "samples": [
+            {"time_s": index * 10e-9 + offset,
+             "observed_volts": {"Q": volts}} for offset in (2e-9, 8e-9)]})
+    reference.update(schema=REFERENCE_SCHEMA, valid=True, measured=measured)
+    comparison = compare_transient_levels(
+        candidate, reference, low_volts=0.36, high_volts=1.44)
+    assert comparison["sample_count"] == 8
+    # Both initial samples retain X; later events agree at both requested times.
+    assert [item["event"] for item in comparison["mismatches"]] == [0, 0]
+    assert [item["time_s"] for item in comparison["mismatches"]] == [2e-9, 8e-9]
+
+
+@pytest.mark.slow
+def test_gf180_dff_history_against_integrated_independent_transient(tmp_path):
+    """All events compared; ordinary DFF differs only at analog initial DC."""
+    ngspice_transient = pytest.importorskip("ngspice_transient")
+    from pijl_silicon.sim.transient import sequential_events
+    events = [{"D": 0, "CLK": 0}, {"D": 0, "CLK": 1},
+              {"D": 1, "CLK": 0}, {"D": 1, "CLK": 1},
+              {"D": 0, "CLK": 1}, {"D": 0, "CLK": 0}]
+    candidate = sequential_events(
+        "gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__dffq_1", events, {"Q": "Q"},
+        sample_offsets_s=(8e-9,), event_period_s=10e-9, pdk_root="/opt/pdks")
+    result = ngspice_transient.compare(
+        Path("/opt/pdks"), candidate, evidence=tmp_path, timeout_s=120.0)
+    (tmp_path / "comparison.json").write_text(json.dumps(result, indent=2))
+    assert result["reference_valid"], result["reference"]["errors"]
+    comparison = result["comparison"]
+    assert comparison["sample_count"] == 6
+    # Keep power-up X visible: no event filtering or analog initialization.
+    assert comparison["mismatch_count"] == 1, json.dumps(comparison, indent=2)
+    assert comparison["mismatches"][0]["event"] == 0
+    assert comparison["mismatches"][0]["switch"] == "X"
+    assert comparison["mismatches"][0]["reference_level"] == "0"
