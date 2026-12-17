@@ -60,9 +60,27 @@
   PYTHONPATH=packages/pijl-silicon/src uv run --no-project --with numpy --with
   pytest python -m pytest -q packages/pijl-silicon/tests/test_geom.py` returned
   **RC0; 4 passed, 0 failed, 0 skipped, 0 xfailed; 0.24s pytest / 1s shell**.
-* **Suite remains IN PROGRESS and RED:** 135/458 collected tests have completed
-  in eight chunks: 128 passed and 2 failed, with 323 not yet run. Stage 0 is
-  not green. Later fixes do not change these fixed-baseline results.
+* `test_lef.py`: exact command `PDK_ROOT=/opt/pdks
+  PYTHONPATH=packages/pijl-silicon/src uv run --no-project --with numpy --with
+  pytest python -m pytest -q packages/pijl-silicon/tests/test_lef.py` returned
+  **RC0; 6 passed, 0 failed, 0 skipped, 0 xfailed; 2.92s pytest / 3s shell**.
+* `test_lib.py`: exact command `PDK_ROOT=/opt/pdks
+  PYTHONPATH=packages/pijl-silicon/src uv run --no-project --with numpy --with
+  pytest python -m pytest -q packages/pijl-silicon/tests/test_lib.py` returned
+  **RC0; 6 passed, 0 failed, 0 skipped, 0 xfailed; 26.02s pytest / 27s shell**.
+* `test_oracle.py`: exact command `PDK_ROOT=/opt/pdks
+  PYTHONPATH=packages/pijl-silicon/src uv run --no-project --with numpy --with
+  pytest python -m pytest -q packages/pijl-silicon/tests/test_oracle.py`
+  returned **RC1; 67 passed, 1 failed, 1 skipped, 0 xfailed, 3 subtests
+  passed; 85.88s pytest / 86s shell**. RED:
+  `test_real_cell_drc_comparison_preserves_execution_blocker` expected
+  `report["counts"]["ours_errors"] == 1` but observed **0** at line 481. This
+  is the unchanged stale execution-blocker expectation, not a claim of
+  physical DRC agreement.
+* **Suite remains IN PROGRESS and RED:** 215/458 collected tests have completed
+  in ten chunks: 207 passed, 3 failed and 1 skipped, plus 3 passing subtests,
+  with 243 not yet run. Stage 0 is not green. Later fixes do not change these
+  fixed-baseline results.
 
 ## 2026-12-16 — current-main ledger and GF180 raw-CIF adapter handoff (silicon-core/bb5d)
 
