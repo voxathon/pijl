@@ -100,6 +100,16 @@ def extract_cmos(source, pdk, top):
         if a != b:
             parent[max(a, b)] = min(a, b)
 
+    # Contacts connect their crossed layers; they are not a substitute for
+    # same-layer connectivity.  Routed GDS writers commonly retain cell pin
+    # geometry and a wire as separate, positively overlapping polygons.  The
+    # layer masks are unioned above, but each union can still contain disjoint
+    # islands.  They become connected when overlapping polygons on that same
+    # layer are flattened into one cell pin or routed wrapper.
+    for index, region in enumerate(conducting):
+        for other in range(index):
+            if kinds[index] == kinds[other] and touches_positive(region, conducting[other]):
+                join(index, other)
     for contacts, _ in contact_specs:
         for contact in contacts:
             reached = [i for i, region in enumerate(conducting) if touches_positive(contact, region)]
