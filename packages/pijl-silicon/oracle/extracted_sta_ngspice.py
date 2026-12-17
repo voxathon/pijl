@@ -325,13 +325,17 @@ def compare(work: Path, candidate: Path | None = None) -> dict[str, Any]:
         ref = reference["references"][transition]
         # Arrival is the whole a->y path, including both RC wire contributions.
         candidate_delay = output["arrival_s"]
+        input_rc_delay = report["pins"]["inverter/3.I"][transition]["arrival_s"]
         values[transition] = {
             "path_delay_s": {"candidate": candidate_delay, "reference": ref["path_delay_s"]},
             "output_slew_s": {"candidate": output["slew_s"], "reference": ref["output_slew_s"]},
             "cell_delay_s": {"candidate": arc["delay_s"], "reference": ref["cell_delay_s"]},
-            "input_rc_delay_s": {"candidate": report["pins"]["inverter/3.I"][transition]["arrival_s"],
+            "input_rc_delay_s": {"candidate": input_rc_delay,
                                  "reference": ref["input_rc_delay_s"]},
-            "output_rc_delay_s": {"candidate": output["arrival_s"] - arc["delay_s"],
+            # Port arrival already includes the a->I input wire delay.
+            # Subtract it as well as the cell delay; otherwise this metric
+            # silently counts the input RC contribution a second time.
+            "output_rc_delay_s": {"candidate": output["arrival_s"] - arc["delay_s"] - input_rc_delay,
                                   "reference": ref["output_rc_delay_s"]},
             "arc_extrapolated": arc.get("extrapolated", []),
             "candidate_raw": {"arc_delay_s": arc["delay_s"], "arc_slew_s": arc["output_slew_s"],

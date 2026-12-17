@@ -2215,8 +2215,8 @@ def test_extracted_comparator_retains_red_slew_and_missing_oracle():
                               "fall": {"arrival_s": 10e-12}},
             "inverter/3.ZN": {"fall": {"arrival_s": 110e-12},
                                "rise": {"arrival_s": 110e-12}},
-            "y": {"fall": {"arrival_s": 102e-12, "slew_s": 60e-12},
-                  "rise": {"arrival_s": 102e-12, "slew_s": 60e-12}},
+            "y": {"fall": {"arrival_s": 112e-12, "slew_s": 60e-12},
+                  "rise": {"arrival_s": 112e-12, "slew_s": 60e-12}},
         },
         "thresholds": {
             "input_threshold_pct_rise": 50, "input_threshold_pct_fall": 50,
@@ -2249,6 +2249,12 @@ def test_extracted_comparator_retains_red_slew_and_missing_oracle():
         assert len(result["errors"]) == 2
         assert all("output_slew_s" in error for error in result["errors"])
         assert result["tolerance"] == {"relative": 0.10, "absolute_s": 5e-12}
+        # a->I is 10 ps, I->ZN is 100 ps, and ZN->y is 2 ps; total 112 ps.
+        # Port arrival must not make the output RC metric include a->I again.
+        for edge in ("rise", "fall"):
+            assert result["details"][edge]["output_rc_delay_s"]["candidate"] == pytest.approx(2e-12)
+            assert result["details"][edge]["path_delay_s"]["candidate"] == pytest.approx(112e-12)
+            assert result["details"][edge]["cell_delay_s"]["candidate"] == pytest.approx(100e-12)
         (work / "reference.json").write_text(json.dumps({"status": "error"}), encoding="utf-8")
         with pytest.raises(Exception):
             module.compare(work)

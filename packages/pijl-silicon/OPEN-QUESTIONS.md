@@ -3345,3 +3345,71 @@ hence `negative_control_detected=false`. Neither this correction nor the new
 probe touches `layout_verification.py` or that test. This failure is recorded
 rather than normalized away; no broad repair was attempted in this bounded
 assignment.
+
+## Bounded oracle disposition on main 80a73445e7 (oracle/110f, 2026-12-17)
+
+This is evidence-only, not OQ-017 diagnosis (the 2026-12-16 proctor directive
+forbids further OQ-017 diagnosis), not a new skip, and not a tolerance,
+expectation, fixture, stage, parity, RV32E or sign-off change. The official
+OQ-017 comparison and its authorized skip remain unchanged and RED.
+
+### Inherited non-slow test_oracle failure
+
+On exact main 80a73445e7 with
+`PDK_ROOT=/opt/pdks PYTHONPATH=src uv run --no-project --with numpy --with pytest python -m pytest tests/test_oracle.py -q -m 'not slow' --tb=long`
+the inherited result is **81 passed, 25 deselected in 2.11s**, not 79/1/25.
+The old isolated failure
+`ArbitraryLayoutOracleTests::test_overall_valid_failure_names_drc_despite_lvs_and_negative_success`
+was caused by its single-device mock becoming an invalid removed-device
+selection once empty-circuit controls were rejected. Commit `f7b2b71e3981`
+already replaced that mock with a two-device variant and added the explicit
+one-device regression
+`test_overall_drc_failure_does_not_turn_a_one_device_open_into_a_match`.
+The old failure is therefore fixed in main, not weakening or skipping a check;
+the focused pre-existing test passes on 80a73445e7 (`1 passed, 105 deselected`).
+
+### Extracted-path GF180 inverter probe (oracle/b62c RED)
+
+Reproduced on exact main 80a73445e7 with
+`PYTHONPATH=src PDK_ROOT=/opt/pdks uv run --no-project --with numpy python oracle/extracted_sta_ngspice.py evidence "$WORK" --json "$WORK/comparison.json"`
+(exit 1): `candidate_valid=true`, `oracle_valid=true`, `agree=false`, and only
+the two unchanged output-slew metrics fail. Fall slew is STA 83.5797382073 ps
+vs real ngspice 36.6478929567 ps (tolerance 5 ps); rise slew is STA
+201.2616757047 ps vs ngspice 88.1960427597 ps (tolerance 8.8196042760 ps).
+All eight other metrics, including both cell and path delays, pass.
+
+One clear local comparator accounting bug was corrected without changing any
+metric, tolerance, deck, or RED result: candidate `output_rc_delay_s` was
+`port_arrival - cell_delay`, which silently double-counted the `a -> inverter/3.I`
+input RC delay (2.5733859313 fs). It now subtracts
+`report["pins"]["inverter/3.I"][transition]["arrival_s"]` as well, matching
+the reference protocol's `path - cell - input_rc` definition. On the real run
+the corrected candidate output-RC delay is approximately 0 fs
+(7.37e-27) versus 4.8147 fs fall / 4.8162 fs rise reference; the 10-metric RED
+set and both slew failures are unchanged. The focused synthetic comparator
+control's internally inconsistent arrival (112 ps now equals 10 + 100 + 2 ps)
+was aligned and additionally asserts the corrected output-RC metric.
+
+Deck/ordering audit evidence: the generated deck instantiates
+`.subckt inverter VSS VDD ZN I VNW VPW` through `XDUT vss vdd zn i vnw vpw`,
+has all four supply sources, includes both exported RC graphs once each, and
+uses the emitted subcircuit's exact pin names. The exported `rc.json` terminals
+map `PIN/a`/`inverter/3/I` and `PIN/y`/`inverter/3/ZN` to distinct nodes;
+`sta.json` uses those same named terminals, so there is no netlist-order,
+supply-name, slew-derate (single 0.5) or load-wiring defect visible.
+A scratch-only zero-wire control that removed every exported `R_`/`C_` card
+from `reference.cir` (leaving DUT, PWL ramp, CLOAD and device extraction
+unchanged) yielded the same real ngspice cell delays and output slews to
+within the stated figures (fall cell delay 132.726839 ps, rise 270.624370 ps;
+fall slew 36.647893 ps, rise 88.196043 ps). The mismatch is therefore not
+caused by the exported RC wiring; it lies in the device/junction models and
+Liberty transition tables, which are outside oracle-owned files and remain
+unchanged RED per the OQ-017 directive. No official deck/reference,
+tolerance, OQ-017 skip, PDK, extraction, STA, route, fixture or score material
+was modified.
+
+Commands after the local comparator correction:
+`PDK_ROOT=/opt/pdks PYTHONPATH=src uv run --no-project --with numpy --with pytest python -m pytest tests/test_oracle.py -q -k 'extracted_adapter or extracted_comparator'`
+= 3 passed, 103 deselected. The real `evidence` command still exits 1 with the
+same two `output_slew_s` errors. All generated artifacts are scratch-only
+under `$XDG_CACHE_HOME`, not committed and not frozen.
