@@ -824,3 +824,24 @@ def test_gf180_cif_grow_shrink_operands_are_absolute_nanometres():
     assert grown.tolist() == [[-145, -145, 365, 365]]
     shrunk = resolver._grow(grown, -140)
     assert shrunk.tolist() == [[-5, -5, 225, 225]]
+
+
+def test_width_does_not_fragment_wide_cross_at_manhattan_t_join():
+    # Every short 200-high strip outside the stem is a violation, while the
+    # full-width material spanning the stem is retained.  The old per-strip
+    # checker also split that center strip into 200-wide false diagnostics.
+    layer = np.array([[0, 0, 1000, 200], [700, -800, 800, 1000]])
+    result = drc.check("rule W width m 230\n", {"m": layer})
+    assert result["ok"] is False
+    assert len(result["violations"]) == 4
+    assert sorted(v["box"] for v in result["violations"]) == [
+        [0, 0, 700, 200], [700, -800, 800, 0],
+        [700, 200, 800, 1000], [800, 0, 1000, 200],
+    ]
+    assert sorted(v["value"] for v in result["violations"]) == [100, 100, 200, 200]
+
+def test_width_still_rejects_isolated_thin_arm_beyond_wide_join():
+    layer = np.array([[0, 0, 1000, 200], [400, 200, 600, 400]])
+    result = drc.check("rule W width m 230\n", {"m": layer})
+    assert result["ok"] is False
+    assert all(v["value"] == 200 for v in result["violations"])
