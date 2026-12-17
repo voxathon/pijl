@@ -842,7 +842,13 @@ class ArbitraryLayoutOracleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             reference = root / "reference.cdl"
-            reference.write_text(".subckt inverter a y\nX0 y a nfet W=1u L=1u\n.ends\n")
+            # The original single-device DRC-vs-LVS mock had one device.
+            # Removing it now correctly rejects an empty-circuit control;
+            # this valid variant retains a second device so netgen's mocked
+            # completed mismatch can exercise the independent DRC gate.
+            reference.write_text(
+                ".subckt inverter a y\nX0 y a nfet W=1u L=1u\n"
+                "X1 y a nfet W=1u L=1u\n.ends\n")
             positive = {"valid": True}
             negative = {"valid": False, "mismatch_valid": True}
             (root / "x.gds").write_bytes(b"not-a-gds; Magic is mocked below")
@@ -868,6 +874,40 @@ class ArbitraryLayoutOracleTests(unittest.TestCase):
             self.assertFalse(report["valid"])
             self.assertIn("Magic DRC is not clean (16 violations)", report["failure"])
             self.assertNotIn("positive LVS", report["failure"])
+
+    def test_overall_drc_failure_does_not_turn_a_one_device_open_into_a_match(self):
+        module = load("layout_verification")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            reference = root / "reference.cdl"
+            reference.write_text(
+                ".subckt inverter a y\nX0 y a nfet W=1u L=1u\n.ends\n")
+            (root / "x.gds").write_bytes(b"not-a-gds; Magic is mocked below")
+            original = module.compare_netlists
+            original_magic = module.execute_magic
+            original_diagnostics = module.interface_diagnostics
+            calls = []
+            module.compare_netlists = lambda *args, **kwargs: (
+                calls.append(Path(args[4]).name) or {"valid": True})
+            module.execute_magic = lambda *args, **kwargs: {
+                "drc": {"clean": False, "drc_count": 16},
+                "extraction": {"valid": True, "netlist": str(root / "x.spice")},
+            }
+            module.interface_diagnostics = lambda *args, **kwargs: {}
+            try:
+                report = module.verify(root / "x.gds", reference, "sky130",
+                                       "inverter", root / "evidence")
+            finally:
+                module.compare_netlists = original
+                module.execute_magic = original_magic
+                module.interface_diagnostics = original_diagnostics
+            self.assertEqual(calls, ["self_match"])
+            self.assertFalse(report["controls"]["open_device_edit"]["selection_valid"])
+            self.assertTrue(report["controls"]["open_device"]["not_attempted"])
+            self.assertFalse(report["negative_control_detected"])
+            self.assertFalse(report["valid"])
+            self.assertIn("Magic DRC is not clean (16 violations)", report["failure"])
+            self.assertIn("negative control selection is invalid", report["failure"])
 
     def test_lvs_predicate_preserves_pin_mismatch_and_no_false_pin_success(self):
         module = load("layout_verification")
