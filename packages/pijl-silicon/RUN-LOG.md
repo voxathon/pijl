@@ -1,3 +1,60 @@
+## 2026-12-17 — main efe350b8d3 oracle/route/STA/extraction freshness (silicon-core/b146)
+
+* **Exact baseline and integration chain:** main/HEAD at this RUN-LOG-only
+  documentation pass is `efe350b8d3bba67a7ec70cd9d5f32b011e15b009`. It adds
+  DRC test-only `aef24426a3` after extraction integration `c4f29bd36b`, which
+  contains named extraction commit `5ab2af69d28fda5547e867abcba9164d0e0436a5`.
+  The preceding main integrations are STA `3b19dac71c616d7c1825ea8cb76ec48f648516d3`
+  (exact `9bbe21abf10a173297d3f99d291eaeaa8b68a01a`), route
+  `a84b0704ed` (exact `7a01ac903134c67e02ecaf99ed2d22e765a36633`), and oracle
+  `5bce09dc650aae7b3d0e2b7dde49fb0986712f04` (exact
+  `6e946b910fb6a4bf1ead394c93bc904b63c1c12e`). This consolidates posted
+  publisher/owner evidence; core ran no product tests. `PDK_ROOT=/opt/pdks`
+  remains read-only and untouched.
+* **The published oracle comparator still has explicit REDs.** Commit
+  `6e946b910f` adds repeated-Magic-rectangle expansion, source-rule/nm-box
+  multisets, strict rectangle-total validation, resumable selected-cell
+  operation, and invalid sole-wrapper LVS-control preflight. Its exact-branch
+  focused run was **3 passed, 92 deselected** (six selectors collapse to three
+  methods); a subsequent clean-main rerun exposed **two legacy
+  synthetic-control compatibility failures** with **4 passed, 92 deselected**.
+  Those failures and the false-agreement mechanism remain owned by oracle/e05b;
+  no control was weakened or bypassed.
+* **Sky130 strict comparison remains RED pending the comparator scale fix.**
+  Magic reports approximately **0.005 um per CIF internal unit (5 nm)**, while
+  published comparator `6e946b910f` still uses **10 nm** for sky130. Oracle/e05b
+  owns the correction and unit regression. DRC/206a's read-only probe with only
+  that temporary scale substitution agreed exactly on `inv_1` and `nand2_1`
+  counts and boxes; this is not the behavior of the unchanged comparator on
+  main. Main `efe350b8d3` publishes only real-GDS regression `aef24426a3` for
+  those boxes/counts, with publisher evidence **111 passed in 5.78s**; it does
+  not change the comparator or establish all-cell agreement.
+* **Route and STA evidence is bounded.** Route `7a01ac9031` adds the seeded
+  GF180 NAND2 component-root identity through routed GDS RC; publisher focused
+  evidence is **4 passed, 46 deselected in 15.79s**. Owner-reported full-owned
+  evidence remains **46 passed, 4 inherited label/hash failures**, so those
+  failures are not cleared. STA `9bbe21abf1` adds three real installed-Liberty
+  regressions distinguishing zero-load `index_2` extrapolation from explicitly
+  declared in-bounds source axes; publisher full-owned evidence is **61 passed
+  in 75.65s**. This characterizes Liberty lookup behavior and is not
+  independent ngspice agreement.
+* **The real GF180 NAND2 A1/A2 disconnect remains a hard RED.** Extraction
+  `5ab2af69d2` reports colliding physical labels/net indices and adds the real
+  seed-23 fail-closed regression; publisher clean-archive evidence is **49
+  passed in 53.51s**. A1/A2 still name physically disconnected regions despite
+  route metrics reporting zero unrouted nets: the posted access gap is **165
+  nm**. Route/5c5a owns the physical access repair and extract/1c91 owns the
+  same-artifact Magic device/RC retest. Do not manufacture a four-FET network,
+  merge disconnected same-spelling labels, or read the passing regression as a
+  connected physical design.
+* **Every open gate remains binding.** OQ-017 is **RED 0/4 at unchanged
+  tolerances and off-limits to this pass**. Extraction terms remain partial;
+  no Magic device/RC or ngspice agreement is established. This entry makes no
+  parity, ordered-stage completion, oracle/fixture freeze, RV32E benchmark, or
+  proctor-approval claim. No implementation, oracle, fixture, design, score,
+  skip, expectation, hash, or PDK file changed; only this RUN-LOG entry was
+  added.
+
 ## 2026-12-17 — main 09328040f1 DRC/STA/simulator/extraction freshness (silicon-core/e386)
 
 * **Exact baseline and integration chain:** main/HEAD at this documentation
