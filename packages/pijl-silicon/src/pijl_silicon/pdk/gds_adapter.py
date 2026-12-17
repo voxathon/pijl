@@ -27,6 +27,7 @@ class GDSGeometry:
     top: str
     dbu_per_um: Fraction
     polygons: dict[str, tuple[np.ndarray, ...]]
+    labels: dict[str, dict[str, tuple[tuple[int, int, int, int], ...]]]
     layer_counts: dict[str, int]
     ignored_identities: tuple[tuple[int, int, int], ...]
     ignored_shapes: int
@@ -36,6 +37,10 @@ class GDSGeometry:
             "top": self.top,
             "dbu_per_um": str(self.dbu_per_um),
             "grid": "integer nanometres",
+            "label_counts": {
+                source: sum(len(rectangles) for rectangles in by_text.values())
+                for source, by_text in sorted(self.labels.items())
+            },
             "layer_counts": self.layer_counts,
             "ignored_identities": [
                 {"layer": layer, "datatype": datatype, "shapes": count}
@@ -152,18 +157,48 @@ def gds_polygons(pdk: "Pdk", source, deck, *, top: str | None = None,
     target = Fraction(dbu_per_um)
     if target <= 0:
         raise ValueError("target DBU/um must be positive")
-    layout = convert_to_dbu(flatten_gds(library, top), target)
+    # GDS TEXT is physical evidence, not a drawn polygon.  Ask the I/O
+    # flattener to retain it, then bind it only through installed CALMA text
+    # declarations.  In particular, no text is inferred from net names or
+    # fabricated for a tagged selector such as IHP's DIFF ``sub!``.
+    layout = convert_to_dbu(flatten_gds(library, top, include_text=True), target)
     raw_rectangles: dict[tuple[int, int], list[np.ndarray]] = defaultdict(list)
+    raw_labels: dict[str, dict[str, list[tuple[int, int, int, int]]]] = {}
+    # Use the declarations' complete source-name inventory rather than layer
+    # spelling to recognize annotation streams.  A CALMA identity may have a
+    # primary name plus aliases (including ``text``/``noport`` modifiers).
+    text_identities = {
+        identity for identity, names in source_names.items()
+        if any(name in resolver.label_sources for name in names)
+    }
     ignored: Counter[tuple[int, int]] = Counter()
     for shape in layout.shapes:
         identity = (shape.layer, shape.datatype)
         if identity not in physical_identities:
             ignored[identity] += 1
             continue
+        if shape.kind == "text":
+            if shape.text is None:
+                raise ValueError(f"GDS text on raw source {identity[0]}/{identity[1]} has no string")
+            if len(shape.points) != 1:
+                raise ValueError(f"GDS text on raw source {identity[0]}/{identity[1]} must have one anchor")
+            if identity not in text_identities:
+                ignored[identity] += 1
+                continue
+            x, y = (int(value) for value in shape.points[0])
+            point = (x, y, x, y)
+            for name in source_names[identity]:
+                raw_labels.setdefault(name, {}).setdefault(shape.text, []).append(point)
+            continue
         if shape.kind == "boundary":
             raw_rectangles[identity].append(np.asarray(shape.points, dtype=np.int64))
         elif shape.kind == "path":
             raw_rectangles[identity].extend(_flush_path_polygons(shape))
+        elif shape.kind == "node":
+            # Nodes have no rectangle or text string.  They are not Magic
+            # labels and remain explicitly inventoried, never converted.
+            ignored[identity] += 1
+            continue
         else:
             raise ValueError(
                 f"GDS {shape.kind} on raw source {identity[0]}/{identity[1]} "
@@ -183,11 +218,15 @@ def gds_polygons(pdk: "Pdk", source, deck, *, top: str | None = None,
         for identity, names in source_names.items()
         for name in names
     }
+    labels = {
+        source: {text: tuple(rectangles) for text, rectangles in sorted(by_text.items())}
+        for source, by_text in sorted(raw_labels.items())
+    }
     _bind_sky130_coreli(resolver)
     # A complete raw layout legitimately contains layers this particular deck
     # does not reference. This relaxes only the raw-stream completeness check:
     # resolve_deck still requires every requested selector to resolve exactly.
-    resolved = resolver.with_geometry(raw_geometry).resolve_deck(
+    resolved = resolver.with_geometry(raw_geometry, labels=labels).resolve_deck(
         deck, allow_unused=True
     )
     result = {
@@ -199,6 +238,7 @@ def gds_polygons(pdk: "Pdk", source, deck, *, top: str | None = None,
         top=layout.top,
         dbu_per_um=target,
         polygons=result,
+        labels=labels,
         layer_counts=counts,
         ignored_identities=tuple(
             (layer, datatype, count) for (layer, datatype), count in sorted(ignored.items())
