@@ -652,3 +652,21 @@ def test_single_cell_core_is_not_inflated_by_boundary_track_count():
     assert result.dumps_def() == place(
         load("gf180mcu"), json.loads(source.read_text()), seed=0,
         iterations=0).dumps_def()
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("design_name", ["ripple_adder_32", "alu", "register_file"])
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_ihp_large_generic_ladder_is_legal_and_byte_deterministic(design_name, seed):
+    """Close the former IHP 18/33 coverage gap on the generic ladder.
+
+    This deliberately uses the full default annealing schedule, rather than
+    reducing iterations: both complete JSON and DEF outputs must repeat byte
+    for byte and each independent placement must satisfy geometric validity.
+    """
+    result = place(load("ihp-sg13g2"), ladder(design_name), seed=seed)
+    again = place(load("ihp-sg13g2"), ladder(design_name), seed=seed)
+    assert result.dumps_json() == again.dumps_json()
+    assert result.dumps_def() == again.dumps_def()
+    assert validity(result)["valid"], validity(result)["errors"]
+    assert validity(again)["valid"], validity(again)["errors"]
