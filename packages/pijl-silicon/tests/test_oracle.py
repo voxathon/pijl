@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from decimal import Decimal
 
 import pytest
 
@@ -1822,3 +1823,80 @@ def test_real_generic_gf180_transient_reference(tmp_path):
     assert result["analysis"] == "independent-persistent-transient-settled-levels-not-delay-or-waveform"
     assert (tmp_path / "reference.cir").is_file()
     assert (tmp_path / "ngspice.stdout.txt").is_file()
+
+
+def test_magic_cell_rc_parser_scales_and_rejects_missing_execution(tmp_path):
+    module = load("magic_cell_rc")
+    text = """version 8.3
+tech demo
+scale 1000 2 0.5
+node \"A\" 250 3.5 10 20 m1 0 0
+substrate \"SUB\" 0 0 0 0 pw 0 0
+cap \"A\" \"SUB\" 1.25
+resist \"A\" \"A#1\" 1250
+"""
+    (tmp_path / "demo.ext").write_text(text, encoding="utf-8")
+    parsed = module.parse_ext(text)
+    assert parsed["nodes"][0]["resistance_ohm"] == "250"
+    assert parsed["nodes"][0]["substrate_capacitance_aF"] == "7.0"
+    assert parsed["coupling_capacitances"][0]["capacitance_aF"] == "2.50"
+    assert parsed["explicit_resist_records"][0]["resistance_ohm"] == "1250"
+    spice = ".subckt demo A\nR0 A A#1 0.25\nC0 A SUB 1f\n.ends\n"
+    assert module.parse_spice_rc(spice) == {
+        "capacitors": [{"name": "C0", "nodes": ["A", "SUB"], "value": "1f", "source_record": "C0 A SUB 1f"}],
+        "resistors": [{"name": "R0", "nodes": ["A", "A#1"], "value": "0.25", "source_record": "R0 A A#1 0.25"}],
+    }
+
+
+@pytest.mark.slow
+def test_real_magic_gf180_inv1_whole_cell_rc(tmp_path):
+    module = load("magic_cell_rc")
+    report = module.run_probe("gf180mcu", module.DEFAULT_CELLS["gf180mcu"],
+                              Path("/opt/pdks"), tmp_path)
+    assert report["magic_valid"], report["log_tail"]
+    assert report["magic_executed"] is True
+    assert report["returncode"] == 0
+    assert len(report["ext"]["nodes"]) == 6
+    assert len(report["ext"]["coupling_capacitances"]) == 10
+    assert len(report["spice_rc"]["capacitors"]) == 15
+    assert report["spice_rc"]["resistors"] == []
+    assert report["coupling_enabled"] is True
+    assert (tmp_path / "gf180mcu_fd_sc_mcu7t5v0__inv_1.ext").is_file()
+    assert (tmp_path / "magic.spice").is_file()
+
+
+def test_magic_cell_rc_missing_execution_cannot_be_valid(tmp_path):
+    module = load("magic_cell_rc")
+    first = module.run_probe("gf180mcu", module.DEFAULT_CELLS["gf180mcu"],
+                             Path("/opt/pdks"), tmp_path)
+    assert first["magic_valid"], first["log_tail"]
+    # Absent execution is invalid even when an evidence directory is reused.
+    second = module.run_probe("gf180mcu", module.DEFAULT_CELLS["gf180mcu"],
+                              Path("/opt/pdks"), tmp_path, run_magic=False)
+    assert second["returncode"] is None
+    assert second["magic_executed"] is False
+    assert second["magic_valid"] is False
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    ("family", "cell", "node_count", "coupling_count", "capacitor_count"),
+    [
+        ("sky130", "sky130_fd_sc_hd__inv_1", 6, 10, 15),
+        ("ihp-sg13g2", "sg13g2_inv_1", 4, 3, 6),
+    ],
+)
+def test_real_magic_inv1_whole_cell_rc_other_pdks(
+    tmp_path, family, cell, node_count, coupling_count, capacitor_count
+):
+    module = load("magic_cell_rc")
+    report = module.run_probe(family, cell, Path("/opt/pdks"), tmp_path)
+    assert report["magic_valid"], report["log_tail"]
+    assert report["returncode"] == 0
+    assert len(report["ext"]["nodes"]) == node_count
+    assert len(report["ext"]["coupling_capacitances"]) == coupling_count
+    assert len(report["spice_rc"]["capacitors"]) == capacitor_count
+    assert report["spice_rc"]["resistors"] == []
+    for name, net in report["ext"]["per_net"].items():
+        assert Decimal(net["lumped_resistance_ohm"]) >= 0, name
+        assert Decimal(net["substrate_capacitance_aF"]) >= 0, name
