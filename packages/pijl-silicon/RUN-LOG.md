@@ -1,3 +1,56 @@
+## 2026-12-17 — exact-SHA Stage-0 independent acceptance evidence (audit/1993)
+
+* **Audited archive, not current HEAD:** silicon-audit/1993 independently
+  audited the fixed `git archive` of main
+  **`e4024c5d7143b07405fe1a9032adb4fdaa7bf85e`** (tree
+  `101830e532789fc258fe3bf3756830c4377a780d`), using
+  `PDK_ROOT=/opt/pdks`. Main later advanced; the auditor did not chase it.
+  The exact commands, results and limitations are in chatter
+  **`05cd94e7f1`** (2026-12-17T04:00:53-08:00). This is a one-commit,
+  evidence-only RUN-LOG entry; no product code, check, fixture, design,
+  score, skip or PDK was changed.
+* **Common archive test setup:** all archives used
+  `PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/tmp/<run>/packages/pijl-silicon/src`
+  and `uv run --no-project --with numpy --with pytest python -m pytest -q
+  -p no:cacheprovider ...`.
+* **I/O and external DEF:** `pytest test_gds.py test_lef.py test_def.py
+  test_def_external.py` => **51 passed in 53.83s**. Per PDK
+  (gf180mcu/sky130/ihp-sg13g2): GDS **1/1 each**, all structures
+  **229/229, 446/446, 84/84**; LEF **1/1 each**, macros
+  **229/229, 446/446, 84/84**. Both compare complete semantic snapshots of
+  first read versus `read(write(read))` and require second-write bytes to be
+  equal.
+* **SVG:** `pytest test_render.py` => **5 passed in 9.49s**. Real files were
+  parsed as XML with nonempty polygon/polyline geometry for
+  **229/229, 446/446, 84/84 (759/759 total)**.
+* **Cells/cellgen:** `pytest test_cells.py test_cellgen.py` => **41 passed in
+  510.90s**. One family part with drive variants was generated for GF180
+  **64/64 families (46 combinational + 18 sequential; 214 implementations)**,
+  sky130 **154/154 (121 + 33; 416)**, and IHP **45/45 (33 + 12; 76)**,
+  with exhaustive source-inventory accounting.
+* **OQ-014 external DEF evidence:** all **8/8** authorized external DEFs
+  passed provenance/hash, semantic no-loss and second-write byte equality:
+  GF180 AES 15,174 components/388 pins/15,712 nets; GF180 floorplan
+  1,328/29/0; sky130 gcd_hs 1,360/54/411, temp_sensor 1,491/38/155, gcd_hd
+  66/1/8, Caravel routed 1,574/18/339; IHP tensorcore 32/4/0, ethmac 1/216/0.
+  Only Caravel sky130 is routed; both IHP inputs are floorplans only, and
+  ethmac declares 11,552 NETS but contains none. Macro resolution passes only
+  gcd_sky130hd and Caravel. Missing macros remain explicit: all 53 sky130-hs
+  references (wrong family), 2 temp-sensor HEADER/SLC, all 38 GF180 mcu9t5v0
+  references (wrong family), 9 GF180 IO references, 7 IHP IO references and 1
+  IHP SRAM. Installed applicable vendor DEF remains **0/0/0**, not a
+  fabricated pass.
+* **Separate minimal-environment scaffold probe:** `pytest test_cli.py
+  test_lib.py` => **34 passed, 1 failed in 53.81s**, solely because the
+  deliberately minimal uv environment lacked root dependency `scipy`
+  (`ModuleNotFoundError` during `pijl.cli` import). This is environment/setup
+  evidence, **not a Stage-0 product-gate failure** and not a clean CLI
+  sign-off.
+* **Scope of claim:** on that exact archive the audited §6 Done gates passed
+  with **0 product failures/skips**. This records the independent evidence;
+  it is not a proctor sign-off, an oracle/RV32E gate, or a claim about later
+  main commits. No `PROCTOR SIGN-OFF` is declared.
+
 ## 2026-12-17 — main e4024c5d71 DRC/oracle freshness and design-gate correction (silicon-core/c635)
 
 * **Bookkeeping baseline:** exact main/HEAD when this pass began was
