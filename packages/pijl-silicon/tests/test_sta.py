@@ -1587,6 +1587,77 @@ def test_gf180_extracted_output_slew_red_is_not_an_rc_graph_mismatch(tmp_path):
 
 
 @pytest.mark.slow
+def test_gf180_output_slew_comparison_uses_a_different_cell_model(tmp_path):
+    """Discriminate the preserved slew RED from its transistor model source.
+
+    This is evidence only: it does not change Liberty mapping or the two RED
+    comparisons above.  The extracted inverter's explicit NFET junction parasitics differ from
+    installed inv_1, which uses the same L=0.6u but no ad/as/pd/ps.
+    Replay the same ideal-load stimulus with the actual installed subcircuit.
+    A matching source model still does not imply a constant threshold factor.
+    """
+    import importlib.util
+    import os
+    import subprocess
+    import sys
+
+    oracle_path = DESIGN_ROOT.parent / "oracle" / "extracted_sta_ngspice.py"
+    spec = importlib.util.spec_from_file_location("sta_model_mismatch_probe", oracle_path)
+    assert spec is not None and spec.loader is not None
+    probe = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(probe)
+    cell = "gf180mcu_fd_sc_mcu7t5v0__inv_1"
+    source = Path("/opt/pdks/gf180mcuA/libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice")
+    spice = source.read_text()
+    assert f".SUBCKT {cell} I ZN VDD VNW VPW VSS\n" in spice
+    assert "X_i_0 ZN I VSS VPW nfet_05v0 W=8.2e-07 L=6e-07\n" in spice
+    assert "X_i_1 ZN I VDD VNW pfet_05v0 W=1.22e-06 L=5e-07\n" in spice
+
+    # Generate the unchanged real extraction/oracle inputs, not a modified
+    # comparison.  Its failure is expected and preserved separately above.
+    env = dict(os.environ, PYTHONPATH=str(DESIGN_ROOT.parent / "src"),
+               PDK_ROOT="/opt/pdks")
+    result = subprocess.run([sys.executable, str(oracle_path), "evidence",
+                             str(tmp_path), "--json", str(tmp_path / "comparison.json")],
+                            cwd=DESIGN_ROOT.parent, env=env, text=True,
+                            capture_output=True, timeout=150)
+    assert result.returncode == 1, result.stdout + result.stderr
+    extracted = (tmp_path / "extracted.spice").read_text()
+    assert "nfet_05v0 ad=0.3608p pd=2.52u as=0.3608p ps=2.52u w=0.82u l=0.6u" in extracted
+
+    models = tmp_path / "models.spice"
+    models.write_text(f".include {source}\n" + extracted)
+    installed_deck = (tmp_path / "installed.cir")
+    deck = (tmp_path / "reference.cir").read_text().replace(
+        "XDUT vss vdd zn i vnw vpw inverter", "XDUT vss vdd zn i vnw vpw installed")
+    deck = deck.replace(str(tmp_path / "extracted.spice"), str(models))
+    deck = deck.replace(str(tmp_path / "wave.dat"), str(tmp_path / "installed-wave.dat"))
+    deck = deck.replace("CLOAD y 0 3.7430000000000003e-15",
+                        "CLOAD zn 0 3.7430000000000003e-15")
+    # Keep only driver-local extraction capacitance and the direct load; this
+    # compares cell models at the same load without the port RC wire.
+    deck = "\n".join(line for line in deck.splitlines()
+                      if not line.startswith(("C_i ", "R_ZN_y ", "C_y "))) + "\n"
+    installed_deck.write_text(deck.replace("\n.end\n", f"\n.subckt installed VSS VDD ZN I VNW VPW\n"
+                               f"XI0 I ZN VDD VNW VPW VSS {cell}\n.ends\n.end\n"))
+    run = subprocess.run(["/usr/bin/ngspice", "-b", str(installed_deck)],
+                         cwd="/opt/pdks/gf180mcuA/libs.tech/ngspice",
+                         text=True, capture_output=True, timeout=60)
+    assert run.returncode == 0, run.stdout + run.stderr
+    rows = probe.read_waveform(tmp_path / "installed-wave.dat")
+    measured = {}
+    for transition, start in (("fall", 100e-12), ("rise", 2.9e-9)):
+        crossings = {pct: probe._cross(rows, 3, 1.8 * pct / 100,
+                                      start, start + 1.5e-9)
+                     for pct in (30, 70)}
+        measured[transition] = abs(crossings[70] - crossings[30]) * 1e12
+    assert measured == pytest.approx({"fall": 57.78498792733357,
+                                      "rise": 138.8632606110496}, rel=1e-10)
+    assert measured["fall"] < 71.56742976425065
+    assert measured["rise"] < 172.21270750973187
+
+
+@pytest.mark.slow
 def test_gf180_output_slew_has_no_source_faithful_threshold_fit(tmp_path, gf_library):
     """Independent-cell controls preserve the output-slew RED disposition.
 
