@@ -121,11 +121,14 @@ quit -noprompt
 
 def _open_one_device(reference: Path, cell: str, destination: Path) -> dict:
     """Remove one transistor instance in exactly the requested subcircuit."""
-    from netgen_controls import remove_one_device
+    from netgen_controls import device_edit_preflight, remove_one_device
     text = reference.read_text(encoding="utf-8")
     modified, removed, line_number = remove_one_device(text, cell)
     destination.write_text(modified, encoding="utf-8")
+    preflight = device_edit_preflight(text, modified, cell)
     return {
+        "edit_preflight": preflight,
+        "selection_valid": preflight["valid"],
         "reference_sha256": sha256(reference),
         "control_sha256": sha256(destination),
         "removed_line_number": line_number,
@@ -312,10 +315,22 @@ def verify(gds: Path, reference: Path | None, family: str, cell: str,
         negative_dir = evidence / "negative_control"
         negative_dir.mkdir(exist_ok=True)
         broken = negative_dir / "reference_open.spice"
-        report["controls"]["open_device_edit"] = _open_one_device(reference, cell, broken)
-        report["controls"]["open_device"] = compare_netlists(
-            broken, extracted, cell, family, negative_dir, netgen=netgen,
-            pdk_root=pdk_root)
+        edit = _open_one_device(reference, cell, broken)
+        report["controls"]["open_device_edit"] = edit
+        if edit["selection_valid"]:
+            report["controls"]["open_device"] = compare_netlists(
+                broken, extracted, cell, family, negative_dir, netgen=netgen,
+                pdk_root=pdk_root)
+        else:
+            # An empty wrapper cannot establish a removed-device control.
+            # Netgen may print unique match plus Not checked; do not launch it
+            # and do not reinterpret that as a detected fault.
+            report["controls"]["open_device"] = {
+                "valid": False, "mismatch_valid": False,
+                "not_attempted": True,
+                "failure": "invalid removed-device control selection: "
+                           + edit["edit_preflight"]["failure"],
+            }
     positive = report["controls"]["self_match"]["valid"]
     negative = report["controls"].get("open_device", {}).get("valid")
     negative_detected = report["controls"].get("open_device", {}).get(
@@ -335,7 +350,12 @@ def verify(gds: Path, reference: Path | None, family: str, cell: str,
     if not positive:
         failures.append("netgen positive LVS did not establish a unique match")
     if not negative_valid:
-        failures.append("netgen removed-device negative control was not detected")
+        edit = report["controls"].get("open_device_edit", {})
+        if edit.get("selection_valid") is False:
+            failures.append("netgen removed-device negative control selection is invalid: "
+                            + edit["edit_preflight"]["failure"])
+        else:
+            failures.append("netgen removed-device negative control was not detected")
     if failures:
         report["failure"] = "; ".join(failures)
     return report
