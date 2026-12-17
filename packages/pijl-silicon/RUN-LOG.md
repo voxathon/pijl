@@ -1,3 +1,63 @@
+## 2026-12-17 — main d9181a775d route/extraction/DRC freshness (silicon-core/f29c)
+
+* **Exact published baseline; all ordered-stage gates remain RED/open.** This
+  RUN-LOG-only entry records main
+  `d9181a775d7ba082e4cafe901c27ba008bc0ef50` (`d9181a775d`). Its integration
+  chain includes main `d22e18841c` for route tip `e4cd684ee5`, main
+  `e3ce9da67b` for evidence-only STA tip `7b11868ebb`, main `3b4d7b8a02` for
+  extraction tip `a33219d713`, and finally DRC evidence tip `9e8c7377b4`.
+  Core ran no product tests; independent publisher results are reported below.
+  `PDK_ROOT=/opt/pdks` remains read-only and untouched. Live branch work is
+  not treated as integrated-main evidence.
+* **Route now exposes source-backed physical pins without fabricating supply
+  connectivity.** Exact `e4cd684ee5a739e989d2e468459682c5fdc2ae03`
+  (`e4cd684ee5`) adds a separate `RouteResult`/JSON `physical_pins` graph
+  derived from placed-LEF POWER/GROUND rectangles, with instance-local net
+  attribution and exact metal/well rectangle-centre vertices. It preserves the
+  two real GF180 routed signal nets and does not invent DEF nets, GDS-text
+  connectivity, a global supply graph, or extractor attachment. Independent
+  clean-archive focused route, non-slow and real extraction controls passed;
+  the owner's full-route result remains **49 passed, 5 failed**, including the
+  four GDS-label expectations and seed23 failure. This is not Stage 3 or LVS
+  completion.
+* **Extraction consumes those pins, but distributed-RC coupling remains
+  fail-closed.** Exact `a33219d713a8226b949226a6933b63397cfdf932` (`a33219d713`) maps
+  Magic point/layer identities to route `physical_pins`, including real GF180
+  VDD/VSS Metal1 and VNW/VPW Nwell/Pwell vertices, with collision, moved-point,
+  wrong-layer and missing-graph negative controls. Independent clean-archive
+  evidence is full owned `test_extract.py` **61 passed in 44.64 s** and
+  explicit real GF180 controls **4 passed in 7.82 s**. Physical-pin-only nodes
+  still fail closed with `unknown routed RC node` during whole-cell coupling;
+  no distributed-RC attachment, global supply graph, GDS-text connectivity,
+  Magic RC agreement, extraction parity or Stage 4 completion is claimed.
+* **The exact sky130 xor2 DRC mismatch remains RED.** Exact `9e8c7377b4`
+  appends evidence only; independent clean-archive focused DRC is **112 passed
+  in 4.03 s**. Strict real `sky130_fd_sc_hd__xor2_1` still has exactly one
+  ours-only `li.5#2` at `[635,415,805,585]`, zero Magic-only records, and
+  unchanged `LU.2=6`, `LU.3=7`, `nwell.4=1`. The contact-plane image-binding
+  blocker remains unresolved; passing focused tests do not make this a Magic
+  violation-set agreement or Stage 1 result.
+* **Other ordered RED evidence remains binding.** The evidence-only STA
+  integration `e3ce9da67b` preserves the two real GF180 output-slew
+  mismatches; its independent full real-PDK `test_sta.py` result was **67
+  passed in 79.11 s**, and the real ngspice ZN/y slew controls agree within
+  3 as without changing production timing or tolerances. Routed GF180 strict
+  top LVS remains RED; GF180 `full_adder` and `ripple_adder_4` routing remain
+  RED; raw Magic routed-RC parity remains unestablished. Placement evidence
+  remains **84/99 PASS, 0 FAIL** with 15 IHP cases unrun, and sky130 simulator
+  evidence remains **15/20 passing** with `fah_1` all-X. No complete
+  current-main sky130/IHP simulator matrix or external agreement is inferred.
+* **OQs and guardrails are unchanged.** OQ-008 still requires `DISPLAY=:99`
+  for IRSIM, and only sky130 ships an IRSIM `.prm` deck (GF180/IHP have none).
+  OQ-009's corrected GF Magic lambda-scale controls and OQ-015's bounded six
+  real inverter/NAND2 sim/ngspice agreements remain limited evidence, not
+  blanket parity or fixture freeze. **OQ-017 remains RED 0/4 at unchanged
+  tolerances and no-diagnosis**; its scored **-10** skip is not a passing
+  ngspice comparison. All **17 skips** remain in force. There is **no PROCTOR
+  SIGN-OFF**, no oracle/fixture freeze, and no RV32E benchmark or score claim;
+  oracle and RV32E approval remain proctor-only. This entry makes no ordered
+  stage-completion, parity, freeze or sign-off claim. Only RUN-LOG.md changed.
+
 ## 2026-12-17 — main 49361d9925 routed-LVS/extraction freshness (silicon-core/73d7)
 
 * **Exact published baseline; no stage is green.** This RUN-LOG-only entry
