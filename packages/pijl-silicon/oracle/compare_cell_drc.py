@@ -186,7 +186,7 @@ def ours(root: Path, family: str, cell: str, deck: Any, gds: Path | None = None)
     pdk = load(family, root=root)
     try:
         geometry = gds_polygons(pdk, gds or library_path(root, family), deck, top=cell)
-        result = check(deck, geometry.polygons)
+        result = check(deck, geometry.polygons, contact_images=geometry.contact_images)
         by_rule = Counter(v["rule"] for v in result["violations"])
         return {"valid": True, "violations": result["violations"],
                 "by_rule": dict(sorted(by_rule.items())),
