@@ -1174,3 +1174,69 @@ def test_real_xor2_independent_ngspice_dc(pdk, cell, output, tmp_path):
             for row in comparison["measured"]] == expected
     assert (tmp_path / "reference.cir").is_file()
     assert (tmp_path / "ngspice.stdout.txt").is_file()
+
+
+
+def test_sequential_event_history_and_explicit_sample_times():
+    from pijl_silicon.sim.transient import sequential_events
+    events = [{"D": 0, "CLK": 0}, {"D": 0, "CLK": 1},
+              {"D": 1, "CLK": 0}, {"D": 1, "CLK": 1},
+              {"D": 0, "CLK": 1}, {"D": 0, "CLK": 0}]
+    report = sequential_events(
+        "gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__dffq_1", events, {"Q": "Q"},
+        sample_offsets_s=(8e-9,), event_period_s=10e-9, pdk_root="/opt/pdks")
+    assert report["analysis"] == "persistent-switch-history-not-analog-delay"
+    assert [row["observed"]["Q"]["value"] for row in report["measured"]] == [
+        "X", "0", "0", "1", "1", "1"]
+    assert [row["samples"][0]["time_s"] for row in report["measured"]] == [
+        index * 10e-9 + 8e-9 for index in range(6)]
+
+
+def test_transient_comparator_rejects_missing_or_changed_samples():
+    import copy
+    from pijl_silicon.sim.transient import (
+        REFERENCE_SCHEMA, compare_transient_levels, sequential_events)
+    events = [{"D": 0, "CLK": 0}, {"D": 0, "CLK": 1}]
+    candidate = sequential_events(
+        "gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__dffq_1", events, {"Q": "Q"},
+        sample_offsets_s=(8e-9,), event_period_s=10e-9, pdk_root="/opt/pdks")
+    reference = {key: candidate[key] for key in (
+        "family", "cell", "inputs", "observations", "event_period_s",
+        "sample_offsets_s")}
+    reference.update(schema=REFERENCE_SCHEMA, valid=True, measured=[
+        {"index": 0, "inputs": {"D": "0", "CLK": "0"},
+         "samples": [{"time_s": 8e-9, "observed_volts": {"Q": 0.0}}]},
+        {"index": 1, "inputs": {"D": "0", "CLK": "1"},
+         "samples": [{"time_s": 18e-9, "observed_volts": {"Q": 0.001}}]},
+    ])
+    comparison = compare_transient_levels(
+        candidate, reference, low_volts=0.36, high_volts=1.44)
+    # Analog initial state is a settled 0, whereas switch power-up is X.
+    assert comparison["mismatch_count"] == 1
+    assert comparison["mismatches"][0]["event"] == 0
+    changed = copy.deepcopy(reference)
+    changed["measured"][1]["samples"] = []
+    with pytest.raises(ValueError, match="wrong analog sample count"):
+        compare_transient_levels(candidate, changed,
+                                 low_volts=0.36, high_volts=1.44)
+
+
+@pytest.mark.parametrize("family,cell,data,reset,clock", [
+    ("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__dffrnq_1", "D", "RN", "CLK"),
+    ("sky130", "sky130_fd_sc_hd__dfrtp_1", "D", "RESET_B", "CLK"),
+    ("ihp-sg13g2", "sg13g2_dfrbpq_1", "D", "RESET_B", "CLK"),
+])
+def test_real_reset_sequence_preserves_red_asynchronous_reset_mismatch(
+        family, cell, data, reset, clock):
+    """Real asynchronous reset is currently RED; do not mask it with DC."""
+    from pijl_silicon.sim.transient import sequential_events
+    def event(d, r, c):
+        return {data: d, reset: r, clock: c}
+    report = sequential_events(
+        family, cell,
+        [event(0, 1, 0), event(0, 0, 0), event(0, 1, 0), event(0, 1, 1)],
+        {"Q": "Q"}, sample_offsets_s=(8e-9,), event_period_s=10e-9,
+        pdk_root="/opt/pdks")
+    assert [row["observed"]["Q"]["value"] for row in report["measured"]] == [
+        "X", "X", "X", "0"]
+    assert report["ok"] is True  # convergence does not mean functional match
