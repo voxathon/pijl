@@ -7,6 +7,7 @@ order, and every mismatch/unknown/nonconvergence remains in the report.
 """
 from __future__ import annotations
 
+from functools import lru_cache
 from itertools import product
 from typing import Any, Iterable, Mapping, Sequence
 
@@ -22,6 +23,7 @@ from .netlist import Netlist, flatten
 
 
 
+@lru_cache(maxsize=256)
 def _load_part(family: str, cell: str, pdk_root: str | None):
     pdk = load_pdk(family, root=pdk_root)
     library, cells = load_liberty(pdk.cell_lib_path)
@@ -183,12 +185,7 @@ def check_sequential_cell(
             "vector_count": len(rows)}
 
 def check_cell(family: str, cell: str, *, pdk_root: str | None = None) -> dict[str, Any]:
-    pdk = load_pdk(family, root=pdk_root)
-    library, cells = load_liberty(pdk.cell_lib_path)
-    part = next((p for p in build_parts(library.name, cells, read_macros(pdk.cell_lef_path))
-                 if any(v.cell == cell for v in p.variants)), None)
-    if part is None:
-        raise ValueError(f"{family}/{cell}: no generated Liberty part")
+    _pdk, library, part = _load_part(family, cell, pdk_root)
     if part.sequential or part.state_table is not None:
         raise ValueError(f"{family}/{cell}: sequential cells require an explicit event reference")
     graph = flatten(Netlist.load(family, root=pdk_root), cell)
