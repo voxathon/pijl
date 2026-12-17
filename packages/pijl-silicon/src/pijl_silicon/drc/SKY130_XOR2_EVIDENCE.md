@@ -251,3 +251,31 @@ same strict real-cell oracle command remains RED with `agreement=false`, but
 `{LU.2: 6, LU.3: 7, nwell.4: 1}`.  There are still zero Magic-only records.
 The directional `li.5#2` mismatch is intentionally untouched and no parity,
 stage, freeze or sign-off claim is made.
+
+## DRC/4ccb bounded li.5#2 disposition (evidence only)
+
+The 3fcdf8a836 baseline was reproduced with focused DRC 112 passed and strict
+real `sky130_fd_sc_hd__xor2_1` agreement false: exactly one ours-only li.5#2
+[635,415,805,585], no Magic-only records, and unchanged LU.2=6, LU.3=7,
+nwell.4=1.  No source, rule, oracle, PDK, fixture, tolerance, stage or
+sign-off edit was made.
+
+Direct real-GDS geometry tracing showed the suspect inner selector is
+`ndc/li`=[635,415,805,585].  The resolved outer `*li,rli,coreli` geometry
+contains [635,335,805,655], giving 80 units left/right and 170 units above
+that contact.  Magic's installed sky130A.tech declares `ndc ndiff locali`
+on the locali/li plane, while the derived resolver's `ndc/li` contact image
+is empty because `ndc` has no standalone CIF declaration and no
+`contact_cif_sources` binding.  The real GDS trace nevertheless produced
+`ndc/li` at the suspect coordinate through the existing source-resolution
+path, so the remaining defect is an unresolved/under-unioned imported
+contact-plane image, not a directional li.5 tolerance.
+
+Independent Magic .mag flattening of the real GDS (temporary /tmp script,
+not an oracle or fixture edit) produced ndiffcontact `ndc` and locali paint
+with no li.5 reason, while its complete DRC set was LU.2=6, LU.3=7 and
+nwell.4=1.  This independently confirms the li.5 mismatch is ours-only.
+Several temporary directional predicate attempts were discarded; no
+weakening or directional li.5 edit remains.  A tested source-faithful fix
+must bind all relevant declared contact images into the wildcard plane
+selection and add positive/negative controls before changing this RED.
