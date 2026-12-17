@@ -109,6 +109,7 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
                 mx, my = (x0 + x1) / 2, (y0 + y1) / 2
                 if not any(r[0] < mx < r[2] and r[1] < my < r[3] for r in own):
                     parts.append((x0, y0, x1, y1))
+        own_terminals = tuple((layer, rectangle) for rectangle in own)
         # Degenerate wires have zero width in one axis.  Their centre line
         # still needs checking; the interval partition above intentionally
         # handles positive-width candidates separately.
@@ -125,9 +126,24 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
                 # changes the partition and can split an otherwise valid
                 # access wire into spurious spacing fragments.  Foreign
                 # geometry is never filtered or exempted.
-                if owner(obstacle) is not None and owner(obstacle) == net:
-                    continue
                 raw = box(obstacle)
+                if owner(obstacle) is not None and owner(obstacle) == net:
+                    # Positive-area overlap merges metal.  A same-net pin
+                    # touched by a terminal fragment is also its connection,
+                    # but a via rectangle at that pin is an additional shape:
+                    # it must not acquire a blanket spacing exemption around
+                    # the pin's other corners.
+                    connected_terminal = any(raw == terminal_box
+                                             for _, terminal_box in own_terminals)
+                    if not via:
+                        # Non-via terminal shadows and intersected pins retain
+                        # their existing access semantics.  The new check is
+                        # specifically for via pads stacked on those pins.
+                        continue
+                    if ((raw[0] < part[2] and part[0] < raw[2]
+                         and raw[1] < part[3] and part[1] < raw[3])
+                            or connected_terminal):
+                        continue
                 other = (raw[0] - clearance, raw[1] - clearance,
                          raw[2] + clearance, raw[3] + clearance)
                 if overlap(part, other):
