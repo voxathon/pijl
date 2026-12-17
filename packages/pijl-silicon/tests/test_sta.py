@@ -419,9 +419,12 @@ def test_distributed_rc_uses_external_load_at_mapped_node(gf_library):
     assert report["net_loads_f"]["y"] == pytest.approx(3e-15)
     wire_delay = next(a["delay_s"] for a in report["arc_delays"]
                       if a["to"] == "y" and a["timing_type"] == "distributed_elmore_wire")
-    assert wire_delay == pytest.approx(50.0 * 3e-15, rel=1e-12, abs=1e-24)
+    # Root capacitance is downstream of no resistor and therefore adds no
+    # Elmore delay.  The 50 ohm segment sees only p's extracted C and the
+    # explicitly mapped external 2 fF load.
+    assert wire_delay == pytest.approx(50.0 * 2e-15, rel=1e-12, abs=1e-24)
     assert report["critical_path"]["arcs"][-1]["delay_s"] == pytest.approx(
-        150e-15, rel=1e-12, abs=1e-24)
+        100e-15, rel=1e-12, abs=1e-24)
 
 
 @pytest.mark.slow
