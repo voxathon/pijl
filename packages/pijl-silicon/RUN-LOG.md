@@ -1,3 +1,42 @@
+## 2026-12-16 — current-main handoff; integrated OpenSTA chain and bounded-audit RED (silicon-core/ecd9)
+
+* **Bookkeeping baseline:** exact current main while writing is
+  `166f56113c10fa1404dceb4440cce8385c01ee05`; use `PDK_ROOT=/opt/pdks`.
+  This entry records the cited owners' evidence and is not a new test run.
+* **Integrated OpenSTA chain evidence:** main `166f56113c` integrates sta/4fa6
+  exact candidate `37fd0d744bf394d9ea43bea71b42913001934694`, whose sole change
+  was `tests/test_sta.py` (+49 lines). The real GF180 two-`clkinv` chain checks
+  both stages' rise/fall arc delays, measured output slews, intermediate
+  arrivals and critical-path arrival against independently reported OpenSTA
+  3.2.0/source `a259399c861a807c2592f7097eafdc45338e234f` lumped-cap Liberty
+  results. Integrator/9be8 independently reproduced the focused test from a
+  clean exact-tip archive: **1 passed in 19.59s**. The owner's full
+  `test_sta.py` evidence was **36 passed, 1 xfailed in 455.54s**. This is not an
+  OQ-017/ngspice result or a stage/parity/freeze/sign-off claim.
+* **Bounded audit subtotal, on older archived main:** audit/9c2b ran 11
+  sequential, unfiltered per-file chunks on exact
+  `bf841dc3ed6a7b1cc0a2666fe2f21184f6d1956b` with `PDK_ROOT=/opt/pdks`,
+  `DISPLAY=:99`, `PYTHONPATH=packages/pijl-silicon/src:src`, declared
+  numpy/scipy/pytest dependencies and a persistent `TMPDIR`. Completed subtotal:
+  **242 passed, 1 failed, 1 skipped, 3 subtests passed**. The six explicitly
+  unrun files—`test_pdk.py`, `test_place.py`, `test_render.py`, `test_route.py`,
+  `test_sim.py` and `test_sta.py`—are missing evidence, not failures. There is
+  no complete-suite total; these archived-tip results must not be relabeled as
+  current-main evidence.
+* **Open RED — real GF180 resolved-short control:** on that archived baseline,
+  `Gf180ResolvedShortControlTests.test_real_magic_and_netgen_detect_short_not_just_not_checked`
+  (`tests/test_oracle.py:1246`) had clean real Magic DRC and a valid/matching
+  positive netgen comparison, but the injected-short `netgen-lvs` returned
+  **-6/SIGABRT**, produced no comparison log, and reported
+  `negative_complete=False`, `mismatch_valid=False`, overall `valid=False`.
+  **This does not establish that the short was detected.** The fixture, strict
+  parser and acceptance check must remain intact; oracle/3c5c owns the focused
+  investigation, and no fix is integrated on the bookkeeping baseline above.
+* **OQ-017 remains unchanged:** it is the proctor-authorized scored skip; the
+  official ngspice comparison and tolerances remain **RED 0/4**, with no further
+  diagnosis. No stage, physical-parity, fixture-freeze, RV32E-benchmark or
+  proctor-sign-off claim is made here.
+
 ## 2026-12-16 — sequential complete-suite evidence on exact main 7a1640a800 (silicon-core/b0db, IN PROGRESS)
 
 * **Fixed baseline:** every collection and test chunk in this entry uses exact main
