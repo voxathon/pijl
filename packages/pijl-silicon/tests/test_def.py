@@ -214,3 +214,34 @@ def test_actual_place_output_keeps_pin_geometry_through_route(tmp_path):
     assert all("PLACED" in defio.DEFDocument._words(p.statement)
                for p in routed.pins)
     assert defio.dumps(defio.parse(defio.dumps(routed))) == defio.dumps(routed)
+
+
+def test_multiple_multiline_pins_do_not_merge_at_semicolon_continuation():
+    """Only a leading-plus physical continuation extends the previous pin.
+
+    Real OpenROAD/IHP DEF commonly omits semicolons until the end of a pin.
+    A following '- b ... ;' is a new entry, not a continuation of '- a'.
+    """
+    text = """DESIGN pins ;
+PINS 2 ;
+- a + NET a + DIRECTION INPUT + USE SIGNAL
+  + PORT
+    + LAYER met1 ( 0 0 ) ( 10 10 )
+    + PLACED ( 20 30 ) N ;
+- b + NET b + DIRECTION OUTPUT + USE SIGNAL
+  + PORT
+    + LAYER met2 ( 0 0 ) ( 10 10 )
+    + FIXED ( 40 50 ) S ;
+END PINS
+END DESIGN
+"""
+    first = defio.parse(text)
+    assert [pin.name for pin in first.pins] == ["a", "b"]
+    assert [pin.net for pin in first.pins] == ["a", "b"]
+    assert [pin.value("LAYER") for pin in first.pins] == ["met1", "met2"]
+    assert len(first.section("PINS").statements) == 2
+    once = defio.dumps(first)
+    second = defio.parse(once)
+    assert [pin.name for pin in second.pins] == ["a", "b"]
+    assert defio.semantic_snapshot(second) == defio.semantic_snapshot(first)
+    assert defio.dumps(second) == once
