@@ -1007,3 +1007,26 @@ def test_gf180_nand2_routed_m1_reaches_real_a1_a2_pin_rectangles():
     texts = [element for element in top.elements if element.kind == 12]
     assert {"A1", "A2"}.issubset(
         {element.first(25).values()[0].rstrip("\0") for element in texts})
+
+@slow
+def test_gf180_full_adder_seed23_prefix_does_not_block_earlier_input():
+    """A later input must not wall off the earlier input on a real two-net row.
+
+    This is a focused reproduction of the inherited full_adder seed-23
+    ``__port/full_adder/2/0 cannot reach ('full_adder/6/5','A2')`` failure:
+    limiting the same placed DEF to just its first two nets already fails the
+    first input ``PIN a``.  It stays honestly red until deterministic
+    multi-net escape/rip-up preserves both physical terminals.
+    """
+    from pijl_silicon.place import place
+
+    silicon_pdk = pdk.load("gf180mcu")
+    design = json.loads((Path("designs") / "full_adder/v2/gf180mcu.json").read_text())
+    placed = place(silicon_pdk, design, seed=23, iterations=0).def_document()
+    nets = placed.section("NETS")
+    assert [net.name for net in placed.nets][:2] == [
+        "__port/full_adder/1/0", "__port/full_adder/2/0"]
+    nets.statements[:] = [net.statement for net in placed.nets[:2]]
+    result = route(placed, silicon_pdk, seed=23)
+    assert result.metrics["unrouted_nets"] == 0
+    assert result.metrics["routed_nets"] == 2
