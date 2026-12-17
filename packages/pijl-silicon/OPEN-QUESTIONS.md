@@ -2361,3 +2361,67 @@ The RED is preserved for placement-owner review; this is source-lineage and
 reproducibility evidence only, not a freeze, sign-off, parity, score or stage
 claim.  No installed vendor DEF corpus was used or inferred; OQ-014 remains
 an independent missing-corpus issue.
+
+### GF180 original-hash determinism on exact current main 3e55db1ff3 (oracle/8663, 2026-12-17)
+
+The prior clean-archive experiment was repeated on exactly
+`3e55db1ff34aa9f665cad60de66f67eb636d9346`, without changing any fixture,
+expected hash, predicate, tolerance, PDK data or oracle behavior.  Two fresh
+exports were independently created with:
+
+```
+git archive 3e55db1ff34aa9f665cad60de66f67eb636d9346 | tar -x -C "$RUN/runN/tree"
+cp "$RUN/runN/tree/packages/pijl-silicon/designs/inverter/v2/gf180mcu.json" \
+  "$RUN/runN/out/inverter.json"
+```
+
+For `N=1` and `N=2`, from that run's exported repository root and with
+`PDK_ROOT=/opt/pdks`, `DISPLAY=:99`, `PYTHONDONTWRITEBYTECODE=1`, and
+`PYTHONPATH="$RUN/runN/tree/packages/pijl-silicon/src:$RUN/runN/tree/src"`,
+the commands were:
+
+```
+uv run --no-project --with numpy python -m pijl_silicon.cli place \
+  "$RUN/runN/out/inverter.json" --pdk gf180mcu --seed 0 \
+  --def "$RUN/runN/out/placed.def" --json "$RUN/runN/out/placed.json"
+uv run --no-project --with numpy python -m pijl_silicon.cli route \
+  "$RUN/runN/out/placed.def" --pdk gf180mcu --seed 0 \
+  --def "$RUN/runN/out/routed.def" --gds "$RUN/runN/out/routed.gds" \
+  --json "$RUN/runN/out/routed.json"
+```
+
+Each place-plus-route pair took 38 s.  `cmp` reported all eight compared files
+(the input, five artifacts and two stdout captures) byte-identical between the
+runs.  Both runs produced:
+
+| artifact | SHA-256 | bytes |
+|---|---|---:|
+| input JSON | `6ef4e3b69f5d260f2021144a128213f555cfe6fcc5354f208aefacdf545db39c` | 1,256 |
+| placed DEF | `d52c5690d4266513c7d4664aa21c2fe759a4678773fd6cecd7ebbbab09500f87` | 681 |
+| placed JSON | `4cfeb23510a8ec00ee554d99aa0af36ca58a22b3702085df6221becda5d1661b` | 2,645 |
+| routed DEF | `3f32059f60bdf5e4a204d380cc7dcf11aee83da07f13ce4c332e1ae552918807` | 751 |
+| routed JSON | `8ca57ca4153a7ec9b91543a21da1f2ebb9cc41a28d7e661c3bb96d597de6d661` | 1,868 |
+| routed GDS | `1d8920e5dc4653628b55feac0058242896ebcf24f12616d7919e5a4afcf78c11` | 1,451,340 |
+
+Applying the test's own default `json.dumps(json.load(...)).encode()` to the
+input gives the unchanged canonical identity
+`7ccb93ac18923e1d9d38a11fa093942a97ca01c1c6d4766bf65c78c88bf21aa5`
+(759 bytes) in both runs.  Thus the deterministic current GDS remains RED
+against the preserved original
+`854c0b53fdd6492410cb981efb9b7493b84726c183c98c1693d9e51a8e51be27`.
+
+A separate clean export of the same exact revision ran:
+
+```
+PDK_ROOT=/opt/pdks DISPLAY=:99 PYTHONDONTWRITEBYTECODE=1 \
+PYTHONPATH="$RUN/tree/packages/pijl-silicon/src:$RUN/tree/src" \
+uv run --no-project --with numpy --with scipy --with pytest python -m pytest \
+  packages/pijl-silicon/tests/test_oracle.py -q --tb=short \
+  -k 'Gf180ResolvedShortControl and real_magic_and_netgen'
+```
+
+Result: **1 failed, 88 deselected in 23.18 s**, exit 1.  The unchanged hash
+assertion reports actual `1d8920e5...` versus expected `854c0b53...`; execution
+stops before Magic/netgen, so this supplies no new DRC/LVS verdict.  This is
+current-main determinism evidence only, not a freeze, sign-off, score, stage,
+parity or installed-vendor-DEF-corpus claim.
