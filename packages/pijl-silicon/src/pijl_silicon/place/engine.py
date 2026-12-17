@@ -57,13 +57,18 @@ def _um(value: float | Fraction, units: int) -> int:
     return result.numerator
 
 
-def _parts(pdk):
+@lru_cache(maxsize=None)
+def _parts_key(name, lib_path, lef_path):
     from ..cellgen import generate
     result = {}
-    for part in generate(pdk.cell_lib_path, pdk.cell_lef_path):
+    for part in generate(lib_path, lef_path):
         if part["variants"]:
             result[part["kind"]] = part
     return result
+
+
+def _parts(pdk):
+    return _parts_key(pdk.name, str(pdk.cell_lib_path), str(pdk.cell_lef_path))
 
 
 def cells_for(pdk, netlist: dict) -> tuple[Cell, ...]:
