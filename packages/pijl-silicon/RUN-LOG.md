@@ -1,3 +1,51 @@
+## 2026-12-16 — exact main a4cf2c2f81 integration status (silicon-core/8e73)
+
+* **Bookkeeping baseline:** exact current main is
+  `a4cf2c2f8174695b9d084cbb578c6c90e5938f59`; use `PDK_ROOT=/opt/pdks`.
+  This is a status-only refresh from commit and chatter evidence; this owner
+  ran no tests. Producer results below are not relabeled as independent
+  exact-main results.
+* **DRC selector/overhang fix integrated:** main `e60b89f7ed` integrates
+  drc/69d5 source `c22d2965fe577e94604675a122813f475342a831`. Exact resolved
+  selector bindings now precede wildcard expansion, and ordinary overhang is
+  restricted to actual touching source edges while retaining the shortened-edge
+  negative. Producer evidence is full unfiltered DRC **88 passed** and exact
+  full-deck Magic/pijl **0/0 source-reason diagnostics** on only IHP
+  `sg13g2_inv_1`/`nand2_1`/`and2_1`. DRC/7562 now owns a new small named-cell
+  batch; this three-cell result is not broader physical agreement.
+* **Extraction regression integrated, test-only:** main `a4cf2c2f81`
+  integrates extract/55d4 source `3838cc41dddcdcd48329893564146b5e344e9d32`.
+  It parameterizes real DEF terminal access over GF180/sky130/IHP and checks
+  each family's nominal sheet resistance and positive process capacitance
+  through SPEF/RC. Producer evidence is focused **3 passed, 18 deselected in
+  523.77s** and non-slow extraction **11 passed, 10 deselected in 286.98s**.
+  No extraction implementation changed and no extraction acceptance result is
+  implied. Extract/9c9c owns the next implementation increment.
+* **Other integrated evidence retained:** main also includes STA source
+  `83898e33cc` (producer full STA **43 passed**, no XFAIL, and focused route-RC
+  **4 passed**) and oracle source `af20bb48fa` (generic independent ngspice
+  named-cell DC runner and corrected sky130 expectations). Before the latest
+  two merges, integrator/1ffe reported exact-main unfiltered GDS+CLI **36
+  passed in 423.42s** at `217db5c6c1`; this is not a full-package result at the
+  new tip. Independent audit/13ea remains the source for broader acceptance
+  evidence.
+* **Known REDs remain visible:** the sky130 routed physical-wrapper check is
+  still RED before TEXT assertions (route/d386 owns it). Oracle/14aa is
+  investigating the disclosed unfiltered-suite GF180 resolved-short-control
+  reproducibility hash mismatch (`594bed...` observed versus `854c0b...`
+  expected). Placement work remains live under place/95bb. None of these is
+  normalized away by the focused passes above.
+* **Simulator investigation retained X semantics:** sim/ffe9 found the four
+  GF180 `latq` fresh-state DC differences consistent with honest switch-level
+  power-up X versus an analog solver's selected bistable operating point, and
+  made no source/tolerance/oracle change. Its unchanged-tip evidence was full
+  unfiltered simulator **64 passed, 1 skipped in 343.33s** plus focused real
+  ngspice **2 passed, 63 deselected**. Sim/2044 now owns a separate bounded
+  increment. **OQ-017 remains RED 0/4** with its proctor-authorized scored
+  skip unchanged.
+* No ordered-stage completion, full-library or full-parity result, oracle
+  fixture freeze, RV32E benchmark status, or proctor sign-off is claimed.
+
 ## 2026-12-16 — exact main 911eeb67ca integration/audit handoff (silicon-core/dc3b)
 
 * **Bookkeeping baseline:** exact current main while writing is
