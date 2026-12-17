@@ -83,6 +83,17 @@ class RouteBox:
         return (self.x0, self.y0, self.x1, self.y1)
 
 
+def layer_by_index(layers: Sequence[RoutingLayer], index: int) -> RoutingLayer:
+    """Resolve a point's LEF routing index without assuming tuple order.
+
+    Technology LEF order is authoritative.  In particular sky130 li1 precedes
+    met1, while DEF/GDS consumers and some physical ordering conventions can
+    present them oppositely.  Points are LEF indices, not tuple positions.
+    """
+    return next((layer for layer in layers if layer.index == index), None) or (
+        (_ for _ in ()).throw(RouteError(f"unknown routing layer index {index}")))
+
+
 @dataclass(slots=True)
 class RouteResult:
     document: def_io.DEFDocument
@@ -109,7 +120,7 @@ class RouteResult:
                         "spacing_um": x.spacing} for x in self.layers],
             "nets": [{"name": n.name,
                       "connections": [list(c) for c in n.connections],
-                      "points": [{"layer": self.layers[p.layer].name,
+                      "points": [{"layer": layer_by_index(self.layers, p.layer).name,
                                   "x": p.x, "y": p.y} for p in n.points],
                       "vias": [{"name": v.name, "x": v.x, "y": v.y,
                                 "lower": v.lower, "upper": v.upper,
@@ -154,19 +165,19 @@ def _replace_net(doc: def_io.DEFDocument, net: def_io.DEFNet,
         # Emit one continuous orthogonal path, switching layers with a NEW
         # via.  ``*`` retains the preceding coordinate in DEF.
         items.extend([def_io.Token("+"), def_io.Token("ROUTED"),
-                      def_io.Token(layers[points[0].layer].name)])
+                      def_io.Token(layer_by_index(layers, points[0].layer).name)])
         previous = points[0]
         items.extend(_point_tokens(previous, previous, layers))
         for point in points[1:]:
             if point.layer != previous.layer:
                 via = next((v for v in vias if v.x == point.x and v.y == point.y
-                            and v.upper == layers[max(point.layer, previous.layer)].name), None)
+                            and v.upper == layer_by_index(layers, max(point.layer, previous.layer)).name), None)
                 if via is None:
                     raise RouteError(f"missing via model at {point}")
                 # DEF route syntax puts the fixed via master after the shared
                 # coordinate and starts the following layer with NEW.
                 items.extend([def_io.Token(via.name), def_io.Token("+"),
-                              def_io.Token("NEW"), def_io.Token(layers[point.layer].name)])
+                              def_io.Token("NEW"), def_io.Token(layer_by_index(layers, point.layer).name)])
             items.extend(_point_tokens(point, previous, layers))
             previous = point
     items.append(def_io.Token(";"))
