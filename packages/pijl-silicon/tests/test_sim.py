@@ -888,4 +888,3 @@ def test_combinational_liberty_cli_json_is_deterministic(tmp_path):
         capture_output=True, check=False)
     assert duplicate.returncode == 1
     assert json.loads(duplicate.stdout)["errors"][0]["kind"] == "input-error"
-
