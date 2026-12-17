@@ -86,6 +86,16 @@ def magic_contacts(text: str) -> dict[str, tuple[str, ...]]:
     return contacts
 
 
+def _parse_magic_type_names(text: str) -> set[str]:
+    """Return every installed tile spelling from the technology types section."""
+    names: set[str] = set()
+    for line in _section(text, "types"):
+        words = shlex.split(line, comments=True)
+        if len(words) >= 2:
+            names.update(word for word in words[1].split(",") if word)
+    return names
+
+
 def _parse_gds_type_aliases(text: str) -> dict[str, tuple[str, ...]]:
     """Read GDS ``types`` rows as source-name aliases (never as geometry)."""
     result: dict[str, tuple[str, ...]] = {}
@@ -311,6 +321,7 @@ class DerivedLayerResolver:
         self.source_hashes = {p.name: _sha(p) for p in (spec.tech, spec.cifin, spec.calma)}
         self.contacts = magic_contacts(tech_text)
         self.aliases = magic_aliases(tech_text)
+        self.magic_type_names = _parse_magic_type_names(tech_text)
         self.output_identities = _parse_calma(calma_text, "cifoutput")
         self.raw_identities = _parse_calma(cifin_text, "cifinput", spec.style)
         self.wildcard_sources = {name for name, identity in self.raw_identities.items()
@@ -564,6 +575,7 @@ class DerivedLayerResolver:
         clone.contacts = self.contacts
         clone.contact_cif_sources = self.contact_cif_sources
         clone.aliases = self.aliases
+        clone.magic_type_names = self.magic_type_names
         clone.raw_identities = self.raw_identities
         clone.wildcard_sources = self.wildcard_sources
         clone.gds_type_aliases = self.gds_type_aliases
@@ -918,6 +930,15 @@ class DerivedLayerResolver:
                     return result
                 finally:
                     self.evaluating.remove(name)
+            if name in getattr(self, "magic_type_names", ()):
+                # A declared Magic tile type exists in the technology database
+                # even when no CIF declaration paints it on GDS input.  IHP's
+                # obstruction types are the installed example.  This is not a
+                # raw alias and unknown spellings remain hard errors.
+                result = parse_rects([])
+                self.geometry[name] = result
+                self.evaluated.add(name)
+                return result
             raise UnresolvedSelectorError(f"no base CIF definition or Magic alias for {name!r}")
         if name in self.evaluating:
             # Magic CIF declarations operate on an accumulated named plane.

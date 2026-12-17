@@ -1086,3 +1086,26 @@ def test_ihp_li_is_magic_implicit_empty_read_plane_not_raw_alias():
         resolver.selector("LI")
     with pytest.raises(drc.engine.UnresolvedSelectorError):
         resolver.selector("LI_not_declared")
+
+
+def test_ihp_declared_obsm1_type_is_unpainted_not_a_raw_alias():
+    # tech:194 and :466 declare obsm1 as a Magic tile type.  Unlike the
+    # other PDKs, IHP cifin has no layer obsm1 declaration: MET1BLOCK is
+    # mask-hints for met1block at :1320-21.  It must not paint obsm1 or m1.
+    spec = drc.derived.source_spec("ihp-sg13g2", "/opt/pdks")
+    assert "obsm1" in drc.derived._parse_magic_type_names(spec.tech.read_text())
+    assert not any(line.split()[1:3] == ["obsm1", "M1BLOCK"]
+                   for line in spec.cifin.read_text().splitlines()
+                   if line.split()[:1] == ["layer"])
+    raw = {
+        "MET1BLOCK": [[0, 0, 300, 300]],
+        "MET1": [[0, 0, 300, 300]],
+        "MET1TXT": [], "MET1PIN": [],
+        "MET1RES": [], "MET1SLIT": [],
+    }
+    resolver = drc.derived.DerivedLayerResolver(spec, raw)
+    assert resolver.selector("obsm1").shape == (0, 4)
+    assert resolver.selector("met1block").tolist() == [[0, 0, 300, 300]]
+    assert resolver.selector("m1").tolist() == [[0, 0, 300, 300]]
+    with pytest.raises(drc.engine.UnresolvedSelectorError):
+        resolver.selector("obsm1_not_declared")
