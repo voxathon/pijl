@@ -349,7 +349,22 @@ def test_multiterminal_rc_uses_real_def_pin_access(family, routing_layer):
     sheet = float(models.sheet_resistance_ohm[layer_name])
     assert [edge["resistance_ohm"] for edge in extracted["edges"]] == pytest.approx(
         [sheet * Fraction(1230, 230)] * 2)
-    assert all(node["capacitance_farad"] > 0 for node in extracted["nodes"])
+    # Absolute capacitance from the complete GDS rectangle perimeter.  Magic
+    # defaultareacap/defaultperimeter are aF/um^2 and aF/um respectively:
+    # area*L*W + perimeter*2*(L+W).  The old 2*L+W hybrid lost one width of
+    # fringe and was neither rectangle nor centreline perimeter.
+    width_um = 0.23
+    length_um = 1.23  # includes the two half-width end overhangs
+    total_capacitance = (
+        float(models.area_cap_af_um2[layer_name]) * length_um * width_um
+        + float(models.perimeter_cap_af_um[layer_name]) * 2.0 * (length_um + width_um)
+    ) * 1e-18
+    assert sum(node["capacitance_farad"] for node in extracted["nodes"]) == pytest.approx(
+        total_capacitance, rel=1e-12)
+    assert extracted["nodes"][0]["capacitance_farad"] == pytest.approx(
+        total_capacitance / 2.0, rel=1e-12)
+    assert extracted["nodes"][1]["capacitance_farad"] == pytest.approx(
+        2.0 * total_capacitance / 3.0, rel=1e-12)
     network = read_parasitics(report)["n"]
     assert network.total_capacitance_f > 0
     assert network.delays["PIN/b"][0] > 0
