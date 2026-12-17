@@ -1129,3 +1129,125 @@ def test_extracted_coupling_survives_declared_physical_terminal_mapping(gf_libra
     wire = next(a for a in report["arc_delays"]
                 if a["timing_type"] == "distributed_elmore_wire" and a["to"] == "u1.I")
     assert wire["delay_s"] == pytest.approx(25.0 * 6e-15)
+
+
+def test_coupling_elmore_matches_hand_derived_branched_rc_control():
+    """Opposite-switching Miller C enters each victim tree exactly once.
+
+    Effective node capacitances are r=1.5, a=2, b=10 and c=10 fF after
+    adding 2*abs(C); external b/c loads are 5/7 fF.  Thus downstream C is
+    35.5 fF at r, 34 fF at a, 15 fF at b and 17 fF at c.  The hand-derived
+    delays are 10*34+20*15=640 fs at b and 10*34+30*17=850 fs at c.
+    """
+    aggressors = [{"name": f"aggressor{index}", "root": f"unused{index}",
+                   "nodes": [{"id": f"unused{index}", "capacitance_farad": 0.0}],
+                   "edges": [], "terminals": {"port": f"unused{index}"}}
+                  for index in range(3)]
+    rc = {"format": "pijl-silicon-extracted-rc", "version": 1,
+          "model": "distributed_elmore", "status": "complete",
+          "coverage": {"coupling_capacitance": True},
+          "nets": [{"name": "n", "root": "r",
+                    "nodes": [{"id": "r", "capacitance_farad": 1e-15},
+                              {"id": "a", "capacitance_farad": 2e-15},
+                              {"id": "b", "capacitance_farad": 4e-15},
+                              {"id": "c", "capacitance_farad": 8e-15}],
+                    "edges": [{"from": "r", "to": "a", "resistance_ohm": 10.0},
+                              {"from": "a", "to": "b", "resistance_ohm": 20.0},
+                              {"from": "a", "to": "c", "resistance_ohm": 30.0}],
+                    "terminals": {"driver": "r", "left": "b", "right": "c"}},
+                   *aggressors],
+          "coupling_capacitances": [
+              {"from_net": "n", "from_node": "r", "to_net": "aggressor0",
+               "to_node": "unused0", "capacitance_farad": 0.25e-15},
+              {"from_net": "n", "from_node": "b", "to_net": "aggressor1",
+               "to_node": "unused1", "capacitance_farad": 3e-15},
+              {"from_net": "aggressor2", "from_node": "unused2", "to_net": "n",
+               "to_node": "c", "capacitance_farad": 1e-15}]}
+    network = _parasitics(rc)[1]["n"]
+    delays = network.terminal_delays({"left": 5e-15, "right": 7e-15})
+    assert network.total_capacitance_f == pytest.approx(16.5e-15)
+    assert delays["left"] == pytest.approx(640e-15)
+    assert delays["right"] == pytest.approx(850e-15)
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("family,version", [("gf180mcu", "v2"), ("sky130", "v3")])
+def test_real_nonzero_route_gds_coupling_changes_elmore_as_derived(tmp_path, family, version):
+    """Real GF180/sky130 routes must exercise records, not a zero-C stub."""
+    from copy import deepcopy
+    from pijl_silicon.place import place
+    from pijl_silicon.route import route
+    from pijl_silicon.route.gds import write_routed_gds
+    from pijl_silicon.extract.rc import extract_routed_rc
+
+    design_path = DESIGN_ROOT / "nand2" / version / f"{family}.json"
+    design = json.loads(design_path.read_text())
+    pdk = load(family)
+    placement = place(pdk, design, seed=0, iterations=0)
+    def_path = tmp_path / "coupled-placement.def"
+    def_path.write_text(placement.dumps_def(), encoding="utf-8")
+    routed = route(def_path, pdk, seed=0)
+    source = tmp_path / "coupled-route.gds"
+    write_routed_gds(routed, source, pdk)
+    parasitics = extract_routed_rc(routed, source, pdk)
+    coupling = parasitics["coupling_capacitances"]
+    assert coupling, f"{family} regression route no longer exercises coupling"
+    aligned = align_routed_rc_to_design(parasitics, design)
+    uncoupled = deepcopy(parasitics)
+    uncoupled["coupling_capacitances"] = []
+    uncoupled["coverage"]["coupling_capacitance"] = False
+    report = analyze(design, family, parasitics=aligned,
+                     input_slew_s=20e-12)
+    control = analyze(design, family, parasitics=align_routed_rc_to_design(uncoupled, design),
+                      input_slew_s=20e-12)
+    assert report["coupling_capacitor_count"] == len(coupling)
+    assert control["coupling_capacitor_count"] == 0
+    assert control["coupling_model"] is None
+
+    # Independent tree sum: for each terminal, every record at a downstream
+    # node contributes R*2*abs(C) through each resistor above that node.
+    for net_record in parasitics["nets"]:
+        name = net_record["name"]
+        children = {node["id"]: [] for node in net_record["nodes"]}
+        resistance = {}
+        for edge in net_record["edges"]:
+            children[edge["from"]].append(edge["to"])
+            resistance[(edge["from"], edge["to"])] = edge["resistance_ohm"]
+        effective = {node["id"]: 0.0 for node in net_record["nodes"]}
+        for record in coupling:
+            for net_name, node in ((record["from_net"], record["from_node"]),
+                                   (record["to_net"], record["to_node"])):
+                if net_name == name:
+                    effective[node] += 2.0 * abs(record["capacitance_farad"])
+        downstream = {}
+        def sum_below(node):
+            downstream[node] = effective[node] + sum(sum_below(child) for child in children[node])
+            return downstream[node]
+        sum_below(net_record["root"])
+        path_delay = {net_record["root"]: 0.0}
+        frontier = [net_record["root"]]
+        while frontier:
+            parent = frontier.pop()
+            for child in children[parent]:
+                path_delay[child] = (path_delay[parent] +
+                                     resistance[(parent, child)] * downstream[child])
+                frontier.append(child)
+        expected_net_delta = sum(effective.values())
+        assert report["net_loads_f"][name] - control["net_loads_f"][name] == pytest.approx(
+            expected_net_delta, rel=1e-12, abs=1e-30)
+        for terminal, node in net_record["terminals"].items():
+            # Alignment changes only terminal spelling, never electrical nodes.
+            aligned_net = next(n for n in aligned["nets"] if n["name"] == name)
+            mapped_terminal = next(key for key, value in aligned_net["terminals"].items()
+                                   if value == node)
+            before = [a for a in control["arc_delays"]
+                      if a["timing_type"] == "distributed_elmore_wire" and a["to"] == mapped_terminal]
+            after = [a for a in report["arc_delays"]
+                     if a["timing_type"] == "distributed_elmore_wire" and a["to"] == mapped_terminal]
+            # Primary-input port terminals have no launch arc in the graph;
+            # their load contribution was checked above. Driven endpoints do.
+            assert len(before) == len(after)
+            for early, late in zip(before, after):
+                assert late["output_transition"] == early["output_transition"]
+                assert late["delay_s"] - early["delay_s"] == pytest.approx(
+                    path_delay[node], rel=1e-11, abs=1e-27)
