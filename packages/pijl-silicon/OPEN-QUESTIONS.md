@@ -2588,3 +2588,106 @@ one-row routed GDS.  This is not evidence that the current GDS equals the
 original bytes.  The original `854c0b...` expectation and RED are explicitly
 preserved; no baseline was regenerated or rebound, and this disposition is
 not a freeze, sign-off, parity, score, or stage-green claim.
+
+### GF180 original-hash determinism independently confirmed on exact main b0bd41e5f5 (oracle/ed3c, 2026-12-17)
+
+This bounded follow-up independently verifies the preceding lineage and
+physical/oracle disposition.  The exact source was
+`b0bd41e5f55f12e39865c0ef712c1ecf029c46ba`, captured by `git rev-parse main`
+at the start of the experiment.  Two independent clean exports were created
+with `git -C "$ROOT" archive "$REV" | tar -x -C "$RUN/runN/tree"`, where N is
+1 and 2.  No fixture, expected hash, comparison predicate, tolerance, PDK data
+or oracle script was changed.
+
+From each exported repository root, with `PDK_ROOT=/opt/pdks`, `DISPLAY=:99`,
+`PYTHONDONTWRITEBYTECODE=1`, and
+`PYTHONPATH="$RUN/runN/tree/packages/pijl-silicon/src:$RUN/runN/tree/src"`,
+the exact commands were:
+
+```sh
+cp "$RUN/runN/tree/packages/pijl-silicon/designs/inverter/v2/gf180mcu.json" \
+  "$RUN/runN/out/inverter.json"
+uv run --no-project --with numpy python -m pijl_silicon.cli place \
+  "$RUN/runN/out/inverter.json" --pdk gf180mcu --seed 0 \
+  --def "$RUN/runN/out/placed.def" --json "$RUN/runN/out/placed.json"
+uv run --no-project --with numpy python -m pijl_silicon.cli route \
+  "$RUN/runN/out/placed.def" --pdk gf180mcu --seed 0 \
+  --def "$RUN/runN/out/routed.def" --gds "$RUN/runN/out/routed.gds" \
+  --json "$RUN/runN/out/routed.json"
+uv run --no-project --with numpy python \
+  packages/pijl-silicon/oracle/gf180_resolved_controls_v1.py compare \
+  --package-dir packages/pijl-silicon/oracle/gf180_inverter_resolved_controls_v1 \
+  --gds "$RUN/runN/out/routed.gds" --evidence-dir "$RUN/runN/out/clean-open" \
+  --pdk-root /opt/pdks --magic /usr/local/bin/magic --netgen netgen-lvs
+uv run --no-project --with numpy python \
+  packages/pijl-silicon/oracle/gf180_resolved_short_control_v1.py compare \
+  --package-dir packages/pijl-silicon/oracle/gf180_inverter_resolved_short_control_v1 \
+  --extracted "$RUN/runN/out/clean-open/work/top_magic_extract.spice" \
+  --evidence-dir "$RUN/runN/out/short" --pdk-root /opt/pdks --netgen netgen-lvs
+```
+
+Both direct comparisons exited 0 in each run.  Place, route and all
+Magic/netgen controls together took 13 s and 12 s respectively.  Both runs
+produced the following identical hashes and byte counts:
+
+| artifact | SHA-256 | bytes |
+|---|---|---:|
+| input JSON | `6ef4e3b69f5d260f2021144a128213f555cfe6fcc5354f208aefacdf545db39c` | 1,256 |
+| placed DEF | `d52c5690d4266513c7d4664aa21c2fe759a4678773fd6cecd7ebbbab09500f87` | 681 |
+| placed JSON | `4cfeb23510a8ec00ee554d99aa0af36ca58a22b3702085df6221becda5d1661b` | 2,645 |
+| routed DEF | `3f32059f60bdf5e4a204d380cc7dcf11aee83da07f13ce4c332e1ae552918807` | 751 |
+| routed JSON | `8ca57ca4153a7ec9b91543a21da1f2ebb9cc41a28d7e661c3bb96d597de6d661` | 1,868 |
+| routed GDS | `1d8920e5dc4653628b55feac0058242896ebcf24f12616d7919e5a4afcf78c11` | 1,451,340 |
+
+The test's own default `json.dumps(json.load(...)).encode()` gives the
+unchanged canonical input identity
+`7ccb93ac18923e1d9d38a11fa093942a97ca01c1c6d4766bf65c78c88bf21aa5`
+(759 bytes) in both runs.  `cmp` confirmed byte identity of all six listed
+artifacts and of `short/comp.out` between the independent archives.  Thus
+current output is deterministic but remains RED against the preserved original
+GDS identity
+`854c0b53fdd6492410cb981efb9b7493b84726c183c98c1693d9e51a8e51be27`.
+The earlier source matrix already isolates the first current divergence to
+the intentional `ca6905a5de` placement correction: its one-row placed DEF
+removes boundary-port-driven seven-row inflation before routing.  The older
+`594bed...` identity is a superseded lineage observation, not nondeterminism
+and not a replacement expectation.
+
+Both unchanged direct oracle comparisons independently completed on both
+copies of the current GDS.  Magic DRC returned 0 with `drc_count=0`,
+`clean=true`, and `passed=true`.  The clean/open wrapper had `valid=true`,
+`drc_clean=true`, `positive_complete=true`, and `negative_complete=true`.
+The positive had `valid=true`, `lvs_done=true`,
+`not_checked_reported=false`, `explicit_mismatch=false`, and log SHA-256
+`6bcc5051ac2acd9d4ef5a2ead300aed6dc77983e1faad1bc8a936869cd1d8f99`.
+The genuine open had `valid=false`, `mismatch_valid=true`, `lvs_done=true`,
+`not_checked_reported=false`, `explicit_mismatch=true`, and log SHA-256
+`1377c52e5246b12f2b3c9a5b25b5e7aeab14961bb836390454f1c8619e976dde`.
+The genuine PMOS short likewise had `complete=true`, `valid=false`,
+`mismatch_valid=true`, `lvs_done=true`, `not_checked_reported=false`,
+`explicit_mismatch=true`, `log_explicit_mismatch=true`, and preserved log
+SHA-256
+`750c256a7795b6ac5c74e971d677b44f0566d3d1e3a963a28ffe1ce614095dc8`.
+Both open and short are completed, detected mismatches, not unchecked or
+negative-success results.
+
+A third clean export of the same exact revision ran the unchanged focused
+assertion with:
+
+```sh
+PDK_ROOT=/opt/pdks DISPLAY=:99 PYTHONDONTWRITEBYTECODE=1 \
+PYTHONPATH="$RUN/test/tree/packages/pijl-silicon/src:$RUN/test/tree/src" \
+uv run --no-project --with numpy --with scipy --with pytest python -m pytest \
+  packages/pijl-silicon/tests/test_oracle.py -q --tb=short \
+  -k 'Gf180ResolvedShortControl and real_magic_and_netgen'
+```
+
+Result: **1 failed, 89 deselected in 6.91 s**, exit 1.  The original
+assertion still reports actual `1d8920e5...` versus expected `854c0b53...`
+and stops before its own Magic/netgen calls.  The two direct comparisons are
+additional independent physical evidence, not a claim that the focused test
+passed.  The original RED and all fixtures are explicitly preserved.  No
+owned oracle correction is justified by this experiment; this is an
+intentional placement-lineage incompatibility with the old byte identity,
+not repeated-run drift or an oracle failure.  No freeze, sign-off, skip,
+stage, parity, score or RV32E claim follows.
