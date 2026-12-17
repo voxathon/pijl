@@ -1424,3 +1424,46 @@ def test_family_matrix_sequential_preserves_initialization_failure():
     assert checked["initialization"][0]["observed"]["Q"] == "X"
     assert any(error["kind"] == "initialization-mismatch"
                for error in checked["errors"])
+
+
+@pytest.mark.slow
+def test_family_matrix_selection_is_exact_and_preserves_full_report_semantics():
+    """Bounded runs select exact names without altering vectors or verdicts."""
+    from pijl_silicon.sim.matrix import (
+        combinational_family_matrix, generated_parts, sequential_family_matrix)
+    _, parts = generated_parts("gf180mcu")
+    comb_parts = [part for part in parts if part.family in {"inv", "and2"}]
+    full = combinational_family_matrix("gf180mcu", parts=comb_parts)
+    selected = combinational_family_matrix(
+        "gf180mcu", parts=comb_parts, families=["and2", "inv"])
+    assert selected["families"] == full["families"]
+    assert selected["summary"] == full["summary"]
+    assert selected["selected"] is True
+    assert selected["requested_families"] == ["and2", "inv"]
+    assert "selected" not in full and "requested_families" not in full
+    # A selected report must still expose every failure, not hide it as skipped.
+    missing_error = None
+    try:
+        combinational_family_matrix(
+            "gf180mcu", parts=comb_parts, families=["dffq"])
+    except ValueError as exc:
+        missing_error = str(exc)
+    assert missing_error and "dffq" in missing_error
+    try:
+        combinational_family_matrix(
+            "gf180mcu", parts=comb_parts, families=["and2", "and2"])
+    except ValueError as exc:
+        duplicate_error = str(exc)
+    assert "duplicates" in duplicate_error
+    seq_parts = [part for part in parts if part.family in {"dffq", "latq"}]
+    full_seq = sequential_family_matrix("gf180mcu", parts=seq_parts)
+    selected_seq = sequential_family_matrix(
+        "gf180mcu", parts=seq_parts, families=["latq", "dffq"])
+    assert selected_seq["families"] == full_seq["families"]
+    assert selected_seq["summary"] == full_seq["summary"]
+    try:
+        sequential_family_matrix(
+            "gf180mcu", parts=seq_parts, families=["inv"])
+    except ValueError as exc:
+        wrong_mode = str(exc)
+    assert "inv" in wrong_mode
