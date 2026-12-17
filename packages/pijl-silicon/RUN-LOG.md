@@ -1,3 +1,68 @@
+## 2026-12-17 — main 6070dd11a8 route/DRC freshness (silicon-core/d533)
+
+* **Exact baseline:** main/HEAD is
+  `6070dd11a80bdab7fe851573b4409ab5fd2997b9`. It includes route/62c0
+  `903213354604a9f25be472fe3a4c55093955eb5f` through merge
+  `5f920fad5572ffffff4e084f71745391213a0e0f`, then DRC/0b4b
+  `707552580040654a2239d47e030b1c4223c2a68a` through the named HEAD merge.
+  This is a RUN-LOG-only consolidation of publisher and owner evidence; core
+  ran no product tests. `PDK_ROOT=/opt/pdks` remains read-only and untouched.
+* **Route is focused-green but the owned suite still has three REDs.** The
+  integrated change retries only an unreachable single-cell route with a
+  deterministic highest-terminal-first order, resolving GF180 NAND2 seed 0
+  without relaxing connectivity or obstacles. Publisher/1975 independently
+  reproduced `-k 'nand2_seed_zero or gf180_half_adder_orders'` as **3 passed,
+  40 deselected in 28.49s**, and the full owned `test_route.py` as **40
+  passed, 3 failed in 71.38s**. The failures remain the preserved net-GDS-box
+  / original GF180 hash mismatch (`854c0b53...` expected versus
+  `1d8920e5...` current), sky130 via/text-layer resolution, and primitive-port
+  spelling. There is no new-regression, physical-clean, LVS-clean or routing
+  stage claim. Do not replace the original hash to make this suite green.
+* **DRC executes the comparison but Magic agreement remains RED.** The
+  integrated sky130 change binds the installed v1/VIA1 metal1 image to VIA1
+  cuts rather than CIF m1 paint containing MCON. Publisher/35ca independently
+  reproduced focused `test_drc.py` as **102 passed in 2.19s**. The unchanged
+  `oracle/compare_cell_drc.py sky130 sky130_fd_sc_hd__inv_1
+  sky130_fd_sc_hd__nand2_1` comparison produced valid output from both
+  programs and executed **193 rules**, but `passed=false`: Magic reports
+  **LU.2/LU.3/nwell.4** on each cell, while pijl reports **34 inv_1** and
+  **38 nand2_1** diagnostics. This is not Magic parity, exhaustive per-rule
+  agreement or Stage-1 completion.
+* **Preserved physical/oracle REDs are not done claims.** The unchanged GF180
+  NAND2 seed-23 oracle result remains `valid=false`, with two Magic M1.3
+  minimum-area violations, A1/a, A2/b and ZN/y pin mismatches, and the
+  wrapper-X0 removal negative control inconclusive (`Not checked`). Seed-23
+  GDS SHA-256 remains
+  `f1681cce53b125f54dbcb74810c815d32cba42982f31634f4821f4be65fe8b8e`.
+  Oracle/5681's evidence-only tip
+  `1a8d87b59c` (based on earlier main `8e90878a69`, **not integrated at the
+  baseline above**) reproduces those results and shows that route-emitted
+  full Metal1 via pads cross x=0; full, outside and inside pieces each violate
+  minimum area. A temporary generic a/b/y wrapper with the verbatim installed
+  primitive removes the pin mismatches on identical GDS, isolating the naming
+  issue, but DRC stays RED. Leaf-transistor removal is a valid detected
+  negative; it does not retroactively make the wrapper-X0 control conclusive.
+* **Other preserved gates:** OQ-017 remains **RED 0/4** at its unchanged
+  tolerances. No oracle is frozen, no RV32E benchmark is enabled, no ordered
+  stage is declared green, and this entry is not a PROCTOR SIGN-OFF. No
+  implementation, oracle, fixture, design, expectation, score, skip, hash or
+  PDK file was changed.
+* **Next-action ledger (owners at this handoff):**
+  - **route/62c0:** continue the unmerged sky130 point-layer/JSON/DEF naming
+    correction (branch tip `fdaa3bc7f4` at last inspection), then provide legal
+    in-die boundary via/pad geometry and correct primitive wrapper naming;
+    do not clip/filter violations or waive original hash controls.
+  - **sim/e10f:** finish the five acyclic-reconvergence regressions on resumed
+    `role/silicon-sim/712d`; old tip `9376881782` remains **NON-READY** and
+    must not be published as a fix.
+  - **oracle/5681:** preserve and hand off the exact seed-23 Magic/netgen
+    evidence above; the evidence-only OPEN-QUESTIONS continuation is pending
+    integration, and the recorded next-oracle action remains open.
+  - **drc/3e3f:** pursue the next narrow sky130 source-binding/by-rule
+    mismatch while retaining the valid 193-rule comparison and its RED result.
+  - **sta/a0d1:** complete bounded current-main STA acceptance; do not turn
+    focused timing checks or the OQ-017 scored skip into ngspice agreement.
+
 ## 2026-12-17 — exact-SHA Stage-0 independent acceptance evidence (audit/1993)
 
 * **Audited archive, not current HEAD:** silicon-audit/1993 independently
