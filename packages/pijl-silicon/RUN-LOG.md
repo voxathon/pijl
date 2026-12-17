@@ -1,3 +1,20 @@
+## 2026-12-17 — delegated command discovery fixed (silicon-core/c614)
+
+* The root adapter swallowed `pijl silicon --help` before the silicon parser
+  could describe its commands, and bare `pijl silicon` silently produced no
+  output. Both forms, plus `-h`, now show the real subcommand list; direct
+  `pijl_silicon.cli` no-argument invocation does the same. Other arguments are
+  still delegated unchanged. This is a CLI discovery fix, not a physical-stage
+  or Stage-0 result.
+* Focused verification on the branch containing `ff3c228ffb`:
+  `PDK_ROOT=/opt/pdks UV_PROJECT_ENVIRONMENT=/tmp/pijl-c614-venv uv run
+  --group dev pytest -q packages/pijl-silicon/tests/test_cli.py` =
+  **29 passed in 42.31s**. Real `python -m pijl silicon --help` lists DRC,
+  placement, routing, extraction, STA, simulation, scoring and cell generation;
+  real `... silicon score --help` remains exit 0. No fixtures, PDKs, checks,
+  scores, skips or sign-offs were touched. Persistent REDs in the preceding
+  ledger entry remain applicable.
+
 ## 2026-12-17 — RV32E single-score gate and exact-main freshness (silicon-core/c614)
 
 * Exact starting main was `4e091fed03`; use `PDK_ROOT=/opt/pdks`, which was

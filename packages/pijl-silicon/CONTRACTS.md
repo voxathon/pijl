@@ -81,6 +81,13 @@ A `Pdk` object supplies:
 - Shapes are integer-coordinate polygons/rectangles on a named layer (`gds_layer`, `gds_datatype`). Bounding boxes, point-in-shape, distance/spacing, grow/shrink, booleans, merge and spatial indexing are vectorized numpy operations.
 - Geometry results preserve layer and datatype; no operation silently drops a property or rounds a coordinate. Overlap/enclosure/extension/area queries return shape references or coordinates suitable for DRC violations and extraction.
 
+### 3.2a Command discovery
+
+Bare `pijl silicon` and `pijl silicon --help` delegate to the silicon parser and
+print its actual subcommands, never the root adapter's opaque `silicon_args`
+placeholder. Other silicon arguments pass through unchanged; argument errors
+remain exit 2 and do not print a fabricated result.
+
 ### 3.3 Cells as parts
 
 - Generated from the typical `.lib` `function` / `ff` / `latch` groups and the LEF cell size. One part per cell family/type with a drive property (not one part per drive variant). Output is deterministic and covers every combinational and sequential cell in each PDK.
