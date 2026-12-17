@@ -813,3 +813,24 @@ def test_gf180_half_adder_orders_constrained_terminal_nets(version: str):
         "__port/half_adder/2/0", "__port/half_adder/4/0",
         "__port/half_adder/1/0", "__port/half_adder/3/0",
     ]
+
+
+@slow
+def test_real_gf180mcu_nand2_seed_zero_retries_constrained_order():
+    """An unreachable DEF-order route retries without weakening blockers."""
+    from pijl_silicon.place import place
+    from pijl_silicon.route import route
+
+    silicon_pdk = pdk.load("gf180mcu")
+    design = json.loads((Path(__file__).parents[1] / "designs/nand2/v2/gf180mcu.json").read_text())
+    placed = place(silicon_pdk, design, seed=0, iterations=0)
+    with pytest.raises(RouteError, match="cannot reach"):
+        # This is the exact old strategy, retained as a negative control.
+        from pijl_silicon.route import _route_once
+        _route_once(placed.def_document(), silicon_pdk, seed=0)
+    result = route(placed.def_document(), silicon_pdk, seed=0)
+    assert result.metrics["routed_nets"] == 3
+    assert result.metrics["unrouted_nets"] == 0
+    assert [net.name for net in result.nets] == [
+        "__port/nand2/2/0", "__port/nand2/1/0", "__port/nand2/3/0"]
+    assert {net.name for net in result.nets} == {net.name for net in placed.def_document().nets}
