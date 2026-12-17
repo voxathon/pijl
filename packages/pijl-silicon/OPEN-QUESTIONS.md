@@ -3054,3 +3054,115 @@ packages/pijl-silicon/tests/test_oracle.py::test_magic_cell_rc_missing_execution
 returned **5 passed in 6.47s**. Explicit node IDs avoid the existing suite's
 global slow-test deselection; this covers all three real invocations, parser
 scaling, and the no-stale-pass control.
+
+## Evidence only (2026-12-17): GF180 Magic area/perimeter/overlap/sideoverlap semantics
+
+This is a bounded, temporary, non-cell Manhattan probe requested after the
+exposed-M1-sidewall work in `4ed8f0b9af`. It is **not** a fixture, expected
+baseline, pijl comparison, parity claim, or sign-off. No PDK or existing input
+was modified. The shapes below are DRC-unchecked extraction controls, not design
+examples.
+
+Environment: Magic 8.3 revision 715 (build 2026-12-16), gf180mcuA at pinned Ciel
+version `354ca965b3ea7bc881dc849e27f00d1e1d7a2376`. The complete Tcl probe was
+written only under `/tmp/gf180-magic-semantics-b130-final/probe.tcl`, SHA-256
+`9aa6e5c860f1b68a04f47def4a00e4d58e3c9566f013e6a2c0c7c96e9bb952d0`.
+For each of `run1` and `run2`, in a separate fresh directory, the exact command
+was:
+
+```sh
+PDK_ROOT=/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376 \
+  /usr/local/bin/magic -dnull -noconsole \
+  -rcfile /opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/magic/gf180mcuA.magicrc \
+  < probe.tcl > magic.log 2>&1
+```
+
+Both commands exited 0, reached `ORACLE_DONE`, and
+`diff -ru --exclude=magic.log run1 run2` was empty. Both `magic.log` files also
+had SHA-256 `f865891fdc1b62cc769baf4590bf4430a2781459329c96633e0fa0fc347039dc`.
+
+The probe preamble was exactly:
+
+```tcl
+puts "ORACLE_TECH [tech name]"
+extract path .
+extract do local
+extract do aliases
+extract do lumped
+extract do coupling
+units lambda
+```
+
+Every coupled case then consisted only of `load NAME`, the listed `box values`
+and `paint LAYER`, `label A FreeSans LAYER` (and/or B), and `extract all`; there
+were no subcells, ports, devices, or additional paint. A and B are 1 x 0.6 um
+rectangles unless stated otherwise. Coordinates are `(xlo ylo xhi yhi)` in um,
+converted to the Tcl `box values` lambda coordinates by multiplication by 10.
+The final four cells inserted `extract no coupling` before `load`; all other
+settings were unchanged. The installed coefficients under investigation were
+M1 `defaultareacap ... 138.70`, `defaultperimeter ... 1420.0`, and M1/M2
+`defaultoverlap ... 94.41`, `defaultsideoverlap ... 2.29 -0.456`, plus the
+installed `defaultsidewall` and `sidehalo` rules. The probe did not edit them.
+
+The following are exact summaries of raw `.ext` `node` capacitance and `cap`
+records (aF). `A-sub`, `B-sub` are the numeric field immediately after the node
+name and resistance-class field; `A-B` is the exact third field of the raw
+`cap "A" "B"` record. A dash means no A-B `cap` record. The raw area/perimeter
+fields are included to make the unit and geometry controls explicit.
+
+| cell / exact geometry | A-sub | B-sub | A-B | raw A area,perim | raw B area,perim |
+|---|---:|---:|---:|---:|---:|
+| `m1_1x1`: A M1 (0,0,1,1) | 87.33 | — | — | 10000,400 | — |
+| `m1_2x023`: A M1 (0,0,2,0.23) | 92.5744 | — | — | 4600,446 | — |
+| `m2_1x1`: B M2 (0,0,1,1) | — | 71.63 | — | — | 10000,400 |
+| `m1m2_far`: A M1 (0,0,1,1), B M2 (20,20,21,21) | 87.33 | 71.63 | — | 10000,400 | 10000,400 |
+| `m1m2_coincident`: A/B (0,0,1,1) | 87.33 | 67.876 | 14.7568 | 10000,400 | 10000,400 |
+| `m1m2_inset`: A (0,0,1,1), B M2 (0.2,0.2,0.8,0.8) | 87.33 | 39.9472 | 9.71296 | 10000,400 | 3600,240 |
+| `m1m2_touch`: A (0,0,1,1), B M2 (1,0.2,2,0.8) | 87.33 | 55.5872 | 8.34443 | 10000,400 | 6000,320 |
+| `m1m2_gap005`: same but B x=1.05..2.05 | 87.33 | 55.5883 | 8.22081 | 10000,400 | 6000,320 |
+| `m1m2_gap010`: same but B x=1.1..2.1 | 87.33 | 55.5895 | 8.08917 | 10000,400 | 6000,320 |
+| `m1m2_gap020`: same but B x=1.2..2.2 | 87.33 | 55.5923 | 7.80527 | 10000,400 | 6000,320 |
+| `m1m2_gap040`: same but B x=1.4..2.4 | 87.33 | 55.599 | 7.17897 | 10000,400 | 6000,320 |
+| `m1m2_overlap_narrow`: A (0,0,1,1), B M2 (0.9,0.2,1.9,0.8) | 87.33 | 55.3924 | 8.89383 | 10000,400 | 6000,320 |
+| `m1m2_coincident_nocouple` | 87.33 | 71.63 | — | 10000,400 | 10000,400 |
+| `m1m2_inset_nocouple` | 87.33 | 42.077 | — | 10000,400 | 3600,240 |
+| `m1m2_touch_nocouple` | 87.33 | 56.5532 | — | 10000,400 | 6000,320 |
+| `m1m2_gap020_nocouple` | 87.33 | 56.5532 | — | 10000,400 | 6000,320 |
+| `m1_isolated_1x06`: A M1 (0,0,1,0.6) | 68.3988 | — | — | 6000,320 | — |
+| `m1_gap005`: B M1 x=1.05..2.05 | 56.5101 | 56.5101 | 172.353 | 6000,320 | 6000,320 |
+| `m1_gap010`: B M1 x=1.1..2.1 | 56.622 | 56.622 | 121.057 | 6000,320 | 6000,320 |
+| `m1_gap020`: B M1 x=1.2..2.2 | 56.8454 | 56.8454 | 75.8866 | 6000,320 | 6000,320 |
+| `m1_gap040`: B M1 x=1.4..2.4 | 57.2896 | 57.2896 | 43.4564 | 6000,320 | 6000,320 |
+| `m1_gap100`: B M1 x=2..3 | 58.5759 | 58.5759 | 19.0427 | 6000,320 | 6000,320 |
+| `m1_gap200`: B M1 x=3..4 | 60.4481 | 60.4481 | 9.83443 | 6000,320 | 6000,320 |
+| `m1_gap300`: B M1 x=4..5 | 61.9076 | 61.9076 | 6.62894 | 6000,320 | 6000,320 |
+
+`m1_touch` had touching same-layer A/B rectangles and Magic merged them into a
+single raw node, as expected for identical-layer paint: `node "A" 0 112.796 ...`
+with raw area/perimeter `12000 520`; there was no A-B capacitor. Every cell had
+the ordinary raw `substrate "VSUBS" 0 0 -1073741817 -1073741817 space ...`
+record. No resistance or device interpretation is made from the nonzero
+resistance-class field on `m1_2x023`.
+
+Observations, limited strictly to these runs:
+
+* A far M2 control leaves the isolated M1 and M2 node records unchanged and has
+  no coupling record. Coupling-enabled M1/M2 controls do create explicit A-B
+  capacitors for overlap, touching sideoverlap, and finite gaps.
+* Disabling coupling removes those A-B records, but it does **not** make the
+  total geometry equivalent: M2 substrate C also changes in coincident, inset,
+  touch, and gap cases. Thus overlap/sideoverlap cannot honestly be evaluated by
+  looking only for an A-B record or by assuming no-coupling substrate C is the
+  covered remainder.
+* M1-M1 coupling is gap-dependent and also redistributes substrate C; it is not
+  described by one constant exposed-edge value. The M1-M2 series likewise varies
+  with gap. These raw observations do not isolate a single tech coefficient and
+  must not be used to fit a pijl correction.
+* An initial probe omitted `units lambda`; its `0 0 1000 1000` box was therefore
+  100 x 100 um, not 1 x 1 um. That output was discarded as a dimension control,
+  not normalized into the results above. All final coordinates use explicit
+  lambda units and are reported above in um.
+
+This evidence leaves extraction agreement unclaimed. In particular, it neither
+validates nor invalidates pijl's current exposed-edge approximation, and it does
+not establish distributed RC, shielding, well, overlap, or sideoverlap coverage.
