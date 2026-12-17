@@ -603,7 +603,7 @@ class _Engine:
                                        "hold_s": None, "slack_s": None,
                                        "reason": "no hold table for this data transition"})
                         continue
-                    hold, arc, extrapolated = min(candidates, key=lambda item: item[0])
+                    hold, arc, extrapolated = max(candidates, key=lambda item: item[0])
                     path.update(hold_s=hold, slack_s=final.arrival - hold,
                                 hold_extrapolated=list(extrapolated), hold_conditional=arc.conditional,
                                 hold_timing_type=arc.timing_type, status="checked")
