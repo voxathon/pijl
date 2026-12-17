@@ -2784,3 +2784,93 @@ file`. Renaming only the temporary copy to `nand2_reference.spice` produced
 the comparison above. No installed file or oracle predicate was changed to do
 so, and no fixture or frozen status is implied. OQ-017 and all pre-existing
 REDs are unchanged.
+
+
+## OQ-004 continuation — seed23 clipping/interface controls isolate owners (oracle/5681)
+
+Independent bounded controls on exact main
+`8e90878a69e7dd6abbe17e1ad16d48828c92d911`, with no production, route,
+design, fixture, expectation, oracle or PDK edits. Repeating the preceding
+place/route commands in a temporary directory with `PDK_ROOT=/opt/pdks`
+reproduced seed-23 hashes exactly: GDS
+`f1681cce53b125f54dbcb74810c815d32cba42982f31634f4821f4be65fe8b8e`,
+routed DEF `6f38eced44c22b4fcd460bf43386d2f7466dd7bdb7bf49e4241b18cadda369de`,
+routed JSON `a6dfa12a92ee2ebe231aff361b949f50e866e92c7419ba24524a60966d2c54a3`.
+The unchanged fully resolved reference had SHA-256
+`d5e4a90dc5eb1ad8bbe542cd5bd93c08b31f80ea6a278f5d1a7c004f7eed1a70`;
+its primitive was the verbatim installed `.SUBCKT ...nand2_1` through
+`.ENDS`. The unchanged `layout_verification.py` result remains RED:
+`valid=false`, `drc_clean=false`, `lvs_match=false`,
+`negative_control_detected=false`.
+
+The routed JSON has boundary vias at DEF `(0,17920)` and `(0,19040)` on
+nets `__port/nand2/1/0` and `__port/nand2/2/0`. Independent raw-GDS record
+inspection, before any Magic invocation, finds full GDS layer 34/datatype 0
+Metal1 via-pad rectangles (database coordinates):
+
+```text
+[(-190,8830),(190,8830),(190,9090),(-190,9090),(-190,8830)]
+[(-190,9390),(190,9390),(190,9650),(-190,9650),(-190,9390)]
+```
+
+Thus x<0 geometry is emitted route/GDS-writer geometry, not introduced by
+Magic or fabricated by the DRC parser. Each full pad is 0.38 x 0.26 =
+0.0988 um^2, already below the M1.3 threshold 0.1444 um^2; the outside
+portion is 0.06 x 0.26 = 0.0156 um^2 and the inside complement is 0.32 x
+0.26 = 0.0832 um^2. Magic reports the outside portions at internal boxes
+`[-38,1766,-26,1818]` and `[-38,1878,-26,1930]`, corresponding to the two
+previously recorded nm boxes. The die edge is DEF x=0. GDS import splits/clips at that boundary and
+the retained outside fragment has exactly the marker coordinates; the raw
+GDS writer itself did not pre-clip either rectangle.
+
+A minimal independent geometry control painted one rectangle at a time with
+`units internal` and unchanged Magic `drc(fast)`; no route or GDS file was
+used. The first pad's full box `[-38,1766,38,1818]` produced one M1.3 error
+on that full box. Its outside fragment `[-38,1766,-26,1818]` independently
+produced one M1.3 error on exactly the original outside marker, and its
+inside complement `[-26,1766,38,1818]` also produced one M1.3 error. Raw log
+SHA-256 values were respectively
+`bc45a31af1a9282559f8095f4ecea9d82db15bf0ac7d229144a54892f0b56d06`,
+`f0dfdc0df5a4d4c433220db4b4304660033c303503b8b544bfeb25ac0da8d5bd`,
+and `4814eb96c36aab86c8d93e464013b9573923cc6843871a659ade1c70b05ff889`.
+**Owner/action for route/62c0:** fix boundary pin/via placement and ensure
+the emitted Metal1 pad has legal area without crossing x=0; do not clip,
+filter, or waive the current RED. GDS clipping only changes the visible
+fragment, not the underlying invalid full pad.
+
+For the pin mismatch, the extracted top wrapper is
+`Xgf180mcu_fd_sc_mcu7t5v0__nand2_1_0 VDD VSS y a b VNW VPW ...`.
+A temporary reference kept the installed primitive byte-verbatim and only
+declared the actual generic top interface `.SUBCKT nand2 a b y VDD VSS VNW
+VPW`; its X0 still mapped a->A1, b->A2 and y->ZN. Re-running unchanged
+`layout_verification.py --no-negative-control` on the identical GDS then
+gave `lvs_match=true`, `pin_mismatch_reported=false`, both unique-match
+markers, and no `Not checked`; `drc_clean=false` and `valid=false` remain.
+The generic-wrapper reference SHA-256 was
+`f4eb52b839324cb0d992044a1544179fe8a54038e14f492bc9ab8bfcd7bd3c6c`;
+positive comparison-log SHA-256 was
+`6078d85f734026fd52f59884d5a946322029492e8adc35b982404230d92d402c`.
+Therefore ZN/y, A1/a and A2/b are wrapper interface-name mismatches, not
+physical connectivity errors. **Owner/action for route/62c0:** emit the
+physical primitive interface or otherwise provide an explicit correct
+physical wrapper mapping; keep logical DEF names and the original oracle
+expectations unchanged, and do not normalize the existing mismatch.
+
+Finally, `_open_one_device(reference, nand2)` removed line 2, the wrapper's
+only `X0 ... gf180...nand2_1`, leaving zero reference devices while the leaf
+still had four devices on both sides. Netgen then reported `Circuit nand2
+contains no devices` and `Not checked`; the empty wrapper aborts the
+comparison, so this is inconclusive rather than detected. As an independent
+valid negative, the unchanged `remove_one_device` was instead called on the
+verbatim installed primitive cell name and removed only line 5:
+`X_i_1 net_0 A2 VSS VPW nfet_05v0 W=8.2e-07 L=6e-07`. The direct unchanged
+netgen helper returned `mismatch_valid=true`, `not_checked_reported=false`,
+`Result: Netlists do not match.`, 3 versus 4 devices and 7 versus 8 nets;
+control SHA-256 was
+`e848ed4678b4191b86449afdc8a4e807bc0655756f3035bdde19aaa0a22b5ef6`,
+comparison-log SHA-256
+`338db6be2a92b5cc27d11d19b26988f54f532b24f46654bad9fa40f3ad94697c`.
+**Owner/action for the next oracle-role worker:** when adding a valid
+hierarchical negative control, remove a leaf transistor explicitly (and
+require `mismatch_valid`); never count wrapper-X0 removal or `Not checked`
+as detection. No oracle predicate was changed in this bounded diagnosis.
