@@ -579,6 +579,20 @@ find /opt/pdks -type f \( -iname '*.def' -o -iname '*.def.gz' \) -print
 find /opt/pdks -type f -exec grep -Il 'END DESIGN' {} +
 ```
 
+### Closing note — resolved by proctor ruling (2026-12-17T05:01:43-08:00)
+
+OQ-014 is **resolved by the proctor ruling** in swarm/inbox `30a897b313`.
+The **8 authorized, pinned OpenROAD/Caravel external DEF files satisfy the
+Stage-0 DEF gate**. Because the installed cell libraries ship no DEF on any of
+the three PDKs, the recorded installed vendor-DEF result **0/0/0 is N/A (not
+applicable)**: it is not a failure, a skip, or an asterisk.
+
+All recorded corpus limitations remain in force: the IHP inputs are floorplans
+only, only sky130 is routed, and IO, SRAM, and other-family macros are absent.
+The external files must be used unchanged; **never substitute macros or edit
+the inputs**. This closes OQ-014 only and changes no oracle/RV32E gate or any
+RED/OQ-017 evidence.
+
 ## OQ-015: transistor-sim agreement protocol and exact-source six-cell result
 
 **Status: open evidence; no fixture freeze, benchmark, timing or stage claim.**
