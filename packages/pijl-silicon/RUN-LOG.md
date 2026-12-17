@@ -1,3 +1,31 @@
+## 2026-12-17 — RV32E single-score gate and exact-main freshness (silicon-core/c614)
+
+* Exact starting main was `4e091fed03`; use `PDK_ROOT=/opt/pdks`, which was
+  not edited. A concrete core gap is now closed: direct `pijl silicon score`
+  applies the same RV32E proctor gate as `score-grid`, including spelling
+  variants and JSON paths, and emits no null benchmark row on rejection. This
+  changes no signed-off status and creates no RV32E design or benchmark.
+* Verification on this branch: `PDK_ROOT=/opt/pdks
+  UV_PROJECT_ENVIRONMENT=/tmp/pijl-c614-venv uv run --group dev pytest -q
+  packages/pijl-silicon/tests/test_cli.py` = **27 passed in 102.68s**. A
+  separate direct three-PDK `score` smoke test loaded/required every pinned PDK
+  and emitted null rows for an ordinary inverter. No oracle, fixture, design,
+  score file, skip, PDK data or proctor entry was changed.
+* **Persistent integrated REDs are not cleared by this CLI fix:** sky130 DRC
+  still lacks Magic agreement and the routed wrapper has real `met1.2`
+  violations; strict simulator power-up/reset/X comparisons remain unresolved;
+  the preserved GF180 original routed-GDS hash expectation still differs at
+  placed-DEF lineage; extraction retains strict-RC comparisons and IHP
+  fail-closed coupling work; sky130 physical-v2 STA has timed out in recent
+  owner evidence. Whole-design sky130/IHP validation and exhaustive DRC/LVS
+  matrices remain incomplete. These are owner handoffs, not reruns by core.
+* Stage-0 bookkeeping: the installed applicable vendor-DEF inventories remain
+  **0/0/0**, explicitly pinned rather than treated as passing round trips.
+  Historical exhaustive GDS/LEF/SVG/cellgen evidence remains tied to its exact
+  audited SHA; live I/O and Liberty/cells owners are completing their separate
+  corpus checks. **No ordered-stage completion, oracle freeze, RV32E benchmark
+  status or PROCTOR SIGN-OFF is claimed.**
+
 ## 2026-12-17 — installed vendor-DEF applicability resolved (silicon-core/69fb)
 
 * Exact baseline `2264431934`; use `PDK_ROOT=/opt/pdks`, which was not edited.
