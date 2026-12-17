@@ -142,7 +142,7 @@ def test_real_place_route_gds_rc_global_rectangle_identity(tmp_path):
 
 @pytest.mark.slow
 def test_real_gf180_routed_wrapper_public_ports_and_child_aliases(tmp_path):
-    """The corrected routed GDS exposes physical cell terminals, not aliases."""
+    """The corrected routed GDS exposes logical wrapper ports and child aliases."""
     import importlib
     from pijl_silicon.place import place
     from pijl_silicon.place.defout import text
@@ -157,15 +157,15 @@ def test_real_gf180_routed_wrapper_public_ports_and_child_aliases(tmp_path):
 
     result = extract(tmp_path / "routed.gds", process, top=routed.document.design)
     assert [(d.model, d.terminals) for d in result.devices] == [
-        ("nfet_05v0", ("ZN", "I", "VSS", "VPW")),
-        ("pfet_05v0", ("ZN", "I", "VDD", "VNW")),
+        ("nfet_05v0", ("y", "a", "VSS", "VPW")),
+        ("pfet_05v0", ("y", "a", "VDD", "VNW")),
     ]
-    # The hierarchical physical writer emits the real cell terminals only;
-    # extraction must not invent wrapper aliases that are absent from GDS.
-    assert set(result.ports) == {"I", "ZN", "VDD", "VNW", "VPW", "VSS"}
+    # The hierarchical physical writer emits logical wrapper ports while the
+    # installed child labels remain physical aliases on the same nets.
+    assert set(result.ports) == {"a", "y", "VDD", "VNW", "VPW", "VSS"}
     by_name = {net["name"]: net for net in result.nets}
-    assert by_name["I"]["labels"] == ["I"]
-    assert by_name["ZN"]["labels"] == ["ZN"]
+    assert by_name["a"]["labels"] == ["I", "a"]
+    assert by_name["y"]["labels"] == ["ZN", "y"]
     assert all(net["resistance_ohm"] is None for net in result.nets)
 
     # The same actual artifact must also pass strict global route-rectangle
@@ -433,14 +433,14 @@ def test_real_gf180_routed_inverter_devices_connectivity_and_rc(tmp_path):
     assert routed.metrics["via_count"] == 0
 
     result = extract(tmp_path / "inverter.gds", process, top="inverter")
-    assert result.ports == ("VSS", "VDD", "ZN", "I", "VNW", "VPW")
+    assert result.ports == ("VSS", "VDD", "y", "a", "VNW", "VPW")
     assert [(device.model, device.terminals,
              device.width_um, device.length_um) for device in result.devices] == [
-        ("nfet_05v0", ("ZN", "I", "VSS", "VPW"), 0.82, 0.6),
-        ("pfet_05v0", ("ZN", "I", "VDD", "VNW"), 1.22, 0.5),
+        ("nfet_05v0", ("y", "a", "VSS", "VPW"), 0.82, 0.6),
+        ("pfet_05v0", ("y", "a", "VDD", "VNW"), 1.22, 0.5),
     ]
     assert {net["name"]: net["labels"] for net in result.nets} == {
-        "VSS": ["VSS"], "VDD": ["VDD"], "ZN": ["ZN"], "I": ["I"],
+        "VSS": ["VSS"], "VDD": ["VDD"], "y": ["ZN", "y"], "a": ["I", "a"],
     }
     # Device extraction reports its bounded Metal1 capacitance subset explicitly;
     # the separately requested, GDS-verified routed-wire RC remains independent.
@@ -1293,12 +1293,15 @@ def test_real_gf180_routed_seed23_nand2_misplaced_port_label_still_fails(tmp_pat
 
     The exact seed-23 artifact above is valid because its child M1 pins reach
     the route through Via1, not because A1/A2 text may bind to nearby metal.
-    This negative control moves only child A1 TEXT onto the A2 attachment
-    point.  A1 therefore lands on two nets and must retain the strict error.
+    This negative control duplicates the child A2 TEXT at the wrapper's
+    logical ``a`` attachment point.  The original A2 label remains on its
+    own net; the additional A2 label therefore lands on two nets and must
+    retain the strict error.  Moving child A1 no longer exercises this guard:
+    the corrected wrapper has no top-level A1 label to collide with it.
     """
     import importlib
     import numpy as np
-    from pijl_silicon.io.gds import STRING, XY, GDSRecord, read
+    from pijl_silicon.io.gds import GDSElement, STRING, GDSRecord, read
     from pijl_silicon.place import place
     from pijl_silicon.place.defout import text as def_text
     from pijl_silicon.route import route_file
@@ -1315,12 +1318,20 @@ def test_real_gf180_routed_seed23_nand2_misplaced_port_label_still_fails(tmp_pat
               for element in child.elements if element.first(STRING) is not None
               and element.first(STRING).text() in {"A1", "A2"}}
     assert set(points) == {"A1", "A2"}
-    for element in child.elements:
-        if element.first(STRING) is not None and element.first(STRING).text() == "A1":
-            old = element.first(XY)
-            # A1 and A2 each have one raw-database-unit attachment point.
-            payload = points["A2"].astype(">i4").tobytes(order="C")
-            element.records[element.records.index(old)] = GDSRecord(XY, 3, payload)
+    wrapper = library.structure(routed.document.design)
+    for element in wrapper.elements:
+        if element.first(STRING) is not None and element.first(STRING).text() == "a":
+            # Keep the original child A2 label and add a second A2 at the
+            # untransformed wrapper a point; this is a genuine two-net label
+            # collision rather than a moved or unattached child label.
+            records = [GDSRecord(STRING, r.data_type, b"A2")
+                       if r.record_type == STRING else
+                       GDSRecord(r.record_type, r.data_type, r.payload)
+                       for r in element.records]
+            wrapper.elements.append(GDSElement(records))
+            break
+    else:
+        raise AssertionError("wrapper logical a label is missing")
     damaged = tmp_path / "damaged.gds"
     damaged.write_bytes(library.to_bytes())
     with pytest.raises(ExtractionError,
