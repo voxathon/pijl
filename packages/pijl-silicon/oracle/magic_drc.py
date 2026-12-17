@@ -2,8 +2,11 @@
 """Independent Magic DRC oracle with explicit clean/known-error controls.
 
 Magic is a separate process.  A zero process status is never treated as a
-pass: Tcl END, loaded cell, technology and diagnostic counts are checked.
-The known-error control uses explicit Magic internal units: ``box`` otherwise
+pass: Tcl END, loaded cell, technology, selected DRC style and diagnostic
+counts are checked.  Both controls explicitly use ``drc(fast)``; this is a
+recorded bare-cell control scope, not a reason filter.  The separate
+``compare_cell_drc.py`` comparator continues to use ``drc(full)``.  The
+known-error control uses explicit Magic internal units: ``box`` otherwise
 uses the technology-dependent lambda grid.  Coordinates retain internal units
 and nm computed using Magic's own CIF scale.
 """
@@ -15,6 +18,7 @@ from typing import Any, Sequence
 from environment import FAMILIES, INSTALLED, variant_root
 from magic_probe import gds_path, magicrc_path
 MARK = "PIJL_ORACLE_DRC_"
+DRC_STYLE = "drc(fast)"
 NEGATIVE_BOX = (0, 0, 20, 10)
 class MagicDRCError(RuntimeError):
     pass
@@ -23,7 +27,7 @@ def _marker(line: str, key: str) -> str | None:
     prefix = MARK + key + " "
     return line[len(prefix):].strip() if line.startswith(prefix) else None
 
-def _single(output: str, key: str) -> str:
+def _single(output: str, key: str) -> str | None:
     vals = [_marker(line, key) for line in output.splitlines()]
     vals = [v for v in vals if v is not None]
     if len(vals) != 1:
@@ -58,8 +62,7 @@ def script(gds: Path | None, top: str, negative: bool) -> str:
         # Do not use lambda units here.  GF180's magicrc selects a lambda grid
         # ten times coarser than sky130/IHP's, so the same numeric box would
         # otherwise be a legal 1.0 x 0.5 um rectangle only on GF180.
-        setup = f'''drc style drc(full)
-cellname rename (UNNAMED) {top}
+        setup = f'''cellname rename (UNNAMED) {top}
 load {top}
 units internal
 box 0 0 20 10
@@ -72,6 +75,8 @@ save {top}
 puts "{MARK}BEGIN"
 puts "{MARK}TECH [tech name]"
 puts "{MARK}CIF_SCALE [cif scale out]"
+drc style {DRC_STYLE}
+puts "{MARK}STYLE [drc list style]"
 {setup}select top cell
 load {top}
 puts "{MARK}LOADED [cellname list self]"
@@ -126,6 +131,9 @@ def parse_result(family: str, top: str, negative: bool, command: list[str],
     tech = _single(output, "TECH")
     if tech != INSTALLED[family]["variant"]:
         raise MagicDRCError(f"unexpected technology {tech}")
+    style = _single(output, "STYLE")
+    if style != DRC_STYLE:
+        raise MagicDRCError(f"unexpected DRC style {style}; expected {DRC_STYLE}")
     scale = Decimal(_single(output, "CIF_SCALE"))
     if scale <= 0:
         raise MagicDRCError("nonpositive CIF scale")
@@ -160,6 +168,7 @@ def parse_result(family: str, top: str, negative: bool, command: list[str],
     clean = count == 0
     return {"family": family, "top": top, "control": "known_error" if negative else "real_cell",
             "command": command, "returncode": returncode, "technology": tech,
+            "drc_style": style,
             "gds": gds, "magicrc": rcfile, "cif_scale_um_per_internal_unit": str(scale),
             "drc_count": count, "clean": clean, "expected_clean": not negative,
             "passed": (not clean) if negative else clean, "loaded_marker": top,
