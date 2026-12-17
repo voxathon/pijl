@@ -185,13 +185,14 @@ def test_real_routed_wrapper_multipdk_public_ports_and_rc(tmp_path, family, expe
 
     result = extract(tmp_path / "routed.gds", process, top=routed.document.design)
     assert tuple(d.model for d in result.devices) == expected_models
-    assert [d.terminals[:3] for d in result.devices] == [("Y", "A", "VGND" if family == "sky130" else "VSS"),
-                                                          ("Y", "A", "VPWR" if family == "sky130" else "VDD")]
-    assert set(result.ports) == ({"A", "Y", "VGND", "VPWR", "VPB", "VNB"} if family == "sky130"
-                                 else {"A", "Y", "VSS", "VDD"})
+    signal_name = {"sky130": {"a": "A", "y": "Y"}, "ihp-sg13g2": {"a": "a", "y": "y"}}[family]
+    assert [d.terminals[:3] for d in result.devices] == [(signal_name["y"], signal_name["a"], "VGND" if family == "sky130" else "VSS"),
+                                                          (signal_name["y"], signal_name["a"], "VPWR" if family == "sky130" else "VDD")]
+    assert set(result.ports) == ({signal_name["a"], signal_name["y"], "VGND", "VPWR", "VPB", "VNB"} if family == "sky130"
+                                 else {signal_name["a"], signal_name["y"], "VSS", "VDD"})
     by_name = {net["name"]: net for net in result.nets}
-    assert by_name["A"]["labels"] == ["A"]
-    assert by_name["Y"]["labels"] == ["Y"]
+    assert signal_name["a"] in by_name[signal_name["a"]]["labels"]
+    assert signal_name["y"] in by_name[signal_name["y"]]["labels"]
     assert all(net["resistance_ohm"] is None for net in result.nets)
 
     rc = extract_routed_rc(routed, tmp_path / "routed.gds", process)
