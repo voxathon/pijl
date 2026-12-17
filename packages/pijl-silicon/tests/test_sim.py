@@ -190,8 +190,15 @@ def test_event_json_rejects_malformed_vectors(tmp_path):
     with pytest.raises(NetlistError, match="event 1"):
         read_events(path)
     path.write_text('{"events": [{"time": "later", "I": 0}]}')
-    with pytest.raises(NetlistError, match="time is not numeric"):
+    with pytest.raises(NetlistError, match="time must be a finite number"):
         read_events(path)
+    # Python's JSON decoder accepts these non-standard numeric tokens.  The
+    # simulation-vector contract must reject them instead of forwarding NaN
+    # or infinity as metadata and potentially emitting invalid JSON later.
+    for value in ("NaN", "Infinity", "-Infinity"):
+        path.write_text('{"events": [{"time": ' + value + ', "I": 0}]}')
+        with pytest.raises(NetlistError, match="time must be a finite number"):
+            read_events(path)
 
 
 
@@ -697,3 +704,33 @@ def test_gf180_register_file_mixed_scalar_stimulus_exact_event_checks():
             for clock in (0, 1)]
     assert [bits(row) for row in rows] == ["XXXXXXXX", "X0000000"]
     assert all(row["converged"] is True for row in rows)
+
+
+@pytest.mark.slow
+def test_gf180_register_file_unknown_read_address_exact_consensus():
+    """One shared X address is one design-level choice, not per-cell X choices."""
+    from pijl_silicon.sim.mapped import MappedDesignSimulator
+
+    simulator = MappedDesignSimulator(
+        Path(__file__).parents[1] / "designs" / "register_file" / "v3" / "gf180mcu.json",
+        pdk_root="/opt/pdks",
+    )
+
+    def event(clock, address, data, **lanes):
+        return {"we": 0, "wa": address, "wd": data, "ra0": 0, "ra1": 0,
+                "clk": clock, "we[0]": 1, **lanes}
+
+    # Establish both candidate words through real transistor write edges.
+    for address in (0, 1):
+        rows = [simulator.step(event(clock, address, 0xFF)) for clock in (0, 1)]
+        assert all(row["converged"] for row in rows)
+    row = simulator.step(event(0, 0, 0xFF, **{"ra0[0]": "X", "ra1[0]": "X"}))
+    assert [row["outputs"][f"rd0[{lane}]"] for lane in range(8)] == ["1"] * 8
+    assert [row["outputs"][f"rd1[{lane}]"] for lane in range(8)] == ["1"] * 8
+
+    # Negative control: candidate words disagree, so X must remain explicit.
+    rows = [simulator.step(event(clock, 1, 0x00)) for clock in (0, 1)]
+    assert all(row["converged"] for row in rows)
+    row = simulator.step(event(0, 0, 0x00, **{"ra0[0]": "X", "ra1[0]": "X"}))
+    assert [row["outputs"][f"rd0[{lane}]"] for lane in range(8)] == ["X"] * 8
+    assert [row["outputs"][f"rd1[{lane}]"] for lane in range(8)] == ["X"] * 8
