@@ -643,8 +643,13 @@ def _path_geometry(net: RoutedNet, layers: Sequence[RoutingLayer],
         x0, y0 = min(a.x, b.x) - half, min(a.y, b.y) - half
         x1, y1 = max(a.x, b.x) + half, max(a.y, b.y) + half
         if die is not None:
-            x0, y0 = max(die[0], x0), max(die[1], y0)
-            x1, y1 = min(die[2], x1), min(die[3], y1)
+            for terminal in (a, b):
+                if terminal.layer != a.layer:
+                    continue
+                if terminal.x == die[0]: x0 = max(x0, die[0])
+                if terminal.x == die[2]: x1 = min(x1, die[2])
+                if terminal.y == die[1]: y0 = max(y0, die[1])
+                if terminal.y == die[3]: y1 = min(y1, die[3])
         out.append(RouteBox(int(round(x0)), int(round(y0)),
                             int(round(x1)), int(round(y1)), net.name, a.layer))
     for via in net.vias:

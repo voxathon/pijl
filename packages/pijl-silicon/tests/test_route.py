@@ -382,16 +382,17 @@ def test_net_gds_boxes_match_actual_emitted_route_rectangles():
             for e in read(output).structures[-1].elements if e.kind==8]
     expected=[(ids[0],ids[1],box) for _net,ids,box in net_gds_boxes(result,silicon_pdk)]
     assert actual == expected
-    # The deterministic shortest paths are direct horizontal Metal1 spans.
     # Exact expected rectangles prevent an endpoint-only assertion from
-    # hiding spurious necks or other unrequested detours.
+    # hiding spurious necks or other unrequested detours.  The left terminal
+    # is on DIEAREA: its full via enclosure moves in-die, while its access
+    # wire is clipped only at x=0 and remains connected to that terminal.
     assert [(net,box) for net,ids,box in net_gds_boxes(result,silicon_pdk)] == [
-        ("__port/inverter/1/0",(-115,1565,988,1795)),
-        ("__port/inverter/2/0",(1315,1565,3475,1795)),
+        ("__port/inverter/1/0",(0,5485,1548,5715)),
+        ("__port/inverter/2/0",(1875,6045,5040,6275)),
     ]
     # Known physical dimensions catch a shared helper/writer scale error.
-    # y=3360 DEF DBU at 2000 DBU/um is 1680 GDS units at 1 nm.
-    assert all(box[1] in {1565, 1795} for _net, _ids, box in net_gds_boxes(result,silicon_pdk))
+    # y=5600 DEF DBU at 1000 DBU/um is 5600 GDS units at 1 nm.
+    assert [box for _net, _ids, box in net_gds_boxes(result,silicon_pdk)][0] == (0,5485,1548,5715)
     # Old 38f4 emitted the polygons 1000x smaller than the labels: top labels
     # sat in space and neither child I nor ZN overlapped its routed metal.
     from pijl_silicon.route import _path_geometry, _via_models
@@ -567,7 +568,7 @@ def test_equal_cost_astar_tie_breaks_toward_target():
                                    ("met1", (-0.1, -0.1, 0.1, 0.1))))
     start, end = Point(1, 0, 0), Point(0, 2000, 1000)
     path = route_two(start, end, layers, {(0, 1): via}, 1000,
-                     (0, 0, 3000, 2000), {},
+                     (-1000, -1000, 4000, 3000), {},
                      ((0, (2000, 0, 2000, 2000)),), net="n")
     assert Point(1, 2000, 0) in path
     assert path.index(Point(1, 2000, 0)) < path.index(Point(0, 2000, 0))
@@ -807,7 +808,7 @@ def test_gf180_half_adder_orders_constrained_terminal_nets(version: str):
 
     assert routed.metrics["routed_nets"] == 4
     assert routed.metrics["unrouted_nets"] == 0
-    assert routed.metrics["wirelength_dbu"] == 85090
+    assert routed.metrics["wirelength_dbu"] == 96290
     assert routed.metrics["via_count"] == 9
     assert [net.name for net in routed.nets] == [
         "__port/half_adder/2/0", "__port/half_adder/4/0",

@@ -90,10 +90,17 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
         # A terminal centred on DIEAREA has only its in-die half available.
         # Clip the wire, never a via pad: the latter must move to a legal
         # track so its enclosure remains complete and connected to this wire.
-        return (max(lo_x, min(a[1], b[1]) - half),
-                max(lo_y, min(a[2], b[2]) - half),
-                min(hi_x, max(a[1], b[1]) + half),
-                min(hi_y, max(a[2], b[2]) + half))
+        # Interior segments retain their exact historical rectangles.
+        x0, y0 = min(a[1], b[1]) - half, min(a[2], b[2]) - half
+        x1, y1 = max(a[1], b[1]) + half, max(a[2], b[2]) + half
+        for terminal in (a, b):
+            if terminal[0] != a[0]:
+                continue
+            if terminal[1] == lo_x: x0 = max(x0, lo_x)
+            if terminal[1] == hi_x: x1 = min(x1, hi_x)
+            if terminal[2] == lo_y: y0 = max(y0, lo_y)
+            if terminal[2] == hi_y: y1 = min(y1, hi_y)
+        return (x0, y0, x1, y1)
 
     def clear_on_layer(layer, geometry, a, b=None, via=False, prior_vias=()):
         # Only the part of a wire/via actually inside its terminal is exempt.
