@@ -1231,6 +1231,7 @@ class DerivedLayerResolver:
                     chunks.append(self.evaluate(plane))
                     continue
                 if (self.spec.family == "sky130" and name.lstrip("*") in self.magic_type_names
+                        and name.lstrip("*") not in {"pc", "xpc"}
                         and name.lstrip("*") not in {"v1", "via1"}
                         and plane in self.definitions):
                     # DRC selectors such as *metal3/m3 name a paint type and
@@ -1262,8 +1263,13 @@ class DerivedLayerResolver:
                     continue
                 if self.spec.family == "sky130":
                     contact_planes.update({"m2", "m3", "m4", "m5", "metal2", "metal3", "metal4", "metal5"})
+                    # Magic's DRC plane suffix is the CIF plane spelling;
+                    # locali is declared on both the ``locali`` and ``li``
+                    # planes in the installed ``planes`` table.
+                    if plane == "li":
+                        contact_planes.add("locali")
                 if name in self.contacts and (
-                        plane in {"m1", "metal1", *contact_planes}
+                        plane in {"m1", "metal1", "li", *contact_planes}
                         or self.derived_synonyms.get(plane) in contact_planes):
                     # GDS CALMA contact imports are drawn contact tiles, not
                     # CIF-output grow/shrink rectangles.  Magic preserves the

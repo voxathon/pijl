@@ -79,6 +79,34 @@ def test_sky130_ordinary_paint_plane_selector_is_not_a_contact():
     assert resolver.selector("*metal3/m3").tolist() == [[0, 0, 150, 150]]
 
 
+def test_sky130_locali_contact_images_use_cif_residue_classification():
+    resolver = drc.derived.DerivedLayerResolver(
+        drc.derived.source_spec("sky130", "/opt/pdks"),
+        {
+            # Two classified poly contacts plus unrelated LI.  The installed
+            # pcbase recipe selects CONT by LI and POLY, excluding DIFF and
+            # resistor markers; it does not make every LI rectangle a pc/li.
+            "CONT": [[20, 20, 190, 190], [400, 20, 570, 190]],
+            "LI": [[0, 0, 250, 250], [375, 0, 625, 250],
+                   [0, 375, 250, 625]],
+            "LI1": [[0, 0, 250, 250], [375, 0, 625, 250],
+                    [0, 375, 250, 625]],
+            "POLY": [[0, 0, 250, 250], [375, 0, 625, 250]],
+            "DIFF": [[0, 375, 250, 625]],
+            "RPM": [], "URPM": [], "TAP": [],
+            "NWELL": [], "NSDM": [[0, 375, 250, 625]],
+            "PSDM": [], "DIODE": [], "HVI": [], "LVTN": [],
+            "NPLUS": [[0, 375, 250, 625]], "PPLUS": [],
+        },
+    )
+    assert resolver.selector("pc/li").tolist() == [
+        [20, 20, 190, 190], [400, 20, 570, 190],
+    ]
+    # xpc is the independent RPM/URPM-derived precision-resistor contact,
+    # not another alias for the complete LI plane.
+    assert resolver.selector("xpc/li").size == 0
+
+
 def test_sky130_upper_contact_plane_uses_installed_metal_image():
     resolver = drc.derived.DerivedLayerResolver(
         drc.derived.source_spec("sky130", "/opt/pdks"),
