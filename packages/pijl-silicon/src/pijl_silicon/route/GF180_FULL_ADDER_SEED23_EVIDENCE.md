@@ -76,3 +76,11 @@ with net 1).  No physical check was exempted, and the focused RED remained
 unchanged.  This bounds simple negotiated congestion/history rerouting alone:
 the two-terminal escape needs a topology change rather than another costing
 iteration.
+
+## Current bounded reproduction (role/silicon-route/04b8)
+
+On exact main `e3ce9da67bd13e54ca5fa6d8c02b9139e12ba250`, the focused
+seed-23 test reproduced `1 failed, 53 deselected` in 17.10 s before any
+product edit, still at `net __port/full_adder/1/0 cannot reach ('PIN', 'a')`.
+Joint-topology experiments are in progress; no physical check, pin, fixture,
+or expected result has been changed, and no correction is claimed yet.
