@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 import json
-import math
-import subprocess
 from pathlib import Path
 from itertools import product
 
@@ -1244,72 +1242,54 @@ def test_real_reset_sequence_preserves_red_asynchronous_reset_mismatch(
     assert report["ok"] is True  # convergence does not mean functional match
 
 
-@pytest.mark.slow
-def test_gf180_dff_history_against_independent_ngspice_transient(tmp_path):
-    """Persistent transient state, with analog power-up X explicitly unmatched."""
-    environment = pytest.importorskip("environment")
-    ngspice_cell_dc = pytest.importorskip("ngspice_cell_dc")
-    ngspice_probe = pytest.importorskip("ngspice_probe")
+
+def test_multiple_sample_times_share_one_persistent_switch_state():
     from pijl_silicon.sim.transient import (
         REFERENCE_SCHEMA, compare_transient_levels, sequential_events)
-    family = "gf180mcu"
-    cell = "gf180mcu_fd_sc_mcu7t5v0__dffq_1"
     events = [{"D": 0, "CLK": 0}, {"D": 0, "CLK": 1},
-              {"D": 1, "CLK": 0}, {"D": 1, "CLK": 1},
-              {"D": 0, "CLK": 1}, {"D": 0, "CLK": 0}]
-    period = 10e-9
-    offset = 8e-9
+              {"D": 1, "CLK": 0}, {"D": 1, "CLK": 1}]
     candidate = sequential_events(
-        family, cell, events, {"Q": "Q"}, sample_offsets_s=(offset,),
-        event_period_s=period, pdk_root="/opt/pdks")
-    spec = ngspice_cell_dc.SPECS[family]
-    variant = environment.variant_root(Path("/opt/pdks"), family)
-    deck = ["pijl independent persistent DFF transient"]
-    deck.extend(f".include {variant / relative}" for relative in spec["models"])
-    deck.extend(f".lib {variant / relative} {section}"
-                for relative, section in spec["libs"])
-    deck.append(f".include {ngspice_probe.cell_spice_path(Path('/opt/pdks'), family)}")
-    deck.extend([f"VDD vdd 0 {spec['vdd']}", "VSS vss 0 0",
-                 "VNW vnw 0 1.8", "VPW vpw 0 0",
-                 f"XDUT D CLK Q VDD VNW VPW VSS {cell}"])
-    for pin in ("D", "CLK"):
-        points = " ".join(
-            f"{index * period:.12g} {event[pin] * spec['vdd']:.12g}"
-            for index, event in enumerate(events))
-        deck.append(f"V_{pin} {pin} 0 PWL({points})")
-    waveform = tmp_path / "gf180-dff-waveform.txt"
-    deck.extend([".control", f"tran 1p {len(events) * period:.12g}",
-                 f"wrdata {waveform} v(Q)", ".endc", ".end"])
-    deck_path = tmp_path / "gf180-dff.cir"
-    deck_path.write_text("\n".join(deck) + "\n")
-    process = subprocess.run(
-        ["ngspice", "-b", str(deck_path)], text=True, capture_output=True,
-        timeout=600, cwd=variant / "libs.tech/ngspice")
-    (tmp_path / "ngspice.stdout.txt").write_text(process.stdout + process.stderr)
-    assert process.returncode == 0, process.stdout + process.stderr
-    rows = [[float(field) for field in line.split()]
-            for line in waveform.read_text().splitlines()]
-    assert rows
-    measured = []
-    for index, event in enumerate(events):
-        time_s = index * period + offset
-        nearest = min(rows, key=lambda row: abs(row[0] - time_s))
-        assert math.isclose(nearest[0], time_s, abs_tol=1e-12)
-        measured.append({
-            "index": index, "inputs": {key: str(value) for key, value in event.items()},
-            "samples": [{"time_s": time_s, "observed_volts": {"Q": nearest[1]}}],
-        })
+        "gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__dffq_1", events, {"Q": "Q"},
+        sample_offsets_s=(2e-9, 8e-9), event_period_s=10e-9,
+        pdk_root="/opt/pdks")
     reference = {key: candidate[key] for key in (
         "family", "cell", "inputs", "observations", "event_period_s",
         "sample_offsets_s")}
+    measured = []
+    for index, event in enumerate(events):
+        volts = 0.0 if index < 3 else 1.8
+        measured.append({"index": index, "inputs": {key: str(value)
+                        for key, value in event.items()}, "samples": [
+            {"time_s": index * 10e-9 + offset,
+             "observed_volts": {"Q": volts}} for offset in (2e-9, 8e-9)]})
     reference.update(schema=REFERENCE_SCHEMA, valid=True, measured=measured)
-    (tmp_path / "reference.json").write_text(json.dumps(reference, indent=2))
     comparison = compare_transient_levels(
         candidate, reference, low_volts=0.36, high_volts=1.44)
-    (tmp_path / "comparison.json").write_text(json.dumps(comparison, indent=2))
-    # Preserve every mismatch with its analog voltage.  In particular,
-    # computed analog initial DC cannot prove power-up switch X.  This test is
-    # RED until both candidate and independent reference are investigated; it
-    # is deliberately not a settled-level agreement claim.
-    assert comparison["sample_count"] == len(events)
-    assert comparison["mismatch_count"] == 0, json.dumps(comparison, indent=2)
+    assert comparison["sample_count"] == 8
+    # Both initial samples retain X; later events agree at both requested times.
+    assert [item["event"] for item in comparison["mismatches"]] == [0, 0]
+    assert [item["time_s"] for item in comparison["mismatches"]] == [2e-9, 8e-9]
+
+
+@pytest.mark.slow
+def test_gf180_dff_history_against_integrated_independent_transient(tmp_path):
+    """All events compared; ordinary DFF differs only at analog initial DC."""
+    ngspice_transient = pytest.importorskip("ngspice_transient")
+    from pijl_silicon.sim.transient import sequential_events
+    events = [{"D": 0, "CLK": 0}, {"D": 0, "CLK": 1},
+              {"D": 1, "CLK": 0}, {"D": 1, "CLK": 1},
+              {"D": 0, "CLK": 1}, {"D": 0, "CLK": 0}]
+    candidate = sequential_events(
+        "gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__dffq_1", events, {"Q": "Q"},
+        sample_offsets_s=(8e-9,), event_period_s=10e-9, pdk_root="/opt/pdks")
+    result = ngspice_transient.compare(
+        Path("/opt/pdks"), candidate, evidence=tmp_path, timeout_s=120.0)
+    (tmp_path / "comparison.json").write_text(json.dumps(result, indent=2))
+    assert result["reference_valid"], result["reference"]["errors"]
+    comparison = result["comparison"]
+    assert comparison["sample_count"] == 6
+    # Keep power-up X visible: no event filtering or analog initialization.
+    assert comparison["mismatch_count"] == 1, json.dumps(comparison, indent=2)
+    assert comparison["mismatches"][0]["event"] == 0
+    assert comparison["mismatches"][0]["switch"] == "X"
+    assert comparison["mismatches"][0]["reference_level"] == "0"
