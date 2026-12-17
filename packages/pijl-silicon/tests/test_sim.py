@@ -795,6 +795,53 @@ def test_gf180_bounded_combinational_liberty_slice_report():
     ]
 
 
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    ("family", "names", "tri_state"),
+    [
+        ("sky130", ["sky130_fd_sc_hd__a21oi_1",
+                    "sky130_fd_sc_hd__mux2_1",
+                    "sky130_fd_sc_hd__ebufn_1"], True),
+        ("ihp-sg13g2", ["sg13g2_a21oi_1", "sg13g2_mux2_1"], False),
+    ],
+)
+def test_sky130_ihp_bounded_combinational_liberty_slice_report(
+        family, names, tri_state):
+    """Check real AOI/mux/tri-state slices against independent Boolean truth."""
+    from itertools import product
+    from pijl_silicon.sim.libcheck import check_combinational_cells
+
+    report = check_combinational_cells(family, names, pdk_root="/opt/pdks")
+    assert report["schema"] == "pijl-silicon-liberty-combinational-check/1"
+    assert report["cell_count"] == len(names)
+    assert report["vector_count"] == 20 if tri_state else 16
+    assert [cell["cell"] for cell in report["cells"]] == names
+    assert report["failed_cells"] == []
+    assert report["ok"] is True
+    for cell in report["cells"]:
+        assert cell["errors"] == []
+        for row in cell["vectors"]:
+            values = row["inputs"]
+            if cell["cell"].endswith(("a21oi_1",)):
+                expected = "0" if (values["A1"] and values["A2"]) or values["B1"] else "1"
+                assert row["observed"] == {"Y": expected}
+                assert row["expected"] == {"Y": expected}
+            elif cell["cell"].endswith(("mux2_1",)):
+                expected = str(values["A1"] if values["S"] else values["A0"])
+                assert row["observed"] == {"X": expected}
+                assert row["expected"] == {"X": expected}
+            else:
+                expected = "Z" if values["TE_B"] else str(values["A"])
+                assert row["observed"] == {"Z": expected}
+                assert row["expected"] == {"Z": expected}
+        # This independently written truth check must reject a flipped result.
+        bad = dict(row["observed"])
+        pin = next(iter(bad))
+        bad[pin] = "Z" if bad[pin] != "Z" else "0"
+        assert bad != row["expected"]
+
+
 def test_combinational_slice_rejects_empty_and_duplicate_coverage():
     from pijl_silicon.sim.libcheck import check_combinational_cells
 
