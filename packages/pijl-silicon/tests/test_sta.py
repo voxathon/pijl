@@ -1306,3 +1306,54 @@ def test_gf180_edge_specific_combinational_arc_has_graph_candidates(
         gf_library.output_slew_s(gf_library.table_seconds(
             arc.transition[f"{edge}_transition"], 20e-12, 1e-15).value))
     assert transition == edge
+
+
+@pytest.mark.parametrize("family,cell,output_load_name", [
+    ("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__inv_1", "y"),
+    ("sky130", "sky130_fd_sc_hd__inv_1", "y"),
+    ("ihp-sg13g2", "sg13g2_inv_1", "y"),
+])
+def test_physical_zero_load_is_explicit_and_source_characterization_is_in_bounds(
+        family, cell, output_load_name):
+    """A physical source axis needs a characterized load/slew, not zero/fake data."""
+    design = {
+        "format": "pijl-silicon-cell-netlist", "name": "source-axis",
+        "inputs": [{"name": "a", "width": 1}],
+        "outputs": [{"name": output_load_name, "width": 1}],
+        "cells": [{"id": "u0", "kind": cell, "pins": {
+            "ins": ["A" if family == "sky130" else "I"],
+            "outs": [output_load_name],
+        }}],
+        "nets": [
+            {"name": "a", "drivers": [{"pin": "a"}], "loads": [{"cell": "u0", "pin": "in"}]},
+            {"name": output_load_name, "drivers": [{"cell": "u0", "pin": "out"}], "loads": [{"pin": output_load_name}]},
+        ],
+    }
+    # sg13g2's parsed Liberty arcs expose the source pin spelling; avoid any
+    # assumed PDK alias by deriving the design's source name from its arcs.
+    library = read_timing_library(load(family).cell_lib_path)
+    output_pin = next(iter({output for name, output in library.arcs if name == cell}))
+    arcs = library.arcs[(cell, output_pin)]
+    source_pin = next(arc.related_pin for arc in arcs if arc.propagating)
+    design["cells"][0]["pins"] = {"ins": [source_pin], "outs": [output_pin]}
+    design["nets"][0]["loads"] = [{"cell": "u0", "pin": source_pin}]
+    design["nets"][1]["drivers"] = [{"cell": "u0", "pin": output_pin}]
+    input_min = max(table.index_1[0] for arc in arcs if arc.propagating
+                    for table in (*arc.delay.values(), *arc.transition.values()))
+    output_min = max(table.index_2[0] for arc in arcs if arc.propagating
+                     for table in (*arc.delay.values(), *arc.transition.values()))
+    input_slew = input_min * library.time_unit_s
+    characterized_load = output_min * library.capacitance_unit_f
+
+    zero = analyze(design, family, input_slew_s=20e-12)
+    zero_arc = next(arc for arc in zero["arc_delays"]
+                    if not arc.get("conditional", False))
+    assert zero_arc["extrapolated"] == ["index_2"]
+    assert any(item["code"] == "table_extrapolation" for item in zero["diagnostics"])
+
+    bounded = analyze(design, family, input_slew_s=input_slew,
+                      output_loads_f={output_load_name: characterized_load})
+    assert all(arc["extrapolated"] == [] for arc in bounded["arc_delays"])
+    assert not any("table_extrapolation" in item
+                   for item in bounded["diagnostics"])
+    assert bounded["net_loads_f"][output_load_name] == characterized_load
