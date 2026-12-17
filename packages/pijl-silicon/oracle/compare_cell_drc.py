@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 """Execute Magic and pijl-silicon DRC for one or more real library cells.
 
-The JSON report retains every Magic reason and our rule violation by cell. It
-never reduces a comparison to a total count or silently treats a selector
-resolution error as agreement. This is an independent oracle runner, not a
-fixture or a stage sign-off. Requires PYTHONPATH=packages/pijl-silicon/src.
+The report retains every Magic reason and exact DRC rectangle and every our
+violation by cell.  Agreement requires both source-rule multiplicities and
+locations, not aggregate pass counts.  Selector errors, unidentifiable Magic
+messages, fractional nanometre coordinates and incomplete execution are never
+agreement.  This is an independent oracle runner, not a fixture or sign-off.
+Requires PYTHONPATH=packages/pijl-silicon/src.
 """
 from __future__ import annotations
 import argparse
 from collections import Counter
+from decimal import Decimal, InvalidOperation
+import base64
 import json
 import os
 from pathlib import Path
@@ -17,6 +21,8 @@ import subprocess
 import tempfile
 from typing import Any
 from environment import FAMILIES, INSTALLED, variant_root
+
+INTERNAL_NM = {"gf180mcu": 50, "sky130": 10, "ihp-sg13g2": 10}
 
 
 def deck_for(family: str):
@@ -39,22 +45,63 @@ def cells(root: Path, family: str) -> list[str]:
     return sorted(s.name for s in read(library_path(root, family)).structures)
 
 
-def magic(root: Path, family: str, cell: str, work: Path) -> dict[str, Any]:
+def _b64(text: str) -> str:
+    return base64.b64encode(text.encode("utf-8")).decode("ascii")
+
+
+def reason_id(message: str) -> str | None:
+    match = re.search(r"\(([^()]*)\)\s*$", message)
+    return match.group(1) if match else None
+
+
+def _magic_violations(output: str) -> tuple[list[dict[str, Any]], str | None]:
+    """Decode message/box records without letting Tcl braces discard data."""
+    records: list[dict[str, Any]] = []
+    try:
+        for line in output.splitlines():
+            if not line.startswith("ORACLE_VIOLATION "):
+                continue
+            encoded, coordinates = line[len("ORACLE_VIOLATION "):].split(" ", 1)
+            message = base64.b64decode(encoded, validate=True).decode("utf-8")
+            box = tuple(int(value) for value in coordinates.split(","))
+            if len(box) != 4:
+                return [], f"Magic DRC rectangle does not have four coordinates: {coordinates!r}"
+            records.append({"message": message, "reason_id": reason_id(message),
+                            "internal_box": list(box)})
+    except (ValueError, UnicodeError) as exc:
+        return [], f"Invalid Magic DRC violation record: {exc}"
+    return records, None
+
+
+def magic(root: Path, family: str, cell: str, work: Path, gds: Path | None = None) -> dict[str, Any]:
     variant = INSTALLED[family]["variant"]
     version_root = variant_root(root, family)
     rc = version_root / "libs.tech/magic" / (variant + ".magicrc")
     script = (
+        'proc oracle_b64 {s} { return [binary encode base64 -maxlen 0 [encoding convertto utf-8 $s]] }\n'
         'puts "ORACLE_TECH [tech name]"\n'
-        f'gds read {{{library_path(root, family)}}}\n'
+        'puts "ORACLE_CIF_SCALE [cif scale out]"\n'
+        f'gds read {{{gds or library_path(root, family)}}}\n'
         f'load {{{cell}}}\n'
         'puts "ORACLE_CELL [cellname list self]"\n'
         'select top cell\n'
         'drc style drc(full)\n'
         'drc check\n'
         'drc catchup\n'
-        'puts "ORACLE_COUNT [drc list count total]"\n'
+        'units internal\n'
+        'puts "ORACLE_REASON_TOTAL [drc list count total]"\n'
+        'set oracle_rectangle_total 0\n'
         'puts "ORACLE_BEGIN"\n'
-        'foreach item [drc listall why] {puts "ORACLE_REASON=$item"}\n'
+        'set oracle_drc [drc listall why]\n'
+        'dict for {oracle_message oracle_coords} $oracle_drc {\n'
+        '  puts "ORACLE_REASON=[oracle_b64 $oracle_message]"\n'
+        '  foreach oracle_box $oracle_coords {\n'
+        '    if {[llength $oracle_box] != 4} { error "unexpected DRC box" }\n'
+        '    puts "ORACLE_VIOLATION [oracle_b64 $oracle_message] [join $oracle_box ,]"\n'
+        '    incr oracle_rectangle_total\n'
+        '  }\n'
+        '}\n'
+        'puts "ORACLE_RECTANGLE_TOTAL $oracle_rectangle_total"\n'
         'puts "ORACLE_END"\n'
         'quit -noprompt\n'
     )
@@ -64,40 +111,66 @@ def magic(root: Path, family: str, cell: str, work: Path) -> dict[str, Any]:
                          input=script, cwd=work, env=env, text=True,
                          capture_output=True, timeout=300, check=False)
     output = run.stdout + run.stderr
-    reasons = [line[len("ORACLE_REASON="):] for line in output.splitlines()
-               if line.startswith("ORACLE_REASON=") and not line.startswith("ORACLE_REASON={")]
+    reasons = []
+    for line in output.splitlines():
+        if line.startswith("ORACLE_REASON="):
+            try:
+                reasons.append(base64.b64decode(line[len("ORACLE_REASON="):], validate=True).decode("utf-8"))
+            except (ValueError, UnicodeError):
+                reasons.append("")
+    records, record_error = _magic_violations(output)
     tech = next((line.split(" ", 1)[1] for line in output.splitlines()
                  if line.startswith("ORACLE_TECH ")), None)
     loaded = next((line.split(" ", 1)[1] for line in output.splitlines()
                    if line.startswith("ORACLE_CELL ")), None)
+    scale_text = next((line.split(" ", 1)[1] for line in output.splitlines()
+                       if line.startswith("ORACLE_CIF_SCALE ")), None)
+    reason_total = next((line.split(" ", 1)[1] for line in output.splitlines()
+                         if line.startswith("ORACLE_REASON_TOTAL ")), None)
+    count_text = next((line.split(" ", 1)[1] for line in output.splitlines()
+                       if line.startswith("ORACLE_RECTANGLE_TOTAL ")), None)
+    scale_error = None
+    scale = None
+    try:
+        scale = Decimal(scale_text) if scale_text is not None else None
+        if scale is None or scale <= 0:
+            scale_error = "Magic CIF scale is missing or nonpositive."
+    except InvalidOperation:
+        scale_error = f"Magic CIF scale is invalid: {scale_text!r}"
+    if scale is not None:
+        for record in records:
+            # Decimal strings preserve the exact scale conversion; integral nm
+            # is checked by location_agreement before comparison to our ints.
+            record["box_nm"] = [str(Decimal(v) * INTERNAL_NM[family]) for v in record["internal_box"]]
+    count = int(count_text) if count_text is not None and count_text.isdigit() else None
     valid = (run.returncode == 0 and tech == variant and loaded == cell
-             and output.count("ORACLE_BEGIN") == 1 and output.count("ORACLE_END") == 1)
+             and output.count("ORACLE_BEGIN") == 1 and output.count("ORACLE_END") == 1
+             and record_error is None and scale_error is None
+             and count is not None and count == len(records)
+             and len(reasons) == len({r["message"] for r in records})
+             and all(r["reason_id"] for r in records))
     return {"valid": valid, "returncode": run.returncode, "tech": tech,
             "loaded_cell": loaded, "reasons": reasons,
             "reason_ids": sorted(x for x in (reason_id(r) for r in reasons) if x),
+            "drc_count": count,
+            "magic_reason_total": int(reason_total),
+            "cif_scale_um_per_internal_unit_printed": scale_text,
+            "internal_nm_per_unit": INTERNAL_NM[family],
+            "violations": records, "record_error": record_error or scale_error,
             "output_tail": output[-12000:] if not valid else None}
 
 
-def reason_id(message: str) -> str | None:
-    match = re.search(r"\(([^()]*)\)\s*$", message)
-    return match.group(1) if match else None
-
-
-def ours(root: Path, family: str, cell: str, deck: Any) -> dict[str, Any]:
+def ours(root: Path, family: str, cell: str, deck: Any, gds: Path | None = None) -> dict[str, Any]:
     from pijl_silicon.pdk import load
     from pijl_silicon.pdk.gds_adapter import gds_polygons
     from pijl_silicon.drc.engine import check
     pdk = load(family, root=root)
-    # Ciel symlinks resolve to the actual installed variant; no PDK modification.
     try:
-        geometry = gds_polygons(pdk, library_path(root, family), deck, top=cell)
+        geometry = gds_polygons(pdk, gds or library_path(root, family), deck, top=cell)
         result = check(deck, geometry.polygons)
         by_rule = Counter(v["rule"] for v in result["violations"])
         return {"valid": True, "violations": result["violations"],
                 "by_rule": dict(sorted(by_rule.items())),
-                # Execution coverage is independent of whether a violation
-                # happened to be emitted.  Empty geometry/rule totals alone
-                # are not evidence that every translated rule was executed.
                 "executed_rules": [m["rule"] for m in result["metrics"]
                                    if "kind" in m and "unsupported" not in m],
                 "unsupported_rules": [m for m in result["metrics"]
@@ -108,34 +181,37 @@ def ours(root: Path, family: str, cell: str, deck: Any) -> dict[str, Any]:
 
 
 def source_reason_ids(deck: Any) -> list[str]:
-    """Map translated statements to their source Magic reason identifiers.
-
-    ``#N`` is only the translator's duplicate-statement suffix, not part of
-    the Magic reason ID.  Composite Magic messages have their own ID and are
-    not split or guessed into vendor rule names.
-    """
     ids = {reason_id(rule.message) for rule in deck.rules}
     if None in ids:
         raise ValueError("translated rule lacks a parseable Magic reason ID")
     return sorted(x for x in ids if x is not None)
 
 
-def agreement(deck: Any, magic_result: dict[str, Any],
-              ours_result: dict[str, Any]) -> tuple[bool | None, str]:
-    """Return per-reason agreement only after complete execution is proven."""
+def _execution_error(deck: Any, magic_result: dict[str, Any], ours_result: dict[str, Any]) -> str | None:
     if not magic_result.get("valid") or not ours_result.get("valid"):
-        return None, "Both programs must complete validly before agreement."
+        return "Both programs must complete validly before agreement."
     executed = ours_result.get("executed_rules")
     expected = [rule.name for rule in deck.rules]
     if executed is None or Counter(executed) != Counter(expected):
-        return None, "Full translated-deck execution evidence is missing."
+        return "Full translated-deck execution evidence is missing."
     if ours_result.get("unsupported_rules"):
-        return None, "Unsupported translated rules prevent agreement."
-    # An unknown Magic message cannot be silently dropped from comparison.
+        return "Unsupported translated rules prevent agreement."
     if len(magic_result.get("reason_ids", [])) != len(magic_result.get("reasons", [])):
-        return None, "An unidentifiable Magic reason prevents agreement."
+        return "An unidentifiable Magic reason prevents agreement."
+    if "drc_count" in magic_result and magic_result["drc_count"] != len(magic_result.get("violations", [])):
+        return "Magic DRC total and expanded exact-location records disagree."
+    return None
+
+
+def agreement(deck: Any, magic_result: dict[str, Any], ours_result: dict[str, Any]) -> tuple[bool | None, str]:
+    """Legacy source-reason multiplicity comparison, independent of boxes."""
+    execution_error = _execution_error(deck, magic_result, ours_result)
+    if execution_error:
+        return None, execution_error
     source_ids = source_reason_ids(deck)
     magic_counts = Counter(magic_result["reason_ids"])
+    magic_counts = Counter(v["reason_id"] for v in magic_result.get("violations", []))
+    # The expanded rectangle multiset, not unique-reason labels, is authoritative.
     untranslated = sorted(set(magic_counts) - set(source_ids))
     if untranslated:
         return False, ("Magic reported reasons outside the translated deck: "
@@ -154,31 +230,94 @@ def agreement(deck: Any, magic_result: dict[str, Any],
     return same, note
 
 
-def compare(root: Path, family: str, selected: list[str]) -> dict[str, Any]:
+def _box_nm(value: Any) -> tuple[int, int, int, int] | None:
+    try:
+        if len(value) != 4:
+            return None
+        coordinates = []
+        for item in value:
+            decimal = Decimal(str(item))
+            integral = decimal.to_integral_value()
+            if decimal != integral:
+                return None
+            coordinates.append(int(integral))
+        return tuple(coordinates)
+    except (InvalidOperation, ValueError, TypeError):
+        return None
+
+
+def location_events(deck: Any, magic_result: dict[str, Any], ours_result: dict[str, Any]) -> tuple[Counter, Counter, str | None]:
+    """Return (source rule, exact nm box) multisets for both programs."""
+    by_statement = {rule.name: reason_id(rule.message) for rule in deck.rules}
+    magic_events = Counter()
+    for violation in magic_result.get("violations", []):
+        rid = violation.get("reason_id")
+        box = _box_nm(violation.get("box_nm"))
+        if not rid or box is None:
+            return magic_events, Counter(), "Magic has an unidentifiable or non-integral-nm violation location."
+        magic_events[(rid, box)] += 1
+    our_events = Counter()
+    for violation in ours_result.get("violations", []):
+        rid = by_statement.get(violation.get("rule"))
+        box = _box_nm(violation.get("box"))
+        if not rid or box is None:
+            return magic_events, our_events, "Our result has an unidentifiable or invalid violation location."
+        our_events[(rid, box)] += 1
+    return magic_events, our_events, None
+
+
+def location_agreement(deck: Any, magic_result: dict[str, Any], ours_result: dict[str, Any]) -> tuple[bool | None, str]:
+    execution_error = _execution_error(deck, magic_result, ours_result)
+    if execution_error:
+        return None, execution_error
+    magic_events, our_events, error = location_events(deck, magic_result, ours_result)
+    if error:
+        return None, error
+    if magic_events == our_events:
+        return True, "Complete source-rule and exact-nm-location multisets agree."
+    only_magic = magic_events - our_events
+    only_ours = our_events - magic_events
+    return False, (f"Location/rule multisets disagree: Magic-only={sum(only_magic.values())}, "
+                   f"ours-only={sum(only_ours.values())}.")
+
+
+def compare(root: Path, family: str, selected: list[str], gds: Path | None = None) -> dict[str, Any]:
     deck = deck_for(family)
-    report = {"schema": "pijl-silicon-cell-drc-agreement/1", "family": family,
-              "pdk_root": str(root), "gds": str(library_path(root, family)),
+    report = {"schema": "pijl-silicon-cell-drc-agreement/2", "family": family,
+              "pdk_root": str(root), "gds": str(gds or library_path(root, family)),
               "translated_rules": len(deck.rules), "cells": [], "passed": False}
     with tempfile.TemporaryDirectory(prefix="pijl-cell-drc-") as directory:
         work = Path(directory)
         for cell in selected:
-            magic_result = magic(root, family, cell, work)
-            ours_result = ours(root, family, cell, deck)
-            cell_agreement, comparison_note = agreement(deck, magic_result, ours_result)
-            magic_counts = Counter(magic_result["reason_ids"])
+            # Magic reads the installed library by design for clean-cell runs.
+            # Generated-layout comparisons use magic_gds below instead.
+            magic_result = magic(root, family, cell, work, gds=gds)
+            ours_result = ours(root, family, cell, deck, gds=gds)
+            count_agreement, comparison_note = agreement(deck, magic_result, ours_result)
+            exact_agreement, location_note = location_agreement(deck, magic_result, ours_result)
+            magic_counts = Counter(v["reason_id"] for v in magic_result.get("violations", []))
             our_counts = Counter(ours_result.get("by_rule", {}))
+            magic_events, our_events, _ = location_events(deck, magic_result, ours_result)
             report["cells"].append({"cell": cell, "magic": magic_result,
                                     "ours": ours_result,
                                     "magic_reason_counts": dict(sorted(magic_counts.items())),
                                     "ours_rule_counts": dict(sorted(our_counts.items())),
-                                    "agreement": cell_agreement,
-                                    "comparison_note": comparison_note})
+                                    "agreement": exact_agreement,
+                                    "count_agreement": count_agreement,
+                                    "comparison_note": comparison_note,
+                                    "location_agreement": exact_agreement,
+                                    "location_note": location_note,
+                                    "magic_only_locations": [{"rule": r, "box_nm": list(b), "count": n}
+                                        for (r, b), n in sorted((magic_events - our_events).items())],
+                                    "ours_only_locations": [{"rule": r, "box_nm": list(b), "count": n}
+                                        for (r, b), n in sorted((our_events - magic_events).items())]})
     report["counts"] = {"cells": len(selected),
                         "magic_valid": sum(c["magic"]["valid"] for c in report["cells"]),
                         "ours_valid": sum(c["ours"]["valid"] for c in report["cells"]),
-                        "ours_errors": sum(not c["ours"]["valid"] for c in report["cells"])}
-    report["passed"] = bool(report["cells"]) and all(
-        c["agreement"] is True for c in report["cells"])
+                        "ours_errors": sum(not c["ours"]["valid"] for c in report["cells"]),
+                        "count_agreement": sum(c["count_agreement"] is True for c in report["cells"]),
+                        "location_agreement": sum(c["agreement"] is True for c in report["cells"])}
+    report["passed"] = bool(report["cells"]) and all(c["agreement"] is True for c in report["cells"])
     return report
 
 
@@ -200,8 +339,6 @@ def main() -> int:
         args.output.write_text(text, encoding="utf-8")
     else:
         print(text, end="")
-    # Exit nonzero unless both programs produced valid comparable results for
-    # every requested cell. Agreement itself is left explicit in each record.
     return 0 if report["cells"] and report["counts"]["magic_valid"] == report["counts"]["ours_valid"] == len(report["cells"]) else 1
 
 
