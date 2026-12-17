@@ -190,7 +190,8 @@ def alias_bindings(def_data: dict[str, Any], *, design: str, child: str,
 def evaluate_aliases(*, def_path: Path, lef_path: Path, design: str, child: str,
                      reference_ports: Iterable[str], physical_ports: Iterable[str],
                      mismatch_rows: list[dict[str, str]], strict_result: dict[str, Any],
-                     negative_result: dict[str, Any], unique_match: bool = True) -> dict[str, Any]:
+                     negative_result: dict[str, Any], unique_match: bool = True,
+                     netgen_result: dict[str, Any] | None = None) -> dict[str, Any]:
     """Return a fail-closed alias verdict and all source provenance."""
     reference_ports = list(reference_ports)
     physical_ports = list(physical_ports)
@@ -258,13 +259,22 @@ def evaluate_aliases(*, def_path: Path, lef_path: Path, design: str, child: str,
         report["binding_valid"] = True
         report["topology_matched_except_names"] = required_topology
         report["top_removed_device_detected"] = negative_ok
-        report["valid"] = bool(unique_match and required_topology and negative_ok)
+        netgen_ok = (netgen_result is not None
+                     and netgen_result.get("valid") is True
+                     and netgen_result.get("returncode") == 0
+                     and netgen_result.get("aliases") == [{"reference": b["reference"], "layout": b["layout"]} for b in bindings]
+                     and netgen_result.get("cell") == design)
+        report["netgen_alias_comparison"] = netgen_result
+        report["netgen_alias_comparison_valid"] = netgen_ok
+        report["valid"] = bool(unique_match and required_topology and negative_ok and netgen_ok)
         if not unique_match:
             report["failure"] = "unique_match is required; duplicate physical-port evidence stays RED"
         elif not required_topology:
             report["failure"] = "strict netgen topology is not a completed unique match apart from pin labels"
         elif not negative_ok:
             report["failure"] = "logical-top removed-device negative was not detected"
+        elif not netgen_ok:
+            report["failure"] = "explicit netgen alias equates/final verification did not complete"
     except (OSError, UnicodeError, ValueError) as error:
         report["failure"] = f"{type(error).__name__}: {error}"
     return report
@@ -275,7 +285,8 @@ def analyze_def_pin_aliases(def_path: Path, design: str, child: str,
                             reference: Path, physical: Path, raw_log: str,
                             *, pdk_root: Path, strict_result: dict[str, Any] | None = None,
                             negative_result: dict[str, Any] | None = None,
-                            unique_match: bool = True) -> dict[str, Any]:
+                            unique_match: bool = True,
+                            netgen_result: dict[str, Any] | None = None) -> dict[str, Any]:
     """Analyze source evidence; never invent comparison or negative statuses."""
     reference_ports = subcircuit_ports(reference.read_text(encoding="utf-8"), design)
     physical_ports = subcircuit_ports(physical.read_text(encoding="utf-8"), design)
@@ -299,7 +310,8 @@ def analyze_def_pin_aliases(def_path: Path, design: str, child: str,
         / "lef" / "gf180mcu_fd_sc_mcu7t5v0.lef", design=design, child=child,
         reference_ports=reference_ports, physical_ports=physical_ports,
         mismatch_rows=mismatch_rows, strict_result=strict_result,
-        negative_result=negative_result, unique_match=unique_match)
+        negative_result=negative_result, unique_match=unique_match,
+        netgen_result=netgen_result)
     report["layout_pin_labels"] = physical_ports
     report["reference_pin_labels"] = reference_ports
     report["alias_bindings"] = report.get("bindings", [])
