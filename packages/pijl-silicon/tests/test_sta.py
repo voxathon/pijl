@@ -10,7 +10,8 @@ from pathlib import Path
 import pytest
 
 from pijl_silicon.pdk import load
-from pijl_silicon.sta import TimingError, analyze, dumps, interpolate, read_timing_library
+from pijl_silicon.sta import (TimingError, align_routed_rc_to_design, analyze, dumps,
+                             interpolate, read_timing_library)
 from pijl_silicon.sta.graph import _parasitics
 
 GF = "gf180mcu_fd_sc_mcu7t5v0__clkinv_1"
@@ -769,3 +770,86 @@ def test_incremental_propagation_matches_full_recomputation(gf_library) -> None:
     assert report["pins"]["right.I"] == report["pins"]["left.I"]
     assert report["critical_path"]["endpoint"] == "y"
     assert [item["code"] for item in report["diagnostics"]] == ["table_extrapolation"]
+
+
+def test_route_rc_identity_uses_only_design_pin_map() -> None:
+    design = {"format": "pijl-silicon-cell-netlist", "name": "inverter",
+              "inputs": [{"name": "a", "width": 1}],
+              "outputs": [{"name": "y", "width": 1}],
+              "cells": [{"id": "u0", "kind": "physical_inv",
+                         "physical": {"family": "inv", "pin_map": {"a": "I", "out": "ZN"}}}],
+              "nets": [{"name": "in", "drivers": [{"pin": "a"}],
+                        "loads": [{"cell": "u0", "pin": "I", "lane": 0}]},
+                       {"name": "out", "drivers": [{"cell": "u0", "pin": "ZN", "lane": 0}],
+                        "loads": [{"pin": "y"}]}]}
+    def rc(terminals):
+        return {"format": "pijl-silicon-extracted-rc", "version": 1,
+                "model": "distributed_elmore", "status": "complete",
+                "nets": [{"name": "in", "root": "n0",
+                          "nodes": [{"id": "n0", "capacitance_farad": 1e-15}],
+                          "edges": [], "terminals": terminals}]}
+    aligned = align_routed_rc_to_design(rc({"PIN/a": "n0", "u0/I": "n0"}), design)
+    assert aligned["nets"][0]["terminals"] == {"a": "n0", "u0.a": "n0"}
+    # Both spellings are accepted when the declared mapping identifies the
+    # same design endpoint; the electrical record itself is not modified.
+    assert aligned["nets"][0]["nodes"] == rc({})["nets"][0]["nodes"]
+    with pytest.raises(TimingError, match="physical.pin_map identity"):
+        align_routed_rc_to_design(rc({"u0/UNKNOWN": "n0"}), design)
+    with pytest.raises(TimingError, match="unknown top-level port"):
+        align_routed_rc_to_design(rc({"PIN/unknown": "n0"}), design)
+    with pytest.raises(TimingError, match="unknown cell"):
+        align_routed_rc_to_design(rc({"missing/I": "n0"}), design)
+
+
+def test_route_rc_identity_rejects_alias_collision_and_generic_guess() -> None:
+    design = {"format": "pijl-silicon-cell-netlist", "name": "inverter",
+              "inputs": [{"name": "a", "width": 1}], "outputs": [],
+              "cells": [{"id": "u0", "kind": "physical_inv",
+                         "physical": {"family": "inv", "pin_map": {"a": "I"}}}],
+              "nets": [{"name": "in", "drivers": [{"pin": "a"}],
+                        "loads": [{"cell": "u0", "pin": "a", "lane": 0}]}]}
+    rc = {"format": "pijl-silicon-extracted-rc", "version": 1,
+          "model": "distributed_elmore", "status": "complete",
+          "nets": [{"name": "in", "root": "n0",
+                    "nodes": [{"id": "n0", "capacitance_farad": 1e-15}],
+                    "edges": [], "terminals": {"u0/a": "n0", "u0/I": "n0"}}]}
+    with pytest.raises(TimingError, match="collide"):
+        align_routed_rc_to_design(rc, design)
+    generic = dict(design)
+    generic["cells"] = [{"id": "u0", "kind": "NOT", "pins": {"ins": ["a"], "outs": ["out"]}}]
+    generic["nets"] = [{"name": "in", "drivers": [{"pin": "a"}],
+                        "loads": [{"cell": "u0", "pin": "a", "lane": 0}]}]
+    with pytest.raises(TimingError, match="physical.pin_map identity"):
+        align_routed_rc_to_design(rc, generic)
+
+
+DESIGN_ROOT = Path(__file__).resolve().parents[1] / "designs"
+
+
+def _physical_v2_routed_inverter_rc(tmp_path):
+    from pijl_silicon.place import place
+    from pijl_silicon.route import route
+    from pijl_silicon.route.gds import write_routed_gds as write_gds
+    from pijl_silicon.extract.rc import extract_routed_rc
+
+    design_path = DESIGN_ROOT / "inverter" / "v2" / "gf180mcu.json"
+    design = json.loads(design_path.read_text())
+    pdk = load("gf180mcu")
+    placement = place(pdk, design, seed=0, iterations=0)
+    routed = route(placement.def_document(), pdk, seed=0)
+    assert len(routed.nets) > 0 and all(len(n.points) > 1 for n in routed.nets)
+    source = tmp_path / "physical-v2-inverter.gds"
+    write_gds(routed, source, pdk)
+    return design, extract_routed_rc(routed, source, pdk)
+
+
+def test_real_route_rc_physical_v2_identity_feeds_sta(tmp_path) -> None:
+    design, parasitics = _physical_v2_routed_inverter_rc(tmp_path)
+    aligned = align_routed_rc_to_design(parasitics, design)
+    # The original GDS-verified electrical result remains untouched.
+    assert parasitics["nets"][0]["terminals"] != aligned["nets"][0]["terminals"]
+    report = analyze(design, "gf180mcu", parasitics=aligned, input_slew_s=20e-12)
+    assert report["critical_path"]["arrival_s"] > 0.0
+    assert any(arc["timing_type"] == "distributed_elmore_wire"
+               for arc in report["arc_delays"])
+    assert not any(d["code"] == "cartoon_no_real_delay" for d in report["diagnostics"])
