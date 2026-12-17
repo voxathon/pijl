@@ -1075,3 +1075,36 @@ def test_real_or2_independent_ngspice_dc(pdk, cell, output, tmp_path):
             for row in comparison["measured"]] == expected
     assert (tmp_path / "reference.cir").is_file()
     assert (tmp_path / "ngspice.stdout.txt").is_file()
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(("pdk", "cell", "output"), [
+    ("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__nor2_1", "ZN"),
+    ("sky130", "sky130_fd_sc_hd__nor2_1", "Y"),
+    ("ihp-sg13g2", "sg13g2_nor2_1", "Y"),
+])
+def test_real_nor2_independent_ngspice_dc(pdk, cell, output, tmp_path):
+    """Exhaustive real NOR2 cells against independent transistor DC models."""
+    ngspice_cell_dc = pytest.importorskip("ngspice_cell_dc")
+    pins = ("A1", "A2") if pdk == "gf180mcu" else ("A", "B")
+    vectors = [dict(zip(pins, bits)) for bits in product((0, 1), repeat=2)]
+    candidate = real_cell_dc_report(pdk, cell, vectors, {"Y": output},
+                                    root=Path("/opt/pdks"))
+    analog = ngspice_cell_dc.reference(
+        Path("/opt/pdks"), pdk, cell, pins, vectors, (("Y", output),),
+        evidence=tmp_path,
+    )
+    assert analog["valid"], analog["errors"]
+    assert all(row["converged"] for row in candidate["measured"])
+    supply = analog["supply_volts"]
+    comparison = compare_independent_dc(
+        candidate, analog, low_volts=0.2 * supply, high_volts=0.8 * supply)
+    assert comparison["mismatch_count"] == 0
+    assert comparison["all_levels_match"] is True
+    # Independently require NOR truth as well as agreement between simulators.
+    expected = [str(int(not (row[pins[0]] or row[pins[1]]))) for row in vectors]
+    assert [row["observed"]["Y"]["value"] for row in candidate["measured"]] == expected
+    assert [row["observations"]["Y"]["reference_level"]
+            for row in comparison["measured"]] == expected
+    assert (tmp_path / "reference.cir").is_file()
+    assert (tmp_path / "ngspice.stdout.txt").is_file()
