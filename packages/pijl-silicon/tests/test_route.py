@@ -739,3 +739,26 @@ def test_same_net_filter_keeps_foreign_pin_spacing_intact():
     with pytest.raises(ValueError, match="no obstruction-free route"):
         route_two(start, end, layers, {}, 100, (0, 0, 2000, 2000),
                   blockers, [(0, left), (0, right)], net="signal")
+
+
+
+def test_terminal_access_via_notch_uses_terminal_aligned_bend():
+    """The first via must not make a concave notch with terminal access."""
+    from pijl_silicon.route import ViaGeometry
+    layers = (RoutingLayer("li1", 0, "VERTICAL", .46, .23, .17, .17),
+              RoutingLayer("met1", 1, "HORIZONTAL", .34, .17, .14, .14))
+    via = ViaGeometry("mcon", "li1", "met1", "mcon", (
+        ("li1", (-.085, -.085, .085, .085)),
+        ("met1", (-.145, -.115, .145, .115)),
+        ("mcon", (-.085, -.085, .085, .085))))
+    start, end = Point(1, 7360, 8740), Point(0, 2690, 9390)
+    path = route_two(start, end, layers, {(0, 1): via}, 2000,
+                     (0, 0, 10000, 12000), {},
+                     ((1, (7290, 8670, 7430, 8810)),), net="y")
+    # Preserve the terminal point but put the via-to-terminal leg on the via
+    # track, avoiding the 75-DBU notch of a bend-first terminal escape.
+    via_point = Point(1, 3220, 9180)
+    aligned = Point(1, 7360, 9180)
+    assert via_point in path and aligned in path
+    assert path[path.index(aligned) + 1] == via_point
+    assert path[0] == start and path[-1] == end
