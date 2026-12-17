@@ -84,6 +84,20 @@ def test_overlap_and_offsite_checks():
     assert any(e["code"] == "off_site" for e in validity(result)["errors"])
 
 
+def test_validity_uses_actual_row_y_not_a_global_modulo():
+    """A legal LEF row defines its own Y sites, even with a nonuniform origin."""
+    from pijl_silicon.place.model import Cell, PlacedCell, Placement, Row
+    cell = Cell("a", "BUF", "macro", 10, 10, {})
+    result = Placement("synthetic", "synthetic", 0, 1000, 10, 10,
+                       (0, 0, 100, 25), (Row("r0", "core", 0, 2, 10),),
+                       (PlacedCell(cell, 0, 2),), (), (), {}, ())
+    assert validity(result)["valid"]
+    result.cells = (PlacedCell(cell, 0, 3),)
+    report = validity(result)
+    assert not report["valid"]
+    assert report["off_site"] == 1
+
+
 @pytest.mark.slow
 def test_unknown_kind_is_an_error_not_a_placeholder():
     design = ladder()
