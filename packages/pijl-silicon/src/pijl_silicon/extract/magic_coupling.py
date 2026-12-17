@@ -39,7 +39,6 @@ class MagicExtCoupling:
 
     capacitance_scale_af: float
     couplings: tuple[MagicCoupling, ...]
-    nodes: tuple[str, ...] = ()
 
 
 def _physical_net(node: str) -> str:
@@ -65,7 +64,6 @@ def parse_magic_ext(source: str | Path) -> MagicExtCoupling:
     scale = None
     records = []
     seen = set()
-    nodes = set()
     for line_number, raw_line in enumerate(text.splitlines(), 1):
         line = raw_line.strip()
         if not line or line.startswith("#"):
@@ -87,10 +85,6 @@ def parse_magic_ext(source: str | Path) -> MagicExtCoupling:
                 raise MagicCouplingError(f"line {line_number}: scale values must be positive")
             scale = capacitance
             continue
-        if fields[0] in {"node", "substrate"} and len(fields) >= 2:
-            if fields[1] in nodes:
-                raise MagicCouplingError(f"line {line_number}: duplicate extraction node")
-            nodes.add(fields[1])
         if fields[0] != "cap":
             continue
         if len(fields) != 4:
@@ -117,8 +111,7 @@ def parse_magic_ext(source: str | Path) -> MagicExtCoupling:
         records.append(MagicCoupling(source_node, target_node,
                                      _physical_net(source_node), _physical_net(target_node),
                                      capacitance, line))
-    return MagicExtCoupling(float(scale) if scale is not None else 1.0, tuple(records),
-                            tuple(sorted(nodes)))
+    return MagicExtCoupling(float(scale) if scale is not None else 1.0, tuple(records))
 
 
 def apply_magic_coupling(report: Mapping, source: str | Path,
@@ -142,9 +135,8 @@ def apply_magic_coupling(report: Mapping, source: str | Path,
                 raise MagicCouplingError(f"duplicate routed RC node {identity!r}")
             available.add(identity)
     # Instance-local source rectangles are isolated attachment vertices,
-    # deliberately separate from the routed signal-net list.  They carry no
-    # inferred connectivity or parasitic of their own; only exact extraction
-    # identities may bind here, and all other unknown identities still fail.
+    # separate from routed signal nets.  No connectivity or parasitic is
+    # inferred; other unknown identities continue to fail closed.
     for pin in result.get("physical_pin_nodes", []):
         identity = (pin.get("net"), pin.get("node"))
         if identity in available:
@@ -152,8 +144,7 @@ def apply_magic_coupling(report: Mapping, source: str | Path,
         available.add(identity)
     used_nodes = set()
     couplings = []
-    parsed = parse_magic_ext(source)
-    for record in parsed.couplings:
+    for record in parse_magic_ext(source).couplings:
         endpoints = []
         for node in (record.source_node, record.target_node):
             if node not in node_map:
@@ -171,6 +162,13 @@ def apply_magic_coupling(report: Mapping, source: str | Path,
                           "to_net": right_net, "to_node": right_node,
                           "capacitance_farad": record.capacitance_farad,
                           "source_record": record.source_record})
+    for node in set(node_map) - used_nodes:
+        identity = node_map[node]
+        if (not isinstance(identity, tuple) or len(identity) != 2
+                or not all(isinstance(item, str) and item for item in identity)):
+            raise MagicCouplingError(f"invalid routed RC binding for Magic node {node!r}")
+        if identity not in available:
+            raise MagicCouplingError(f"unknown routed RC node {identity!r}")
     result["coupling_capacitances"] = couplings
     coverage = deepcopy(result.get("coverage", {}))
     coverage["coupling_capacitance"] = bool(couplings)

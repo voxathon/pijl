@@ -394,7 +394,7 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
     # global supplies, well routes, wire resistance, or pin capacitance.
     physical_pin_nodes = []
     physical_identities = set()
-    if getattr(result, "physical_pins", ()):
+    if family == "gf180mcu" and getattr(result, "physical_pins", ()):
         from ..route.gds import ALIASES, TEXT_LAYERS
         from .geometry import intersect, rectangle_polygon
         for pin in result.physical_pins:
