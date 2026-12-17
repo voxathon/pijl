@@ -76,3 +76,23 @@ with net 1).  No physical check was exempted, and the focused RED remained
 unchanged.  This bounds simple negotiated congestion/history rerouting alone:
 the two-terminal escape needs a topology change rather than another costing
 iteration.
+
+## Current bounded reproduction (role/silicon-route/04b8)
+
+On exact main `e3ce9da67bd13e54ca5fa6d8c02b9139e12ba250`, the focused
+seed-23 test reproduced `1 failed, 53 deselected` in 17.10 s before any
+product edit, still at `net __port/full_adder/1/0 cannot reach ('PIN', 'a')`.
+Joint-topology experiments are in progress; no physical check, pin, fixture,
+or expected result has been changed, and no correction is claimed yet.
+
+### Bounded joint-topology search result
+
+A legal three-part decomposition was found and independently exercised through
+`route_two` and `_path_geometry`: net 2 escapes on M1 at x=1120, its sink joins
+its own M2 trunk at (1120,13440), and net 1 then reaches `PIN a` on boundary M1.
+All three searches succeeded (0.014983 s, 0.002283 s, 0.100765 s).  A complete
+production fallback was attempted, but its selection/ownership integration did
+not reproduce that validated candidate and failed closed.  Every unvalidated
+product edit and temporary probe was removed; no fallback is included in this
+handoff.  The exact original RED therefore remains, with no weakened spacing,
+via, OBS, pin, connectivity, fixture, oracle, or label check.
