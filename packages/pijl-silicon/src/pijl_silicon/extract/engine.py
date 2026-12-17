@@ -14,7 +14,7 @@ from ..io.gds import GDSLibrary, convert_to_dbu, flatten_gds, read
 from ..pdk.layers import layer_name
 from .geometry import intersect, region_polygons, subtract, touches_positive, union
 from .process import Process, process as process_model
-from .parasitics import metal1_parasitics
+from .parasitics import physical_parasitics
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,36 +104,16 @@ class ExtractionResult:
                           ensure_ascii=False, allow_nan=False) + "\n"
 
 
-def _metal1_parasitics(result: ExtractionResult, source, pdk) -> ExtractionResult:
-    """Attach an explicit, real-geometry Metal1 capacitance subset to a result."""
-    layout = convert_to_dbu(flatten_gds(read(source) if not isinstance(source, GDSLibrary) else source,
-                                       result.design, include_text=True), Fraction(1000))
-    identities = {"gf180mcu": ((34, 0), (34, 10)),
-                  "sky130": ((68, 20), (68, 20)),
-                  "ihp-sg13g2": ((8, 0), (8, 0))}.get(pdk.name)
-    if identities is None:
-        raise ExtractionError(f"{pdk.name}: Metal1 extraction identity is unknown")
-    identity, text_identity = identities
-    regions = union([shape.points for shape in layout.shapes
-                     if shape.kind == "boundary" and (shape.layer, shape.datatype) == identity])
-    by_label: dict[str, list] = {}
-    labeled_regions = set()
-    for index, region in enumerate(regions):
-        for shape in layout.shapes:
-            if (shape.kind == "text" and (shape.layer, shape.datatype) == text_identity
-                    and region.contains(int(shape.points[0][0]), int(shape.points[0][1]))):
-                by_label.setdefault(shape.text, []).append(region)
-                labeled_regions.add(index)
-    measurements = []
-    for net in result.nets:
-        net_regions = tuple(dict.fromkeys(
-            region for label in net["labels"] for region in by_label.get(label, ())))
-        # A net can have no public label in an internal layout.  It remains a
-        # zero-valued modeled subset, never a claim of zero total capacitance.
-        measurements.append((net["name"], net_regions))
-    report, capacitances = metal1_parasitics(measurements, process_model(pdk.name))
+def _parasitic_layer(kind: str) -> str:
+    """Translate connectivity names to installed deck conductor aliases."""
+    return {"metal1": "m1", "metal2": "m2", "metal3": "m3"}.get(kind, kind)
+
+
+def _physical_parasitics(result: ExtractionResult, net_geometry, pdk) -> ExtractionResult:
+    """Attach connectivity-owned conductor parasitic subsets to a result."""
+    measurements = [(net["name"], net_geometry[index]) for index, net in enumerate(result.nets)]
+    report, capacitances = physical_parasitics(measurements, process_model(pdk.name))
     report["model_note"] = report.pop("note")
-    report["unreported_unlabeled_metal1_regions"] = len(regions) - len(labeled_regions)
     diagnostics = dict(result.diagnostics)
     diagnostics["parasitics"] = report
     nets = tuple(dict(net, capacitance_farad=capacitances[net["name"]])
@@ -156,7 +136,7 @@ def extract(source, pdk, top: str | None = None) -> ExtractionResult:
     """
     if pdk.name in ("sky130", "ihp-sg13g2"):
         from .multipdk import extract_cmos
-        return _metal1_parasitics(extract_cmos(source, pdk, top), source, pdk)
+        return extract_cmos(source, pdk, top)
     if pdk.name != "gf180mcu":
         raise ExtractionError(f"{pdk.name}: extraction process model not implemented yet")
     process = process_model(pdk.name)
@@ -356,10 +336,14 @@ def extract(source, pdk, top: str | None = None) -> ExtractionResult:
         "device_count": len(devices),
         "unsupported_device_types": [],
         "note": "Device/connectivity slice only; no Magic agreement or parasitic claim."}
-    return _metal1_parasitics(
+    net_geometry = {net: {} for net in range(len(net_shapes))}
+    for net, members in enumerate(net_shapes):
+        for index in members:
+            net_geometry[net].setdefault(_parasitic_layer(kinds[index]), []).append(conducting[index])
+    return _physical_parasitics(
         ExtractionResult(layout.top, pdk.name, layout.dbu_per_um,
                          tuple(ports), tuple(devices), tuple(nets), diagnostics),
-        library, pdk)
+        net_geometry, pdk)
 
 
 def extract_file(source, pdk, top: str | None = None, *, spice_output=None,
