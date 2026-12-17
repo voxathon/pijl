@@ -138,6 +138,7 @@ def translate_magic_drc(text: str, *, scalefactor: int,
     unsupported: list[UnsupportedMagicRule] = []
     used: set[str] = set()
     source_rules = 0
+    scope: tuple[str, str] = ("", "")
     for lineno, line in _logical_lines(text):
         try:
             tokens = shlex.split(line + ("\"" if line.count(chr(34)) % 2 else ""))
@@ -146,6 +147,11 @@ def translate_magic_drc(text: str, *, scalefactor: int,
         if not tokens:
             continue
         kind = tokens[0].lower()
+        if kind in {"exception", "exemption"}:
+            if len(tokens) != 2:
+                raise ValueError(f"Magic DRC line {lineno}: malformed {kind} scope")
+            scope = ("", "") if tokens[1] == "none" else (kind, "MASKHINTS_" + tokens[1])
+            continue
         if kind not in {"width", "spacing", "surround", "area", "overhang", "extend", "widespacing", "rect_only"} | _UNSUPPORTED_KINDS:
             continue
         source_rules += 1
@@ -237,6 +243,7 @@ def translate_magic_drc(text: str, *, scalefactor: int,
             name=rule_name, kind=kind, layers=tuple(selectors),
             value=converted[0], value2=converted[1] if len(converted) > 1 else 0,
             qualifier=qualifiers[0] if qualifiers else "", message=message,
+            scope=scope, mask_hint_regions=(scope[1],) if scope[0] else (),
         ))
     return Translation(Deck(name, rules), tuple(unsupported), source_rules, len(rules) + len(unsupported))
 
