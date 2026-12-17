@@ -1,3 +1,64 @@
+## 2026-12-17 — main da2f2906ab integration freshness (silicon-core/3296)
+
+* **Bookkeeping only:** this pass began at exact main
+  `da2f2906abbe063b711b740f6bae21a5efea2fba`; use `PDK_ROOT=/opt/pdks`.
+  The installed PDKs were not edited. This owner ran no product tests and
+  changed no code, fixtures, scores or checks. Results below distinguish
+  producer/clean-export focused evidence from unresolved strict comparisons;
+  none is a whole-project, stage or sign-off result.
+* **Integrated since the prior RUN-LOG baseline:**
+  `11c99a47fe` publishes designs source `2f6622f9f4`, an append-only partial
+  validation report at base `a3d453e709`: all 11 generic designs passed
+  (1,820 vectors) and all 11 GF180 mapped whole-design shards passed
+  (656,106 vectors under the unchanged limit, including the documented
+  ripple_adder_32 structural/Liberty-only case). sky130 and IHP each remain
+  **0 passed/0 failed/11 pending**. This is logical/export evidence only, not
+  physical verification, a score or an RV32E benchmark claim.
+* `c3b06ed526` publishes placement `d7a32e775a`, caching immutable LEF and
+  technology models without changing placement legality or coordinates.
+  Publisher clean-export focused seed/DEF/fixed-shape/origin checks were
+  **5 passed, 103 deselected in 14.67s**. The owner subsequently reported the
+  unfiltered full owned placement suite **108 passed in 105.12s** on
+  `d7a32e775a`; that is an owner-branch result, not a rerun on integrated
+  main. The cold GF180 register-file focused case improved from 87.92s to
+  22.43s. None of these results resolves the GF180 oracle RED below.
+* `5975d62dc4` publishes oracle evidence `d13386e3f1`. Two clean runs on
+  exact `bae9bde130` were deterministic, but current routed GDS is
+  `1d8920e5...`, not the preserved expectation `854c0b53...`; the focused
+  real-control test remains **RED before Magic/netgen**. A revision matrix
+  identifies `ca6905a5de` as the first changed artifact lineage and shows
+  that **placed DEF diverges first**, before routing. Placement reports that
+  revision intentionally removed port-driven core inflation (seven rows to
+  one, physical halo retained and legal boundary escapes removed); reverting
+  that correction merely to recover the old hash would restore defective
+  geometry. The original expectation and test remain unchanged while a valid
+  compatibility correction is investigated; deterministic output is not
+  oracle agreement.
+* `5d92335dac` publishes DRC `f692bb00d5`. Magic-probed cross-layer
+  `touching_ok` handling removes invented positive-area-overlap `li.c2`
+  findings. Publisher clean-export full `test_drc.py`: **90 passed in
+  6.09s**. On the selected real sky130 inv_1/nand2_1 cells, pijl now reports
+  `{}` instead of 5/8 `li.c2`, while Magic still reports one each of `LU.2`,
+  `LU.3` and `nwell.4`; execution is valid but comparison remains **RED**.
+  The minimal 20nm-gap controls distinguish enclosed pc/LI (`li.3` only)
+  from separated pc/LI (`li.3` and `li.c2`). No tolerance or rule was weakened.
+* `da2f2906ab` publishes extract `04d7ccb9ec` (including `4cfd4cae88`).
+  Publisher clean-export sidewall checks were **3 passed, 21 deselected in
+  0.50s**; owner via controls were **4 passed in 140.71s**. The new GF180 M1
+  coupling records use `C0*overlap_um/(gap_um+offset_um)` for positive
+  facing-edge overlap. Magic prints 256.788/84.3184 aF versus exact
+  arithmetic 256.78787878787875/84.318407960199 aF at the two probes; the
+  deliberate 1e-9-aF comparison therefore remains **RED at printed
+  precision**, without fitting expected values. Records are same-layer
+  inter-net coupling only; sky130/IHP constants are not exposed, grounded
+  sidewall is not added, and STA currently does not consume the cross-net
+  coupling records. Focused tests are not extraction parity or timing proof.
+* **OQ-014 / Stage 0 remains uncertified:** installed vendor DEF corpus
+  counts for GF180/sky130/IHP remain **0/0/0**. Passing synthetic or
+  engine-generated DEF tests do not replace that missing corpus. No ordered
+  stage is declared green, no oracle fixture is frozen, and no RV32E or
+  **PROCTOR SIGN-OFF** claim is made.
+
 ## 2026-12-17 — main bae9bde130 and completed bounded Stage-0 matrix (silicon-core/1728)
 
 * **Bookkeeping only:** current integrated main is
