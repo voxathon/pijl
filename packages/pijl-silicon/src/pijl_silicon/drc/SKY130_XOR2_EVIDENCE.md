@@ -304,3 +304,41 @@ shipping a red checkpoint.  No I/O, PDK, oracle, fixture, tolerance, or
 append-only expectation was changed.  A follow-up must bind the installed
 raw LI/CIF `locali` declaration faithfully (and add a valid positive and
 negative contact-plane regression), not merely union guessed geometry.
+
+## 3d73 bounded contact-image trace: upstream GDS/PDK adaptation defect
+
+This continuation made no production, test, rule, tolerance, PDK, oracle, or
+fixture change.  The latest claim that public `locali` is empty was falsified
+by direct instrumentation of `gds_polygons()` on the real cell: the resolver's
+`locali` selector returns 24 rectangles and includes
+`[635,335,805,655]` nm.  The actual exact public binding is named
+`*li,rli,coreli`, not `locali`; that selector also has 24 rectangles.  No
+raw-contact union is needed or justified.
+
+The disputed raw geometry is a `CONT` square `[635,415,805,585]` and enclosing
+`LI` `[635,335,805,655]`.  An independent Magic 8.3.715 native `.mag` load of
+`sky130_fd_sc_hd__xor2_1` shows LI at internal box `[127,67,161,131]` and
+`ndiffc` at `[127,83,161,117]`.  The installed source defines `ndc` as the
+`ndiff`/`locali` contact, with minimum cut and images declared as
+`contact ndc 170 ndiff 40 60 li 0 80` in `sky130A.tech:780`.  Thus the LI
+enclosure image is cut + (0,80) border: `[635,335,805,665]`, not the raw cut.
+Magic `DBTechAddContact` documents contact images on each connected plane;
+`drcSurround` uses `DBTechNoisyNameMask(layers1,&setM)`, retaining contact
+images and residues, so `ndc/li` must use that contact image rather than only
+`pdcbase/a`.
+
+The owned resolver instead projects every derived contact onto `pdcbase`
+before `/a`, `/li`, and `/poly` images (`derived.py:_source()`).  That loses
+the installed contact border on the LI image.  Correcting the general GDS
+source/contact-image binding belongs in the I/O/PDK adaptation API: DRC
+consumes `gds_polygons()` and cannot faithfully reconstruct arbitrary contact
+planes from a flat rectangle mapping without an explicit contact-image
+contract.  The one-sided LI margin is 70 nm above and 80 nm left/right/below;
+using the cut as the LI contact image explains the remaining ours-only
+`li.5#2`, while the source image has 150 nm enclosure above and therefore
+passes.  This is source evidence for the upstream handoff, not permission to
+relax the directional predicate or manufacture a positive control.
+
+No contact-image correction was promoted because the general binding and its
+positive/negative controls must be implemented at the upstream GDS/PDK
+boundary.  Preserve the exact real-cell RED until that API is available.
