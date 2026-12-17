@@ -526,6 +526,10 @@ class DerivedLayerResolver:
             sources = {source for definition in sequence for source in definition.sources}
             if len(sources) == 1:
                 self.contact_cif_sources[contact] = next(iter(sources))
+        if spec.family == "sky130" and "obsmcon" in self.contacts:
+            # No installed CIF/GDS input declares an obsmcon cut.  Retain the
+            # declared contact with empty geometry instead of borrowing MCON.
+            self.definition_sequences.setdefault("obsmcon", ())
         if spec.family == "sky130":
             # sky130A-GDS.tech:129 explicitly declares v1 VIA1.  The m2c CIF
             # recipe above is output paint; /m1 and /m2 must use imported VIA1.
@@ -1231,8 +1235,7 @@ class DerivedLayerResolver:
                     chunks.append(self.evaluate(plane))
                     continue
                 if (self.spec.family == "sky130" and name.lstrip("*") in self.magic_type_names
-                        and name.lstrip("*") not in {"pc", "xpc"}
-                        and name.lstrip("*") not in {"v1", "via1"}
+                        and name.lstrip("*") not in self.contacts
                         and plane in self.definitions):
                     # DRC selectors such as *metal3/m3 name a paint type and
                     # its CIF plane.  This is the plane's connected image,
@@ -1286,7 +1289,14 @@ class DerivedLayerResolver:
                         raise UnresolvedSelectorError(
                             f"contact image {part!r} has no unique residue plane")
                     raw_name = self.contact_cif_sources.get(name, name)
-                    if (self.spec.family == "sky130" and name in {"v1", "via1"}
+                    if self.spec.family == "sky130" and name == "obsmcon":
+                        # sky130A.tech declares obsmcon as contact(obsli, metal1),
+                        # but neither the CIF-input nor GDS-input section declares
+                        # an obsmcon cut.  Its obsli residue is LIBLOCK and-not LI.
+                        # Do not reuse MCON: a via obstruction is not a contact.
+                        chunks.append(self._and(self.evaluate("obsmcon"),
+                                                self.selector("*" + residues[0])))
+                    elif (self.spec.family == "sky130" and name in {"v1", "via1"}
                             and raw_name == "VIA1" and plane in {"m1", "metal1"}):
                         chunks.append(self._raw(raw_name))
                     else:

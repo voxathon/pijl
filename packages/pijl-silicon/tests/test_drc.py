@@ -1631,3 +1631,74 @@ def test_bloat_all_pairs_multiple_seed_and_target_rectangles():
     assert actual.tolist() == expected
     np.testing.assert_array_equal(actual, resolver._bloat_all(
         seeds, np.concatenate((connected_target, other_target))))
+
+
+def test_sky130_mcon_images_use_mcon_not_whole_metal_or_li_plane():
+    """MCON, LI and MET1 are disjoint controls for both contact residues."""
+    cut = [100, 200, 270, 370]
+    raw = {
+        "MCON": [cut],
+        "LI": [[1000, 1000, 1400, 1400]],
+        "LI1": [[1000, 1000, 1400, 1400]],
+        "MET1": [[0, 0, 500, 600]],
+        "MET2": [[2000, 2000, 2500, 2600]],
+    }
+    resolver = drc.derived.DerivedLayerResolver(
+        drc.derived.source_spec("sky130", "/opt/pdks"), raw)
+    assert resolver.selector("mcon/m1").tolist() == [cut]
+    assert resolver.selector("mcon/li").tolist() == [cut]
+
+    no_cut = drc.derived.DerivedLayerResolver(
+        drc.derived.source_spec("sky130", "/opt/pdks"), dict(raw, MCON=[]))
+    assert no_cut.selector("mcon/m1").size == 0
+    assert no_cut.selector("mcon/li").size == 0
+
+
+def test_sky130_obsmcon_has_no_mcon_cut_without_installed_input():
+    """The via-obstruction contact must not inherit functional MCON cuts."""
+    raw = {
+        "MCON": [[100, 200, 270, 370]],
+        "LI": [[1000, 1000, 1400, 1400]],
+        "LI1": [[1000, 1000, 1400, 1400]],
+        "MET1": [[0, 0, 500, 600]],
+        "LIBLOCK": [[50, 50, 450, 550]],
+    }
+    resolver = drc.derived.DerivedLayerResolver(
+        drc.derived.source_spec("sky130", "/opt/pdks"), raw)
+    assert resolver.contacts["obsmcon"] == ("obsli", "metal1")
+    assert resolver.selector("obsmcon/m1").size == 0
+    assert resolver.selector("mcon/m1").tolist() == [[100, 200, 270, 370]]
+
+
+def test_sky130_diffusion_contact_li_images_use_classified_contacts():
+    """A declared contact's /li image is its residue, never all locali."""
+    cut = [20, 20, 190, 190]
+    resolver = drc.derived.DerivedLayerResolver(
+        drc.derived.source_spec("sky130", "/opt/pdks"),
+        {
+            "CONT": [cut],
+            "LI": [[0, 0, 250, 250], [1000, 1000, 1400, 1400]],
+            "LI1": [[0, 0, 250, 250], [1000, 1000, 1400, 1400]],
+            "DIFF": [[0, 0, 250, 250]],
+            "POLY": [], "RPM": [], "URPM": [], "TAP": [],
+            "NWELL": [[-100, -100, 350, 350]],
+            "NSDM": [[0, 0, 250, 250]], "PSDM": [],
+            "NPLUS": [[0, 0, 250, 250]], "PPLUS": [],
+            "DIODE": [], "HVI": [], "LVTN": [],
+        },
+    )
+    assert resolver.selector("nsc/li").tolist() == [cut]
+    # N-tap and N-diffusion are distinct installed residue classifications.
+    assert resolver.selector("ndc/li").size == 0
+    assert resolver.selector("nsc/li").tolist() != resolver.selector("*li").tolist()
+
+
+def test_sky130_contact_li_image_without_classified_cut_is_empty():
+    resolver = drc.derived.DerivedLayerResolver(
+        drc.derived.source_spec("sky130", "/opt/pdks"),
+        {"CONT": [], "LI": [[0, 0, 250, 250]], "LI1": [[0, 0, 250, 250]],
+         "DIFF": [[0, 0, 250, 250]], "NSDM": [[0, 0, 250, 250]],
+         "NPLUS": [[0, 0, 250, 250]], "POLY": [], "TAP": [],
+         "NWELL": [], "PSDM": [], "PPLUS": [], "RPM": [], "URPM": [],
+         "DIODE": [], "HVI": [], "LVTN": []})
+    assert resolver.selector("ndc/li").size == 0
