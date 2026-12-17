@@ -769,6 +769,95 @@ class ArbitraryLayoutOracleTests(unittest.TestCase):
         self.assertFalse(result["layout_text_diagnostic"]["port_contract_met"])
 
 
+    @pytest.mark.slow
+    def test_real_sky130_routed_inverter_drc_lvs_and_open_control(self):
+        """Compare real route output, not an extractor-derived netlist.
+
+        The installed primitive-cell SPICE is the independent reference.  Its
+        subcircuit header alone is renamed to the route design name; every
+        instance and terminal byte is retained.  The unchanged verifier must
+        complete both Magic and netgen and positively detect one removed
+        transistor.  This is bounded compatibility evidence, not LVS sign-off.
+        """
+        import importlib
+        from pijl_silicon import pdk
+        from pijl_silicon.place import place
+        from pijl_silicon.place.defout import text as def_text
+        from pijl_silicon.route import route_file
+        controls = load("netgen_controls")
+        verifier = load("layout_verification")
+        installed_cell = "sky130_fd_sc_hd__inv_1"
+        with tempfile.TemporaryDirectory() as temporary:
+            work = Path(temporary)
+            process = pdk.load("sky130", root=Path("/opt/pdks"))
+            source = ORACLE.parent / "designs/inverter/v1/generic.json"
+            design = json.loads(source.read_text(encoding="utf-8"))
+            def_io = importlib.import_module("pijl_silicon.io.def")
+            placed = def_io.parse(def_text(place(process, design, seed=0)))
+            gds = work / "routed.gds"
+            routed = route_file(placed, process, def_output=work / "routed.def",
+                                json_output=work / "route.json", gds_output=gds,
+                                seed=0)
+            self.assertEqual(routed.metrics["routed_nets"], 2)
+            self.assertEqual(routed.metrics["unrouted_nets"], 0)
+
+            library = process.oracle["cell_spice"].read_bytes().decode("utf-8")
+            first, last = controls.subcircuit_span(library, installed_cell)
+            lines = library.splitlines(keepends=True)
+            header = lines[first]
+            self.assertEqual(header.count(installed_cell), 1)
+            lines[first] = header.replace(installed_cell, "inverter", 1)
+            reference = work / "installed_inv_1_as_inverter.spice"
+            reference.write_bytes("".join(lines[first:last]).encode("utf-8"))
+            report = verifier.verify(gds, reference, "sky130", "inverter",
+                                     work / "evidence", pdk_root=Path("/opt/pdks"))
+            if not report["valid"]:
+                self.fail(json.dumps(report, indent=2))
+            self.assertTrue(report["drc"]["clean"])
+            self.assertTrue(report["extraction"]["valid"])
+            # GDS port TEXT is deliberately case-sensitive in the existing
+            # public diagnostic.  The installed reference declares A/Y while
+            # the generic design emits a/y; netgen's case-insensitive LVS
+            # match does not change that independent TEXT contract.
+            layout_text = report["layout_text_diagnostic"]
+            self.assertEqual(layout_text["missing_ports"], ["A", "Y"])
+            self.assertEqual(layout_text["duplicate_importable_ports"], [])
+            self.assertFalse(layout_text["port_contract_met"])
+            self.assertEqual(
+                [item["text"] for item in layout_text["importable_top_texts"]],
+                ["a", "y", "VPWR", "VGND", "VNB", "VPB"])
+            topology = report["reference_topology_diagnostic"]
+            # The source declaration is alphabetical, not logical-pin-first.
+            self.assertEqual(topology["ports"],
+                             ["A", "VGND", "VNB", "VPB", "VPWR", "Y"])
+            self.assertEqual(len(topology["instances"]), 2)
+            positive = report["controls"]["self_match"]
+            negative = report["controls"]["open_device"]
+            self.assertTrue(positive["valid"])
+            # Debian netgen 1.5.133 does not print this optional prose on a
+            # successful comparison; valid is gated by the detailed pin-table
+            # mismatch checks, not by presence of this sentence.
+            self.assertFalse(positive["pin_lists_equivalent_reported"])
+            self.assertFalse(positive["pin_mismatch_reported"])
+            self.assertFalse(positive["missing_pin_reported"])
+            self.assertTrue(positive["circuits_match_uniquely"])
+            self.assertTrue(positive["netlists_match_uniquely"])
+            self.assertTrue(positive["comparison_log_present"])
+            self.assertTrue(positive["lvs_done"])
+            edit = report["controls"]["open_device_edit"]
+            self.assertTrue(edit["reference_unchanged"])
+            self.assertNotEqual(edit["reference_sha256"], edit["control_sha256"])
+            self.assertTrue(edit["removed_instance_line"])
+            self.assertFalse(negative["valid"])
+            self.assertTrue(negative["mismatch_valid"])
+            self.assertTrue(negative["comparison_log_present"])
+            self.assertTrue(negative["lvs_done"])
+            self.assertFalse(negative["not_checked_reported"])
+            self.assertTrue(report["negative_control_detected"])
+            self.assertTrue((work / "evidence/self_match/comp.out").is_file())
+            self.assertTrue((work / "evidence/negative_control/comp.out").is_file())
+
+
 class LayoutContractDiagnosticTests(unittest.TestCase):
     """Small synthetic records test diagnostics, never fabricated LVS evidence."""
 

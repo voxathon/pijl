@@ -1952,3 +1952,38 @@ valid mismatch; this entry does not relabel that historical evidence as a
 pass or claim to have fixed its unknown trigger.  No fixture, generated CDL,
 PDK file, netgen invocation, comparison predicate, tolerance or skip was
 changed.
+
+## OQ-004 continuation — current-main real sky130 routed inverter controls and exact-case TEXT diagnostic (oracle/f4d1)
+
+On the tree based on main `5fcef9a65e`, a scratch-only seed-0 placement and
+route of `designs/inverter/v1/generic.json` produced GDS SHA-256
+`9c8da72e529e1b9857d89d04315e88833722ee4ae5fa80261aa7fd6d7712c08c`.
+The unchanged `layout_verification.verify` program, using an unmodified copy
+of the installed `sky130_fd_sc_hd__inv_1` SPICE subcircuit with only its
+subcircuit name changed to `inverter`, returned RC0 with `valid=true`, Magic
+DRC `clean=true`, valid Magic extraction and strict netgen-lvs unique matches
+for all six pins `A|a,Y|y,VPB,VNB,VGND,VPWR`.  Its completed one-device-open
+control returned a valid, explicit mismatch.  The focused command
+`uv run --no-sync python -m pytest packages/pijl-silicon/tests/test_oracle.py::ArbitraryLayoutOracleTests::test_real_sky130_routed_inverter_drc_lvs_and_open_control -vv`
+returned RC0, **1 passed in 157.47s**.  The subsequent full unfiltered
+`uv run --no-sync python -m pytest packages/pijl-silicon/tests/test_oracle.py -vv`
+returned RC0, **79 passed, 1 skipped, 3 subtests passed in 396.56s**.
+
+This run also exposes a naming-contract distinction that must not be
+normalized away.  The generic design and GDS contain accepted top TEXT
+`a,y,VPWR,VGND,VNB,VPB`, while the installed SPICE declaration is
+alphabetical `A,VGND,VNB,VPB,VPWR,Y`.  Netgen's successful comparison is
+case-insensitive for these logical names; the independent
+`layout_diagnostics.gds_report` port membership check is deliberately
+case-sensitive and therefore reports `missing_ports=["A","Y"]` and
+`port_contract_met=false`.  The new regression preserves and asserts that
+false result.  It does not turn the successful netgen LVS result into a GDS
+port-text pass.  No product behavior, diagnostic predicate, installed
+reference, DRC/LVS predicate, negative control, tolerance or fixture was
+changed to obtain this result.  Whether generic-design lowercase logical
+ports should be emitted with a different case is a separate route/design
+interface question, not evidence that the oracle should ignore case.
+
+All generated GDS/DEF/SPICE, extraction, reports and comparison logs were
+under a temporary directory and were not frozen or added as fixtures.  This
+is execution evidence only, not parity, ordered-stage completion or sign-off.
