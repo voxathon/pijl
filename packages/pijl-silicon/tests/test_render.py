@@ -9,7 +9,12 @@ import pytest
 from pijl_silicon.io import gds
 from pijl_silicon import render
 
-PDK_GDS = Path(os.environ.get("PDK_ROOT", "/opt/pdks")) / "gf180mcuA/libs.ref/gf180mcu_fd_sc_mcu7t5v0/gds/gf180mcu_fd_sc_mcu7t5v0.gds"
+PDK_ROOT = Path(os.environ.get("PDK_ROOT", "/opt/pdks"))
+PDK_GDS = [
+    ("gf180mcu", PDK_ROOT / "gf180mcuA/libs.ref/gf180mcu_fd_sc_mcu7t5v0/gds/gf180mcu_fd_sc_mcu7t5v0.gds"),
+    ("sky130", PDK_ROOT / "sky130A/libs.ref/sky130_fd_sc_hd/gds/sky130_fd_sc_hd.gds"),
+    ("ihp-sg13g2", PDK_ROOT / "ihp-sg13g2/libs.ref/sg13g2_stdcell/gds/sg13g2_stdcell.gds"),
+]
 
 
 def rect(element_type, layer, points, datatype=0):
@@ -54,13 +59,38 @@ def test_aref_centerlines_and_layer_palette():
     assert render.default_layer_style(22, 5) != render.default_layer_style(22, 6)
 
 
-def test_write_real_cell_svg(tmp_path):
-    if not PDK_GDS.is_file():
-        pytest.skip("gf180mcu GDS is not installed")
-    library = gds.read(PDK_GDS)
-    name = library.structures[0].name
-    output = tmp_path / "cell.svg"
-    render.render_gds(PDK_GDS, output, name)
-    document = output.read_text(encoding="utf-8")
-    assert ET.fromstring(document).tag.endswith("svg")
-    assert "<polygon " in document
+@pytest.mark.parametrize("family,path", PDK_GDS, ids=[family for family, _ in PDK_GDS])
+def test_every_installed_cell_writes_nonempty_deterministic_svg(family, path, tmp_path):
+    """Render every structure, not a representative sample of a library.
+
+    Each result is written as UTF-8, parsed as XML and checked for actual
+    drawn geometry. Re-rendering every cell also guards deterministic output
+    without relying on a single aggregate document or a text-only SVG.
+    """
+    if not path.is_file():
+        pytest.fail(f"required installed {family} cell GDS is absent: {path}")
+    library = gds.read(path)
+    assert library.structures
+    output_dir = tmp_path / family
+    output_dir.mkdir()
+    rendered = 0
+    for structure in library.structures:
+        document = render.svg(library, structure.name, width=160, height=120,
+                              title=structure.name)
+        assert document == render.svg(library, structure.name, width=160,
+                                      height=120, title=structure.name)
+        output = output_dir / f"{rendered:04d}.svg"
+        output.write_text(document, encoding="utf-8", newline="\n")
+        root = ET.parse(output).getroot()
+        assert root.tag == "{http://www.w3.org/2000/svg}svg"
+        title = root.find("{http://www.w3.org/2000/svg}title")
+        assert title is not None and title.text == structure.name
+        geometry = [node for node in root.iter()
+                    if node.tag in {
+                        "{http://www.w3.org/2000/svg}polygon",
+                        "{http://www.w3.org/2000/svg}polyline",
+                    }]
+        assert geometry, f"{family} {structure.name} emitted no geometry"
+        assert all(node.attrib.get("points") for node in geometry)
+        rendered += 1
+    assert rendered == len(library.structures)
