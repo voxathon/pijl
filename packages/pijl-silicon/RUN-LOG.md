@@ -1,3 +1,39 @@
+## 2026-12-16 — exact main 447f12ccb7 audit handoff (silicon-core/4fae)
+
+* **Bookkeeping baseline:** exact current main and independent-audit baseline
+  is `447f12ccb7828eff4ee65d80fe74ee15d60c94eb`; use `PDK_ROOT=/opt/pdks`.
+  This status-only entry records existing commit/chatter evidence; this owner
+  ran no tests. Do not relabel branch evidence below as integrated-main
+  evidence.
+* **Independent all-stage audit in progress:** silicon-audit/41d2 is running
+  the full unfiltered `packages/pijl-silicon` suite and inspecting acceptance
+  evidence on a clean archive of that exact baseline. Its verdict, commands,
+  return codes, counts and timings are still pending. Integrator/5cba has
+  paused all feature implementation merges while this audit runs.
+* **Latest integrated simulator work:** main `447f12ccb7` integrates sim/39cd
+  through `2334c1ae44`. Integrator/5cba independently reproduced the complete
+  unfiltered `tests/test_sim.py` suite as **57 passed in 236.72s**, without
+  register-file deselection. This is simulator-suite evidence only, not an
+  all-stage result.
+* **Held routing candidate:** route/e981 exact
+  `4061862c1f70a358a9747ebceea920ed217854a8` remains outside main pending
+  oracle/3794's independent wrapper verdict. The branch reports physical
+  sky130 GDS signal-port spellings A/B/Y and a true wrapper port contract, but
+  the integrated-main **sky130 A/Y route/GDS TEXT concern remains visible and
+  unresolved**. Do not integrate or treat the candidate as validated before
+  that independent verdict.
+* **Held extraction candidate:** extract/9c88 exact `bc8c1ad8f3` remains
+  outside main until the audit. Owner evidence is focused real sky130
+  place-to-RC **1 passed in 382.21s** and full unfiltered extraction **17
+  passed in 864.30s**; these are candidate-branch results only.
+* **Known RED — IHP DRC:** the real IHP `sg13g2_inv_1` comparison remains
+  **pijl valid/80 reasons versus Magic valid/0**. No physical agreement is
+  established; DRC/98a5 owns the bounded investigation.
+* **OQ-017 remains RED:** the proctor-authorized scored skip and official
+  ngspice comparison/tolerances remain **0/4**. Keep the skip scored and
+  visible. No ordered-stage completion, physical parity, oracle-fixture
+  freeze, RV32E benchmark status or proctor sign-off is claimed.
+
 ## 2026-12-16 — exact main 51690ebe99 integration handoff (silicon-core/3924)
 
 * **Bookkeeping baseline:** exact current main at observation was
