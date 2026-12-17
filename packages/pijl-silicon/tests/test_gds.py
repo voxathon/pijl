@@ -313,14 +313,29 @@ def test_gds_geometry_supports_legacy_six_argument_construction():
     """The DRC adapter's established geometry form defaults to no omissions."""
     from pijl_silicon.pdk.gds_adapter import GDSGeometry
 
-    geometry = GDSGeometry("top", 1000, {"m1": ()}, {}, (), 0)
+    geometry = GDSGeometry("top", 1000, {"m1": ()}, {"m1": 2}, ((7, 4, 1),), 3)
 
+    assert geometry.layer_counts == {"m1": 2}
+    assert geometry.ignored_identities == ((7, 4, 1),)
+    assert geometry.ignored_shapes == 3
     assert geometry.labels == {}
-    assert geometry.ignored_shapes == 0
-    assert geometry.as_dict()["ignored_shapes"] == 0
+    assert geometry.as_dict()["ignored_shapes"] == 3
+    assert geometry.as_dict()["ignored_identities"] == [
+        {"layer": 7, "datatype": 4, "shapes": 1}
+    ]
 
-    # Explicit producer diagnostics remain authoritative and are not reset by
-    # the backwards-compatible default used by older API consumers.
-    diagnosed = GDSGeometry("top", 1000, {}, {}, (), 0, 3)
-    assert diagnosed.ignored_shapes == 3
-    assert diagnosed.as_dict()["ignored_shapes"] == 3
+    # Current producers use keywords; their physical label metadata and
+    # diagnostics must remain intact alongside the compatible legacy form.
+    labels = {"m1.text": {"A": ((10, 20, 10, 20),)}}
+    diagnosed = GDSGeometry(
+        top="top", dbu_per_um=1000, polygons={}, layer_counts={},
+        ignored_identities=(), ignored_shapes=4, labels=labels,
+    )
+    assert diagnosed.labels == labels
+    assert diagnosed.ignored_shapes == 4
+    assert diagnosed.as_dict()["label_counts"] == {"m1.text": 1}
+    assert diagnosed.as_dict()["ignored_shapes"] == 4
+
+    no_ignored = GDSGeometry("top", 1000, {}, {}, ())
+    assert no_ignored.ignored_shapes == 0
+    assert no_ignored.as_dict()["ignored_shapes"] == 0
