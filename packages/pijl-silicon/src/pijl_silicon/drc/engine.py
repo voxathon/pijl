@@ -1023,70 +1023,40 @@ def check_extend(a: np.ndarray, b: np.ndarray, distance: int, *, option: str = "
 
 def check_directional_surround(inner: np.ndarray, outer: np.ndarray, distance: int,
                                distance2: int = 0) -> list[dict[str, Any]]:
-    """Magic directional surround, evaluated as its generated edge-rule pair.
+    """Magic directional surround: complete one opposite-side pair.
 
-    DRCtech.c:drcSurround installs a forward trigger for ``outer`` through
-    ``distance2`` and, only when that band is short, a reverse scan from the
-    same edge for ``inner + outer`` through ``distance``.  In particular the
-    reverse scan includes the contact material *inside* that edge.  A
-    component-bbox/opposite-outer-side approximation therefore reports legal
-    one-sided enclosures as errors.
+    The primary distance applies to left/right and the secondary to
+    bottom/top (DRCtech.c:drcSurround).  A pair is satisfied only when both
+    opposite sides meet its threshold; either pair may satisfy the rule.
     """
     if distance < 0 or distance2 < 0:
         raise ValueError("distance must be non-negative")
     second = distance if not distance2 else distance2
-    inner, outer = parse_rects(inner), parse_rects(outer)
-    combined = _merge_layer(np.concatenate((inner, outer))) if len(inner) and len(outer) else (
-        inner if len(inner) else outer)
-
-    def band_short(x0: int, y0: int, x1: int, y1: int,
-                   material: np.ndarray) -> bool:
-        """Whether a straight reach has a gap over its nonzero coordinate."""
-        horizontal = x0 != x1
-        lo, hi = sorted((x0, x1) if horizontal else (y0, y1))
-        fixed = y0 if horizontal else x0
-        if not len(material):
-            return lo < hi
-        if horizontal:
-            selected = material[(material[:, 1] <= fixed) & (fixed < material[:, 3])]
-            starts, ends = selected[:, 0], selected[:, 2]
-        else:
-            selected = material[(material[:, 0] <= fixed) & (fixed < material[:, 2])]
-            starts, ends = selected[:, 1], selected[:, 3]
-        pairs = sorted((max(lo, int(a)), min(hi, int(b)))
-                       for a, b in zip(starts, ends)
-                       if max(lo, int(a)) < min(hi, int(b)))
-        cursor = lo
-        for a, b in pairs:
-            if a > cursor:
-                return True
-            cursor = max(cursor, b)
-        return cursor < hi
-
-    def reverse_band_short(ray: tuple[int, int, int, int], sign: int) -> bool:
-        x0, y0, x1, y1 = ray
-        if y0 == y1:
-            cross = y0 + sign * distance
-            return band_short(x0, y0, x1, cross, combined)
-        cross = x0 + sign * distance
-        return band_short(x0, y0, cross, y1, combined)
-
-    def missing_outward(ray: tuple[int, int, int, int], sign: int) -> bool:
-        x0, y0, x1, y1 = ray
-        if y0 == y1:
-            band = (x0, y0 + sign * second, x1, y0)
-            return band_short(*band, outer)
-        band = (x0 + sign * second, y0, x0, y1)
-        return band_short(*band, outer)
-
     out: list[dict[str, Any]] = []
     for comp in _components(inner):
-        x0, y0, x1, y1 = _shape_geometry(comp)["bbox"]
-        rays = [((x0, y0, x1, y0), -1), ((x0, y1, x1, y1), 1),
-                ((x0, y0, x0, y1), -1), ((x1, y0, x1, y1), 1)]
-        if any(missing_outward(ray, sign) and reverse_band_short(ray, -sign)
-               for ray, sign in rays):
-            out.append({"bbox": _shape_geometry(comp)["bbox"]})
+        box = _shape_geometry(comp)["bbox"]
+        x0, y0, x1, y1 = map(int, box)
+        # Magic's directional surround is evaluated on tile edges, not on a
+        # whole component's complete perimeter.  A qualifying side segment is
+        # sufficient for that side; touching rectangles may provide separate
+        # qualifying segments.  Requiring the entire long side would invent
+        # violations for segmented metal straps.
+        def side_covered(side: str, amount: int) -> bool:
+            for ox0, oy0, ox1, oy1 in parse_rects(outer):
+                ox0, oy0, ox1, oy1 = map(int, (ox0, oy0, ox1, oy1))
+                if side == "left" and ox0 <= x0 - amount and ox1 >= x0 and oy1 > y0 and oy0 < y1:
+                    return True
+                if side == "right" and ox1 >= x1 + amount and ox0 <= x1 and oy1 > y0 and oy0 < y1:
+                    return True
+                if side == "bottom" and oy0 <= y0 - amount and oy1 >= y0 and ox1 > x0 and ox0 < x1:
+                    return True
+                if side == "top" and oy1 >= y1 + amount and oy0 <= y1 and ox1 > x0 and ox0 < x1:
+                    return True
+            return False
+        horizontal = side_covered("left", distance) and side_covered("right", distance)
+        vertical = side_covered("bottom", second) and side_covered("top", second)
+        if not (horizontal or vertical):
+            out.append({"bbox": box})
     return out
 
 
