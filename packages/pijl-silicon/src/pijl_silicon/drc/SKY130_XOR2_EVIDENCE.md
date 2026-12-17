@@ -43,3 +43,23 @@ Do not route this mismatch to silicon-route, silicon-io, or silicon-oracle:
 their ownership was not implicated by this reproduction. No PDK or oracle
 material was edited, and no agreement, stage, freeze, RV32E, or sign-off claim
 is made.
+
+## Continuation: exact generated-rule direction
+
+Inspection of installed Magic source `DRCtech.c:drcSurround` shows that
+`directional` does **not** create two independent opposite-side enclosure
+requirements. For an `inner`/`non-inner` tile edge it installs a forward
+trigger requiring `outer` through `distance2`, followed (only when that band
+is short) by a reverse check requiring the combined `inner + outer` set
+through `distance`; the reverse-direction pair is installed for the opposite
+edge orientation. `DRCbasic.c:drcTile` performs those searches on the same
+vertical or horizontal edge. Thus the legal xor2 geometry is explained by the
+short outward LI/diffusion band being complemented by material inward from
+that same boundary, including the contact itself. The previous component-bbox
+model omitted this inward contact material.
+
+A temporary `/tmp` Magic probe using LI `[0,-16,34,50]` and ndc `[0,0,34,34]`
+internal units (5 nm/unit) reported no li.5 diagnostic; this is supporting,
+not standalone parity evidence (the deliberately minimal cell reports its
+expected unrelated licon.5a/LU.2 diagnostics). The installed PDK and oracle
+were not edited. Baseline `tests/test_drc.py -q`: **111 passed in 13.92 s**.
