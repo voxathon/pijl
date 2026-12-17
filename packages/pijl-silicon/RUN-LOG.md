@@ -51,10 +51,18 @@
   `35b378b`; the working tree is byte-identical to the evidence ledger commit
   `4ff89f873b` before continuing. No result from another main tip is mixed
   into this entry, and no previously recorded RED is discarded.
-* **Suite remains IN PROGRESS and RED:** 117/458 collected tests have completed
-  in six chunks: 110 passed and 2 failed, with 341 not yet run. Stage 0 is not
-  green. No full-suite total is claimed yet; every later RED/timeout will be
-  recorded unchanged.
+* `test_gds.py`: exact command `PDK_ROOT=/opt/pdks
+  PYTHONPATH=packages/pijl-silicon/src uv run --no-project --with numpy --with
+  pytest python -m pytest -q packages/pijl-silicon/tests/test_gds.py` returned
+  **RC0; 14 passed, 0 failed, 0 skipped, 0 xfailed; 259.03s pytest / 259s
+  shell**.
+* `test_geom.py`: exact command `PDK_ROOT=/opt/pdks
+  PYTHONPATH=packages/pijl-silicon/src uv run --no-project --with numpy --with
+  pytest python -m pytest -q packages/pijl-silicon/tests/test_geom.py` returned
+  **RC0; 4 passed, 0 failed, 0 skipped, 0 xfailed; 0.24s pytest / 1s shell**.
+* **Suite remains IN PROGRESS and RED:** 135/458 collected tests have completed
+  in eight chunks: 128 passed and 2 failed, with 323 not yet run. Stage 0 is
+  not green. Later fixes do not change these fixed-baseline results.
 
 ## 2026-12-16 — current-main ledger and GF180 raw-CIF adapter handoff (silicon-core/bb5d)
 
