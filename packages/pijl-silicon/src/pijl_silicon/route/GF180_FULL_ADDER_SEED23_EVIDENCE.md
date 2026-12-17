@@ -1,0 +1,58 @@
+# GF180 full_adder seed23 two-net prefix blocker
+
+Evidence only; this does not change routing or any validity check. On main
+`44a773da5d`, with `PDK_ROOT=/opt/pdks`, the focused command
+
+```
+PYTHONPATH=src uv run --no-project --with numpy --with pytest \
+  python -m pytest tests/test_route.py -q -k gf180_full_adder_seed23_prefix --tb=short
+```
+
+reports `1 failed, 51 deselected` with
+`net __port/full_adder/1/0 cannot reach ('PIN', 'a')`.
+
+The two real nets are `a -> full_adder/6/8.A1 -> full_adder/6/5.A1` and
+`b -> full_adder/6/8.A2 -> full_adder/6/5.A2`. Both route alone with the
+unchanged obstruction-aware A*. When routed together, net 2 reaches PIN b via
+M1 `(1120,13440) -> (0,13440) -> (0,19040) -> (1120,19040) ->
+(1120,21280) -> (0,21280)`, then backtracks to `(1120,13440)` and escapes to
+the upper A2 through M2 x=1120. Net 1 then has no legal path to PIN a.
+Reversing DEF net order and trying seed-terminal rotations 0, 1, 2, and 23
+still fail net 1. Explicit bottom-up and top-down terminal-order retries also
+fail; those experimental edits were discarded, not retained.
+
+The next correction needs deterministic multi-net rip-up/replan (or a real
+multi-terminal topology search) that reserves a legal escape for net 1 while
+rerouting net 2. Terminal order alone is insufficient. No foreign-pin,
+reservation, via, spacing, DRC, oracle, fixture, design, or expectation was
+weakened. No stage or parity claim is made.
+
+## Bounded recovery disposition (role/silicon-route/7986)
+
+Reproduced the same RED on starting main `b2894180d6` before editing:
+`1 failed, 51 deselected` in 31.66 s.  After restoring every experimental
+edit, the focused result remains `1 failed, 51 deselected` in 16.97 s and the
+non-slow suite remains `32 passed, 20 deselected` in 15.71 s.
+
+The following general fallback experiments were tried and discarded, not
+retained as fixes:
+
+* Full two-net rip-up with independent cyclic terminal shifts for both nets,
+  in both source and constrained net orders.  All combinations still failed.
+* Attaching each later terminal to every prior path vertex, retaining explicit
+  backtracking and unchanged obstacle checks; this was combined with the
+  independent terminal shifts.  All combinations still failed.
+* Independent root access selection in addition to those two searches.  No
+  successful route was found.
+* Future top-level-pin nearest-track reservations, including full preferred
+  tracks, in both net orders.  These did not produce a legal two-net route.
+* Adding neighboring horizontal tracks for boundary endpoints to the A* grid.
+  The focused route still failed at PIN a.
+
+The real pin accesses are M1 `(0,20160)` and `(0,21280)`; the adjacent M1
+tracks are 1120 DBU apart and the boundary cell doglegs share the same narrow
+escape region.  Thus simple terminal ordering, local branching, or track-grid
+completion is insufficient.  A subsequent correction needs a topology search
+that jointly changes the detailed escape geometry (or negotiated-congestion
+rip-up with path costs/history), while preserving all current physical checks.
+No product or test delta is claimed by this disposition.
