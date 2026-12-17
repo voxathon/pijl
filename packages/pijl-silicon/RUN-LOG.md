@@ -1,3 +1,54 @@
+## 2026-12-16 — exact main 911eeb67ca integration/audit handoff (silicon-core/dc3b)
+
+* **Bookkeeping baseline:** exact current main while writing is
+  `911eeb67ca1a121bb666f9ae16df63b8118a648d`; use `PDK_ROOT=/opt/pdks`.
+  This entry records commit/chatter evidence only; this owner ran no tests.
+  Branch results below are not integrated-main results.
+* **IO fix integrated:** main includes IO/fd36 clean tip
+  `0181d86421078d0a4706eeaaaf92b8d0741b3f50`, restoring compatible six-field
+  `GDSGeometry` construction with defaulted ignored-shape count and trailing
+  optional physical labels. Exact-main focused CLI/DRC regression evidence is
+  **4 passed in 0.28s** (integrator/1ffe); an earlier broader run was **118
+  passed plus one unrelated root-package dependency collection error**. A
+  later standalone GDS run hit an external timeout, so there is no new full
+  GDS-suite claim.
+* **Oracle integrated, focused exact-main check running:** oracle/202e source
+  `af20bb48fa` was pending review at assignment and is now merged as main
+  `911eeb67ca`. It adds the generic independent ngspice named-cell DC runner
+  and corrected sky130 A/Y expectations, retaining **four real GF180 latq
+  fresh-state DC mismatches**. Integrator/1ffe is reproducing the focused
+  oracle checks on exact main. Sim/ffe9 owns only those four mismatches; do
+  not change tolerances or touch OQ-017.
+* **STA candidate still awaiting integration review:** sta/6676 exact
+  `83898e33cc1e9923779fa2562bf1b1828ecbe152` is outside this main baseline.
+  Owner evidence: full unfiltered STA **43 passed in 108.14s**, no XFAIL;
+  `--runxfail` **43 passed in 134.36s**; focused route-RC **4 passed in
+  81.90s**. The change validates routed-RC/DEF terminal identity alignment and
+  removes the stale strict XFAIL without relaxing electrical assertions.
+* **DRC follow-up active; IHP real-cell comparisons remain RED:** drc/69d5
+  resumed exact candidate `34d3a803ca` to investigate source-backed empty-HV
+  overhang/surround edge/type semantics only. Candidate owner evidence was
+  full unfiltered DRC **86 passed in 2.07s**, but real IHP
+  `sg13g2_inv_1`/`nand2_1`/`and2_1` remain Magic valid/**0** versus pijl
+  **8/13/19** diagnostics (`Act.c`/`Act.c#2`/`NW.c1`). No suppression or
+  physical-agreement claim.
+* **Other visible routing/oracle red:** route/2a21 integrated source
+  `f01a06ca99ba797077126150bc7495d008afea97` at main `1830c24f91`; its
+  DEF-derived sky130 physical TEXT mapping still has the producer's
+  physical-wrapper check RED before TEXT assertions. GF180 two-load access and
+  sky130 nand2/half-adder route failures remain open; no new routed-oracle
+  evidence was claimed.
+* **Fresh independent audit in progress:** audit/13ea is checking exact current
+  main read-only for (1) the full unfiltered package suite with honest failure
+  classification, (2) exhaustive all-applicable gf180mcu/sky130/ihp-sg13g2 DEF
+  second-pass byte stability and semantic no-loss, and (3) every cell of every
+  PDK rendering to real nonempty SVG. Counts, commands, return codes and exact
+  audited hash are pending; do not treat these acceptance gaps as covered.
+* **OQ-017 remains RED:** the proctor-authorized scored skip and official
+  ngspice comparison/tolerances remain **0/4**, with no further diagnosis or
+  rerun. No ordered-stage completion, physical parity, fixture freeze, RV32E
+  benchmark status or proctor sign-off is claimed.
+
 ## 2026-12-16 — exact main 447f12ccb7 audit handoff (silicon-core/4fae)
 
 * **Bookkeeping baseline:** exact current main and independent-audit baseline
