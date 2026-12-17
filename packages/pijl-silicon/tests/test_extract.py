@@ -1202,3 +1202,84 @@ def test_installed_nand2_shared_diffusion_matches_magic_junction_geometry():
         internal = {d.terminals[0] for d in result.devices if d.model.endswith(("nfet_05v0", "01v8", "nmos"))}
         assert len(internal) == 1, family
         assert all(not name.startswith(("VSS", "VGND", "ZN", "Y")) for name in internal)
+
+
+def test_magic_ext_cap_records_preserve_source_order_scale_and_same_physical_net():
+    from pijl_silicon.extract.magic_coupling import parse_magic_ext
+
+    parsed = parse_magic_ext('''timestamp 123
+scale 1000 2 0.5
+cap "signal_0" "signal_1" 627.03
+cap "signal_1" "aggressor" -1.25
+''')
+    assert parsed.capacitance_scale_af == 2
+    assert [(item.source_node, item.target_node, item.capacitance_farad)
+            for item in parsed.couplings] == [
+        ("signal_0", "signal_1", pytest.approx(1254.06e-18)),
+        ("signal_1", "aggressor", pytest.approx(-2.5e-18)),
+    ]
+    assert (parsed.couplings[0].source_net, parsed.couplings[0].target_net) == ("signal_0", "signal_1")
+    assert parsed.couplings[0].source_record == 'cap "signal_0" "signal_1" 627.03'
+
+
+def test_magic_ext_cap_parser_rejects_duplicate_and_nonfinite_records():
+    from pijl_silicon.extract.magic_coupling import MagicCouplingError, parse_magic_ext
+    with pytest.raises(MagicCouplingError, match="duplicate cap"):
+        parse_magic_ext('scale 1000 1 1\ncap "a" "b" 1\ncap "a" "b" 2\n')
+    with pytest.raises(MagicCouplingError, match="finite"):
+        parse_magic_ext('scale 1000 1 1\ncap "a" "b" NaN\n')
+
+
+def test_routed_rc_accepts_real_same_net_magic_cap_without_analytic_guess():
+    from pijl_silicon.extract.magic_coupling import apply_magic_coupling
+
+    analytic = {"from_net": "signal", "from_node": "signal:p0",
+                "to_net": "aggressor", "to_node": "aggressor:p0",
+                "capacitance_farad": 5.022e-16}
+    report = {"nets": [{"name": "signal",
+                        "nodes": [{"id": "signal:p0"}, {"id": "signal:p1"}]},
+                       {"name": "aggressor", "nodes": [{"id": "aggressor:p0"}]}],
+              "coupling_capacitances": [analytic],
+              "coverage": {"coupling_capacitance": True,
+                           "coupling_model": "Magic defaultsidewall edge overlap"}}
+    result = apply_magic_coupling(
+        report, 'scale 1000 1 1\ncap "signal_0" "signal_1" 1254.06\n',
+        {"signal_0": ("signal", "signal:p0"),
+         "signal_1": ("signal", "signal:p1")})
+    assert result["coupling_capacitances"] == [{
+        "from_net": "signal", "from_node": "signal:p0",
+        "to_net": "signal", "to_node": "signal:p1",
+        "capacitance_farad": pytest.approx(1.25406e-15),
+        "source_record": 'cap "signal_0" "signal_1" 1254.06',
+    }]
+    assert result["coverage"]["coupling_model"] == "Magic .ext cap records"
+    assert report["coupling_capacitances"] == [analytic]
+
+
+def test_routed_rc_magic_coupling_fails_closed_on_unmapped_or_unknown_nodes():
+    from pijl_silicon.extract.magic_coupling import MagicCouplingError, apply_magic_coupling
+    report = {"nets": [{"name": "signal", "nodes": [{"id": "signal:p0"}]}],
+              "coupling_capacitances": [], "coverage": {}}
+    with pytest.raises(MagicCouplingError, match="unmapped Magic coupling node"):
+        apply_magic_coupling(report, 'scale 1000 1 1\ncap "a" "b" 1\n',
+                             {"a": ("signal", "signal:p0")})
+    with pytest.raises(MagicCouplingError, match="unknown routed RC node"):
+        apply_magic_coupling(report, 'scale 1000 1 1\ncap "a" "b" 1\n',
+                             {"a": ("signal", "signal:p0"), "b": ("signal", "signal:p9")})
+
+
+def test_physical_sidewall_coupling_keeps_same_net_boundary_pairs():
+    from pijl_silicon.extract.parasitics import physical_parasitics
+
+    model = process("gf180mcu")
+    lower = ((0, 0), (0, 2000), (1000, 2000), (1000, 0), (0, 0))
+    upper = ((2000, 0), (2000, 2000), (3000, 2000), (3000, 0), (2000, 0))
+    report, _ = physical_parasitics((("signal", {"m1": union([lower, upper])}),), model)
+    assert report["coupling_capacitances"] == [{
+        "layer": "m1", "kind": "defaultsidewall",
+        "from_net": "signal", "to_net": "signal",
+        "overlap_nm": 2000, "gap_nm": 1000,
+        "sidewall_cap_af_um2": pytest.approx(33.896),
+        "sidewall_offset_um": pytest.approx(0.034),
+        "capacitance_farad": pytest.approx(33.896 * 2.0 / 1.034 * 1e-18, rel=1e-12),
+    }]
