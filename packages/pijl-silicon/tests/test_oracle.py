@@ -816,16 +816,16 @@ class ArbitraryLayoutOracleTests(unittest.TestCase):
             self.assertTrue(report["drc"]["clean"])
             self.assertTrue(report["extraction"]["valid"])
             # GDS port TEXT is deliberately case-sensitive in the existing
-            # public diagnostic.  The installed reference declares A/Y while
-            # the generic design emits a/y; netgen's case-insensitive LVS
-            # match does not change that independent TEXT contract.
+            # public diagnostic.  The physical wrapper must use the installed
+            # primitive's A/Y spelling even though logical DEF ports remain
+            # a/y; netgen's case-insensitive match is not a substitute.
             layout_text = report["layout_text_diagnostic"]
-            self.assertEqual(layout_text["missing_ports"], ["A", "Y"])
+            self.assertEqual(layout_text["missing_ports"], [])
             self.assertEqual(layout_text["duplicate_importable_ports"], [])
-            self.assertFalse(layout_text["port_contract_met"])
+            self.assertTrue(layout_text["port_contract_met"])
             self.assertEqual(
                 [item["text"] for item in layout_text["importable_top_texts"]],
-                ["a", "y", "VPWR", "VGND", "VNB", "VPB"])
+                ["A", "Y", "VPWR", "VGND", "VNB", "VPB"])
             topology = report["reference_topology_diagnostic"]
             # The source declaration is alphabetical, not logical-pin-first.
             self.assertEqual(topology["ports"],
@@ -1535,3 +1535,73 @@ def test_sta_waveform_diagnostic_preserves_official_reference_and_edges():
     assert measured["output_50_s"] == 250e-12
     assert math.isclose(measured["delay_s"], 100e-12, abs_tol=1e-25)
     assert math.isclose(measured["output_slew_s"], 20e-12, abs_tol=1e-25)
+
+# --- Generic real-cell ngspice DC observations ------------------------------
+from ngspice_cell_dc import make_deck as make_cell_dc_deck
+from ngspice_cell_dc import parse_observation, parse_output as parse_cell_dc_output
+from ngspice_cell_dc import parse_vector, reference as cell_dc_reference
+
+
+def test_generic_cell_dc_inputs_and_strict_parser_controls():
+    assert parse_vector("D=0,E=1") == {"D": 0, "E": 1}
+    assert parse_observation("storage=XDUT.net5") == ("storage", "XDUT.net5")
+    for malformed in ("D=2", "D=0,D=1", "D=0,E", ""):
+        with pytest.raises(ValueError):
+            parse_vector(malformed)
+    with pytest.raises(ValueError):
+        parse_observation("storage=XDUT.net5;quit")
+    metadata = {"vectors": [{"D": 0, "E": 1}], "inputs": ["D", "E"],
+                "observations": [{"label": "Q", "node": "Q"},
+                                 {"label": "storage", "node": "XDUT.net5"}],
+                "supply_volts": 1.8}
+    text = ("CELLDC_0_BEGIN\nv(d) = 0\nv(e) = 1.8\nv(q) = 1.079166e-08\n"
+            "v(xdut.net5) = 1.8\nCELLDC_0_END\n")
+    result = parse_cell_dc_output(text, metadata)
+    assert result["valid"] and result["measured"][0]["observed_volts"] == {
+        "Q": 1.079166e-08, "storage": 1.8}
+    # Intermediate analog values remain numeric and are never rounded to bits.
+    analog = text.replace("v(xdut.net5) = 1.8", "v(xdut.net5) = 0.83")
+    assert parse_cell_dc_output(analog, metadata)["measured"][0]["observed_volts"]["storage"] == 0.83
+    for damaged in (text.replace("v(q)", "v(other)"),
+                    text.replace("v(q) = 1.079166e-08", "v(q) = 0\nv(q) = 1"),
+                    text.replace("CELLDC_0_END", "CELLDC_1_END"),
+                    text + "simulation interrupted\n"):
+        assert not parse_cell_dc_output(damaged, metadata)["valid"]
+
+
+def test_generic_cell_dc_binds_declared_ports_not_position():
+    deck, metadata = make_cell_dc_deck(
+        Path("/opt/pdks"), "gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__latq_1",
+        ("D", "E"), [{"D": 0, "E": 0}, {"D": 1, "E": 1}],
+        (("Q", "Q"), ("storage", "XDUT.net5")))
+    assert metadata["ports"] == ["D", "E", "Q", "VDD", "VNW", "VPW", "VSS"]
+    assert "XDUT D E Q VDD VNW VPW VSS gf180mcu_fd_sc_mcu7t5v0__latq_1" in deck
+    assert "print v(XDUT.net5)" in deck
+    assert deck.count("\nop\n") == 2
+    # An unconnected output is rejected rather than silently left floating.
+    with pytest.raises(ValueError, match="undriven/unobserved output"):
+        make_cell_dc_deck(Path("/opt/pdks"), "gf180mcu",
+            "gf180mcu_fd_sc_mcu7t5v0__latq_1", ("D", "E"),
+            [{"D": 0, "E": 0}], (("storage", "XDUT.net5"),))
+    with pytest.raises(ValueError, match="vector 0"):
+        make_cell_dc_deck(Path("/opt/pdks"), "gf180mcu",
+            "gf180mcu_fd_sc_mcu7t5v0__latq_1", ("D", "E"),
+            [{"D": 0}], (("Q", "Q"),))
+
+
+@pytest.mark.slow
+def test_real_generic_gf180_latq_dc_reference(tmp_path):
+    vectors = [{"D": d, "E": e} for d, e in ((0, 0), (1, 0), (0, 1), (1, 1))]
+    result = cell_dc_reference(Path("/opt/pdks"), "gf180mcu",
+        "gf180mcu_fd_sc_mcu7t5v0__latq_1", ("D", "E"), vectors,
+        (("Q", "Q"), ("storage", "XDUT.net5")), evidence=tmp_path)
+    assert result["valid"], result["errors"]
+    assert result["returncode"] == 0
+    assert result["analysis"] == "independent-dc-operating-points-not-sequential-or-dynamic-truth"
+    assert [row["inputs"] for row in result["measured"]] == vectors
+    assert [row["observed_volts"]["Q"] for row in result["measured"]] == pytest.approx(
+        [1.079166e-08, 1.079166e-08, 1.079166e-08, 1.8], abs=1e-12)
+    assert [row["observed_volts"]["storage"] for row in result["measured"]] == pytest.approx(
+        [1.8, 1.8, 1.8, 1.284019e-07], abs=1e-12)
+    assert (tmp_path / "reference.cir").is_file()
+    assert (tmp_path / "ngspice.stdout.txt").is_file()
