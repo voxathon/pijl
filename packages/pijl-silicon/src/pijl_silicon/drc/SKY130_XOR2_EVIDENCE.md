@@ -279,3 +279,28 @@ Several temporary directional predicate attempts were discarded; no
 weakening or directional li.5 edit remains.  A tested source-faithful fix
 must bind all relevant declared contact images into the wildcard plane
 selection and add positive/negative controls before changing this RED.
+
+## Bounded raw-contact plane-image investigation (cc9e)
+
+The installed Magic source was inspected directly.  `drcSurround` calls
+`DBTechNoisyNameMask` on the second selector, so `ndc/li` denotes the raw
+`ndc` tile type restricted to the active+locali plane.  This does **not** by
+itself justify replacing the imported CIF contact cut with an unrelated LI
+rectangle.  The existing `ndc/li` cut-only selector and the directional
+80/110 predicate therefore remained unchanged.
+
+A temporary resolver experiment tried the complete locali plane as that raw
+contact tile image.  It was rejected and fully restored: on the exact real
+xor2 public binding, `ndc/li` contains the seven expected contact cuts but
+`locali` is empty, even though raw LI contains the enclosing
+`[635,335,805,655]` rectangle.  The experiment could not make the positive
+real-cell control green.  This is a source-derived LI binding limitation,
+not evidence that the directional rule should change.
+
+No source-faithful DRC-only correction is justified by the bounded evidence.
+The exact real-cell `li.5#2` RED is preserved.  The attempted production
+change and failing-first test were removed rather than weakening the test or
+shipping a red checkpoint.  No I/O, PDK, oracle, fixture, tolerance, or
+append-only expectation was changed.  A follow-up must bind the installed
+raw LI/CIF `locali` declaration faithfully (and add a valid positive and
+negative contact-plane regression), not merely union guessed geometry.
