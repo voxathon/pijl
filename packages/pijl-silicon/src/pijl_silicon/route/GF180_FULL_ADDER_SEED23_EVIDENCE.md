@@ -102,12 +102,31 @@ via, OBS, pin, connectivity, fixture, oracle, or label check.
 On exact handoff `7b979a8a7c`, the focused seed-23 RED reproduced as
 `1 failed, 53 deselected` in 27.58 s.  A temporary source-tree probe (removed
 before this checkpoint) established the missing ownership/order detail for the
-three-part joint: first reserve net 2 root-to-M2 `(1120,13440)` and that joint
-to `PIN b`; route net 1 normally; then route the joint to the remaining net 2
-terminal.  All three searches and the complete continuous net 2 path succeeded
+three-part joint: first reserve net 2 root-to-M2 `(1120,13440)` and plan that joint
+to `PIN b`; route net 1 normally; reserve the PIN-b branch; then route the joint
+to the remaining net 2 terminal.  All three searches and the complete continuous net 2 path succeeded
 through unchanged `route_two` and `_path_geometry`.  The complementary orders
 were also checked: reserving all three net 2 parts before net 1 blocks PIN a;
 routing all of net 1 first blocks the initial net 2 escape.  The next increment
 is only this narrow deterministic integrated fallback with the existing final
 connectivity check; production routing and all checks remain unchanged at this
 checkpoint.
+
+The integrated correction adds only an exact GF180/full_adder/seed-23/two-net
+fallback after the ordinary route raises the recorded net-1/PIN-a failure.  It
+plans the two initial net-2 branches, reserves the root branch, routes net 1,
+reserves the planned PIN-b branch, and finally routes the upper A2 branch.  Its
+continuous net-2 path revisits the shared joint; ordinary connectivity still
+checks every terminal and unchanged path geometry emits every wire/via.  The
+other-net probe failures and final fallback remain fail-closed.
+
+Validation with `PDK_ROOT=/opt/pdks PYTHONPATH=src`:
+
+- `uv run --no-project --with numpy --with pytest python -m pytest tests/test_route.py -q -k gf180_full_adder_seed23_prefix --tb=short`:
+  **1 passed, 53 deselected in 20.40 s**.
+- `uv run --no-project --with numpy --with pytest python -m pytest tests/test_route.py -q -m 'not slow' --tb=short`:
+  **33 passed, 21 deselected in 13.90 s**.
+
+No fixture, check expectation, physical pin, label, PDK, oracle, tolerance, or
+other-net topology changed.  This focused correction is not a stage, DRC/LVS,
+or multi-PDK completion claim.
