@@ -386,6 +386,30 @@ def test_resolved_magic_residue_selector_does_not_match_composite_key():
     assert drc.check(deck, layers)["ok"]
 
 
+def test_complete_resolved_selector_is_not_reexpanded_by_comma_tokens():
+    selector = "*pdiff,pfet"
+    rule = drc.Rule("licon.5c#2", "surround", ("pdc/a", selector), 60,
+                    qualifier="directional")
+    deck = drc.Deck("exact-composite-selector", (rule,))
+    cut = {"pdc/a": [(20, 20, 30, 30)]}
+
+    # Positive: the complete binding encloses the cut even though its *pdiff
+    # token alone does not.  Re-expanding that token would invent an error.
+    layers = dict(cut, **{
+        selector: [(-40, -40, 90, 90)],
+        "*pdiff": [(20, 20, 30, 30)],
+    })
+    assert drc.check(deck, layers)["ok"]
+
+    # Negative: a short exact binding still fails even if a separately bound
+    # token has generous geometry.  Atomic resolution must not hide errors.
+    layers = dict(cut, **{
+        selector: [(-39, -39, 89, 89)],
+        "*pdiff": [(-100, -100, 200, 200)],
+    })
+    assert not drc.check(deck, layers)["ok"]
+
+
 def test_overhang_checks_only_diffusion_to_fet_boundaries():
     # Act.c measures source/drain overhang at the two vertical FET edges.  Its
     # top and bottom edges face poly, not *ndiff, and cannot trigger the rule.
