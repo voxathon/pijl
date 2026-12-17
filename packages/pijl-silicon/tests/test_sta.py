@@ -625,3 +625,86 @@ def test_real_route_rc_producer_feeds_real_inverter_sta(tmp_path):
                  if arc["timing_type"] == "distributed_elmore_wire"]
     assert wire_arcs and all(arc["delay_s"] > 0 for arc in wire_arcs)
     assert len(wire_arcs) == 2
+
+
+@pytest.mark.slow
+def test_gf180_two_inverter_chain_matches_independent_opensta(gf_library) -> None:
+    """Real GF180 chain agreement, independent of the ngspice comparison.
+
+    Reference: OpenSTA 3.2.0, source a259399c861a807c2592f7097eafdc45338e234f,
+    with ``set_delay_calc lumped_cap``, 20 ps input transitions and a 3.743 fF
+    output load.  The intermediate load is the installed I-pin capacitance.
+    Values below are OpenSTA's printed ns results; comparison tolerance is
+    2e-5 ns (20 as), covering Liberty's decimal-to-binary table parsing only.
+    """
+    design = netlist(
+        [("u0", GF), ("u1", GF)],
+        [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
+         net("n1", endpoint("u0", "ZN"), [endpoint("u1", "I")]),
+         net("y", endpoint("u1", "ZN"), [{"pin": "y"}])],
+        ["a"], ["y"])
+    report = analyze(design, gf_library, input_slew_s=20e-12,
+                     output_loads_f={"y": 3.743e-15})
+
+    # (cell, output transition): (cell delay, Liberty table slew), in ns.
+    expected_arcs = {
+        ("u0", "fall"): (0.180222734809, 0.241853073239),
+        ("u0", "rise"): (0.252244889736, 0.368630766869),
+        ("u1", "fall"): (0.297477424145, 0.267180383205),
+        ("u1", "rise"): (0.343641012907, 0.370594024658),
+    }
+    assert len(report["arc_delays"]) == len(expected_arcs)
+    for arc in report["arc_delays"]:
+        cell = arc["from"].split(".", 1)[0]
+        delay_ns, table_slew_ns = expected_arcs[(cell, arc["output_transition"])]
+        assert arc["delay_s"] * 1e9 == pytest.approx(delay_ns, abs=2e-5)
+        assert arc["output_slew_s"] * 1e9 == pytest.approx(table_slew_ns * 0.5, abs=2e-5)
+        assert arc["extrapolated"] == []
+
+    # OpenSTA get_pin arrival_max_{rise,fall}, including both chain stages.
+    for pin, transition, expected_ns in [
+        ("u0.ZN", "rise", 0.252244889736),
+        ("u0.ZN", "fall", 0.180222734809),
+        ("u1.ZN", "rise", 0.523863901),
+        ("u1.ZN", "fall", 0.549722313881),
+    ]:
+        assert report["pins"][pin][transition]["arrival_s"] * 1e9 == pytest.approx(
+            expected_ns, abs=2e-5)
+    assert report["critical_path"]["arrival_s"] * 1e9 == pytest.approx(
+        0.549722313881, abs=2e-5)
+    assert report["critical_path"]["contains_cartoon"] is False
+    assert report["diagnostics"] == []
+
+
+@pytest.mark.slow
+def test_gf180_register_loop_matches_independent_opensta(gf_library) -> None:
+    """Sequential launch, combinational feedback and setup against OpenSTA.
+
+    OpenSTA 3.2.0 (a259399c861a807c2592f7097eafdc45338e234f) uses the
+    installed GF180 typical Liberty in lumped_cap mode.  A 10 ns clock has
+    explicit 20 ps clock transitions (not zero-delay input transitions), and
+    q has a 3.743 fF external load.  OpenSTA reports the worst reg-to-reg path
+    at 3.060377359390 ns, a 1.291083335876 ns setup margin, and thus a
+    4.351460695266 ns zero-slack period.
+    """
+    ff = "gf180mcu_fd_sc_mcu7t5v0__dffq_1"
+    design = netlist(
+        [("ff", ff), ("u", GF)],
+        [net("clk", {"pin": "clk"}, [endpoint("ff", "CLK")]),
+         net("q", endpoint("ff", "Q"), [endpoint("u", "I"), {"pin": "q"}]),
+         net("d", endpoint("u", "ZN"), [endpoint("ff", "D")])],
+        ["clk"], ["q"])
+    report = analyze(design, gf_library, clock_slew_s=20e-12,
+                     output_loads_f={"q": 3.743e-15})
+    path = report["critical_path"]
+    assert (path["startpoint"], path["endpoint"], path["transition"]) == (
+        "ff.CLK", "ff.D", "fall")
+    assert path["arrival_s"] * 1e9 == pytest.approx(3.060377359390, abs=2e-5)
+    assert path["launch_delay_s"] * 1e9 == pytest.approx(2.744696140289, abs=2e-5)
+    assert path["arcs"][1]["delay_s"] * 1e9 == pytest.approx(0.315681278706, abs=2e-5)
+    assert path["arcs"][1]["table_slew_s"] * 1e9 == pytest.approx(0.281921654940, abs=2e-5)
+    assert path["setup_s"] * 1e9 == pytest.approx(1.291083335876, abs=2e-5)
+    assert path["required_period_s"] * 1e9 == pytest.approx(4.351460695266, abs=2e-5)
+    assert report["max_clock_hz"] * 4.351460695266e-9 == pytest.approx(1.0, abs=2e-5)
+    assert path["contains_cartoon"] is False
+    assert path["setup_extrapolated"] == []
