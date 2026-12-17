@@ -1541,3 +1541,46 @@ def test_gf180_inv_extracted_candidate_is_one_table_lookup() -> None:
         output["slew_s"] == pytest.approx(arc["output_slew_s"] + 4.083939765716739e-15, rel=2e-15)
     assert report["pins"]["y"]["fall"]["slew_s"] * 1e12 == pytest.approx(83.58177893584322, abs=5e-12)
     assert report["pins"]["y"]["rise"]["slew_s"] * 1e12 == pytest.approx(201.26371643322858, abs=5e-12)
+
+
+@pytest.mark.slow
+def test_gf180_extracted_output_slew_red_is_not_an_rc_graph_mismatch(tmp_path):
+    """Real driver/port slew evidence; do not fit Liberty to this residual."""
+    import importlib.util
+    import os
+    import subprocess
+    import sys
+
+    oracle_path = DESIGN_ROOT.parent / "oracle" / "extracted_sta_ngspice.py"
+    spec = importlib.util.spec_from_file_location("sta_real_extracted_slew_probe", oracle_path)
+    assert spec is not None and spec.loader is not None
+    probe = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(probe)
+    environment = dict(os.environ, PYTHONPATH=str(DESIGN_ROOT.parent / "src"),
+                       PDK_ROOT="/opt/pdks")
+    command = [sys.executable, str(oracle_path), "evidence", str(tmp_path),
+               "--json", str(tmp_path / "comparison.json")]
+    result = subprocess.run(command, cwd=DESIGN_ROOT.parent, env=environment,
+                            text=True, capture_output=True, timeout=150)
+    assert result.returncode == 1, result.stdout + result.stderr
+    comparison = json.loads((tmp_path / "comparison.json").read_text())
+    reference = json.loads((tmp_path / "reference.json").read_text())
+    assert comparison["candidate_valid"] and comparison["oracle_valid"]
+    assert not comparison["agree"] and len(comparison["metrics"]) == 10
+    assert [(item["transition"], item["metric"]) for item in comparison["metrics"]
+            if abs(item["candidate"] - item["reference"]) > max(
+                comparison["tolerance"]["absolute_s"],
+                comparison["tolerance"]["relative"] * abs(item["reference"]))] == [
+                    ("fall", "output_slew_s"), ("rise", "output_slew_s")]
+    expected = {
+        "fall": (83.57973820733775, 73.29578591341004),
+        "rise": (201.2616757047231, 176.39208551942406),
+    }
+    for transition, values in expected.items():
+        summary = comparison["summary_ps"][f"{transition}.output_slew_s"]
+        assert (summary["candidate"], summary["reference"]) == pytest.approx(values, rel=1e-13)
+        crossings = reference["references"][transition]["crossings_s"]
+        cell_slew = abs(crossings["zn"]["70"] - crossings["zn"]["30"])
+        port_slew = abs(crossings["y"]["70"] - crossings["y"]["30"])
+        assert abs(cell_slew - port_slew) < 3e-18
+        assert summary["reference"] == pytest.approx(port_slew * 1e12)
