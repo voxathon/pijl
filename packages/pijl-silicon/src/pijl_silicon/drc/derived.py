@@ -341,6 +341,21 @@ class DerivedLayerResolver:
                 if target in self.raw_identities:
                     self.raw_identities[source] = self.raw_identities[target]
                     break
+        if spec.family == "sky130":
+            # sky130A-GDS.tech declares cap1/c1=CAPM and
+            # cap2/c2=CAPM2,CAP2M.  Preserve just these DRC plane aliases;
+            # importing every first-column GDS type would incorrectly turn
+            # unrelated CIF temporaries and raw names into public aliases.
+            for plane, raw_name in (("c1", "CAPM"), ("c2", "CAPM2")):
+                if raw_name not in self.raw_identities:
+                    continue
+                self.raw_identities.setdefault(plane, self.raw_identities[raw_name])
+                self.gds_type_aliases[plane] = (plane, raw_name)
+                if raw_name in raw_geometry:
+                    raw_geometry.setdefault(plane, raw_geometry[raw_name])
+                if plane in raw_geometry:
+                    raw_geometry.setdefault(raw_name, raw_geometry[plane])
+
         # GF180 CIF uses short source names while its GDS section names the
         # corresponding vendor layers COMP/METALn.  Bind only those exact
         # source aliases; all other unknown names remain hard errors.
@@ -1184,6 +1199,17 @@ class DerivedLayerResolver:
                     continue
                 name = name.lstrip("*")
                 contact_planes = set(self.contacts[name]) if name in self.contacts else set()
+                cap_planes = ({"mimcc": "c1", "mim2cc": "c2"}
+                              if self.spec.family == "sky130" else {})
+                if name in self.contacts and cap_planes.get(name) == plane:
+                    # The installed GDS types table declares cap1/c1=CAPM and
+                    # cap2/c2=CAPM2,CAP2M.  Magic's /cN contact image is this
+                    # capacitor plane, not an active residue or a metal cut.
+                    if plane not in self.raw_identities:
+                        raise UnresolvedSelectorError(
+                            f"contact image {part!r} has no installed capacitor-plane declaration")
+                    chunks.append(self._source(plane))
+                    continue
                 if self.spec.family == "sky130":
                     contact_planes.update({"m2", "m3", "m4", "m5", "metal2", "metal3", "metal4", "metal5"})
                 if name in self.contacts and (

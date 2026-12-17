@@ -88,6 +88,19 @@ def test_sky130_upper_contact_plane_uses_installed_metal_image():
     assert resolver.selector("*via2/m3").tolist() == [[0, 0, 150, 150]]
 
 
+def test_sky130_mim_contact_uses_installed_capacitor_plane_image():
+    resolver = drc.derived.DerivedLayerResolver(
+        drc.derived.source_spec("sky130", "/opt/pdks"),
+        {"CAPM": [[0, 0, 320, 320]], "CAP2M": [[500, 0, 1680, 1180]],
+         "VIA4": [[700, 200, 890, 390]], "MET5": [[450, -50, 1730, 1230]]},
+    )
+    # sky130A-GDS.tech declares cap2/c2 = CAPM2,CAP2M.  The c2 image is
+    # the capacitor plate, not an active residue or a VIA4 cut.
+    assert resolver.gds_type_aliases["c2"] == ("c2", "CAPM2")
+    assert resolver.selector("mim2cc/c2").tolist() == [[500, 0, 1680, 1180]]
+    assert resolver.selector("mimcc/c1").tolist() == [[0, 0, 320, 320]]
+
+
 def test_sky130_latchup_error_planes_use_installed_cif_output_recipes():
     spec = drc.derived.source_spec("sky130", "/opt/pdks")
     resolver = drc.derived.DerivedLayerResolver(spec, {
