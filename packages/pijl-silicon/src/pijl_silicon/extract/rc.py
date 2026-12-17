@@ -291,7 +291,10 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
             area_cap = process.area_cap_af_um2[segment_key]
             fringe_cap = process.perimeter_cap_af_um[segment_key]
             resistance = sheet * length_um / width_um
-            capacitance = (area_cap * length_um * width_um + fringe_cap * (2.0 * length_um + width_um)) * 1e-18
+            # Magic defaultareacap/defaultperimeter apply to the actual
+            # conductor rectangle.  Its perimeter is 2*(L+W), not a
+            # centreline perimeter and not the former 2*L+W hybrid.
+            capacitance = (area_cap * length_um * width_um + fringe_cap * (2.0 * (length_um + width_um))) * 1e-18
             segments.append((index, resistance, capacitance))
         if unused:
             raise RcExtractionError(f"net {routed.name}: canonical rectangles are not attributed to segments/vias")
