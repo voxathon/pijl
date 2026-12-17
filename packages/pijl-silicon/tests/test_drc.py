@@ -1476,3 +1476,51 @@ def test_sky130_lu_pwell_in_dnwell_is_cif_drc_templayer():
     np.testing.assert_array_equal(resolver.selector("pwell_in_dnwell"), expected)
     with pytest.raises(drc.engine.UnresolvedSelectorError):
         resolver.selector("pwell_in_dnwell_not_declared")
+
+
+def test_sky130_lu_tap_reach_is_cif_drc_templayer_not_raw_gds():
+    # sky130A-cifout.tech style drc:880-901 grows metal-connected N-tap
+    # contact paint through nwell,pnp in eleven 1270 nm steps and one 945 nm
+    # step.  It is a private CIF-output operand of ntap_missing, not CALMA.
+    spec = drc.derived.source_spec("sky130", "/opt/pdks")
+    resolver = drc.derived.DerivedLayerResolver(spec, {})
+    assert "ntap_reach" in resolver.definitions
+    assert "ntap_reach" not in resolver.raw_identities
+    assert "ntap_reach" not in resolver.implicit_read_planes
+    definition = resolver.definition_sequences["ntap_reach"][0]
+    assert definition.sources == ("nsc", "mvnsc")
+    assert [operand for operation, operand in definition.operations
+            if operation == "grow"] == [1270] * 11 + [945]
+    assert all(operands == ("nwell", "pnp") for operation, operands
+               in definition.operations if operation == "and")
+    # Keep the raw-selector failure distinct: unknown reach spellings still
+    # fail closed instead of becoming an empty plane or a guessed alias.
+    with pytest.raises(drc.engine.UnresolvedSelectorError):
+        resolver.selector("ntap_reach_not_declared")
+
+
+def test_sky130_lu_reach_geometry_is_deterministic_and_source_backed():
+    # A raw N-well and LICON/NSDM/LI contact generate nsc.  No N-well growth
+    # crosses a separate well, and a control without source contact is empty.
+    raw = {
+        "NWELL": [[0, 0, 1000, 1000]], "PNPID": [], "WELLTXT": [],
+        "WELLPIN": [], "DNWELL": [], "HVI": [], "HVNTM": [],
+        "DIFF": [[200, 200, 600, 600]], "TAP": [],
+        "NSDM": [[100, 100, 700, 700]], "LI": [[150, 150, 650, 650]],
+        "CONT": [[300, 300, 500, 500]],
+    }
+    resolver = drc.derived.DerivedLayerResolver(
+        drc.derived.source_spec("sky130", "/opt/pdks"), raw
+    )
+    nsc = resolver.selector("nsc")
+    assert nsc.tolist() == [[300, 300, 500, 500]]
+    reach = resolver.selector("ntap_reach")
+    # First growth intersects the 1000 nm well; subsequent operations remain
+    # clipped to that same well, so the deterministic result is the full well.
+    assert reach.tolist() == [[0, 0, 1000, 1000]]
+    np.testing.assert_array_equal(resolver.selector("ntap_reach"), reach)
+    empty = drc.derived.DerivedLayerResolver(
+        drc.derived.source_spec("sky130", "/opt/pdks"), raw | {"CONT": []}
+    )
+    assert empty.selector("nsc").shape == (0, 4)
+    assert empty.selector("ntap_reach").shape == (0, 4)
