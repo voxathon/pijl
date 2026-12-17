@@ -952,3 +952,4 @@ def test_gf180_nand2_seeded_path_root_strict_gds_rc():
     report = extract_routed_rc(
         result, Path("/tmp/pijl-route-root-gf180-nand2.gds"), silicon_pdk)
     assert len(report["nets"]) == 3
+
