@@ -69,6 +69,18 @@ def test_derived_presence_checks_are_nonempty_not_width_checks():
     assert drc.check(deck, {})["ok"]
 
 
+
+def test_sky130_latchup_error_planes_use_installed_cif_output_recipes():
+    spec = drc.derived.source_spec("sky130", "/opt/pdks")
+    resolver = drc.derived.DerivedLayerResolver(spec, {
+        "NDIFF": [[0, 0, 1000, 1000]],
+        "DNWELL": [[-1000, -1000, 2000, 2000]],
+    })
+    assert "dptap_missing" in resolver.definitions
+    assert len(resolver.definition_sequences["dptap_missing"]) == 1
+    assert resolver.selector("dptap_missing").shape == (0, 4)
+    assert "dptap_reach" in resolver.definitions
+
 def test_touching_ok_uses_cross_layer_contact_component_not_union():
     """Minimal Magic pc-vs-li probe: only li.3, not li.c2, fires."""
     rule = drc.Rule(name="li.c2", kind="spacing",
@@ -195,7 +207,7 @@ end
 def test_sky130_deck_values_and_coverage():
     from pijl_silicon.drc.sky130 import deck, source_report, unsupported_rules
     d = deck()
-    assert len(d.rules) == 187
+    assert len(d.rules) == 193
     assert d.as_dict() == deck().as_dict()
     rules = {r.name: r for r in d.rules}
     assert rules["met1.1"].value == 140
@@ -211,7 +223,7 @@ def test_sky130_deck_values_and_coverage():
     report = source_report()
     assert report["source_sha256"] == "4497b06a8cdae7ce41b3c996fde8154ef82067c2e705031f581d2fa8be0f4d01"
     assert report["source_statements"] == report["translated"] + report["excluded"]
-    assert len(unsupported_rules()) == 99
+    assert len(unsupported_rules()) == 93
     assert any("edge4way" in reason for _, reason in unsupported_rules())
     assert drc.check(d, {"*li": [[0, 0, 300, 300]]})["ok"] is True
     assert drc.check(d, {"*li": [[0, 0, 100, 100]]})["ok"] is False
