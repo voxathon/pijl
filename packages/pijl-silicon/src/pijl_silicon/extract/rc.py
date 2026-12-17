@@ -26,11 +26,86 @@ def _number(value: float) -> float:
     return result
 
 
+def _terminal_indices(result, routed, pdk) -> tuple[int, ...]:
+    """Match terminals to the exact access vertices used by the router.
+
+    Component access points come from placed LEF PORT rectangles and top-level
+    points from DEF PINS.  A two-terminal synthetic RouteResult without any
+    pin geometry retains the historical endpoint convention; anything richer
+    must provide physical terminal geometry instead of guessing by order.
+    """
+    from ..route import Point, _macro_geometry, _top_pin_geometry
+    from ..route.geometry import macro_geometry, pin_access
+
+    document = result.document
+    layers = result.layers
+    unit = int(document.units_per_micron)
+    component_pins = {}
+    if any(instance != "PIN" for instance, _pin in routed.connections):
+        try:
+            macros = _macro_geometry(pdk)
+            geometry = macro_geometry(document, macros,
+                                      {layer.name: layer.index for layer in layers})
+            component_pins = geometry.pins
+        except (AttributeError, KeyError, TypeError, ValueError) as exc:
+            raise RcExtractionError(
+                f"net {routed.name}: cannot reconstruct placed terminal geometry: {exc}") from exc
+
+    available = {}
+    for connection in routed.connections:
+        instance, pin = connection
+        if instance == "PIN":
+            matches = [item for item in document.pins if item.name == pin]
+            if len(matches) != 1:
+                available[connection] = []
+                continue
+            try:
+                point, _rect = _top_pin_geometry(matches[0], layers, unit)
+            except (AttributeError, TypeError, ValueError) as exc:
+                raise RcExtractionError(
+                    f"net {routed.name}: invalid DEF pin {pin}: {exc}") from exc
+            available[connection] = (point,)
+        else:
+            rects = component_pins.get(connection, ())
+            try:
+                available[connection] = tuple(
+                    access.point for access in pin_access(rects, layers, unit, Point))
+            except (IndexError, TypeError, ValueError) as exc:
+                raise RcExtractionError(
+                    f"net {routed.name}: invalid LEF pin {instance}/{pin}: {exc}") from exc
+
+    # The small fixed-via unit fixture deliberately has no placed components
+    # or PINS.  It can still prove the series RC arithmetic, but a third terminal
+    # removes the information needed for this unambiguous fallback.
+    if len(routed.connections) == 2 and not any(available.values()):
+        return (0, len(routed.points) - 1)
+
+    points = tuple(routed.points)
+    indices = []
+    used = set()
+    for connection in routed.connections:
+        candidates = tuple(index for index, point in enumerate(points)
+                           if point in available[connection])
+        if len(candidates) != 1:
+            raise RcExtractionError(
+                f"net {routed.name}: terminal {connection[0]}/{connection[1]} has "
+                f"{len(candidates)} routed access vertices (expected exactly one)")
+        if candidates[0] in used:
+            raise RcExtractionError(
+                f"net {routed.name}: multiple terminals share one routed access vertex")
+        used.add(candidates[0])
+        indices.append(candidates[0])
+    if indices[0] != 0:
+        raise RcExtractionError(
+            f"net {routed.name}: source terminal is not the routed path root")
+    return tuple(indices)
+
+
 def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
     """Extract real routing-sheet/capacitance models from a routed GDS.
 
-    Coverage is limited to two-terminal Manhattan paths and explicit fixed
-    vias.  Every wire, landing and cut rectangle must exist in the actual GDS.
+    Coverage is limited to connected Manhattan vertex chains and explicit
+    fixed vias.  Every wire, landing and cut rectangle must exist in the actual GDS.
     Wire segments and via cuts are series elements on the source path; no
     connectivity is inferred from touching metal.  Half of each segment's
     area/fringe capacitance is assigned to its incident physical nodes.
@@ -102,11 +177,14 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
     # layer (which falsely rejects independent same-layer nets).
     expected_by_identity = {}
     for routed in result.nets:
-        if len(routed.connections) != 2:
-            raise RcExtractionError(f"net {routed.name}: only two-terminal RC trees are supported")
+        if len(routed.connections) < 2:
+            raise RcExtractionError(f"net {routed.name}: fewer than two terminals")
         points = list(routed.points)
         if len(points) < 2:
             raise RcExtractionError(f"net {routed.name}: no routed wire geometry")
+        if len(set(points)) != len(points):
+            raise RcExtractionError(f"net {routed.name}: repeated route vertex")
+        terminal_indices = _terminal_indices(result, routed, pdk_object)
         point_keys = [aliases.get(result.layers[p.layer].name.lower()) for p in points]
         if any(k not in identities for k in point_keys):
             raise RcExtractionError(f"net {routed.name}: no exact GDS identity for a routing layer")
@@ -180,7 +258,14 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
             via_at[transition] = {"resistance": resistance / 1000.0 / cuts,
                                   "cuts": cuts, "cut_boxes": cut_boxes,
                                   "landings": landing_boxes}
-        segment_index = 0
+        for index, (a, b) in enumerate(zip(points, points[1:])):
+            if a.layer == b.layer:
+                if a.x != b.x and a.y != b.y:
+                    raise RcExtractionError(f"net {routed.name}: diagonal route edge")
+            elif index not in via_at:
+                raise RcExtractionError(
+                    f"net {routed.name}: layer transition has no explicit fixed via")
+
         # Canonical route boxes contain all centreline wires first. Via cuts
         # and landings follow and must never be interpreted as centreline wire.
         wire_edges = [(index, a, b) for index, (a, b) in enumerate(zip(points, points[1:])) if a.layer == b.layer and a != b]
@@ -230,13 +315,10 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
                           "cut_count": via["cuts"]})
         nodes = [{"id": node, "capacitance_farad": _number(cap)}
                  for node, cap in zip(ids, node_caps)]
-        # Two-terminal source order defines a unique terminal assignment.  A
-        # disconnected or repeated vertex list is rejected instead of silently
-        # producing a rooted but open RC network.
-        if len(set(points)) != len(points):
-            raise RcExtractionError(f"net {routed.name}: repeated route vertex")
-        terminals = {f"{instance}/{pin}": node for (instance, pin), node in
-                     zip(routed.connections, (ids[0], ids[-1]))}
+        # Every terminal was matched to a unique router access vertex above;
+        # the source terminal is the root of this directed physical RC chain.
+        terminals = {f"{instance}/{pin}": ids[index]
+                     for (instance, pin), index in zip(routed.connections, terminal_indices)}
         records.append({"name": routed.name, "root": ids[0], "nodes": nodes,
                         "edges": edges, "terminals": terminals})
     for identity in sorted(set(top_shapes) | set(expected_by_identity)):
@@ -247,7 +329,7 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
             "model": "distributed_elmore", "status": "complete",
             "coverage": {"pdk": family, "vias": any(n.vias for n in result.nets),
                          "coupling_capacitance": False,
-                         "geometry": "GDS-verified two-terminal Manhattan routing"},
+                         "geometry": "GDS-verified Manhattan terminal chains"},
             "nets": records}
 
 

@@ -296,13 +296,73 @@ def test_gf180_via_cut_controls_are_fail_closed():
             extract_routed_rc(result, candidate, silicon_pdk)
 
 
-def test_routed_multiterminal_remains_fail_closed_before_via_matching():
-    from dataclasses import replace
+def test_routed_multiterminal_requires_physical_terminal_geometry():
     from pijl_silicon.extract.rc import RcExtractionError, extract_routed_rc
     result, silicon_pdk, library = _gf180_via_case()
     result.nets[0].connections += (("j", "I"),)
-    with pytest.raises(RcExtractionError, match="only two-terminal"):
+    with pytest.raises(RcExtractionError, match="0 routed access vertices"):
         extract_routed_rc(result, library, silicon_pdk)
+
+
+def test_gf180_multiterminal_rc_uses_real_def_pin_access(tmp_path):
+    """Three top pins on a real LEF-width route produce a rooted RC tree."""
+    import importlib
+    from pijl_silicon.extract.rc import extract_routed_rc
+    from pijl_silicon.route import Point, RoutedNet, RouteResult, RoutingLayer
+    from pijl_silicon.route.gds import net_gds_boxes
+    from pijl_silicon.sta.parasitics import read_parasitics
+
+    silicon_pdk = pdk.load("gf180mcu")
+    defio = importlib.import_module("pijl_silicon.io.def")
+    statements = ["VERSION 5.8 ;", "DESIGN top ;", "UNITS DISTANCE MICRONS 2000 ;",
+                  "DIEAREA ( 0 0 ) ( 10000 8000 ) ;", "PINS 3 ;"]
+    for name, x, y in (("a", 0, 0), ("b", 2000, 0), ("c", 2000, 2000)):
+        statements.append(f"- {name} + NET n + DIRECTION INPUT + USE SIGNAL "
+                          f"+ LAYER Metal1 + FIXED ( {x} {y} ) N ;")
+    statements += ["END PINS", "END DESIGN"]
+    document = defio.parse("\n".join(statements))
+    layers = (RoutingLayer("Metal1", 0, "HORIZONTAL", .56, 0, .23, .23),)
+    net = RoutedNet("n", (("PIN", "a"), ("PIN", "b"), ("PIN", "c")),
+                    (Point(0, 0, 0), Point(0, 2000, 0), Point(0, 2000, 2000)))
+    result = RouteResult(document, "gf180mcu", 0, (net,), layers, {})
+    from pijl_silicon.io.gds import GDSLibrary, GDSRecord, GDSStructure, BGNSTR, STRNAME, ENDSTR
+    from pijl_silicon.route.gds import boundary
+    structure = GDSStructure("top", prefix=[GDSRecord(BGNSTR, 0, b"\0" * 24),
+                                               GDSRecord(STRNAME, 3, b"top")],
+                              suffix=[GDSRecord(ENDSTR, 0)])
+    for _name, identity, box in net_gds_boxes(result, silicon_pdk):
+        structure.elements.append(boundary(*identity, box))
+    library = GDSLibrary(prefix=read_gds(silicon_pdk.cell_gds_path).prefix,
+                         structures=[structure], suffix=[])
+
+    report = extract_routed_rc(result, library, silicon_pdk)
+    assert report["coverage"]["geometry"] == "GDS-verified Manhattan terminal chains"
+    extracted = report["nets"][0]
+    assert extracted["root"] == "n:p0"
+    assert extracted["terminals"] == {"PIN/a": "n:p0", "PIN/b": "n:p1", "PIN/c": "n:p2"}
+    assert [edge["resistance_ohm"] for edge in extracted["edges"]] == pytest.approx(
+        [.090 * Fraction(1230, 230)] * 2)
+    network = read_parasitics(report)["n"]
+    assert network.total_capacitance_f > 0
+    assert network.delays["PIN/b"][0] > 0
+    assert network.delays["PIN/c"][0] > network.delays["PIN/b"][0]
+
+
+def test_multiterminal_rc_rejects_missing_or_ambiguous_access():
+    from pijl_silicon.extract.rc import RcExtractionError, extract_routed_rc
+    from pijl_silicon.route import Point, RoutedNet, RouteResult, RoutingLayer
+    import importlib
+    defio = importlib.import_module("pijl_silicon.io.def")
+    document = defio.parse("VERSION 5.8 ;\nDESIGN top ;\nUNITS DISTANCE MICRONS 2000 ;\n"
+                           "DIEAREA ( 0 0 ) ( 10000 8000 ) ;\nPINS 1 ;\n"
+                           "- a + NET n + DIRECTION INPUT + USE SIGNAL + LAYER Metal1 "
+                           "+ FIXED ( 0 0 ) N ;\nEND PINS\nEND DESIGN")
+    layers = (RoutingLayer("Metal1", 0, "HORIZONTAL", .56, 0, .23, .23),)
+    net = RoutedNet("n", (("PIN", "a"), ("PIN", "missing")),
+                    (Point(0, 0, 0), Point(0, 2000, 0)))
+    result = RouteResult(document, "gf180mcu", 0, (net,), layers, {})
+    with pytest.raises(RcExtractionError, match="0 routed access vertices"):
+        extract_routed_rc(result, _gf180_via_case()[2], pdk.load("gf180mcu"))
 
 
 def test_real_gf180_routed_inverter_devices_connectivity_and_rc(tmp_path):
@@ -351,7 +411,7 @@ def test_real_gf180_routed_inverter_devices_connectivity_and_rc(tmp_path):
     assert rc["status"] == "complete"
     assert rc["coverage"] == {
         "pdk": "gf180mcu", "vias": False, "coupling_capacitance": False,
-        "geometry": "GDS-verified two-terminal Manhattan routing",
+        "geometry": "GDS-verified Manhattan terminal chains",
     }
     assert [net["name"] for net in rc["nets"]] == [
         "__port/inverter/1/0", "__port/inverter/2/0",
@@ -415,7 +475,7 @@ def test_real_sky130_routed_inverter_devices_vias_and_rc(tmp_path):
     assert rc["status"] == "complete"
     assert rc["coverage"] == {
         "pdk": "sky130", "vias": True, "coupling_capacitance": False,
-        "geometry": "GDS-verified two-terminal Manhattan routing",
+        "geometry": "GDS-verified Manhattan terminal chains",
     }
     assert [net["name"] for net in rc["nets"]] == [
         "__port/inverter/1/0", "__port/inverter/2/0",
