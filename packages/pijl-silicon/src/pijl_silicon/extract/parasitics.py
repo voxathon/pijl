@@ -6,6 +6,7 @@ unsupported current paths and parasitic interactions remain explicit.
 """
 from __future__ import annotations
 
+from fractions import Fraction
 from math import isfinite
 from typing import Iterable, Mapping
 
@@ -94,6 +95,102 @@ def rectangular_lumped_resistance(regions: Iterable[Region], process,
     return component, tuple(unmodeled)
 
 
+
+def _boundary_edges(net_regions):
+    """Return merged exposed Manhattan edges for each connected net.
+
+    Edge keys are ``(axis, fixed_coordinate, normal)`` where axis 0 denotes a
+    vertical edge.  Elementary coordinate-grid edges are merged only when
+    collinear and contiguous; internal edges between slabs of one net vanish.
+    """
+    rectangles = [(net, rect) for net, regions in net_regions
+                  for region in regions for rect in region.rects]
+    xs = sorted({rect[i] for _, rect in rectangles for i in (0, 2)})
+    ys = sorted({rect[i] for _, rect in rectangles for i in (1, 3)})
+    xi = {value: index for index, value in enumerate(xs)}
+    yi = {value: index for index, value in enumerate(ys)}
+    occupied = {}
+    for net, (x0, y0, x1, y1) in rectangles:
+        for iy in range(yi[y0], yi[y1]):
+            for ix in range(xi[x0], xi[x1]):
+                previous = occupied.setdefault((ix, iy), net)
+                if previous != net:
+                    raise ValueError("different physical nets overlap on one layer")
+    intervals = {}
+    for (ix, iy), net in occupied.items():
+        x0, x1, y0, y1 = xs[ix], xs[ix + 1], ys[iy], ys[iy + 1]
+        for dx, dy, edge in ((-1, 0, (0, x0, -1, y0, y1)),
+                             (1, 0, (0, x1, 1, y0, y1)),
+                             (0, -1, (1, y0, -1, x0, x1)),
+                             (0, 1, (1, y1, 1, x0, x1))):
+            if occupied.get((ix + dx, iy + dy)) == net:
+                continue
+            axis, fixed, normal, start, end = edge
+            intervals.setdefault((net, axis, fixed, normal), []).append((start, end))
+    result = {}
+    for key, values in intervals.items():
+        merged = []
+        for start, end in sorted(values):
+            if merged and merged[-1][1] == start:
+                merged[-1] = (merged[-1][0], end)
+            else:
+                merged.append((start, end))
+        result[key] = tuple(merged)
+    return result
+
+
+def _sidewall_coupling(nets, process):
+    """Compute nominal Magic ``defaultsidewall`` pairs on exposed M1 edges.
+
+    Only same-layer, positive-gap parallel overlap is covered.  The report is
+    deliberately separate from grounded C; no shielding or other-layer model
+    is inferred.  Ordered net pairs avoid counting the two facing edges twice.
+    """
+    if not process.sidewall_cap_af_um2 or not process.sidewall_offset_um:
+        return []
+    nets = tuple(nets)
+    edges = _boundary_edges([(name, tuple(layers.get("m1", ())))
+                             for name, layers in nets])
+    records = []
+    for left_index, (left_name, left_layers) in enumerate(nets):
+        for right_name, _right_layers in nets[left_index + 1:]:
+            layer = "m1"
+            coefficient = process.sidewall_cap_af_um2.get(layer)
+            offset = process.sidewall_offset_um.get(layer)
+            if coefficient is None or offset is None:
+                continue
+            for (net, axis, fixed, normal), intervals in sorted(edges.items()):
+                if net != left_name:
+                    continue
+                for (other, other_axis, other_fixed, other_normal), other_intervals in sorted(edges.items()):
+                    if other != right_name or other_axis != axis or other_normal != -normal:
+                        continue
+                    gap_nm = (other_fixed - fixed) * normal
+                    if gap_nm <= 0:
+                        continue
+                    for start, end in intervals:
+                        for other_start, other_end in other_intervals:
+                            overlap_nm = min(end, other_end) - max(start, other_start)
+                            if overlap_nm <= 0:
+                                continue
+                            denominator_exact = Fraction(gap_nm, 1000) + Fraction(str(offset))
+                            if denominator_exact == 0:
+                                raise ValueError(f"{process.family}: zero {layer} sidewall denominator")
+                            capacitance_af = (coefficient * (overlap_nm / 1000.0)
+                                              / float(denominator_exact))
+                            capacitance = capacitance_af * 1e-18
+                            if not isfinite(capacitance):
+                                raise ValueError(f"{process.family}: invalid {layer} sidewall capacitance")
+                            records.append({
+                                "from_net": left_name, "to_net": right_name,
+                                "layer": layer, "kind": "defaultsidewall",
+                                "overlap_nm": overlap_nm, "gap_nm": gap_nm,
+                                "sidewall_cap_af_um2": coefficient,
+                                "sidewall_offset_um": offset,
+                                "capacitance_farad": capacitance,
+                            })
+    return records
+
 def physical_parasitics(nets: Iterable[tuple[str, Mapping[str, Iterable[Region]]]],
                         process) -> tuple[dict, dict[str, float]]:
     """Build an explicit partial report from connectivity-owned layer regions.
@@ -131,6 +228,7 @@ def physical_parasitics(nets: Iterable[tuple[str, Mapping[str, Iterable[Region]]
         regions = tuple(layer_regions["m1"])
         component, missing = rectangular_lumped_resistance(regions, process, "m1")
         resistor_entries.append({"net": name, **component})
+    coupling_records = _sidewall_coupling(nets, process)
     report = {
         "status": "partial",
         "model": "nominal_magic_connected_conductor_subsets",
@@ -144,15 +242,19 @@ def physical_parasitics(nets: Iterable[tuple[str, Mapping[str, Iterable[Region]]
             "overlap_capacitance": False,
             "sideoverlap_capacitance": False,
             "sidewall_coupling": False,
+            "metal1_sidewall_coupling": bool(coupling_records),
             "distributed_network": False,
         },
+        "coupling_capacitances": coupling_records,
         "resistance_components": resistor_entries,
         "unmodeled_resistance_regions": unmodeled_resistance,
         "magic_agreement": None,
         "source": process.source,
-        "note": ("Connected-conductor grounded C and rectangular Metal1 lumped-R "
+        "note": ("Connected non-channel conductor grounded C and rectangular Metal1 "
+                 "lumped-R "
                  "geometry subsets only. Nonrectangular/other-layer R, wells, "
-                 "overlap, sideoverlap and coupling are not modeled. Lumped R "
+                 "overlap and sideoverlap are not modeled; M1 sidewall pairs are "
+                 "reported separately without a shielding model. Lumped R "
                  "is not Magic node R or a distributed network; Magic agreement "
                  "has not been established."),
     }
