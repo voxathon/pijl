@@ -244,7 +244,7 @@ class _CifParser:
                     variant = False
                     continue
                 if keyword not in {"layer", "templayer", "ignore", "labels", "and", "or", "and-not",
-                                   "grow", "shrink", "copyup", "squares", "boundary", "tagged",
+                                   "grow", "shrink", "bloat-all", "copyup", "squares", "boundary", "tagged",
                                    "not-square", "mask-hints", "calma", "scalefactor", "gridlimit", "options"}:
                     active = False
                     variant = False
@@ -289,6 +289,12 @@ class _CifParser:
                 current["ops"].append((keyword, ()))
             elif keyword == "tagged":
                 current["ops"].append((keyword, tuple(words[1:])))
+            elif keyword == "bloat-all":
+                if len(words) != 3:
+                    raise ValueError(f"CIF line {lineno}: bloat-all requires seed and target planes")
+                operands = tuple(tuple(word.split(",")) for word in words[1:])
+                current["ops"].append((keyword, operands))
+                self.raw_sources.update(source for group in operands for source in group)
             elif keyword in {"and", "or", "and-not", "copyup"}:
                 if len(words) < 2:
                     raise ValueError(f"CIF line {lineno}: {keyword} requires an operand")
@@ -1085,6 +1091,11 @@ class DerivedLayerResolver:
                         result = self._tagged(str(tag), self._source(str(source)), str(source))
                     elif operation == "or":
                         result = self._merge([result, *(self._source(s) for s in operand)])
+                    elif operation == "bloat-all":
+                        seed_names, target_names = operand
+                        seeds = self._merge(self._source(s) for s in seed_names)
+                        target = self._merge(self._source(s) for s in target_names)
+                        result = self._bloat_all(seeds, target)
                     elif operation == "and":
                         result = self._and(result, self._merge(self._source(s) for s in operand))
                     elif operation == "and-not":

@@ -1541,7 +1541,7 @@ def test_sky130_nwell_missing_tap_uses_connected_bloat_all():
         drc.derived.source_spec("sky130", "/opt/pdks"), raw
     )
     with_tap = resolver.selector("nwell_with_tap")
-    assert with_tap.tolist() == [[0, 0, 1000, 1000], [1000, 0, 2000, 1000]]
+    assert with_tap.tolist() == [[0, 0, 2000, 1000]]
     assert resolver.selector("nwell_missing_tap").tolist() == [
         [3000, 0, 4000, 1000]
     ]
@@ -1550,7 +1550,7 @@ def test_sky130_nwell_missing_tap_uses_connected_bloat_all():
     no_contact = resolver.with_geometry(raw | {"CONT": []})
     assert no_contact.selector("nwell_with_tap").shape == (0, 4)
     assert no_contact.selector("nwell_missing_tap").tolist() == [
-        [0, 0, 1000, 1000], [1000, 0, 2000, 1000], [3000, 0, 4000, 1000]
+        [0, 0, 2000, 1000], [3000, 0, 4000, 1000]
     ]
 
 
