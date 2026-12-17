@@ -1563,3 +1563,18 @@ def test_bloat_all_requires_both_planes_and_never_treats_seeds_as_output():
     assert resolver._bloat_all(seeds, target).tolist() == [[0, 0, 10, 10]]
     assert resolver._bloat_all(seeds, np.empty((0, 4), dtype=np.int64)).shape == (0, 4)
     assert resolver._bloat_all(np.empty((0, 4), dtype=np.int64), target).shape == (0, 4)
+
+
+
+def test_bloat_all_pairs_multiple_seed_and_target_rectangles():
+    resolver = drc.derived.DerivedLayerResolver(
+        drc.derived.source_spec("sky130", "/opt/pdks"), {}
+    )
+    seeds = np.array([[5, 5, 6, 6], [25, 25, 26, 26], [50, 50, 51, 51]])
+    connected_target = np.array([[0, 0, 10, 10], [10, 0, 20, 10]])
+    other_target = np.array([[20, 20, 30, 30]])
+    expected = [[0, 0, 10, 10], [10, 0, 20, 10], [20, 20, 30, 30]]
+    actual = resolver._bloat_all(seeds, np.concatenate((connected_target, other_target)))
+    assert actual.tolist() == expected
+    np.testing.assert_array_equal(actual, resolver._bloat_all(
+        seeds, np.concatenate((connected_target, other_target))))

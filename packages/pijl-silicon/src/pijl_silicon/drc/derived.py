@@ -820,10 +820,10 @@ class DerivedLayerResolver:
             return parse_rects([])
         selected: list[np.ndarray] = []
         for component in _components(target):
-            if np.any((component[:, 0] <= seeds[:, 2, None])
-                      & (component[:, 2] >= seeds[:, 0, None])
-                      & (component[:, 1] <= seeds[:, 3, None])
-                      & (component[:, 3] >= seeds[:, 1, None])):
+            if np.any((component[:, 0, None] <= seeds[:, 2])
+                      & (component[:, 2, None] >= seeds[:, 0])
+                      & (component[:, 1, None] <= seeds[:, 3])
+                      & (component[:, 3, None] >= seeds[:, 1])):
                 selected.append(component)
         return (parse_rects(np.concatenate(selected, axis=0))
                 if selected else parse_rects([]))
