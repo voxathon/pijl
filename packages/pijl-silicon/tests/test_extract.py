@@ -813,9 +813,9 @@ def test_rectangular_metal1_resistance_and_explicit_nonrectangular_limit():
 
 def test_real_three_pdk_parasitic_geometry_and_lumped_resistance():
     for family, top, expected_layers in (
-            ("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__inv_1", {"m1"}),
-            ("sky130", "sky130_fd_sc_hd__inv_1", {"m1", "li1"}),
-            ("ihp-sg13g2", "sg13g2_inv_1", {"m1"})):
+            ("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__inv_1", {"m1", "poly"}),
+            ("sky130", "sky130_fd_sc_hd__inv_1", {"m1", "li1", "poly"}),
+            ("ihp-sg13g2", "sg13g2_inv_1", {"m1", "poly"})):
         loaded = pdk.load(family)
         result = extract(read_gds(loaded.cell_gds_path), loaded, top=top)
         report = result.as_dict()["parasitics"]
@@ -859,3 +859,18 @@ def test_exact_metal1_exposed_edge_sidewall_coupling():
     # Coupling is not silently folded into either grounded-C total.
     grounded = {item["net"]: item["capacitance_farad"] for item in report["nets"]}
     assert grounded["A"] == grounded["B"]
+
+
+def test_nonchannel_poly_grounded_capacitance_uses_installed_deck():
+    from pijl_silicon.extract.geometry import union
+    from pijl_silicon.extract.parasitics import physical_parasitics
+
+    model = process("gf180mcu")
+    # 2 x 1 um non-channel poly: area 2 um2, perimeter 6 um.
+    rectangle = ((0, 0), (0, 1000), (2000, 1000), (2000, 0), (0, 0))
+    report, _ = physical_parasitics((("G", {"poly": union([rectangle])}),), model)
+    assert report["nets"][0]["capacitance_farad"] == pytest.approx(
+        (110.670 * 2.0 + 50.695 * 6.0) * 1e-18, rel=1e-12)
+    assert report["resistance_components"] == []
+    assert report["coverage"]["well_capacitance"] is False
+    assert report["coverage"]["overlap_capacitance"] is False

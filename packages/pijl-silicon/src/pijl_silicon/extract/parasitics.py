@@ -250,7 +250,8 @@ def physical_parasitics(nets: Iterable[tuple[str, Mapping[str, Iterable[Region]]
         "unmodeled_resistance_regions": unmodeled_resistance,
         "magic_agreement": None,
         "source": process.source,
-        "note": ("Connected-conductor grounded C and rectangular Metal1 lumped-R "
+        "note": ("Connected non-channel conductor grounded C and rectangular Metal1 "
+                 "lumped-R "
                  "geometry subsets only. Nonrectangular/other-layer R, wells, "
                  "overlap and sideoverlap are not modeled; M1 sidewall pairs are "
                  "reported separately without a shielding model. Lumped R "
