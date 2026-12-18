@@ -279,9 +279,16 @@ def _pins(pdk, netlist, die, rows, site_width, site_height, cells=()):
     used = set()
     for direction, ports, x, count in (
             ("INPUT", ins, x0, ins_count), ("OUTPUT", outs, x1, outs_count)):
+        access_x = x
+        if pdk.name == "ihp-sg13g2":
+            # An edge-centred DEF point cannot contain a complete via.  IHP's
+            # Metal2 tracks also coincide with the edge, so the adjacent via
+            # blocks a terminal aligned to the first interior track.  One full
+            # site retains that alignment and a complete in-die via enclosure.
+            access_x = x0 + site_width if direction == "INPUT" else x1 - site_width
         candidates = []
         for y in y_values:
-            pin = {"x": x, "y": y}
+            pin = {"x": access_x, "y": y}
             if _escape_is_clear(pdk, die, rows, cells, pin, layers,
                                 obstructions, 2000):
                 candidates.append(y)
@@ -304,7 +311,7 @@ def _pins(pdk, netlist, die, rows, site_width, site_height, cells=()):
             for lane in range(width):
                 label = name if width == 1 else f"{name}[{lane}]"
                 pins.append({"name": label, "direction": direction,
-                             "x": x, "y": next(ys)})
+                             "x": access_x, "y": next(ys)})
     return tuple(pins)
 
 
@@ -494,7 +501,27 @@ def initial_placement(netlist: dict, pdk, *, seed: int = 0) -> Placement:
                          row.orientation) for row in rows)
         placed = tuple(PlacedCell(cell.cell, cell.x + halo, cell.y,
                                   cell.orientation) for cell in placed)
+    # Cell area alone can leave too few unobstructed boundary tracks for a
+    # wide port.  Grow only the empty top die halo, one row pitch at a time;
+    # rows and placed cells keep their exact area-derived geometry.  Above
+    # the original die every track is obstruction-free, so one track per
+    # required port is a strict deterministic bound on this search.
+    try:
         pins = _pins(pdk, netlist, die, rows, sw, sh, placed)
+    except PlacementError:
+        port_count = max((sum(int(port.get("width", 1))
+                              for port in netlist.get(key, ()))
+                          for key in ("inputs", "outputs")), default=0)
+        pitch, _ = _boundary_track(pdk)
+        limit = die[3] + max(1, port_count) * pitch
+        while die[3] < limit:
+            die = (die[0], die[1], die[2], die[3] + sh)
+            try:
+                pins = _pins(pdk, netlist, die, rows, sw, sh, placed)
+                break
+            except PlacementError:
+                if die[3] >= limit:
+                    raise
     nets = _nets(netlist, cells, pins)
     result = Placement(netlist.get("name", "design"), pdk.name, seed, 2000, sw, sh,
                        die, rows, placed, pins, nets, {}, ())
