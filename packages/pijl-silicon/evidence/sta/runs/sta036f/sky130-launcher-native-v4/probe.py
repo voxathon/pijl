@@ -171,6 +171,32 @@ def compare(family):
     sta = json.loads((work / "sta.json").read_text())
     # This calls the inherited byte-for-byte comparison algorithm on inherited
     # 30/70 references. Its output remains the authoritative comparison.json.
+    meta = json.loads((work / "meta.json").read_text())
+    if meta["design"] == "nand2":
+        # Bypass only the later inverter-specific preservation assertion.
+        comp = native.compare(family)
+        historical = json.loads((HERE / "historical-nand2-comparison-baseline.json").read_text())
+        if comp["agree"] is not False or len(comp["errors"]) != 5:
+            raise ValueError("historical five-RED disposition changed")
+        for transition in ("rise", "fall"):
+            for metric in ("path_delay_s", "output_slew_s", "cell_delay_s"):
+                fresh = comp["details"][transition]["metrics"][metric]
+                prior = historical["details"][transition]["metrics"][metric]
+                for key in ("candidate", "reference", "candidate_minus_reference", "pass", "tolerance_s"):
+                    if fresh[key] != prior[key]:
+                        raise ValueError(f"historical nand2 {transition}/{metric}/{key} changed")
+        native.dump(work / "comparison.json", comp)
+        diagnostic = {
+            "schema": "sta036f-declared-diagnostic-context/4",
+            "classification": "diagnostic_only_not_acceptance",
+            "design": "inverter",
+            "reason": "Separate inverter companion; nand2 acceptance remains 30/70.",
+            "published_companion_sha256": native.sha(THRESHOLD_PARENT / "outputs" / "sky130" / "declared-20-80-diagnostic.json"),
+            "details": json.loads((THRESHOLD_PARENT / "outputs" / "sky130" / "declared-20-80-diagnostic.json").read_text())["details"],
+        }
+        native.dump(work / "declared-20-80-diagnostic-context.json", diagnostic)
+        print(json.dumps({"family": family, "comparison": comp}, indent=2))
+        return comp, diagnostic
     comp = legacy.compare(family)
     if comp["tolerance"] != {"relative": 0.1, "absolute_s": 5e-12}:
         raise ValueError("comparison tolerance changed")

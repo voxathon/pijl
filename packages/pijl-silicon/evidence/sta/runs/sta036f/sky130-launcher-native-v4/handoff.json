@@ -1,0 +1,93 @@
+{
+  "acceptance": {
+    "agree": false,
+    "diagnostic": "inverter 20/80 values retained as non-acceptance context in outputs/sky130/declared-20-80-diagnostic-context.json",
+    "domain": "30/70 slew; 50% delay",
+    "metrics": [
+      {
+        "candidate": 2.2079824802588066e-11,
+        "candidate_minus_reference": 5.197831030404995e-12,
+        "metric": "cell_delay_s",
+        "pass": false,
+        "reference": 1.688199377218307e-11,
+        "tolerance_s": 5e-12,
+        "transition": "rise"
+      },
+      {
+        "candidate": 1.6159379108155344e-11,
+        "candidate_minus_reference": 1.0089650207561668e-11,
+        "metric": "output_slew_s",
+        "pass": false,
+        "reference": 6.0697289005936766e-12,
+        "tolerance_s": 5e-12,
+        "transition": "rise"
+      },
+      {
+        "candidate": 2.6660777670090314e-11,
+        "candidate_minus_reference": 9.77907139926426e-12,
+        "metric": "path_delay_s",
+        "pass": false,
+        "reference": 1.6881706270826054e-11,
+        "tolerance_s": 5e-12,
+        "transition": "rise"
+      },
+      {
+        "candidate": 2.587834155334791e-11,
+        "candidate_minus_reference": 3.572966883601762e-12,
+        "metric": "cell_delay_s",
+        "pass": true,
+        "reference": 2.2305374669746148e-11,
+        "tolerance_s": 5e-12,
+        "transition": "fall"
+      },
+      {
+        "candidate": 2.6503565342077352e-11,
+        "candidate_minus_reference": 1.7446315722588168e-11,
+        "metric": "output_slew_s",
+        "pass": false,
+        "reference": 9.057249619489184e-12,
+        "tolerance_s": 5e-12,
+        "transition": "fall"
+      },
+      {
+        "candidate": 3.350175042338542e-11,
+        "candidate_minus_reference": 1.1196666631300701e-11,
+        "metric": "path_delay_s",
+        "pass": false,
+        "reference": 2.230508379208472e-11,
+        "tolerance_s": 5e-12,
+        "transition": "fall"
+      }
+    ],
+    "tolerance": {
+      "absolute_s": 5e-12,
+      "relative": 0.1
+    }
+  },
+  "commands": {
+    "base": "PDK_ROOT=/opt/pdks PYTHONPATH=src PYTHONDONTWRITEBYTECODE=1 uv run --no-project --with numpy --with pytest python evidence/sta/runs/sta036f/probe.py $(pwd)/evidence/sta/runs/sta036f/sky130-launcher-native-v4/reproduction-base 0921676cf0bae71292b33f2c4e7d574e29ee86a2 all sky130",
+    "controls": "same successor command with controls in place of all",
+    "successor": "PDK_ROOT=/opt/pdks PYTHONPATH=src PYTHONDONTWRITEBYTECODE=1 uv run --no-project --with numpy --with pytest python evidence/sta/runs/sta036f/sky130-launcher-native-v4/probe.py $(pwd)/evidence/sta/runs/sta036f/sky130-launcher-native-v4/outputs 0921676cf0bae71292b33f2c4e7d574e29ee86a2 all sky130"
+  },
+  "hashes": {
+    "base_probe": "62a57a4a2d70759586cc3679eacd236b6b562233986f3612d16a3446815af9ea",
+    "extracted_spice": "5c738287bb919d5279bd97230262a2b89e41009ceba4988ab45bc58910d5ad94",
+    "native_resolver": "0b0ab24274e39b37d17e9c196dbba389b32cdb7cd8a006077e4a57d98e85343922",
+    "reference_cir": "da06f91a15c64cde42af6a81231144a01373e627aabf5e7d4687e65a6f4769ec",
+    "successor_probe": "97a84a038cb1e508bc94f78cf85609bb970fd61717067f6f40aa646397aea9db",
+    "wave_dat": "e0788386928e8db1892ba363ff6ef449533bc83cf99bb174b7f378f4cbc7dc4c"
+  },
+  "results": {
+    "base_ngspice_rc": 1,
+    "base_process_exit": 0,
+    "controls": 44,
+    "passing_metrics": 1,
+    "red": 5,
+    "successor_ngspice_rc": 0,
+    "successor_process_exit": 0,
+    "waveform_rows": 40020
+  },
+  "schema": "sta036f-native-launcher-handoff/4",
+  "scope": "Evidence/probe only. No product, PDK, historical artifact, tolerance, acceptance, stage, parity, freeze or sign-off claim.",
+  "source_revision": "0921676cf0bae71292b33f2c4e7d574e29ee86a2"
+}

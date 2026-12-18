@@ -161,7 +161,7 @@
     "resolver_sha256": "80d587682d606f1bf700436889183250391927d1b823e72ea8df1baf597b1c87",
     "schema": "sta036f-native-launcher/4"
   },
-  "ngspice_log_sha256": "00fa9653af527a6a4a3ce70bb5d68273d8c024bea6141c0e9dfc7d55b42da09c",
+  "ngspice_log_sha256": "d5c878a4cc267315ace3b892925f9b17bda72c754401da916dce979cba82e533",
   "observed_nodes": {
     "a": "n0",
     "i": "n3",

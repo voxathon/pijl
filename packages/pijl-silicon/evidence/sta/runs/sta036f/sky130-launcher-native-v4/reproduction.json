@@ -1,0 +1,88 @@
+{
+  "acceptance": {
+    "agree": false,
+    "diagnostic_context": "declared-20-80-diagnostic-context.json is inverter-only and non-acceptance",
+    "domain": "30/70 slew; 50% delay",
+    "pass_count": 1,
+    "red_count": 5,
+    "reference_inputs": {
+      "extracted.spice": "5c738287bb919d5279bd97230262a2b89e41009ceba4988ab45bc58910d5ad94",
+      "rc.json": "bfb8f082a35cfc29e876942c36d91b0b0934422515bb41593f432f3bac61ce79",
+      "reference.cir": "da06f91a15c64cde42af6a81231144a01373e627aabf5e7d4687e65a6f4769ec",
+      "routed.gds": "f70cd693ad79df15323fdcb6294fb5cbeffb52dd9c750f59f0d52cd1c6688d88",
+      "wave.dat": "e0788386928e8db1892ba363ff6ef449533bc83cf99bb174b7f378f4cbc7dc4c"
+    },
+    "tolerance": {
+      "absolute_s": 5e-12,
+      "relative": 0.1
+    }
+  },
+  "base": {
+    "artifact": "reproduction-base/sky130-error.json",
+    "error": "mc_mm_switch*agauss / unresolved wrapper-local l/w/mult; Cannot compute substitute; deck line 275",
+    "failure_caught_by_launcher": true,
+    "ngspice_returncode": 1,
+    "probe": "../probe.py",
+    "probe_sha256": "62a57a4a2d70759586cc3679eacd236b6b562233986f3612d16a3446815af9ea",
+    "process_exit": 0
+  },
+  "identity": {
+    "aligned-rc.json": {
+      "base": "2d100af25635b6d4e615ab5de6b5f283ddde4ec70091cdf41c7241ebaddc4b41",
+      "identical": true,
+      "successor": "2d100af25635b6d4e615ab5de6b5f283ddde4ec70091cdf41c7241ebaddc4b41"
+    },
+    "extract.json": {
+      "base": "c7801072e89c9975923eccc51d97f2e340351650274be114ea172b0bace81acb",
+      "identical": true,
+      "successor": "c7801072e89c9975923eccc51d97f2e340351650274be114ea172b0bace81acb"
+    },
+    "extracted.spice": {
+      "base": "5c738287bb919d5279bd97230262a2b89e41009ceba4988ab45bc58910d5ad94",
+      "identical": true,
+      "successor": "5c738287bb919d5279bd97230262a2b89e41009ceba4988ab45bc58910d5ad94"
+    },
+    "placement.def": {
+      "base": "7d2251227d06c6cedb2be96986bf33b2fdd7ae0af290ee5947aeefd472f3f51e",
+      "identical": true,
+      "successor": "7d2251227d06c6cedb2be96986bf33b2fdd7ae0af290ee5947aeefd472f3f51e"
+    },
+    "rc.json": {
+      "base": "bfb8f082a35cfc29e876942c36d91b0b0934422515bb41593f432f3bac61ce79",
+      "identical": true,
+      "successor": "bfb8f082a35cfc29e876942c36d91b0b0934422515bb41593f432f3bac61ce79"
+    },
+    "route.json": {
+      "base": "523b4ec758dadc97d20ae0a28569e64d8ba7aa4fe8e0ead9822c79a91a8672f8",
+      "identical": true,
+      "successor": "523b4ec758dadc97d20ae0a28569e64d8ba7aa4fe8e0ead9822c79a91a8672f8"
+    },
+    "routed.def": {
+      "base": "fb9307d5f2435013030cf0c13765a551031dd61e86cf0e442f6a1e61bb4efa74",
+      "identical": true,
+      "successor": "fb9307d5f2435013030cf0c13765a551031dd61e86cf0e442f6a1e61bb4efa74"
+    },
+    "routed.gds": {
+      "base": "f70cd693ad79df15323fdcb6294fb5cbeffb52dd9c750f59f0d52cd1c6688d88",
+      "identical": true,
+      "successor": "f70cd693ad79df15323fdcb6294fb5cbeffb52dd9c750f59f0d52cd1c6688d88"
+    },
+    "sta.json": {
+      "base": "73adcf61bdcfcbb3dc5b3a9db1ca7ce622d93d345460c938d79ccd137ee6e086",
+      "identical": true,
+      "successor": "73adcf61bdcfcbb3dc5b3a9db1ca7ce622d93d345460c938d79ccd137ee6e086"
+    }
+  },
+  "metadata_exception": "meta.json intentionally differs: base records copied-bin resolution; successor records native-wrapper resolution and launcher provenance.",
+  "schema": "sta036f-native-launcher-reproduction/4",
+  "scope": "Evidence launcher repair only; no physical acceptance or product defect claim.",
+  "source_revision": "0921676cf0bae71292b33f2c4e7d574e29ee86a2",
+  "successor": {
+    "controls_pass": 44,
+    "ngspice_returncode": 0,
+    "probe": "probe.py",
+    "probe_sha256": "97a84a038cb1e508bc94f78cf85609bb970fd61717067f6f40aa646397aea9db",
+    "process_exit": 0,
+    "waveform_rows": 40020
+  }
+}

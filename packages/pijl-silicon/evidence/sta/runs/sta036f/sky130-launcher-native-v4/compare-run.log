@@ -1,0 +1,286 @@
+{
+  "family": "sky130",
+  "comparison": {
+    "schema": "pijl-silicon-nonforbidden-extracted-sta-ngspice-comparison/1",
+    "source_revision": "0921676cf0bae71292b33f2c4e7d574e29ee86a2",
+    "family": "sky130",
+    "design": "nand2",
+    "version": "v2",
+    "cell": "sky130_fd_sc_hd__nand2_1",
+    "tolerance": {
+      "relative": 0.1,
+      "absolute_s": 5e-12
+    },
+    "metrics": [
+      {
+        "transition": "rise",
+        "metric": "path_delay_s",
+        "candidate": 2.6660777670090314e-11,
+        "reference": 1.6881706270826054e-11
+      },
+      {
+        "transition": "rise",
+        "metric": "output_slew_s",
+        "candidate": 1.6159379108155344e-11,
+        "reference": 6.0697289005936766e-12
+      },
+      {
+        "transition": "rise",
+        "metric": "cell_delay_s",
+        "candidate": 2.2079824802588066e-11,
+        "reference": 1.688199377218307e-11
+      },
+      {
+        "transition": "fall",
+        "metric": "path_delay_s",
+        "candidate": 3.350175042338542e-11,
+        "reference": 2.230508379208472e-11
+      },
+      {
+        "transition": "fall",
+        "metric": "output_slew_s",
+        "candidate": 2.6503565342077352e-11,
+        "reference": 9.057249619489184e-12
+      },
+      {
+        "transition": "fall",
+        "metric": "cell_delay_s",
+        "candidate": 2.587834155334791e-11,
+        "reference": 2.2305374669746148e-11
+      }
+    ],
+    "details": {
+      "rise": {
+        "output_transition": "fall",
+        "arc_extrapolated": [],
+        "candidate_raw": {
+          "cell": "sky130_fd_sc_hd__nand2_1",
+          "conditional": false,
+          "delay_s": 2.2079824802588066e-11,
+          "extrapolated": [],
+          "from": "nand2/4.A",
+          "input_transition": "rise",
+          "output_slew_s": 1.614031336726222e-11,
+          "output_transition": "fall",
+          "slew_s": 1.614031336726222e-11,
+          "timing_type": "combinational",
+          "to": "nand2/4.Y"
+        },
+        "metrics": {
+          "path_delay_s": {
+            "candidate": 2.6660777670090314e-11,
+            "reference": 1.6881706270826054e-11,
+            "candidate_minus_reference": 9.77907139926426e-12,
+            "tolerance_s": 5e-12,
+            "pass": false
+          },
+          "output_slew_s": {
+            "candidate": 1.6159379108155344e-11,
+            "reference": 6.0697289005936766e-12,
+            "candidate_minus_reference": 1.0089650207561668e-11,
+            "tolerance_s": 5e-12,
+            "pass": false
+          },
+          "cell_delay_s": {
+            "candidate": 2.2079824802588066e-11,
+            "reference": 1.688199377218307e-11,
+            "candidate_minus_reference": 5.197831030404995e-12,
+            "tolerance_s": 5e-12,
+            "pass": false
+          }
+        }
+      },
+      "fall": {
+        "output_transition": "rise",
+        "arc_extrapolated": [],
+        "candidate_raw": {
+          "cell": "sky130_fd_sc_hd__nand2_1",
+          "conditional": false,
+          "delay_s": 2.587834155334791e-11,
+          "extrapolated": [],
+          "from": "nand2/4.A",
+          "input_transition": "fall",
+          "output_slew_s": 2.008455541528036e-11,
+          "output_transition": "rise",
+          "slew_s": 2.008455541528036e-11,
+          "timing_type": "combinational",
+          "to": "nand2/4.Y"
+        },
+        "metrics": {
+          "path_delay_s": {
+            "candidate": 3.350175042338542e-11,
+            "reference": 2.230508379208472e-11,
+            "candidate_minus_reference": 1.1196666631300701e-11,
+            "tolerance_s": 5e-12,
+            "pass": false
+          },
+          "output_slew_s": {
+            "candidate": 2.6503565342077352e-11,
+            "reference": 9.057249619489184e-12,
+            "candidate_minus_reference": 1.7446315722588168e-11,
+            "tolerance_s": 5e-12,
+            "pass": false
+          },
+          "cell_delay_s": {
+            "candidate": 2.587834155334791e-11,
+            "reference": 2.2305374669746148e-11,
+            "candidate_minus_reference": 3.572966883601762e-12,
+            "tolerance_s": 5e-12,
+            "pass": true
+          }
+        }
+      }
+    },
+    "errors": [
+      "fall.path_delay_s: |2.6660777670090314e-11-1.6881706270826054e-11|>4.9999999999999997e-12",
+      "fall.output_slew_s: |1.6159379108155344e-11-6.0697289005936766e-12|>4.9999999999999997e-12",
+      "fall.cell_delay_s: |2.2079824802588066e-11-1.6881993772183071e-11|>4.9999999999999997e-12",
+      "rise.path_delay_s: |3.350175042338542e-11-2.2305083792084719e-11|>4.9999999999999997e-12",
+      "rise.output_slew_s: |2.6503565342077352e-11-9.057249619489184e-12|>4.9999999999999997e-12"
+    ],
+    "agree": false,
+    "candidate_valid": true,
+    "oracle_valid": true,
+    "reference_protocol": {
+      "input_slew_s": 1.0000000000000001e-11,
+      "output_load_f": 5e-16,
+      "derate": 1.0,
+      "rise_s": [
+        1e-10,
+        1.25e-10
+      ],
+      "fall_s": [
+        1e-09,
+        1.025e-09
+      ],
+      "vdd": 1.8,
+      "command": [
+        "/usr/bin/ngspice",
+        "-b",
+        "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-sta-evidence-71d4/packages/pijl-silicon/evidence/sta/runs/sta036f/sky130-launcher-native-v4/outputs/sky130/reference.cir"
+      ],
+      "returncode": 0
+    },
+    "reference_inputs": {
+      "extracted.spice": "5c738287bb919d5279bd97230262a2b89e41009ceba4988ab45bc58910d5ad94",
+      "rc.json": "bfb8f082a35cfc29e876942c36d91b0b0934422515bb41593f432f3bac61ce79",
+      "reference.cir": "da06f91a15c64cde42af6a81231144a01373e627aabf5e7d4687e65a6f4769ec",
+      "routed.gds": "f70cd693ad79df15323fdcb6294fb5cbeffb52dd9c750f59f0d52cd1c6688d88",
+      "wave.dat": "e0788386928e8db1892ba363ff6ef449533bc83cf99bb174b7f378f4cbc7dc4c"
+    },
+    "diagnostics": [
+      {
+        "capacitor_count": 6,
+        "code": "coupling_worst_case_miller",
+        "message": "Extracted coupling capacitors use conservative opposite-switching 2*abs(C) at both endpoints"
+      }
+    ]
+  }
+}
+{
+  "family": "sky130",
+  "historical_agree": false,
+  "historical_errors": [
+    "fall.path_delay_s: |2.6660777670090314e-11-1.6881706270826054e-11|>4.9999999999999997e-12",
+    "fall.output_slew_s: |1.6159379108155344e-11-6.0697289005936766e-12|>4.9999999999999997e-12",
+    "fall.cell_delay_s: |2.2079824802588066e-11-1.6881993772183071e-11|>4.9999999999999997e-12",
+    "rise.path_delay_s: |3.350175042338542e-11-2.2305083792084719e-11|>4.9999999999999997e-12",
+    "rise.output_slew_s: |2.6503565342077352e-11-9.057249619489184e-12|>4.9999999999999997e-12"
+  ],
+  "declared_diagnostic": {
+    "fall": {
+      "arc_extrapolated": [],
+      "candidate_measurement_domain": "historical STA 30/70",
+      "candidate_raw": {
+        "cell": "sky130_fd_sc_hd__inv_1",
+        "conditional": false,
+        "delay_s": 2.21898890187116e-11,
+        "extrapolated": [],
+        "from": "inverter/3.A",
+        "input_transition": "fall",
+        "output_slew_s": 1.6837418804009166e-11,
+        "output_transition": "rise",
+        "slew_s": 1.6837418804009166e-11,
+        "timing_type": "combinational",
+        "to": "inverter/3.Y"
+      },
+      "metrics": {
+        "cell_delay_s": {
+          "candidate": 2.21898890187116e-11,
+          "candidate_minus_reference": 1.8306093099465734e-12,
+          "pass": true,
+          "reference": 2.0359279708765028e-11,
+          "tolerance_s": 5e-12
+        },
+        "output_slew_s": {
+          "candidate": 1.6837418804009166e-11,
+          "candidate_minus_reference": 4.2277721653848545e-12,
+          "pass": true,
+          "reference": 1.2609646638624312e-11,
+          "tolerance_s": 5e-12
+        },
+        "path_delay_s": {
+          "candidate": 2.2319266034965813e-11,
+          "candidate_minus_reference": 1.9609537568276475e-12,
+          "pass": true,
+          "reference": 2.0358312278138165e-11,
+          "tolerance_s": 5e-12
+        }
+      },
+      "output_transition": "rise",
+      "reference_measurement_thresholds_pct": {
+        "input_delay": 50.0,
+        "output_delay": 50.0,
+        "output_slew_lower": 20.0,
+        "output_slew_upper": 80.0
+      }
+    },
+    "rise": {
+      "arc_extrapolated": [],
+      "candidate_measurement_domain": "historical STA 30/70",
+      "candidate_raw": {
+        "cell": "sky130_fd_sc_hd__inv_1",
+        "conditional": false,
+        "delay_s": 1.5467503406431642e-11,
+        "extrapolated": [],
+        "from": "inverter/3.A",
+        "input_transition": "rise",
+        "output_slew_s": 9.068741815450952e-12,
+        "output_transition": "fall",
+        "slew_s": 9.068741815450952e-12,
+        "timing_type": "combinational",
+        "to": "inverter/3.Y"
+      },
+      "metrics": {
+        "cell_delay_s": {
+          "candidate": 1.5467503406431642e-11,
+          "candidate_minus_reference": 3.282059100127664e-12,
+          "pass": true,
+          "reference": 1.2185444306303978e-11,
+          "tolerance_s": 5e-12
+        },
+        "output_slew_s": {
+          "candidate": 9.068741815450952e-12,
+          "candidate_minus_reference": 3.4170593970583164e-12,
+          "pass": true,
+          "reference": 5.651682418392635e-12,
+          "tolerance_s": 5e-12
+        },
+        "path_delay_s": {
+          "candidate": 1.5596880422685854e-11,
+          "candidate_minus_reference": 3.4124020382413173e-12,
+          "pass": true,
+          "reference": 1.2184478384444536e-11,
+          "tolerance_s": 5e-12
+        }
+      },
+      "output_transition": "fall",
+      "reference_measurement_thresholds_pct": {
+        "input_delay": 50.0,
+        "output_delay": 50.0,
+        "output_slew_lower": 20.0,
+        "output_slew_upper": 80.0
+      }
+    }
+  }
+}
