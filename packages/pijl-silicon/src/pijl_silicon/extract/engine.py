@@ -127,7 +127,7 @@ class ExtractionError(ValueError):
     pass
 
 
-def extract(source, pdk, top: str | None = None) -> ExtractionResult:
+def extract(source, pdk, top: str | None = None, *, design=None) -> ExtractionResult:
     """Extract devices and physical nets from a GDS file or parsed library.
 
     Currently implements the GF180 low-voltage/5V CMOS device forms used by
@@ -137,7 +137,9 @@ def extract(source, pdk, top: str | None = None) -> ExtractionResult:
     """
     if pdk.name in ("sky130", "ihp-sg13g2"):
         from .multipdk import extract_cmos
-        return extract_cmos(source, pdk, top)
+        result = extract_cmos(source, pdk, top)
+        from .supplies import normalize_routed_supplies
+        return normalize_routed_supplies(result, source, design)
     if pdk.name != "gf180mcu":
         raise ExtractionError(f"{pdk.name}: extraction process model not implemented yet")
     process = process_model(pdk.name)
@@ -483,15 +485,17 @@ def extract(source, pdk, top: str | None = None) -> ExtractionResult:
     for net, members in enumerate(net_shapes):
         for index in members:
             net_geometry[net].setdefault(_parasitic_layer(kinds[index]), []).append(conducting[index])
-    return _physical_parasitics(
+    result = _physical_parasitics(
         ExtractionResult(layout.top, pdk.name, layout.dbu_per_um,
                          tuple(ports), tuple(devices), tuple(nets), diagnostics),
         net_geometry, pdk)
+    from .supplies import normalize_routed_supplies
+    return normalize_routed_supplies(result, source, design)
 
 
 def extract_file(source, pdk, top: str | None = None, *, spice_output=None,
-                 json_output=None) -> ExtractionResult:
-    result = extract(source, pdk, top)
+                 json_output=None, design=None) -> ExtractionResult:
+    result = extract(source, pdk, top, design=design)
     if spice_output is not None:
         Path(spice_output).write_text(result.spice(), encoding="utf-8", newline="\n")
     if json_output is not None:

@@ -299,4 +299,6 @@ def extract_cmos(source, pdk, top):
     report["model_note"] = report.pop("note")
     diagnostics["parasitics"] = report
     nets = [dict(net, capacitance_farad=capacitances[net["name"]]) for net in nets]
-    return ExtractionResult(layout.top, pdk.name, layout.dbu_per_um, ports, tuple(devices), tuple(nets), diagnostics)
+    result = ExtractionResult(layout.top, pdk.name, layout.dbu_per_um,
+                              ports, tuple(devices), tuple(nets), diagnostics)
+    return result
