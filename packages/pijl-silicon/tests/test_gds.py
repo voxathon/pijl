@@ -525,6 +525,39 @@ def test_gds_resolver_binder_runs_before_raw_identity_mapping(monkeypatch):
     assert geometry.ignored_shapes == 0
 
 
+def test_gds_deck_resolver_binder_fallback_and_explicit_override(monkeypatch):
+    from pijl_silicon.pdk import gds_adapter as adapter
+
+    class Deck:
+        pass
+
+    class StopAfterBinding(Exception):
+        pass
+
+    deck_binder = lambda resolver: None
+    explicit_binder = lambda resolver: None
+    received = []
+
+    def source_identities(pdk, binder=None):
+        received.append(binder)
+        raise StopAfterBinding
+
+    monkeypatch.setattr(adapter, "_raw_source_identities", source_identities)
+    deck = Deck()
+    deck.resolver_binder = deck_binder
+
+    with pytest.raises(StopAfterBinding):
+        adapter.gds_polygons(object(), object(), deck)
+    with pytest.raises(StopAfterBinding):
+        adapter.gds_polygons(
+            object(), object(), deck, resolver_binder=explicit_binder,
+        )
+    with pytest.raises(StopAfterBinding):
+        adapter.gds_polygons(object(), object(), Deck())
+
+    assert received == [deck_binder, explicit_binder, None]
+
+
 def test_gds_without_resolver_binder_preserves_real_pdk_results():
     from pijl_silicon import pdk
     from pijl_silicon.drc.gf180mcu import deck as gf_deck
