@@ -86,7 +86,10 @@ def materialize_family_reference(design: str, family: str, workspace: Path, *,
     library_paths = paths(pdk_root, family)
     source = library_paths["reference"]
     child = {"sky130": "sky130_fd_sc_hd__inv_1", "ihp-sg13g2": "sg13g2_inv_1"}[family]
-    destination = workspace / f"{design}.reference.cdl"
+    # Debian netgen 1.5.133 dispatches SPICE input by suffix and rejects
+    # .cdl before parsing it. .spc is its native SPICE/CDL extension. Renaming
+    # the exact materialized bytes does not alter any circuit or PDK source.
+    destination = workspace / f"{design}.reference.spc"
     selected = workspace / f"installed-{child}.cdl"
     _selected_subckt(source, child, selected)
     if family == "sky130":
@@ -134,7 +137,7 @@ def compare_routed(reference: Path, extracted: Path, design: str, family: str,
                          + preflight["failure"])
     negative_dir = workspace / "removed_device"
     negative_dir.mkdir()
-    negative_reference = negative_dir / "reference.cdl"
+    negative_reference = negative_dir / "reference.spc"
     negative_reference.write_bytes(modified.encode("utf-8"))
     negative = compare_netlists(negative_reference, extracted, design, family,
                                 negative_dir, netgen=netgen, pdk_root=pdk_root)
