@@ -1,0 +1,381 @@
+{
+  "deck": {
+    "gf180mcu.py_sha256": "68c61988582e6099711fd73ba23b275294c11c715fcdf3871d1ff5e66c216de1",
+    "name": ""
+  },
+  "evidence_only": true,
+  "family": "sky130",
+  "fixture_count": 5,
+  "fixtures": [
+    {
+      "family": "sky130",
+      "fixture_id": "SKY130_POLY_1A_WIDTH_V1",
+      "gds": "sky130_poly_1a_width_v1.gds",
+      "gds_sha256": "42bfd121c15f7d050ae1a9f9a64a0d43a06bbc279fc1a1fb07b616462306275e",
+      "intended_magic_source_rule": "poly.1a",
+      "intended_pijl_rule": "poly.1a",
+      "magic": {
+        "cache": "fresh Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 26 400",
+        "gds_sha256": "42bfd121c15f7d050ae1a9f9a64a0d43a06bbc279fc1a1fb07b616462306275e",
+        "loaded_cell": "sky130_poly_1a_width_v1",
+        "log": "evidence/drc_negative/logs/sky130-v1/sky130_poly_1a_width_v1.magic.log",
+        "log_sha256": "1a49d900cebf4a6a1131ef147507ce55b87671430a4195c4a64ed5567fc1f07c",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20026 20400",
+        "returncode": 0,
+        "technology": "sky130A",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "130",
+              "0",
+              "150",
+              "2000"
+            ],
+            "internal_box": [
+              26,
+              0,
+              30,
+              400
+            ],
+            "message": "poly width < 30 (poly.1a)",
+            "reason_id": "poly.1a"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "poly.1a": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "poly.1a": 1
+        },
+        "error": null,
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              0,
+              0,
+              130,
+              2000
+            ],
+            "kind": "width",
+            "layers": [
+              "allpoly,polyfill"
+            ],
+            "limit": 150,
+            "message": "poly width < %d (poly.1a)",
+            "rule": "poly.1a",
+            "value": 130
+          }
+        ]
+      }
+    },
+    {
+      "family": "sky130",
+      "fixture_id": "SKY130_POLY_2_SPACING_V1",
+      "gds": "sky130_poly_2_spacing_v1.gds",
+      "gds_sha256": "190d5d1b8a9bd8fdd9f3018cf5614953273cda326ba850da516125180c333a69",
+      "intended_magic_source_rule": "poly.2",
+      "intended_pijl_rule": "poly.2",
+      "magic": {
+        "cache": "fresh Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 156 400",
+        "gds_sha256": "190d5d1b8a9bd8fdd9f3018cf5614953273cda326ba850da516125180c333a69",
+        "loaded_cell": "sky130_poly_2_spacing_v1",
+        "log": "evidence/drc_negative/logs/sky130-v1/sky130_poly_2_spacing_v1.magic.log",
+        "log_sha256": "11f0ed164a59653a6880603e00134ff39495e6e14fafe2616b22ee4cacad9504",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20156 20400",
+        "returncode": 0,
+        "technology": "sky130A",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "480",
+              "0",
+              "510",
+              "2000"
+            ],
+            "internal_box": [
+              96,
+              0,
+              102,
+              400
+            ],
+            "message": "poly spacing < 42 (poly.2)",
+            "reason_id": "poly.2"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "poly.2": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "poly.2": 1
+        },
+        "error": null,
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              0,
+              0,
+              780,
+              2000
+            ],
+            "kind": "spacing",
+            "layers": [
+              "allpoly,polyfill",
+              "allpoly,polyfill"
+            ],
+            "limit": 210,
+            "message": "poly spacing < %d (poly.2)",
+            "rule": "poly.2",
+            "value": 180
+          }
+        ]
+      }
+    },
+    {
+      "family": "sky130",
+      "fixture_id": "SKY130_LI_1_WIDTH_V1",
+      "gds": "sky130_li_1_width_v1.gds",
+      "gds_sha256": "7ca0ef18286d39c069400f239844424f8b3678dae1a474ab1535a7610024cf4c",
+      "intended_magic_source_rule": "li.1",
+      "intended_pijl_rule": "li.1",
+      "magic": {
+        "cache": "fresh Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 30 200",
+        "gds_sha256": "7ca0ef18286d39c069400f239844424f8b3678dae1a474ab1535a7610024cf4c",
+        "loaded_cell": "sky130_li_1_width_v1",
+        "log": "evidence/drc_negative/logs/sky130-v1/sky130_li_1_width_v1.magic.log",
+        "log_sha256": "de4f57e8198e69cf39d88f74a2b2c9ef33aff49a62cbffeac42a124d5d0ba8c9",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20030 20200",
+        "returncode": 0,
+        "technology": "sky130A",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "150",
+              "0",
+              "170",
+              "1000"
+            ],
+            "internal_box": [
+              30,
+              0,
+              34,
+              200
+            ],
+            "message": "Local interconnect width < 34 (li.1)",
+            "reason_id": "li.1"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "li.1": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "li.1": 1
+        },
+        "error": null,
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              0,
+              0,
+              150,
+              1000
+            ],
+            "kind": "width",
+            "layers": [
+              "*li"
+            ],
+            "limit": 170,
+            "message": "Local interconnect width < %d (li.1)",
+            "rule": "li.1",
+            "value": 150
+          }
+        ]
+      }
+    },
+    {
+      "family": "sky130",
+      "fixture_id": "SKY130_MET1_1_WIDTH_V1",
+      "gds": "sky130_met1_1_width_v1.gds",
+      "gds_sha256": "ec8102a631fa017c43c61c4eb2ca6980dd39d5a4b43c7441fc5b2ef70321c391",
+      "intended_magic_source_rule": "met1.1",
+      "intended_pijl_rule": "met1.1",
+      "magic": {
+        "cache": "fresh Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 24 200",
+        "gds_sha256": "ec8102a631fa017c43c61c4eb2ca6980dd39d5a4b43c7441fc5b2ef70321c391",
+        "loaded_cell": "sky130_met1_1_width_v1",
+        "log": "evidence/drc_negative/logs/sky130-v1/sky130_met1_1_width_v1.magic.log",
+        "log_sha256": "111ac0eec29dd68a1fdc15a8b1a90a8ff1dadf256beb785f8e793d77464e88ba",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20024 20200",
+        "returncode": 0,
+        "technology": "sky130A",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "120",
+              "0",
+              "140",
+              "1000"
+            ],
+            "internal_box": [
+              24,
+              0,
+              28,
+              200
+            ],
+            "message": "Metal1 width < 28 (met1.1)",
+            "reason_id": "met1.1"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "met1.1": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "met1.1": 1
+        },
+        "error": null,
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              0,
+              0,
+              120,
+              1000
+            ],
+            "kind": "width",
+            "layers": [
+              "*m1,rm1"
+            ],
+            "limit": 140,
+            "message": "Metal1 width < %d (met1.1)",
+            "rule": "met1.1",
+            "value": 120
+          }
+        ]
+      }
+    },
+    {
+      "family": "sky130",
+      "fixture_id": "SKY130_MET2_1_WIDTH_V1",
+      "gds": "sky130_met2_1_width_v1.gds",
+      "gds_sha256": "6ec886f385c3dd666bf1330ae3522d7d7b612dd92cad8750798a15468b85fb2a",
+      "intended_magic_source_rule": "met2.1",
+      "intended_pijl_rule": "met2.1",
+      "magic": {
+        "cache": "fresh Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 24 200",
+        "gds_sha256": "6ec886f385c3dd666bf1330ae3522d7d7b612dd92cad8750798a15468b85fb2a",
+        "loaded_cell": "sky130_met2_1_width_v1",
+        "log": "evidence/drc_negative/logs/sky130-v1/sky130_met2_1_width_v1.magic.log",
+        "log_sha256": "898817c94c596094d558a825d0ac2d437a04e9722cdcbd371c830375ebeffe42",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20024 20200",
+        "returncode": 0,
+        "technology": "sky130A",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "120",
+              "0",
+              "140",
+              "1000"
+            ],
+            "internal_box": [
+              24,
+              0,
+              28,
+              200
+            ],
+            "message": "Metal2 width < 28 (met2.1)",
+            "reason_id": "met2.1"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "met2.1": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "met2.1": 1
+        },
+        "error": null,
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              0,
+              0,
+              120,
+              1000
+            ],
+            "kind": "width",
+            "layers": [
+              "allm2,m2fill"
+            ],
+            "limit": 140,
+            "message": "Metal2 width < %d (met2.1)",
+            "rule": "met2.1",
+            "value": 120
+          }
+        ]
+      }
+    }
+  ],
+  "passed": true,
+  "pdk_root": "/opt/pdks",
+  "proctor_signoff": false,
+  "schema": "pijl-silicon-drc-negative-evidence/1"
+}

@@ -86,8 +86,44 @@ def _gf180mcu() -> list[Fixture]:
             for fid, rule, source, description, shapes in rows]
 
 
+def _sky130() -> list[Fixture]:
+    rows = [
+        ("SKY130_POLY_1A_WIDTH_V1", "poly.1a", "poly.1a", "Poly is 130 nm wide; minimum is 150 nm",
+         (rect("poly", 0, 0, 130, 2000),)),
+        ("SKY130_POLY_2_SPACING_V1", "poly.2", "poly.2", "Two legal poly shapes have 180 nm spacing; minimum is 210 nm",
+         (rect("poly", 0, 0, 300, 2000), rect("poly", 480, 0, 780, 2000))),
+        ("SKY130_LI_1_WIDTH_V1", "li.1", "li.1", "Local interconnect is 150 nm wide but area-legal",
+         (rect("li1", 0, 0, 150, 1000),)),
+        ("SKY130_MET1_1_WIDTH_V1", "met1.1", "met1.1", "Metal1 is 120 nm wide but area-legal",
+         (rect("m1", 0, 0, 120, 1000),)),
+        ("SKY130_MET2_1_WIDTH_V1", "met2.1", "met2.1", "Metal2 is 120 nm wide but area-legal",
+         (rect("m2", 0, 0, 120, 1000),)),
+    ]
+    return [Fixture(fid, 1, "sky130", rule, source, description, shapes)
+            for fid, rule, source, description, shapes in rows]
+
+
+def _ihp_sg13g2() -> list[Fixture]:
+    rows = [
+        ("IHP_NW_A_WIDTH_V1", "NW.a", "NW.a", "N-well is 600 nm wide; minimum is 620 nm",
+         (rect("nwell", 0, 0, 600, 2000),)),
+        ("IHP_NW_B_SPACING_V1", "NW.b", "NW.b", "Two legal N-wells have 600 nm spacing; minimum is 620 nm",
+         (rect("nwell", 0, 0, 1000, 2000), rect("nwell", 1600, 0, 2600, 2000))),
+        ("IHP_GAT_A_WIDTH_V1", "Gat.a", "Gat.a", "Poly is 110 nm wide; minimum is 130 nm",
+         (rect("poly", 0, 0, 110, 2000),)),
+        ("IHP_GAT_B_SPACING_V1", "Gat.b", "Gat.b", "Two legal poly shapes have 160 nm spacing; minimum is 180 nm",
+         (rect("poly", 0, 0, 300, 2000), rect("poly", 460, 0, 760, 2000))),
+        ("IHP_M1_A_WIDTH_V1", "M1.a", "M1.a", "Metal1 is 140 nm wide but area-legal",
+         (rect("m1", 0, 0, 140, 1000),)),
+        ("IHP_M2_A_WIDTH_V1", "M2.a", "M2.a", "Metal2 is 180 nm wide but area-legal",
+         (rect("m2", 0, 0, 180, 1000),)),
+    ]
+    return [Fixture(fid, 1, "ihp-sg13g2", rule, source, description, shapes)
+            for fid, rule, source, description, shapes in rows]
+
+
 def fixtures() -> list[Fixture]:
-    result = [*_gf180mcu()]
+    result = [*_gf180mcu(), *_sky130(), *_ihp_sg13g2()]
     ids = [row.fixture_id for row in result]
     if len(ids) != len(set(ids)):
         raise ValueError("duplicate fixture ID")

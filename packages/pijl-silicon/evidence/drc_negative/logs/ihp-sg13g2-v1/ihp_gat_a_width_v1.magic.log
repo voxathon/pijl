@@ -1,0 +1,35 @@
+
+Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.
+Starting magic under Tcl interpreter
+Using the terminal as the console.
+Using NULL graphics device.
+Processing system .magicrc file
+Switching to WIRING tool.
+Switching to NETLIST tool.
+Switching to PICK tool.
+Switching to BOX tool.
+Sourcing design .magicrc for technology ihp-sg13g2 ...
+2 Magic internal units = 1 Lambda
+Input style sg13g2(): scaleFactor=2, multiplier=2
+The following types are not handled by extraction and will be treated as non-electrical types:
+    pblock sealcont difffill nemitter hvnemitter hvisodiffres sealvia1 sealvia2 sealvia3 sealvia4 sealvia5 sealvia6 pillar solder seal glass thruvia inductor 
+Scaled tech values by 2 / 1 to match internal grid scaling
+Loading ihp-sg13g2 Device Generator Menu ...
+Using technology "ihp-sg13g2", version 1.0.1
+DRC_NEGATIVE_BEGIN
+DRC_NEGATIVE_TECH ihp-sg13g2
+DRC_NEGATIVE_SCALE 0.004999999888241291
+Warning: Calma reading is not undoable!  I hope that's OK.
+Library written using GDS-II Release 6.0
+Library name: pijl_drc_negative_v1.lib
+Reading "ihp_gat_a_width_v1".
+DRC_NEGATIVE_LOADED ihp_gat_a_width_v1
+DRC_NEGATIVE_EXTENT 0 0 22 400
+DRC style is now "drc(full)"
+DRC_NEGATIVE_STYLE drc(full)
+Loading DRC CIF style.
+DRC_NEGATIVE_QUERY_BOX -20000 -20000 20022 20400
+DRC_NEGATIVE_REASON_TOTAL 1
+DRC_NEGATIVE_VIOLATION cG9seSB3aWR0aCA8IDI2IChHYXQuYSk= 22,0,26,400
+DRC_NEGATIVE_RECTANGLE_TOTAL 1
+DRC_NEGATIVE_END
