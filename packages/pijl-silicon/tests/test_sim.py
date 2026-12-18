@@ -1384,6 +1384,27 @@ def test_unknown_channel_strength_blocker_is_explicit():
     assert graph.devices[0].conductance == 0.6
 
 
+def test_liberty_checks_reuse_one_parsed_library_per_pdk(monkeypatch):
+    """Per-cell checks share immutable input, never simulator event state."""
+    from pijl_silicon.sim import libcheck
+
+    libcheck._load_library.cache_clear()
+    try:
+        first = libcheck.check_cell(
+            "gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__inv_1", pdk_root="/opt/pdks")
+        after_first = libcheck._load_library.cache_info()
+        second = libcheck.check_cell(
+            "gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__nand2_1", pdk_root="/opt/pdks")
+        after_second = libcheck._load_library.cache_info()
+        assert first["ok"] and second["ok"]
+        assert (first["vector_count"], second["vector_count"]) == (2, 4)
+        assert after_first.misses == 1
+        assert after_second.hits == after_first.hits + 1
+        assert after_second.misses == after_first.misses
+    finally:
+        libcheck._load_library.cache_clear()
+
+
 def test_family_matrix_combinational_smoke_and_determinism():
     """Three exhaustive family shapes exercise public, timing-free reporting."""
     from pijl_silicon.sim.matrix import combinational_family_matrix

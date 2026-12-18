@@ -23,14 +23,27 @@ from .netlist import Netlist, flatten
 
 
 
-@lru_cache(maxsize=256)
-def _load_part(family: str, cell: str, pdk_root: str | None):
+@lru_cache(maxsize=12)
+def _load_library(family: str, pdk_root: str | None):
+    """Load one read-only generated library per PDK and root.
+
+    CellPart values are immutable descriptions of Liberty/LEF input.  Reusing
+    this parsed model avoids rebuilding every family once per checked cell;
+    callers still construct independent event and sequential state.
+    """
     pdk = load_pdk(family, root=pdk_root)
     library, cells = load_liberty(pdk.cell_lib_path)
-    part = next((p for p in build_parts(library.name, cells, read_macros(pdk.cell_lef_path))
-                 if any(v.cell == cell for v in p.variants)), None)
-    if part is None:
-        raise ValueError(f"{family}/{cell}: no generated Liberty part")
+    parts = build_parts(library.name, cells, read_macros(pdk.cell_lef_path))
+    by_cell = {variant.cell: part for part in parts for variant in part.variants}
+    return pdk, library, by_cell
+
+
+def _load_part(family: str, cell: str, pdk_root: str | None):
+    pdk, library, by_cell = _load_library(family, pdk_root)
+    try:
+        part = by_cell[cell]
+    except KeyError:
+        raise ValueError(f"{family}/{cell}: no generated Liberty part") from None
     return pdk, library, part
 
 
