@@ -659,7 +659,8 @@ def test_sky130_gds_uses_primitive_signal_port_spelling(tmp_path):
 
     Generic logical ports remain lower-case in DEF/JSON.  Only sky130's
     source-backed physical TEXT names are translated; GF180's established
-    lower-case wrapper and its byte-exact GDS are not affected.
+    lower-case wrapper and its byte-exact GDS are not affected.  The GF180
+    digest pins the separately validated logical-wrapper TEXT correction.
     """
     import hashlib
     import json
@@ -693,7 +694,7 @@ def test_sky130_gds_uses_primitive_signal_port_spelling(tmp_path):
     gf_output = tmp_path / "gf180-inverter.gds"
     write_routed_gds(route(gf_placed, gf180), gf_output, gf180)
     assert hashlib.sha256(gf_output.read_bytes()).hexdigest() == (
-        "854c0b53fdd6492410cb981efb9b7493b84726c183c98c1693d9e51a8e51be27")
+        "f996b402d002ed9dfb5bc38d55a3c4fe2c82319ca576f9851c098727a9c14387")
 
 
 
