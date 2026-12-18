@@ -1865,3 +1865,54 @@ def test_register_file_powerup_undefined_history_and_negative_controls():
     assert result["powerup_undefined_count"] == 0
     assert result["eligibility_error"] is not None
     assert not result["ok"]
+
+
+def test_complete_family_matrix_routes_each_family_to_its_liberty_reference():
+    """A complete run must not misclassify storage as zero-vector logic."""
+    from pijl_silicon.sim import matrix
+    _, parts = matrix.generated_parts("gf180mcu")
+    parts = [part for part in parts if part.family in {"or2", "dffq", "latq"}]
+    checked = matrix.combinational_family_matrix("gf180mcu", parts=parts)
+    assert checked["summary"] == {
+        "families": 3, "passed_families": 3, "failed_families": 0,
+        "vectors": 4 + 4 + 4, "initialization_vectors": 2 + 2,
+        "skipped": 0,
+    }
+    by_name = {row["family"]: row for row in checked["families"]}
+    assert [row["observed"]["Z"] for row in by_name["or2"]["vectors"]] == ["0", "1", "1", "1"]
+    assert by_name["dffq"]["cases"][0]["initialization"][0]["observed"]["Q"] == "X"
+    assert all(row["observed"]["Q"] in {"0", "1"}
+               for row in by_name["dffq"]["cases"][0]["vectors"])
+
+    # The reverse direction uses the exact same independent references and
+    # retains a real injected mismatch instead of converting it to a skip.
+    sequential = matrix.sequential_family_matrix("gf180mcu", parts=parts)
+    sequential_by_name = {row["family"]: row for row in sequential["families"]}
+    assert sequential["summary"] == checked["summary"]
+    assert sequential_by_name["or2"]["vectors"] == by_name["or2"]["vectors"]
+    assert sequential_by_name["dffq"]["cases"] == by_name["dffq"]["cases"]
+    assert sequential_by_name["latq"]["cases"] == by_name["latq"]["cases"]
+    original = matrix.check_cell
+    try:
+        def broken_reference(family, cell, **kwargs):
+            report = original(family, cell, **kwargs)
+            report["ok"] = False
+            report["errors"].append({"kind": "output-mismatch", "control": True})
+            return report
+        matrix.check_cell = broken_reference
+        negative = matrix.combinational_family_matrix("gf180mcu", parts=parts)
+        assert negative["fail_count"] == 1
+        assert negative["summary"]["failed_families"] == 1
+        assert next(row for row in negative["families"] if row["family"] == "or2")["errors"][-1]["control"]
+        assert all(row["ok"] for row in negative["families"] if row["family"] != "or2")
+    finally:
+        matrix.check_cell = original
+
+    # Exact-name bounded calls retain the historical wrong-mode rejection;
+    # only complete (unselected) matrices cross-reference both categories.
+    try:
+        matrix.combinational_family_matrix("gf180mcu", parts=parts, families=["dffq"])
+    except ValueError as error:
+        assert "dffq" in str(error)
+    else:
+        raise AssertionError("bounded sequential selection must not enter combinational mode")

@@ -72,17 +72,33 @@ def combinational_family_matrix(family: str, *, pdk_root: str = "/opt/pdks",
     """
     pdk, loaded = generated_parts(family, pdk_root=pdk_root)
     parts = loaded if parts is None else parts
-    selected, requested = _select_parts(parts, families, sequential=False)
+    if families is None:
+        # A complete matrix checks every family against its own behavior.
+        # Sequential families are not zero-vector combinational failures.
+        selected, requested = list(parts), None
+    else:
+        selected, requested = _select_parts(parts, families, sequential=False)
     netlist = Netlist.load(family, root=pdk_root)
     families = []
     for part in selected:
         report = _base(part, netlist.cell(part.variants[0].cell))
         if not report["unsupported_devices"]:
             try:
-                checked = check_cell(family, part.variants[0].cell, pdk_root=pdk_root)
-                report.update(vector_count=checked["vector_count"],
-                              vectors=checked["vectors"], errors=checked["errors"],
-                              status="pass" if checked["ok"] else "fail")
+                if part.sequential:
+                    cases = [_checked_case(family, part, case, pdk_root)
+                             for case in _sequential_cases(part)]
+                    report.update(
+                        initialization_vector_count=sum(case["initialization_vector_count"] for case in cases),
+                        case_count=len(cases), cases=cases,
+                        vector_count=sum(case["vector_count"] for case in cases),
+                        errors=[{"case": case["case"], **error}
+                                for case in cases for error in case["errors"]],
+                        status="pass" if cases and all(case["ok"] for case in cases) else "fail")
+                else:
+                    checked = check_cell(family, part.variants[0].cell, pdk_root=pdk_root)
+                    report.update(vector_count=checked["vector_count"],
+                                  vectors=checked["vectors"], errors=checked["errors"],
+                                  status="pass" if checked["ok"] else "fail")
             except Exception as exc:
                 report.update(vector_count=0, errors=[{"kind": "engine-error", "message": str(exc)}],
                               status="fail")
@@ -238,7 +254,8 @@ def sequential_family_matrix(family: str, *, pdk_root: str = "/opt/pdks",
     """
     pdk, loaded = generated_parts(family, pdk_root=pdk_root)
     parts = loaded if parts is None else parts
-    selected, requested = _select_parts(parts, families, sequential=True)
+    selected, requested = ((list(parts), None) if families is None else
+                           _select_parts(parts, families, sequential=True))
     netlist = Netlist.load(family, root=pdk_root)
     families = []
     for part in selected:
@@ -250,18 +267,25 @@ def sequential_family_matrix(family: str, *, pdk_root: str = "/opt/pdks",
                 "message": "PDK transistor model invalid or devices unsupported"})
         else:
             try:
-                for case in _sequential_cases(part):
-                    checked = _checked_case(family, part, case, pdk_root)
-                    report["cases"].append(checked)
-                    report["case_count"] += 1
-                    report["initialization_vector_count"] += checked["initialization_vector_count"]
-                    report["vector_count"] += checked["vector_count"]
-                    report["errors"].extend({"case": case["case"], **error}
-                                            for error in checked["errors"])
+                if not part.sequential:
+                    checked = check_cell(family, part.variants[0].cell, pdk_root=pdk_root)
+                    report["vector_count"] = checked["vector_count"]
+                    report["vectors"] = checked["vectors"]
+                    report["errors"].extend(checked["errors"])
+                else:
+                    for case in _sequential_cases(part):
+                        checked = _checked_case(family, part, case, pdk_root)
+                        report["cases"].append(checked)
+                        report["case_count"] += 1
+                        report["initialization_vector_count"] += checked["initialization_vector_count"]
+                        report["vector_count"] += checked["vector_count"]
+                        report["errors"].extend({"case": case["case"], **error}
+                                                for error in checked["errors"])
             except Exception as exc:
                 report["errors"].append({"kind": "engine-error", "message": str(exc)})
-        report["ok"] = (not report["errors"] and bool(report["cases"])
-                        and all(case["ok"] for case in report["cases"]))
+        report["ok"] = (not report["errors"] and
+                        (not part.sequential or
+                         (bool(report["cases"]) and all(case["ok"] for case in report["cases"]))))
         report["status"] = "pass" if report["ok"] else "fail"
         families.append(report)
     return _summary(family, pdk.ciel_hash, "sequential", families, len(parts),
