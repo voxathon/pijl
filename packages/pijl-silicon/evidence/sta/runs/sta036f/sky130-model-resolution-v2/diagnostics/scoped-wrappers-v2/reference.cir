@@ -5,8 +5,8 @@
 
 + 
 .param  l = 1 w = 1 nf = 1.0 ad = 0 as = 0 pd = 0 ps = 0 nrd = 0 nrs = 0 sa = 0 sb = 0 sd = 0 mult = 1
-msky130_fd_pr__nfet_01v8 d g s b sky130_n_sta_wrapper__model l = {l} w = {w} nf = {nf} ad = {ad} as = {as} pd = {pd} ps = {ps} nrd = {nrd} nrs = {nrs} sa = {sa} sb = {sb} sd = {sd}
-.model sky130_n_sta_wrapper__model nmos
+msky130_fd_pr__nfet_01v8 d g s b sky130_n_sta_wrapper__model.0 l = {l} w = {w} nf = {nf} ad = {ad} as = {as} pd = {pd} ps = {ps} nrd = {nrd} nrs = {nrs} sa = {sa} sb = {sb} sd = {sd}
+.model sky130_n_sta_wrapper__model.0 nmos
 * Model Flag Parameters
 + lmin = 1.5e-07 lmax = 1.8e-07 wmin = 6.5e-07 wmax = 7.4e-7
 + level = 54.0
@@ -282,8 +282,8 @@ msky130_fd_pr__nfet_01v8 d g s b sky130_n_sta_wrapper__model l = {l} w = {w} nf 
 
 + 
 .param  l = 1 w = 1 nf = 1.0 ad = 0 as = 0 pd = 0 ps = 0 nrd = 0 nrs = 0 sa = 0 sb = 0 sd = 0 mult = 1
-msky130_fd_pr__pfet_01v8_hvt d g s b sky130_p_sta_wrapper__model l = {l} w = {w} nf = {nf} ad = {ad} as = {as} pd = {pd} ps = {ps} nrd = {nrd} nrs = {nrs} sa = {sa} sb = {sb} sd = {sd}
-.model sky130_p_sta_wrapper__model pmos
+msky130_fd_pr__pfet_01v8_hvt d g s b sky130_p_sta_wrapper__model.0 l = {l} w = {w} nf = {nf} ad = {ad} as = {as} pd = {pd} ps = {ps} nrd = {nrd} nrs = {nrs} sa = {sa} sb = {sb} sd = {sd}
+.model sky130_p_sta_wrapper__model.0 pmos
 * Model Flag Parameters
 + lmin = 1.5e-07 lmax = 1.8e-07 wmin = 1.0e-06 wmax = 1.12e-6
 + level = 54.0
