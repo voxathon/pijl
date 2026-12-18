@@ -1119,3 +1119,28 @@ def test_negotiated_costs_apply_only_to_explicit_soft_route_geometry():
     with pytest.raises(ValueError, match="no obstruction-free route"):
         route_two(start, end, (layer,), {}, 1000, die, {0: [hard]},
                   soft_costs={(0, hard.box): 10000})
+
+@slow
+def test_gf180_full_adder_seed23_complete_design_routes_after_joint_prefix():
+    """The two-net escape also preserves every later real net in the design."""
+    from pijl_silicon.place import place
+
+    silicon_pdk = pdk.load("gf180mcu")
+    design = json.loads((Path("designs") / "full_adder/v2/gf180mcu.json").read_text())
+    placed = place(silicon_pdk, design, seed=23, iterations=0).def_document()
+    assert len(placed.nets) == 8
+    result = route(placed, silicon_pdk, seed=23)
+    assert result.metrics["routed_nets"] == 8
+    assert result.metrics["unrouted_nets"] == 0
+    assert len(result.nets) == 8
+    assert result.metrics["routing_algorithm"] == "obstruction-aware-gridded-astar-v2-seed23-prefix"
+    assert all(len(net.points) >= 2 for net in result.nets)
+
+def test_gds_reflected_sref_uses_unsigned_strans_flags():
+    """GDS bit 15 is an unsigned reflection flag, not a signed integer."""
+    from pijl_silicon.io import gds as io
+    from pijl_silicon.route.gds import sref
+
+    reflected = sref("cell", 0, 0, "FN")
+    assert reflected.first(io.STRANS).values()[0] == 32768
+    assert sref("cell", 0, 0, "N").first(io.STRANS) is None
