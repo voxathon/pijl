@@ -1278,6 +1278,27 @@ def test_width_square_emits_one_diagnostic_per_exact_location():
                      {"via/m1": [(0, 0, 200, 200)]})["ok"] is True
 
 
+def test_width_uses_declared_contact_plane_image_and_retains_raw_fallback():
+    deck = drc.parse_deck("rule V width via/m1 200\n")
+    layers = {"via/m1": [(0, 0, 190, 190)]}
+    # The source wiring image, not the bare cut, is the v1/m1 width operand.
+    # IHP v1's 5 nm x surround and 45 nm y extension give 210 x 290 nm.
+    exact = drc.check(deck, layers,
+                      contact_images={"via/m1": [(-5, -45, 195, 235)]})
+    assert exact["ok"] is True
+    # A genuinely undersize plane image remains a violation at its own exact
+    # location; supplying an image must never turn the width check off.
+    short = drc.check(deck, layers,
+                      contact_images={"via/m1": [(-5, -5, 190, 195)]})
+    assert [(v["box"], v["value"]) for v in short["violations"]] == [
+        ([-5, -5, 190, 195], 195),
+    ]
+    raw = drc.check(deck, layers)
+    assert [(v["box"], v["value"]) for v in raw["violations"]] == [
+        ([0, 0, 190, 190], 190),
+    ]
+
+
 def test_width_still_rejects_isolated_thin_arm_beyond_wide_join():
     layer = np.array([[0, 0, 1000, 200], [400, 200, 600, 400]])
     result = drc.check("rule W width m 230\n", {"m": layer})
