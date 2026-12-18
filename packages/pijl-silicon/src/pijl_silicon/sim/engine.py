@@ -252,7 +252,7 @@ class SwitchSimulator:
             definite_high = np.zeros(len(values))
             definite_low = np.zeros(len(values))
             pending = []
-            for node in np.flatnonzero(sources):
+            for node in np.flatnonzero(sources & (values != 3)):
                 if value_list[node] == 0:
                     definite_low[node] = INPUT_STRENGTH
                     pending.append((int(node), INPUT_STRENGTH, 0))
@@ -279,15 +279,11 @@ class SwitchSimulator:
                     gate_value = 1
                 elif definite_low[node] > definite_high[node]:
                     gate_value = 0
+                elif definite_high[node] > 0 or definite_low[node] > 0:
+                    gate_value = 2
                 else:
-                    # An initially undriven X is not a gate event.  A gate
-                    # which was definite in this fixed point and then lost
-                    # its paths must retire to X, however, or stale ON edges
-                    # remain in the final candidate pass.
-                    if previous_definite_gates[node] in (0, 1):
-                        gate_value = 2
-                    else:
-                        continue
+                    # Zero definite drive is not a new causal gate event.
+                    continue
                 if gate_values[node] != gate_value:
                     gate_values[node] = gate_value
                     changed = True
