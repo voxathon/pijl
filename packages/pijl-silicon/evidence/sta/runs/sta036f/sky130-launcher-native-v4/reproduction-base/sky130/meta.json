@@ -1,0 +1,81 @@
+{
+  "binding": {
+    "A": "n0",
+    "B": "n4",
+    "VGND": "vss",
+    "VNB": "vnb",
+    "VPB": "vpb",
+    "VPWR": "vdd",
+    "Y": "n10"
+  },
+  "cell": "sky130_fd_sc_hd__nand2_1",
+  "cell_id": "nand2/4",
+  "derate": 1.0,
+  "design": "nand2",
+  "fall_s": [
+    1e-09,
+    1.025e-09
+  ],
+  "family": "sky130",
+  "input_slew_s": 1.0000000000000001e-11,
+  "inputs": {
+    "aligned-rc.json": "2d100af25635b6d4e615ab5de6b5f283ddde4ec70091cdf41c7241ebaddc4b41",
+    "extracted.spice": "5c738287bb919d5279bd97230262a2b89e41009ceba4988ab45bc58910d5ad94",
+    "rc.json": "bfb8f082a35cfc29e876942c36d91b0b0934422515bb41593f432f3bac61ce79",
+    "routed.gds": "f70cd693ad79df15323fdcb6294fb5cbeffb52dd9c750f59f0d52cd1c6688d88",
+    "sta.json": "73adcf61bdcfcbb3dc5b3a9db1ca7ce622d93d345460c938d79ccd137ee6e086"
+  },
+  "observed_nodes": {
+    "a": "n0",
+    "i": "n3",
+    "y": "n10",
+    "zn": "n14"
+  },
+  "output_load_f": 5e-16,
+  "output_loads_f": {
+    "y": 5e-16
+  },
+  "output_pin": "Y",
+  "pin_map": {
+    "a": "A",
+    "b": "B",
+    "out": "Y"
+  },
+  "ports": [
+    "VGND",
+    "VPWR",
+    "Y",
+    "B",
+    "A",
+    "VNB",
+    "VPB"
+  ],
+  "rise_s": [
+    1e-10,
+    1.25e-10
+  ],
+  "route_metrics": {
+    "drc": {
+      "agree": null,
+      "oracle": null,
+      "ours": null
+    },
+    "gds_output": "routed.gds",
+    "lvs": {
+      "pass": null
+    },
+    "routed_nets": 3,
+    "routing_algorithm": "obstruction-aware-gridded-astar-v2",
+    "unrouted_nets": 0,
+    "via_count": 3,
+    "wirelength_dbu": 10240,
+    "wirelength_um": 5.12
+  },
+  "selected_input": "a",
+  "selected_output": "y",
+  "source": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-sta-evidence-71d4/packages/pijl-silicon/designs/nand2/v2/sky130.json",
+  "source_sha256": "6ac8a1fd319a1b861ca90ac19b401b9b4e0cee23185f5529c0ead76d1237620f",
+  "top": "nand2",
+  "vdd": 1.8,
+  "version": "v2"
+}

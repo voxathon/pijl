@@ -1,0 +1,8 @@
+* pijl-silicon deterministic GDS extraction: nand2
+* PDK: sky130; coordinates: integer nm
+.subckt nand2 VGND VPWR Y B A VNB VPB
+XM0 __net_2 B VGND VNB sky130_fd_pr__nfet_01v8 ad=0.08775p pd=0.92u as=0.169p ps=1.82u w=0.65u l=0.15u
+XM1 Y B VPWR VPB sky130_fd_pr__pfet_01v8_hvt ad=0.135p pd=1.27u as=0.26p ps=2.52u w=1u l=0.15u
+XM2 __net_2 A Y VNB sky130_fd_pr__nfet_01v8 ad=0.08775p pd=0.92u as=0.169p ps=1.82u w=0.65u l=0.15u
+XM3 Y A VPWR VPB sky130_fd_pr__pfet_01v8_hvt ad=0.135p pd=1.27u as=0.26p ps=2.52u w=1u l=0.15u
+.ends
