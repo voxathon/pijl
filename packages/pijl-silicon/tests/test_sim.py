@@ -1967,3 +1967,23 @@ def test_complete_family_matrix_routes_each_family_to_its_liberty_reference():
         assert "dffq" in str(error)
     else:
         raise AssertionError("bounded sequential selection must not enter combinational mode")
+
+
+@pytest.mark.slow
+def test_real_sky130_backup_power_is_driven_not_a_floating_output():
+    """Liberty declares KAPWR backup_power; its source channel must be driven."""
+    cell = "sky130_fd_sc_hd__lpflow_clkinvkapwr_1"
+    graph = Netlist.load("sky130", root="/opt/pdks").cell(cell)
+    assert "KAPWR" in graph.power_nets
+    assert graph.inputs == ("A",)
+    assert graph.outputs == ("Y",)
+    result = simulate_events(graph, [{"A": 0}, {"A": 1}], reset=True)
+    assert result.ok
+    assert [sample["Y"] for sample in result.samples] == ["1", "0"]
+
+    # Negative control: backup power is data, not an invented permanent high.
+    # With KAPWR low there is no source for the Liberty high output.
+    unpowered = simulate(graph, {"A": 0, "KAPWR": 0})
+    assert unpowered.value("Y") is Logic.LOW
+    with pytest.raises(NetlistError, match="no path to a logic supply"):
+        simulate(graph, {"A": 0, "KAPWR": "X"})
