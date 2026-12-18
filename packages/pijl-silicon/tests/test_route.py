@@ -1226,12 +1226,17 @@ def test_forced_negotiated_real_slice_has_zero_overuse_and_hard_replay():
     second = route(placed, pdk.load("gf180mcu"), negotiated=True,
                    negotiated_force=True, negotiated_iterations=2)
     assert first.json() == second.json()
-    assert first.metrics["routed_nets"] == 1
+    # Physical hierarchical VDD/VSS ports became explicit nets in 8c980894;
+    # retain the original signal-net assertion alongside the real supplies.
+    assert first.metrics["routed_nets"] == 3
     assert first.metrics["unrouted_nets"] == 0
+    assert {net.name for net in first.nets} == {"n1", "VDD", "VSS"}
     assert first.metrics["routing_algorithm"] == "pathfinder-negotiated-v1"
     assert first.metrics["negotiation_history"] == [
         {"iteration": 1, "overuse": 0, "conflict_pairs": 0,
-         "history_resources": 0}
+         "resource_overuse": 0, "history_resources": 0,
+         "physical_history_resources": 0, "history_factor": 3.0,
+         "present_factor": 1.0}
     ]
     assert defio.dumps(defio.parse(defio.dumps(first.document))) == defio.dumps(first.document)
 
