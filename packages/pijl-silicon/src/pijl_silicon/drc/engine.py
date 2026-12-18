@@ -779,6 +779,50 @@ def _local_thicknesses(rects: np.ndarray) -> Iterable[tuple[tuple[int, int, int,
                     yield box, hi - lo
 
 
+def _cif_presence_tiles(rects: np.ndarray) -> list[tuple[int, int, int, int]]:
+    """Return Magic's horizontal CIF tiles, vertically merged in scan order.
+
+    CIFMAXWIDTH zero is a presence test.  Magic visits the generated plane's
+    tiles and reports each visited tile; it does not replace connected tiles
+    with the component bounding box.  CIF generation uses maximal horizontal
+    strips.  Its scan order then joins vertically adjacent strips with equal
+    x coordinates.  Keeping those tiles is essential for source-location
+    agreement on non-rectangular latch-up error layers.
+    """
+    out: list[tuple[int, int, int, int]] = []
+    for component in _components(rects):
+        if not len(component):
+            continue
+        horizontal: list[tuple[int, int, int, int]] = []
+        ys = np.unique(np.concatenate((component[:, 1], component[:, 3])))
+        for y0, y1 in zip(ys[:-1], ys[1:]):
+            active = component[(component[:, 1] <= y0) &
+                               (component[:, 3] >= y1)]
+            if not len(active):
+                continue
+            xs = np.unique(np.concatenate((active[:, 0], active[:, 2])))
+            runs: list[tuple[int, int]] = []
+            for x0, x1 in zip(xs[:-1], xs[1:]):
+                if np.any((active[:, 0] <= x0) & (active[:, 2] >= x1)):
+                    if runs and runs[-1][1] == x0:
+                        runs[-1] = (runs[-1][0], int(x1))
+                    else:
+                        runs.append((int(x0), int(x1)))
+            horizontal.extend((x0, int(y0), x1, int(y1))
+                              for x0, x1 in runs)
+        vertical: list[tuple[int, int, int, int]] = []
+        for box in sorted(horizontal):
+            if (vertical and vertical[-1][0] == box[0] and
+                    vertical[-1][2] == box[2] and
+                    vertical[-1][3] == box[1]):
+                previous = vertical[-1]
+                vertical[-1] = (box[0], previous[1], box[2], box[3])
+            else:
+                vertical.append(box)
+        out.extend(vertical)
+    return out
+
+
 def check_maxwidth(rects: np.ndarray, max_width: int, *, qualifier: str = "bend_ok") -> list[dict[str, Any]]:
     """Return shapes wider than ``max_width`` in both dimensions.
 
@@ -1249,8 +1293,7 @@ def check(deck: Deck | str, layers: Mapping[str, Any] | Iterable[tuple[str, Any]
             # derived error layer.  Magic paints that layer precisely when
             # the named well/tap condition is unsatisfied; do not infer the
             # condition again or approximate it with a drawn-layer width.
-            found = [_diag(rule, _shape_geometry(comp)["bbox"])
-                     for comp in _components(la)]
+            found = [_diag(rule, box) for box in _cif_presence_tiles(la)]
         elif rule.kind == "width":
             found = check_width(rule, la)
         elif rule.kind == "area":

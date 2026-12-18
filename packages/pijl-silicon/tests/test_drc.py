@@ -86,6 +86,28 @@ def test_cifmaxwidth_zero_preserves_disjoint_component_diagnostics():
     assert len({(v["rule"], v["message"]) for v in result["violations"]}) == 1
 
 
+def test_cifmaxwidth_zero_preserves_nonrectangular_cif_tiles():
+    # drcCheckCifMaxwidth reports each visited CIF tile.  A component bbox
+    # would erase the bend and cannot agree with Magic's error coordinates.
+    deck = drc.parse_deck(
+        'rule LU.2 presence ptap_missing 0 "P tap must be within 15um"\n'
+    )
+    result = drc.check(deck, {
+        "ptap_missing": [(0, 0, 1000, 200), (0, 200, 200, 1000)],
+    })
+    assert [v["box"] for v in result["violations"]] == [
+        [0, 0, 1000, 200], [0, 200, 200, 1000]]
+
+    # Equal-width vertically adjacent horizontal tiles are joined in scan
+    # order; a change of width starts a new Magic tile.
+    result = drc.check(deck, {
+        "ptap_missing": [(0, 0, 200, 200), (0, 200, 200, 400),
+                         (0, 400, 300, 500)],
+    })
+    assert [v["box"] for v in result["violations"]] == [
+        [0, 0, 200, 400], [0, 400, 300, 500]]
+
+
 def test_sky130_ordinary_paint_plane_selector_is_not_a_contact():
     resolver = drc.derived.DerivedLayerResolver(
         drc.derived.source_spec("sky130", "/opt/pdks"),
