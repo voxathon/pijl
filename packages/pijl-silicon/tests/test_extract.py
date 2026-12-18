@@ -2177,3 +2177,69 @@ def test_magic_cached_gf180_nand2_noncentre_supply_source_containment():
         assert caps[source_record]["capacitance_farad"] == farad
     # No zero capacitance is added to the isolated physical-pin attachments.
     assert all(item["capacitance_farad"] == 0.0 for item in rc["physical_pin_nodes"])
+
+
+def _supply_test_library():
+    from pijl_silicon.io.gds import GDSLibrary, GDSStructure
+    return GDSLibrary(prefix=[], structures=[
+        GDSStructure("sky130_fd_sc_hd__inv_1"),
+        GDSStructure("inverter", elements=[SimpleNamespace(
+            kind="sref", structure="sky130_fd_sc_hd__inv_1", name="inverter/3")]),
+    ], suffix=[])
+
+
+def _supply_test_result():
+    from pijl_silicon.extract import Device, ExtractionResult
+    return ExtractionResult(
+        "inverter", "sky130", 1000, ("a", "y", "VDD", "VSS", "VNB", "VPB"),
+        (Device("M0", "nfet", ("y", "a", "VSS", "VNB"), 0.65, 0.15, 0.169, 0.169, 1.82, 1.82),
+         Device("M1", "pfet", ("y", "a", "VDD", "VPB"), 1.0, 0.15, 0.26, 0.26, 2.52, 2.52)),
+        ({"name": "a", "port": True, "labels": ["a", "A"],
+          "capacitance_farad": 1e-15},
+         {"name": "VSS", "port": True, "labels": ["VSS", "VGND"],
+          "capacitance_farad": 2e-15},
+         {"name": "VNB", "port": True, "labels": ["VNB"],
+          "capacitance_farad": 3e-15},
+         {"name": "VDD", "port": True, "labels": ["VDD", "VPWR"],
+          "capacitance_farad": 4e-15},
+         {"name": "VPB", "port": True, "labels": ["VPB"],
+          "capacitance_farad": 5e-15}), {"device_count": 2})
+
+
+def test_routed_design_declared_well_supplies_preserve_raw_aliases():
+    from pijl_silicon.extract.supplies import normalize_routed_supplies
+    result = normalize_routed_supplies(
+        _supply_test_result(), _supply_test_library(), design={"cells": [{"id": "inverter/3", "cell": "sky130_fd_sc_hd__inv_1"}],
+                "supplies": {"VDD": ["VPWR", "VPB"], "VSS": ["VGND", "VNB"]}})
+    assert result.ports == ("a", "y", "VDD", "VSS")
+    assert [d.terminals for d in result.devices] == [
+        ("y", "a", "VSS", "VSS"), ("y", "a", "VDD", "VDD")]
+    assert {n["name"]: n for n in result.nets}["VSS"]["capacitance_farad"] == 5e-15
+    assert {n["name"]: n for n in result.nets}["VSS"]["labels"] == ["VGND", "VNB", "VSS"]
+    assert result.diagnostics["logical_supply_bindings"] == {
+        "schema": "pijl-silicon-logical-supply-bindings/1", "top": "inverter",
+        "source": "design.supplies",
+        "bindings": [{"instance": "inverter/3", "child": "sky130_fd_sc_hd__inv_1",
+                      "VDD": ["VPB", "VPWR"]},
+                     {"instance": "inverter/3", "child": "sky130_fd_sc_hd__inv_1",
+                      "VSS": ["VGND", "VNB"]}]}
+    assert "XM0 y a VSS VSS nfet" in result.spice()
+    # A design without an explicit declaration does not manufacture a bulk net.
+    raw = normalize_routed_supplies(
+        _supply_test_result(), _supply_test_library(), design={"cells": []})
+    assert raw == _supply_test_result()
+
+
+def test_routed_supply_binding_requires_one_exact_instance_and_raw_terminals():
+    from pijl_silicon.extract.supplies import normalize_routed_supplies
+    with pytest.raises(ExtractionError, match="no unique design declaration"):
+        normalize_routed_supplies(_supply_test_result(), _supply_test_library(),
+                                  design={"cells": [{"id": "missing/id", "cell": "wrong"}],
+                                          "supplies": {"VSS": ["VNB"]}})
+    with pytest.raises(ExtractionError, match="raw port.*missing"):
+        normalize_routed_supplies(_supply_test_result(), _supply_test_library(),
+                                  design={"cells": [{"id": "inverter/3",
+                                                     "cell": "sky130_fd_sc_hd__inv_1"}],
+                                          "supplies": {"VDD": ["missing"]}})
+    # A standalone installed cell has no wrapper and no global-well assumption.
+    assert normalize_routed_supplies(_supply_test_result(), read_gds(pdk.load("sky130").cell_gds_path)) == _supply_test_result()
