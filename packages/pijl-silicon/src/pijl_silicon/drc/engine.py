@@ -1066,7 +1066,30 @@ def check_overhang(a: np.ndarray, b: np.ndarray, distance: int, *, option: str =
             inside = 1 if _point_covered(b, x0 + 0.5, y) else -1
             if _point_covered(a, x0 - inside * 0.5, y):
                 selected.append(diagnostic)
-    return selected
+    # drcOverhang installs the same edge rule in both directions: its setM
+    # includes both layers1 and layers2, so either layer may satisfy the
+    # forward distance check.  The trigger above still requires a genuine
+    # a-to-b tile boundary; this union only removes an independent violation
+    # when the other layer already supplies the declared overhang.  In
+    # particular, source/drain active separated by another minimum-width FET
+    # is continuous legal active material, not two Act.c errors.
+    remaining = []
+    for d in _outward_violations(a, b, distance, option=option):
+        x0, y0, x1, y1 = d["bbox"]
+        if y0 == y1:
+            x = (x0 + x1) / 2
+            inside = 1 if _point_covered(a, x, y0 + 0.5) else -1
+            if _point_covered(b, x, y0 - inside * 0.5):
+                remaining.append(d)
+        else:
+            y = (y0 + y1) / 2
+            inside = 1 if _point_covered(a, x0 + 0.5, y) else -1
+            if _point_covered(b, x0 - inside * 0.5, y):
+                remaining.append(d)
+    # Corner handling is the same for the forward and reverse rules.
+    by_span = {(d["bbox"], d.get("value")): d for d in remaining}
+    return [d for d in selected
+            if (d["bbox"], d.get("value")) not in by_span]
 
 
 def check_extend(a: np.ndarray, b: np.ndarray, distance: int, *, option: str = "") -> list[dict[str, Any]]:
