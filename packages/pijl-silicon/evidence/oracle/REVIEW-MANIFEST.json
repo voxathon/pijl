@@ -1039,7 +1039,7 @@
       "pdk_families": [
         "sky130"
       ],
-      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-ngspice-probe.XXXXXX)\" && python3 oracle/ngspice_probe.py --pdk-root /opt/pdks gf180mcu --evidence-dir \"$W\"",
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-ngspice-probe.XXXXXX)\" && python3 oracle/ngspice_probe.py --pdk-root /opt/pdks sky130 --evidence-dir \"$W\"",
       "sha256": "8235f4db9982234385d1336269d7fa635f64780f06ff155651c888da3a0a5668",
       "working_directory": "packages/pijl-silicon"
     },
@@ -1392,7 +1392,7 @@
       "pdk_families": [
         "ihp-sg13g2"
       ],
-      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-ngspice-probe.XXXXXX)\" && python3 oracle/ngspice_probe.py --pdk-root /opt/pdks gf180mcu --evidence-dir \"$W\"",
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-ngspice-probe.XXXXXX)\" && python3 oracle/ngspice_probe.py --pdk-root /opt/pdks ihp-sg13g2 --evidence-dir \"$W\"",
       "sha256": "8235f4db9982234385d1336269d7fa635f64780f06ff155651c888da3a0a5668",
       "working_directory": "packages/pijl-silicon"
     },

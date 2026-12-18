@@ -178,7 +178,7 @@ def build() -> dict:
                 reproduction = reproduction.replace("--pdk gf180mcu", "--pdk " + family)
                 reproduction = reproduction.replace(" reference gf180mcu ", " reference " + family + " ")
                 if name in ("cell_drc_matrix.py", "compare_cell_drc.py", "magic_lvs_probe.py",
-                            "magic_probe.py", "irsim_probe.py", "netgen_probe.py",
+                            "magic_probe.py", "irsim_probe.py", "netgen_probe.py", "ngspice_probe.py",
                             "transistor_truth_probe.py"):
                     reproduction = reproduction.replace(" gf180mcu", " " + family)
                 if name in ("ngspice_cell_dc.py", "ngspice_transient.py"):
