@@ -122,3 +122,31 @@ this run is an explicit oracle blocker, not behavioral confirmation. A
 follow-up generic-model/default-parameter probe did not terminate within 60 s
 and is likewise not evidence. The bounded recovery therefore retains explicit
 X and makes no speculative product correction.
+
+## Wake822 causal checkpoint at `541b8024ec`
+
+A fresh reproduction on the unchanged source confirms **3 passed / 1 failed
+families over 7 vectors**: only `lpflow_lsbuf_lh_isowell` fails, with
+A=0/1 expecting 0/1 and observing X/X. A fresh complete owned non-slow run is
+**60 passed / 61 deselected in 106.56 s**. Both measurements precede all probes
+below; no probe is retained as product source.
+
+For hypothesis assignment 4 (`a_1032_911#=0`, `a_714_47#=0`,
+`a_620_911#=1`, all weak), whole-network iteration 1 resolves
+`a_505_297#=1` and `X=1` while the three weak feedback gates retire to X.
+Iteration 2 resolves `a_1032_911#=1`, `a_714_47#=1`, `a_620_911#=0` and
+`a_424_82#=Z`, which correctly gives `X=Z`. The same-state recompute recreates
+`X=1`; net-order fallback then returns that 1 while the other six branches
+return Z. Joining Z and 1 is honest X, not a Liberty mismatch to weaken.
+
+Three independent source probes were rejected by the exact seven-vector
+control, which remained 3P/1F in every case: (1) saving settled retained
+strength instead of `working_charge`, (2) using current working charge instead
+of previous-event charge in the causal gate phase, and (3) clearing `_last`
+gate labels before whole-network and net-order propagation. An isolated call
+at the recorded settled state gives `X=Z` even with `_last` cleared, whereas
+the complete relaxation still returns `X=1`. Thus stale gate labels alone are
+not the mechanism and none of these candidates is a validated correction.
+All three edits were fully reverted; product remains byte-identical to
+`541b8024ec`. This remains EVIDENCE ONLY / NOT READY, with no forced output,
+tolerance change, PDK edit, oracle parity or sign-off claim.
