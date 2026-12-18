@@ -362,6 +362,24 @@ def extract(source, pdk, top: str | None = None) -> ExtractionResult:
     for i, values in labels.items():
         for value in values:
             local_occurrences.setdefault(value.rsplit("/", 1)[-1], set()).add(i)
+    # A public label and a child label with the same spelling on separate
+    # components is an explicit physical identity collision.  It is different
+    # from two child-local VDD names (which are legal) and from a real VSS/VDD
+    # short (which has distinct spellings and must remain visible).
+    identity_collisions = []
+    for local, owners in local_occurrences.items():
+        public_owners = public_occurrences.get(local, set())
+        child_owners = owners - public_owners
+        # With only one child occurrence, a same-spelling public label on a
+        # different net is a misplaced/duplicated port identity.  Two child
+        # occurrences (the two half-adder cells) instead prove that this is a
+        # normal repeated cell port, not evidence for either a global join or
+        # a label-collision error.
+        if len(child_owners) == 1 and public_owners - child_owners:
+            identity_collisions.append(local)
+    if identity_collisions:
+        raise ExtractionError(
+            f"one physical port label occurs on multiple nets: {sorted(identity_collisions)}")
     aliases = {}
     for i, values in labels.items():
         resolved = []
