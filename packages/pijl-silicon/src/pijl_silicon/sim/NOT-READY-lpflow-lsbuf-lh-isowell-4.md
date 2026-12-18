@@ -150,3 +150,23 @@ not the mechanism and none of these candidates is a validated correction.
 All three edits were fully reverted; product remains byte-identical to
 `541b8024ec`. This remains EVIDENCE ONLY / NOT READY, with no forced output,
 tolerance change, PDK edit, oracle parity or sign-off claim.
+
+## Wake826 independent numeric DC experiment (product unchanged)
+
+A bounded independent ngspice 44.2 DC probe loaded the installed `tt` model
+library and a temporary extraction containing only the unmodified shipped
+`sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_4` subcircuit (the PDK itself was not
+edited). With `LOWLVPWR=VPB=VPWR=1.8 V`, `VGND=VNB=0 V`, and a 1 fF output
+load, the operating points were:
+
+| A (V) | X (V) | a_424_82# (V) | a_1032_911# (V) | a_714_47# (V) | a_620_911# (V) | a_505_297# (V) |
+|---|---|---|---|---|---|---|
+| 0.0 | 0.4293931 | 0.4293931 | 1.8000000 | 1.8000000 | 4.830324e-10 | 1.8000000 |
+| 1.8 | 1.3858980 | 1.4027160 | 1.8000000 | 1.8000000 | 7.226889e-10 | 1.3628600 |
+
+This agrees with the definite internal source paths above and discriminates
+against a missed VPWR-to-X pull-up at A=0: X and a_424_82# sit at the same
+analog voltage although the switch graph has no definite rail path to that
+component. The analog result does not justify manufacturing a digital source
+in the switch engine or choosing the branch-4 `X=1` artifact. No product code,
+expectation, tolerance, PDK, oracle script, or protected claim is changed.
