@@ -901,6 +901,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         if set(net_order) != set(by_name):
             raise RouteError("explicit routing order does not match DEF nets")
         doc.section("NETS").statements = [by_name[name].statement for name in net_order]
+        doc.nets = [by_name[name] for name in net_order]
 
     # On multi-row designs, route highest terminal access first so a prior
     # input's vertical access cannot wall off a lower fanout terminal on a
@@ -986,29 +987,8 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                             best = (score, trial, tv)
                 if best is None:
                     break
-                # ``best[1]`` contains the entire path from the net root to
-                # this new leaf, not merely the newly searched branch.  Append
-                # only the suffix after the selected source and backtrack along
-                # the root prefix when the next branch starts elsewhere in the
-                # tree.  Flat concatenation of root-to-leaf paths used to invent
-                # diagonal/layer-changing jumps at backtracks.
-                source = next(source for source, prefix in tree_sources.items()
-                              if best[1][:len(prefix)] == prefix)
-                branch = best[1][len(tree_sources[source]) - 1:]
-                if trial_path and trial_path[-1] != source:
-                    root_prefix = tree_sources[source]
-                    common = 0
-                    for left, right in zip(reversed(trial_path), reversed(root_prefix)):
-                        if left != right:
-                            break
-                        common += 1
-                    backtrack = list(reversed(
-                        trial_path[:len(trial_path) - common + 1]))
-                    trial_path = _merge_path(trial_path, backtrack)
-                trial_path = _merge_path(trial_path, branch)
-                trial_vias = [Point(max(a.layer, b.layer), a.x, a.y)
-                              for a, b in zip(trial_path, trial_path[1:])
-                              if a.layer != b.layer]
+                trial_path = _merge_path(trial_path, best[1])
+                trial_vias.extend(best[2])
                 tree_sources[best[1][-1]] = best[1]
             else:
                 trial_score = (sum(abs(b.x - a.x) + abs(b.y - a.y)
