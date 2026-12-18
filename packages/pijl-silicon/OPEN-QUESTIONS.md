@@ -4457,3 +4457,98 @@ accepted SPICE suffix for the materialized reference while retaining byte-
 identical selected source and the same strict positive/final-mismatch controls.
 That suffix correction is outside the regex-only repair. No PDK, product,
 tolerance, protected artifact or prior OQ record was changed.
+
+### Follow-up evidence — IHP child-VSS extraction and netgen suffix preflight (2026-12-18, oracle/8099)
+
+**Scope:** independent oracle execution only.  No product, PDK, model,
+tolerance, fixture, score, protected artifact or acceptance criterion was
+changed; no stage, parity, freeze or sign-off claim is made.
+
+On the preserved extract/2d55 IHP evidence, raw Magic `inverter.ext` has
+SHA-256 `c3961bfb011a73bcadc38300f75ad8215bc788e245ce66318325245362203c96`
+and records the physical chain
+
+```
+merge "sg13g2_inv_1_0/VSS" "sub!" -49.9209 ...
+merge "sub!" "VSS"
+```
+
+but no direct child-VSS/top-VSS `merge`.  Four independent scratch execution
+controls were run with the same installed Magic 8.3.715 and IHP startup, from
+`packages/pijl-silicon`, with `PDK_ROOT=/opt/pdks PYTHONPATH=src:oracle uv run
+--no-project --with numpy --with scipy python` and caller-provided scratch
+workspaces under `$XDG_CACHE_HOME/oracle8099`:
+
+* `extract do aliases; extract all; ext2spice lvs; ext2spice` produced the
+  byte-identical `inverter.ext` hash above (`aliases-ihp/physical/work`).
+* A second in-place `extract all` after `ext2spice` produced the same hash
+  (`reextract-ihp/inverter.ext`).
+* `extract do unique; extract all` produced the same hash
+  (`unique-ihp/inverter.ext`).
+* `flatten flat_inverter; load flat_inverter; extract do local; extract all`
+  produced `flat_inverter.ext` SHA-256
+  `fa328202fdd51e6a3dd8f86551f5d645d82b9b453659218d1dabb491c4de6455`.
+  It emitted only `equiv "VSS" "sg13g2_inv_1_0.VSS"`, changed hierarchical
+  slash names to dots, and omitted all six coupling records; adding
+  `extract do aliases` before this flattened extraction was byte-identical.
+
+Thus none of these source-level controls is a valid fix for retaining the
+original coupling evidence and a direct VSS identity.  They were not retained
+in oracle code.  The smallest remaining owner is the Magic `.ext` alias
+consumer: it currently rejects this real two-hop physical merge chain instead
+of retaining/transitively resolving it.  Any repair must preserve independent
+source identity, ambiguous names, and fail-closed behavior; pijl must not
+synthesize a direct merge or guess names.  This is not a Magic DRC/LVS failure:
+the preserved physical positive remains DRC-clean/LVS-unique and its negative
+is detected.
+
+**OQ-027 generated-.cdl diagnosis and scoped oracle invocation correction.**
+The installed `netgen-lvs` is Debian `1.5.133-1.2`.  The same reference bytes
+(SHA-256 `a438a5cfd88cd576918ae3eca3b8ae0ba89878d401591ec6b9564a5f784af594`)
+were materialized under different scratch suffixes, without editing their
+contents.  `.cdl` failed before LVS with `ReadNetlist: don't know type of file`
+and no `comp.out`; `.spc` and `.spice` were parsed as SPICE and produced
+`comp.out`; `.sim` was parsed as IRSIM `.sim`, rejected `.subckt`, and produced
+no `comp.out`.  This is a suffix-dispatch invocation issue, not a netlist or PDK
+incompatibility.  The oracle now names the exact generated positive and
+removed-device references `.spc`; it does not rewrite either circuit or alter
+any netgen predicate.  The physical ladder's generated flattened reference is
+also named `.spc`.  Its existing long-path symlink invocation still uses
+`.cdl` and needs the same suffix-only correction by its oracle owner.
+
+Final focused controls:
+
+```sh
+cd packages/pijl-silicon
+PDK_ROOT=/opt/pdks PYTHONPATH=src:oracle uv run --no-project \
+  --with numpy --with scipy --with pytest python -m pytest -q \
+  tests/test_oracle.py::RoutedPijlNetgenConnectivityTests
+# 5 passed, 2 subtests passed
+```
+
+Final exact IHP end-to-end command:
+
+```sh
+PDK_ROOT=/opt/pdks PYTHONPATH=src:oracle uv run --no-project \
+  --with numpy --with scipy python oracle/routed_connectivity.py ihp-sg13g2 \
+  --design designs/inverter/v2/ihp-sg13g2.json --seed 0 \
+  --work-dir $XDG_CACHE_HOME/oracle8099/final-ihp/connectivity \
+  --json $XDG_CACHE_HOME/oracle8099/final-ihp/report.json
+# exit 1 (strict RED retained)
+```
+
+Fresh routed GDS SHA-256 is
+`6142feb4bbd1e98c0ca4722e15c9f6f09cae1a120faa193f81565d54c21cebe1`.
+Positive netgen now completes with `Circuits match uniquely.` and `Netlists
+match uniquely.` and `comparison_log_present=true`, but correctly remains
+`positive.valid=false` and `connectivity_match=false`: its strict pin identity
+has `out` versus `y **Mismatch**`.  The unchanged one-device removal control
+has `mismatch_valid=true`, explicit `Netlists do not match.`, no `Not checked`,
+`negative_control_detected=true`, edit preflight `valid=true`, and
+`source_unchanged=true`.  Its SHA-256 is
+`334b8660a4d74699a30b799eb599da6240f9f6550727f474e32bea5781fde608`.
+The final report therefore remains `valid=false` and the command exits 1.
+The smallest remaining positive owner is the product/reference top-pin
+identity (`out` versus extracted `y`), not netgen suffix dispatch; this record
+does not claim that the wrapper should be renamed or that either name may be
+ignored.
