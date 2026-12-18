@@ -17,7 +17,7 @@ from ..cells.model import CellPart, build_parts
 from ..cells.sequential import SequentialBehavior
 from ..pdk import load as load_pdk
 from .libcheck import check_cell, check_sequential_cell
-from .netlist import Netlist
+from .netlist import Netlist, flatten
 
 MATRIX_SCHEMA = "pijl-silicon-own-engine-family-matrix/1"
 
@@ -82,7 +82,7 @@ def combinational_family_matrix(family: str, *, pdk_root: str = "/opt/pdks",
     netlist = Netlist.load(family, root=pdk_root)
     families = []
     for part in selected:
-        report = _base(part, netlist.cell(part.variants[0].cell))
+        report = _base(part, flatten(netlist, part.variants[0].cell))
         if not report["unsupported_devices"]:
             try:
                 if part.sequential:
@@ -286,7 +286,7 @@ def sequential_family_matrix(family: str, *, pdk_root: str = "/opt/pdks",
     netlist = Netlist.load(family, root=pdk_root)
     families = []
     for part in selected:
-        report = _base(part, netlist.cell(part.variants[0].cell))
+        report = _base(part, flatten(netlist, part.variants[0].cell))
         report.update(initialization_vector_count=0, case_count=0,
                       vector_count=0, cases=[], errors=[])
         if report["unsupported_devices"]:

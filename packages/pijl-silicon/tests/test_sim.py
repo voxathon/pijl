@@ -1480,6 +1480,31 @@ def test_family_matrix_combinational_smoke_and_determinism():
     assert "elapsed" not in json.dumps(first)
 
 
+def test_family_matrix_combinational_recursively_flattens_generated_part():
+    """Hierarchical PDK instances are devices, not unsupported model names."""
+    from pijl_silicon.sim.matrix import combinational_family_matrix
+
+    first = combinational_family_matrix(
+        "sky130", families=["macro_sparecell"], pdk_root="/opt/pdks")
+    second = combinational_family_matrix(
+        "sky130", families=["macro_sparecell"], pdk_root="/opt/pdks")
+    assert json.dumps(first, sort_keys=True) == json.dumps(second, sort_keys=True)
+    assert first["summary"] == {
+        "families": 1, "passed_families": 1, "failed_families": 0,
+        "vectors": 1, "initialization_vectors": 0, "skipped": 0,
+    }
+    report = first["families"][0]
+    assert report["cell"] == "sky130_fd_sc_hd__macro_sparecell"
+    assert report["transistor_count"] == 40
+    assert report["resistor_count"] == 2
+    assert report["unsupported_devices"] == []
+    assert report["errors"] == []
+    assert report["status"] == "pass" and report["ok"]
+    assert report["vectors"] == second["families"][0]["vectors"]
+    assert report["vectors"][0]["expected"]["LO"] == "0"
+    assert report["vectors"][0]["observed"]["LO"] == "0"
+
+
 def test_family_matrix_missing_models_fail_never_skip():
     from pijl_silicon.sim.matrix import _summary
     item = {"ok": False, "status": "fail", "errors": [{"kind": "model-data"}]}
