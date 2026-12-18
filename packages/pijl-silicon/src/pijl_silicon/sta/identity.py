@@ -14,6 +14,31 @@ from typing import Any
 from .model import TimingError
 
 
+def _source_supply_pins(design):
+    """Read pg_pin/LEF USE declarations; never classify by a net-name guess."""
+    from ..pdk import load
+    from ..pdk.cache import read_lef
+    from .model import load_for_pdk
+    try:
+        process = load(design.get("pdk", "gf180mcu"))
+        library = load_for_pdk(process)
+        macros = {m.name: m for m in read_lef(process.cell_lef_path).macros}
+    except (OSError, KeyError):
+        return {}
+    result = {}
+    for cell in design.get("cells", ()):
+        kind = cell.get("kind")
+        try:
+            names = set(library.cell(kind).pg_pins)
+        except TimingError:
+            names = set()
+        macro = macros.get(kind)
+        if macro is not None:
+            names.update(pin.name for pin in macro.pins if pin.use in {"POWER", "GROUND"})
+        result[cell["id"]] = names
+    return result
+
+
 def align_routed_rc_to_design(
     parasitics: Any,
     design: dict[str, Any] | str | os.PathLike[str],
@@ -110,12 +135,28 @@ def align_routed_rc_to_design(
         return f"{prefix}.{logical}"
 
     result = deepcopy(parasitics)
+    supply_pins = _source_supply_pins(design)
+    excluded = set()
+    kept = []
     for record in result["nets"]:
         if not isinstance(record, dict):
             raise TimingError("routed RC alignment found a non-object net record")
         raw_terminals = record.get("terminals")
         if not isinstance(raw_terminals, dict):
             raise TimingError(f"routed RC net {record.get('name')!r} needs a terminals object")
+        def is_supply(terminal):
+            if not isinstance(terminal, str):
+                return False
+            prefix, separator, pin = terminal.rpartition("/")
+            if not separator or prefix not in cells:
+                return False
+            return pin in supply_pins.get(prefix, set()) or cells[prefix].get(pin) in supply_pins.get(prefix, set())
+        # Extraction emits complete rail trees although logical netlists omit
+        # rails.  Drop only records whose every terminal is source-declared
+        # POWER/GROUND; mixed or unknown signal records still fail below.
+        if raw_terminals and all(is_supply(t) for t in raw_terminals):
+            excluded.add(record.get("name"))
+            continue
         mapped = {}
         for terminal, node in raw_terminals.items():
             name = terminal_name(terminal, record.get("name"))
@@ -124,6 +165,16 @@ def align_routed_rc_to_design(
                     f"routed RC net {record.get('name')!r} terminals collide at {name!r}")
             mapped[name] = node
         record["terminals"] = mapped
+        kept.append(record)
+    result["nets"] = kept
+    if excluded:
+        coupling = []
+        for item in result.get("coupling_capacitances", ()):
+            if item.get("from_net") in excluded or item.get("to_net") in excluded:
+                continue
+            coupling.append(item)
+        result["coupling_capacitances"] = coupling
+        result["alignment"] = {"excluded_supply_nets": sorted(excluded)}
     return result
 
 
