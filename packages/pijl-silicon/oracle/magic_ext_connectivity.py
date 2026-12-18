@@ -13,7 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
-import re
+import shlex
 from typing import Iterable
 
 SCHEMA = "pijl-silicon-magic-ext-connectivity/1"
@@ -21,33 +21,17 @@ SCHEMA = "pijl-silicon-magic-ext-connectivity/1"
 # signal semantics.  Body-bias supplies are separate from power and ground.
 POWER = frozenset(("VDD", "VPWR"))
 GROUND = frozenset(("VSS", "VGND"))
-_NODE = re.compile(r"^(?P<name>.+)\s+(?P<y>-?\d+)\s+(?P<x>-?\d+)\s+"
-                   r"(?P<layer>\S+)(?:\s+(?P<tail>.*))?$")
-_SAFE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.#/\[\]-]*$")
-
-
 def _nodes(line: str, *, path: Path, number: int) -> tuple[str, str]:
-    fields = line.split()
-    if len(fields) < 6 or fields[0] != "merge":
-        raise ValueError(f"{path}:{number}: malformed merge record")
-    # Standard merge records contain two node records.  Keep suffixes as part
-    # of each record while locating the second one at its numeric y/x pair.
-    starts = [index for index in range(1, len(fields) - 2)
-              if re.fullmatch(r"-?\d+", fields[index])
-              and re.fullmatch(r"-?\d+", fields[index + 1])]
-    if len(starts) != 2 or starts[0] != 1:
-        raise ValueError(f"{path}:{number}: expected exactly two merge node records")
-    split = starts[1]
-    parsed = []
-    for value in (" ".join(fields[:split]), " ".join(fields[split:])):
-        match = _NODE.fullmatch(value.removeprefix("merge "))
-        if match is None:
-            raise ValueError(f"{path}:{number}: unsupported merge node syntax")
-        name = match.group("name")
-        if not _SAFE.fullmatch(name):
-            raise ValueError(f"{path}:{number}: unsafe or ambiguous node name")
-        parsed.append(name)
-    return parsed[0], parsed[1]
+    try:
+        fields = shlex.split(line, posix=True)
+    except ValueError as error:
+        raise ValueError(f"{path}:{number}: malformed merge quoting: {error}") from error
+    if len(fields) < 3 or fields[0] != "merge" or not all(fields[1:3]):
+        raise ValueError(f"{path}:{number}: expected two merge node names")
+    # Geometry/capacitance suffixes are intentionally irrelevant to graph
+    # connectivity.  shlex preserves Magic's quoted hierarchical identities;
+    # never split node names at spaces or infer coordinates from them.
+    return fields[1], fields[2]
 
 
 def analyze(files: Iterable[Path], *, top: str) -> dict:
@@ -67,23 +51,30 @@ def analyze(files: Iterable[Path], *, top: str) -> dict:
             if not fields:
                 continue
             if fields[0] == "version":
-                if len(fields) != 2 or fields[1] != "5.2" or version is not None:
-                    raise ValueError(f"{path}:{number}: unsupported ext version")
+                if len(fields) != 2 or not fields[1] or version is not None:
+                    raise ValueError(f"{path}:{number}: malformed or duplicate ext version")
                 version = fields[1]
             elif fields[0] == "merge":
                 a, b = _nodes(raw, path=path, number=number)
                 names.update((a, b))
                 edges.append((a, b, path.name, number))
             elif fields[0] == "use":
-                if len(fields) < 4:
+                if len(fields) < 3:
                     raise ValueError(f"{path}:{number}: malformed use record")
                 names.add(f"{fields[1]}_{fields[2]}")
-            elif fields[0] == "port" and path.name == f"{top}.ext":
-                if len(fields) < 3:
-                    raise ValueError(f"{path}:{number}: malformed port record")
-                names.add(fields[1])
+            elif fields[0] in ("port", "node", "substrate") and path.name == f"{top}.ext":
+                # Node names are quoted in real Magic 8.3 output.
+                try:
+                    tokens = shlex.split(raw, posix=True)
+                except ValueError as error:
+                    raise ValueError(f"{path}:{number}: malformed node quoting: {error}") from error
+                if len(tokens) < 2 or not tokens[1]:
+                    raise ValueError(f"{path}:{number}: malformed node/port record")
+                names.add(tokens[1])
         if version is None:
-            raise ValueError(f"{path}: missing ext version 5.2")
+            raise ValueError(f"{path}: missing ext version")
+    if not any(path.name == f"{top}.ext" for path in paths):
+        raise FileNotFoundError(f"top raw EXT is absent: {top}.ext")
 
     parent = {name: name for name in names}
 

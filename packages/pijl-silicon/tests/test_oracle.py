@@ -3447,33 +3447,45 @@ class MagicExtConnectivityTests(unittest.TestCase):
 
     def test_raw_ext_supply_short_and_historical_red(self):
         self.assertTrue((ORACLE / "wake635_physical_ladder/inputs").is_dir())
+        physical_inputs = Path(os.environ.get(
+            "PIJL_PHYSICAL_INPUTS", ORACLE / "wake635_physical_ladder/inputs"))
         result = self.module.analyze(
             sorted((physical_inputs / "raw-ext").glob("*.ext")), top="half_adder")
         shorts = result["power_ground_shorts"]
         self.assertEqual(len(shorts), 1)
-        self.assertEqual(shorts[0]["ports"], ["VDD", "VSS"])
-        self.assertIn("gf180mcu_fd_sc_mcu7t5v0__and2_1_0/VSS", shorts[0]["members"])
+        self.assertNotIn("VDD", shorts[0]["members"])
+        self.assertIn("VSS", shorts[0]["members"])
+        self.assertIn("gf180mcu_fd_sc_mcu7t5v0__and2_1_0/VDD", shorts[0]["power_nodes"])
+        self.assertIn("gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/VSS", shorts[0]["ground_nodes"])
         self.assertIn("gf180mcu_fd_sc_mcu7t5v0__and2_1_0/VDD", shorts[0]["members"])
-        self.assertTrue(result["opposite_top_rails_short"])
+        self.assertFalse(result["opposite_top_rails_short"])
 
     def test_no_short_and_unresolved_merge(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / "top.ext").write_text(
-                "use TOP u0\nmerge u0/VDD VDD 0 1 1 1 1 0\n"
+                "version 8.3\nuse TOP 1 u0\nmerge u0/VDD VDD 0 1 1 1 1 0\n"
                 "merge u0/UNKNOWN missing 0 1 1 1 1 0\n", encoding="utf-8")
             (root / "TOP.ext").write_text(
-                "port VDD 1 nwell 0 0 1 1 metal1\n"
+                "version 8.3\nport VDD 1 nwell 0 0 1 1 metal1\n"
                 "port VSS 2 nwell 0 0 1 1 metal1\n", encoding="utf-8")
             result = self.module.analyze(sorted(root.glob("*.ext")), top="top")
             self.assertFalse(result["power_ground_shorts"])
             self.assertFalse(result["opposite_top_rails_short"])
             (root / "top.ext").write_text(
-                "use TOP u0\nmerge u0/VDD VSS 0 1 1 1 1 0\n", encoding="utf-8")
+                "version 8.3\nuse TOP 1 u0\nmerge u0/VDD VSS 0 1 1 1 1 0\n", encoding="utf-8")
             result = self.module.analyze(sorted(root.glob("*.ext")), top="top")
-            self.assertEqual(result["power_ground_shorts"][0]["members"], ["VDD", "VSS"])
+            self.assertEqual(result["power_ground_shorts"][0]["members"], ["VSS", "u0/VDD"])
+            self.assertFalse(result["opposite_top_rails_short"])
+            (root / "top.ext").write_text(
+                "version 8.3\nuse TOP 1 u0\nmerge u0/VDD VSS 0 1 1 1 1 0\n"
+                "merge u0/VDD VDD 0 1 1 1 1 0\n", encoding="utf-8")
+            result = self.module.analyze(sorted(root.glob("*.ext")), top="top")
+            self.assertTrue(result["opposite_top_rails_short"])
 
     def test_missing_raw_ext_fails_closed(self):
         with tempfile.TemporaryDirectory() as temporary:
-            with self.assertRaises(FileNotFoundError):
+            with self.assertRaises(ValueError):
                 self.module.analyze([], top="top")
+            with self.assertRaises(FileNotFoundError):
+                self.module.analyze([Path(temporary) / "missing.ext"], top="top")

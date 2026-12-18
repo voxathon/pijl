@@ -4605,3 +4605,44 @@ the removed-device control remains valid.  This is a product extraction
 supply-net identity question for the extraction owner, not permission to
 equate well/supply nodes in the reference.  No stage/parity/freeze/score or
 sign-off claim.
+
+## OQ-027 update — exact-main GF180 half_adder physical RED has a raw-EXT rail-short cause (oracle/fd24)
+
+Bound to exact main `efa9194a631d6a6efe858fec35a16ad9f4d889ed` and read-only
+`PDK_ROOT=/opt/pdks`, the checked-in real GDS (SHA-256
+`4ee04aeabaa2d52613b0da55b356fff52db43bf3ba8d4328c83404ddf1a39033`) and
+routed DEF (SHA-256 `75682dda9553ba91f29a9fc830e7f262caa95d9006262a58d129f817a04f614a`)
+were replayed with the preceding OQ-027 command and a fresh evidence directory.
+Before adding the diagnostic it again returned rc=1: Magic `drc(fast)` = 20
+(one overlap, 13 M1.2a, six M1.1), `lvs_match=false`, and
+`negative_control_detected=true`. The fresh flattened Magic extraction is
+byte-identical to the retained `physical/top_magic_extract.spice` (SHA-256
+`39bed2906743c7aa0839bd029f7170358b4a7a66d38fb6829e70306236475114`).
+
+Magic raw `.ext` observations identify a **physical power/ground short**, not a
+netgen pin-order or tolerance issue. `half_adder.ext:120-121` records
+`xor2_1_0/VSS <-> and2_1_0/VDD` and `and2_1_0/VDD <-> VSS`; `xor2_1_0/VDD`
+is separately joined to top `VDD`, while `and2_1_0/VSS` stays instance-local.
+Netgen independently shows equal device counts (16 each) but 14 physical nets
+versus 16 reference nets and opposite supply fanouts. This historical GDS
+predates main: its `and2 FS` / `xor2 FN` instances were written by the old
+orientation table (`FN=(180°,mirror)`, `FS=(0°,mirror)`), which reverses those
+cells' VDD/VSS vertical placement. Main already has the source correction
+`FN=(0°,mirror)`, `FS=(180°,mirror)` from `2d2eef67`; this investigation did
+not alter product geometry or declare the new table sufficient.
+
+Current-main half_adder cannot yet provide a replacement physical GDS: exact
+main place returned rc=0, then route returned rc=1 with
+`net __port/half_adder/1/0 cannot reach its terminals ...` before routed DEF,
+GDS or route JSON. Thus the owner-specific disposition is (1) old-GDS cause:
+the already-corrected route GDS reflection table; (2) current-main blocker:
+upstream route pin-reach/terminal access, for the route owner. No product,
+fixture, tolerance, PDK, score or sign-off change was made.
+
+The bounded oracle repair adds `magic_ext_connectivity.py`, a fail-closed
+parser/union-find over raw hierarchical Magic `merge` records (including quoted
+Magic 8.3 names), reporting named power/ground components and exact source
+lines. `physical_lvs_ladder.py` now retains that diagnostic as an independent
+RED alongside DRC/netgen; it never treats the diagnostic as LVS or converts a
+failure into a pass. Focused controls cover this real merge chain, no-short and
+opposite-rail controls, missing/malformed input and summary preservation.
