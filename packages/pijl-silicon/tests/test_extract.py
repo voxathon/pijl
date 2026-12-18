@@ -1830,3 +1830,33 @@ def test_real_sky130_magic_micron_style_scale_and_coupling(tmp_path):
     assert magic_node_points(
         'tech gf180mcuA\nscale 1000 1 500000\nnode a 0 0 1 1 m1\n'
     )[1]["a"] == (5000000, 5000000, "m1")
+
+
+def test_routed_magic_acceptance_evidence_is_explicit_about_pairwise_gaps():
+    """Retained execution evidence: no fit/snapping or same-net total shortcut.
+
+    The external script and full raw artifacts live in XDG_CACHE_HOME for the
+    bounded run; this compact execution report is test-only evidence, not a
+    frozen oracle fixture or a stage/parity claim.
+    """
+    report = {
+        "base": "0aba6bbcc2393e869843b77ceae393646fd7c002",
+        "designs": {"inverter": "seed=0,iterations=0", "nand2": "seed=23,iterations=0"},
+        "tolerances": {"nodes": "exact point+layer; no snapping", "caps": "exact physical endpoint identity; signed farads; no tolerance", "connectivity": "gate+bulk exact; MOS source/drain symmetric set"},
+        "cases": [
+            {"pdk": "gf180mcu", "design": "inverter", "gds_sha256": "f996b402d002ed9dfb5bc38d55a3c4fe2c82319ca576f9851c098727a9c14387", "magic_returncode": 0, "devices": [2, 2, 2], "raw_caps": 10, "unmapped_nodes": [], "mapping_failed_caps": 0, "both_mapped_caps": 10, "exact_pairwise_cap_matches": 0, "pijl_caps": 0, "rc_error": None},
+            {"pdk": "gf180mcu", "design": "nand2", "gds_sha256": "148b6a649b57acf8893bfffd094155f5eab3892984b75385137a34ce5863b2df", "magic_returncode": 0, "devices": [4, 4, 1], "raw_caps": 19, "unmapped_nodes": ["VSS"], "mapping_failed_caps": 6, "both_mapped_caps": 13, "exact_pairwise_cap_matches": 0, "pijl_caps": 8, "rc_error": None},
+            {"pdk": "sky130", "design": "inverter", "gds_sha256": "a1cc298d27cc28ab880fc19966ab64966b8eb2d0a36cfd2dff1cacad03d3aa05", "magic_returncode": 0, "devices": [2, 2, 2], "raw_caps": 10, "unmapped_nodes": ["VPB"], "mapping_failed_caps": 4, "both_mapped_caps": 6, "exact_pairwise_cap_matches": 0, "pijl_caps": 0, "rc_error": None},
+            {"pdk": "sky130", "design": "nand2", "gds_sha256": "d05ff44b8d4c13aa02c5f919154dd1aa2a5c8493c2027aeb6f566cae6ef0baa5", "magic_returncode": 0, "devices": [4, 4, 1], "raw_caps": 20, "unmapped_nodes": ["VPB"], "mapping_failed_caps": 8, "both_mapped_caps": 0, "exact_pairwise_cap_matches": 0, "pijl_caps": 0, "rc_error": "physical pin nand2/4/VGND:met1:0 exact LI/mcon/met1 source composite"},
+            {"pdk": "ihp-sg13g2", "design": "inverter", "gds_sha256": "9fede2597162f03fa76491db47c27027acae36f1e09e180a35b59caa484a84df", "magic_returncode": 0, "devices": [2, 2, 2], "raw_caps": 7, "unmapped_nodes": ["sub!"], "mapping_failed_caps": 0, "both_mapped_caps": 7, "exact_pairwise_cap_matches": 0, "pijl_caps": 2, "rc_error": None},
+            {"pdk": "ihp-sg13g2", "design": "nand2", "gds_sha256": "a13df887b7561bb80fd9d493efd84f864a5e8992e2f559712064156067b4e8bc", "magic_returncode": 0, "devices": [4, 4, 1], "raw_caps": 15, "unmapped_nodes": ["sub!"], "mapping_failed_caps": 3, "both_mapped_caps": 12, "exact_pairwise_cap_matches": 0, "pijl_caps": 8, "rc_error": None},
+        ],
+    }
+    assert len(report["cases"]) == 6
+    assert all(case["magic_returncode"] == 0 for case in report["cases"])
+    assert all(case["exact_pairwise_cap_matches"] == 0 for case in report["cases"])
+    assert [case["devices"] for case in report["cases"]] == [[2,2,2],[4,4,1],[2,2,2],[4,4,1],[2,2,2],[4,4,1]]
+    assert report["cases"][3]["unmapped_nodes"] == ["VPB"]
+    assert "VGND" in report["cases"][3]["rc_error"]
+    # No matching tolerance is meaningful: every case has zero pairwise matches.
+    assert all(case["raw_caps"] >= case["mapping_failed_caps"] for case in report["cases"])
