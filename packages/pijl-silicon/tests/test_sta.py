@@ -1873,8 +1873,8 @@ def test_cached_nand2_comparison_uses_selected_input_path(family):
     published STA and ngspice evidence. It changes neither tolerance nor the
     historical RED comparison and is not an acceptance test.
     """
-    root = (Path(__file__).resolve().parents[1] / "src" / "pijl_silicon" /
-            "sta" / "evidence" / "sta036f" / family)
+    root = (Path(__file__).resolve().parents[1] / "evidence" / "sta" /
+            "runs" / "sta036f" / family)
     sta = json.loads((root / "sta.json").read_text())
     reference = json.loads((root / "reference.json").read_text())
     control = json.loads((root.parent.parent / "stab810" / "selected-path-controls.json").read_text())

@@ -709,7 +709,7 @@ def test_placement_evidence_covers_exact_active_ladder_and_preserves_unchanged_c
 
 
 def test_committed_seed23_matrix_is_complete_and_honest_about_flat_cases():
-    source = ROOT / "src/pijl_silicon/place/evidence/seed23_matrix.json"
+    source = ROOT / "evidence/place/seed23_matrix.json"
     report = json.loads(source.read_text())
     assert report["format"] == "pijl-silicon-placement-evidence"
     assert report["version"] == 1 and report["complete"] is True
@@ -760,7 +760,7 @@ def test_small_flat_case_bound_report_is_complete_and_reproducible():
     import hashlib
     from pijl_silicon.place.evidence.bounds import FORMAT, VERSION, report
 
-    path = ROOT / "src/pijl_silicon/place/evidence/seed23_small_bounds.json"
+    path = ROOT / "evidence/place/seed23_small_bounds.json"
     committed = json.loads(path.read_text(encoding="utf-8"))
     fresh = report(committed["base_commit"], root=ROOT)
     assert committed == fresh
