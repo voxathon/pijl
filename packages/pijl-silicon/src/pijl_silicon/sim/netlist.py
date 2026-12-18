@@ -49,20 +49,27 @@ class Subcircuit:
     name: str
     pins: tuple[str, ...]
     instances: list[Instance] = field(default_factory=list)
+    source_reconciliation: tuple[Mapping[str, str], ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {"name": self.name, "pins": list(self.pins),
-                "instances": [item.to_dict() for item in self.instances]}
+                "instances": [item.to_dict() for item in self.instances],
+                "source_reconciliation": [dict(item) for item in self.source_reconciliation]}
 
 
 @dataclass
 class Netlist:
     subcircuits: dict[str, Subcircuit]
     source: str | None = None
+    reference: "Netlist | None" = None
 
     def subcircuit(self, name: str) -> Subcircuit:
         try:
-            return self.subcircuits[name.lower()]
+            circuit = self.subcircuits[name.lower()]
+            if self.reference is not None:
+                from .source import reconcile_subcircuit
+                circuit = reconcile_subcircuit(circuit, self.reference.subcircuit(name))
+            return circuit
         except KeyError as exc:
             raise KeyError(f"unknown SPICE subcircuit {name!r}") from exc
 
@@ -71,7 +78,17 @@ class Netlist:
     def load(cls, pdk: str, *, root: str | Path | None = None) -> "Netlist":
         """Read the shipped standard-cell SPICE source through the pinned PDK."""
         from ..pdk import load
-        return read_spice(load(pdk, root=root).oracle["cell_spice"])
+        source = load(pdk, root=root).oracle["cell_spice"]
+        netlist = read_spice(source)
+        if pdk == "sky130":
+            reference = source.parent.parent / "cdl" / source.with_suffix(".cdl").name
+            if reference.is_file():
+                # Both files are independently shipped PDK inputs.  A second
+                # source is consulted only by the complete, fail-closed
+                # device-isomorphism check; ordinary SPICE cells are returned
+                # byte-for-byte as parsed and no PDK file is edited.
+                netlist.reference = read_spice(reference)
+        return netlist
 
     def cell(self, name: str) -> "CellGraph":
         return CellGraph.from_subcircuit(self.subcircuit(name))
@@ -88,11 +105,13 @@ class Netlist:
 _NMOS = frozenset({
     "nmos", "nfet", "nfet_05v0", "sg13_lv_nmos", "sg13_hv_nmos",
     "sky130_fd_pr__nfet_01v8", "sky130_fd_pr__special_nfet_01v8",
+    "nfet_01v8", "special_nfet_01v8",
 })
 _PMOS = frozenset({
     "pmos", "pfet", "pfet_05v0", "sg13_lv_pmos", "sg13_hv_pmos",
     "sky130_fd_pr__pfet_01v8", "sky130_fd_pr__pfet_01v8_hvt",
     "sky130_fd_pr__special_pfet_01v8_hvt",
+    "pfet_01v8", "pfet_01v8_hvt", "special_pfet_01v8_hvt",
 })
 
 
@@ -359,8 +378,8 @@ def parse_spice(text: str, *, source: str | None = None) -> Netlist:
 
 def read_spice(path: str | Path) -> Netlist:
     path = Path(path)
-    return Netlist(parse_spice(path.read_text(encoding="utf-8"), source=str(path)).subcircuits,
-                   str(path))
+    parsed = parse_spice(path.read_text(encoding="utf-8"), source=str(path))
+    return Netlist(parsed.subcircuits, str(path), parsed.reference)
 
 
 def cell_graph(source: str | Path | Netlist, cell: str) -> CellGraph:

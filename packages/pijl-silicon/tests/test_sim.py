@@ -9,11 +9,11 @@ import pytest
 from pijl_silicon.pdk import load
 from pijl_silicon.sim.diagnose import real_cell_dc_report, compare_independent_dc, report_json
 from pijl_silicon.sim import (
-    Logic, Netlist, NetlistError, flatten, parse_spice, read_spice, simulate,
+    CellGraph, Logic, Netlist, NetlistError, flatten, parse_spice, read_spice, simulate,
     simulate_events, transistor_parts, candidate_vectors, read_events,
 )
 from pijl_silicon.sim.mapped import simulate_mapped
-from pijl_silicon.sim.engine import INPUT_STRENGTH
+from pijl_silicon.sim.engine import INPUT_STRENGTH, SwitchSimulator
 from pijl_silicon.sim import matrix
 
 
@@ -2103,3 +2103,87 @@ def test_real_sky130_backup_power_is_driven_not_a_floating_output():
     assert unpowered.value("Y") is Logic.LOW
     with pytest.raises(NetlistError, match="no path to a logic supply"):
         simulate(graph, {"A": 0, "KAPWR": "X"})
+
+
+def test_shipped_sky130_sources_reconcile_unique_floating_rail_connection():
+    from pijl_silicon.sim.source import equivalent_device_network, reconcile_subcircuit
+
+    spice = Netlist.load("sky130", root="/opt/pdks")
+    assert spice.reference is not None
+    name = "sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_4"
+    raw_spice = read_spice(spice.source)
+    original = raw_spice.subcircuit(name)
+    reference = spice.reference.subcircuit(name)
+    assert not equivalent_device_network(original, reference)
+    repaired = reconcile_subcircuit(original, reference)
+    assert repaired.source_reconciliation == (
+        {"internal_net": "a_424_82#", "supply_pin": "VGND", "reference": name},
+    )
+    assert equivalent_device_network(repaired, reference)
+    changed = [(old.name, old.nodes, new.nodes) for old, new in
+               zip(original.instances, repaired.instances) if old != new]
+    assert len(changed) == 9
+    assert all(old.name == new.name and old.model == new.model and
+               old.parameters == new.parameters and old.line == new.line
+               for old, new in zip(original.instances, repaired.instances))
+    graph = CellGraph.from_subcircuit(repaired)
+    assert not graph.unsupported
+    simulator = SwitchSimulator(graph, power={"LOWLVPWR": 1})
+    observed = []
+    for value in (0, 1):
+        simulator.reset()
+        snapshot = simulator.settle({"A": value})
+        assert snapshot.converged
+        observed.append(snapshot.outputs["X"])
+    assert observed == ["0", "1"]
+
+    # No unique CDL-proven alias means no source mutation, even for the
+    # target cell when its independent reference is deliberately altered.
+    damaged = parse_spice("""
+    .subckt sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_4 A LOWLVPWR VGND VNB VPB VPWR X
+    m0 X A VPWR VPB pfet_01v8_hvt w=1u l=0.15u
+    .ends
+    """).subcircuit(name)
+    assert reconcile_subcircuit(original, damaged) is original
+
+    assert spice.subcircuit(name).source_reconciliation
+    for control in ("sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_tap_4",
+                    "sky130_fd_sc_hd__lpflow_lsbuf_lh_hl_isowell_tap_4",
+                    "sky130_fd_sc_hd__inv_1"):
+        original_control = raw_spice.subcircuit(control)
+        assert reconcile_subcircuit(original_control, spice.reference.subcircuit(control)) is original_control
+
+
+def test_source_reconciliation_preserves_x_and_rejects_bad_aliases():
+    from pijl_silicon.sim.source import reconcile_subcircuit
+
+    floating = parse_spice("""
+    .subckt passive a vdd vss x
+    xp x a vdd vdd pfet_05v0 w=1u l=0.5u
+    xn x a floating vss nfet_05v0 w=1u l=0.5u
+    .ends
+    """).subcircuit("passive")
+    reference = parse_spice("""
+    .subckt passive a vdd vss x
+    mp x a vdd vdd pfet_05v0 w=1u l=0.5u
+    mn x a vss vss nfet_05v0 w=1u l=0.5u
+    .ends
+    """).subcircuit("passive")
+    repaired = reconcile_subcircuit(floating, reference)
+    assert repaired.source_reconciliation[0]["internal_net"] == "floating"
+    assert repaired.source_reconciliation[0]["supply_pin"] == "vss"
+    for value in (0, 1, "X"):
+        simulator = SwitchSimulator(CellGraph.from_subcircuit(repaired), power={"vdd": 1, "vss": 0})
+        snapshot = simulator.settle({"a": value})
+        expected = {0: "1", 1: "0", "X": "X"}[value]
+        assert snapshot.converged and snapshot.outputs["x"] == expected
+
+    # The complete-network comparison independently rejects the opposite rail.
+    from dataclasses import replace
+    wrong_alias = replace(floating, instances=[
+        replace(item, nodes=tuple("vdd" if node == "floating" else node
+                                  for node in item.nodes))
+        for item in floating.instances])
+    from pijl_silicon.sim.source import equivalent_device_network
+    assert not equivalent_device_network(wrong_alias, reference)
+    assert equivalent_device_network(repaired, reference)
