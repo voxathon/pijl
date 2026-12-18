@@ -41,7 +41,7 @@ fixture. The physical evidence driver refuses to overwrite its evidence
 directory. `UV_PROJECT_ENVIRONMENT` may point to a writable uv environment.
 
 ```sh
-export PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1
+export PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src
 W="$PWD/.reproduce-wake635-half23"
 mkdir "$W"
 uv run --no-project --with numpy --with scipy python -m pijl_silicon.cli \
@@ -94,3 +94,16 @@ mismatches, not oracle tolerance or comparison semantics. No ripple4 GDS was
 created or inferred from its netlist. The known upstream seed23 negotiated-route
 nonconvergence remains upstream RED. No PDK file, protected artifact, tolerance,
 design, SKIPPED ledger, RUN-LOG, or sign-off was changed.
+
+## Independent replay of the committed input
+
+Before handoff, the exact checked-in GDS/DEF command above was replayed into a
+new cache directory. It returned 1 and reproduced DRC=20, `lvs_match=false`,
+`negative_control_detected=true`; no count changed. The 23 files listed in
+`MANIFEST.json` were then rehashed with zero byte-count or SHA-256 mismatches.
+Input GDS SHA-256 is
+`4ee04aeabaa2d52613b0da55b356fff52db43bf3ba8d4328c83404ddf1a39033`,
+placed DEF is `d7860b3ef7ca5e2286c41e56f7db4d24e86f09f252c60e950437bd4fbf6c849e`,
+and routed DEF is `75682dda9553ba91f29a9fc830e7f262caa95d9006262a58d129f817a04f614a`.
+The mapped design is `cf81182b7fa9175b4f66ecdbec6f6c5ae6afa3d8931f56057185bcf7abc32992`.
+The sole conditional Magic worker is released with this evidence handoff.

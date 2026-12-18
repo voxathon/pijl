@@ -4190,3 +4190,42 @@ Source SHA-256 values used for this exact evidence:
 6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3  sky130_fd_sc_hd.spice
 17c208a699228f5acb87bf59c09c22a4c4d3937b6766b4957737d34e8e075f64  sky130.lib.spice
 ```
+
+
+## OQ-027 update — real GF180 half_adder physical ladder is RED (oracle/3347)
+
+Bound main `af8d15c6df1ee70c8c80e42957b8c470f047a4a0`, a real
+`half_adder/v2` seed-23 route produced four routed nets and zero unrouted nets.
+The routed GDS is not treated as a physical pass. The independent mapped-netlist
+netgen control passed its unique-match and one-device-open checks, but the actual
+routed GDS had **20 Magic `drc(fast)` violations** and **no native netgen physical
+unique match**. Magic extraction completed, and the physical removed-device
+control was explicitly detected; neither fact repairs the positive LVS mismatch.
+The one overlap, 13 M1.2a spacing and six M1.1 width markers are preserved with
+coordinates in `oracle/wake635_physical_ladder`.
+
+Replay the checked-in real routed input from `packages/pijl-silicon` with a new
+output directory:
+
+```sh
+PDK_ROOT=/opt/pdks python3 oracle/physical_lvs_ladder.py \
+  --gds oracle/wake635_physical_ladder/inputs/half_adder.v2.seed23.gds \
+  --design designs/half_adder/v2/gf180mcu.json \
+  --routed-def oracle/wake635_physical_ladder/inputs/half_adder.v2.seed23.routed.def \
+  --evidence-dir "$XDG_CACHE_HOME/half23-replay/evidence" \
+  --json "$XDG_CACHE_HOME/half23-replay/summary.json"
+```
+
+Observed rc=1 on both initial execution and independent replay: DRC=20,
+`lvs_match=false`, `negative_control_detected=true`. The mapped-netlist-only
+command `python3 oracle/netlist_lvs_ladder.py --family gf180mcu --design
+designs/half_adder/v2/gf180mcu.json --evidence-dir <new-dir>` returned 0, but
+is explicitly not physical closure. Exact tool runtimes, input/source hashes,
+raw logs and commands are in the evidence README/MANIFEST. The next owner is
+routing/GDS generation, not netgen predicate or tolerance changes.
+
+`ripple_adder_4` was not attempted because no real routed seed-23 result exists
+on the bound main; upstream negotiated routing remains nonconvergent. No GDS
+was manufactured and route nonconvergence was not called a pass. This is a
+new RED physical observation, not a fixture freeze, skip, stage disposition,
+or proctor sign-off.
