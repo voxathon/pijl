@@ -1620,6 +1620,26 @@ def test_real_sky130_routed_supply_met1_composite_source_planes(tmp_path):
         "VPWR": ("VPWR", "inverter/3/VPWR:met1:0"),
     }
 
+    # A NAND2 rail is a notched Manhattan LI polygon, not its bounding box.
+    # Its exact LEF centre still has one LI region, one MCON cut and the PIN.
+    nand2_design = json.loads(Path("designs/nand2/v3/sky130.json").read_text())
+    nand2_document = defio.parse(def_text(place(process, nand2_design,
+                                                seed=0, iterations=0)))
+    nand2_source = tmp_path / "nand2.gds"
+    nand2_routed = route_file(nand2_document, process, seed=0,
+                              gds_output=nand2_source)
+    nand2_rc = extract_routed_rc(nand2_routed, nand2_source, process)
+    attachments = {item["net"]: item["source_attachment"]
+                   for item in nand2_rc["physical_pin_nodes"]}
+    assert set(attachments) == {"VGND", "VPWR"}
+    for name in ("VGND", "VPWR"):
+        attachment = attachments[name]
+        assert attachment["kind"] == "li1+mcon+met1-pin"
+        assert "li1_box_nm" not in attachment
+        assert len(attachment["li1_regions_nm"]) > 1
+        assert len(attachment["mcon_box_nm"]) == 4
+        assert len(attachment["met1_pin_point_nm"]) == 2
+
 
 @pytest.mark.slow
 def test_real_sky130_routed_supply_composite_rejects_every_missing_plane(tmp_path):
