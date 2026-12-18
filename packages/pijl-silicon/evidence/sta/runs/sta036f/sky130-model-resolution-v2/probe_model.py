@@ -64,7 +64,7 @@ def sky130_model_resolution(sub, tt_text=None, sources=None):
     resolution = {}
     for model in sorted(set(models)):
         source = SKY130_SPICE / f"{model}__tt.pm3.spice"
-        if source not in includes:
+        if source.resolve() not in includes:
             raise ValueError(f"{model} source is not included by installed tt: {source}")
         text = source.read_text() if sources is None else sources[model]
         wrapper = re.search(r"^\.subckt\s+" + re.escape(model) + r"\s+d\s+g\s+s\s+b\s*$", text, re.M)

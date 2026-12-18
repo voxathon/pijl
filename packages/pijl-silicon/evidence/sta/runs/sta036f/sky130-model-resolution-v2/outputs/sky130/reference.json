@@ -1,0 +1,191 @@
+{
+  "binding": {
+    "A": "n0",
+    "VGND": "vss",
+    "VNB": "vnb",
+    "VPB": "vpb",
+    "VPWR": "vdd",
+    "Y": "n5"
+  },
+  "cell": "sky130_fd_sc_hd__inv_1",
+  "cell_id": "inverter/3",
+  "command": [
+    "/usr/bin/ngspice",
+    "-b",
+    "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-sta-evidence-a795/packages/pijl-silicon/evidence/sta/runs/sta036f/sky130-model-resolution-v2/outputs/sky130/reference.cir"
+  ],
+  "cwd": "/opt/pdks/sky130A/libs.tech/ngspice",
+  "derate": 1.0,
+  "design": "inverter",
+  "fall_s": [
+    1e-09,
+    1.025e-09
+  ],
+  "family": "sky130",
+  "input_slew_s": 1.0000000000000001e-11,
+  "inputs": {
+    "aligned-rc.json": "d69a5294ae959931d4c9645d49d340b6fccd53a819ee59b6a91b6cfafa44f7c5",
+    "extracted.spice": "d590351f0bf9a8cc1b6ffe7049763b033b317c7c4710d661f405d2cb6e83fcfd",
+    "rc.json": "6201433817221c14216a773f9266b295350ffb1b9ed40d2d1c0b9bb5ce0e968c",
+    "routed.gds": "a1cc298d27cc28ab880fc19966ab64966b8eb2d0a36cfd2dff1cacad03d3aa05",
+    "sta.json": "afc434c673bb18702f5ad651a8d6660ea416b31a534316355faf560b99e0b8cf"
+  },
+  "ngspice_log_sha256": "11d5f0c8924c9d6ae8fb4a4237a1394917ca5be6e15ff959eb6716aba9ad1cc6",
+  "observed_nodes": {
+    "a": "n0",
+    "i": "n4",
+    "y": "n5",
+    "zn": "n10"
+  },
+  "output_load_f": 5e-16,
+  "output_loads_f": {
+    "y": 5e-16
+  },
+  "output_pin": "Y",
+  "pin_map": {
+    "a": "A",
+    "out": "Y"
+  },
+  "ports": [
+    "VGND",
+    "VPWR",
+    "Y",
+    "A",
+    "VNB",
+    "VPB"
+  ],
+  "reference_inputs": {
+    "extracted.spice": "d590351f0bf9a8cc1b6ffe7049763b033b317c7c4710d661f405d2cb6e83fcfd",
+    "rc.json": "6201433817221c14216a773f9266b295350ffb1b9ed40d2d1c0b9bb5ce0e968c",
+    "reference.cir": "aedd4049b2fd83fd4de5fb83fefdfa14cc39ce34535ef074efb14a6f77c02e4a",
+    "routed.gds": "a1cc298d27cc28ab880fc19966ab64966b8eb2d0a36cfd2dff1cacad03d3aa05",
+    "wave.dat": "cb1ac3108e1431415c94622b894e02d5ddd9c3380e9368ad92d6c64553f6805e"
+  },
+  "references": {
+    "fall": {
+      "cell_delay_s": 2.0359279708765028e-11,
+      "cell_input50_s": 1.0125024101124502e-09,
+      "cell_output50_s": 1.0328616898212152e-09,
+      "crossings_s": {
+        "a": {
+          "30": 1.0174999999999998e-09,
+          "50": 1.0125e-09,
+          "70": 1.0075e-09
+        },
+        "i": {
+          "30": 1.017502410111111e-09,
+          "50": 1.0125024101124502e-09,
+          "70": 1.0075024101522786e-09
+        },
+        "y": {
+          "30": 1.0293044422937732e-09,
+          "50": 1.0328583122781381e-09,
+          "70": 1.0370506842123114e-09
+        },
+        "zn": {
+          "30": 1.0293078205781697e-09,
+          "50": 1.0328616898212152e-09,
+          "70": 1.0370540621954148e-09
+        }
+      },
+      "input50_s": 1.0125e-09,
+      "input_rc_delay_s": 2.41011245022361e-15,
+      "output_rc_delay_s": -3.377543077086075e-15,
+      "output_slew_s": 7.746241918538207e-12,
+      "path_delay_s": 2.0358312278138165e-11,
+      "port_output50_s": 1.0328583122781381e-09
+    },
+    "rise": {
+      "cell_delay_s": 1.2185444306303978e-11,
+      "cell_input50_s": 1.1250241011245005e-10,
+      "cell_output50_s": 1.2468785441875403e-10,
+      "crossings_s": {
+        "a": {
+          "30": 1.075e-10,
+          "50": 1.125e-10,
+          "70": 1.175e-10
+        },
+        "i": {
+          "30": 1.0750241012182277e-10,
+          "50": 1.1250241011245005e-10,
+          "70": 1.175024101388889e-10
+        },
+        "y": {
+          "30": 1.2636832035150374e-10,
+          "50": 1.2468447838444454e-10,
+          "70": 1.2279853014506786e-10
+        },
+        "zn": {
+          "30": 1.2637168641279989e-10,
+          "50": 1.2468785441875403e-10,
+          "70": 1.2280190840359263e-10
+        }
+      },
+      "input50_s": 1.125e-10,
+      "input_rc_delay_s": 2.410112450055589e-15,
+      "output_rc_delay_s": -3.3760343094973976e-15,
+      "output_slew_s": 3.5697902064358872e-12,
+      "path_delay_s": 1.2184478384444536e-11,
+      "port_output50_s": 1.2468447838444454e-10
+    }
+  },
+  "returncode": 0,
+  "rise_s": [
+    1e-10,
+    1.25e-10
+  ],
+  "route_metrics": {
+    "drc": {
+      "agree": null,
+      "oracle": null,
+      "ours": null
+    },
+    "gds_output": "routed.gds",
+    "lvs": {
+      "pass": null
+    },
+    "routed_nets": 2,
+    "routing_algorithm": "obstruction-aware-gridded-astar-v2",
+    "unrouted_nets": 0,
+    "via_count": 2,
+    "wirelength_dbu": 7220,
+    "wirelength_um": 3.61
+  },
+  "schema": "pijl-silicon-nonforbidden-extracted-ngspice/1",
+  "selected_input": "a",
+  "selected_output": "y",
+  "sky130_model_resolution": {
+    "devices": [
+      "sky130_fd_pr__nfet_01v8",
+      "sky130_fd_pr__pfet_01v8_hvt"
+    ],
+    "method": "installed-native-wrappers; numeric scaled l/w; no copied bins; no ng_nomodcheck",
+    "models": {
+      "sky130_fd_pr__nfet_01v8": {
+        "bin_count": 180,
+        "included_by": "/opt/pdks/sky130A/libs.tech/ngspice/corners/tt.spice",
+        "included_by_sha256": "961b2e4f381bb8a6306a16840afacd8772b400b42cd4dee6c284d58e03983d9d",
+        "model_type": "nmos",
+        "native_wrapper": "sky130_fd_pr__nfet_01v8",
+        "source": "/opt/pdks/sky130A/libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_01v8__tt.pm3.spice",
+        "source_sha256": "459eca963a134574cf7c842ad6d3814e7e0752bfb5de8e581c2f483534b5ad06"
+      },
+      "sky130_fd_pr__pfet_01v8_hvt": {
+        "bin_count": 198,
+        "included_by": "/opt/pdks/sky130A/libs.tech/ngspice/corners/tt.spice",
+        "included_by_sha256": "961b2e4f381bb8a6306a16840afacd8772b400b42cd4dee6c284d58e03983d9d",
+        "model_type": "pmos",
+        "native_wrapper": "sky130_fd_pr__pfet_01v8_hvt",
+        "source": "/opt/pdks/sky130A/libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_01v8_hvt__tt.pm3.spice",
+        "source_sha256": "3a1be2e1c50d710bdb951d414ecca711113a8c3fe8bcc1be65fb16c6fe004e83"
+      }
+    }
+  },
+  "source": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-sta-evidence-a795/packages/pijl-silicon/designs/inverter/v2/sky130.json",
+  "source_revision": "cf9d57b2fed909195f07d995ceb8f55ff5b08dd9",
+  "source_sha256": "2fc7b0f21a4422fe68b37f5b8ca9e2f2e602d3d3895b91d8a476b04651b72d35",
+  "status": "complete",
+  "top": "inverter",
+  "vdd": 1.8,
+  "version": "v2"
+}
