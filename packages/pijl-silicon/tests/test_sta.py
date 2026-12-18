@@ -1863,3 +1863,43 @@ def test_gf180_output_slew_full_rc_junction_control(tmp_path, gf_library):
     assert gf_library.thresholds["slew_lower_threshold_pct_rise"] == 30.0
     assert gf_library.thresholds["slew_upper_threshold_pct_rise"] == 70.0
     assert float(gf_library.thresholds["slew_derate_from_library"]) == 0.5
+
+
+@pytest.mark.parametrize("family", ["ihp-sg13g2", "gf180mcu"])
+def test_cached_nand2_comparison_uses_selected_input_path(family):
+    """Diagnostic cache: never pair an A arc with the worst B/A2 output path.
+
+    This independently reconstructs a selected-input path from immutable
+    published STA and ngspice evidence. It changes neither tolerance nor the
+    historical RED comparison and is not an acceptance test.
+    """
+    root = (Path(__file__).resolve().parents[1] / "src" / "pijl_silicon" /
+            "sta" / "evidence" / "sta036f" / family)
+    sta = json.loads((root / "sta.json").read_text())
+    reference = json.loads((root / "reference.json").read_text())
+    control = json.loads((root.parent.parent / "stab810" / "selected-path-controls.json").read_text())
+    pin = "A" if family == "ihp-sg13g2" else "A1"
+    other_pin = "B" if family == "ihp-sg13g2" else "A2"
+    for input_edge in ("rise", "fall"):
+        output_edge = "fall" if input_edge == "rise" else "rise"
+        arc = next(item for item in sta["arc_delays"]
+                   if item.get("cell") and item["from"] == f"nand2/4.{pin}"
+                   and item["output_transition"] == output_edge)
+        worst = next(item for item in sta["longest_paths"]
+                     if item["endpoint"] == "y" and item["transition"] == output_edge)
+        assert any(item["from"] == f"nand2/4.{other_pin}" for item in worst["arcs"])
+        measured = reference["references"][input_edge]
+        path_delay = (arc["delay_s"] + measured["input_rc_delay_s"]
+                      + measured["output_rc_delay_s"])
+        tolerance = max(5e-12, 0.1 * abs(measured["path_delay_s"]))
+        if family == "ihp-sg13g2":
+            assert abs(path_delay - measured["path_delay_s"]) <= tolerance
+        else:
+            assert abs(path_delay - measured["path_delay_s"]) > tolerance
+        expected = control["families"][family]["transitions"][input_edge]
+        assert expected["metrics"]["path_delay_s"]["candidate_s"] == path_delay
+        assert expected["historical_worst_path"]["historical_path_metric"]["candidate"] != path_delay
+        assert not expected["metrics"]["output_slew_s"]["within_unchanged_tolerance"]
+        expected_delay_pass = family == "ihp-sg13g2"
+        for metric in ("cell_delay_s", "path_delay_s"):
+            assert expected["metrics"][metric]["within_unchanged_tolerance"] is expected_delay_pass
