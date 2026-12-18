@@ -127,10 +127,15 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
         for net in order:
             connections = list(net.connections)
             points, vias = [], []
+            tree_sources = {}
             for endpoint in connections[1:]:
-                start = next((p for c in connections if c != endpoint
-                              for p in pin_points[c] if p in points),
-                             pin_points[connections[0]][0])
+                source_candidates = [p for c in connections if c != endpoint
+                                     for p in pin_points[c]
+                                     if p in points or not points]
+                start = min(source_candidates,
+                            key=lambda p: (min(abs(p.x-t.x)+abs(p.y-t.y)
+                                               for t in pin_points[endpoint]),
+                                           p.layer, p.x, p.y)) if source_candidates else pin_points[connections[0]][0]
                 target = min(pin_points[endpoint],
                              key=lambda p: (abs(p.x-start.x)+abs(p.y-start.y),
                                             p.layer, p.x, p.y))
@@ -139,7 +144,31 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
                                                  for b in values],
                                      access, net=net.name, negotiated=True,
                                      _cache=routing_cache)
+                # Append only a newly searched branch. Backtrack explicitly
+                # along the emitted tree when its source is not the last leaf.
+                if points:
+                    source = path[0]
+                    # A root-to-leaf A* path contains its source's complete
+                    # prefix. Discard that prefix before extending the walk.
+                    prefix = tree_sources.get(source, (source,))
+                    start_index = 0
+                    for i in range(len(prefix) - 1, -1, -1):
+                        if i < len(path) and path[i] == source:
+                            start_index = i
+                            break
+                    branch = path[start_index:]
+                    if points[-1] != source:
+                        prefix = tree_sources.get(source, (source,))
+                        common = 0
+                        for left, right in zip(reversed(points), reversed(prefix)):
+                            if left != right:
+                                break
+                            common += 1
+                        points = _merge_path(points, list(reversed(
+                            points[:len(points) - common + 1])))
+                    path = branch
                 points = _merge_path(points, path)
+                tree_sources[path[-1]] = tuple(points)
             candidate = RoutedNet(net.name, tuple(net.connections), tuple(points),
                                   tuple(Via(via_defs[tuple(sorted((a.layer, b.layer)))].name,
                                             layer_by_index(layers, min(a.layer, b.layer)).name,
