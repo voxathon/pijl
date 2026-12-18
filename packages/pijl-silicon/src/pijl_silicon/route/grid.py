@@ -143,16 +143,32 @@ def _point(value):
 
 def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=None,
               soft_costs=None, negotiated=False, _cache=None):
-    """Find one shortest deterministic path, raising when none exists.
+    """Find one shortest deterministic path, raising when none exists."""
+    path, _, _ = route_access((start,), (end,), layers, vias, unit, die,
+                                   blockers, access, net=net,
+                                   soft_costs=soft_costs, negotiated=negotiated,
+                                   _cache=_cache)
+    return path
 
-    ``access`` contains ``(layer_index, rectangle)`` pairs belonging to the
-    two terminals.  All other overlapping geometry is blocking.  A path is
-    never returned with an off-grid via or an unmodelled layer transition.
+
+def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), *,
+                 net=None, soft_costs=None, negotiated=False, _cache=None):
+    """One shared deterministic A* from every source to every target access.
+
+    All sources begin with exact zero cost, and the first popped target gives
+    the global deterministic optimum over source/target combinations.  The
+    two-pin helper above is the one-to-one compatibility wrapper.
     """
     from . import Point
-    start, end = _point(start), _point(end)
+    starts = tuple(sorted(set(map(_point, starts))))
+    targets = tuple(sorted(set(map(_point, targets))))
+    targets_set = set(targets)
+    if not starts or not targets:
+        raise ValueError("route access set is empty")
+    start, end = starts[0], targets[0]
     lo_x, lo_y, hi_x, hi_y = die
-    if not all(lo_x <= p[1] <= hi_x and lo_y <= p[2] <= hi_y for p in (start, end)):
+    if not all(lo_x <= p[1] <= hi_x and lo_y <= p[2] <= hi_y
+               for p in (*starts, *targets)):
         raise ValueError("route endpoint lies outside DIEAREA")
     # Detailed-route vertices are intersections of the real preferred tracks.
     # Horizontal routing may change X at any vertical-layer track, and vertical
@@ -160,8 +176,8 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
     # edges on the non-preferred axis makes ordinary two-bend detours
     # impossible.  Terminal coordinates are additionally retained as access
     # alignments; via_clear below still rejects off-grid via coordinates.
-    grid_x = {start[1], end[1]}
-    grid_y = {start[2], end[2]}
+    grid_x = {p[1] for p in (*starts, *targets)}
+    grid_y = {p[2] for p in (*starts, *targets)}
     for layer in layers:
         step = round(layer.pitch * unit)
         base = round(layer.offset * unit)
@@ -436,18 +452,24 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
             penalty += shape_penalty
         return penalty
 
+    def lower_bound(p):
+        return min(abs(p[1] - q[1]) + abs(p[2] - q[2]) for q in targets) * min(
+            model.width for model in layers)
     serial = 0
-    cost = {start: 0}
-    parent = {start: None}
-    path_vias = {start: ()}
-    queue = [(0, 0, 0, start)]
+    cost = {source: 0 for source in starts}
+    parent = {source: None for source in starts}
+    path_vias = {source: () for source in starts}
+    queue = [(0, 0, 0, source) for source in starts]
+    heapq.heapify(queue)
     seen = set()
     while queue:
         _, _, _, p = heapq.heappop(queue)
         if p in seen:
             continue
         seen.add(p)
-        if p == end:
+        if p in targets_set:
+            end = p
+            goal = p
             out = []
             while p is not None:
                 out.append(p)
@@ -499,7 +521,7 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
                         and all(edge_clear(a, b) is not None for a, b in zip(result[i + 3:], result[i + 4:]) if a[0] == b[0])):
                     result[i + 1] = alternative
                 break
-            return [Point(*v) for v in result]
+            return [Point(*v) for v in result], Point(*start), Point(*goal)
         layer, x, y = p
         xs, ys, xi, yi = coords[layer]
         moves = []
@@ -517,14 +539,14 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
             # every visited vertex.  Adjacent edges represent exactly the same
             # centreline domain: any long move can be replayed as local moves,
             # with identical Manhattan cost and the same obstacle predicates.
-            moves.extend((layer, q, y) for q in (*adjacent(xs, x), start[1], end[1]) if q != x)
+            moves.extend((layer, q, y) for q in (*adjacent(xs, x), *(p[1] for p in starts), *(p[1] for p in targets)) if q != x)
             # A pin may be aligned on the non-preferred axis but many tracks
             # away; retain a direct terminal approach candidate.
-            moves.extend((layer, x, q) for q in (start[2], end[2]) if q != y)
+            moves.extend((layer, x, q) for q in (*(p[2] for p in starts), *(p[2] for p in targets)) if q != y)
         else:
             moves.extend((layer, q, y) for q in adjacent(xs, x))
-            moves.extend((layer, x, q) for q in (*adjacent(ys, y), start[2], end[2]) if q != y)
-            moves.extend((layer, q, y) for q in (start[1], end[1]) if q != x)
+            moves.extend((layer, x, q) for q in (*adjacent(ys, y), *(p[2] for p in starts), *(p[2] for p in targets)) if q != y)
+            moves.extend((layer, q, y) for q in (*(p[1] for p in starts), *(p[1] for p in targets)) if q != x)
         moves.extend(((layer - 1, x, y), (layer + 1, x, y)))
         for q in moves:
             if not 0 <= q[0] < len(layers):
@@ -552,7 +574,8 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
                 parent[q] = p
                 path_vias[q] = path_vias[p] + (via_geometry(p) if q[0] != layer else ())
                 serial += 1
-                heuristic = (abs(q[1] - end[1]) + abs(q[2] - end[2])
-                             + abs(q[0] - end[0]) * round(2 * layers[layer].pitch * unit))
+                heuristic = (min(abs(q[1] - t[1]) + abs(q[2] - t[2])
+                                 + abs(q[0] - t[0]) * round(2 * layers[layer].pitch * unit)
+                                 for t in targets))
                 heapq.heappush(queue, (new + heuristic, heuristic, serial, q))
     raise ValueError(f"no obstruction-free route from {start} to {end}")

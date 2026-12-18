@@ -913,7 +913,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     nets: list[RoutedNet] = []
     total_length = 0
     total_vias = 0
-    from .grid import route_two
+    from .grid import route_two, route_access
 
     if seed23_joint:
         if len(doc.nets) == 2:
@@ -1030,33 +1030,47 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                     targets_to_try = sorted(targets_to_try, key=lambda p: (
                         min(abs(p.x-s.x)+abs(p.y-s.y) for s in sources_to_try),
                         p.layer, p.x, p.y))[:8]
-                for source in sources_to_try:
-                    for candidate in targets_to_try:
-                        try:
-                            trial = route_two(source, candidate, layers, via_defs, unit,
-                                              doc.die_area, expanded_blockers, access, net=net.name,
-                                      negotiated=negotiation_costs is not None,
-                                      soft_costs=(negotiation_costs or {}).get(net.name),
-                                      _cache=routing_cache)
-                        except ValueError:
-                            continue
-                        tv = [Point(max(a.layer, b.layer), a.x, a.y)
-                              for a, b in zip(trial, trial[1:]) if a.layer != b.layer]
-                        # A* already starts at this exact tree vertex.  The
-                        # stored prefix belongs to that vertex and must never
-                        # be prepended to a branch beginning elsewhere.
-                        prefix = tree_sources[source]
-                        if trial[0] != source:
-                            continue
+                if negotiation_costs is not None and sources_to_try and targets_to_try:
+                    try:
+                        trial, chosen_source, chosen_target = route_access(
+                            sources_to_try, targets_to_try, layers, via_defs, unit,
+                            doc.die_area, expanded_blockers, access, net=net.name,
+                            negotiated=True,
+                            soft_costs=negotiation_costs.get(net.name),
+                            _cache=routing_cache)
                         trial = list(trial)
                         tv = [Point(max(a.layer, b.layer), a.x, a.y)
                               for a, b in zip(trial, trial[1:]) if a.layer != b.layer]
-                        score = (sum(abs(b.x - a.x) + abs(b.y - a.y)
+                        best = ((sum(abs(b.x - a.x) + abs(b.y - a.y)
                                      for a, b in zip(trial, trial[1:])), len(tv),
-                                 candidate.layer, candidate.x, candidate.y,
-                                 source.layer, source.x, source.y)
-                        if best is None or score < best[0]:
-                            best = (score, trial, tv)
+                                 chosen_target.layer, chosen_target.x, chosen_target.y,
+                                 chosen_source.layer, chosen_source.x, chosen_source.y),
+                                trial, tv)
+                    except ValueError:
+                        pass
+                else:
+                    for source in sources_to_try:
+                        for candidate in targets_to_try:
+                            try:
+                                trial = route_two(source, candidate, layers, via_defs, unit,
+                                                  doc.die_area, expanded_blockers, access, net=net.name,
+                                                  negotiated=False, _cache=routing_cache)
+                            except ValueError:
+                                continue
+                            tv = [Point(max(a.layer, b.layer), a.x, a.y)
+                                  for a, b in zip(trial, trial[1:]) if a.layer != b.layer]
+                            prefix = tree_sources[source]
+                            if trial[0] != source:
+                                continue
+                            trial = list(trial)
+                            tv = [Point(max(a.layer, b.layer), a.x, a.y)
+                                  for a, b in zip(trial, trial[1:]) if a.layer != b.layer]
+                            score = (sum(abs(b.x - a.x) + abs(b.y - a.y)
+                                         for a, b in zip(trial, trial[1:])), len(tv),
+                                     candidate.layer, candidate.x, candidate.y,
+                                     source.layer, source.x, source.y)
+                            if best is None or score < best[0]:
+                                best = (score, trial, tv)
                 if best is None:
                     break
                 if negotiation_costs is not None:
