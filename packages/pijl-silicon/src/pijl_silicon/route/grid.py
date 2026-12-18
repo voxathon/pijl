@@ -222,6 +222,10 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
     # Cache only static geometry queries, including terminal exemptions.
     # Path-dependent prior via pads are deliberately checked separately.
     static_clear_cache = {} if _cache is None else _cache.setdefault("clear", {})
+    # Within one route_two call the complete blocker list is immutable.  Keep
+    # the combined static+dynamic result locally; only the static half is
+    # eligible for the negotiation-scoped cache above.
+    local_clear_cache = {}
     terminal_access_cache = {}
 
     def via_geometry(a):
@@ -270,6 +274,27 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
             terminal_rects.extend(cached_terminals)
         key = (layer, tuple(geometry), tuple(sorted(set(terminal_rects))),
                net if _cache is not None else None)
+        local_key = key[:-1] if _cache is not None else key
+        if local_key in local_clear_cache:
+            cached = local_clear_cache[local_key]
+            if cached is None:
+                return None
+            own_static, penalty = cached
+            if not prior_vias:
+                return penalty
+            parts = _unexempt_parts(geometry, own_static)
+            clearance = max(0, round(layers[layer].spacing * unit))
+            for prior_layer, raw in prior_vias:
+                if prior_layer != layer:
+                    continue
+                other = (raw[0] - clearance, raw[1] - clearance,
+                         raw[2] + clearance, raw[3] + clearance)
+                if any(raw == own_box and overlap(raw, geometry)
+                       for own_box in own_static):
+                    continue
+                if any(overlap(part, other) for part in parts):
+                    return None
+            return penalty
         if _cache is not None:
             cached = _clear_with_shared_static(
                 layer, geometry, terminal_rects, key)
@@ -278,6 +303,7 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
             if cached is False:
                 cached = _clear_static(layer, geometry, terminal_rects)
                 static_clear_cache[key] = cached
+        local_clear_cache[local_key] = cached
         if cached is None:
             return None
         own_static, penalty = cached
