@@ -1,0 +1,61 @@
+* Extracted sky130 selected single-input path; no candidate fitting.
+.temp 25
+.lib /opt/pdks/sky130A/libs.tech/ngspice/sky130.lib.spice tt
+* pijl-silicon deterministic GDS extraction: nand2
+* PDK: sky130; coordinates: integer nm
+.subckt nand2_MODELLED VGND VPWR Y B A VNB VPB
+XM0 __net_2 B VGND VNB sky130_fd_pr__nfet_01v8 ad=0.08775p pd=0.92u as=0.169p ps=1.82u w=0.65 l=0.15
+XM1 Y B VPWR VPB sky130_fd_pr__pfet_01v8_hvt ad=0.135p pd=1.27u as=0.26p ps=2.52u w=1 l=0.15
+XM2 __net_2 A Y VNB sky130_fd_pr__nfet_01v8 ad=0.08775p pd=0.92u as=0.169p ps=1.82u w=0.65 l=0.15
+XM3 Y A VPWR VPB sky130_fd_pr__pfet_01v8_hvt ad=0.135p pd=1.27u as=0.26p ps=2.52u w=1 l=0.15
+.ends
+V_vdd vdd 0 1.8
+V_vnb vnb 0 0
+V_vnw vnw 0 1.8
+V_vpb vpb 0 1.8
+V_vpw vpw 0 0
+V_vss vss 0 0
+C_n0 n0 0 6.90391184e-17
+C_n1 n1 0 6.90391184e-17
+C_n2 n2 0 1.28665364e-17
+C_n3 n3 0 1.28665364e-17
+R_ALL___port_nand2_1_0_0 n0 n1 1.4999999999999998
+R_ALL___port_nand2_1_0_1 n2 n3 13.552941176470586
+R_ALL___port_nand2_1_0_2 n1 n2 9.3000000000000007
+C_n4 n4 0 1.2200171900000002e-17
+C_n5 n5 0 2.8697680900000007e-17
+C_n6 n6 0 1.6497509000000004e-17
+C_n7 n7 0 2.5500414800000003e-17
+C_n8 n8 0 5.5594967200000007e-17
+C_n9 n9 0 3.0094552400000004e-17
+R_ALL___port_nand2_2_0_0 n4 n5 0.46428571428571425
+R_ALL___port_nand2_2_0_1 n5 n6 0.26785714285714285
+R_ALL___port_nand2_2_0_2 n7 n8 38.399999999999999
+R_ALL___port_nand2_2_0_3 n8 n9 47.435294117647054
+R_ALL___port_nand2_2_0_4 n6 n7 9.3000000000000007
+C_n10 n10 0 1.5916503400000002e-17
+C_n11 n11 0 1.024694916e-16
+C_n12 n12 0 8.6552988200000002e-17
+C_n13 n13 0 1.4780760400000003e-17
+C_n14 n14 0 1.4780760400000003e-17
+R_ALL___port_nand2_3_0_0 n10 n11 0.64285714285714279
+R_ALL___port_nand2_3_0_1 n11 n12 1.9107142857142856
+R_ALL___port_nand2_3_0_2 n13 n14 17.317647058823532
+R_ALL___port_nand2_3_0_3 n12 n13 9.3000000000000007
+VIN n0 0 PWL(0 0 1e-10 0 1.2500000000000001e-10 1.8 1.0000000000000001e-09 1.8 1.0250000000000001e-09 0 2n 0)
+VSTATIC_b n4 0 1.8
+XDUT vss vdd n10 n4 n0 vnb vpb nand2_MODELLED
+CLOAD_y n10 0 5.0000000000000004e-16
+C_COUPLE_0 n0 n4 6.8145299145299156e-18
+C_COUPLE_1 n0 n5 2.9205128205128207e-17
+C_COUPLE_2 n0 n11 7.8940594059405944e-18
+C_COUPLE_3 n2 n7 2.6241346153846157e-18
+C_COUPLE_4 n2 n8 3.9251015228426401e-18
+C_COUPLE_5 n2 n13 6.3380737704918048e-18
+.control
+set wr_singlescale
+set wr_vecnames
+tran 0.05p 2n 0 0.05p
+wrdata /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-sta-evidence-71d4/packages/pijl-silicon/evidence/sta/runs/sta036f/sky130-launcher-native-v4/outputs/sky130/wave.dat v(n0) v(n3) v(n14) v(n10)
+.endc
+.end

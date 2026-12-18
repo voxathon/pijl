@@ -37,7 +37,7 @@ from thresholds import (
     measure_domains,
 )
 from pijl_silicon.sta import read_timing_library
-from model_scope import controls as model_scope_controls
+from model_scope import PFET_SOURCE, controls as model_scope_controls
 
 _spec = importlib.util.spec_from_file_location("sta036f_sky130_thresholds_v3", THRESHOLD_PARENT / "probe.py")
 if _spec is None or _spec.loader is None:
@@ -64,8 +64,8 @@ def build(family, design_name="nand2", version="v2"):
     if family != "sky130":
         raise ValueError("sky130-launcher-native-v4 is scoped only to sky130")
     meta = legacy.build(family, design_name, version)
-    native = meta["sky130_model_resolution"]
-    if native["method"] != "installed-native-wrappers; numeric scaled l/w; no copied bins; no ng_nomodcheck":
+    resolution = meta["sky130_model_resolution"]
+    if resolution["method"] != "installed-native-wrappers; numeric scaled l/w; no copied bins; no ng_nomodcheck":
         raise ValueError("the promoted launcher did not use the published native resolver")
     deck = (ROOT / family / "reference.cir").read_text()
     if "sky130_pfet_sta_bin_" in deck or "sky130_nfet_sta_bin_" in deck:
@@ -76,7 +76,7 @@ def build(family, design_name="nand2", version="v2"):
         "resolver_sha256": native.sha(PARENT / "probe_model.py"),
         "copied_bins": False, "ng_nomodcheck": False,
         "ordinary_pfet_wrapper": "sky130_fd_pr__pfet_01v8",
-        "ordinary_pfet_source_sha256": native["models"]["sky130_fd_pr__pfet_01v8"]["source_sha256"],
+        "ordinary_pfet_source_sha256": native.sha(PFET_SOURCE),
     }
     meta["liberty_measurement"] = library_measurement(pdk.load(family))
     meta["threshold_domains"] = {

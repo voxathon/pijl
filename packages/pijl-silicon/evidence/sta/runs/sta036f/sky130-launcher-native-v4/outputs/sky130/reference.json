@@ -1,0 +1,347 @@
+{
+  "binding": {
+    "A": "n0",
+    "B": "n4",
+    "VGND": "vss",
+    "VNB": "vnb",
+    "VPB": "vpb",
+    "VPWR": "vdd",
+    "Y": "n10"
+  },
+  "cell": "sky130_fd_sc_hd__nand2_1",
+  "cell_id": "nand2/4",
+  "command": [
+    "/usr/bin/ngspice",
+    "-b",
+    "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-sta-evidence-71d4/packages/pijl-silicon/evidence/sta/runs/sta036f/sky130-launcher-native-v4/outputs/sky130/reference.cir"
+  ],
+  "cwd": "/opt/pdks/sky130A/libs.tech/ngspice",
+  "declared_20_80_references": {
+    "fall": {
+      "cell_delay_s": 2.2305374669746148e-11,
+      "cell_input50_s": 1.012500682462125e-09,
+      "cell_output50_s": 1.034806057131871e-09,
+      "crossings_s": {
+        "a": {
+          "20.0": 1.02e-09,
+          "30.0": 1.0174999999999998e-09,
+          "50.0": 1.0125e-09,
+          "70.0": 1.0075e-09,
+          "80.0": 1.0050000000000001e-09
+        },
+        "i": {
+          "20.0": 1.0200007075979434e-09,
+          "30.0": 1.0175006900109695e-09,
+          "50.0": 1.012500682462125e-09,
+          "70.0": 1.0075006850751534e-09,
+          "80.0": 1.0050006842941506e-09
+        },
+        "y": {
+          "20.0": 1.0287370295435317e-09,
+          "30.0": 1.0306690024313551e-09,
+          "50.0": 1.0348050837920847e-09,
+          "70.0": 1.0397262520508443e-09,
+          "80.0": 1.0434149222548166e-09
+        },
+        "zn": {
+          "20.0": 1.0287380028141142e-09,
+          "30.0": 1.0306699754147429e-09,
+          "50.0": 1.034806057131871e-09,
+          "70.0": 1.0397272280919207e-09,
+          "80.0": 1.0434158940713133e-09
+        }
+      },
+      "input50_s": 1.0125e-09,
+      "input_rc_delay_s": 6.824621249408016e-16,
+      "measurement_thresholds_pct": {
+        "input_delay": 50.0,
+        "output_delay": 50.0,
+        "output_slew_lower": 20.0,
+        "output_slew_upper": 80.0
+      },
+      "output_rc_delay_s": -9.733397863692718e-16,
+      "output_slew_s": 1.467789271128495e-11,
+      "path_delay_s": 2.230508379208472e-11,
+      "port_output50_s": 1.0348050837920847e-09
+    },
+    "rise": {
+      "cell_delay_s": 1.688199377218307e-11,
+      "cell_input50_s": 1.1250068653464313e-10,
+      "cell_output50_s": 1.293826803068262e-10,
+      "crossings_s": {
+        "a": {
+          "20.0": 1.05e-10,
+          "30.0": 1.075e-10,
+          "50.0": 1.125e-10,
+          "70.0": 1.175e-10,
+          "80.0": 1.2e-10
+        },
+        "i": {
+          "20.0": 1.0500067614038187e-10,
+          "30.0": 1.0750067732508882e-10,
+          "50.0": 1.1250068653464313e-10,
+          "70.0": 1.1750071966277308e-10,
+          "80.0": 1.2000075869530797e-10
+        },
+        "y": {
+          "20.0": 1.3496046175920308e-10,
+          "30.0": 1.325976008452627e-10,
+          "50.0": 1.2938170627082605e-10,
+          "70.0": 1.2652787194466902e-10,
+          "80.0": 1.2512629178435085e-10
+        },
+        "zn": {
+          "20.0": 1.3496143355130423e-10,
+          "30.0": 1.3259857465990828e-10,
+          "50.0": 1.293826803068262e-10,
+          "70.0": 1.265288430501058e-10,
+          "80.0": 1.251272568571198e-10
+        }
+      },
+      "input50_s": 1.125e-10,
+      "input_rc_delay_s": 6.865346431307054e-16,
+      "measurement_thresholds_pct": {
+        "input_delay": 50.0,
+        "output_delay": 50.0,
+        "output_slew_lower": 20.0,
+        "output_slew_upper": 80.0
+      },
+      "output_rc_delay_s": -9.740360001475236e-16,
+      "output_slew_s": 9.834169974852233e-12,
+      "path_delay_s": 1.6881706270826054e-11,
+      "port_output50_s": 1.2938170627082605e-10
+    }
+  },
+  "derate": 1.0,
+  "design": "nand2",
+  "fall_s": [
+    1e-09,
+    1.025e-09
+  ],
+  "family": "sky130",
+  "input_slew_s": 1.0000000000000001e-11,
+  "inputs": {
+    "aligned-rc.json": "2d100af25635b6d4e615ab5de6b5f283ddde4ec70091cdf41c7241ebaddc4b41",
+    "extracted.spice": "5c738287bb919d5279bd97230262a2b89e41009ceba4988ab45bc58910d5ad94",
+    "rc.json": "bfb8f082a35cfc29e876942c36d91b0b0934422515bb41593f432f3bac61ce79",
+    "routed.gds": "f70cd693ad79df15323fdcb6294fb5cbeffb52dd9c750f59f0d52cd1c6688d88",
+    "sta.json": "73adcf61bdcfcbb3dc5b3a9db1ca7ce622d93d345460c938d79ccd137ee6e086"
+  },
+  "liberty_measurement": {
+    "delay_pair_pct": {
+      "input": 50.0,
+      "output": 50.0
+    },
+    "path": "/opt/pdks/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib",
+    "pdk_ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+    "selection": "installed_liberty_header_exactly_once_no_defaults",
+    "sha256": "8e78e14442062dba34d414fca6490b2f6b96038d4510d1438ca44fee31487135",
+    "slew_pair_pct": {
+      "lower": 20.0,
+      "upper": 80.0
+    },
+    "thresholds": {
+      "input_threshold_pct_fall": 50.0,
+      "input_threshold_pct_rise": 50.0,
+      "output_threshold_pct_fall": 50.0,
+      "output_threshold_pct_rise": 50.0,
+      "slew_derate_from_library": 1.0,
+      "slew_lower_threshold_pct_fall": 20.0,
+      "slew_lower_threshold_pct_rise": 20.0,
+      "slew_upper_threshold_pct_fall": 80.0,
+      "slew_upper_threshold_pct_rise": 80.0
+    }
+  },
+  "native_launcher": {
+    "copied_bins": false,
+    "ng_nomodcheck": false,
+    "ordinary_pfet_source_sha256": "c943246ce012ea3db2777e3f4633ddccdfee7c8f1bf4dca79af9f7ff17b3d51f",
+    "ordinary_pfet_wrapper": "sky130_fd_pr__pfet_01v8",
+    "resolver": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-sta-evidence-71d4/packages/pijl-silicon/evidence/sta/runs/sta036f/sky130-liberty-thresholds-v3/../sky130-model-resolution-v2/probe_model.py",
+    "resolver_sha256": "80d587682d606f1bf700436889183250391927d1b823e72ea8df1baf597b1c87",
+    "schema": "sta036f-native-launcher/4"
+  },
+  "ngspice_log_sha256": "00fa9653af527a6a4a3ce70bb5d68273d8c024bea6141c0e9dfc7d55b42da09c",
+  "observed_nodes": {
+    "a": "n0",
+    "i": "n3",
+    "y": "n10",
+    "zn": "n14"
+  },
+  "output_load_f": 5e-16,
+  "output_loads_f": {
+    "y": 5e-16
+  },
+  "output_pin": "Y",
+  "pin_map": {
+    "a": "A",
+    "b": "B",
+    "out": "Y"
+  },
+  "ports": [
+    "VGND",
+    "VPWR",
+    "Y",
+    "B",
+    "A",
+    "VNB",
+    "VPB"
+  ],
+  "reference_inputs": {
+    "extracted.spice": "5c738287bb919d5279bd97230262a2b89e41009ceba4988ab45bc58910d5ad94",
+    "rc.json": "bfb8f082a35cfc29e876942c36d91b0b0934422515bb41593f432f3bac61ce79",
+    "reference.cir": "da06f91a15c64cde42af6a81231144a01373e627aabf5e7d4687e65a6f4769ec",
+    "routed.gds": "f70cd693ad79df15323fdcb6294fb5cbeffb52dd9c750f59f0d52cd1c6688d88",
+    "wave.dat": "e0788386928e8db1892ba363ff6ef449533bc83cf99bb174b7f378f4cbc7dc4c"
+  },
+  "references": {
+    "fall": {
+      "cell_delay_s": 2.2305374669746148e-11,
+      "cell_input50_s": 1.012500682462125e-09,
+      "cell_output50_s": 1.034806057131871e-09,
+      "crossings_s": {
+        "a": {
+          "30.0": 1.0174999999999998e-09,
+          "50.0": 1.0125e-09,
+          "70.0": 1.0075e-09
+        },
+        "i": {
+          "30.0": 1.0175006900109695e-09,
+          "50.0": 1.012500682462125e-09,
+          "70.0": 1.0075006850751534e-09
+        },
+        "y": {
+          "30.0": 1.0306690024313551e-09,
+          "50.0": 1.0348050837920847e-09,
+          "70.0": 1.0397262520508443e-09
+        },
+        "zn": {
+          "30.0": 1.0306699754147429e-09,
+          "50.0": 1.034806057131871e-09,
+          "70.0": 1.0397272280919207e-09
+        }
+      },
+      "input50_s": 1.0125e-09,
+      "input_rc_delay_s": 6.824621249408016e-16,
+      "measurement_thresholds_pct": {
+        "input_delay": 50.0,
+        "output_delay": 50.0,
+        "output_slew_lower": 30.0,
+        "output_slew_upper": 70.0
+      },
+      "output_rc_delay_s": -9.733397863692718e-16,
+      "output_slew_s": 9.057249619489184e-12,
+      "path_delay_s": 2.230508379208472e-11,
+      "port_output50_s": 1.0348050837920847e-09
+    },
+    "rise": {
+      "cell_delay_s": 1.688199377218307e-11,
+      "cell_input50_s": 1.1250068653464313e-10,
+      "cell_output50_s": 1.293826803068262e-10,
+      "crossings_s": {
+        "a": {
+          "30.0": 1.075e-10,
+          "50.0": 1.125e-10,
+          "70.0": 1.175e-10
+        },
+        "i": {
+          "30.0": 1.0750067732508882e-10,
+          "50.0": 1.1250068653464313e-10,
+          "70.0": 1.1750071966277308e-10
+        },
+        "y": {
+          "30.0": 1.325976008452627e-10,
+          "50.0": 1.2938170627082605e-10,
+          "70.0": 1.2652787194466902e-10
+        },
+        "zn": {
+          "30.0": 1.3259857465990828e-10,
+          "50.0": 1.293826803068262e-10,
+          "70.0": 1.265288430501058e-10
+        }
+      },
+      "input50_s": 1.125e-10,
+      "input_rc_delay_s": 6.865346431307054e-16,
+      "measurement_thresholds_pct": {
+        "input_delay": 50.0,
+        "output_delay": 50.0,
+        "output_slew_lower": 30.0,
+        "output_slew_upper": 70.0
+      },
+      "output_rc_delay_s": -9.740360001475236e-16,
+      "output_slew_s": 6.0697289005936766e-12,
+      "path_delay_s": 1.6881706270826054e-11,
+      "port_output50_s": 1.2938170627082605e-10
+    }
+  },
+  "returncode": 0,
+  "rise_s": [
+    1e-10,
+    1.25e-10
+  ],
+  "route_metrics": {
+    "drc": {
+      "agree": null,
+      "oracle": null,
+      "ours": null
+    },
+    "gds_output": "routed.gds",
+    "lvs": {
+      "pass": null
+    },
+    "routed_nets": 3,
+    "routing_algorithm": "obstruction-aware-gridded-astar-v2",
+    "unrouted_nets": 0,
+    "via_count": 3,
+    "wirelength_dbu": 10240,
+    "wirelength_um": 5.12
+  },
+  "schema": "pijl-silicon-nonforbidden-extracted-ngspice-dual-thresholds/3",
+  "selected_input": "a",
+  "selected_output": "y",
+  "sky130_model_resolution": {
+    "devices": [
+      "sky130_fd_pr__nfet_01v8",
+      "sky130_fd_pr__pfet_01v8_hvt",
+      "sky130_fd_pr__nfet_01v8",
+      "sky130_fd_pr__pfet_01v8_hvt"
+    ],
+    "method": "installed-native-wrappers; numeric scaled l/w; no copied bins; no ng_nomodcheck",
+    "models": {
+      "sky130_fd_pr__nfet_01v8": {
+        "bin_count": 180,
+        "included_by": "/opt/pdks/sky130A/libs.tech/ngspice/corners/tt.spice",
+        "included_by_sha256": "961b2e4f381bb8a6306a16840afacd8772b400b42cd4dee6c284d58e03983d9d",
+        "model_type": "nmos",
+        "native_wrapper": "sky130_fd_pr__nfet_01v8",
+        "source": "/opt/pdks/sky130A/libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_01v8__tt.pm3.spice",
+        "source_sha256": "459eca963a134574cf7c842ad6d3814e7e0752bfb5de8e581c2f483534b5ad06"
+      },
+      "sky130_fd_pr__pfet_01v8_hvt": {
+        "bin_count": 198,
+        "included_by": "/opt/pdks/sky130A/libs.tech/ngspice/corners/tt.spice",
+        "included_by_sha256": "961b2e4f381bb8a6306a16840afacd8772b400b42cd4dee6c284d58e03983d9d",
+        "model_type": "pmos",
+        "native_wrapper": "sky130_fd_pr__pfet_01v8_hvt",
+        "source": "/opt/pdks/sky130A/libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_01v8_hvt__tt.pm3.spice",
+        "source_sha256": "3a1be2e1c50d710bdb951d414ecca711113a8c3fe8bcc1be65fb16c6fe004e83"
+      }
+    }
+  },
+  "source": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-sta-evidence-71d4/packages/pijl-silicon/designs/nand2/v2/sky130.json",
+  "source_revision": "0921676cf0bae71292b33f2c4e7d574e29ee86a2",
+  "source_sha256": "6ac8a1fd319a1b861ca90ac19b401b9b4e0cee23185f5529c0ead76d1237620f",
+  "status": "complete",
+  "threshold_domains": {
+    "declared_diagnostic": {
+      "selection": "installed Liberty header; no default"
+    },
+    "historical_acceptance": {
+      "slew_lower_pct": 30.0,
+      "slew_upper_pct": 70.0
+    }
+  },
+  "top": "nand2",
+  "vdd": 1.8,
+  "version": "v2"
+}
