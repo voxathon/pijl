@@ -786,7 +786,8 @@ def _seed23_joint_route(doc, pdk, seed: int, layers, via_defs, unit: int,
 
 
 def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, seed: int = 0,
-                constrained: bool = False, seed23_joint: bool = False) -> RouteResult:
+                constrained: bool = False, seed23_joint: bool = False,
+                reserve_terminals: bool = False) -> RouteResult:
     """Route placed DEF on real LEF tracks, pins, OBS and fixed vias.
 
     Nets are routed in source order.  Every prior net and every non-terminal
@@ -863,13 +864,23 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     # input's vertical access cannot wall off a lower fanout terminal on a
     # neighbouring instance.  Single-cell vertical slices retain DEF order.
     # This is deterministic constrained-net ordering, not altered connectivity.
-    ordered_nets = (sorted(doc.nets, key=lambda net: (
-        -max((point.y for connection in net.connections
-              for point in pin_points[connection]), default=-1),
-        min((point.y for connection in net.connections
-             for point in pin_points[connection]), default=-1),
-        net.name,
-    )) if constrained or len(doc.components) > 1 else list(doc.nets))
+    def net_order_key(net):
+        terminals = [point for connection in net.connections
+                     for point in pin_points[connection]]
+        if reserve_terminals:
+            ports = [point for connection in net.connections
+                     if connection[0] == "PIN" for point in pin_points[connection]]
+            if ports:
+                return (0, -max(point.y for point in ports),
+                        -min(point.y for point in ports), net.name)
+            return (1, -max((point.y for point in terminals), default=-1),
+                    min((point.y for point in terminals), default=-1), net.name)
+        return (0, -max((point.y for point in terminals), default=-1),
+                min((point.y for point in terminals), default=-1), net.name)
+
+    ordered_nets = (sorted(doc.nets, key=net_order_key)
+                    if constrained or reserve_terminals or len(doc.components) > 1
+                    else list(doc.nets))
     for net in ordered_nets:
         if net.routed_layers:
             raise RouteError(f"net {net.name} already contains routing; route expects placed DEF")
@@ -995,15 +1006,18 @@ def route(placed, pdk, *, seed: int = 0) -> RouteResult:
                 ("net __port/full_adder/1/0 cannot reach ('PIN', 'a')",
                  "net __port/full_adder/2/0 cannot reach ('full_adder/6/5', 'A2')"))):
             return _route_once(doc, pdk, seed=seed, seed23_joint=True)
-        if (not exact_seed23 and
-                (len(doc.components) != 1 or "cannot reach" not in str(first_error))):
+        if "cannot reach" not in str(first_error):
             raise
         try:
             return _route_once(doc, pdk, seed=seed, constrained=True)
         except RouteError as retry_error:
-            raise RouteError(
-                f"{first_error}; constrained-order retry also failed: {retry_error}"
-            ) from retry_error
+            try:
+                return _route_once(doc, pdk, seed=seed, reserve_terminals=True)
+            except RouteError as reserve_error:
+                raise RouteError(
+                    f"{first_error}; constrained-order retry also failed: {retry_error}; "
+                    f"terminal-reservation retry also failed: {reserve_error}"
+                ) from reserve_error
 
 
 def route_file(placed: os.PathLike[str] | str, pdk, *, seed: int = 0,
