@@ -1,0 +1,24 @@
+{
+  "base_revision": "dbb22a983779683f79c11b468c9963d07f7b8f6a",
+  "note": "Pre-successor bytes retained unchanged, including historical IHP 30/70 RED and separate sky130 model-substitution RED.",
+  "sha256": {
+    "README.md": "7794fde83001a857ca7736e11af90af78fdd2d460ec7c7b208c17339f6aba7b6",
+    "gf180mcu/aligned-rc.json": "8eb13a5b7ae14ac02578a40ced1498c9171d9d25f42d75d40a5d168d09e44925",
+    "gf180mcu/comparison.json": "8a30802442162b55886f4641e2f1446852e5f8af514e4e543331e439ce686a00",
+    "gf180mcu/meta.json": "39a09cb3c40ad4084d9ae4fa972dc80b449b60e11ea85e271cbe0aeaa8242947",
+    "gf180mcu/ngspice.log": "8856c67567852e0bb1759238c73df172b5333b2754c250dab979d2fcca250c41",
+    "gf180mcu/reference.cir": "9e32a7d67392669e1cb77944103f39423ebbacce9a22ddca1a6734db39fa2af7",
+    "gf180mcu/reference.json": "37b4e700ef6270f7bec7e657867ba1de038c8fcc91a1a6b538f079e832536d58",
+    "gf180mcu/sta.json": "9d695a23e36c5e9e6dcbe7c4e1a74963a24091f88895c59f2e72f3c27af691cc",
+    "ihp-sg13g2/aligned-rc.json": "80705933fbd0af416036a367dd073a282db5aecf15af78c97eed7849e1a7da17",
+    "ihp-sg13g2/comparison.json": "0cda0541ca1bc6ff2226491a0ede6bd6f58f83221d76d8f41be9c7061cc92e65",
+    "ihp-sg13g2/meta.json": "851b3dbf1906993de4aebc132620478e9adee8a9e0f7868116c114f57c6ccb5d",
+    "ihp-sg13g2/ngspice.log": "fee6105a46bcccfbed7a901459957e9992016e5916491b14a0edeba68b5511f3",
+    "ihp-sg13g2/reference.cir": "24f0d5ac596d1992a5940225bf6ed61041254a94a40327080a828101b750810d",
+    "ihp-sg13g2/reference.json": "9961a5029a9df03b18f840a4ab2a2e9307f2cb5273e00474b2cd6158efaefad5",
+    "ihp-sg13g2/sta.json": "4fae066f2669d0a791ff03c9e42f4edc0fb8759b6b7b89d87ffe3950af744cc2",
+    "probe.py": "62a57a4a2d70759586cc3679eacd236b6b562233986f3612d16a3446815af9ea",
+    "sky130/error.json": "c90f63a90986cc039585a814d566863e45576d9b5a7ac6cf8f47a3b54c45793b",
+    "sky130/ngspice.log": "1384b59c34e4d78693757f52142cae46952de64e4188c5d2cc1c0904792ffa39"
+  }
+}

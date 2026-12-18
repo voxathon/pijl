@@ -1,0 +1,107 @@
+{
+  "controls": [
+    {
+      "installed_liberty": {
+        "path": "/opt/pdks/ihp-sg13g2/libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_typ_1p20V_25C.lib",
+        "pdk_ciel_hash": "e73adb4045731ddec21634146d536380057f6a26",
+        "selection": "installed_liberty_header_no_defaults",
+        "sha256": "7677a8918689f452e80405ad16a83e744709342574f2aedcc507c2758986b396",
+        "slew_pair_pct": {
+          "lower": 20.0,
+          "upper": 80.0
+        },
+        "thresholds": {
+          "input_threshold_pct_fall": 50.0,
+          "input_threshold_pct_rise": 50.0,
+          "output_threshold_pct_fall": 50.0,
+          "output_threshold_pct_rise": 50.0,
+          "slew_lower_threshold_pct_fall": 20.0,
+          "slew_lower_threshold_pct_rise": 20.0,
+          "slew_upper_threshold_pct_fall": 80.0,
+          "slew_upper_threshold_pct_rise": 80.0
+        }
+      },
+      "name": "installed_and_synthetic_declarations_select_20_80",
+      "pass": true,
+      "selected_slew_pair_pct": [
+        20.0,
+        80.0
+      ]
+    },
+    {
+      "name": "missing_input_threshold_pct_rise",
+      "pass": true,
+      "rejected": "Liberty timing thresholds are missing: input_threshold_pct_rise"
+    },
+    {
+      "name": "missing_input_threshold_pct_fall",
+      "pass": true,
+      "rejected": "Liberty timing thresholds are missing: input_threshold_pct_fall"
+    },
+    {
+      "name": "missing_output_threshold_pct_rise",
+      "pass": true,
+      "rejected": "Liberty timing thresholds are missing: output_threshold_pct_rise"
+    },
+    {
+      "name": "missing_output_threshold_pct_fall",
+      "pass": true,
+      "rejected": "Liberty timing thresholds are missing: output_threshold_pct_fall"
+    },
+    {
+      "name": "missing_slew_lower_threshold_pct_rise",
+      "pass": true,
+      "rejected": "Liberty timing thresholds are missing: slew_lower_threshold_pct_rise"
+    },
+    {
+      "name": "missing_slew_upper_threshold_pct_rise",
+      "pass": true,
+      "rejected": "Liberty timing thresholds are missing: slew_upper_threshold_pct_rise"
+    },
+    {
+      "name": "missing_slew_lower_threshold_pct_fall",
+      "pass": true,
+      "rejected": "Liberty timing thresholds are missing: slew_lower_threshold_pct_fall"
+    },
+    {
+      "name": "missing_slew_upper_threshold_pct_fall",
+      "pass": true,
+      "rejected": "Liberty timing thresholds are missing: slew_upper_threshold_pct_fall"
+    },
+    {
+      "name": "inconsistent_lower_rise_fall",
+      "pass": true,
+      "rejected": "inconsistent rise/fall slew_lower thresholds: 20.0, 30.0"
+    },
+    {
+      "name": "inconsistent_upper_rise_fall",
+      "pass": true,
+      "rejected": "inconsistent rise/fall slew_upper thresholds: 80.0, 70.0"
+    },
+    {
+      "name": "reordered_lower_upper",
+      "pass": true,
+      "rejected": "invalid rise Liberty slew thresholds: 80.0, 20.0"
+    },
+    {
+      "name": "nonfinite_declaration",
+      "pass": true,
+      "rejected": "slew_upper_threshold_pct_rise must be a finite number"
+    },
+    {
+      "lower_crossing_s": 2e-12,
+      "name": "synthetic_ramp_20_80_crossing",
+      "pass": true,
+      "selected_slew_s": 6e-12,
+      "upper_crossing_s": 8e-12
+    },
+    {
+      "name": "missing_output_crossing_rejected",
+      "pass": true,
+      "rejected": "no crossing col=4 level=0.96 window=-1e-12,2e-11"
+    }
+  ],
+  "pass": true,
+  "schema": "pijl-silicon-sta036f-liberty-threshold-controls/2",
+  "source_revision": "dbb22a983779683f79c11b468c9963d07f7b8f6a"
+}

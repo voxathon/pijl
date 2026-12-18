@@ -1,0 +1,205 @@
+{
+  "agree": true,
+  "candidate_valid": true,
+  "cell": "sg13g2_nand2_1",
+  "design": "nand2",
+  "details": {
+    "fall": {
+      "arc_extrapolated": [],
+      "candidate_raw": {
+        "cell": "sg13g2_nand2_1",
+        "conditional": false,
+        "delay_s": 2.3682667316479487e-11,
+        "extrapolated": [],
+        "from": "nand2/4.A",
+        "input_transition": "fall",
+        "output_slew_s": 1.5665071586010655e-11,
+        "output_transition": "rise",
+        "slew_s": 1.5665071586010655e-11,
+        "timing_type": "combinational",
+        "to": "nand2/4.Y"
+      },
+      "metrics": {
+        "cell_delay_s": {
+          "candidate": 2.3682667316479487e-11,
+          "candidate_minus_reference": -2.3840799421042642e-12,
+          "pass": true,
+          "reference": 2.606674725858375e-11,
+          "tolerance_s": 5e-12
+        },
+        "output_slew_s": {
+          "candidate": 1.8869496463799806e-11,
+          "candidate_minus_reference": 3.8000128121266294e-12,
+          "pass": true,
+          "reference": 1.5069483651673177e-11,
+          "tolerance_s": 5e-12
+        },
+        "path_delay_s": {
+          "candidate": 2.7414744067915364e-11,
+          "candidate_minus_reference": 1.3443849319993527e-12,
+          "pass": true,
+          "reference": 2.6070359135916012e-11,
+          "tolerance_s": 5e-12
+        }
+      },
+      "output_transition": "rise"
+    },
+    "rise": {
+      "arc_extrapolated": [],
+      "candidate_raw": {
+        "cell": "sg13g2_nand2_1",
+        "conditional": false,
+        "delay_s": 3.1551961193770126e-11,
+        "extrapolated": [],
+        "from": "nand2/4.A",
+        "input_transition": "rise",
+        "output_slew_s": 2.0796777543283902e-11,
+        "output_transition": "fall",
+        "slew_s": 2.0796777543283902e-11,
+        "timing_type": "combinational",
+        "to": "nand2/4.Y"
+      },
+      "metrics": {
+        "cell_delay_s": {
+          "candidate": 3.1551961193770126e-11,
+          "candidate_minus_reference": -8.265802381489256e-13,
+          "pass": true,
+          "reference": 3.237854143191905e-11,
+          "tolerance_s": 5e-12
+        },
+        "output_slew_s": {
+          "candidate": 2.0112496734590162e-11,
+          "candidate_minus_reference": 7.71344681062658e-13,
+          "pass": true,
+          "reference": 1.9341152053527504e-11,
+          "tolerance_s": 5e-12
+        },
+        "path_delay_s": {
+          "candidate": 3.6424904234837476e-11,
+          "candidate_minus_reference": 4.042764706154608e-12,
+          "pass": true,
+          "reference": 3.238213952868287e-11,
+          "tolerance_s": 5e-12
+        }
+      },
+      "output_transition": "fall"
+    }
+  },
+  "diagnostics": [
+    {
+      "capacitor_count": 7,
+      "code": "coupling_worst_case_miller",
+      "message": "Extracted coupling capacitors use conservative opposite-switching 2*abs(C) at both endpoints"
+    }
+  ],
+  "errors": [],
+  "family": "ihp-sg13g2",
+  "historical_comparison_retained": "../ihp-sg13g2/comparison.json (historical 30/70 RED retained)",
+  "liberty_measurement": {
+    "path": "/opt/pdks/ihp-sg13g2/libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_typ_1p20V_25C.lib",
+    "pdk_ciel_hash": "e73adb4045731ddec21634146d536380057f6a26",
+    "selection": "installed_liberty_header_no_defaults",
+    "sha256": "7677a8918689f452e80405ad16a83e744709342574f2aedcc507c2758986b396",
+    "slew_pair_pct": {
+      "lower": 20.0,
+      "upper": 80.0
+    },
+    "thresholds": {
+      "input_threshold_pct_fall": 50.0,
+      "input_threshold_pct_rise": 50.0,
+      "output_threshold_pct_fall": 50.0,
+      "output_threshold_pct_rise": 50.0,
+      "slew_lower_threshold_pct_fall": 20.0,
+      "slew_lower_threshold_pct_rise": 20.0,
+      "slew_upper_threshold_pct_fall": 80.0,
+      "slew_upper_threshold_pct_rise": 80.0
+    }
+  },
+  "metrics": [
+    {
+      "candidate": 3.6424904234837476e-11,
+      "metric": "path_delay_s",
+      "reference": 3.238213952868287e-11,
+      "transition": "rise"
+    },
+    {
+      "candidate": 2.0112496734590162e-11,
+      "metric": "output_slew_s",
+      "reference": 1.9341152053527504e-11,
+      "transition": "rise"
+    },
+    {
+      "candidate": 3.1551961193770126e-11,
+      "metric": "cell_delay_s",
+      "reference": 3.237854143191905e-11,
+      "transition": "rise"
+    },
+    {
+      "candidate": 2.7414744067915364e-11,
+      "metric": "path_delay_s",
+      "reference": 2.6070359135916012e-11,
+      "transition": "fall"
+    },
+    {
+      "candidate": 1.8869496463799806e-11,
+      "metric": "output_slew_s",
+      "reference": 1.5069483651673177e-11,
+      "transition": "fall"
+    },
+    {
+      "candidate": 2.3682667316479487e-11,
+      "metric": "cell_delay_s",
+      "reference": 2.606674725858375e-11,
+      "transition": "fall"
+    }
+  ],
+  "oracle_valid": true,
+  "reference_inputs": {
+    "extracted.spice": "f2996d0ea70cf93db2cac825a1e9acc76c065a29af0fdad5a2417c2ea4b70ae1",
+    "rc.json": "d9b3f37b338e01f9930e5b61a335a8e5765e8a32f34b48fa66c6b5168d32d699",
+    "reference.cir": "2afc23adb8159b4861e7dcd6b7c3e4af6b1b14d3bb51273ae10cc9b83d79e9d2",
+    "routed.gds": "2b39223831d2103b37114855e51e48e38b1f43db5b2eea39d038d0b05b78a3a0",
+    "wave.dat": "ff6ecdfb8bbc3d7ce9f8b4c9fe05c392538f0a7c3d4866f5fa28efc1b785eaac"
+  },
+  "reference_protocol": {
+    "command": [
+      "/usr/bin/ngspice",
+      "-b",
+      "evidence/sta/runs/sta036f/liberty-thresholds-v2/outputs/ihp-sg13g2/reference.cir"
+    ],
+    "derate": 1.0,
+    "fall_s": [
+      1e-09,
+      1.0465e-09
+    ],
+    "input_slew_s": 1.86e-11,
+    "measurement_thresholds": {
+      "fall": {
+        "input_delay": 50.0,
+        "output_delay": 50.0,
+        "output_slew_lower": 20.0,
+        "output_slew_upper": 80.0
+      },
+      "rise": {
+        "input_delay": 50.0,
+        "output_delay": 50.0,
+        "output_slew_lower": 20.0,
+        "output_slew_upper": 80.0
+      }
+    },
+    "output_load_f": 1e-15,
+    "returncode": 0,
+    "rise_s": [
+      1e-10,
+      1.465e-10
+    ],
+    "vdd": 1.2
+  },
+  "schema": "pijl-silicon-nonforbidden-extracted-sta-ngspice-comparison-liberty-thresholds/2",
+  "source_revision": "dbb22a983779683f79c11b468c9963d07f7b8f6a",
+  "tolerance": {
+    "absolute_s": 5e-12,
+    "relative": 0.1
+  },
+  "version": "v2"
+}
