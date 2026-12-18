@@ -37,9 +37,10 @@ def _cached_diode_magic():
     assert cached["cell"] == CELL
     assert cached["magic"]["valid"] is True
     assert cached["magic"]["drc_count"] == 1
-    assert cached["magic"]["reason_ids"] == {"nwell.4": 1}
-    assert cached["magic"]["violations"] == []
-    assert old["ours_rule_counts"] == {"LU.2": 4, "licon.5a": 16}
+    assert cached["magic"]["reason_ids"] == ["nwell.4"]
+    assert [(v["reason_id"], v["box_nm"]) for v in cached["magic"]["violations"]] == [
+        ("nwell.4", ["-190", "1305", "1110", "2910"])]
+    assert old["ours_rule_counts"] == {"LU.2": 4, "licon.5a": 16, "nwell.4": 1}
     return cached
 
 
