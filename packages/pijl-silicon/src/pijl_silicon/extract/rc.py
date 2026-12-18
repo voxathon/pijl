@@ -42,13 +42,17 @@ def _installed_macros(cell_lef_path: str) -> dict[str, object]:
 def _terminal_indices(result, routed, pdk) -> tuple[int, ...]:
     """Match terminals to the exact access vertices used by the router.
 
-    Component access points come from placed LEF PORT rectangles and top-level
-    points from DEF PINS.  A two-terminal synthetic RouteResult without any
-    pin geometry retains the historical endpoint convention; anything richer
-    must provide physical terminal geometry instead of guessing by order.
+    Component access points come from the router's exact source-backed access
+    candidates and top-level points from DEF PINS.  In particular sky130's
+    composite met1 supply access can replace its abstract track/centre points
+    with a non-centre LI/MCON/path/text witness.  A two-terminal synthetic
+    RouteResult without any pin geometry retains the historical endpoint
+    convention; anything richer must provide physical terminal geometry
+    instead of guessing by order.
     """
     from ..route import Point, _top_pin_geometry
-    from ..route.geometry import macro_geometry, pin_access
+    from ..route.geometry import (macro_geometry, pin_access,
+                                  source_access_geometry)
 
     document = result.document
     layers = result.layers
@@ -60,6 +64,7 @@ def _terminal_indices(result, routed, pdk) -> tuple[int, ...]:
             geometry = macro_geometry(document, macros,
                                       {layer.name: layer.index for layer in layers})
             component_pins = geometry.pins
+            source_witnesses = source_access_geometry(pdk, document, macros, layers)
         except (AttributeError, KeyError, TypeError, ValueError) as exc:
             raise RcExtractionError(
                 f"net {routed.name}: cannot reconstruct placed terminal geometry: {exc}") from exc
@@ -81,8 +86,25 @@ def _terminal_indices(result, routed, pdk) -> tuple[int, ...]:
         else:
             rects = component_pins.get(connection, ())
             try:
-                available[connection] = tuple(
-                    access.point for access in pin_access(rects, layers, unit, Point))
+                candidates = list(pin_access(rects, layers, unit, Point))
+                # Consume exactly the same replacement as route._route_once.
+                # Keep the source LEF box and every non-witness layer; never
+                # infer a witness from a routed point or reconstruct its box.
+                layer_names = {index: layers[index].name
+                               for index, _box in rects}
+                witnesses = {layer: (point, box)
+                             for (instance, pin, layer), (point, box)
+                             in source_witnesses.items()
+                             if (instance, pin) == connection}
+                if witnesses:
+                    corrected = [Point(layer_index, *point)
+                                 for layer_index, layer_name in layer_names.items()
+                                 for name, (point, box) in witnesses.items()
+                                 if name == layer_name]
+                    other = [access.point for access in candidates
+                             if layers[access.point.layer].name not in witnesses]
+                    candidates = sorted(other + corrected)
+                available[connection] = tuple(candidates)
             except (IndexError, TypeError, ValueError) as exc:
                 raise RcExtractionError(
                     f"net {routed.name}: invalid LEF pin {instance}/{pin}: {exc}") from exc
@@ -426,10 +448,10 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
             box = tuple(int(value) for value in values)
             if box[2] <= box[0] or box[3] <= box[1]:
                 raise RcExtractionError(f"physical pin {pin.vertex}: nonpositive source rectangle")
-            centre = ((pin.box[0] + pin.box[2]) // 2,
-                      (pin.box[1] + pin.box[3]) // 2)
-            if pin.point != centre:
-                raise RcExtractionError(f"physical pin {pin.vertex}: point is not its source-box centre")
+            if not (box[0] <= pin.point[0] <= box[2]
+                    and box[1] <= pin.point[1] <= box[3]):
+                raise RcExtractionError(
+                    f"physical pin {pin.vertex}: point is outside its source box")
             area = (box[2] - box[0]) * (box[3] - box[1])
             polygons = source_shapes.get(gds_identity, ())
             covered = sum(region.area_nm2 for region in intersect(
@@ -446,11 +468,12 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
                 # the referenced cell; route's top-level texttype 16 copy is
                 # optional.  Accept that exact source label/path, never a
                 # synthetic met1 boundary or a different-point text match.
-                centre_nm = (box[0] + box[2], box[1] + box[3])
-                if centre_nm[0] % 2 or centre_nm[1] % 2:
+                witness_nm = tuple(Fraction(value * 1000, unit)
+                                   for value in pin.point)
+                if any(value.denominator != 1 for value in witness_nm):
                     raise RcExtractionError(
-                        f"physical pin {pin.vertex}: source-box centre is not on nanometre grid")
-                centre_nm = (centre_nm[0] // 2, centre_nm[1] // 2)
+                        f"physical pin {pin.vertex}: source witness is not on nanometre grid")
+                witness_nm = tuple(int(value) for value in witness_nm)
 
                 def covering_regions(identity):
                     # Cell rails need not be rectangles: nand2_1 has notched LI
@@ -463,7 +486,7 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
                                 or shape.kind != "boundary"):
                             continue
                         for region in union((shape.points,)):
-                            if region.contains(*centre_nm):
+                            if region.contains(*witness_nm):
                                 found.append(region)
                     return sorted(found, key=lambda region: (region.bbox, region.rects))
 
@@ -475,8 +498,8 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
                                 or not shape.path or shape.path[0] != layout.top):
                             continue
                         values = shape.points.tolist()
-                        if len(values) == 1 and tuple(values[0]) == centre_nm:
-                            found.append(centre_nm)
+                        if len(values) == 1 and tuple(values[0]) == witness_nm:
+                            found.append(witness_nm)
                     return sorted(set(found))
 
                 li_regions = covering_regions(identities["li1"])
@@ -484,7 +507,7 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
                 pin_points = text_points((identities["m1"][0], 5), pin.net)
                 if len(li_regions) == len(mcon_regions) == len(pin_points) == 1:
                     attachment = {"kind": "li1+mcon+met1-pin",
-                                  "met1_pin_point_nm": list(centre_nm)}
+                                  "met1_pin_point_nm": list(witness_nm)}
                     for name, region in (("li1", li_regions[0]),
                                          ("mcon", mcon_regions[0])):
                         if region.rectangular:
