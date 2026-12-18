@@ -24,6 +24,20 @@ def _geometry(pdk, cell, *, bind=False):
     )
 
 
+def _ours_from_check(translated, geometry):
+    result = check(
+        translated, geometry.polygons, contact_images=geometry.contact_images)
+    return {
+        "valid": True,
+        "violations": result["violations"],
+        "by_rule": dict(sorted(Counter(
+            v["rule"] for v in result["violations"]).items())),
+        "executed_rules": [m["rule"] for m in result["metrics"]
+                           if "kind" in m and "unsupported" not in m],
+        "unsupported_rules": [m for m in result["metrics"] if "unsupported" in m],
+    }
+
+
 def _cached_magic():
     evidence = ROOT / "evidence/drc_sweep"
     old = json.loads((evidence / "cells/ihp-sg13g2" / (CELL + ".json")).read_text())
@@ -65,8 +79,9 @@ def test_sdfbbp_1_cached_magic_exact_count_and_locations():
     cached = _cached_magic()
     compare, _ = _oracle()
     translated = deck()
+    assert translated.resolver_binder is _bind_via1_contact
     pdk = load("ihp-sg13g2", root="/opt/pdks")
-    geometry = _geometry(pdk, CELL, bind=True)
+    geometry = _geometry(pdk, CELL)
     assert geometry.polygons["v1"] == CUTS
     assert geometry.polygons["v1/m1"] == CUTS
     assert geometry.polygons["v1/m2"] == CUTS
@@ -78,15 +93,7 @@ def test_sdfbbp_1_cached_magic_exact_count_and_locations():
         (1790, 1595, 1980, 1885), (8685, 1470, 8875, 1760),
         (13090, 1545, 13280, 1835),
     )
-    result = check(translated, geometry.polygons, contact_images=geometry.contact_images)
-    ours = {
-        "valid": True,
-        "violations": result["violations"],
-        "by_rule": dict(sorted(Counter(v["rule"] for v in result["violations"]).items())),
-        "executed_rules": [m["rule"] for m in result["metrics"]
-                           if "kind" in m and "unsupported" not in m],
-        "unsupported_rules": [m for m in result["metrics"] if "unsupported" in m],
-    }
+    ours = _ours_from_check(translated, geometry)
     count_ok, count_note = compare.agreement(translated, cached["magic"], ours)
     exact, location_note = compare.location_agreement(translated, cached["magic"], ours)
     magic_events, our_events, event_error = compare.location_events(
@@ -95,7 +102,25 @@ def test_sdfbbp_1_cached_magic_exact_count_and_locations():
     assert count_ok is True, count_note
     assert exact is True, location_note
     assert ours["by_rule"] == {}
-    assert result["violations"] == []
+    assert ours["violations"] == []
+    assert magic_events == our_events == Counter()
+
+
+def test_sdfbbp_1_cached_magic_exact_through_production_oracle_entrypoint():
+    cached = _cached_magic()
+    compare, _ = _oracle()
+    translated = compare.deck_for("ihp-sg13g2")
+    ours = compare.ours(Path("/opt/pdks"), "ihp-sg13g2", CELL, translated)
+    count_ok, count_note = compare.agreement(translated, cached["magic"], ours)
+    exact, location_note = compare.location_agreement(translated, cached["magic"], ours)
+    magic_events, our_events, event_error = compare.location_events(
+        translated, cached["magic"], ours)
+    assert event_error is None
+    assert count_ok is True, count_note
+    assert exact is True, location_note
+    assert ours["valid"] is True
+    assert ours["by_rule"] == {}
+    assert ours["violations"] == []
     assert magic_events == our_events == Counter()
 
 

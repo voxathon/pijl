@@ -57,7 +57,10 @@ def source_report():
 
 
 def deck():
-    return _DECK
+    """Return an independent immutable-rule deck with its source binding."""
+    result = parse_deck(dump_deck(_DECK))
+    result.resolver_binder = _bind_via1_contact
+    return result
 
 def unsupported_rules():
     """Return every excluded source line and reason."""
