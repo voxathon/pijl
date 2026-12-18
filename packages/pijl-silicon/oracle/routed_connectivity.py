@@ -86,7 +86,10 @@ def materialize_family_reference(design: str, family: str, workspace: Path, *,
     library_paths = paths(pdk_root, family)
     source = library_paths["reference"]
     child = {"sky130": "sky130_fd_sc_hd__inv_1", "ihp-sg13g2": "sg13g2_inv_1"}[family]
-    destination = workspace / f"{design}.reference.cdl"
+    # Debian netgen 1.5.133 dispatches SPICE input by suffix and rejects
+    # .cdl before parsing it. .spc is its native SPICE/CDL extension. Renaming
+    # the exact materialized bytes does not alter any circuit or PDK source.
+    destination = workspace / f"{design}.reference.spc"
     selected = workspace / f"installed-{child}.cdl"
     _selected_subckt(source, child, selected)
     if family == "sky130":
