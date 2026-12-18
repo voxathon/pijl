@@ -11,6 +11,18 @@ differs from current 5e02445be9cf45853ca58739cec8e1356c997a3318b04123fedfbb3d112
 the installed PDK/GDS/Magic sources, translated deck and sweep core still match.
 No Magic was launched and no cache, historical result or IHP product bytes were
 changed.  This is evidence only, not a stage, parity, freeze or sign-off claim.
+
+Wake734 evidence-only disposition on main 7301973e97ddba359d1417139bba6f819854c586:
+a fresh production-core recomputation of all 84 cells again found 84 valid Magic
+and pijl results, exact source-rule counts and integer-nm locations for every
+cell, Magic 0 / pijl 0 violations, and no RED, unknown or one-sided events.  All
+84 cache schemas, identities, recomputed keys, payload digests and payloads
+validated; the installed lock, GDS and all Magic sources matched.  Cache identity
+is efedb3252432321fa893cab84f1ea24dec53dd056a9f0aa179c18cb80509c114; the
+comparator, deck and sweep core identities are unchanged from Wake611.  The
+temporary summary SHA256 is 4dcd9f70389a35fdcde504751690ba98aa4958d36db6e62ceeeb11f247140be4.
+Shared+IHP+sweep tests: 145 passed.  No product correction was indicated and no
+Magic, cache, evidence or PDK mutation occurred.  Evidence only; no protected claim.
 """
 from collections import Counter
 import json
