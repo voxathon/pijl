@@ -42,6 +42,12 @@ class GDSGeometry:
     contact_images: dict[str, tuple[tuple[int, int, int, int], ...]] = field(
         default_factory=dict
     )
+    # Additive source-paint tiles used only by area diagnostics.  Canonical
+    # selector geometry remains in ``polygons``; this auxiliary view preserves
+    # contact-created U/L tile boundaries across the public I/O boundary.
+    area_tiles: dict[str, tuple[tuple[int, int, int, int], ...]] = field(
+        default_factory=dict
+    )
 
     def as_dict(self) -> dict:
         return {
@@ -54,6 +60,9 @@ class GDSGeometry:
             },
             "layer_counts": self.layer_counts,
             "contact_image_counts": {name: len(boxes) for name, boxes in sorted(self.contact_images.items())},
+            "area_tile_counts": {
+                name: len(boxes) for name, boxes in sorted(self.area_tiles.items())
+            },
             "ignored_identities": [
                 {"layer": layer, "datatype": datatype, "shapes": count}
                 for layer, datatype, count in self.ignored_identities
@@ -451,6 +460,13 @@ def gds_polygons(pdk: "Pdk", source, deck, *, top: str | None = None,
         for selector, rectangles in resolved.items()
     }
     counts = {name: len(rectangles) for name, rectangles in result.items()}
+    # ``resolve_deck`` may attach an area-only source-paint view to its normal
+    # mapping.  Preserve that view instead of reducing the result to a plain
+    # dict; ordinary resolvers and mappings retain the established empty view.
+    area_tiles = {
+        selector: tuple(rectangles.tolist())
+        for selector, rectangles in getattr(resolved, "area_tiles", {}).items()
+    }
     return GDSGeometry(
         top=layout.top,
         dbu_per_um=target,
@@ -462,6 +478,7 @@ def gds_polygons(pdk: "Pdk", source, deck, *, top: str | None = None,
         ),
         ignored_shapes=sum(ignored.values()),
         contact_images=contact_images,
+        area_tiles=area_tiles,
     )
 
 
