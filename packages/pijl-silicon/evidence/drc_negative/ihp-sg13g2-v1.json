@@ -1,7 +1,7 @@
 {
   "deck": {
-    "gf180mcu.py_sha256": "68c61988582e6099711fd73ba23b275294c11c715fcdf3871d1ff5e66c216de1",
-    "name": ""
+    "ihp-sg13g2.py_sha256": "29767410ff286e9f0782144d5b01469e8cc1ec4fdac1b891c57dc3fead31e3f2",
+    "name": "ihp-sg13g2.curated.core"
   },
   "evidence_only": true,
   "family": "ihp-sg13g2",
@@ -15,7 +15,7 @@
       "intended_magic_source_rule": "NW.a",
       "intended_pijl_rule": "NW.a",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -88,7 +88,7 @@
       "intended_magic_source_rule": "NW.b",
       "intended_pijl_rule": "NW.b",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -162,7 +162,7 @@
       "intended_magic_source_rule": "Gat.a",
       "intended_pijl_rule": "Gat.a",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -235,7 +235,7 @@
       "intended_magic_source_rule": "Gat.b",
       "intended_pijl_rule": "Gat.b",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -309,7 +309,7 @@
       "intended_magic_source_rule": "M1.a",
       "intended_pijl_rule": "M1.a",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -382,7 +382,7 @@
       "intended_magic_source_rule": "M2.a",
       "intended_pijl_rule": "M2.a",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -448,6 +448,13 @@
       }
     }
   ],
+  "installed_pdk": {
+    "family": "ihp-sg13g2",
+    "lock_hash": "e73adb4045731ddec21634146d536380057f6a26",
+    "magic_drc_sha256": "d22e996199253a8061e9fddeca0c61317a485cc0c8e7b7ea7ed690093bcfb316",
+    "magic_tech_sha256": "0a0e1666da3fa38d7faefe340576102ddc558727a3f6f7f666e92f50a1dc568d",
+    "variant": "ihp-sg13g2"
+  },
   "passed": true,
   "pdk_root": "/opt/pdks",
   "proctor_signoff": false,

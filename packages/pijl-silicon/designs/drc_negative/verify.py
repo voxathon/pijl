@@ -173,6 +173,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.output.is_file() and not args.fresh:
         cached = {row["fixture_id"]: row for row in json.loads(args.output.read_text())["fixtures"]}
     deck = production.deck_for(args.family)
+    from environment import INSTALLED, variant_root
+    pdk_variant = variant_root(args.pdk_root, args.family)
+    magic_drc = pdk_variant / "libs.tech/magic" / (INSTALLED[args.family]["variant"] + "-drc.tech")
+    magic_tech = pdk_variant / "libs.tech/magic" / (INSTALLED[args.family]["variant"] + ".tech")
     rows = []
     with tempfile.TemporaryDirectory(prefix="drc-negative-") as temp:
         for case in cases:
@@ -208,11 +212,16 @@ def main(argv: list[str] | None = None) -> int:
               "family": args.family, "fixture_count": len(rows),
               "passed": bool(rows) and all(row["passed"] for row in rows),
               "pdk_root": str(args.pdk_root.resolve()),
-              "deck": {"name": deck.name,
-                       "gf180mcu.py_sha256": sha256((ROOT / "src/pijl_silicon/drc/gf180mcu.py").read_bytes())},
+              "installed_pdk": {"family": args.family,
+                                "variant": INSTALLED[args.family]["variant"],
+                                "lock_hash": INSTALLED[args.family]["hash"],
+                                "magic_drc_sha256": sha256(magic_drc.read_bytes()),
+                                "magic_tech_sha256": sha256(magic_tech.read_bytes())},
+              "deck": {"name": deck.name or args.family + ".curated.core",
+                       f"{args.family}.py_sha256": sha256((ROOT / f"src/pijl_silicon/drc/{args.family.replace('-', '_')}.py").read_bytes())},
               "fixtures": rows}
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.resolve().relative_to(ROOT) if False else args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps({"family": args.family, "fixtures": len(rows),
                       "passed": report["passed"], "output": str(args.output)}))
     return 0 if report["passed"] else 1
