@@ -24,6 +24,16 @@ independently reproduces the preserved `a[3]` RED. No partial route was
 returned. The previously reverted whole-net negotiated rip-up and the prior
 terminal-reservation/order experiments were not repeated.
 
+## One bounded nearest-terminal attempt
+
+The single new attempt retained each seed-rotated root but selected the next
+unconnected terminal by minimum Manhattan distance among its real access
+points. It did not reserve terminals, price obstacles, rip up prior nets, or
+change any obstacle, via, spacing, or connectivity check. On the same real
+five-net prefix it still failed closed at `PIN a[3]` after 322.619 s, so the
+experimental source was restored byte-for-byte to the committed baseline;
+there is no product or test delta.
+
 ## Regression control and disposition
 
 ```
