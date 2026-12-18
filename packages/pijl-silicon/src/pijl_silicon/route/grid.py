@@ -471,7 +471,7 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
         if negotiated and expansions % 25000 == 0 and __import__("os").environ.get("PIJL_ASTAR_LEDGER"):
             print("ASTAR_PROGRESS", {"net": net, "starts": len(starts),
                   "targets": len(targets), "expansions": expansions,
-                  "queue": len(queue)}, flush=True)
+                  "queue": len(queue), "elapsed": __import__("time").monotonic()}, flush=True)
         if p in targets_set:
             end = p
             goal = p
@@ -528,7 +528,8 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
                 break
             if negotiated and __import__("os").environ.get("PIJL_ASTAR_LEDGER"):
                 print("ASTAR_SUCCESS", {"net": net, "starts": len(starts),
-                      "targets": len(targets), "expansions": expansions}, flush=True)
+                      "targets": len(targets), "expansions": expansions,
+                      "elapsed": __import__("time").monotonic()}, flush=True)
             return [Point(*v) for v in result], Point(*start), Point(*goal)
         layer, x, y = p
         xs, ys, xi, yi = coords[layer]
@@ -587,7 +588,8 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
                 heapq.heappush(queue, (new + heuristic, heuristic, serial, q))
     if negotiated and __import__("os").environ.get("PIJL_ASTAR_LEDGER"):
         print("ASTAR_FAIL", {"net": net, "starts": len(starts),
-              "targets": len(targets), "expansions": expansions}, flush=True)
+              "targets": len(targets), "expansions": expansions,
+                      "elapsed": __import__("time").monotonic()}, flush=True)
     raise ValueError(f"no obstruction-free route from {start} to {end}")
 
 

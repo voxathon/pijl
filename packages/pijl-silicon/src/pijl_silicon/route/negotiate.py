@@ -368,13 +368,14 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
     cache = {"blockers": (), "indices": None, "clear": {}}
     for iteration in range(max_iterations):
         costs = {}
+        # One immutable occupancy snapshot is shared by every net in this
+        # iteration.  Cost methods exclude the current net, exactly as the
+        # old O(nets^2) per-net copied mappings did.
+        occupancy = defaultdict(set)
+        for name, values in previous_resources.items():
+            for resource in values:
+                occupancy[resource].add(name)
         for net in doc.nets:
-            occupancy = defaultdict(set)
-            for name, values in previous_resources.items():
-                if name == net.name:
-                    continue
-                for resource in values:
-                    occupancy[resource].add(name)
             item = TrackCosts(occupancy, history, axes, layers, unit, physical_history,
                               present_factor)
             item.net = net.name
