@@ -399,7 +399,7 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
     physical_identities = set()
     if family in {"gf180mcu", "sky130", "ihp-sg13g2"} and getattr(result, "physical_pins", ()):
         from ..route.gds import ALIASES, TEXT_LAYERS
-        from .geometry import intersect, rectangle_polygon
+        from .geometry import intersect, rectangle_polygon, union
         for pin in result.physical_pins:
             # This correction concerns only sky130's met1 supply access.  Its
             # well abstractions have different source-plane semantics and are
@@ -448,40 +448,46 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
                         f"physical pin {pin.vertex}: source-box centre is not on nanometre grid")
                 centre_nm = (centre_nm[0] // 2, centre_nm[1] // 2)
 
-                def rectangles(identity, *, text=None):
+                def covering_regions(identity):
+                    # Cell rails need not be rectangles: nand2_1 has notched LI
+                    # polygons around its internal contacts.  Rasterise the actual
+                    # Manhattan boundary instead of accepting its bounding box (or
+                    # rejecting it for having more than five vertices).
                     found = []
                     for shape in layout.shapes:
-                        if (shape.layer, shape.datatype) != identity:
+                        if ((shape.layer, shape.datatype) != identity
+                                or shape.kind != "boundary"):
+                            continue
+                        for region in union((shape.points,)):
+                            if region.contains(*centre_nm):
+                                found.append(region)
+                    return sorted(found, key=lambda region: (region.bbox, region.rects))
+
+                def text_points(identity, text):
+                    found = []
+                    for shape in layout.shapes:
+                        if ((shape.layer, shape.datatype) != identity
+                                or shape.kind != "text" or shape.text != text
+                                or shape.path != (layout.top,)):
                             continue
                         values = shape.points.tolist()
-                        if text is not None:
-                            if (shape.kind != "text" or shape.text != text
-                                    or shape.path != (layout.top,) or len(values) != 1):
-                                continue
-                            if tuple(values[0]) == centre_nm:
-                                found.append((centre_nm[0], centre_nm[1],
-                                              centre_nm[0], centre_nm[1]))
-                            continue
-                        if shape.kind != "boundary" or len(values) != 5 or values[0] != values[-1]:
-                            continue
-                        xs = [point[0] for point in values[:-1]]
-                        ys = [point[1] for point in values[:-1]]
-                        if len(set(xs)) != 2 or len(set(ys)) != 2:
-                            continue
-                        candidate = (min(xs), min(ys), max(xs), max(ys))
-                        if (candidate[0] <= centre_nm[0] <= candidate[2]
-                                and candidate[1] <= centre_nm[1] <= candidate[3]):
-                            found.append(candidate)
+                        if len(values) == 1 and tuple(values[0]) == centre_nm:
+                            found.append(centre_nm)
                     return sorted(set(found))
 
-                li_boxes = rectangles(identities["li1"])
-                mcon_boxes = rectangles(identities["mcon"])
-                pin_boxes = rectangles(TEXT_LAYERS[family]["m1"], text=pin.net)
-                if len(li_boxes) == len(mcon_boxes) == len(pin_boxes) == 1:
+                li_regions = covering_regions(identities["li1"])
+                mcon_regions = covering_regions(identities["mcon"])
+                pin_points = text_points(TEXT_LAYERS[family]["m1"], pin.net)
+                if len(li_regions) == len(mcon_regions) == len(pin_points) == 1:
                     attachment = {"kind": "li1+mcon+met1-pin",
-                                  "li1_box_nm": list(li_boxes[0]),
-                                  "mcon_box_nm": list(mcon_boxes[0]),
                                   "met1_pin_point_nm": list(centre_nm)}
+                    for name, region in (("li1", li_regions[0]),
+                                         ("mcon", mcon_regions[0])):
+                        if region.rectangular:
+                            attachment[f"{name}_box_nm"] = list(region.bbox)
+                        else:
+                            attachment[f"{name}_regions_nm"] = [
+                                list(rect) for rect in region.rects]
             if covered != area and attachment is None:
                 raise RcExtractionError(
                     f"physical pin {pin.vertex}: placed LEF rectangle is not fully present in routed GDS"
