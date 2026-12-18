@@ -196,3 +196,29 @@ def test_wiring_via_binding_retains_declared_contact_planes():
         assert resolver.contacts[f"v{i}"] == resolver.contacts[f"via{i}"]
         assert resolver.definition_sequences[f"v{i}"] == ("installed", i)
         assert resolver.definitions[f"v{i}"] is resolver.definitions[f"via{i}"]
+
+
+@pytest.mark.parametrize(("cell", "cache_key", "boxes"), [
+    ("tapvgnd_1", "489a8fb130ca8c964ad8ff61e8f8e7e8ae220fd30079f4b35a9887325c2b664d",
+     [(85, 2095, 375, 2125), (85, 2125, 145, 2295), (85, 2295, 375, 2325)]),
+    ("tapvgnd2_1", "2a8136224ef2ee53f4efe501eae100a42a58c75d2bd3857faca127143499a551",
+     [(85, 1755, 375, 1785), (85, 1785, 145, 1955), (85, 1955, 375, 1985)]),
+])
+def test_cached_tap_contact_created_metal1_area_exact(cell, cache_key, boxes):
+    """Fresh pijl matches immutable Magic; historical RED evidence stays intact."""
+    full = f"sky130_fd_sc_hd__{cell}"
+    historical = json.loads((ROOT / "evidence/drc_sweep/cells/sky130" / (full + ".json")).read_text())
+    assert historical["cache_key"] == cache_key
+    assert historical["agreement"] is False
+    assert historical["count_agreement"] is False
+    assert historical["magic_reason_counts"] == {"met1.6": 3}
+    assert historical["ours_rule_counts"] == {"met1.6": 1}
+    cached = _cached_magic(cell)
+    assert cached["key"] == cache_key
+    ours = _ours(full)
+    _assert_exact(cached, ours)
+    assert ours["by_rule"] == {"met1.6": 3}
+    compare, _ = _oracle()
+    magic_events, our_events, error = compare.location_events(deck(), cached["magic"], ours)
+    assert error is None
+    assert magic_events == our_events == Counter({("met1.6", box): 1 for box in boxes})
