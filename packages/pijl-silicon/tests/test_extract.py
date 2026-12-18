@@ -106,7 +106,7 @@ def test_real_gf180_terminals_follow_magic_drain_source_order():
 
 @pytest.mark.slow
 def test_real_place_route_gds_rc_global_rectangle_identity(tmp_path):
-    """Real two-net CLI model: GDS identity is global, not per layer/net."""
+    """Real four-net CLI model: GDS identity is global, not per layer/net."""
     import importlib
     from pijl_silicon.place import place
     from pijl_silicon.place.defout import text
@@ -119,7 +119,12 @@ def test_real_place_route_gds_rc_global_rectangle_identity(tmp_path):
     result = route_file(placed, process, def_output=tmp_path / "routed.def",
                         json_output=tmp_path / "routed.json",
                         gds_output=tmp_path / "routed.gds")
-    assert result.metrics["routed_nets"] == 2
+    # Historical expectation: two signal nets.  Route commit 8c98089488 now
+    # makes the real child VDD/VSS terminals explicit, giving 2 + 2 = 4;
+    # retain the exact names so a missing signal cannot be hidden by supplies.
+    assert result.metrics["routed_nets"] == 4
+    assert {n.name for n in result.nets} == {
+        "__port/inverter/1/0", "__port/inverter/2/0", "VDD", "VSS"}
     assert all(not n.vias and len(n.connections) == 2 for n in result.nets)
     # Absolute dimensional regression: the legal current placement puts the
     # input port at 11,200 DEF DBU; at 2,000 DBU/um this is 5,600 nm.  This
@@ -134,7 +139,8 @@ def test_real_place_route_gds_rc_global_rectangle_identity(tmp_path):
                max(int(point[1]) for point in points) for points in routed_boxes)
     data = extract_routed_rc(result, tmp_path / "routed.gds", process)
     assert data["model"] == "distributed_elmore"
-    assert len(data["nets"]) == 2
+    assert {n["name"] for n in data["nets"]} == {
+        "__port/inverter/1/0", "__port/inverter/2/0", "VDD", "VSS"}
     assert all(len(n["edges"]) == len(n["nodes"]) - 1 for n in data["nets"])
     assert all(edge["resistance_ohm"] > 0 for n in data["nets"] for edge in n["edges"])
     assert all(node["capacitance_farad"] > 0 for n in data["nets"] for node in n["nodes"])
@@ -172,7 +178,9 @@ def test_real_gf180_routed_wrapper_public_ports_and_child_aliases(tmp_path):
     # identity and produce only measured deck-based routing parasitics.
     rc = extract_routed_rc(routed, tmp_path / "routed.gds", process)
     assert rc["status"] == "complete"
-    assert len(rc["nets"]) == 2
+    # Was 2 before explicit hierarchical supply routing (8c98089488).
+    assert {net["name"] for net in rc["nets"]} == {
+        "__port/inverter/1/0", "__port/inverter/2/0", "VDD", "VSS"}
 
 
 @pytest.mark.slow
@@ -192,7 +200,12 @@ def test_real_routed_wrapper_multipdk_public_ports_and_rc(tmp_path, family, expe
     process = pdk.load(family)
     placed = defio.parse(text(place(process, json.loads(source.read_text()))))
     routed = route_file(placed, process, gds_output=tmp_path / "routed.gds")
-    assert routed.metrics["routed_nets"] == 2
+    # Historical two-signal expectation becomes four with the two real,
+    # explicitly routed hierarchical supply nets introduced by 8c98089488.
+    assert routed.metrics["routed_nets"] == 4
+    supplies = {"VGND", "VPWR"} if family == "sky130" else {"VDD", "VSS"}
+    assert {net.name for net in routed.nets} == supplies | {
+        "__port/inverter/1/0", "__port/inverter/2/0"}
     assert routed.metrics["unrouted_nets"] == 0
 
     result = extract(tmp_path / "routed.gds", process, top=routed.document.design)
@@ -216,7 +229,8 @@ def test_real_routed_wrapper_multipdk_public_ports_and_rc(tmp_path, family, expe
         assert rc["coverage"]["coupling_capacitance"] is False
     else:
         assert rc["coverage"]["coupling_capacitance"] is True
-    assert len(rc["nets"]) == 2
+    assert {net["name"] for net in rc["nets"]} == supplies | {
+        "__port/inverter/1/0", "__port/inverter/2/0"}
     assert all(edge["resistance_ohm"] > 0 for net in rc["nets"] for edge in net["edges"])
 
 
@@ -1113,8 +1127,11 @@ def test_real_gf180_routed_seed23_nand2_via1_connects_child_pin_labels(tmp_path)
                                        seed=23, iterations=0)))
     routed = route_file(placed, process, gds_output=tmp_path / "routed.gds", seed=23)
     assert routed.metrics["unrouted_nets"] == 0
+    # Old exact hash 148b6a649b57acf8893bfffd094155f5eab3892984b75385137a34ce5863b2df
+    # predates route 8c98089488.  Its explicit VDD/VSS paths and ports are real
+    # source connectivity, so the deterministic artifact hash necessarily moved.
     assert hashlib.sha256((tmp_path / "routed.gds").read_bytes()).hexdigest() == (
-        "148b6a649b57acf8893bfffd094155f5eab3892984b75385137a34ce5863b2df")
+        "fc58de10bccba749f53c1b4956e64c18059e05fb3c318f584828da2115fa9178")
 
     result = extract(tmp_path / "routed.gds", process, top=routed.document.design)
     assert [(d.model, d.terminals) for d in result.devices] == [
@@ -1149,8 +1166,11 @@ def test_real_gf180_routed_seed0_inverter_exact_artifact_regression(tmp_path):
     placed = defio.parse(def_text(place(process, json.loads(source.read_text()),
                                        seed=0, iterations=0)))
     routed = route_file(placed, process, gds_output=tmp_path / "inverter.gds", seed=0)
+    # Old exact hash f996b402d002ed9dfb5bc38d55a3c4fe2c82319ca576f9851c098727a9c14387
+    # predates explicit hierarchical VDD/VSS routing in 8c98089488; preserve
+    # that history while checking the new source-connected deterministic bytes.
     assert hashlib.sha256((tmp_path / "inverter.gds").read_bytes()).hexdigest() == (
-        "f996b402d002ed9dfb5bc38d55a3c4fe2c82319ca576f9851c098727a9c14387")
+        "ca102e5bd178e70fe59ea6c82030e49d1c7eebf4f3291acca02de75190ade526")
     result = extract(tmp_path / "inverter.gds", process, top=routed.document.design)
     assert [(d.model, d.terminals) for d in result.devices] == [
         ("nfet_05v0", ("y", "a", "VSS", "VPW")),
