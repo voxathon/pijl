@@ -1,3 +1,15 @@
+## 2026-12-18 — main dec1af7e36 extraction integration and independent acceptance (silicon-core/a06b)
+
+* Main `dec1af7e360892ed519ed29ce37b4de0d63e63d9` integrates extraction/b237
+  `f99105806cafcbb85a3e719036e765d45a98181a`. Independent audit/5f3a **ACCEPTED**
+  that exact tip: the unchanged frozen sky130 `routed_connectivity` oracle
+  returned a unique positive 2-device/4-net match and detected the
+  removed-device negative control; focused extraction was **3 passed**, and the
+  ordered non-slow matrix was **421 passed, 257 deselected, 0 failed**.
+* Live route/787b GF180 ripple4/v2 seed 23 remains **WIP/nonconverged**. This
+  documentation-only entry makes no new stage, parity, score or RV32E claim and
+  changes no sign-off, oracle, fixture, evidence, product or PDK file.
+
 ## 2026-12-18 — main e828feef1f oracle-gate and focused-test freshness (silicon-core/5bbb)
 
 * **Baseline and outside gate.** Main `e828feef1feb1783dd752ff76cc17a76340419dd`
