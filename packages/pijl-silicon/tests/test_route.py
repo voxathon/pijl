@@ -1610,3 +1610,23 @@ def test_connectivity_rejects_discontinuous_layer_transition():
                       (start, Point(1, 0, 1000), Point(1, 0, 3000), remote),
                       net.vias)
     _connectivity([valid], pins)
+
+
+def test_candidate_index_vectorized_xy_matches_bucket_reference():
+    """The exact numpy mask must preserve bucket candidates and X order."""
+    import numpy as np
+    from pijl_silicon.route.grid import _ObstacleIndex, box
+
+    rng = np.random.default_rng(1907)
+    obstacles = [(int(x), int(y), int(x + rng.integers(1, 100)),
+                  int(y + rng.integers(1, 100)), i)
+                 for i, (x, y) in enumerate(rng.integers(-1000, 1000, (400, 2)))]
+    index = _ObstacleIndex(obstacles)
+    for query in [(-1000, -999, -1000, -999), (-1000, 1000, -1000, 1000),
+                  (-50, 50, -50, 50), (100, 200, -500, 500)]:
+        lo, hi, ylo, yhi = query
+        vectorized = index.candidates_2d(lo, hi, ylo, yhi)
+        expected = [item for x, item in index._items
+                    if (box(item)[0] < hi and box(item)[2] > lo
+                        and box(item)[1] < yhi and box(item)[3] > ylo)]
+        assert vectorized == expected, query

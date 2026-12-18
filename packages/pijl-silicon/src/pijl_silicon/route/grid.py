@@ -8,6 +8,7 @@ from __future__ import annotations
 import heapq
 import bisect
 from math import ceil, floor
+import numpy as np
 
 
 class _ObstacleIndex:
@@ -38,6 +39,10 @@ class _ObstacleIndex:
             self._max_end[i] = max(self._max_end[2 * i],
                                    self._max_end[2 * i + 1])
         self._buckets = {}
+        # Immutable exact boxes for vectorized 2D relevance queries.  The
+        # object list remains authoritative: numpy only selects positions, so
+        # arbitrary box-like objects and stable X ordering are preserved.
+        self._arrays = None
         if self._items:
             widths = sorted(box(o)[2] - box(o)[0] for _, o in self._items)
             heights = sorted(box(o)[3] - box(o)[1] for _, o in self._items)
@@ -77,47 +82,22 @@ class _ObstacleIndex:
         return out
 
     def candidates_2d(self, lo, hi, ylo, yhi):
-        """Return obstacles overlapping the X range and Y range (strict).
+        """Return every strict X/Y-overlapping obstacle in stable X order.
 
-        An obstacle is returned only when ``x0 < hi and x1 > lo`` and
-        ``y0 < yhi and y1 > ylo``.  This is the exact relevance window the
-        caller's spacing predicate needs; results use the same stable X
-        ordering as ``candidates``.
+        The previous bucket/segment-tree hybrid still scanned long X prefixes
+        for supply searches.  Four contiguous integer comparisons implement
+        precisely the same relevance window without changing which objects
+        are returned or their order.
         """
         if not self._items:
             return ()
-        limit = bisect.bisect_left(self._starts, hi)
-        if limit == 0:
-            return ()
-        cx0 = int(lo // self._cell)
-        cx1 = int(hi // self._cell)
-        cy0 = int(ylo // self._cell)
-        cy1 = int(yhi // self._cell)
-        # A long preferred-direction edge can cover many more buckets than
-        # the short, already X-sorted candidate prefix.  In that case use
-        # the exact segment-tree result and apply the same strict-Y filter;
-        # this avoids both bucket-order restoration and a quadratic number
-        # of empty dictionary lookups on long edges.  Small local queries
-        # retain bucket traversal.  Neither path changes result ordering.
-        if (cx1 - cx0 + 1) * (cy1 - cy0 + 1) > limit:
-            out = []
-            for obstacle in self.candidates(lo, hi):
-                r = box(obstacle)
-                if r[1] < yhi and r[3] > ylo:
-                    out.append(obstacle)
-            return out
-        seen = set()
-        for cx in range(cx0, cx1 + 1):
-            for cy in range(cy0, cy1 + 1):
-                for pos in self._buckets.get((cx, cy), ()):
-                    seen.add(pos)
-        out = []
-        for pos in sorted(seen):
-            obstacle = self._items[pos][1]
-            r = box(obstacle)
-            if r[0] < hi and r[2] > lo and r[1] < yhi and r[3] > ylo:
-                out.append(obstacle)
-        return out
+        if self._arrays is None:
+            boxes = np.asarray([box(obstacle) for _, obstacle in self._items],
+                               dtype=np.int64)
+            self._arrays = tuple(boxes[:, i].copy() for i in range(4))
+        x0, y0, x1, y1 = self._arrays
+        relevant = ((x0 < hi) & (x1 > lo) & (y0 < yhi) & (y1 > ylo))
+        return [self._items[int(i)][1] for i in np.flatnonzero(relevant)]
 
 
 def values(lo, hi, step, base):
