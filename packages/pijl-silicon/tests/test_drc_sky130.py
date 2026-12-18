@@ -72,12 +72,14 @@ def test_diode_2_cached_magic_exact_count_and_locations():
                            resolver_binder=_bind_ndiff_diode_contacts)
     assert current["magic_valid"] is True
     assert current["ours_valid"] is True
-    assert current["ours_reason_counts"] == {}
+    assert current["agreement"] is True
+    assert current["count_agreement"] is True
+    assert current["ours_reason_counts"] == {"nwell.4": 1}
     assert current["magic_reason_counts"] == {"nwell.4": 1}
     assert current["ours_only_locations"] == []
-    assert current["magic_only_locations"] == [
-        {"box_nm": ["-190", "1305", "1110", "2910"], "count": 1, "rule": "nwell.4"}]
-    assert current["ours_violations"] == []
+    assert current["magic_only_locations"] == []
+    assert [(v["reason_id"], v["box_nm"]) for v in current["ours_violations"]] == [
+        ("nwell.4", ["-190", "1305", "1110", "2910"])]
     assert current["magic_violations"][0]["reason_id"] == "nwell.4"
 
 
