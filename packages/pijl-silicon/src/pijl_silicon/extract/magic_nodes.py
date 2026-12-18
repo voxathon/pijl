@@ -20,6 +20,8 @@ from fractions import Fraction
 import shlex
 from typing import Mapping
 
+import numpy as np
+
 from ..io import gds
 from ..route.gds import ALIASES, TEXT_LAYERS
 
@@ -248,6 +250,68 @@ def _merge_coupling_endpoints(ext_text: str, mapped: dict[str, tuple[str, str]])
                 progress = True
 
 
+def _source_pin_at_point(pin, point, polygons_by_identity, unit, layout, pdk):
+    """Return a pin identity when Magic's point is inside its real source box.
+
+    Both the placed LEF rectangle and the flattened GDS drawing must contain
+    the representative, and the complete LEF rectangle must be source-covered.
+    The returned identity already exists in route's physical-pin graph; this
+    function never creates a net, vertex, or electrical connection.
+    """
+    from .geometry import intersect, rectangle_polygon
+
+    layer = _magic_layer(pin.layer, pdk)
+    if layer != point[2]:
+        return None
+    values = tuple(Fraction(value * 1000, unit) for value in pin.box)
+    if any(value.denominator != 1 for value in values):
+        return None
+    box = tuple(int(value) for value in values)
+    if not (box[0] <= point[0] <= box[2] and box[1] <= point[1] <= box[3]):
+        return None
+    if box[2] <= box[0] or box[3] <= box[1]:
+        return None
+    identities = {item.name: item.key for item in pdk.gds_layers()}
+    identity = identities.get(layer)
+    if identity is None and pin.layer.lower() in {"nwell", "pwell"}:
+        identity = (TEXT_LAYERS[pdk.name][pin.layer][0], 0)
+    polygons = polygons_by_identity.get(identity)
+    if polygons is None:
+        # The layout is already converted to 1000 DBU/um (one DBU = 1 nm).
+        # Convert its integer coordinates to that physical nanometre grid.
+        source_to_def = Fraction(1000) / layout.dbu_per_um
+        polygons = []
+        for shape in layout.shapes:
+            if shape.kind != "boundary" or shape.identity != identity:
+                continue
+            converted = []
+            for x_raw, y_raw in shape.points:
+                pair = []
+                for value in (int(x_raw), int(y_raw)):
+                    number = Fraction(value) * source_to_def
+                    if number.denominator != 1:
+                        break
+                    pair.append(int(number))
+                if len(pair) != 2:
+                    break
+                converted.append(pair)
+            else:
+                polygons.append(np.asarray(converted, dtype=np.int64))
+        polygons_by_identity[identity] = polygons
+    if not polygons:
+        return None
+    rectangle = rectangle_polygon(box)
+    # Intersect the complete layer union once.  Per-polygon clipping would
+    # erase the concavity of touching/adjacent source polygons.
+    covered_regions = intersect(tuple(polygons), (rectangle,))
+    covered = sum(region.area_nm2 for region in covered_regions)
+    if covered != (box[2] - box[0]) * (box[3] - box[1]):
+        return None
+    if not any(region.contains(point[0], point[1]) for region in covered_regions):
+        return None
+    return pin.net, pin.vertex
+
+
 def map_magic_nodes_to_routed_rc(result, source, pdk, ext_text: str) -> dict[str, tuple[str, str]]:
     """Return only exactly evidenced ``Magic node -> (net, RC vertex)`` pairs.
 
@@ -271,14 +335,39 @@ def map_magic_nodes_to_routed_rc(result, source, pdk, ext_text: str) -> dict[str
     labels = _gds_label_points(result, source, pdk) if source is not None else {}
     mapped: dict[str, tuple[str, str]] = {}
     owners: dict[tuple[str, str], str] = {}
+    layout = None
+    polygons_by_identity = {}
+    unit = result.document.units_per_micron
     for magic_name, point in magic_points.items():
         physical = vertices.get(point)
         if physical is None:
-            continue
-        # If this Magic name is a real top-level GDS label, it must have a
-        # declaration at this exact point.  A moved label must not silently
-        # validate a coordinate match to another physical node.
-        declared = labels.get(magic_name)
+            # ext(5) defines this coordinate as *a* point inside the node,
+            # not necessarily a LEF centre, label, or routed path vertex.
+            # Resolve that case only against route's existing physical-pin
+            # graph and actual flattened source geometry.  No name or label
+            # participates in this containment identity.
+            candidates = set()
+            if source is not None and isinstance(unit, int) and unit > 0:
+                if layout is None:
+                    layout = gds.convert_to_dbu(
+                        gds.flatten_gds(gds.read(source), result.document.design), 1000)
+                for pin in result.physical_pins:
+                    candidate = _source_pin_at_point(
+                        pin, point, polygons_by_identity, unit, layout, pdk)
+                    if candidate is not None:
+                        candidates.add(candidate)
+            if len(candidates) != 1:
+                continue
+            physical = candidates.pop()
+            # A representative need not coincide with a top-level label.
+            # Geometry, not the coincidentally equal pin/net name, established
+            # this identity, so a label at another source point is no veto.
+            declared = None
+        else:
+            # If this Magic name is a real top-level GDS label, it must have a
+            # declaration at this exact point.  A moved label must not silently
+            # validate a coordinate match to another physical node.
+            declared = labels.get(magic_name)
         if declared is not None and point not in declared:
             continue
         owner = owners.get(physical)
