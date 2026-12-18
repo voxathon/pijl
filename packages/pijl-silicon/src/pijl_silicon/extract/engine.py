@@ -35,7 +35,7 @@ class Device:
         return (f"X{self.name} {d} {g} {s} {b} {self.model} "
                 f"ad={_float(self.ad_um2)}p pd={_float(self.pd_um)}u "
                 f"as={_float(self.as_um2)}p ps={_float(self.ps_um)}u "
-                f"w={_float(self.width_um)}u l={_float(self.length_um)}u")
+                f"w={_float(self.width_um)} l={_float(self.length_um)}")
 
     def as_dict(self):
         return {"name": self.name, "model": self.model,

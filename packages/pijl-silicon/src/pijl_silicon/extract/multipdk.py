@@ -10,10 +10,61 @@ from .geometry import (diffusion_terminal_geometry, intersect, region_polygons,
                        subtract, touches_positive, union)
 
 
+def _routed_supply_uses(library: GDSLibrary, top, pdk):
+    """Return source-declared supplies for exactly one direct standard cell.
+
+    A routed one-cell wrapper does not reproduce Magic's implicit subcircuit
+    merge of same-USE well and rail pins.  Keep physical-cell extraction alone,
+    but at this explicit hierarchical boundary use the pinned LEF pin USE to
+    choose the wrapper spelling.  No label is manufactured and no two physical
+    conductor components are merged: VNB/VPB remain separate devices' wells.
+    """
+    structures = {structure.name: structure for structure in library.structures}
+    structure = structures.get(top)
+    if structure is None:
+        return None
+    # SREF is record kind 10.  AREFs are deliberately outside this narrow,
+    # one-instance routed-wrapper normalization until their LEF views are read.
+    references = [element.sname for element in structure.elements
+                  if element.kind == 10 and element.sname is not None]
+    if len(references) != 1:
+        return None
+    from ..io.lef import read as read_lef
+    macros = {macro.name: macro for macro in read_lef(pdk.cell_lef_path).macros}
+    macro = macros.get(references[0])
+    if macro is None:
+        return None
+    uses = {pin.name: pin.use for pin in macro.pins if pin.use in ("POWER", "GROUND")}
+    return uses or None
+
+
+def _routed_primary_supply_aliases(pdk, cell: str, ports: tuple[str, ...]):
+    """Map physical primary-supply labels to logical VDD/VSS from Liberty."""
+    if pdk.name != "sky130" or not cell:
+        return {}
+    from ..pdk.cache import read_lib
+    document = read_lib(pdk.cell_lib_path)
+    model = next((item for item in document.cells if item.name == cell), None)
+    if model is None:
+        return {}
+    logical = {"primary_power": "VDD", "primary_ground": "VSS"}
+    aliases = {name: logical[pg.get("pg_type")]
+               for name, pg in model.pg_pins.items()
+               if name in ports and pg.get("pg_type") in logical}
+    if len(set(aliases.values())) != len(aliases):
+        raise ValueError(f"{cell}: duplicate logical primary supply aliases")
+    return aliases
+
+
 def extract_cmos(source, pdk, top):
     from .engine import Device, ExtractionError, ExtractionResult, _um, _um2, _label_net
 
     library = read(source) if not isinstance(source, GDSLibrary) else source
+    references = [element.sname for structure in library.structures
+                  if structure.name == top for element in structure.elements
+                  if element.kind == 10 and element.sname is not None]
+    routed_cell = references[0] if len(references) == 1 else ""
+    declared_supplies = _routed_supply_uses(library, top, pdk)
     layout = convert_to_dbu(flatten_gds(library, top, include_text=True), Fraction(1000))
     sky = pdk.name == "sky130"
     identities = ({"active": (65, 20), "tap": (65, 44), "poly": (66, 20),
@@ -285,6 +336,45 @@ def extract_cmos(source, pdk, top):
             if (text.text in ("VPB", "VNB") and text.path == (layout.top,)
                     and _label_net(text.text) not in ports):
                 ports += (_label_net(text.text),)
+
+    wrapper_ports = ports
+    port_aliases = {}
+    if declared_supplies:
+        # Magic's flat standard-cell subcircuit uses one terminal for each
+        # source-declared supply USE.  Rebind only the four-terminal device
+        # view at this explicit one-cell routed boundary; do not short the
+        # physically separate well and routing-metal components above.
+        from dataclasses import replace
+        physical_labels = labels_of(labels)
+        binding = {}
+        bound_wells = set()
+        for well in (nwell_bulk_name, pwell_bulk_name):
+            use = declared_supplies.get(well)
+            if use is None:
+                continue
+            candidates = sorted(pin for pin, pin_use in declared_supplies.items()
+                                if pin_use == use and pin in physical_labels)
+            if len(candidates) == 1 and candidates[0] != well:
+                rail = candidates[0]
+                binding[rail] = {rail, well}
+                bound_wells.add(well)
+        if binding:
+            def bound(terminal):
+                for rail, pair in binding.items():
+                    if terminal in pair:
+                        return rail
+                return terminal
+            physical_wrapper_ports = tuple(port for port in ports if port not in bound_wells)
+            port_aliases = _routed_primary_supply_aliases(
+                pdk, routed_cell, physical_wrapper_ports)
+            def logical(terminal):
+                return port_aliases.get(bound(terminal), bound(terminal))
+            devices = [replace(device, terminals=tuple(logical(terminal)
+                                                       for terminal in device.terminals))
+                       for device in devices]
+            wrapper_ports = tuple(port_aliases.get(port, port)
+                                  for port in physical_wrapper_ports)
+
     nets = [{"name": names[net], "port": names[net] in all_labels,
              "labels": aliases.get(net, []),
              "resistance_ohm": None, "capacitance_farad": None} for net in range(net_count)]
@@ -299,6 +389,11 @@ def extract_cmos(source, pdk, top):
     report["model_note"] = report.pop("note")
     diagnostics["parasitics"] = report
     nets = [dict(net, capacitance_farad=capacitances[net["name"]]) for net in nets]
+    if port_aliases:
+        nets = [dict(net, name=port_aliases.get(net["name"], net["name"]),
+                     labels=sorted(set(port_aliases.get(label, label)
+                                       for label in net["labels"])))
+                for net in nets]
     result = ExtractionResult(layout.top, pdk.name, layout.dbu_per_um,
-                              ports, tuple(devices), tuple(nets), diagnostics)
+                              wrapper_ports, tuple(devices), tuple(nets), diagnostics)
     return result
