@@ -248,6 +248,26 @@ class SwitchSimulator:
             definite_on[len(self.graph.devices):] = True
             definite_high = np.zeros(len(values))
             definite_low = np.zeros(len(values))
+            # Supply-connected diodes are one-way pulls, not bidirectional
+            # X-gated channels.  Seed their known polarity before the path
+            # search so downstream gate events see the conducting source.
+            for device in self._diode_devices:
+                da, db, gate = int(self._a[device]), int(self._b[device]), int(self._g[device])
+                for terminal, other in ((da, db), (db, da)):
+                    if gate == other and source_list[terminal] and not source_list[other]:
+                        if value_list[terminal] == 0:
+                            definite_low[other] = max(definite_low[other], INPUT_STRENGTH * attenuation[device])
+                        elif value_list[terminal] == 1:
+                            definite_high[other] = max(definite_high[other], INPUT_STRENGTH * attenuation[device])
+            for node in range(len(values)):
+                if value_list[node] not in (0, 1) or sources[node]:
+                    continue
+                # A known stored node can seed a gate event only when a
+                # definite source of that same polarity reaches it now.
+                if definite_high[node] > 0 and value_list[node] == 1:
+                    pending.append((node, definite_high[node], 1))
+                elif definite_low[node] > 0 and value_list[node] == 0:
+                    pending.append((node, definite_low[node], 0))
             pending = []
             for node in np.flatnonzero(sources & (values != 3)):
                 if value_list[node] == 0:
@@ -266,22 +286,15 @@ class SwitchSimulator:
                     if propagated > target[other]:
                         target[other] = propagated
                         pending.append((other, propagated, value))
-            # Carry a prior stored value only if this pass still has a
-            # definite path to a source of that same polarity.  An opposite
-            # definite path overrides it; no definite path means no event.
-            for node in range(len(values)):
-                if sources[node] or value_list[node] not in (0, 1):
-                    continue
-                polarity = int(value_list[node])
-                target = definite_low if polarity == 0 else definite_high
-                opposite = definite_high if polarity == 0 else definite_low
-                if opposite[node] > 0:
-                    gate_values[node] = 1 - polarity
-                elif target[node] > 0:
-                    gate_values[node] = polarity
             changed = False
             for node in range(len(values)):
+                # A previously stored node is not a strong source.  Retain
+                # its polarity in gate_values until a definite source path
+                # supplies the opposite event; otherwise it is an unknown
+                # gate for the candidate uncertain-channel pass.
                 if value_list[node] in (0, 1):
+                    if not sources[node] and gate_values[node] not in (0, 1):
+                        gate_values[node] = int(value_list[node])
                     continue
                 if definite_high[node] > definite_low[node]:
                     gate_value = 1
@@ -294,6 +307,30 @@ class SwitchSimulator:
                 if gate_values[node] != gate_value:
                     gate_values[node] = gate_value
                     changed = True
+            if not changed:
+                break
+        for _diode_pass in range(len(values) + 1):
+            gate_levels = np.asarray(
+                [gate_values[gate] if gate >= 0 else 3 for gate in self._g], dtype=np.int8)
+            on = self._on(gate_levels)
+            on[len(self.graph.devices):] = True
+            on = on.tolist()
+            changed = False
+            for device in self._diode_devices:
+                a, b, gate = int(self._a[device]), int(self._b[device]), int(self._g[device])
+                if not on[device]:
+                    continue
+                # A conducting supply diode is a definite source of its rail
+                # polarity.  This is independent of an X gate on a parallel
+                # channel and cannot manufacture the opposite polarity.
+                for terminal, other in ((a, b), (b, a)):
+                    if gate != other or not source_list[terminal] or source_list[other]:
+                        continue
+                    if value_list[terminal] not in (0, 1):
+                        continue
+                    if gate_values[other] != value_list[terminal]:
+                        gate_values[other] = value_list[terminal]
+                        changed = True
             if not changed:
                 break
         gate_levels = np.asarray(
@@ -407,6 +444,25 @@ class SwitchSimulator:
         possible = np.maximum(high, low)
         high[conditional] = possible[conditional]
         low[conditional] = possible[conditional]
+        # A retained gate is a state hypothesis, not a new supply.  Do not
+        # reflect its own known output back through an uncertain channel as
+        # a strong opposing drive; leave the actual definite paths to decide.
+        # If no definite path exists, the channel is high impedance.
+        # Retention is valid only for a gate feedback component.  A disabled
+        # combinational pass gate is not a storage loop: if no definite path
+        # reaches its output, remove conditional reflection and report Z.
+        for device in np.flatnonzero(uncertain):
+            if self._diode[device]:
+                continue
+            da, db, gate = int(self._a[device]), int(self._b[device]), int(self._g[device])
+            if gate in (da, db):
+                continue
+            for node in (da, db):
+                if sources[node] or self._feedback[node]:
+                    continue
+                if not self._feedback[gate] and not self._is_storage_hypothesis(gate):
+                    high[node] = 0.0
+                    low[node] = 0.0
         strength = np.maximum(high, low)
         resolved = np.full(len(values), 3, dtype=values.dtype)
         resolved[high > low] = 1
