@@ -218,6 +218,7 @@ class SwitchSimulator:
         definite_low = [0.0] * len(values)
         source_list = sources.tolist()
         value_list = values.tolist()
+        charge_list = self._charge.tolist() if self._charge is not None else [0.0] * len(values)
         gate_values = (self._last if self._last is not None else values).tolist()
         # Known supplies/inputs dominate any retained X gate label.
         for node in np.flatnonzero(sources):
@@ -272,8 +273,19 @@ class SwitchSimulator:
             changed = False
             for node in range(len(values)):
                 if value_list[node] in (0, 1):
-                    # Known sources and retained binary state dominate gate
-                    # inference from definite paths.
+                    if sources[node] or charge_list[node] > _STORAGE_FACTOR * INPUT_STRENGTH:
+                        continue
+                    # A weak retained hypothesis is not a new source.  It may
+                    # seed only a same-polarity definite path; loss of that
+                    # path retires the stale gate event to X.  Keeper charge
+                    # above the weak-storage threshold remains intact.
+                    polarity = int(value_list[node])
+                    if polarity == 1 and definite_high[node] > 0:
+                        gate_values[node] = 1
+                    elif polarity == 0 and definite_low[node] > 0:
+                        gate_values[node] = 0
+                    else:
+                        gate_values[node] = 2
                     continue
                 if definite_high[node] > definite_low[node]:
                     gate_value = 1
