@@ -1,0 +1,297 @@
+{
+  "diagnostic_only": true,
+  "families": {
+    "gf180mcu": {
+      "out_of_range_metrics": [
+        "rise.cell_delay_s",
+        "rise.path_delay_s",
+        "rise.output_slew_s",
+        "fall.cell_delay_s",
+        "fall.path_delay_s",
+        "fall.output_slew_s"
+      ],
+      "selected_input_pin": "A1",
+      "source_artifacts_sha256": {
+        "comparison.json": "8a30802442162b55886f4641e2f1446852e5f8af514e4e543331e439ce686a00",
+        "reference.json": "37b4e700ef6270f7bec7e657867ba1de038c8fcc91a1a6b538f079e832536d58",
+        "sta.json": "9d695a23e36c5e9e6dcbe7c4e1a74963a24091f88895c59f2e72f3c27af691cc"
+      },
+      "transitions": {
+        "fall": {
+          "historical_worst_path": {
+            "arcs": [
+              {
+                "from": "nand2/4.A2",
+                "to": "nand2/4.ZN"
+              },
+              {
+                "from": "nand2/4.ZN",
+                "to": "y"
+              }
+            ],
+            "historical_path_metric": {
+              "candidate": 3.067174192536309e-10,
+              "candidate_minus_reference": 9.361479864548097e-11,
+              "pass": false,
+              "reference": 2.1310262060814991e-10,
+              "tolerance_s": 2.1310262060814992e-11
+            }
+          },
+          "measured_cell_vs_port_slew_s": {
+            "absolute_difference": 8.308167701134074e-11,
+            "cell": 4.000508092255366e-11,
+            "port": 1.230867579338944e-10
+          },
+          "metrics": {
+            "cell_delay_s": {
+              "candidate_minus_reference_s": 2.867360976459119e-11,
+              "candidate_s": 2.417420034348096e-10,
+              "reference_s": 2.130683936702184e-10,
+              "unchanged_diagnostic_tolerance_s": 2.130683936702184e-11,
+              "within_unchanged_tolerance": false
+            },
+            "output_slew_s": {
+              "candidate_minus_reference_s": 3.6496069615688265e-11,
+              "candidate_s": 1.5958282754958267e-10,
+              "reference_s": 1.230867579338944e-10,
+              "unchanged_diagnostic_tolerance_s": 1.2308675793389441e-11,
+              "within_unchanged_tolerance": false
+            },
+            "path_delay_s": {
+              "candidate_minus_reference_s": 2.867360976459119e-11,
+              "candidate_s": 2.417762303727411e-10,
+              "reference_s": 2.1310262060814991e-10,
+              "unchanged_diagnostic_tolerance_s": 2.1310262060814992e-11,
+              "within_unchanged_tolerance": false
+            }
+          },
+          "output_transition": "rise",
+          "selected_arc": {
+            "cell": "gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+            "conditional": false,
+            "delay_s": 2.417420034348096e-10,
+            "extrapolated": [],
+            "from": "nand2/4.A1",
+            "input_transition": "fall",
+            "output_slew_s": 1.5958282754958267e-10,
+            "output_transition": "rise",
+            "slew_s": 3.1916565509916533e-10,
+            "timing_type": "combinational",
+            "to": "nand2/4.ZN"
+          },
+          "selected_path_reconstruction": "selected cell delay + measured input RC delay + measured output RC delay"
+        },
+        "rise": {
+          "historical_worst_path": {
+            "arcs": [
+              {
+                "from": "nand2/4.A2",
+                "to": "nand2/4.ZN"
+              },
+              {
+                "from": "nand2/4.ZN",
+                "to": "y"
+              }
+            ],
+            "historical_path_metric": {
+              "candidate": 2.0117021563693883e-10,
+              "candidate_minus_reference": 4.099220360847092e-11,
+              "pass": false,
+              "reference": 1.601780120284679e-10,
+              "tolerance_s": 1.601780120284679e-11
+            }
+          },
+          "measured_cell_vs_port_slew_s": {
+            "absolute_difference": 4.702217241575625e-11,
+            "cell": 3.999777887706719e-11,
+            "port": 8.701995129282344e-11
+          },
+          "metrics": {
+            "cell_delay_s": {
+              "candidate_minus_reference_s": 1.7048114876866423e-11,
+              "candidate_s": 1.7719479981811758e-10,
+              "reference_s": 1.6014668494125115e-10,
+              "unchanged_diagnostic_tolerance_s": 1.6014668494125116e-11,
+              "within_unchanged_tolerance": false
+            },
+            "output_slew_s": {
+              "candidate_minus_reference_s": 2.4937802255662674e-11,
+              "candidate_s": 1.1195775354848611e-10,
+              "reference_s": 8.701995129282344e-11,
+              "unchanged_diagnostic_tolerance_s": 8.701995129282345e-12,
+              "within_unchanged_tolerance": false
+            },
+            "path_delay_s": {
+              "candidate_minus_reference_s": 1.7048114876866423e-11,
+              "candidate_s": 1.7722612690533433e-10,
+              "reference_s": 1.601780120284679e-10,
+              "unchanged_diagnostic_tolerance_s": 1.601780120284679e-11,
+              "within_unchanged_tolerance": false
+            }
+          },
+          "output_transition": "fall",
+          "selected_arc": {
+            "cell": "gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+            "conditional": false,
+            "delay_s": 1.7719479981811758e-10,
+            "extrapolated": [],
+            "from": "nand2/4.A1",
+            "input_transition": "rise",
+            "output_slew_s": 1.1195775354848611e-10,
+            "output_transition": "fall",
+            "slew_s": 2.2391550709697223e-10,
+            "timing_type": "combinational",
+            "to": "nand2/4.ZN"
+          },
+          "selected_path_reconstruction": "selected cell delay + measured input RC delay + measured output RC delay"
+        }
+      }
+    },
+    "ihp-sg13g2": {
+      "out_of_range_metrics": [
+        "rise.output_slew_s",
+        "fall.output_slew_s"
+      ],
+      "selected_input_pin": "A",
+      "source_artifacts_sha256": {
+        "comparison.json": "0cda0541ca1bc6ff2226491a0ede6bd6f58f83221d76d8f41be9c7061cc92e65",
+        "reference.json": "9961a5029a9df03b18f840a4ab2a2e9307f2cb5273e00474b2cd6158efaefad5",
+        "sta.json": "4fae066f2669d0a791ff03c9e42f4edc0fb8759b6b7b89d87ffe3950af744cc2"
+      },
+      "transitions": {
+        "fall": {
+          "historical_worst_path": {
+            "arcs": [
+              {
+                "from": "b",
+                "to": "nand2/4.B"
+              },
+              {
+                "from": "nand2/4.B",
+                "to": "nand2/4.Y"
+              }
+            ],
+            "historical_path_metric": {
+              "candidate": 2.7414744067915364e-11,
+              "candidate_minus_reference": 1.2339516307585803e-12,
+              "pass": true,
+              "reference": 2.6180792437156784e-11,
+              "tolerance_s": 5e-12
+            }
+          },
+          "measured_cell_vs_port_slew_s": {
+            "absolute_difference": 9.40882556827278e-12,
+            "cell": 1.8616653663563754e-11,
+            "port": 9.207828095290974e-12
+          },
+          "metrics": {
+            "cell_delay_s": {
+              "candidate_minus_reference_s": -2.398617613580958e-12,
+              "candidate_s": 2.3682667316479487e-11,
+              "reference_s": 2.6081284930060445e-11,
+              "unchanged_diagnostic_tolerance_s": 5e-12,
+              "within_unchanged_tolerance": true
+            },
+            "output_slew_s": {
+              "candidate_minus_reference_s": 6.457243490719681e-12,
+              "candidate_s": 1.5665071586010655e-11,
+              "reference_s": 9.207828095290974e-12,
+              "unchanged_diagnostic_tolerance_s": 5e-12,
+              "within_unchanged_tolerance": false
+            },
+            "path_delay_s": {
+              "candidate_minus_reference_s": -2.398617613580958e-12,
+              "candidate_s": 2.3782174823575826e-11,
+              "reference_s": 2.6180792437156784e-11,
+              "unchanged_diagnostic_tolerance_s": 5e-12,
+              "within_unchanged_tolerance": true
+            }
+          },
+          "output_transition": "rise",
+          "selected_arc": {
+            "cell": "sg13g2_nand2_1",
+            "conditional": false,
+            "delay_s": 2.3682667316479487e-11,
+            "extrapolated": [],
+            "from": "nand2/4.A",
+            "input_transition": "fall",
+            "output_slew_s": 1.5665071586010655e-11,
+            "output_transition": "rise",
+            "slew_s": 1.5665071586010655e-11,
+            "timing_type": "combinational",
+            "to": "nand2/4.Y"
+          },
+          "selected_path_reconstruction": "selected cell delay + measured input RC delay + measured output RC delay"
+        },
+        "rise": {
+          "historical_worst_path": {
+            "arcs": [
+              {
+                "from": "b",
+                "to": "nand2/4.B"
+              },
+              {
+                "from": "nand2/4.B",
+                "to": "nand2/4.Y"
+              }
+            ],
+            "historical_path_metric": {
+              "candidate": 3.6424904234837476e-11,
+              "candidate_minus_reference": 3.941677230366376e-12,
+              "pass": true,
+              "reference": 3.24832270044711e-11,
+              "tolerance_s": 5e-12
+            }
+          },
+          "measured_cell_vs_port_slew_s": {
+            "absolute_difference": 6.237790624343079e-12,
+            "cell": 1.8605409629368596e-11,
+            "port": 1.2367619005025517e-11
+          },
+          "metrics": {
+            "cell_delay_s": {
+              "candidate_minus_reference_s": -8.360569370032872e-13,
+              "candidate_s": 3.1551961193770126e-11,
+              "reference_s": 3.2388018130773413e-11,
+              "unchanged_diagnostic_tolerance_s": 5e-12,
+              "within_unchanged_tolerance": true
+            },
+            "output_slew_s": {
+              "candidate_minus_reference_s": 8.429158538258385e-12,
+              "candidate_s": 2.0796777543283902e-11,
+              "reference_s": 1.2367619005025517e-11,
+              "unchanged_diagnostic_tolerance_s": 5e-12,
+              "within_unchanged_tolerance": false
+            },
+            "path_delay_s": {
+              "candidate_minus_reference_s": -8.360569370032872e-13,
+              "candidate_s": 3.1647170067467814e-11,
+              "reference_s": 3.24832270044711e-11,
+              "unchanged_diagnostic_tolerance_s": 5e-12,
+              "within_unchanged_tolerance": true
+            }
+          },
+          "output_transition": "fall",
+          "selected_arc": {
+            "cell": "sg13g2_nand2_1",
+            "conditional": false,
+            "delay_s": 3.1551961193770126e-11,
+            "extrapolated": [],
+            "from": "nand2/4.A",
+            "input_transition": "rise",
+            "output_slew_s": 2.0796777543283902e-11,
+            "output_transition": "fall",
+            "slew_s": 2.0796777543283902e-11,
+            "timing_type": "combinational",
+            "to": "nand2/4.Y"
+          },
+          "selected_path_reconstruction": "selected cell delay + measured input RC delay + measured output RC delay"
+        }
+      }
+    }
+  },
+  "historical_comparisons_rewritten": false,
+  "product_changed": false,
+  "schema": "pijl-silicon-sta-selected-path-control/1",
+  "tolerances_changed": false
+}
