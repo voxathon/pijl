@@ -1751,58 +1751,117 @@ def test_register_file_independent_explicit_x_reference_and_exact_controls():
     assert result["mismatches"][0]["expected"] == "1"
 
 
-def test_register_file_analog_initialization_is_explicit_not_wildcard_or_parity():
+@pytest.mark.parametrize("family", ["gf180mcu", "sky130", "ihp-sg13g2"])
+def test_register_file_powerup_undefined_disposition_all_pdks(family):
     from pijl_silicon.sim.register_file_events import compare_levels
     candidate = _register_contract_candidate()
+    candidate["family"] = family
     reference = _register_contract_reference(candidate)
+    reference["family"] = family
     result = compare_levels(candidate, reference)
-    # Both eight-bit pre-write ports differ from analog initialization.
+    # Both eight-bit pre-write ports remain raw mismatches, not agreements.
     assert result["sample_count"] == 48
     assert result["mismatch_count"] == 16
-    assert result["contract_incompatibility_count"] == 16
-    assert result["unresolved_mismatch_count"] == 0
-    assert all(row["classification"] == "contract_incompatibility"
+    assert result["powerup_undefined_count"] == 16
+    assert result["agree_count"] == 32
+    assert result["red_count"] == 0
+    assert all(row["classification"] == "POWERUP-UNDEFINED"
                for row in result["mismatches"])
+    assert all(row["directive_sha256"].startswith("841f18ad74")
+               and row["reason"] == result["directive_reason"]
+               for row in result["powerup_undefined"])
+    assert all("storage_word" in row["history"] and "storage_bit" in row["history"]
+               and row["history"]["last_initialising_event"] is None
+               for row in result["powerup_undefined"])
     assert result["all_levels_match"] is False
-    assert result["compatible_settled_levels_match"] is True
+    assert result["ok"] is True
     assert result["analog_power_up_parity_claimed"] is False
     assert "1.079166" not in str(result["mismatches"][0]["switch"])
+    # Exact X/X samples are still the separate class, never AGREE.
+    both_x = _register_contract_reference(candidate)
+    both_x["family"] = family
+    both_x["measured"][0]["observed_volts"]["rd0[0]"] = 0.5 * both_x["supply_volts"]
+    classified = compare_levels(candidate, both_x)["dispositions"][0]
+    assert classified["classification"] == "POWERUP-UNDEFINED"
+    assert classified["raw_level_mismatch"] is False
+    assert compare_levels(candidate, both_x)["agree_count"] == 32
 
 
-def test_register_file_initialization_classification_negative_controls():
+def test_register_file_powerup_undefined_history_and_negative_controls():
     from copy import deepcopy
     from pijl_silicon.sim.register_file_events import compare_levels
+    from pijl_silicon.sim.register_file_contract import compare_exact_reads
     candidate = _register_contract_candidate()
-    # Written word X is a real failure, not a power-up contract difference.
+    # X injected after a write is RED and retains its raw mismatch.
     written = deepcopy(candidate)
     written["measured"][2]["observed"]["rd0[0]"] = "X"
     reference = _register_contract_reference(written)
     reference["measured"][2]["observed_volts"]["rd0[0]"] = 0.0
     result = compare_levels(written, reference)
-    assert result["unresolved_mismatch_count"] == 1
-    assert result["contract_incompatibility_count"] == 16
-    assert not result["compatible_settled_levels_match"]
-    # Missing initialization evidence must fail closed even for pre-write X.
-    missing = deepcopy(candidate)
-    result = compare_levels(missing, _register_contract_reference(missing) | {
-        "analog_initialization": None})
-    assert result["unresolved_mismatch_count"] == 16
-    assert result["contract_incompatibility_count"] == 0
-    # Explicit UIC or injected .ic also cannot be silently called the same OP.
-    for key, value in (("transient_uic", True),
-                       ("node_initial_conditions_injected", True),
-                       ("kind", "other")):
-        altered = deepcopy(candidate)
-        ref = _register_contract_reference(altered)
-        ref["analog_initialization"][key] = value
-        result = compare_levels(altered, ref)
-        assert result["unresolved_mismatch_count"] == 16
-        assert result["contract_incompatibility_count"] == 0
-    # Invalid controls cannot be used to invent an architectural X read.
+    assert result["red_count"] == 1
+    assert result["powerup_undefined_count"] == 16
+    assert result["red"][0]["event"] == 2
+    assert not result["ok"]
+    # OP metadata cannot grant or revoke history-derived eligibility.
+    for metadata in (None, {"kind": "other", "transient_uic": True,
+                            "node_initial_conditions_injected": True}):
+        ref = _register_contract_reference(candidate)
+        ref["analog_initialization"] = metadata
+        result = compare_levels(candidate, ref)
+        assert result["red_count"] == 0
+        assert result["powerup_undefined_count"] == 16
+        assert result["ok"]
+    # Wrong 0/1 at power-up remains an architectural failure even if it agrees
+    # with analog data. The tri-state ledger itself must not relabel it.
+    for actual in ("0", "1"):
+        changed = deepcopy(candidate)
+        changed["measured"][0]["observed"]["rd0[0]"] = actual
+        ref = _register_contract_reference(changed)
+        ref["measured"][0]["observed_volts"]["rd0[0]"] = (
+            0.0 if actual == "0" else ref["supply_volts"])
+        result = compare_levels(changed, ref)
+        assert result["dispositions"][0]["classification"] == "AGREE"
+        architectural = compare_exact_reads(changed)
+        assert architectural["mismatch_count"] == 1
+        assert not architectural["ok"]
+    # Binary disagreements at power-up and after writes are RED.
+    for index, pin, voltage in ((2, "rd0[0]", 0.0), (2, "rd0[1]", 3.3)):
+        changed = deepcopy(candidate)
+        ref = _register_contract_reference(changed)
+        ref["measured"][index]["observed_volts"][pin] = voltage
+        result = compare_levels(changed, ref)
+        assert result["red_count"] == 1
+        assert not result["ok"]
+    # A history saying an earlier write occurred revokes later eligibility.
+    changed = deepcopy(candidate)
+    changed["inputs"].insert(1, {"we": 1, "wa": 0, "wd": 165,
+                                  "ra0": 0, "ra1": 0, "clk": 1})
+    for row in changed["measured"]:
+        row["index"] = 2
+    changed["measured"].insert(1, {"index": 1, "inputs": changed["inputs"][1],
+                                   "converged": True,
+                                   "observed": deepcopy(changed["measured"][0]["observed"]),
+                                   "sample_time_s": 15e-9})
+    for index, row in enumerate(changed["measured"]):
+        row["index"] = index
+        row["inputs"] = changed["inputs"][index]
+        row["sample_time_s"] = index * 10e-9 + 5e-9
+    ref = _register_contract_reference(changed)
+    ref["inputs"] = deepcopy(changed["inputs"])
+    for index, row in enumerate(ref["measured"]):
+        row["index"] = index
+        row["inputs"] = changed["inputs"][index]
+        row["sample_time_s"] = index * 10e-9 + 5e-9
+    result = compare_levels(changed, ref)
+    assert result["red_count"] == 16
+    assert result["powerup_undefined_count"] == 16
+    # Invalid controls cannot be used to invent eligibility.
     invalid = deepcopy(candidate)
     invalid_ref = _register_contract_reference(invalid)
     invalid["measured"][0]["inputs"]["clk"] = "X"
     invalid_ref["measured"][0]["inputs"]["clk"] = "X"
     result = compare_levels(invalid, invalid_ref)
-    assert result["unresolved_mismatch_count"] == 16
-    assert result["contract_incompatibility_count"] == 0
+    assert result["red_count"] == 16
+    assert result["powerup_undefined_count"] == 0
+    assert result["eligibility_error"] is not None
+    assert not result["ok"]
