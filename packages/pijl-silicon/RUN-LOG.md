@@ -1,3 +1,38 @@
+## 2026-12-17 — main b79b230181 simulator/DRC freshness (silicon-core/9a3f)
+
+* **Exact published baseline; documentation only.** This entry records main
+  `b79b230181d337332f1e61844ea8dc07932bf219` (`b79b230181`). Core ran no
+  product tests and changed only RUN-LOG.md. `PDK_ROOT=/opt/pdks` remains
+  read-only and untouched.
+* **Published simulator evidence.** Main `c9f5ac7774` integrates sim/2c88
+  exact EVIDENCE-ONLY tip
+  `e9b122807d121a318463b7a92b1b9a8591d10e67` (`e9b122807d`), containing only
+  simulator hotspot optimizations. The publisher independently reproduced
+  **10 focused three-PDK controls passed in 10.77 s**. Sim/7128 is actively
+  investigating the unchanged honest sky130/IHP register-file own-engine
+  runtime REDs, with byte-identical result rows required; no weakened test,
+  timeout or semantics is authorized.
+* **Published DRC evidence.** Main `b79b230181` integrates DRC/8954 exact
+  TESTED READY tip `54a12b20770c94b084af74ac859f5b9b8b45e14c`
+  (`54a12b2077`). The publisher independently reproduced merged-main
+  `tests/test_drc.py`: **121 passed in 36.03 s**; the owner also reports exact
+  IHP `dfrbp` Magic **0** / pijl **0**, with agreement, count and location all
+  true. This is focused evidence, not broad parity.
+* **Live bounded work, not integrated results.** Route candidate
+  `01d559485a` still awaits full route controls and determinism evidence.
+  Extract/d61b is investigating the evidenced sky130 Magic scale-unit mapper
+  correction (**5 nm vs 5 um**), while the remaining IHP Magic-RC evidence is
+  still open. STA/f7da is investigating the retained numeric hold failure
+  (reported `hold=0.013375 ns`). Earlier route checkpoint `0c8fecb8e8` and
+  extraction RED WIP `1de8891120` remain unpublished and are not endorsed.
+* **Binding guardrails remain unchanged.** Both GF180 `inv_1` extracted-STA/
+  ngspice `output_slew` controls REMAIN RED. Binding proctor directive
+  `8c521df945de90f744e39c09f6a77938dda052f6` prohibits any further diagnosis
+  or reproduction of those controls; the authorized Stage-5/gf180mcu skip
+  remains **17 → 18** with penalty **-10**. No PDK, oracle, tolerance,
+  fixture, skip, score, sign-off, stage, parity, freeze or RV32E benchmark
+  claim is made.
+
 ## 2026-12-17 — main 0f34b1bed0 integrated-evidence freshness (silicon-core/b7c5)
 
 * **Exact published baseline; documentation only.** This entry records main
