@@ -14,13 +14,22 @@ from typing import Any
 from .model import TimingError
 
 
-def _source_supply_pins(design):
-    """Read pg_pin/LEF USE declarations; never classify by a net-name guess."""
+def _source_supply_pins(design, process=None, physical_macros=None):
+    """Read pg_pin/LEF USE declarations; never classify by a net-name guess.
+
+    A generic logical design has no installed PDK identity of its own.  Its
+    producer must supply the placement PDK explicitly; otherwise no pin is
+    classified as supply and an extracted rail remains an unknown terminal.
+    """
     from ..pdk import load
     from ..pdk.cache import read_lef
     from .model import load_for_pdk
     try:
-        process = load(design.get("pdk", "gf180mcu"))
+        if process is None:
+            family = design.get("pdk", "gf180mcu")
+            if family == "generic":
+                return {}
+            process = load(family)
         library = load_for_pdk(process)
         macros = {m.name: m for m in read_lef(process.cell_lef_path).macros}
     except (OSError, KeyError):
@@ -28,9 +37,14 @@ def _source_supply_pins(design):
     result = {}
     for cell in design.get("cells", ()):
         kind = cell.get("kind")
+        explicit_macro = (physical_macros or {}).get(cell["id"])
+        if explicit_macro is not None:
+            kind = explicit_macro
         try:
             names = set(library.cell(kind).pg_pins)
         except TimingError:
+            if explicit_macro is not None:
+                raise
             names = set()
         macro = macros.get(kind)
         if macro is not None:
@@ -43,6 +57,8 @@ def align_routed_rc_to_design(
     parasitics: Any,
     design: dict[str, Any] | str | os.PathLike[str],
     physical_pin_maps: dict[str, Any] | None = None,
+    physical_macros: dict[str, str] | None = None,
+    pdk: Any = None,
 ) -> Any:
     """Return RC data with DEF terminal identities mapped to ``design`` names.
 
@@ -98,6 +114,11 @@ def align_routed_rc_to_design(
                 raise TimingError(f"{name}: physical pin {physical_pin!r} has an ambiguous pin_map")
             physical_to_design[physical_pin] = logical
         cells[name] = physical_to_design
+    for name, macro in (physical_macros or {}).items():
+        if name not in cells:
+            raise TimingError(f"physical macro map references unknown cell {name!r}")
+        if not isinstance(macro, str) or not macro:
+            raise TimingError(f"{name}: physical macro must be a nonempty string")
     for name, raw_map in (physical_pin_maps or {}).items():
         if name not in cells:
             raise TimingError(f"physical pin_map references unknown cell {name!r}")
@@ -135,7 +156,7 @@ def align_routed_rc_to_design(
         return f"{prefix}.{logical}"
 
     result = deepcopy(parasitics)
-    supply_pins = _source_supply_pins(design)
+    supply_pins = _source_supply_pins(design, pdk, physical_macros)
     excluded = set()
     kept = []
     for record in result["nets"]:

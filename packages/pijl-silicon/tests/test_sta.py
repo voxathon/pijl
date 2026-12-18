@@ -885,7 +885,9 @@ def test_real_route_rc_producer_feeds_real_inverter_sta(tmp_path):
     report = analyze(source, process,
                      parasitics=align_routed_rc_to_design(
                          extracted, source,
-                         {cell.cell.name: dict(cell.cell.pin_map) for cell in placement.cells}),
+                         {cell.cell.name: dict(cell.cell.pin_map) for cell in placement.cells},
+                         {cell.cell.name: cell.cell.macro for cell in placement.cells},
+                         pdk=process),
                      input_slew_s=2e-11, output_loads_f={"y": 3.743e-15})
     assert report["load_model"] == "extracted_distributed_elmore_rc"
     assert report["path_coverage"]["status"] == "complete"
