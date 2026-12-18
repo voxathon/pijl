@@ -735,3 +735,40 @@ def test_committed_seed23_matrix_is_complete_and_honest_about_flat_cases():
             assert final["hpwl_2x_dbu"] < initial["hpwl_2x_dbu"]
             assert final["congestion"]["estimated_max"] < initial["congestion"]["estimated_max"]
             assert final["congestion"]["estimated_mean"] < initial["congestion"]["estimated_mean"]
+
+
+@pytest.mark.slow
+def test_small_flat_cases_have_no_strict_win_in_the_finite_optimizer_domain():
+    from pijl_silicon.place.evidence.bounds import CASES, analyze_case
+
+    cases = [analyze_case(*case, root=ROOT) for case in CASES]
+    assert len(cases) == 8
+    assert [case["feasible_geometries"] for case in cases] == [1, 1, 1, 2, 1, 1, 6, 4]
+    assert sum(case["feasible_geometries"] for case in cases) == 17
+    for case in cases:
+        assert case["strictly_improving_geometries"] == 0
+        assert case["final_equals_initial"]
+        assert all(not candidate["strictly_improves_all_three"]
+                   for candidate in case["candidates"])
+        # Every coordinate stored as evidence is a valid production geometry.
+        initial = analyze_case(*next(c for c in CASES
+                                    if c[:2] == (case["design"], case["pdk"])), root=ROOT)
+        assert initial["initial_metrics"] == case["initial_metrics"]
+
+
+def test_small_flat_case_bound_report_is_complete_and_reproducible():
+    import hashlib
+    from pijl_silicon.place.evidence.bounds import FORMAT, VERSION, report
+
+    path = ROOT / "src/pijl_silicon/place/evidence/seed23_small_bounds.json"
+    committed = json.loads(path.read_text(encoding="utf-8"))
+    fresh = report(committed["base_commit"], root=ROOT)
+    assert committed == fresh
+    assert committed["format"] == FORMAT and committed["version"] == VERSION
+    assert committed["summary"] == {
+        "cases": 8, "one_cell_cases": 6, "two_cell_cases": 2,
+        "feasible_geometries": 17, "final_equals_initial": 8,
+        "strictly_improving_geometries": 0,
+    }
+    for name, digest in committed["source_sha256"].items():
+        assert hashlib.sha256((ROOT / "src/pijl_silicon" / name).read_bytes()).hexdigest() == digest

@@ -1,0 +1,1102 @@
+{
+  "base_commit": "754e32b6363a6d4f4ba5f3d46860cff5ef1e747a",
+  "cases": [
+    {
+      "candidates": [
+        {
+          "cells": [
+            {
+              "name": "inverter/3",
+              "orientation": "N",
+              "x": 1120,
+              "y": 7840
+            }
+          ],
+          "matches_initial": true,
+          "metrics": {
+            "estimated_max": 503,
+            "estimated_mean": 47,
+            "hpwl_2x_dbu": 22400
+          },
+          "optimizer_cost": 22903,
+          "pins": [
+            {
+              "name": "a",
+              "x": 0,
+              "y": 11200
+            },
+            {
+              "name": "y",
+              "x": 10080,
+              "y": 12320
+            }
+          ],
+          "strictly_improves_all_three": false,
+          "within_initial_peak_envelope": true
+        }
+      ],
+      "cells": 1,
+      "design": "inverter",
+      "die_area": [
+        0,
+        0,
+        10080,
+        23520
+      ],
+      "feasible_geometries": 1,
+      "final_equals_initial": true,
+      "final_metrics": {
+        "estimated_max": 503,
+        "estimated_mean": 47,
+        "hpwl_2x_dbu": 22400
+      },
+      "initial_metrics": {
+        "estimated_max": 503,
+        "estimated_mean": 47,
+        "hpwl_2x_dbu": 22400
+      },
+      "iterations": 200,
+      "pdk": "gf180mcu",
+      "rows": [
+        {
+          "count": 7,
+          "name": "ROW_0",
+          "orientation": "N",
+          "x": 1120,
+          "y": 7840
+        }
+      ],
+      "seed": 23,
+      "site": {
+        "height": 7840,
+        "width": 1120
+      },
+      "source": "designs/inverter/v2/gf180mcu.json",
+      "source_sha256": "6ef4e3b69f5d260f2021144a128213f555cfe6fcc5354f208aefacdf545db39c",
+      "strictly_improving_geometries": 0
+    },
+    {
+      "candidates": [
+        {
+          "cells": [
+            {
+              "name": "inverter/3",
+              "orientation": "N",
+              "x": 920,
+              "y": 5440
+            }
+          ],
+          "matches_initial": true,
+          "metrics": {
+            "estimated_max": 735,
+            "estimated_mean": 68,
+            "hpwl_2x_dbu": 16560
+          },
+          "optimizer_cost": 17295,
+          "pins": [
+            {
+              "name": "a",
+              "x": 0,
+              "y": 7820
+            },
+            {
+              "name": "y",
+              "x": 7360,
+              "y": 8740
+            }
+          ],
+          "strictly_improves_all_three": false,
+          "within_initial_peak_envelope": true
+        }
+      ],
+      "cells": 1,
+      "design": "inverter",
+      "die_area": [
+        0,
+        0,
+        7360,
+        16320
+      ],
+      "feasible_geometries": 1,
+      "final_equals_initial": true,
+      "final_metrics": {
+        "estimated_max": 735,
+        "estimated_mean": 68,
+        "hpwl_2x_dbu": 16560
+      },
+      "initial_metrics": {
+        "estimated_max": 735,
+        "estimated_mean": 68,
+        "hpwl_2x_dbu": 16560
+      },
+      "iterations": 200,
+      "pdk": "sky130",
+      "rows": [
+        {
+          "count": 6,
+          "name": "ROW_0",
+          "orientation": "N",
+          "x": 920,
+          "y": 5440
+        }
+      ],
+      "seed": 23,
+      "site": {
+        "height": 5440,
+        "width": 920
+      },
+      "source": "designs/inverter/v3/sky130.json",
+      "source_sha256": "6a1a638f51c2f8b50a35a3036e3c56b176e6e824f39eeb763eb9e9929d81a911",
+      "strictly_improving_geometries": 0
+    },
+    {
+      "candidates": [
+        {
+          "cells": [
+            {
+              "name": "inverter/3",
+              "orientation": "N",
+              "x": 960,
+              "y": 7560
+            }
+          ],
+          "matches_initial": true,
+          "metrics": {
+            "estimated_max": 501,
+            "estimated_mean": 49,
+            "hpwl_2x_dbu": 17280
+          },
+          "optimizer_cost": 17781,
+          "pins": [
+            {
+              "name": "a",
+              "x": 0,
+              "y": 11520
+            },
+            {
+              "name": "y",
+              "x": 7680,
+              "y": 10560
+            }
+          ],
+          "strictly_improves_all_three": false,
+          "within_initial_peak_envelope": true
+        }
+      ],
+      "cells": 1,
+      "design": "inverter",
+      "die_area": [
+        0,
+        0,
+        7680,
+        22680
+      ],
+      "feasible_geometries": 1,
+      "final_equals_initial": true,
+      "final_metrics": {
+        "estimated_max": 501,
+        "estimated_mean": 49,
+        "hpwl_2x_dbu": 17280
+      },
+      "initial_metrics": {
+        "estimated_max": 501,
+        "estimated_mean": 49,
+        "hpwl_2x_dbu": 17280
+      },
+      "iterations": 200,
+      "pdk": "ihp-sg13g2",
+      "rows": [
+        {
+          "count": 6,
+          "name": "ROW_0",
+          "orientation": "N",
+          "x": 960,
+          "y": 7560
+        }
+      ],
+      "seed": 23,
+      "site": {
+        "height": 7560,
+        "width": 960
+      },
+      "source": "designs/inverter/v3/ihp-sg13g2.json",
+      "source_sha256": "dabd48cf9e26f06b02e4b1dd1be74e8bced1fdb9379975e3cb4c0cc5731a5ffd",
+      "strictly_improving_geometries": 0
+    },
+    {
+      "candidates": [
+        {
+          "cells": [
+            {
+              "name": "nand2/4",
+              "orientation": "N",
+              "x": 1120,
+              "y": 7840
+            }
+          ],
+          "matches_initial": true,
+          "metrics": {
+            "estimated_max": 757,
+            "estimated_mean": 86,
+            "hpwl_2x_dbu": 67200
+          },
+          "optimizer_cost": 67957,
+          "pins": [
+            {
+              "name": "a",
+              "x": 0,
+              "y": 17920
+            },
+            {
+              "name": "b",
+              "x": 0,
+              "y": 19040
+            },
+            {
+              "name": "y",
+              "x": 12320,
+              "y": 15680
+            }
+          ],
+          "strictly_improves_all_three": false,
+          "within_initial_peak_envelope": true
+        },
+        {
+          "cells": [
+            {
+              "name": "nand2/4",
+              "orientation": "FS",
+              "x": 6720,
+              "y": 15680
+            }
+          ],
+          "matches_initial": false,
+          "metrics": {
+            "estimated_max": 561,
+            "estimated_mean": 86,
+            "hpwl_2x_dbu": 67200
+          },
+          "optimizer_cost": 67761,
+          "pins": [
+            {
+              "name": "a",
+              "x": 0,
+              "y": 12320
+            },
+            {
+              "name": "b",
+              "x": 0,
+              "y": 13440
+            },
+            {
+              "name": "y",
+              "x": 12320,
+              "y": 15680
+            }
+          ],
+          "strictly_improves_all_three": false,
+          "within_initial_peak_envelope": true
+        }
+      ],
+      "cells": 1,
+      "design": "nand2",
+      "die_area": [
+        0,
+        0,
+        12320,
+        31360
+      ],
+      "feasible_geometries": 2,
+      "final_equals_initial": true,
+      "final_metrics": {
+        "estimated_max": 757,
+        "estimated_mean": 86,
+        "hpwl_2x_dbu": 67200
+      },
+      "initial_metrics": {
+        "estimated_max": 757,
+        "estimated_mean": 86,
+        "hpwl_2x_dbu": 67200
+      },
+      "iterations": 200,
+      "pdk": "gf180mcu",
+      "rows": [
+        {
+          "count": 9,
+          "name": "ROW_0",
+          "orientation": "N",
+          "x": 1120,
+          "y": 7840
+        },
+        {
+          "count": 9,
+          "name": "ROW_1",
+          "orientation": "FS",
+          "x": 1120,
+          "y": 15680
+        }
+      ],
+      "seed": 23,
+      "site": {
+        "height": 7840,
+        "width": 1120
+      },
+      "source": "designs/nand2/v2/gf180mcu.json",
+      "source_sha256": "d432e7cd28484faf3c1af416538c9d7189ebe0b22c003a32ce424e024287b23a",
+      "strictly_improving_geometries": 0
+    },
+    {
+      "candidates": [
+        {
+          "cells": [
+            {
+              "name": "nand2/4",
+              "orientation": "N",
+              "x": 920,
+              "y": 5440
+            }
+          ],
+          "matches_initial": true,
+          "metrics": {
+            "estimated_max": 1026,
+            "estimated_mean": 98,
+            "hpwl_2x_dbu": 23680
+          },
+          "optimizer_cost": 24706,
+          "pins": [
+            {
+              "name": "a",
+              "x": 0,
+              "y": 7820
+            },
+            {
+              "name": "b",
+              "x": 0,
+              "y": 8740
+            },
+            {
+              "name": "y",
+              "x": 7360,
+              "y": 6900
+            }
+          ],
+          "strictly_improves_all_three": false,
+          "within_initial_peak_envelope": true
+        }
+      ],
+      "cells": 1,
+      "design": "nand2",
+      "die_area": [
+        0,
+        0,
+        7360,
+        16320
+      ],
+      "feasible_geometries": 1,
+      "final_equals_initial": true,
+      "final_metrics": {
+        "estimated_max": 1026,
+        "estimated_mean": 98,
+        "hpwl_2x_dbu": 23680
+      },
+      "initial_metrics": {
+        "estimated_max": 1026,
+        "estimated_mean": 98,
+        "hpwl_2x_dbu": 23680
+      },
+      "iterations": 200,
+      "pdk": "sky130",
+      "rows": [
+        {
+          "count": 6,
+          "name": "ROW_0",
+          "orientation": "N",
+          "x": 920,
+          "y": 5440
+        }
+      ],
+      "seed": 23,
+      "site": {
+        "height": 5440,
+        "width": 920
+      },
+      "source": "designs/nand2/v3/sky130.json",
+      "source_sha256": "1953bb8541935a51b0477b1a9521d043f5d26c621521417a367c38703aac0161",
+      "strictly_improving_geometries": 0
+    },
+    {
+      "candidates": [
+        {
+          "cells": [
+            {
+              "name": "nand2/4",
+              "orientation": "N",
+              "x": 960,
+              "y": 7560
+            }
+          ],
+          "matches_initial": true,
+          "metrics": {
+            "estimated_max": 907,
+            "estimated_mean": 69,
+            "hpwl_2x_dbu": 27240
+          },
+          "optimizer_cost": 28147,
+          "pins": [
+            {
+              "name": "a",
+              "x": 0,
+              "y": 10560
+            },
+            {
+              "name": "b",
+              "x": 0,
+              "y": 11520
+            },
+            {
+              "name": "y",
+              "x": 8640,
+              "y": 12480
+            }
+          ],
+          "strictly_improves_all_three": false,
+          "within_initial_peak_envelope": true
+        }
+      ],
+      "cells": 1,
+      "design": "nand2",
+      "die_area": [
+        0,
+        0,
+        8640,
+        22680
+      ],
+      "feasible_geometries": 1,
+      "final_equals_initial": true,
+      "final_metrics": {
+        "estimated_max": 907,
+        "estimated_mean": 69,
+        "hpwl_2x_dbu": 27240
+      },
+      "initial_metrics": {
+        "estimated_max": 907,
+        "estimated_mean": 69,
+        "hpwl_2x_dbu": 27240
+      },
+      "iterations": 200,
+      "pdk": "ihp-sg13g2",
+      "rows": [
+        {
+          "count": 7,
+          "name": "ROW_0",
+          "orientation": "N",
+          "x": 960,
+          "y": 7560
+        }
+      ],
+      "seed": 23,
+      "site": {
+        "height": 7560,
+        "width": 960
+      },
+      "source": "designs/nand2/v3/ihp-sg13g2.json",
+      "source_sha256": "5687ad968bdb4a1c0dae1f920a7a77581bb2c807d132a029c38c3595bba6b6d3",
+      "strictly_improving_geometries": 0
+    },
+    {
+      "candidates": [
+        {
+          "cells": [
+            {
+              "name": "half_adder/5",
+              "orientation": "N",
+              "x": 1120,
+              "y": 7840
+            },
+            {
+              "name": "half_adder/8",
+              "orientation": "N",
+              "x": 1120,
+              "y": 23520
+            }
+          ],
+          "matches_initial": false,
+          "metrics": {
+            "estimated_max": 398,
+            "estimated_mean": 100,
+            "hpwl_2x_dbu": 185920
+          },
+          "optimizer_cost": 186318,
+          "pins": [
+            {
+              "name": "a",
+              "x": 0,
+              "y": 19040
+            },
+            {
+              "name": "b",
+              "x": 0,
+              "y": 20160
+            },
+            {
+              "name": "sum",
+              "x": 23520,
+              "y": 17920
+            },
+            {
+              "name": "carry",
+              "x": 23520,
+              "y": 21280
+            }
+          ],
+          "strictly_improves_all_three": false,
+          "within_initial_peak_envelope": true
+        },
+        {
+          "cells": [
+            {
+              "name": "half_adder/5",
+              "orientation": "N",
+              "x": 1120,
+              "y": 7840
+            },
+            {
+              "name": "half_adder/8",
+              "orientation": "FS",
+              "x": 10080,
+              "y": 15680
+            }
+          ],
+          "matches_initial": false,
+          "metrics": {
+            "estimated_max": 440,
+            "estimated_mean": 79,
+            "hpwl_2x_dbu": 146720
+          },
+          "optimizer_cost": 147160,
+          "pins": [
+            {
+              "name": "a",
+              "x": 0,
+              "y": 19040
+            },
+            {
+              "name": "b",
+              "x": 0,
+              "y": 20160
+            },
+            {
+              "name": "sum",
+              "x": 23520,
+              "y": 17920
+            },
+            {
+              "name": "carry",
+              "x": 23520,
+              "y": 21280
+            }
+          ],
+          "strictly_improves_all_three": false,
+          "within_initial_peak_envelope": false
+        },
+        {
+          "cells": [
+            {
+              "name": "half_adder/5",
+              "orientation": "N",
+              "x": 1120,
+              "y": 23520
+            },
+            {
+              "name": "half_adder/8",
+              "orientation": "N",
+              "x": 1120,
+              "y": 7840
+            }
+          ],
+          "matches_initial": false,
+          "metrics": {
+            "estimated_max": 459,
+            "estimated_mean": 108,
+            "hpwl_2x_dbu": 199360
+          },
+          "optimizer_cost": 199819,
+          "pins": [
+            {
+              "name": "a",
+              "x": 0,
+              "y": 19040
+            },
+            {
+              "name": "b",
+              "x": 0,
+              "y": 20160
+            },
+            {
+              "name": "sum",
+              "x": 23520,
+              "y": 17920
+            },
+            {
+              "name": "carry",
+              "x": 23520,
+              "y": 21280
+            }
+          ],
+          "strictly_improves_all_three": false,
+          "within_initial_peak_envelope": false
+        },
+        {
+          "cells": [
+            {
+              "name": "half_adder/5",
+              "orientation": "N",
+              "x": 1120,
+              "y": 23520
+            },
+            {
+              "name": "half_adder/8",
+              "orientation": "FS",
+              "x": 10080,
+              "y": 15680
+            }
+          ],
+          "matches_initial": false,
+          "metrics": {
+            "estimated_max": 598,
+            "estimated_mean": 83,
+            "hpwl_2x_dbu": 153440
+          },
+          "optimizer_cost": 154038,
+          "pins": [
+            {
+              "name": "a",
+              "x": 0,
+              "y": 19040
+            },
+            {
+              "name": "b",
+              "x": 0,
+              "y": 20160
+            },
+            {
+              "name": "sum",
+              "x": 23520,
+              "y": 17920
+            },
+            {
+              "name": "carry",
+              "x": 23520,
+              "y": 21280
+            }
+          ],
+          "strictly_improves_all_three": false,
+          "within_initial_peak_envelope": false
+        },
+        {
+          "cells": [
+            {
+              "name": "half_adder/5",
+              "orientation": "FS",
+              "x": 14560,
+              "y": 15680
+            },
+            {
+              "name": "half_adder/8",
+              "orientation": "N",
+              "x": 1120,
+              "y": 7840
+            }
+          ],
+          "matches_initial": true,
+          "metrics": {
+            "estimated_max": 437,
+            "estimated_mean": 83,
+            "hpwl_2x_dbu": 153440
+          },
+          "optimizer_cost": 153877,
+          "pins": [
+            {
+              "name": "a",
+              "x": 0,
+              "y": 19040
+            },
+            {
+              "name": "b",
+              "x": 0,
+              "y": 20160
+            },
+            {
+              "name": "sum",
+              "x": 23520,
+              "y": 17920
+            },
+            {
+              "name": "carry",
+              "x": 23520,
+              "y": 21280
+            }
+          ],
+          "strictly_improves_all_three": false,
+          "within_initial_peak_envelope": true
+        },
+        {
+          "cells": [
+            {
+              "name": "half_adder/5",
+              "orientation": "FS",
+              "x": 14560,
+              "y": 15680
+            },
+            {
+              "name": "half_adder/8",
+              "orientation": "N",
+              "x": 1120,
+              "y": 23520
+            }
+          ],
+          "matches_initial": false,
+          "metrics": {
+            "estimated_max": 526,
+            "estimated_mean": 79,
+            "hpwl_2x_dbu": 146720
+          },
+          "optimizer_cost": 147246,
+          "pins": [
+            {
+              "name": "a",
+              "x": 0,
+              "y": 19040
+            },
+            {
+              "name": "b",
+              "x": 0,
+              "y": 20160
+            },
+            {
+              "name": "sum",
+              "x": 23520,
+              "y": 17920
+            },
+            {
+              "name": "carry",
+              "x": 23520,
+              "y": 21280
+            }
+          ],
+          "strictly_improves_all_three": false,
+          "within_initial_peak_envelope": false
+        }
+      ],
+      "cells": 2,
+      "design": "half_adder",
+      "die_area": [
+        0,
+        0,
+        23520,
+        39200
+      ],
+      "feasible_geometries": 6,
+      "final_equals_initial": true,
+      "final_metrics": {
+        "estimated_max": 437,
+        "estimated_mean": 83,
+        "hpwl_2x_dbu": 153440
+      },
+      "initial_metrics": {
+        "estimated_max": 437,
+        "estimated_mean": 83,
+        "hpwl_2x_dbu": 153440
+      },
+      "iterations": 200,
+      "pdk": "gf180mcu",
+      "rows": [
+        {
+          "count": 19,
+          "name": "ROW_0",
+          "orientation": "N",
+          "x": 1120,
+          "y": 7840
+        },
+        {
+          "count": 19,
+          "name": "ROW_1",
+          "orientation": "FS",
+          "x": 1120,
+          "y": 15680
+        },
+        {
+          "count": 19,
+          "name": "ROW_2",
+          "orientation": "N",
+          "x": 1120,
+          "y": 23520
+        }
+      ],
+      "seed": 23,
+      "site": {
+        "height": 7840,
+        "width": 1120
+      },
+      "source": "designs/half_adder/v2/gf180mcu.json",
+      "source_sha256": "cf81182b7fa9175b4f66ecdbec6f6c5ae6afa3d8931f56057185bcf7abc32992",
+      "strictly_improving_geometries": 0
+    },
+    {
+      "candidates": [
+        {
+          "cells": [
+            {
+              "name": "half_adder/5",
+              "orientation": "N",
+              "x": 960,
+              "y": 7560
+            },
+            {
+              "name": "half_adder/8",
+              "orientation": "FS",
+              "x": 5760,
+              "y": 15120
+            }
+          ],
+          "matches_initial": false,
+          "metrics": {
+            "estimated_max": 713,
+            "estimated_mean": 119,
+            "hpwl_2x_dbu": 103920
+          },
+          "optimizer_cost": 104633,
+          "pins": [
+            {
+              "name": "a",
+              "x": 0,
+              "y": 12480
+            },
+            {
+              "name": "b",
+              "x": 0,
+              "y": 13440
+            },
+            {
+              "name": "sum",
+              "x": 14400,
+              "y": 14400
+            },
+            {
+              "name": "carry",
+              "x": 14400,
+              "y": 15360
+            }
+          ],
+          "strictly_improves_all_three": false,
+          "within_initial_peak_envelope": false
+        },
+        {
+          "cells": [
+            {
+              "name": "half_adder/5",
+              "orientation": "N",
+              "x": 960,
+              "y": 7560
+            },
+            {
+              "name": "half_adder/8",
+              "orientation": "N",
+              "x": 8640,
+              "y": 7560
+            }
+          ],
+          "matches_initial": false,
+          "metrics": {
+            "estimated_max": 1011,
+            "estimated_mean": 126,
+            "hpwl_2x_dbu": 109920
+          },
+          "optimizer_cost": 110931,
+          "pins": [
+            {
+              "name": "a",
+              "x": 0,
+              "y": 13440
+            },
+            {
+              "name": "b",
+              "x": 0,
+              "y": 16320
+            },
+            {
+              "name": "sum",
+              "x": 14400,
+              "y": 17280
+            },
+            {
+              "name": "carry",
+              "x": 14400,
+              "y": 18240
+            }
+          ],
+          "strictly_improves_all_three": false,
+          "within_initial_peak_envelope": false
+        },
+        {
+          "cells": [
+            {
+              "name": "half_adder/5",
+              "orientation": "FS",
+              "x": 8640,
+              "y": 15120
+            },
+            {
+              "name": "half_adder/8",
+              "orientation": "N",
+              "x": 960,
+              "y": 7560
+            }
+          ],
+          "matches_initial": true,
+          "metrics": {
+            "estimated_max": 636,
+            "estimated_mean": 125,
+            "hpwl_2x_dbu": 109320
+          },
+          "optimizer_cost": 109956,
+          "pins": [
+            {
+              "name": "a",
+              "x": 0,
+              "y": 10560
+            },
+            {
+              "name": "b",
+              "x": 0,
+              "y": 11520
+            },
+            {
+              "name": "sum",
+              "x": 14400,
+              "y": 14400
+            },
+            {
+              "name": "carry",
+              "x": 14400,
+              "y": 15360
+            }
+          ],
+          "strictly_improves_all_three": false,
+          "within_initial_peak_envelope": true
+        },
+        {
+          "cells": [
+            {
+              "name": "half_adder/5",
+              "orientation": "FS",
+              "x": 8640,
+              "y": 15120
+            },
+            {
+              "name": "half_adder/8",
+              "orientation": "FS",
+              "x": 13440,
+              "y": 15120
+            }
+          ],
+          "matches_initial": false,
+          "metrics": {
+            "estimated_max": 524,
+            "estimated_mean": 126,
+            "hpwl_2x_dbu": 109920
+          },
+          "optimizer_cost": 110444,
+          "pins": [
+            {
+              "name": "a",
+              "x": 0,
+              "y": 12480
+            },
+            {
+              "name": "b",
+              "x": 0,
+              "y": 13440
+            },
+            {
+              "name": "sum",
+              "x": 14400,
+              "y": 11520
+            },
+            {
+              "name": "carry",
+              "x": 14400,
+              "y": 18240
+            }
+          ],
+          "strictly_improves_all_three": false,
+          "within_initial_peak_envelope": true
+        }
+      ],
+      "cells": 2,
+      "design": "half_adder",
+      "die_area": [
+        0,
+        0,
+        14400,
+        30240
+      ],
+      "feasible_geometries": 4,
+      "final_equals_initial": true,
+      "final_metrics": {
+        "estimated_max": 636,
+        "estimated_mean": 125,
+        "hpwl_2x_dbu": 109320
+      },
+      "initial_metrics": {
+        "estimated_max": 636,
+        "estimated_mean": 125,
+        "hpwl_2x_dbu": 109320
+      },
+      "iterations": 200,
+      "pdk": "ihp-sg13g2",
+      "rows": [
+        {
+          "count": 13,
+          "name": "ROW_0",
+          "orientation": "N",
+          "x": 960,
+          "y": 7560
+        },
+        {
+          "count": 13,
+          "name": "ROW_1",
+          "orientation": "FS",
+          "x": 960,
+          "y": 15120
+        }
+      ],
+      "seed": 23,
+      "site": {
+        "height": 7560,
+        "width": 960
+      },
+      "source": "designs/half_adder/v3/ihp-sg13g2.json",
+      "source_sha256": "45a1ce4c6cdd3ae9ed5c302c15eddb74a6d2fd303ab23957b2dbede2621f0591",
+      "strictly_improving_geometries": 0
+    }
+  ],
+  "format": "pijl-silicon-placement-small-geometry-bounds",
+  "iterations": 200,
+  "scope": "Only the eight unchanged seed-23 cases; no other ladder result is restated.",
+  "seed": 23,
+  "source_sha256": {
+    "place/engine.py": "81bd5b7e31db9b882dd5b00bc37e0f8308f00b25b46e49f0983ddf3f091f13b9",
+    "place/model.py": "cd2f699790daec74ae7ddd1dc234398d585f325dc9fee77a44876baa5d105b48"
+  },
+  "state_space": "Existing die/rows/sites and exact centre-based HPWL plus 8x8 fixed-point pin-bbox RUDY. All cell row assignments and both same-row orders are left-packed by the production _repack. Boundary pins are regenerated by the production _pins with real LEF pin/via escape obstructions. This contains every optimizer cell candidate and also explores pin locations that the fixed-pin optimizer cannot reach.",
+  "summary": {
+    "cases": 8,
+    "feasible_geometries": 17,
+    "final_equals_initial": 8,
+    "one_cell_cases": 6,
+    "strictly_improving_geometries": 0,
+    "two_cell_cases": 2
+  },
+  "version": 1
+}
