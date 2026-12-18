@@ -90,6 +90,7 @@ def contact_paint_tiles(
     direct_paint: Mapping[str, Any],
     contacts: Mapping[str, tuple[str, ...]],
     contact_cuts: Mapping[str, Any],
+    definitions: Mapping[str, Any] | None = None,
 ) -> dict[str, tuple[tuple[int, int, int, int], ...]]:
     """Split already-painted direct wiring tiles at later contact cuts.
 
@@ -108,9 +109,11 @@ def contact_paint_tiles(
         if not len(cuts):
             continue
         for residue in members:
-            if residue not in split:
+            tile_name = (getattr(definitions.get(residue), "name", residue)
+                         if definitions is not None else residue)
+            if tile_name not in split:
                 continue
-            pieces = [tuple(map(int, rect)) for rect in split[residue]]
+            pieces = [tuple(map(int, rect)) for rect in split[tile_name]]
             for bx0, by0, bx1, by1 in (tuple(map(int, r)) for r in cuts):
                 next_pieces = []
                 for ax0, ay0, ax1, ay1 in pieces:
@@ -128,7 +131,7 @@ def contact_paint_tiles(
                     if ix1 < ax1:
                         next_pieces.append((ix1, iy0, ax1, iy1))
                 pieces = next_pieces
-            split[residue] = parse_rects(pieces)
+            split[tile_name] = parse_rects(pieces)
     return {name: tuple(tuple(map(int, rect)) for rect in split[name]) for name in split}
 
 
@@ -1471,7 +1474,7 @@ class DerivedLayerResolver:
                 direct[definition.name] = self.evaluate(definition.name)
         cuts = {contact: self.evaluate(contact) for contact in self.contacts
                 if contact in self.definitions}
-        tiled = contact_paint_tiles(direct, self.contacts, cuts)
+        tiled = contact_paint_tiles(direct, self.contacts, cuts, self.definitions)
         pieces = []
         for part in (item.strip() for item in selector.split(",") if item.strip()):
             expanded = self.expand(part)
