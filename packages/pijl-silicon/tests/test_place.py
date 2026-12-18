@@ -876,15 +876,15 @@ def test_ihp_nand2_seed23_has_in_die_via_access_and_routes():
     assert result.metrics["via_count"] == 6
 
 
-@pytest.mark.parametrize("pdk_name,version,minimum_extra_rows", [
-    ("gf180mcu", "v2", 2),
-    ("ihp-sg13g2", "v2", 3),
+@pytest.mark.parametrize("pdk_name,version,expected_extra_rows", [
+    ("gf180mcu", "v2", 0),
+    ("ihp-sg13g2", "v2", 0),
 ])
-def test_ripple32_boundary_capacity_grows_only_empty_top_halo(
-        pdk_name, version, minimum_extra_rows):
-    """Area sizing must not hide a finite, deterministic port-capacity bound."""
+def test_ripple32_boundary_capacity_preserves_area_core_and_empty_halo(
+        pdk_name, version, expected_extra_rows):
+    """Port capacity is finite without moving rows or needlessly growing the halo."""
     import json
-    from pijl_silicon.place.engine import _pins, initial_placement
+    from pijl_silicon.place.engine import PlacementError, _pins, initial_placement
 
     pdk = load(pdk_name)
     netlist = json.loads((ROOT / "designs/ripple_adder_32" / version /
@@ -893,14 +893,24 @@ def test_ripple32_boundary_capacity_grows_only_empty_top_halo(
     pins = base.pins
     cells = base.cells
     rows = base.rows
-    final_top = base.die_area[3]
-    original_top = final_top - minimum_extra_rows * base.site_height
-    with pytest.raises(Exception, match="legal boundary escapes"):
-        _pins(pdk, netlist, (0, 0, base.die_area[2], original_top),
-              rows, base.site_width, base.site_height, cells)
-    assert rows[-1].y + base.site_height <= original_top + base.site_height
+    # ca3a6fc0 reconstructed an "original" die by subtracting historical 2/3-row
+    # growth.  Those counts predate 2d2eef67's corrected DEF FS/FN transforms;
+    # replaying that subtraction now tests a smaller synthetic die instead.
+    # Both live area-derived cores have sufficient legal escapes and grow 0 rows.
+    original_top = (len(rows) + 2) * base.site_height
+    assert base.die_area[3] == original_top + expected_extra_rows * base.site_height
+    assert _pins(pdk, netlist, (0, 0, base.die_area[2], original_top),
+                 rows, base.site_width, base.site_height, cells) == pins
+    assert rows[-1].y <= original_top
     assert len({(p["x"], p["y"]) for p in pins}) == len(pins)
+    assert all(p["y"] <= original_top for p in pins)
     assert validity(base, pdk=pdk)["valid"] is True
+
+    # Keep the finite capacity bound under test independently of the historical
+    # geometry: a one-row-high die cannot provide the required vertical tracks.
+    with pytest.raises(PlacementError, match="routing tracks"):
+        _pins(pdk, netlist, (0, 0, base.die_area[2], base.site_height),
+              rows, base.site_width, base.site_height, cells)
 
 
 def test_two_cell_placement_takes_one_forced_row_swap():
