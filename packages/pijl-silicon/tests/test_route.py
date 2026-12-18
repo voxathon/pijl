@@ -1219,3 +1219,24 @@ def test_grid_exact_spatial_index_preserves_remote_terminal_and_soft_rules():
     high_path = route_two(*args, [high], negotiated=True)
     assert any(point.y == 0 for point in low_path)
     assert all(point.y != 0 for point in high_path[1:-1])
+
+
+def test_grid_clearance_fast_paths_preserve_exact_geometry_predicates():
+    """Empty-terminal and no-prior-via cases keep the original semantics."""
+    from pijl_silicon.route.grid import _ObstacleIndex
+
+    # The terminal-free partition is the complete candidate, not an empty set.
+    # In particular, its obstacle/spacing query must still reject this edge.
+    layer = RoutingLayer("Metal1", 0, "HORIZONTAL", 1.0, 0.0, 0.2, 0.2)
+    foreign = RouteBox(1000, 400, 1100, 600, "other", 0)
+    with pytest.raises(ValueError, match="no obstruction-free route"):
+        route_two(Point(0, 0, 500), Point(0, 2000, 500), (layer,), {}, 1000,
+                  (0, 400, 2000, 600), {0: [foreign]})
+
+    # Index traversal remains exact at strict-X-overlap boundaries.
+    obstacles = [RouteBox(0, 0, 10, 10, "a", 0),
+                 RouteBox(20, 0, 30, 10, "b", 0),
+                 RouteBox(40, 0, 50, 10, "c", 0)]
+    index = _ObstacleIndex(obstacles)
+    assert index.candidates(10, 20) == []
+    assert index.candidates(9, 21) == obstacles[:2]
