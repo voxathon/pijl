@@ -73,3 +73,71 @@ it; GF180 and IHP have no shipped IRSIM decks (OQ-008).  Small inverter/NAND2
 controls and the explicit-X architectural check are not substitutes for this
 whole-mapped-design external-ngspice comparison.  Existing strict XFAILs and
 all other simulator REDs remain unchanged.
+
+## GF180 unchanged-stimulus 100 ns hold diagnostic
+
+The same 20 events and all 952 cells were rerun with 100 ns holds and samples
+at 50 ns.  The own-engine uses its real event period; the independent deck was
+invoked through the existing `reference()`/`make_deck()` API with its existing
+period parameters.  No transistor state or expected value was supplied to
+either engine.  This is one bounded diagnostic, not a tolerance change or a
+claim that arbitrarily long settling establishes parity.
+
+External ngspice returned 0 with no parser errors in 105.775 s.  The deck
+SHA-256 is `827842dfe8ef7a2dc3a42d86e60c20fda53dad85d5f62d3e3dc491d272444a95`
+and output SHA-256 is
+`1c358afa31bac3306144e82f9af9714ed61f345a741bd22a8f15de86046b610d`.
+The independent ledger is now 200 AGREE, 80 POWERUP-UNDEFINED, **40 RED**
+and `ok=false`.  All 40 REDs remain at `clk=1`; the low-clock architectural
+result remains 160 samples, zero mismatches and no nonconvergence.
+
+Thus lengthening the hold removes 28 REDs, including all low-phase samples,
+but does not prove whole-register-file agreement.  The surviving events are
+3 (`rd1` 8 bits), 5 (`rd1` 8), 17 (`rd0` 8) and 19 (`rd0` and `rd1`, 16).
+At events 3 and 5, ngspice reads word 1 high while own-engine reads X: those
+are exactly POWERUP-UNDEFINED history samples and remain separately ineligible
+for AGREE.  At event 17 own-engine `rd0` is X versus ngspice 0, and at event 19
+both own-engine ports are X versus ngspice 1.  These 24 post-init samples are
+explicit REDs, not initialized X to be waived.  They are consistent with an
+own-engine high-phase/keeper issue and are the smallest simulator-owned
+investigation boundary; the external reference itself is valid and complete.
+No engine change has been made because this hold comparison alone does not
+isolate a source-level defect.  The baseline 68 REDs are not replaced or
+erased by this diagnostic.
+
+Reproduction (longer-hold diagnostic only):
+
+```sh
+PDK_ROOT=/opt/pdks PYTHONPATH=src:../../src:designs/tools \
+PYTHONDONTWRITEBYTECODE=1 uv run --no-project --with numpy --with scipy \
+python - <<'PY'
+import json
+from pathlib import Path
+from build_ladder import register_file_vectors
+from pijl_silicon.sim.register_file_events import candidate_events, compare_levels
+from pijl_silicon.sim.register_file_ngspice import reference, make_deck
+from pijl_silicon.sim.register_file_contract import compare_exact_reads
+import pijl_silicon.sim.register_file_ngspice as refmod
+work = Path('../../.work')
+events = [dict(case, clk=clk)
+          for case in register_file_vectors(2) for clk in (0, 1)]
+doc = json.loads(Path('designs/register_file/v3/gf180mcu.json').read_text())
+candidate = candidate_events('designs/register_file/v3/gf180mcu.json', events,
+                             event_period_s=100e-9, sample_offset_s=50e-9)
+original = refmod.make_deck
+refmod.make_deck = lambda document, events, **kw: original(
+    document, events, event_period_s=100e-9, sample_offset_s=50e-9,
+    **{k: v for k, v in kw.items() if k in ('root', 'osdi_root')})
+try:
+    external = reference(doc, events, timeout_s=1200,
+                         evidence=work / 'gf100ns')
+finally:
+    refmod.make_deck = original
+ledger = compare_levels(candidate, external) if external['valid'] else None
+print(ledger)
+PY
+```
+
+The temporary API wrapper is diagnostic invocation code, not a source edit.
+The bounded stop condition is met: no second whole-design timing sweep or
+isowell investigation is launched.
