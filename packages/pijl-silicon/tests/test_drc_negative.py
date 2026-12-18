@@ -69,10 +69,16 @@ def test_pijl_reports_exactly_the_single_intended_rule(row: dict) -> None:
     assert counts == Counter({row["rule"]: 1}), result["violations"]
 
 
-def test_manifest_binds_each_magic_reason_to_a_pijl_deck_rule() -> None:
-    from pijl_silicon.drc.gf180mcu import deck
+@pytest.mark.parametrize("family", ("gf180mcu", "sky130", "ihp-sg13g2"))
+def test_manifest_binds_each_magic_reason_to_a_pijl_deck_rule(family: str) -> None:
+    if family == "gf180mcu":
+        from pijl_silicon.drc.gf180mcu import deck
+    elif family == "sky130":
+        from pijl_silicon.drc.sky130 import deck
+    else:
+        from pijl_silicon.drc.ihp_sg13g2 import deck
     rules = {rule.name: rule for rule in deck().rules}
-    for row in cases("gf180mcu"):
+    for row in cases(family):
         assert row["rule"] in rules
         assert f"({row['source_rule']})" in rules[row["rule"]].message
 
@@ -85,6 +91,11 @@ def test_committed_magic_evidence_is_fail_closed_and_complete(family: str) -> No
     assert data["passed"] is True
     assert data["family"] == family
     assert data["fixture_count"] == len(cases(family))
+    assert data["installed_pdk"]["family"] == family
+    assert data["installed_pdk"]["lock_hash"]
+    assert data["installed_pdk"]["magic_drc_sha256"]
+    assert data["deck"]["name"].startswith(family)
+    assert data["deck"][f"{family}.py_sha256"]
     for row in data["fixtures"]:
         assert row["passed"] is True
         assert row["pijl"]["valid"] is True

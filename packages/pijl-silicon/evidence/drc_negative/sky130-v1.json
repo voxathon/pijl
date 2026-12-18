@@ -1,7 +1,7 @@
 {
   "deck": {
-    "gf180mcu.py_sha256": "68c61988582e6099711fd73ba23b275294c11c715fcdf3871d1ff5e66c216de1",
-    "name": ""
+    "name": "sky130.curated.core",
+    "sky130.py_sha256": "55970abb1f0d0de312d8d3685cdd55f9fa17f691c2836eb97ca6b887d1aefc11"
   },
   "evidence_only": true,
   "family": "sky130",
@@ -374,6 +374,13 @@
       }
     }
   ],
+  "installed_pdk": {
+    "family": "sky130",
+    "lock_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+    "magic_drc_sha256": "4497b06a8cdae7ce41b3c996fde8154ef82067c2e705031f581d2fa8be0f4d01",
+    "magic_tech_sha256": "bcae555a410e4a15c0eedecec1f1c9498137e6ec0a85384b39d3482e929aa0f3",
+    "variant": "sky130A"
+  },
   "passed": true,
   "pdk_root": "/opt/pdks",
   "proctor_signoff": false,

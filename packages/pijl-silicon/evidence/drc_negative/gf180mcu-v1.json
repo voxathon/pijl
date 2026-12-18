@@ -15,7 +15,7 @@
       "intended_magic_source_rule": "NW.1a",
       "intended_pijl_rule": "NW.1a",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -88,7 +88,7 @@
       "intended_magic_source_rule": "NW.2a",
       "intended_pijl_rule": "NW.2a",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -162,7 +162,7 @@
       "intended_magic_source_rule": "PL.1",
       "intended_pijl_rule": "PL.1",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -235,7 +235,7 @@
       "intended_magic_source_rule": "PL.3a",
       "intended_pijl_rule": "PL.3a",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -309,7 +309,7 @@
       "intended_magic_source_rule": "M1.1",
       "intended_pijl_rule": "M1.1",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -382,7 +382,7 @@
       "intended_magic_source_rule": "M1.2a",
       "intended_pijl_rule": "M1.2",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -456,7 +456,7 @@
       "intended_magic_source_rule": "M2.1",
       "intended_pijl_rule": "M2.1",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -529,7 +529,7 @@
       "intended_magic_source_rule": "M2.2a",
       "intended_pijl_rule": "M2.2",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -596,6 +596,13 @@
       }
     }
   ],
+  "installed_pdk": {
+    "family": "gf180mcu",
+    "lock_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+    "magic_drc_sha256": "7a09c56d780b8d838e6832317637e28e5cf751a226f3f9fd4588ea61d4919cee",
+    "magic_tech_sha256": "17a61a4763e8051f2c4f92d39ec553a8c8b7045310cc68a8f1d2d0dd966f8ce8",
+    "variant": "gf180mcuA"
+  },
   "passed": true,
   "pdk_root": "/opt/pdks",
   "proctor_signoff": false,
