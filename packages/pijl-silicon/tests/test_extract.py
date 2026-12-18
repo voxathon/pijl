@@ -2243,3 +2243,42 @@ def test_routed_supply_binding_requires_one_exact_instance_and_raw_terminals():
                                           "supplies": {"VDD": ["missing"]}})
     # A standalone installed cell has no wrapper and no global-well assumption.
     assert normalize_routed_supplies(_supply_test_result(), read_gds(pdk.load("sky130").cell_gds_path)) == _supply_test_result()
+
+
+@pytest.mark.slow
+def test_real_sky130_routed_v2_wrapper_binds_lef_well_supplies(tmp_path):
+    """LEF GROUND/POWER pins share device terminals at a one-cell wrapper.
+
+    Standalone physical-cell extraction still retains VNB/VPB.  The wrapper's
+    source LEF declares VGND/VNB as GROUND and VPWR/VPB as POWER; its four
+    routed public ports therefore match the standard-cell SPICE terminal view.
+    """
+    import importlib
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text
+    from pijl_silicon.route import route_file
+
+    process = pdk.load("sky130")
+    source = Path(__file__).parents[1] / "designs/inverter/v2/sky130.json"
+    design = json.loads(source.read_text(encoding="utf-8"))
+    def_io = importlib.import_module("pijl_silicon.io.def")
+    placed = def_io.parse(text(place(process, design, seed=0)))
+    routed = route_file(placed, process, seed=0, gds_output=tmp_path / "routed.gds")
+    result = extract(tmp_path / "routed.gds", process, top="inverter")
+    assert result.ports == ("VSS", "VDD", "y", "a")
+    assert [device.terminals for device in result.devices] == [
+        ("y", "a", "VSS", "VSS"),
+        ("y", "a", "VDD", "VDD"),
+    ]
+    assert [net["name"] for net in result.nets] == ["VSS", "VDD", "y", "a"]
+    assert all("w=0.65u" in line or "w=0.42u" in line
+               for line in result.spice().splitlines() if line.startswith("M"))
+
+
+def test_routed_supply_use_reader_requires_one_known_direct_child():
+    """No accidental normalization of stand-alone or multi-instance GDS."""
+    from pijl_silicon.extract.multipdk import _routed_supply_uses
+    process = pdk.load("sky130")
+    physical = read_gds(process.cell_gds_path)
+    assert _routed_supply_uses(physical, "sky130_fd_sc_hd__inv_1", process) is None
+    assert _routed_supply_uses(physical, "not-a-structure", process) is None
