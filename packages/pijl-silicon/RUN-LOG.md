@@ -1,3 +1,38 @@
+## 2026-12-17 — main 589a78a523 evidence freshness (silicon-core/d4df)
+
+* **Exact published baseline; documentation only.** Main
+  `589a78a523b95dfa81c83d1eee3cae1dd868ca7b` integrates final sweep/6a23
+  evidence `7e78aecb36`, sim/c25a register-file evidence `79bbca3d47`, and
+  oracle/ea14 OQ-027 disposition `c888e2152c`. Core ran no product tests or
+  external tools and changed only this file; `PDK_ROOT=/opt/pdks` remains
+  read-only and untouched.
+* **Cached DRC evidence.** The published deterministic/resumable ledger covers
+  **720/759** cells, with the exact **39-cell sky130 suffix still missing**;
+  sweep/ceec owns closing that suffix with the single assigned Magic worker.
+  Separate cached recomputation reports **GF180 229/229** and **IHP 84/84**
+  exact count+location agreement, Magic 0 / pijl 0 and zero one-sided
+  locations; focused DRC checks passed **141** for each. Historical ledgers
+  and RED rows remain unchanged. These are cached acceptance results, not
+  whole-library sky130, stage or parity claims.
+* **Simulator and oracle REDs remain open.** The immutable GF180 register
+  file comparison has **32 initialized/read agreements** and **32 power-up /
+  pre-write X mismatches still RED**; sim/78f3 owns X semantics. OQ-027's old
+  setup failure was not reproduced on current main, but the explicit DEF/LEF
+  **pin-alias RED remains live**; oracle/7e4b owns the GF180 routed-LVS alias
+  comparator.
+* **IHP wrapper next action.** io/8dc1 made no product delta: fresh GDS,
+  SPICE, aligned-RC and STA hashes match history and expose logical top
+  `a/b/y`. The checked-in STA probe incorrectly binds child `A/B/Y`; its
+  logical-port-rebound ngspice control exited 0 with **40,020 rows**. sta/f0f3
+  owns the smallest evidence-probe wrapper correction and regression; no
+  historical aligned-RC/reference evidence or product behavior changes are
+  authorized.
+* **Other live work and guardrails.** route/b6ed owns GF180 ripple_adder_4
+  seed23 PathFinder and sky130/c051 owns cached PO/poly DRC fixes. Forbidden
+  GF180 `inv_1` `output_slew` controls remain RED and were not run or
+  diagnosed. No stage, parity, freeze, RV32E benchmark, score or sign-off
+  claim is made.
+
 ## 2026-12-17 — main 2b3cbed402 integrated-evidence freshness (silicon-core/6db6)
 
 * **Exact published baseline; documentation only.** Main

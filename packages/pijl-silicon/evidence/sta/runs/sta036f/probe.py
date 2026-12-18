@@ -112,29 +112,27 @@ def make_deck(work,meta,rc,design):
   if len(matches)!=1: raise ValueError((term,matches))
   return matches[0]
  primary_inputs=[p['name'] for p in design['inputs']]; primary_outputs=[p['name'] for p in design['outputs']]
- binding={p:terminal_node('PIN/'+p) for p in primary_inputs}
- for c in design['cells']:
-  for logical,physical in c['physical']['pin_map'].items():
-   if logical in primary_inputs: binding[physical]=binding.pop(logical)
-   elif logical=='out': binding[physical]=terminal_node(f"{c['id']}/{physical}")
+ signal_nodes={p:terminal_node('PIN/'+p) for p in primary_inputs+primary_outputs}
+ aliases={physical:logical for c in design['cells'] for logical,physical in c['physical']['pin_map'].items() if logical in signal_nodes and physical not in signal_nodes}
+ binding={}
  for p in ports:
   if p in supply_names: binding[p]=supply_names[p][0]
+  elif p in signal_nodes: binding[p]=signal_nodes[p]
+  elif p in aliases: binding[p]=signal_nodes[aliases[p]]
  if set(binding)!=set(ports): raise ValueError((ports,binding,primary_inputs,primary_outputs))
  selected=meta['selected_input']
  for p in primary_inputs:
-  physical=next(c['physical']['pin_map'][p] for c in design['cells'] if p in c['physical']['pin_map'])
-  node=binding[physical]
+  node=signal_nodes[p]
   if p==selected: lines.append(f'VIN {node} 0 PWL(0 0 {rise0:.17g} 0 {rise1:.17g} {meta["vdd"]:.17g} {fall0:.17g} {meta["vdd"]:.17g} {fall1:.17g} 0 2n 0)')
   else: lines.append(f'VSTATIC_{p} {node} 0 {meta["vdd"]:.17g}')
  lines.append(f'XDUT {" ".join(binding[p] for p in ports)} {top}{"_MODELLED" if family=="sky130" else ""}')
  for p in primary_outputs:
-  physical=next(c['physical']['pin_map']['out'] for c in design['cells'] if c['physical']['pin_map']['out'] in ports)
-  lines.append(f'CLOAD_{p} {binding[physical]} 0 {meta["output_loads_f"][p]:.17g}')
+  lines.append(f'CLOAD_{p} {signal_nodes[p]} 0 {meta["output_loads_f"][p]:.17g}')
  for j,c in enumerate(rc.get('coupling_capacitances',[])):
   left=node_names[(c['from_net'],c['from_node'])]; right=node_names[(c['to_net'],c['to_node'])]
   lines.append(f'C_COUPLE_{j} {left} {right} {c["capacitance_farad"]:.17g}')
  cell_id=meta['cell_id']; pmap=meta['pin_map']; inpin=pmap['a']; outpin=pmap['out']
- observed={'a':binding[next(c['physical']['pin_map'][selected] for c in design['cells'] if selected in c['physical']['pin_map'])],'i':terminal_node(f'{cell_id}/{inpin}'),'zn':terminal_node(f'{cell_id}/{outpin}'),'y':terminal_node('PIN/'+meta['selected_output'])}
+ observed={'a':signal_nodes[selected],'i':terminal_node(f'{cell_id}/{inpin}'),'zn':terminal_node(f'{cell_id}/{outpin}'),'y':signal_nodes[meta['selected_output']]}
  meta.update(rise_s=[rise0,rise1],fall_s=[fall0,fall1],ports=ports,binding=binding,observed_nodes=observed)
  lines += ['.control','set wr_singlescale','set wr_vecnames']
  if family=='ihp-sg13g2': lines += [f'pre_osdi /opt/ihp-osdi/{n}.osdi' for n in OSDI]
