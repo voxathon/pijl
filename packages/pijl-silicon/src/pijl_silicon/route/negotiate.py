@@ -160,12 +160,14 @@ class TrackCosts:
     branching net or a segment split into many rectangles is still one user.
     The unchanged exact rectangle ledger decides convergence separately.
     """
-    def __init__(self, occupancy, history, axes, layers, unit):
+    def __init__(self, occupancy, history, axes, layers, unit, physical_history=None):
         self.occupancy = occupancy
         self.history = history
         self.axes = axes
         self.layers = layers
         self.unit = unit
+        self.physical_history = physical_history or {}
+        self.cache = {}
         self.net = None
 
     def _cost(self, resources):
@@ -199,6 +201,25 @@ class TrackCosts:
                 value += base * (1 + self.history.get(resource, 0)) * present
         return value
 
+    def get(self, key, default=0):
+        cached = self.cache.get(key)
+        if cached is not None:
+            return cached
+        layer, raw = key
+        model = next(x for x in self.layers if x.index == layer)
+        pitch = max(1, round(model.pitch * self.unit))
+        value = 0
+        for old_key, amount in self.physical_history.items():
+            if old_key[0] != layer:
+                continue
+            other = old_key[2]
+            spacing = round(model.spacing * self.unit)
+            if (raw[0] < other[2] + spacing and other[0] < raw[2] + spacing
+                    and raw[1] < other[3] + spacing and other[1] < raw[3] + spacing):
+                value += pitch * amount
+        self.cache[key] = value
+        return value
+
     def path_cost(self, a, b):
         from . import Point
         return self._cost(path_resources((Point(*a), Point(*b)), self.axes))
@@ -228,6 +249,7 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
     axes = _track_axes(layers, unit, die)
     history = {}
     report = []
+    physical_history = {}
     previous = {}
     previous_resources = {}
     # A separate immutable static blocker cache is built by the production
@@ -242,7 +264,7 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
                     continue
                 for resource in values:
                     occupancy[resource].add(name)
-            item = TrackCosts(occupancy, history, axes, layers, unit)
+            item = TrackCosts(occupancy, history, axes, layers, unit, physical_history)
             item.net = net.name
             costs[net.name] = item
         # Rebuild all nets in every iteration, including currently overused
@@ -291,7 +313,8 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
                  "overuse": sum(counts.values()),
                  "conflict_pairs": len(pairs),
                  "resource_overuse": resource_overuse,
-                 "history_resources": len(history)}
+                 "history_resources": len(history),
+                 "physical_history_resources": len(physical_history)}
         report.append(entry)
         if reporter is not None:
             reporter(dict(entry))
@@ -302,6 +325,11 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
             return Result(doc, list(hard.nets), layers,
                           hard.metrics["wirelength_dbu"],
                           hard.metrics["via_count"], report)
+        # Physical spacing conflicts are first-class monotone history.  This
+        # prevents a canonical-resource two-cycle from freezing history while
+        # the emitted DEF remains overused.
+        for key, count in sorted(counts.items()):
+            physical_history[key] = physical_history.get(key, 0) + count
         for resource, users in sorted(graph_occupancy.items(), key=repr):
             excess = max(0, len(users) - 1)
             if excess:
