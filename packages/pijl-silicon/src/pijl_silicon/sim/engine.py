@@ -238,107 +238,6 @@ class SwitchSimulator:
                         and value_list[terminal] in (0, 1)
                         and gate_values[other] not in (0, 1)):
                     gate_values[other] = value_list[terminal]
-        # Resolve gates from definite paths before considering uncertain
-        # channels.  Only strong sources seed this phase; a gate event is a
-        # change in a known/unknown value, never a conditional X candidate.
-        for _gate_pass in range(len(values) + 1):
-            gate_levels = np.asarray(
-                [gate_values[gate] if gate >= 0 else 3 for gate in self._g], dtype=np.int8)
-            definite_on = self._on(gate_levels)
-            definite_on[len(self.graph.devices):] = True
-            definite_high = np.zeros(len(values))
-            definite_low = np.zeros(len(values))
-            # Supply-connected diodes are one-way pulls, not bidirectional
-            # X-gated channels.  Seed their known polarity before the path
-            # search so downstream gate events see the conducting source.
-            for device in self._diode_devices:
-                da, db, gate = int(self._a[device]), int(self._b[device]), int(self._g[device])
-                for terminal, other in ((da, db), (db, da)):
-                    if gate == other and source_list[terminal] and not source_list[other]:
-                        if value_list[terminal] == 0:
-                            definite_low[other] = max(definite_low[other], INPUT_STRENGTH * attenuation[device])
-                        elif value_list[terminal] == 1:
-                            definite_high[other] = max(definite_high[other], INPUT_STRENGTH * attenuation[device])
-            for node in range(len(values)):
-                if value_list[node] not in (0, 1) or sources[node]:
-                    continue
-                # A known stored node can seed a gate event only when a
-                # definite source of that same polarity reaches it now.
-                if definite_high[node] > 0 and value_list[node] == 1:
-                    pending.append((node, definite_high[node], 1))
-                elif definite_low[node] > 0 and value_list[node] == 0:
-                    pending.append((node, definite_low[node], 0))
-            pending = []
-            for node in np.flatnonzero(sources & (values != 3)):
-                if value_list[node] == 0:
-                    definite_low[node] = INPUT_STRENGTH
-                    pending.append((int(node), INPUT_STRENGTH, 0))
-                elif value_list[node] == 1:
-                    definite_high[node] = INPUT_STRENGTH
-                    pending.append((int(node), INPUT_STRENGTH, 1))
-            while pending:
-                node, drive_strength, value = pending.pop()
-                for device, other, device_attenuation in self._node_edges[node]:
-                    if device >= len(self.graph.devices) or not definite_on[device]:
-                        continue
-                    propagated = drive_strength * device_attenuation
-                    target = definite_low if value == 0 else definite_high
-                    if propagated > target[other]:
-                        target[other] = propagated
-                        pending.append((other, propagated, value))
-            changed = False
-            for node in range(len(values)):
-                # A known stored node is a source only when a definite path
-                # confirms its polarity.  Otherwise leave it X: a storage
-                # hypothesis must not become a strong drive in this pass.
-                if value_list[node] in (0, 1):
-                    if sources[node]:
-                        continue
-                    polarity = int(value_list[node])
-                    if polarity == 1 and definite_high[node] > 0:
-                        gate_values[node] = 1
-                    elif polarity == 0 and definite_low[node] > 0:
-                        gate_values[node] = 0
-                    else:
-                        gate_values[node] = 2
-                    continue
-                if definite_high[node] > definite_low[node]:
-                    gate_value = 1
-                elif definite_low[node] > definite_high[node]:
-                    gate_value = 0
-                elif definite_high[node] > 0 or definite_low[node] > 0:
-                    gate_value = 2
-                else:
-                    continue
-                if gate_values[node] != gate_value:
-                    gate_values[node] = gate_value
-                    changed = True
-            if not changed:
-                break
-        for _diode_pass in range(len(values) + 1):
-            gate_levels = np.asarray(
-                [gate_values[gate] if gate >= 0 else 3 for gate in self._g], dtype=np.int8)
-            on = self._on(gate_levels)
-            on[len(self.graph.devices):] = True
-            on = on.tolist()
-            changed = False
-            for device in self._diode_devices:
-                a, b, gate = int(self._a[device]), int(self._b[device]), int(self._g[device])
-                if not on[device]:
-                    continue
-                # A conducting supply diode is a definite source of its rail
-                # polarity.  This is independent of an X gate on a parallel
-                # channel and cannot manufacture the opposite polarity.
-                for terminal, other in ((a, b), (b, a)):
-                    if gate != other or not source_list[terminal] or source_list[other]:
-                        continue
-                    if value_list[terminal] not in (0, 1):
-                        continue
-                    if gate_values[other] != value_list[terminal]:
-                        gate_values[other] = value_list[terminal]
-                        changed = True
-            if not changed:
-                break
         gate_levels = np.asarray(
             [gate_values[gate] if gate >= 0 else 3 for gate in self._g], dtype=np.int8)
         on = self._on(gate_levels)
@@ -450,50 +349,11 @@ class SwitchSimulator:
         possible = np.maximum(high, low)
         high[conditional] = possible[conditional]
         low[conditional] = possible[conditional]
-        # A retained gate is a state hypothesis, not a new supply.  Do not
-        # reflect its own known output back through an uncertain channel as
-        # a strong opposing drive; leave the actual definite paths to decide.
-        # If no definite path exists, the channel is high impedance.
-        # Retention is valid only for a gate feedback component.  A disabled
-        # combinational pass gate is not a storage loop: if no definite path
-        # reaches its output, remove conditional reflection and report Z.
-        for device in np.flatnonzero(uncertain):
-            if self._diode[device]:
-                continue
-            da, db, gate = int(self._a[device]), int(self._b[device]), int(self._g[device])
-            if gate in (da, db):
-                continue
-            for node in (da, db):
-                if sources[node] or self._feedback[node]:
-                    continue
-                if not self._feedback[gate] and not self._is_storage_hypothesis(gate):
-                    high[node] = 0.0
-                    low[node] = 0.0
         strength = np.maximum(high, low)
         resolved = np.full(len(values), 3, dtype=values.dtype)
         resolved[high > low] = 1
         resolved[low > high] = 0
         resolved[(high > 0) & (low > 0)] = 2
-        # A channel-only storage component is a passive charge hypothesis.
-        # It cannot inject a new polarity into an output through an X-gated
-        # channel; definite paths alone determine the output.  Remove only
-        # the conditional contribution whose source is this component.
-        for device in np.flatnonzero(uncertain):
-            if self._diode[device]:
-                continue
-            da, db, gate = int(self._a[device]), int(self._b[device]), int(self._g[device])
-            if gate not in (da, db):
-                continue
-            terminal, other = (db, da) if gate == da else (da, db)
-            if sources[other] or value_list[terminal] not in (0, 1):
-                continue
-            if value_list[terminal] == 0:
-                high[other] = 0.0
-            else:
-                low[other] = 0.0
-            if high[other] == 0 and low[other] == 0:
-                resolved[other] = 3
-                strength[other] = 0.0
         values[non_sources] = resolved[non_sources]
         return values, strength, sources.astype(np.int8)
 
@@ -641,13 +501,6 @@ class SwitchSimulator:
             for bit, node in enumerate(uncertain_storage):
                 branch_stored[node] = (assignment >> bit) & 1
                 branch_charge[node] = _STORAGE_FACTOR * INPUT_STRENGTH
-            # A retained gate node is also a candidate source for the
-            # hypothesis it controls.  Seed that polarity at its gate-level
-            # strength, rather than leaving every hypothesis as an unknown
-            # gate in the first event.  Definite paths still dominate it.
-            for node in uncertain_storage:
-                if branch_stored[node] in (0, 1):
-                    branch_charge[node] = INPUT_STRENGTH
             self._stored = branch_stored
             self._charge = branch_charge
             branches.append(self._settle_switch(drive))
