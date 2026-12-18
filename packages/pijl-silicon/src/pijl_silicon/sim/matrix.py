@@ -37,6 +37,7 @@ def _base(part: CellPart, graph) -> dict[str, Any]:
         "drive": variant.drive, "variant_count": len(part.variants),
         "inputs": list(part.inputs), "outputs": list(part.outputs),
         "transistor_count": len(graph.devices),
+        "resistor_count": len(graph.resistors),
         "unsupported_devices": [item.model for item in graph.unsupported],
         "pdk_valid": True,
     }

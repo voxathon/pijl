@@ -14,6 +14,7 @@ from pijl_silicon.sim import (
 )
 from pijl_silicon.sim.mapped import simulate_mapped
 from pijl_silicon.sim.engine import INPUT_STRENGTH
+from pijl_silicon.sim import matrix
 
 
 @pytest.fixture(scope="module")
@@ -76,12 +77,12 @@ def test_unknown_gate_and_unconverged_are_not_false(gf180_cells):
 def test_missing_supply_and_unsupported_devices_are_errors():
     netlist = parse_spice("""
     .subckt bad y a vdd vss
-    xr0 y vdd sky130_fd_pr__res_generic_po w=0.48 l=0.5
+    xr0 y vdd not_a_supported_passive w=0.48 l=0.5
     .ends
     """)
     cell = flatten(netlist, "bad")
     assert cell.unsupported[0].kind == "unsupported"
-    assert cell.unsupported[0].model.endswith("res_generic_po")
+    assert cell.unsupported[0].model == "not_a_supported_passive"
     with pytest.raises(NetlistError, match="unsupported devices"):
         simulate(cell, {"a": 0, "vdd": 1, "vss": 0})
     good = parse_spice("""
@@ -143,6 +144,56 @@ def test_hierarchy_flattening_and_sequential_state_reset():
     assert result.value("q") == Logic.HIGH
     cleared = simulate_events(graph, [{"d": 0, "en": 0}], reset=True)
     assert cleared.value("q") == Logic.HIGH_IMPEDANCE
+
+
+def test_passive_resistor_graph_preserves_drive_floating_and_contention():
+    """A real two-terminal passive conducts without inventing a drive or gate."""
+    graph = flatten(parse_spice("""
+        .subckt passive vdd vss low floating contention
+        xr0 low vss sky130_fd_pr__res_generic_po w=0.48 l=0.5
+        xr1 floating isolated sky130_fd_pr__res_generic_po w=0.48 l=0.5
+        xr2 contention vss sky130_fd_pr__res_generic_po w=0.48 l=0.5
+        xr3 contention vdd sky130_fd_pr__res_generic_po w=0.48 l=0.5
+        .ends
+    """), "passive")
+    assert graph.devices == ()
+    assert [(r.a, r.b) for r in graph.resistors] == [
+        ("low", "vss"), ("floating", "isolated"),
+        ("contention", "vss"), ("contention", "vdd")]
+    assert graph.resistors[0].conductance == pytest.approx(0.96)
+    assert graph.unsupported == ()
+    result = simulate(graph, {"vdd": 1, "vss": 0})
+    assert result.ok
+    assert result.value("low") is Logic.LOW
+    assert result.events[0].nodes["low"].strength == pytest.approx(0.96 * INPUT_STRENGTH)
+    assert result.value("floating") is Logic.HIGH_IMPEDANCE
+    assert result.value("isolated") is Logic.HIGH_IMPEDANCE
+    # Equal opposing supplies are never collapsed into a fabricated 0 or 1.
+    assert result.value("contention") is Logic.UNKNOWN
+
+
+@pytest.mark.slow
+def test_real_sky130_conb_passive_constants_match_liberty():
+    graph = Netlist.load("sky130", root="/opt/pdks").cell("sky130_fd_sc_hd__conb_1")
+    result = simulate(graph, {"VGND": 0, "VNB": 0, "VPB": 1, "VPWR": 1})
+    assert result.ok
+    assert [r.to_dict() for r in graph.resistors] == [
+        {"name": "XR0", "a": "VGND", "b": "LO", "model": "sky130_fd_pr__res_generic_po",
+         "width_m": pytest.approx(0.48), "length_m": pytest.approx(0.5),
+         "parameters": {"l": "0.5", "w": "0.48"}},
+        {"name": "XR1", "a": "HI", "b": "VPWR", "model": "sky130_fd_pr__res_generic_po",
+         "width_m": pytest.approx(0.48), "length_m": pytest.approx(0.5),
+         "parameters": {"l": "0.5", "w": "0.48"}},
+    ]
+    assert result.samples == [{"index": 0, "HI": "1", "LO": "0"}]
+    report = matrix.check_cell("sky130", "sky130_fd_sc_hd__conb_1", pdk_root="/opt/pdks")
+    assert report["ok"] and report["errors"] == []
+    bounded = matrix.combinational_family_matrix("sky130", families=["conb"], pdk_root="/opt/pdks")
+    assert bounded["summary"] == {"families": 1, "passed_families": 1,
+        "failed_families": 0, "vectors": 1, "initialization_vectors": 0, "skipped": 0}
+    assert bounded["families"][0]["unsupported_devices"] == []
+    assert bounded["families"][0]["transistor_count"] == 0
+    assert bounded["families"][0]["resistor_count"] == 2
 
 
 def test_convergence_failure_is_explicit(monkeypatch):

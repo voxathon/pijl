@@ -82,8 +82,8 @@ class SwitchSimulator:
                  max_iterations: int = 1000, event_order: EventOrder | None = None):
         if graph.unsupported:
             raise NetlistError(f"{graph.name}: unsupported devices: {graph.unsupported[0].model}")
-        if not graph.devices:
-            raise NetlistError(f"{graph.name}: no supported MOS devices")
+        if not graph.devices and not graph.resistors:
+            raise NetlistError(f"{graph.name}: no supported switch devices")
         if max_iterations < 1:
             raise ValueError("max_iterations must be positive")
         self.graph = graph
@@ -96,6 +96,24 @@ class SwitchSimulator:
         self._g = np.array([self._index[d.gate] for d in graph.devices], dtype=np.intp)
         self._conductance = np.array([d.conductance for d in graph.devices], dtype=np.float64)
         self._attenuation = np.minimum(self._conductance, 1.0)
+        self._resistor_a = np.array([self._index[d.a] for d in graph.resistors], dtype=np.intp)
+        self._resistor_b = np.array([self._index[d.b] for d in graph.resistors], dtype=np.intp)
+        self._resistor_conductance = np.array(
+            [d.conductance for d in graph.resistors], dtype=np.float64)
+        self._resistor_attenuation = np.minimum(self._resistor_conductance, 1.0)
+        self._diode = np.array([d.gate == d.a or d.gate == d.b for d in graph.devices], dtype=bool)
+        # Treat passive elements as symmetric channels that are always on.
+        # Their separate endpoints avoid inventing a MOS gate or connecting
+        # the terminals through a third net; the empty-gate decode is inactive.
+        self._a = np.concatenate((self._a, self._resistor_a))
+        self._b = np.concatenate((self._b, self._resistor_b))
+        self._g = np.concatenate((self._g, np.full(len(graph.resistors), -1, dtype=np.intp)))
+        self._attenuation = np.concatenate((self._attenuation, self._resistor_attenuation))
+        self._diode = np.concatenate((self._diode, np.zeros(len(graph.resistors), dtype=bool)))
+        self._is_nmos = np.array([d.kind == "NMOS" for d in graph.devices], dtype=bool)
+        self._is_pmos = ~self._is_nmos
+        self._is_nmos = np.concatenate((self._is_nmos, np.zeros(len(graph.resistors), dtype=bool)))
+        self._is_pmos = np.concatenate((self._is_pmos, np.zeros(len(graph.resistors), dtype=bool)))
         # Device incidence is fixed by the flattened transistor graph.  Cache
         # it once instead of scanning every transistor for every propagated
         # node value; the active-device subset still depends on current gates.
@@ -110,10 +128,7 @@ class SwitchSimulator:
                   for device in devices)
             for node, devices in enumerate(self._node_devices)
         ]
-        self._diode = np.array([d.gate == d.a or d.gate == d.b for d in graph.devices], dtype=bool)
         self._diode_devices = tuple(int(device) for device in np.flatnonzero(self._diode))
-        self._is_nmos = np.array([d.kind == "NMOS" for d in graph.devices], dtype=bool)
-        self._is_pmos = ~self._is_nmos
         self._gates = {d.gate for d in graph.devices}
         # Initial X is uncertainty in a storage loop, not charge on every
         # acyclic wire.  Mark gate-feedback components using real transistor
@@ -126,7 +141,7 @@ class SwitchSimulator:
             a, b, gate = int(a), int(b), int(gate)
             channels[a].append(b)
             channels[b].append(a)
-            if gate != a and gate != b:
+            if gate >= 0 and gate != a and gate != b:
                 gates_by_net[gate].extend((a, b))
         self._feedback = np.zeros(len(names), dtype=bool)
         for start in range(len(names)):
@@ -223,8 +238,11 @@ class SwitchSimulator:
                         and value_list[terminal] in (0, 1)
                         and gate_values[other] not in (0, 1)):
                     gate_values[other] = value_list[terminal]
-        gate_levels = np.asarray(gate_values, dtype=np.int8)[self._g]
-        on = self._on(gate_levels).tolist()
+        gate_levels = np.asarray(
+            [gate_values[gate] if gate >= 0 else 3 for gate in self._g], dtype=np.int8)
+        on = self._on(gate_levels)
+        on[len(self.graph.devices):] = True
+        on = on.tolist()
         uncertain = self._uncertain(gate_levels)
         pending = [(i, INPUT_STRENGTH, int(values[i])) for i in range(len(values))
                    if source_list[i] and value_list[i] in (0, 1)]
@@ -349,7 +367,7 @@ class SwitchSimulator:
             a, b, gate = int(a), int(b), int(gate)
             channels[a].append(b)
             channels[b].append(a)
-            if gate not in (a, b):
+            if gate >= 0 and gate not in (a, b):
                 gates[a].append(gate)
                 gates[b].append(gate)
         for output in self._outputs:
@@ -383,7 +401,7 @@ class SwitchSimulator:
             a, b, gate = int(a), int(b), int(gate)
             channels[a].append(b)
             channels[b].append(a)
-            if gate not in (a, b):
+            if gate >= 0 and gate not in (a, b):
                 gates[gate].extend((a, b))
         for terminal in gates[start]:
             pending = [terminal]
