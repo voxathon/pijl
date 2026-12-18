@@ -199,12 +199,65 @@ def make_deck(root: Path, top: str, rc: dict[str, Any], work: Path) -> str:
             lines.append(f"R_{net['name'].replace('/', '_')}_{index} "
                          f"{node_name(edge['from'])} {node_name(edge['to'])} {resistance:.17g}")
 
+    def emit_supply_net(net: dict[str, Any], source_node: str) -> None:
+        """Retain an extracted rail tree between its source and cell ports."""
+        terminals = net.get("terminals", {})
+        pin = f"PIN/{net['name']}"
+        if set(terminals) != {pin, f"inverter/3/{net['name']}"}:
+            raise ValueError(f"unexpected supply RC terminals for {net['name']}")
+        nodes = net["nodes"]
+        node_ids = {node["id"] for node in nodes}
+        if (net.get("root") != terminals[pin] or not node_ids
+                or net["root"] not in node_ids):
+            raise ValueError(f"invalid supply RC root for {net['name']}")
+        if not {terminals[pin], terminals[f"inverter/3/{net['name']}"]} <= node_ids:
+            raise ValueError(f"invalid supply RC terminals for {net['name']}")
+        connected = {net["root"]}
+        edges = net["edges"]
+        for _ in range(len(node_ids)):
+            for edge in edges:
+                if edge["from"] not in node_ids or edge["to"] not in node_ids:
+                    raise ValueError(f"invalid supply RC edge for {net['name']}")
+                if edge["from"] in connected:
+                    connected.add(edge["to"])
+                if edge["to"] in connected:
+                    connected.add(edge["from"])
+        if connected != node_ids:
+            raise ValueError(f"disconnected supply RC records for {net['name']}")
+        # The reference protocol has ideal sources directly at the cell rails.
+        # Consequently every node of a rail tree is held at its source node;
+        # this neither drops nor adds coupling to the measured signal nets.
+        names = {node_id: source_node for node_id in node_ids}
+        for node_index, node in enumerate(nodes):
+            node_id = node["id"]
+            node_names[(net["name"], node_id)] = names[node_id]
+            capacitance = float(node["capacitance_farad"])
+            if not math.isfinite(capacitance) or capacitance < 0:
+                raise ValueError("invalid exported capacitance")
+            if capacitance:
+                lines.append(f"C_{names[node_id]}_{node_index} "
+                             f"{names[node_id]} 0 {capacitance:.17g}")
+        for index, edge in enumerate(net["edges"]):
+            resistance = float(edge["resistance_ohm"])
+            if not math.isfinite(resistance) or resistance < 0:
+                raise ValueError("invalid exported resistance")
+            lines.append(f"R_{net['name']}_{index} {names[edge['from']]} "
+                         f"{names[edge['to']]} {resistance:.17g}")
+
     emit_net(input_net, "a", "i", "PIN/a", "inverter/3/I")
     lines.append(f"XDUT {instance_nodes} {top}")
     emit_net(output_net, "zn", "y", "inverter/3/ZN", "PIN/y")
+    supply_nets = [net for net in rc["nets"] if net["name"] in {"VDD", "VSS"}]
+    if {net["name"] for net in supply_nets} != {"VDD", "VSS"}:
+        raise ValueError("extracted supply RC records are incomplete")
+    for net in supply_nets:
+        emit_supply_net(net, net["name"].lower())
     for index, coupling in enumerate(rc.get("coupling_capacitances", [])):
-        left = node_names[(coupling["from_net"], coupling["from_node"])]
-        right = node_names[(coupling["to_net"], coupling["to_node"])]
+        try:
+            left = node_names[(coupling["from_net"], coupling["from_node"])]
+            right = node_names[(coupling["to_net"], coupling["to_node"])]
+        except KeyError as error:
+            raise ValueError(f"unmapped coupling endpoint: {error.args[0]}") from error
         capacitance = float(coupling["capacitance_farad"])
         if not math.isfinite(capacitance) or capacitance < 0:
             raise ValueError("invalid exported coupling capacitance")
