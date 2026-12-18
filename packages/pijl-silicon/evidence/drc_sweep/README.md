@@ -142,3 +142,80 @@ Raw groups remain `diff/tap.4` seven cells / 156 pijl-only locations and
 baseline `6fc3095f340f9b8e231dfe5d24c198e96be9d06e`, not current-main
 regression claims. All 400 cache rows and ledger validated; 5 tests pass.
 Evidence only.
+
+## Final deterministic salvage ledger (720/759 comparisons; partial, not parity)
+
+`ledger.json` is the final combined, deterministic ranked ledger from the
+preserved sweep/34e5 salvage. It contains exact per-cell and per-rule integer-nm
+locations and cache identities. All 721 valid Magic cache entries and all 720
+completed comparison rows were revalidated without launching Magic DRC. No pijl
+result was cached or reused for finalization.
+
+| PDK | completed / installed | Magic valid | pijl valid | exact count+location | historical RED | execution failures | valid Magic caches |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| gf180mcu | 229 / 229 | 229 | 229 | 228 | 1 | 0 | 229 |
+| sky130 | 407 / 446 | 407 | 407 | 395 | 12 | 0 | 408 |
+| ihp-sg13g2 | 84 / 84 | 84 | 84 | 83 | 1 | 0 | 84 |
+| **total** | **720 / 759** | **720** | **720** | **706** | **14** | **0** | **721** |
+
+The extra sky130 cache is `sky130_fd_sc_hd__sdfrtn_1` (inventory cell 408):
+its Magic observation is valid, but its pijl comparison was not checkpointed
+before the kill. It and the following 38 cells are explicitly incomplete, not
+passes. Resume from `packages/pijl-silicon` with:
+
+```sh
+PDK_ROOT=/opt/pdks PYTHONPATH=src uv run --no-project --with numpy python \
+  -m pijl_silicon.drc.sweep.cli run --pdk-root /opt/pdks \
+  --output evidence/drc_sweep --family sky130 --jobs 1 --batch-size 8
+```
+
+This reuses only valid Magic observations and always recomputes pijl. At most
+two Magic workers are supported globally; use one here to leave another slot.
+
+### Historical mismatch ranking and smallest follow-up units
+
+These rows use the recorded collection baselines, not current main. Later fixes
+must not be used to erase them or silently relabel them as current failures.
+The deterministic ranking is affected-cell count, exact one-sided locations,
+violation count, then PDK/rule. Leading historical groups are:
+
+* **sky130:** `diff/tap.4`, seven level-shifter cells, Magic 0 / pijl 156 and
+  156 pijl-only locations (largest follow-up group). Next are the two probe
+  cells `probe_p_8` and `probec_p_8`: `met5.3 - via4.4` 26, `met3.4` 20,
+  `met4.3 - via3.4` 20, `via.1a + 2 * via.4a` 16 pijl-only events. Two other
+  cells each have one `poly.7` pijl-only event. The preserved `diode_2` groups
+  are `licon.5a` 16 and `LU.2` 4. All exact cells/boxes are in `ledger.json`.
+* **gf180mcu:** one cell, `gf180mcu_fd_sc_mcu7t5v0__invz_3`, rule `CO.2`,
+  Magic 0 / pijl 1 at `[6745,1600,6975,2295]` nm. This is the smallest GF180
+  DRC follow-up unit. The prohibited GF180 `inv_1 output_slew` topic was not
+  diagnosed or reproduced.
+* **IHP:** the raw collection retains `sg13g2_sdfbbp_1` groups
+  `V1.a + 2 * M2.c` (6) and `M2.c1 - M2.c` (1). Separately, the reported
+  production RED on main `25847ab9b897a079f31d48c67d5309ea9af7101d` was Magic
+  0 / pijl 4 (`magic.465` 3 + `magic.471` 1). It is not merged into raw totals.
+
+`current_main_cached_checks.json` records a fresh pijl-only production check on
+main `8975233d6f167e2a6cb9bb5ae79a0cd0f452fc0a`, using the same immutable IHP
+Magic cache and no new Magic: `sg13g2_sdfbbp_1` is Magic 0 / pijl 0, exact
+count/location, zero one-sided events. This is one current-main cell check,
+not a library or parity claim. Other historical groups were not revalidated.
+
+### Timing and provenance
+
+GF180's completed invocation was 1062.1923100459971 s wall; its 29 batch
+records total 1057.4555717659532 s wall and 669.3308967009871 s Magic wall.
+IHP's completed invocation was 422.8441294479999 s wall; its 11 records total
+422.02941908298817 s wall and 238.30874500596838 s Magic wall. The last fully
+committed 400-cell sky130 invocation was 1243.1157183960022 s. The interrupted
+408-cell invocation has no honest end-to-end wall value; its 51 timing records
+sum to 933.7470803790202 s batch wall and 44.74462200400012 s Magic wall.
+Across all sky130 resume invocations, 274 records total 9025.921766089989 s
+batch wall and 3759.4862554380015 s Magic wall; these include deliberate pijl
+recomputation of earlier prefixes and are not unique-cell timings.
+
+Cache keys bind the canonical PDK lock-entry hash, exact family/variant/library
+and cell, GDS SHA256, Magic version, Magic rc and every installed Magic source
+hash, plus comparison/deck identity. Payload digest, cell/tech/status, reasons
+and coordinate conversion fail closed. Cache files are evidence only, never
+frozen oracle fixtures or sign-off. See `ledger.json` for the exact source
+hashes, full timings, failures, incomplete-cell list and ranked locations.
