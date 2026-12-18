@@ -436,7 +436,7 @@ def test_one_sided_setup_data_transition_withholds_max_clock(gf_library, monkeyp
         original_initialize(self)
         # Model an edge-specific characterization/source without altering the
         # installed Liberty or inventing a zero-delay falling data path.
-        self.states["a"].fall = None
+        self.states["a"].rise = None
 
     monkeypatch.setattr(_Engine, "initialize", initialize_without_input_fall)
     report = analyze(design, gf_library, input_slew_s=20e-12,
