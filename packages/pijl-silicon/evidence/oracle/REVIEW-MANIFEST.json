@@ -1,0 +1,2325 @@
+{
+  "entry_count": 113,
+  "files": [
+    {
+      "bytes": 8686,
+      "classification": "executable oracle script",
+      "external_tools": [
+        "Magic"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Full-cell comparison; cached observations may be RED. Uses cell_drc_matrix.json and Magic plus pijl DRC.",
+      "path": "oracle/cell_drc_matrix.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 oracle/cell_drc_matrix.py --pdk-root /opt/pdks gf180mcu --output-dir \"$(mktemp -d /tmp/oracle-cell-matrix.XXXXXX)\"",
+      "sha256": "1427046e0d5f47fba0c42969044f7a592c6e0a33e2e3cf90c7f7a93ffee50f69",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 18656,
+      "classification": "executable oracle script",
+      "external_tools": [
+        "Magic"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Strict two-sided cell DRC comparator; nonzero means disagreement. Current ours() already forwards contact_images through DrcLayerMapping.",
+      "path": "oracle/compare_cell_drc.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 oracle/compare_cell_drc.py --pdk-root /opt/pdks --output /tmp/oracle-cell-drc-summary.json gf180mcu gf180mcu_fd_sc_mcu7t5v0__inv_1",
+      "sha256": "5e02445be9cf45853ca58739cec8e1356c997a3318b04123fedfbb3d1124a022",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 7842,
+      "classification": "executable oracle support module",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "PDK discovery/hash support only; no external oracle process.",
+      "path": "oracle/environment.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "python3 -c 'import sys; sys.path.insert(0,\"oracle\"); import environment; print(environment.INSTALLED)'",
+      "sha256": "2a433b6bbdf3d3550bd05fa9bba5036155fe1b41294924147ac03d2bfd9b8e5f",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 25273,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "Magic",
+        "ngspice"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "DIAGNOSTIC/EXPECTED RED: independent extracted-path OQ-017 comparison; not the official cell-arc comparison and not acceptance.",
+      "path": "oracle/extracted_sta_ngspice.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-extracted-sta.XXXXXX)\" && uv run --no-project --with numpy python3 oracle/extracted_sta_ngspice.py evidence \"$W\" --candidate \"$W/sta.json\" --json \"$W/comparison.json\"",
+      "sha256": "037aeb300245c380ffc99739aef036a52afceb711405a2f1edeb492bbe763632",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 6581,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "Magic"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Diagnostic device/connectivity comparison; nonzero means disagreement.",
+      "path": "oracle/extraction_probe.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-extract-probe.XXXXXX)\" && python3 oracle/extraction_probe.py --pdk-root /opt/pdks --output \"$W/report.json\"",
+      "sha256": "66543262a33a6b43a30e01cd5b4883c36bd75ad52b17371a98599969035e7a4b",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 11475,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "Magic"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "DIAGNOSTIC/EXPECTED RED: nonzero denotes an unagreed RC comparison.",
+      "path": "oracle/extraction_rc_probe.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-extract-rc.XXXXXX)\" && uv run --no-project --with numpy python3 oracle/extraction_rc_probe.py --pdk-root /opt/pdks --output \"$W/report.json\"",
+      "sha256": "894756418fe55873b082eb8d3aaa6102601bedddee7b7c736ab01d8d1c0f505f",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 8924,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "ngspice"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "DIAGNOSTIC ONLY: shipped-cell ngspice versus installed Liberty semantics; incomplete/mismatch is not normalized.",
+      "path": "oracle/gf180_liberty_characterization.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-lib-char.XXXXXX)\" && uv run --no-project --with numpy python3 oracle/gf180_liberty_characterization.py --pdk-root /opt/pdks --work \"$W\" --json \"$W/report.json\"",
+      "sha256": "cbc2b8b6fc5e614031132cc7f078638315b5c565bff922e2cae038c1092d0b99",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 7152,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "ngspice"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "DIAGNOSTIC ONLY: preserved historical PEX input; incomplete crossings remain RED/incomplete.",
+      "path": "oracle/gf180_liberty_pex_control.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-lib-pex.XXXXXX)\" && uv run --no-project --with numpy python3 oracle/gf180_liberty_pex_control.py --pdk-root /opt/pdks --work \"$W\" --json \"$W/report.json\"",
+      "sha256": "2931df9e709906b1b39041991cdfe013d1135fd1d591d3132ecfaf319d51d42f",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 9518,
+      "classification": "executable golden-fixture companion",
+      "external_tools": [
+        "Magic",
+        "netgen-lvs"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Golden package producer plus real Magic/netgen comparison. Caller must supply matching inverter GDS at /tmp/CALLER_INVERTER_GDS; checked-in package has no routed.gds.",
+      "path": "oracle/gf180_resolved_controls_v1.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-resolved-controls.XXXXXX)\" && python3 oracle/gf180_resolved_controls_v1.py materialize --source oracle/gf180_inverter_resolved_v1.reference.cdl --output-dir \"$W/package\" --manifest \"$W/provenance.json\" && python3 oracle/gf180_resolved_controls_v1.py compare --package-dir \"$W/package\" --gds /tmp/CALLER_INVERTER_GDS --evidence-dir \"$W/evidence\"",
+      "sha256": "f855c89533e3ec36ee1c318c8bfbe749a66d41bb25c3a18f4286a4b7842d6817",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 4353,
+      "classification": "executable golden-fixture companion",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Explicit source-bound reference producer only; no external oracle process and no comparison/acceptance verdict.",
+      "path": "oracle/gf180_resolved_reference_v1.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-resolved-reference.XXXXXX)\" && python3 oracle/gf180_resolved_reference_v1.py --reference designs/inverter/v2/gf180mcu.reference.cdl --output \"$W/reference.cdl\" --manifest \"$W/manifest.json\"",
+      "sha256": "1f880b513124fca576adfd9df171cda5c3ace409f41fc10c9dbfb10a8377640f",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 11076,
+      "classification": "executable golden-fixture companion",
+      "external_tools": [
+        "netgen-lvs"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Negative control requires caller extraction; expected rc=1 when explicit mismatch is detected. Not a pass fixture.",
+      "path": "oracle/gf180_resolved_short_control_v1.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-resolved-short.XXXXXX)\" && python3 oracle/gf180_resolved_short_control_v1.py materialize --source oracle/gf180_inverter_resolved_v1.reference.cdl --output-dir \"$W/package\" --manifest \"$W/provenance.json\" && python3 oracle/gf180_resolved_short_control_v1.py compare --package-dir \"$W/package\" --extracted /tmp/CALLER_MAGIC_EXTRACTION.spice --evidence-dir \"$W/evidence\"",
+      "sha256": "44a7e3dd808af0141843b7852e1075cddc800fabae8b26f35613afde497e76d2",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 7146,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "netgen-lvs"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "DIAGNOSTIC ONLY: requires caller-supplied matching hierarchical reference and Magic extraction; explicit removed-device negative control; not acceptance.",
+      "path": "oracle/hierarchical_lvs_diagnostic.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-hier-lvs.XXXXXX)\" && python3 oracle/hierarchical_lvs_diagnostic.py gf180mcu --cell gf180mcu_fd_sc_mcu7t5v0__inv_1 --child-cell gf180mcu_fd_sc_mcu7t5v0__inv_1 --reference designs/inverter/v2/gf180mcu.reference.cdl --extracted /tmp/CALLER_MAGIC_EXTRACTION.spice --evidence-dir \"$W\"",
+      "sha256": "62fc7eebf70c55aa6783959e713c0a7ed840849c7039e4d396ccde2ad7a66e55",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 7394,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "IRSIM"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "GF180/IHP EXPECTED UNSUPPORTED (OQ-008, no .prm); sky130 has an installed deck. All rows use DISPLAY=:99.",
+      "path": "oracle/irsim_probe.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-irsim.XXXXXX)\" && DISPLAY=:99 python3 oracle/irsim_probe.py --pdk-root /opt/pdks gf180mcu --evidence-dir \"$W\"",
+      "sha256": "4267740b3fdcf8678c65b0e1d5e82fedd5dfdf965baa302cf340ac2f2f42a556",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 10255,
+      "classification": "executable oracle support module",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Parser support only; no external oracle process.",
+      "path": "oracle/layout_diagnostics.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "python3 -c 'import sys; sys.path.insert(0,\"oracle\"); import layout_diagnostics; print(\"parser import complete\")'",
+      "sha256": "56d552d2a5efa0a9ea0ab429874a5c50396acf6f8bf3b6892192cccdb077418f",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 19228,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "Magic",
+        "netgen-lvs"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Real GDS/reference driver; strict positive and removed-device controls, nonzero on DRC/LVS failure.",
+      "path": "oracle/layout_verification.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-layout.XXXXXX)\" && python3 oracle/layout_verification.py --pdk-root /opt/pdks --family gf180mcu --evidence-dir \"$W\"",
+      "sha256": "e140faecfde320c6ad36d8faf6881f8d2a1fd54247fab848ddafc644864e7638",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 13697,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "Magic"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Real-cell RC probe; nonzero denotes mismatch.",
+      "path": "oracle/magic_cell_rc.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 oracle/magic_cell_rc.py --pdk-root /opt/pdks --family gf180mcu --cell gf180mcu_fd_sc_mcu7t5v0__inv_1 --evidence-dir \"$(mktemp -d /tmp/oracle-cell-rc.XXXXXX)\" --output /tmp/oracle-cell-rc.json",
+      "sha256": "8bb91fd86abf78bfb1d3292f2403649ef354e0b466000c593412d255d831ac70",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 9554,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "Magic"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Bare-cell clean/known-error DRC controls only; this is not the retained 20-violation routed half_adder physical ladder and is not acceptance.",
+      "path": "oracle/magic_drc.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-magic-drc.XXXXXX)\" && python3 oracle/magic_drc.py --pdk-root /opt/pdks --pdk gf180mcu --evidence-dir \"$W\"",
+      "sha256": "dbfcdf031fd2d416799ac31e56507480be1c99a86277719135b82519cd0ca142",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 6712,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "DIAGNOSTIC/EXPECTED RED: parses retained Magic .ext files; detects historical supply short. Drives no external process itself.",
+      "path": "oracle/magic_ext_connectivity.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 oracle/magic_ext_connectivity.py oracle/magic_ext_half_adder_supply_short_v1/*.ext --top half_adder --json /tmp/oracle-half-ext-connectivity.json",
+      "sha256": "fa4d0f9bd08645ada4b0f0e5e9d67aa24d6a9068ae6e2025e0b8bab85a629ddc",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 8250,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "Magic",
+        "netgen-lvs"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Installed-cell Magic extraction/netgen compatibility probe; not pijl extraction or physical sign-off.",
+      "path": "oracle/magic_lvs_probe.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-magic-lvs.XXXXXX)\" && python3 oracle/magic_lvs_probe.py --pdk-root /opt/pdks gf180mcu --evidence-dir \"$W\"",
+      "sha256": "84ebaec92857ad514adf6c9418212d67766085e9c7138ce48f11a58c7b316c76",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 7359,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "Magic"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Installed PDK compatibility probe, not a golden DRC result.",
+      "path": "oracle/magic_probe.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-magic-probe.XXXXXX)\" && python3 oracle/magic_probe.py --pdk-root /opt/pdks gf180mcu --evidence-dir \"$W\"",
+      "sha256": "cc85f04f233d1f234d852e2940cc1102eef9532780901192af615a48d30b62e1",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 15828,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "ngspice"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "DIAGNOSTIC: requires caller-supplied integer-valued complete events; disagreement stays RED. IHP uses separate KLU adapter register_file_solver.py.",
+      "path": "oracle/mapped_register_file_ngspice.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 oracle/mapped_register_file_ngspice.py designs/register_file/v3/gf180mcu.json /tmp/CALLER_COMPLETE_EVENTS.json --report \"$W/report.json\" --evidence \"$W/evidence\"",
+      "sha256": "b1234204649727dab2aa6fab3565eea7d00dfcb6a401b49df996092a0a75d78a",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 10481,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "netgen-lvs"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Positive plus short/open/removed-device sensitivity controls; expected negative verdicts are not physical LVS passes.",
+      "path": "oracle/netgen_controls.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-netgen-controls.XXXXXX)\" && python3 oracle/netgen_controls.py gf180mcu --evidence-dir \"$W\"",
+      "sha256": "bf7ef49f054166b2ea597ee5dfc5f6ddb84da84a61bff377ea5f56c92a31b60a",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 6784,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "netgen-lvs"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Netgen setup compatibility self-check; zero status alone is not LVS.",
+      "path": "oracle/netgen_probe.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-netgen-probe.XXXXXX)\" && python3 oracle/netgen_probe.py --pdk-root /opt/pdks gf180mcu --evidence-dir \"$W\"",
+      "sha256": "7bd19d3ff54db3cc35a2a71ee9ad3e9c0206007e3a74ab194c76c7d1da4372c2",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 20418,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "netgen-lvs"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Mapped-netlist adapter control only; NOT physical/routed LVS.",
+      "path": "oracle/netlist_lvs_ladder.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-netlist-ladder.XXXXXX)\" && python3 oracle/netlist_lvs_ladder.py --family gf180mcu --design designs/inverter/v2/gf180mcu.json --evidence-dir \"$W\"",
+      "sha256": "6b0d850356ff88a8d12fccb7eb6699ff93632aec33a7c1346bddc4378d77aca8",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 16005,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "ngspice"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Independent real-cell DC truth; IHP additionally requires /opt/ihp-osdi.",
+      "path": "oracle/ngspice_cell_dc.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-cell-dc.XXXXXX)\" && python3 oracle/ngspice_cell_dc.py --pdk-root /opt/pdks --family gf180mcu --cell gf180mcu_fd_sc_mcu7t5v0__inv_1 --input I --vector I=0 --vector I=1 --observe ZN --evidence \"$W\" --report \"$W/report.json\"",
+      "sha256": "be6476cac8851aa8d7d8686c6f99a1ddf51091a51b310a9161c515c9a57cef32",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 10528,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "ngspice"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Installed-model compatibility probe; IHP additionally requires /opt/ihp-osdi.",
+      "path": "oracle/ngspice_probe.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-ngspice-probe.XXXXXX)\" && python3 oracle/ngspice_probe.py --pdk-root /opt/pdks gf180mcu --evidence-dir \"$W\"",
+      "sha256": "8235f4db9982234385d1336269d7fa635f64780f06ff155651c888da3a0a5668",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 26731,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "ngspice"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Independent transient reference; IHP additionally requires /opt/ihp-osdi.",
+      "path": "oracle/ngspice_transient.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-transient.XXXXXX)\" && python3 oracle/ngspice_transient.py observe --pdk-root /opt/pdks --family gf180mcu --cell gf180mcu_fd_sc_mcu7t5v0__inv_1 --input I --event I=0 --event I=1 --observe ZN --event-period 10e-9 --sample-offset 8e-9 --evidence \"$W\" --report \"$W/report.json\"",
+      "sha256": "9742548b2ac81289a0e423e87a530d1a149c394d541c35742227b52d422b8146",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 12392,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "Magic",
+        "netgen-lvs"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "EXPECTED RED replay: 20 Magic DRC and no unique physical netgen match on retained routed input; negative control must remain sensitive.",
+      "path": "oracle/physical_lvs_ladder.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-physical-ladder.XXXXXX)\" && uv run --no-project --with numpy python3 oracle/physical_lvs_ladder.py --gds oracle/wake635_physical_ladder/inputs/half_adder.v2.seed23.gds --design designs/half_adder/v2/gf180mcu.json --routed-def oracle/wake635_physical_ladder/inputs/half_adder.v2.seed23.routed.def --evidence-dir \"$W/evidence\" --json \"$W/report.json\"",
+      "sha256": "401475cd1e60845ec6c1180c0f4adb1664098d8fa81154ccab6879e347d7979f",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 5611,
+      "classification": "executable oracle support module",
+      "external_tools": [
+        "netgen-lvs"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Support module, no standalone CLI. Consumer command may be RED: strict LVS is never converted to a pass by explicit aliases.",
+      "path": "oracle/routed_alias_netgen.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-routed-alias.XXXXXX)\" && uv run --no-project --with numpy python3 oracle/routed_lvs.py inverter --gds evidence/route/GF180_EXACT_GDS_DISPOSITION_EVIDENCE/run2/inverter/inverter.gds --routed-def evidence/route/GF180_EXACT_GDS_DISPOSITION_EVIDENCE/run2/inverter/routed.def --evidence-dir \"$W\" --json \"$W/report.json\"",
+      "sha256": "d943ba5855531c6200d0eb2085ffebd767dfd7a5d7ff8e929411e4f74aa3247a",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 18473,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "netgen-lvs"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Bounded routed connectivity plus pijl-SPICE/netgen observation; not Magic extraction or physical LVS acceptance.",
+      "path": "oracle/routed_connectivity.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-routed-connectivity.XXXXXX)\" && uv run --no-project --with numpy python3 oracle/routed_connectivity.py gf180mcu --design designs/inverter/v2/gf180mcu.json --seed 0 --work-dir \"$W\" --json \"$W/report.json\"",
+      "sha256": "6151415d6a1a7d0bcaabdf81a5c26fbb57e9aeefa0cc865b2ee972d9bcef0dff",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 16020,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "Magic",
+        "netgen-lvs"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "EXPECTED RED where DRC/LVS mismatch remains; explicit aliases never relax strict top-level LVS.",
+      "path": "oracle/routed_lvs.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-routed-lvs.XXXXXX)\" && uv run --no-project --with numpy python3 oracle/routed_lvs.py inverter --gds evidence/route/GF180_EXACT_GDS_DISPOSITION_EVIDENCE/run2/inverter/inverter.gds --routed-def evidence/route/GF180_EXACT_GDS_DISPOSITION_EVIDENCE/run2/inverter/routed.def --evidence-dir \"$W\" --json \"$W/report.json\"",
+      "sha256": "b5ad15aa2d56d24b83d30acb177291c9410bfa9d5aeb83627888f5aa937c5341",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 20398,
+      "classification": "executable oracle support module",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "DEF/LEF alias parser support only; no standalone CLI or external process.",
+      "path": "oracle/routed_pin_aliases.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "python3 -c 'import sys; sys.path.insert(0,\"oracle\"); import routed_pin_aliases; print(\"parser import complete\")'",
+      "sha256": "c155ac3d9a0821737e8da9ccbfa3c92e947d6366e0382f03ab537e305df0aa5d",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 14373,
+      "classification": "executable oracle support module",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Strict comparator support only; no standalone CLI or external process.",
+      "path": "oracle/sim_contract.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "python3 -c 'import sys; sys.path.insert(0,\"oracle\"); import sim_contract; print(\"contract import complete\")'",
+      "sha256": "af0deefc74f48496895d36bae5b3a665ff567877cd06dfb5b910b3b02fef806c",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 16182,
+      "classification": "executable oracle script",
+      "external_tools": [
+        "ngspice"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Independent real-cell simulator reference; IHP additionally requires /opt/ihp-osdi. Comparison mode may be RED.",
+      "path": "oracle/sim_ngspice.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-sim-ngspice.XXXXXX)\" && python3 oracle/sim_ngspice.py --pdk-root /opt/pdks reference gf180mcu inv --evidence \"$W\"",
+      "sha256": "54abc19a4b0edebd79ae5fc39c8398aa8462e1c957786b0f1b240ce8aa7263cf",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 25637,
+      "classification": "executable oracle script",
+      "external_tools": [
+        "ngspice"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Official independent OQ-017 reference mode. Comparison tolerances remain unchanged and existing comparison RED is not closed.",
+      "path": "oracle/sta_ngspice.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-sta.XXXXXX)\" && python3 oracle/sta_ngspice.py reference clkinv --evidence-dir \"$W\"",
+      "sha256": "9a2f8711dd19cf3c73e8dfadd5e62e7ff0c062dbf048edfeb27719765dbbaf0a",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 5474,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "ngspice"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "DIAGNOSTIC ONLY/OQ-017: never agreement evidence; do not use to reopen authorized skip or alter tolerances.",
+      "path": "oracle/sta_waveform_diagnostic.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-sta-wave.XXXXXX)\" && python3 oracle/sta_waveform_diagnostic.py --pdk-root /opt/pdks --evidence-dir \"$W\" --output \"$W/report.json\"",
+      "sha256": "2c10c4d1ce706819707cf7f2ef596790ad208b2f18fe7bd04ecfe143235094b4",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 6791,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "ngspice"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Independent truth-table model execution probe; IHP additionally requires /opt/ihp-osdi.",
+      "path": "oracle/transistor_truth_probe.py",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-truth.XXXXXX)\" && python3 oracle/transistor_truth_probe.py --pdk-root /opt/pdks gf180mcu",
+      "sha256": "7c0421479316454bb60d47458ef846487eefd17cd909d8c04e8c07f41fa3d0be",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 8686,
+      "classification": "executable oracle script",
+      "external_tools": [
+        "Magic"
+      ],
+      "installed_pdk": {
+        "sky130": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "sky130A"
+        }
+      },
+      "notes": "Full-cell comparison; cached observations may be RED. Uses cell_drc_matrix.json and Magic plus pijl DRC.",
+      "path": "oracle/cell_drc_matrix.py",
+      "pdk_families": [
+        "sky130"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 oracle/cell_drc_matrix.py --pdk-root /opt/pdks sky130 --output-dir \"$(mktemp -d /tmp/oracle-cell-matrix.XXXXXX)\"",
+      "sha256": "1427046e0d5f47fba0c42969044f7a592c6e0a33e2e3cf90c7f7a93ffee50f69",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 18656,
+      "classification": "executable oracle script",
+      "external_tools": [
+        "Magic"
+      ],
+      "installed_pdk": {
+        "sky130": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "sky130A"
+        }
+      },
+      "notes": "Strict two-sided cell DRC comparator; nonzero means disagreement. Current ours() already forwards contact_images through DrcLayerMapping.",
+      "path": "oracle/compare_cell_drc.py",
+      "pdk_families": [
+        "sky130"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 oracle/compare_cell_drc.py --pdk-root /opt/pdks --output /tmp/oracle-cell-drc-summary.json sky130 sky130_fd_sc_hd__inv_1",
+      "sha256": "5e02445be9cf45853ca58739cec8e1356c997a3318b04123fedfbb3d1124a022",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 7842,
+      "classification": "executable oracle support module",
+      "external_tools": [],
+      "installed_pdk": {
+        "sky130": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "sky130A"
+        }
+      },
+      "notes": "PDK discovery/hash support only; no external oracle process.",
+      "path": "oracle/environment.py",
+      "pdk_families": [
+        "sky130"
+      ],
+      "reproduction_command": "python3 -c 'import sys; sys.path.insert(0,\"oracle\"); import environment; print(environment.INSTALLED)'",
+      "sha256": "2a433b6bbdf3d3550bd05fa9bba5036155fe1b41294924147ac03d2bfd9b8e5f",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 7394,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "IRSIM"
+      ],
+      "installed_pdk": {
+        "sky130": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "sky130A"
+        }
+      },
+      "notes": "GF180/IHP EXPECTED UNSUPPORTED (OQ-008, no .prm); sky130 has an installed deck. All rows use DISPLAY=:99.",
+      "path": "oracle/irsim_probe.py",
+      "pdk_families": [
+        "sky130"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-irsim.XXXXXX)\" && DISPLAY=:99 python3 oracle/irsim_probe.py --pdk-root /opt/pdks sky130 --evidence-dir \"$W\"",
+      "sha256": "4267740b3fdcf8678c65b0e1d5e82fedd5dfdf965baa302cf340ac2f2f42a556",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 10255,
+      "classification": "executable oracle support module",
+      "external_tools": [],
+      "installed_pdk": {
+        "sky130": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "sky130A"
+        }
+      },
+      "notes": "Parser support only; no external oracle process.",
+      "path": "oracle/layout_diagnostics.py",
+      "pdk_families": [
+        "sky130"
+      ],
+      "reproduction_command": "python3 -c 'import sys; sys.path.insert(0,\"oracle\"); import layout_diagnostics; print(\"parser import complete\")'",
+      "sha256": "56d552d2a5efa0a9ea0ab429874a5c50396acf6f8bf3b6892192cccdb077418f",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 19228,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "Magic",
+        "netgen-lvs"
+      ],
+      "installed_pdk": {
+        "sky130": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "sky130A"
+        }
+      },
+      "notes": "Real GDS/reference driver; strict positive and removed-device controls, nonzero on DRC/LVS failure.",
+      "path": "oracle/layout_verification.py",
+      "pdk_families": [
+        "sky130"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-layout.XXXXXX)\" && python3 oracle/layout_verification.py --pdk-root /opt/pdks --family sky130 --evidence-dir \"$W\"",
+      "sha256": "e140faecfde320c6ad36d8faf6881f8d2a1fd54247fab848ddafc644864e7638",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 9554,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "Magic"
+      ],
+      "installed_pdk": {
+        "sky130": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "sky130A"
+        }
+      },
+      "notes": "Bare-cell clean/known-error DRC controls only; this is not the retained 20-violation routed half_adder physical ladder and is not acceptance.",
+      "path": "oracle/magic_drc.py",
+      "pdk_families": [
+        "sky130"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-magic-drc.XXXXXX)\" && python3 oracle/magic_drc.py --pdk-root /opt/pdks --pdk sky130 --evidence-dir \"$W\"",
+      "sha256": "dbfcdf031fd2d416799ac31e56507480be1c99a86277719135b82519cd0ca142",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 8250,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "Magic",
+        "netgen-lvs"
+      ],
+      "installed_pdk": {
+        "sky130": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "sky130A"
+        }
+      },
+      "notes": "Installed-cell Magic extraction/netgen compatibility probe; not pijl extraction or physical sign-off.",
+      "path": "oracle/magic_lvs_probe.py",
+      "pdk_families": [
+        "sky130"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-magic-lvs.XXXXXX)\" && python3 oracle/magic_lvs_probe.py --pdk-root /opt/pdks sky130 --evidence-dir \"$W\"",
+      "sha256": "84ebaec92857ad514adf6c9418212d67766085e9c7138ce48f11a58c7b316c76",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 7359,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "Magic"
+      ],
+      "installed_pdk": {
+        "sky130": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "sky130A"
+        }
+      },
+      "notes": "Installed PDK compatibility probe, not a golden DRC result.",
+      "path": "oracle/magic_probe.py",
+      "pdk_families": [
+        "sky130"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-magic-probe.XXXXXX)\" && python3 oracle/magic_probe.py --pdk-root /opt/pdks sky130 --evidence-dir \"$W\"",
+      "sha256": "cc85f04f233d1f234d852e2940cc1102eef9532780901192af615a48d30b62e1",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 15828,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "ngspice"
+      ],
+      "installed_pdk": {
+        "sky130": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "sky130A"
+        }
+      },
+      "notes": "DIAGNOSTIC: requires caller-supplied integer-valued complete events; disagreement stays RED. IHP uses separate KLU adapter register_file_solver.py.",
+      "path": "oracle/mapped_register_file_ngspice.py",
+      "pdk_families": [
+        "sky130"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 oracle/mapped_register_file_ngspice.py designs/register_file/v3/sky130.json /tmp/CALLER_COMPLETE_EVENTS.json --report \"$W/report.json\" --evidence \"$W/evidence\"",
+      "sha256": "b1234204649727dab2aa6fab3565eea7d00dfcb6a401b49df996092a0a75d78a",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 6784,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "netgen-lvs"
+      ],
+      "installed_pdk": {
+        "sky130": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "sky130A"
+        }
+      },
+      "notes": "Netgen setup compatibility self-check; zero status alone is not LVS.",
+      "path": "oracle/netgen_probe.py",
+      "pdk_families": [
+        "sky130"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-netgen-probe.XXXXXX)\" && python3 oracle/netgen_probe.py --pdk-root /opt/pdks sky130 --evidence-dir \"$W\"",
+      "sha256": "7bd19d3ff54db3cc35a2a71ee9ad3e9c0206007e3a74ab194c76c7d1da4372c2",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 16005,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "ngspice"
+      ],
+      "installed_pdk": {
+        "sky130": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "sky130A"
+        }
+      },
+      "notes": "Independent real-cell DC truth; IHP additionally requires /opt/ihp-osdi.",
+      "path": "oracle/ngspice_cell_dc.py",
+      "pdk_families": [
+        "sky130"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-cell-dc.XXXXXX)\" && python3 oracle/ngspice_cell_dc.py --pdk-root /opt/pdks --family sky130 --cell sky130_fd_sc_hd__inv_1 --input A --vector A=0 --vector A=1 --observe Y --evidence \"$W\" --report \"$W/report.json\"",
+      "sha256": "be6476cac8851aa8d7d8686c6f99a1ddf51091a51b310a9161c515c9a57cef32",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 10528,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "ngspice"
+      ],
+      "installed_pdk": {
+        "sky130": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "sky130A"
+        }
+      },
+      "notes": "Installed-model compatibility probe; IHP additionally requires /opt/ihp-osdi.",
+      "path": "oracle/ngspice_probe.py",
+      "pdk_families": [
+        "sky130"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-ngspice-probe.XXXXXX)\" && python3 oracle/ngspice_probe.py --pdk-root /opt/pdks sky130 --evidence-dir \"$W\"",
+      "sha256": "8235f4db9982234385d1336269d7fa635f64780f06ff155651c888da3a0a5668",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 26731,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "ngspice"
+      ],
+      "installed_pdk": {
+        "sky130": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "sky130A"
+        }
+      },
+      "notes": "Independent transient reference; IHP additionally requires /opt/ihp-osdi.",
+      "path": "oracle/ngspice_transient.py",
+      "pdk_families": [
+        "sky130"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-transient.XXXXXX)\" && python3 oracle/ngspice_transient.py observe --pdk-root /opt/pdks --family sky130 --cell sky130_fd_sc_hd__inv_1 --input A --event A=0 --event A=1 --observe Y --event-period 10e-9 --sample-offset 8e-9 --evidence \"$W\" --report \"$W/report.json\"",
+      "sha256": "9742548b2ac81289a0e423e87a530d1a149c394d541c35742227b52d422b8146",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 14373,
+      "classification": "executable oracle support module",
+      "external_tools": [],
+      "installed_pdk": {
+        "sky130": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "sky130A"
+        }
+      },
+      "notes": "Strict comparator support only; no standalone CLI or external process.",
+      "path": "oracle/sim_contract.py",
+      "pdk_families": [
+        "sky130"
+      ],
+      "reproduction_command": "python3 -c 'import sys; sys.path.insert(0,\"oracle\"); import sim_contract; print(\"contract import complete\")'",
+      "sha256": "af0deefc74f48496895d36bae5b3a665ff567877cd06dfb5b910b3b02fef806c",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 16182,
+      "classification": "executable oracle script",
+      "external_tools": [
+        "ngspice"
+      ],
+      "installed_pdk": {
+        "sky130": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "sky130A"
+        }
+      },
+      "notes": "Independent real-cell simulator reference; IHP additionally requires /opt/ihp-osdi. Comparison mode may be RED.",
+      "path": "oracle/sim_ngspice.py",
+      "pdk_families": [
+        "sky130"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-sim-ngspice.XXXXXX)\" && python3 oracle/sim_ngspice.py --pdk-root /opt/pdks reference sky130 inv --evidence \"$W\"",
+      "sha256": "54abc19a4b0edebd79ae5fc39c8398aa8462e1c957786b0f1b240ce8aa7263cf",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 4475,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "Magic"
+      ],
+      "installed_pdk": {
+        "sky130": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "sky130A"
+        }
+      },
+      "notes": "DIAGNOSTIC/KNOWN RED historical li.6 compatibility source probe; no result normalization.",
+      "path": "oracle/sky130_li6.py",
+      "pdk_families": [
+        "sky130"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 oracle/sky130_li6.py",
+      "sha256": "63bc097c6f11566c543455e5d5dd4dc49dcc21ea222f413e72411ba344f6a53f",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 6791,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "ngspice"
+      ],
+      "installed_pdk": {
+        "sky130": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "sky130A"
+        }
+      },
+      "notes": "Independent truth-table model execution probe; IHP additionally requires /opt/ihp-osdi.",
+      "path": "oracle/transistor_truth_probe.py",
+      "pdk_families": [
+        "sky130"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-truth.XXXXXX)\" && python3 oracle/transistor_truth_probe.py --pdk-root /opt/pdks sky130",
+      "sha256": "7c0421479316454bb60d47458ef846487eefd17cd909d8c04e8c07f41fa3d0be",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 8686,
+      "classification": "executable oracle script",
+      "external_tools": [
+        "Magic"
+      ],
+      "installed_pdk": {
+        "ihp-sg13g2": {
+          "ciel_hash": "e73adb4045731ddec21634146d536380057f6a26",
+          "variant": "ihp-sg13g2"
+        }
+      },
+      "notes": "Full-cell comparison; cached observations may be RED. Uses cell_drc_matrix.json and Magic plus pijl DRC.",
+      "path": "oracle/cell_drc_matrix.py",
+      "pdk_families": [
+        "ihp-sg13g2"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 oracle/cell_drc_matrix.py --pdk-root /opt/pdks ihp-sg13g2 --output-dir \"$(mktemp -d /tmp/oracle-cell-matrix.XXXXXX)\"",
+      "sha256": "1427046e0d5f47fba0c42969044f7a592c6e0a33e2e3cf90c7f7a93ffee50f69",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 18656,
+      "classification": "executable oracle script",
+      "external_tools": [
+        "Magic"
+      ],
+      "installed_pdk": {
+        "ihp-sg13g2": {
+          "ciel_hash": "e73adb4045731ddec21634146d536380057f6a26",
+          "variant": "ihp-sg13g2"
+        }
+      },
+      "notes": "Strict two-sided cell DRC comparator; nonzero means disagreement. Current ours() already forwards contact_images through DrcLayerMapping.",
+      "path": "oracle/compare_cell_drc.py",
+      "pdk_families": [
+        "ihp-sg13g2"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 oracle/compare_cell_drc.py --pdk-root /opt/pdks --output /tmp/oracle-cell-drc-summary.json ihp-sg13g2 sg13g2_inv_1",
+      "sha256": "5e02445be9cf45853ca58739cec8e1356c997a3318b04123fedfbb3d1124a022",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 7842,
+      "classification": "executable oracle support module",
+      "external_tools": [],
+      "installed_pdk": {
+        "ihp-sg13g2": {
+          "ciel_hash": "e73adb4045731ddec21634146d536380057f6a26",
+          "variant": "ihp-sg13g2"
+        }
+      },
+      "notes": "PDK discovery/hash support only; no external oracle process.",
+      "path": "oracle/environment.py",
+      "pdk_families": [
+        "ihp-sg13g2"
+      ],
+      "reproduction_command": "python3 -c 'import sys; sys.path.insert(0,\"oracle\"); import environment; print(environment.INSTALLED)'",
+      "sha256": "2a433b6bbdf3d3550bd05fa9bba5036155fe1b41294924147ac03d2bfd9b8e5f",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 7394,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "IRSIM"
+      ],
+      "installed_pdk": {
+        "ihp-sg13g2": {
+          "ciel_hash": "e73adb4045731ddec21634146d536380057f6a26",
+          "variant": "ihp-sg13g2"
+        }
+      },
+      "notes": "GF180/IHP EXPECTED UNSUPPORTED (OQ-008, no .prm); sky130 has an installed deck. All rows use DISPLAY=:99.",
+      "path": "oracle/irsim_probe.py",
+      "pdk_families": [
+        "ihp-sg13g2"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-irsim.XXXXXX)\" && DISPLAY=:99 python3 oracle/irsim_probe.py --pdk-root /opt/pdks ihp-sg13g2 --evidence-dir \"$W\"",
+      "sha256": "4267740b3fdcf8678c65b0e1d5e82fedd5dfdf965baa302cf340ac2f2f42a556",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 10255,
+      "classification": "executable oracle support module",
+      "external_tools": [],
+      "installed_pdk": {
+        "ihp-sg13g2": {
+          "ciel_hash": "e73adb4045731ddec21634146d536380057f6a26",
+          "variant": "ihp-sg13g2"
+        }
+      },
+      "notes": "Parser support only; no external oracle process.",
+      "path": "oracle/layout_diagnostics.py",
+      "pdk_families": [
+        "ihp-sg13g2"
+      ],
+      "reproduction_command": "python3 -c 'import sys; sys.path.insert(0,\"oracle\"); import layout_diagnostics; print(\"parser import complete\")'",
+      "sha256": "56d552d2a5efa0a9ea0ab429874a5c50396acf6f8bf3b6892192cccdb077418f",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 19228,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "Magic",
+        "netgen-lvs"
+      ],
+      "installed_pdk": {
+        "ihp-sg13g2": {
+          "ciel_hash": "e73adb4045731ddec21634146d536380057f6a26",
+          "variant": "ihp-sg13g2"
+        }
+      },
+      "notes": "Real GDS/reference driver; strict positive and removed-device controls, nonzero on DRC/LVS failure.",
+      "path": "oracle/layout_verification.py",
+      "pdk_families": [
+        "ihp-sg13g2"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-layout.XXXXXX)\" && python3 oracle/layout_verification.py --pdk-root /opt/pdks --family ihp-sg13g2 --evidence-dir \"$W\"",
+      "sha256": "e140faecfde320c6ad36d8faf6881f8d2a1fd54247fab848ddafc644864e7638",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 9554,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "Magic"
+      ],
+      "installed_pdk": {
+        "ihp-sg13g2": {
+          "ciel_hash": "e73adb4045731ddec21634146d536380057f6a26",
+          "variant": "ihp-sg13g2"
+        }
+      },
+      "notes": "Bare-cell clean/known-error DRC controls only; this is not the retained 20-violation routed half_adder physical ladder and is not acceptance.",
+      "path": "oracle/magic_drc.py",
+      "pdk_families": [
+        "ihp-sg13g2"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-magic-drc.XXXXXX)\" && python3 oracle/magic_drc.py --pdk-root /opt/pdks --pdk ihp-sg13g2 --evidence-dir \"$W\"",
+      "sha256": "dbfcdf031fd2d416799ac31e56507480be1c99a86277719135b82519cd0ca142",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 8250,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "Magic",
+        "netgen-lvs"
+      ],
+      "installed_pdk": {
+        "ihp-sg13g2": {
+          "ciel_hash": "e73adb4045731ddec21634146d536380057f6a26",
+          "variant": "ihp-sg13g2"
+        }
+      },
+      "notes": "Installed-cell Magic extraction/netgen compatibility probe; not pijl extraction or physical sign-off.",
+      "path": "oracle/magic_lvs_probe.py",
+      "pdk_families": [
+        "ihp-sg13g2"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-magic-lvs.XXXXXX)\" && python3 oracle/magic_lvs_probe.py --pdk-root /opt/pdks ihp-sg13g2 --evidence-dir \"$W\"",
+      "sha256": "84ebaec92857ad514adf6c9418212d67766085e9c7138ce48f11a58c7b316c76",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 7359,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "Magic"
+      ],
+      "installed_pdk": {
+        "ihp-sg13g2": {
+          "ciel_hash": "e73adb4045731ddec21634146d536380057f6a26",
+          "variant": "ihp-sg13g2"
+        }
+      },
+      "notes": "Installed PDK compatibility probe, not a golden DRC result.",
+      "path": "oracle/magic_probe.py",
+      "pdk_families": [
+        "ihp-sg13g2"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-magic-probe.XXXXXX)\" && python3 oracle/magic_probe.py --pdk-root /opt/pdks ihp-sg13g2 --evidence-dir \"$W\"",
+      "sha256": "cc85f04f233d1f234d852e2940cc1102eef9532780901192af615a48d30b62e1",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 6784,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "netgen-lvs"
+      ],
+      "installed_pdk": {
+        "ihp-sg13g2": {
+          "ciel_hash": "e73adb4045731ddec21634146d536380057f6a26",
+          "variant": "ihp-sg13g2"
+        }
+      },
+      "notes": "Netgen setup compatibility self-check; zero status alone is not LVS.",
+      "path": "oracle/netgen_probe.py",
+      "pdk_families": [
+        "ihp-sg13g2"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-netgen-probe.XXXXXX)\" && python3 oracle/netgen_probe.py --pdk-root /opt/pdks ihp-sg13g2 --evidence-dir \"$W\"",
+      "sha256": "7bd19d3ff54db3cc35a2a71ee9ad3e9c0206007e3a74ab194c76c7d1da4372c2",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 16005,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "ngspice"
+      ],
+      "installed_pdk": {
+        "ihp-sg13g2": {
+          "ciel_hash": "e73adb4045731ddec21634146d536380057f6a26",
+          "variant": "ihp-sg13g2"
+        }
+      },
+      "notes": "Independent real-cell DC truth; IHP additionally requires /opt/ihp-osdi.",
+      "path": "oracle/ngspice_cell_dc.py",
+      "pdk_families": [
+        "ihp-sg13g2"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-cell-dc.XXXXXX)\" && python3 oracle/ngspice_cell_dc.py --pdk-root /opt/pdks --family ihp-sg13g2 --cell sg13g2_inv_1 --input A --vector A=0 --vector A=1 --observe Y --evidence \"$W\" --report \"$W/report.json\"",
+      "sha256": "be6476cac8851aa8d7d8686c6f99a1ddf51091a51b310a9161c515c9a57cef32",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 10528,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "ngspice"
+      ],
+      "installed_pdk": {
+        "ihp-sg13g2": {
+          "ciel_hash": "e73adb4045731ddec21634146d536380057f6a26",
+          "variant": "ihp-sg13g2"
+        }
+      },
+      "notes": "Installed-model compatibility probe; IHP additionally requires /opt/ihp-osdi.",
+      "path": "oracle/ngspice_probe.py",
+      "pdk_families": [
+        "ihp-sg13g2"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-ngspice-probe.XXXXXX)\" && python3 oracle/ngspice_probe.py --pdk-root /opt/pdks ihp-sg13g2 --evidence-dir \"$W\"",
+      "sha256": "8235f4db9982234385d1336269d7fa635f64780f06ff155651c888da3a0a5668",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 26731,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "ngspice"
+      ],
+      "installed_pdk": {
+        "ihp-sg13g2": {
+          "ciel_hash": "e73adb4045731ddec21634146d536380057f6a26",
+          "variant": "ihp-sg13g2"
+        }
+      },
+      "notes": "Independent transient reference; IHP additionally requires /opt/ihp-osdi.",
+      "path": "oracle/ngspice_transient.py",
+      "pdk_families": [
+        "ihp-sg13g2"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-transient.XXXXXX)\" && python3 oracle/ngspice_transient.py observe --pdk-root /opt/pdks --family ihp-sg13g2 --cell sg13g2_inv_1 --input A --event A=0 --event A=1 --observe Y --event-period 10e-9 --sample-offset 8e-9 --evidence \"$W\" --report \"$W/report.json\"",
+      "sha256": "9742548b2ac81289a0e423e87a530d1a149c394d541c35742227b52d422b8146",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 7346,
+      "classification": "executable oracle script",
+      "external_tools": [
+        "ngspice"
+      ],
+      "installed_pdk": {
+        "ihp-sg13g2": {
+          "ciel_hash": "e73adb4045731ddec21634146d536380057f6a26",
+          "variant": "ihp-sg13g2"
+        }
+      },
+      "notes": "IHP-only KLU/gmin execution adapter with unchanged independent deck/parser; caller supplies complete event mappings. No tolerance or model change.",
+      "path": "oracle/register_file_solver.py",
+      "pdk_families": [
+        "ihp-sg13g2"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-register-solver.XXXXXX)\" && python3 oracle/register_file_solver.py designs/register_file/v3/ihp-sg13g2.json /tmp/CALLER_COMPLETE_EVENTS.json --report \"$W/report.json\" --evidence \"$W/evidence\"",
+      "sha256": "7073742b3a8999727834d862d9a2ad98271b74da1e5e3f595d27752ecaaf80b5",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 14373,
+      "classification": "executable oracle support module",
+      "external_tools": [],
+      "installed_pdk": {
+        "ihp-sg13g2": {
+          "ciel_hash": "e73adb4045731ddec21634146d536380057f6a26",
+          "variant": "ihp-sg13g2"
+        }
+      },
+      "notes": "Strict comparator support only; no standalone CLI or external process.",
+      "path": "oracle/sim_contract.py",
+      "pdk_families": [
+        "ihp-sg13g2"
+      ],
+      "reproduction_command": "python3 -c 'import sys; sys.path.insert(0,\"oracle\"); import sim_contract; print(\"contract import complete\")'",
+      "sha256": "af0deefc74f48496895d36bae5b3a665ff567877cd06dfb5b910b3b02fef806c",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 16182,
+      "classification": "executable oracle script",
+      "external_tools": [
+        "ngspice"
+      ],
+      "installed_pdk": {
+        "ihp-sg13g2": {
+          "ciel_hash": "e73adb4045731ddec21634146d536380057f6a26",
+          "variant": "ihp-sg13g2"
+        }
+      },
+      "notes": "Independent real-cell simulator reference; IHP additionally requires /opt/ihp-osdi. Comparison mode may be RED.",
+      "path": "oracle/sim_ngspice.py",
+      "pdk_families": [
+        "ihp-sg13g2"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-sim-ngspice.XXXXXX)\" && python3 oracle/sim_ngspice.py --pdk-root /opt/pdks reference ihp-sg13g2 inv --evidence \"$W\"",
+      "sha256": "54abc19a4b0edebd79ae5fc39c8398aa8462e1c957786b0f1b240ce8aa7263cf",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 6791,
+      "classification": "executable oracle diagnostic script",
+      "external_tools": [
+        "ngspice"
+      ],
+      "installed_pdk": {
+        "ihp-sg13g2": {
+          "ciel_hash": "e73adb4045731ddec21634146d536380057f6a26",
+          "variant": "ihp-sg13g2"
+        }
+      },
+      "notes": "Independent truth-table model execution probe; IHP additionally requires /opt/ihp-osdi.",
+      "path": "oracle/transistor_truth_probe.py",
+      "pdk_families": [
+        "ihp-sg13g2"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-truth.XXXXXX)\" && python3 oracle/transistor_truth_probe.py --pdk-root /opt/pdks ihp-sg13g2",
+      "sha256": "7c0421479316454bb60d47458ef846487eefd17cd909d8c04e8c07f41fa3d0be",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 3522,
+      "classification": "historical diagnostic evidence",
+      "external_tools": [
+        "netgen-lvs"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Historical bounded routed-connectivity result; not a golden fixture, physical Magic extraction, or acceptance.",
+      "path": "oracle/OQ-027-RESULT.md",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/OQ-027-RESULT.md",
+      "sha256": "cda99435b0b2bf2ee56fce42d7fffe3ec72194cbbced99bbbaf6069d64d6876e",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 644,
+      "classification": "golden fixture/provenance",
+      "external_tools": [
+        "Magic",
+        "netgen-lvs"
+      ],
+      "fixture_kind": "versioned GF180 LVS package",
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Versioned package artifact. Caller must supply matching inverter GDS; this package has no routed.gds. Not declared frozen by this inventory.",
+      "path": "oracle/gf180_inverter_resolved_controls_v1/child-device-open.reference.cdl",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 oracle/gf180_resolved_controls_v1.py compare --package-dir oracle/gf180_inverter_resolved_controls_v1 --gds /tmp/CALLER_INVERTER_GDS --evidence-dir \"$(mktemp -d /tmp/oracle-resolved-replay.XXXXXX)\"",
+      "sha256": "c8aaa6f01f396220e28604537f9c2a186bf6fff691a45319520ded263f40474d",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 691,
+      "classification": "golden fixture/provenance",
+      "external_tools": [
+        "Magic",
+        "netgen-lvs"
+      ],
+      "fixture_kind": "versioned GF180 LVS package",
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Versioned package artifact. Caller must supply matching inverter GDS; this package has no routed.gds. Not declared frozen by this inventory.",
+      "path": "oracle/gf180_inverter_resolved_controls_v1/positive.reference.cdl",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 oracle/gf180_resolved_controls_v1.py compare --package-dir oracle/gf180_inverter_resolved_controls_v1 --gds /tmp/CALLER_INVERTER_GDS --evidence-dir \"$(mktemp -d /tmp/oracle-resolved-replay.XXXXXX)\"",
+      "sha256": "9d079cab6867139e1e71687817d0f5b2e031f4d049ea1e2e9cda43b8b9522dd0",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 3049,
+      "classification": "golden fixture provenance",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Versioned package artifact. Caller must supply matching inverter GDS; this package has no routed.gds. Not declared frozen by this inventory.",
+      "path": "oracle/gf180_inverter_resolved_controls_v1/provenance.json",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/gf180_inverter_resolved_controls_v1/provenance.json",
+      "sha256": "805d737806a6533d658e095490ec357a54094bf8c375b9d29079ec4d36371e4e",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 749,
+      "classification": "golden fixture/provenance",
+      "external_tools": [
+        "netgen-lvs"
+      ],
+      "fixture_kind": "versioned GF180 LVS negative package",
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Negative-control package artifact; caller must supply Magic extraction. Expected completed mismatch, not a passing LVS.",
+      "path": "oracle/gf180_inverter_resolved_short_control_v1/child-device-short.reference.cdl",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 oracle/gf180_resolved_short_control_v1.py compare --package-dir oracle/gf180_inverter_resolved_short_control_v1 --extracted /tmp/CALLER_MAGIC_EXTRACTION.spice --evidence-dir \"$(mktemp -d /tmp/oracle-short-replay.XXXXXX)\"",
+      "sha256": "1ca32f9769354bbf03a3d32a01caf4db9df4fd0046ba72dad22ba27f594bb966",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 3759,
+      "classification": "golden fixture provenance",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Negative-control package artifact; caller must supply Magic extraction. Expected completed mismatch, not a passing LVS.",
+      "path": "oracle/gf180_inverter_resolved_short_control_v1/provenance.json",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/gf180_inverter_resolved_short_control_v1/provenance.json",
+      "sha256": "1511bd0374f2c3fda16308bd23cef48d35cfa0dce0e43a9be63138cd8e7a178d",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 691,
+      "classification": "golden fixture",
+      "external_tools": [
+        "netgen-lvs"
+      ],
+      "fixture_kind": "versioned GF180 hierarchical resolved reference",
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Versioned hierarchical resolved reference. Caller must supply matching routed GDS. No freeze/acceptance claim.",
+      "path": "oracle/gf180_inverter_resolved_v1.reference.cdl",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 oracle/layout_verification.py --family gf180mcu --reference oracle/gf180_inverter_resolved_v1.reference.cdl --gds /tmp/CALLER_INVERTER_GDS --evidence-dir \"$(mktemp -d /tmp/oracle-resolved-reference-replay.XXXXXX)\"",
+      "sha256": "9d079cab6867139e1e71687817d0f5b2e031f4d049ea1e2e9cda43b8b9522dd0",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 2401,
+      "classification": "historical diagnostic evidence",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Retained raw Magic EXT supply-short observation; not executable and not an accepted fixture.",
+      "path": "oracle/magic_ext_half_adder_supply_short_v1/PROVENANCE.json",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/magic_ext_half_adder_supply_short_v1/PROVENANCE.json",
+      "sha256": "356a5671b3e259c754f37309431255a27711524079f657ce9a7523bc7fd09271",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 3446,
+      "classification": "historical diagnostic evidence",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Retained raw Magic EXT supply-short observation; not executable and not an accepted fixture.",
+      "path": "oracle/magic_ext_half_adder_supply_short_v1/README.md",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/magic_ext_half_adder_supply_short_v1/README.md",
+      "sha256": "500e7cbf2252874b18a76937a6478adcd9773890e58c818c59c282400797b452",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 3555,
+      "classification": "historical diagnostic evidence",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Retained raw Magic EXT supply-short observation; not executable and not an accepted fixture.",
+      "path": "oracle/magic_ext_half_adder_supply_short_v1/raw-ext/gf180mcu_fd_sc_mcu7t5v0__and2_1.ext",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/magic_ext_half_adder_supply_short_v1/raw-ext/gf180mcu_fd_sc_mcu7t5v0__and2_1.ext",
+      "sha256": "13342b29d62932548345e2c42388868e1caf8084166b27786c8cdd7c67abf2b3",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 4657,
+      "classification": "historical diagnostic evidence",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Retained raw Magic EXT supply-short observation; not executable and not an accepted fixture.",
+      "path": "oracle/magic_ext_half_adder_supply_short_v1/raw-ext/gf180mcu_fd_sc_mcu7t5v0__xor2_1.ext",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/magic_ext_half_adder_supply_short_v1/raw-ext/gf180mcu_fd_sc_mcu7t5v0__xor2_1.ext",
+      "sha256": "6ee04e824242ec8c9e5cd09d0723f9553d6538c4de943997cc68397e818af45f",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 9167,
+      "classification": "historical diagnostic evidence",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Retained raw Magic EXT supply-short observation; not executable and not an accepted fixture.",
+      "path": "oracle/magic_ext_half_adder_supply_short_v1/raw-ext/half_adder.ext",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/magic_ext_half_adder_supply_short_v1/raw-ext/half_adder.ext",
+      "sha256": "e6b1ecf4121c348ed7a214436cb0cbed6e6c59819a29276a164e036f8aee38d9",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 1829,
+      "classification": "historical diagnostic evidence",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Historical ngspice-44 deck/log diagnostic; not a maintained executable oracle or accepted fixture.",
+      "path": "oracle/wake626_semantics/edfxtp_de_hold.ngspice44.log",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/wake626_semantics/edfxtp_de_hold.ngspice44.log",
+      "sha256": "7685567e64e3cc4582044b0f81234b8294b587b0615b84c83699e4174b885831",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 863,
+      "classification": "historical diagnostic evidence",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Historical ngspice-44 deck/log diagnostic; not a maintained executable oracle or accepted fixture.",
+      "path": "oracle/wake626_semantics/edfxtp_de_hold.spice",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/wake626_semantics/edfxtp_de_hold.spice",
+      "sha256": "a9c0e59e26bd443019a71105f3224de510399fdf9785c79526f12e4624bed3ef",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 2053,
+      "classification": "historical diagnostic evidence",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Historical ngspice-44 deck/log diagnostic; not a maintained executable oracle or accepted fixture.",
+      "path": "oracle/wake626_semantics/lpflow_supplies.ngspice44.log",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/wake626_semantics/lpflow_supplies.ngspice44.log",
+      "sha256": "c3b9bbefb731446a149dc788868784961099c2c9c9db7b39f418d887af3940c7",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 1114,
+      "classification": "historical diagnostic evidence",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Historical ngspice-44 deck/log diagnostic; not a maintained executable oracle or accepted fixture.",
+      "path": "oracle/wake626_semantics/lpflow_supplies.spice",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/wake626_semantics/lpflow_supplies.spice",
+      "sha256": "87c362c70effdb2df07303d9ee931ebc5920ed29dc0ed17e5f7b55bec45b82d5",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 5226,
+      "classification": "historical diagnostic evidence",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Historical log/result/readme; not executable and not a golden fixture.",
+      "path": "oracle/wake635_physical_ladder/MANIFEST.json",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/wake635_physical_ladder/MANIFEST.json",
+      "sha256": "774a50f880e495a47e17fe5f7791d7dff2feb45c59dc8620e03da3fd2a81e5ac",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 5860,
+      "classification": "historical diagnostic evidence",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Historical log/result/readme; not executable and not a golden fixture.",
+      "path": "oracle/wake635_physical_ladder/README.md",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/wake635_physical_ladder/README.md",
+      "sha256": "7d14680ef0c7c9e9a712d4a0e5e0dc850339066fbfa2fd38304c3a75b293ffa5",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 1455212,
+      "classification": "historical replay input",
+      "external_tools": [
+        "Magic",
+        "netgen-lvs"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Known-RED retained half_adder replay input (DRC=20, LVS=false).",
+      "path": "oracle/wake635_physical_ladder/inputs/half_adder.v2.seed23.gds",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-wake635-replay.XXXXXX)\" && uv run --no-project --with numpy python3 oracle/physical_lvs_ladder.py --gds oracle/wake635_physical_ladder/inputs/half_adder.v2.seed23.gds --design designs/half_adder/v2/gf180mcu.json --routed-def oracle/wake635_physical_ladder/inputs/half_adder.v2.seed23.routed.def --evidence-dir \"$W/evidence\" --json \"$W/report.json\"",
+      "sha256": "4ee04aeabaa2d52613b0da55b356fff52db43bf3ba8d4328c83404ddf1a39033",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 1315,
+      "classification": "historical replay input",
+      "external_tools": [
+        "Magic",
+        "netgen-lvs"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Known-RED retained half_adder replay input (DRC=20, LVS=false).",
+      "path": "oracle/wake635_physical_ladder/inputs/half_adder.v2.seed23.placed.def",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-wake635-replay.XXXXXX)\" && uv run --no-project --with numpy python3 oracle/physical_lvs_ladder.py --gds oracle/wake635_physical_ladder/inputs/half_adder.v2.seed23.gds --design designs/half_adder/v2/gf180mcu.json --routed-def oracle/wake635_physical_ladder/inputs/half_adder.v2.seed23.routed.def --evidence-dir \"$W/evidence\" --json \"$W/report.json\"",
+      "sha256": "d7860b3ef7ca5e2286c41e56f7db4d24e86f09f252c60e950437bd4fbf6c849e",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 2077,
+      "classification": "historical replay input",
+      "external_tools": [
+        "Magic",
+        "netgen-lvs"
+      ],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Known-RED retained half_adder replay input (DRC=20, LVS=false).",
+      "path": "oracle/wake635_physical_ladder/inputs/half_adder.v2.seed23.routed.def",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-wake635-replay.XXXXXX)\" && uv run --no-project --with numpy python3 oracle/physical_lvs_ladder.py --gds oracle/wake635_physical_ladder/inputs/half_adder.v2.seed23.gds --design designs/half_adder/v2/gf180mcu.json --routed-def oracle/wake635_physical_ladder/inputs/half_adder.v2.seed23.routed.def --evidence-dir \"$W/evidence\" --json \"$W/report.json\"",
+      "sha256": "75682dda9553ba91f29a9fc830e7f262caa95d9006262a58d129f817a04f614a",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 6003,
+      "classification": "historical diagnostic evidence",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Historical log/result/readme; not executable and not a golden fixture.",
+      "path": "oracle/wake635_physical_ladder/logs/place.json",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/wake635_physical_ladder/logs/place.json",
+      "sha256": "06d56dbfd23acd99607ac7b8cefd304bc511c8b72ffe82f78ce93cb2b2f6b4ef",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 13586,
+      "classification": "historical diagnostic evidence",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Historical log/result/readme; not executable and not a golden fixture.",
+      "path": "oracle/wake635_physical_ladder/logs/route.json",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/wake635_physical_ladder/logs/route.json",
+      "sha256": "a2c394cf4fb092600ba534cfce50b76a1c6f480c0dfbfd99f8abbcd95e4986b2",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 1137,
+      "classification": "historical diagnostic evidence",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Historical log/result/readme; not executable and not a golden fixture.",
+      "path": "oracle/wake635_physical_ladder/netlist-control/copy.spice",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/wake635_physical_ladder/netlist-control/copy.spice",
+      "sha256": "4c3821339535808b5224fe885e9326f92011c4958c0c94d0ecc417d01c4eb3be",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 3367,
+      "classification": "historical diagnostic evidence",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Historical log/result/readme; not executable and not a golden fixture.",
+      "path": "oracle/wake635_physical_ladder/netlist-control/negative.lvs.log",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/wake635_physical_ladder/netlist-control/negative.lvs.log",
+      "sha256": "7e2bbf8a8817506f4c1803d181ddb157a0a624cc772279683635d43f6f992532",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 1082,
+      "classification": "historical diagnostic evidence",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Historical log/result/readme; not executable and not a golden fixture.",
+      "path": "oracle/wake635_physical_ladder/netlist-control/negative.spice",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/wake635_physical_ladder/netlist-control/negative.spice",
+      "sha256": "004d3929137d1d60c9abeba05199f7ddb93553d31ed389aab56d8ef1898e052b",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 5199,
+      "classification": "historical diagnostic evidence",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Historical log/result/readme; not executable and not a golden fixture.",
+      "path": "oracle/wake635_physical_ladder/netlist-control/negative.stdout.txt",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/wake635_physical_ladder/netlist-control/negative.stdout.txt",
+      "sha256": "5d7e3021fe8b9d31e3b8cac6c241c8d80cc031343daae0a272fc7570be754ac3",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 1786,
+      "classification": "historical diagnostic evidence",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Historical log/result/readme; not executable and not a golden fixture.",
+      "path": "oracle/wake635_physical_ladder/netlist-control/positive.lvs.log",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/wake635_physical_ladder/netlist-control/positive.lvs.log",
+      "sha256": "c952cbd2ee9cdfcf9c43dd2d2635213e147e0def39a4192b501df576fda583b7",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 1137,
+      "classification": "historical diagnostic evidence",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Historical log/result/readme; not executable and not a golden fixture.",
+      "path": "oracle/wake635_physical_ladder/netlist-control/reference.spice",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/wake635_physical_ladder/netlist-control/reference.spice",
+      "sha256": "4c3821339535808b5224fe885e9326f92011c4958c0c94d0ecc417d01c4eb3be",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 5205,
+      "classification": "historical diagnostic evidence",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Historical log/result/readme; not executable and not a golden fixture.",
+      "path": "oracle/wake635_physical_ladder/netlist-control/reference.stdout.txt",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/wake635_physical_ladder/netlist-control/reference.stdout.txt",
+      "sha256": "ca7690c5aac25c6fc9838b6618d0a78411f693d970d42bcd3c993585b3737003",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 21524,
+      "classification": "historical diagnostic evidence",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Historical log/result/readme; not executable and not a golden fixture.",
+      "path": "oracle/wake635_physical_ladder/netlist-control/summary.json",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/wake635_physical_ladder/netlist-control/summary.json",
+      "sha256": "aa29bb782722cb901a27af467cdbcb77a045f3681321be9f221f21fbeaedb986",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 13726,
+      "classification": "historical diagnostic evidence",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Historical log/result/readme; not executable and not a golden fixture.",
+      "path": "oracle/wake635_physical_ladder/physical/magic-drc.log",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/wake635_physical_ladder/physical/magic-drc.log",
+      "sha256": "411f936f2dbce807c0b32822c5410c9db473c7bd93eabfde576be5fadccd3c81",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 11730,
+      "classification": "historical diagnostic evidence",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Historical log/result/readme; not executable and not a golden fixture.",
+      "path": "oracle/wake635_physical_ladder/physical/magic-extract.log",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/wake635_physical_ladder/physical/magic-extract.log",
+      "sha256": "4d6a222753ea097987d489058246258b20291d8ef2eb1374cb54c6ad10d42978",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 1137,
+      "classification": "historical diagnostic evidence",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Historical log/result/readme; not executable and not a golden fixture.",
+      "path": "oracle/wake635_physical_ladder/physical/mapped_flattened.cdl",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/wake635_physical_ladder/physical/mapped_flattened.cdl",
+      "sha256": "47e296e5cca45df4fe8ecb6a28bae8780bfbe5ef73b578274f31fe27a20e5052",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 17740,
+      "classification": "historical diagnostic evidence",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Historical log/result/readme; not executable and not a golden fixture.",
+      "path": "oracle/wake635_physical_ladder/physical/negative-comp.out",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/wake635_physical_ladder/physical/negative-comp.out",
+      "sha256": "804d4fc5f34fb8cfdd7dd75dc7da33eb115e23e115499129b7383f0bbd5a11ab",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 1083,
+      "classification": "historical diagnostic evidence",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Historical log/result/readme; not executable and not a golden fixture.",
+      "path": "oracle/wake635_physical_ladder/physical/negative-control.cdl",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/wake635_physical_ladder/physical/negative-control.cdl",
+      "sha256": "b00123e66c6ddb9d041fce6cd57c3fee48d8c3d51fac58e3a9824c477bac6ce2",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 4847,
+      "classification": "historical diagnostic evidence",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Historical log/result/readme; not executable and not a golden fixture.",
+      "path": "oracle/wake635_physical_ladder/physical/negative-netgen.log",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/wake635_physical_ladder/physical/negative-netgen.log",
+      "sha256": "5d4b1f5a449dc9eb2d41e2fe946ff7736650f3bdf5cdabd982cdd131708ce296",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 12634,
+      "classification": "historical diagnostic evidence",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Historical log/result/readme; not executable and not a golden fixture.",
+      "path": "oracle/wake635_physical_ladder/physical/positive-comp.out",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/wake635_physical_ladder/physical/positive-comp.out",
+      "sha256": "53c8c0cd1989627443bebca710d4ffa33f224ee5f32c0209d024e52f86fda4f6",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 4785,
+      "classification": "historical diagnostic evidence",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Historical log/result/readme; not executable and not a golden fixture.",
+      "path": "oracle/wake635_physical_ladder/physical/positive-netgen.log",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/wake635_physical_ladder/physical/positive-netgen.log",
+      "sha256": "9296066286fdfbf937e98d61d2cc44385b2f17fb71ce2685b81a54ff300bb98a",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 57318,
+      "classification": "historical diagnostic evidence",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Historical log/result/readme; not executable and not a golden fixture.",
+      "path": "oracle/wake635_physical_ladder/physical/summary.json",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/wake635_physical_ladder/physical/summary.json",
+      "sha256": "edd5454e61ba7788a61339b1ef2aef0cc326a8e4c8c5d5986a0229ef5b770ffe",
+      "working_directory": "packages/pijl-silicon"
+    },
+    {
+      "bytes": 1972,
+      "classification": "historical diagnostic evidence",
+      "external_tools": [],
+      "installed_pdk": {
+        "gf180mcu": {
+          "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+          "variant": "gf180mcuA"
+        }
+      },
+      "notes": "Historical log/result/readme; not executable and not a golden fixture.",
+      "path": "oracle/wake635_physical_ladder/physical/top_magic_extract.spice",
+      "pdk_families": [
+        "gf180mcu"
+      ],
+      "reproduction_command": "sha256sum oracle/wake635_physical_ladder/physical/top_magic_extract.spice",
+      "sha256": "39bed2906743c7aa0839bd029f7170358b4a7a66d38fb6829e70306236475114",
+      "working_directory": "packages/pijl-silicon"
+    }
+  ],
+  "generated_from": {
+    "pdk_lock": "pdks.lock",
+    "pdk_lock_sha256": "36ef23f2fcb02a8ea4e7b32ada95a6055cbf67ca4376d1f9ffc4e337603f8604"
+  },
+  "inventory_file_count": 80,
+  "known_dispositions": [
+    "GF180 wake635 half_adder replay is intentionally RED: Magic DRC=20, netgen LVS=false; negative control remains separate.",
+    "OQ-017 official comparison and tolerances are unchanged and RED per the 2026-12-16 proctor directive; diagnostic scripts are not replacements.",
+    "GF180 and IHP IRSIM have no installed .prm decks (OQ-008); their probes must report unsupported/failure rather than fabricate a simulation.",
+    "The GF180 resolved-controls package has no routed.gds; replay needs a caller-supplied matching GDS and is not represented as a self-contained passing replay.",
+    "Focused 2026-12-18 control on this branch: sky130 xor2 compare_cell_drc exit 0, Magic=14/pijl=14, agreement/count/location all true; existing contact_images adapter required no new source commit.",
+    "No claim of current fresh replay for every command is made; exact commands are supplied for proctor execution. Known historical results are identified per row."
+  ],
+  "pdk_root": "/opt/pdks",
+  "schema": "pijl-silicon-oracle-review-manifest/1",
+  "scope": "Every regular source/fixture/evidence file under oracle/, excluding generated __pycache__ bytecode. Manifests themselves are under evidence/oracle and intentionally not self-hashed.",
+  "script_count": 39,
+  "status": "PROCTOR REVIEW REQUESTED: oracle; inventory and reproduction aid only; no freeze, parity, stage, score or sign-off claim"
+}
