@@ -288,13 +288,19 @@ class SwitchSimulator:
                         pending.append((other, propagated, value))
             changed = False
             for node in range(len(values)):
-                # A previously stored node is not a strong source.  Retain
-                # its polarity in gate_values until a definite source path
-                # supplies the opposite event; otherwise it is an unknown
-                # gate for the candidate uncertain-channel pass.
+                # A known stored node is a source only when a definite path
+                # confirms its polarity.  Otherwise leave it X: a storage
+                # hypothesis must not become a strong drive in this pass.
                 if value_list[node] in (0, 1):
-                    if not sources[node] and gate_values[node] not in (0, 1):
-                        gate_values[node] = int(value_list[node])
+                    if sources[node]:
+                        continue
+                    polarity = int(value_list[node])
+                    if polarity == 1 and definite_high[node] > 0:
+                        gate_values[node] = 1
+                    elif polarity == 0 and definite_low[node] > 0:
+                        gate_values[node] = 0
+                    else:
+                        gate_values[node] = 2
                     continue
                 if definite_high[node] > definite_low[node]:
                     gate_value = 1
@@ -468,6 +474,27 @@ class SwitchSimulator:
         resolved[high > low] = 1
         resolved[low > high] = 0
         resolved[(high > 0) & (low > 0)] = 2
+        # A channel-only storage node with an unknown gate has no new
+        # polarity to contribute.  Its terminal may retain the known charge,
+        # but that charge must not be reflected into the driven output as a
+        # conditional opposite rail.  This is a source/path distinction, not
+        # an output special case.
+        for device in np.flatnonzero(uncertain):
+            if self._diode[device]:
+                continue
+            da, db, gate = int(self._a[device]), int(self._b[device]), int(self._g[device])
+            if gate not in (da, db):
+                continue
+            terminal, other = (db, da) if gate == da else (da, db)
+            if sources[other] or value_list[terminal] not in (0, 1):
+                continue
+            if value_list[terminal] == 0:
+                high[terminal] = 0.0
+            else:
+                low[terminal] = 0.0
+            if high[other] == 0 and low[other] == 0:
+                resolved[other] = 3
+                strength[other] = 0.0
         values[non_sources] = resolved[non_sources]
         return values, strength, sources.astype(np.int8)
 
