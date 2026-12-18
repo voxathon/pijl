@@ -181,3 +181,13 @@ Both source edits were fully reverted after the probe. The installed CDL at
 it has direct output pull-up/pull-down channels that the shipped SPICE lacks.
 That difference is source evidence only, not permission to replace the parsed
 SPICE graph with CDL behavior.
+
+Final storage coverage and control rerun for this continuation: at each A=0
+and A=1, adding no extra storage, only X, only a_424_82#, or both as weak
+binary storage hypotheses all returned X at the output. The initialized
+a_424_82# cases themselves converged to X rather than a definite stored bit.
+Thus no output/feedback storage initialization fixes the missing definite rail
+drive. Restored product controls: the four-family audit remains **3 passed /
+1 failed over 7 vectors**, and `tests/test_sim.py -m 'not slow'` is **60
+passed / 61 deselected in 102.68s**. Engine SHA-256 is
+`ec4cf5ad49647c9cc49a98252bd09ced843e6471c259e010a00f71fc49f596e3`.
