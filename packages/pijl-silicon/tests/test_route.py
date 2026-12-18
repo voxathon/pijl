@@ -1372,3 +1372,33 @@ def test_negotiated_shared_static_cache_preserves_dynamic_soft_costs():
         route_two(*args, [blocked], negotiated=True, _cache=cache)
     with pytest.raises(ValueError, match="no obstruction-free route"):
         route_two(*args, [blocked], negotiated=True, _cache=cache)
+
+
+@slow
+def test_gf180_half_adder_seed23_routes_explicit_hierarchical_supplies():
+    """Every real child supply terminal needs an explicit routed top-level net.
+
+    The preserved seed-23 physical oracle found equal child devices but missing
+    AND2 VDD/VSS connectivity.  A logical four-net DEF must not leave those
+    hierarchical LEF terminals electrically implicit.
+    """
+    placed_path = (Path(__file__).parents[1] / "oracle/wake635_physical_ladder" /
+                   "inputs/half_adder.v2.seed23.placed.def")
+    placed = defio.read(placed_path)
+    result = route(placed, pdk.load("gf180mcu"), seed=23)
+    by_name = {net.name: net for net in result.nets}
+    assert {"VDD", "VSS"} <= by_name.keys()
+    for supply, use in (("VDD", "POWER"), ("VSS", "GROUND")):
+        net = by_name[supply]
+        assert set(net.connections) == {
+            ("PIN", supply),
+            ("half_adder/5", supply),
+            ("half_adder/8", supply),
+        }
+        assert net.points
+        document_net = next(net for net in result.document.nets
+                            if net.name == supply)
+        assert document_net.value("USE") == use
+        pin = next(pin for pin in result.document.pins if pin.name == supply)
+        assert pin.value("USE") == use
+        assert pin.value("NET") == supply
