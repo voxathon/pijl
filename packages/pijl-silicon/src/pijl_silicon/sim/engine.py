@@ -474,11 +474,10 @@ class SwitchSimulator:
         resolved[high > low] = 1
         resolved[low > high] = 0
         resolved[(high > 0) & (low > 0)] = 2
-        # A channel-only storage node with an unknown gate has no new
-        # polarity to contribute.  Its terminal may retain the known charge,
-        # but that charge must not be reflected into the driven output as a
-        # conditional opposite rail.  This is a source/path distinction, not
-        # an output special case.
+        # A channel-only storage component is a passive charge hypothesis.
+        # It cannot inject a new polarity into an output through an X-gated
+        # channel; definite paths alone determine the output.  Remove only
+        # the conditional contribution whose source is this component.
         for device in np.flatnonzero(uncertain):
             if self._diode[device]:
                 continue
@@ -489,9 +488,9 @@ class SwitchSimulator:
             if sources[other] or value_list[terminal] not in (0, 1):
                 continue
             if value_list[terminal] == 0:
-                high[terminal] = 0.0
+                high[other] = 0.0
             else:
-                low[terminal] = 0.0
+                low[other] = 0.0
             if high[other] == 0 and low[other] == 0:
                 resolved[other] = 3
                 strength[other] = 0.0
@@ -642,6 +641,13 @@ class SwitchSimulator:
             for bit, node in enumerate(uncertain_storage):
                 branch_stored[node] = (assignment >> bit) & 1
                 branch_charge[node] = _STORAGE_FACTOR * INPUT_STRENGTH
+            # A retained gate node is also a candidate source for the
+            # hypothesis it controls.  Seed that polarity at its gate-level
+            # strength, rather than leaving every hypothesis as an unknown
+            # gate in the first event.  Definite paths still dominate it.
+            for node in uncertain_storage:
+                if branch_stored[node] in (0, 1):
+                    branch_charge[node] = INPUT_STRENGTH
             self._stored = branch_stored
             self._charge = branch_charge
             branches.append(self._settle_switch(drive))
