@@ -222,3 +222,35 @@ def test_cached_tap_contact_created_metal1_area_exact(cell, cache_key, boxes):
     magic_events, our_events, error = compare.location_events(deck(), cached["magic"], ours)
     assert error is None
     assert magic_events == our_events == Counter({("met1.6", box): 1 for box in boxes})
+
+
+def test_complete_446_immutable_magic_cache_inventory_for_fresh_recompute():
+    """Cache gate for the af8d15c6 full fresh-pijl acceptance disposition.
+
+    On exact source af8d15c6df1ee70c8c80e42957b8c470f047a4a0, a separate
+    resumable run recomputed every cell through ``core.compare_cell`` using only
+    these immutable Magic observations: 446/446 Magic valid, 446/446 pijl valid,
+    446/446 exact count+integer-nm location agreement, 0 RED and 0 unknown.
+    Magic and pijl each had 11543 violations; one-sided location totals were
+    0/0 and the deterministic mismatch list was empty.  Historical rows were
+    replaced only as whole fresh per-cell rows, never merged field-by-field.
+    This quick regression checks the cache gate, not a full-library DRC rerun.
+    """
+    from pijl_silicon.drc.sweep import core
+    compare, _ = _oracle()
+    identity = core.read_json(ROOT / "evidence/drc_sweep/identities/sky130.json")
+    cells = compare.cells(Path("/opt/pdks"), "sky130")
+    assert len(cells) == len(set(cells)) == 446
+    assert cells == sorted(cells)
+    assert core.sha256_bytes(core.canonical(identity).encode()) == (
+        "f59ec9f3896b81ded0a9c29198575c40025794ca8acbc71a995644a517f4e470")
+    for cell in cells:
+        key = core.cell_key(identity, cell)
+        cached = core.read_json(
+            ROOT / "evidence/drc_sweep/magic_cache/sky130" / (key + ".json"))
+        assert cached["schema"] == core.CACHE_SCHEMA
+        assert cached["key"] == key and cached["cell"] == cell
+        assert cached["family"] == "sky130" and cached["identity"] == identity
+        assert cached["magic_sha256"] == core.sha256_bytes(
+            core.canonical(cached["magic"]).encode())
+        core._validate_magic_payload(cached["magic"], "sky130", cell)
