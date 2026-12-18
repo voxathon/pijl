@@ -137,7 +137,7 @@ def compare_routed(reference: Path, extracted: Path, design: str, family: str,
                          + preflight["failure"])
     negative_dir = workspace / "removed_device"
     negative_dir.mkdir()
-    negative_reference = negative_dir / "reference.cdl"
+    negative_reference = negative_dir / "reference.spc"
     negative_reference.write_bytes(modified.encode("utf-8"))
     negative = compare_netlists(negative_reference, extracted, design, family,
                                 negative_dir, netgen=netgen, pdk_root=pdk_root)

@@ -106,7 +106,10 @@ def verify_physical(gds: Path, design: Path, evidence: Path, *,
     source = paths(pdk_root, family)["reference"]
     source_text = source.read_text(encoding="utf-8")
     reference_text, adapter = flatten_mapped(data, source_text, family)
-    reference = work / "mapped_flattened.cdl"
+    # Debian netgen dispatches this SPICE source by suffix; .cdl is not
+    # recognized by its installed reader, while .spc preserves these exact
+    # flattened bytes and the same strict native-netgen controls.
+    reference = work / "mapped_flattened.spc"
     reference.write_text(reference_text, encoding="utf-8")
     report: dict[str, Any] = {
         "schema": "pijl-silicon-physical-lvs-ladder/1",
