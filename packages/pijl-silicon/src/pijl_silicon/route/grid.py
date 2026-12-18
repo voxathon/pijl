@@ -86,11 +86,27 @@ class _ObstacleIndex:
         """
         if not self._items:
             return ()
-        seen = set()
+        limit = bisect.bisect_left(self._starts, hi)
+        if limit == 0:
+            return ()
         cx0 = int(lo // self._cell)
         cx1 = int(hi // self._cell)
         cy0 = int(ylo // self._cell)
         cy1 = int(yhi // self._cell)
+        # A long preferred-direction edge can cover many more buckets than
+        # the short, already X-sorted candidate prefix.  In that case use
+        # the exact segment-tree result and apply the same strict-Y filter;
+        # this avoids both bucket-order restoration and a quadratic number
+        # of empty dictionary lookups on long edges.  Small local queries
+        # retain bucket traversal.  Neither path changes result ordering.
+        if (cx1 - cx0 + 1) * (cy1 - cy0 + 1) > limit:
+            out = []
+            for obstacle in self.candidates(lo, hi):
+                r = box(obstacle)
+                if r[1] < yhi and r[3] > ylo:
+                    out.append(obstacle)
+            return out
+        seen = set()
         for cx in range(cx0, cx1 + 1):
             for cy in range(cy0, cy1 + 1):
                 for pos in self._buckets.get((cx, cy), ()):
