@@ -59,7 +59,7 @@ def sref(name:str, x:int, y:int, orient:str):
     angle, reflect=ORIENT[orient or "N"]
     records=[rec(io.SREF),rec(io.SNAME,6,text(name))]
     if reflect or angle:
-        records.append(rec(io.STRANS,1,i2(0x8000 if reflect else 0)))
+        records.append(rec(io.STRANS,1,(0x8000 if reflect else 0).to_bytes(2,"big")))
     if angle:
         records.append(rec(io.ANGLE,5,io.encode_real8(angle)))
     records += [rec(io.XY,3,struct.pack(">ii",x,y)),rec(io.ENDEL)]

@@ -1135,3 +1135,12 @@ def test_gf180_full_adder_seed23_complete_design_routes_after_joint_prefix():
     assert len(result.nets) == 8
     assert result.metrics["routing_algorithm"] == "obstruction-aware-gridded-astar-v2-seed23-prefix"
     assert all(len(net.points) >= 2 for net in result.nets)
+
+def test_gds_reflected_sref_uses_unsigned_strans_flags():
+    """GDS bit 15 is an unsigned reflection flag, not a signed integer."""
+    from pijl_silicon.io import gds as io
+    from pijl_silicon.route.gds import sref
+
+    reflected = sref("cell", 0, 0, "FN")
+    assert reflected.first(io.STRANS).values()[0] == 32768
+    assert sref("cell", 0, 0, "N").first(io.STRANS) is None
