@@ -2771,9 +2771,65 @@ def test_extracted_waveform_physical_slew_is_not_derated_twice():
         assert measured[edge]["output_slew_s"] == pytest.approx(40e-12)
 
 
+def _supply_extracted_rc():
+    rc = _simple_extracted_rc()
+    rc["nets"] += [
+        {"name": name, "root": f"{name}:p0",
+         "terminals": {f"PIN/{name}": f"{name}:p0", f"inverter/3/{name}": f"{name}:p1"},
+         "nodes": [{"id": f"{name}:p0", "capacitance_farad": 5e-15},
+                   {"id": f"{name}:p1", "capacitance_farad": 6e-15}],
+         "edges": [{"from": f"{name}:p0", "to": f"{name}:p1", "resistance_ohm": 30.0}]}
+        for name in ("VDD", "VSS")
+    ]
+    return rc
+
+
+def test_extracted_adapter_emits_supply_trees_for_coupling_endpoints():
+    module = _extracted_probe_module()
+    rc = _supply_extracted_rc()
+    rc["nets"][0]["name"] = "__port/inverter/1/0"
+    rc["nets"][1]["name"] = "__port/inverter/2/0"
+    rc["coupling_capacitances"] = [
+        {"from_net": "VDD", "from_node": "VDD:p0",
+         "to_net": "__port/inverter/2/0", "to_node": "out:p0",
+         "capacitance_farad": 7e-15}
+    ]
+    with tempfile.TemporaryDirectory() as temporary:
+        work = Path(temporary)
+        (work / "extracted.spice").write_text(
+            ".subckt inverter VSS VDD ZN I VNW VPW\n.ends inverter\n")
+        deck = module.make_deck(Path("/opt/pdks"), "inverter", rc, work)
+        assert "R_VDD_0 vdd vdd 30" in deck
+        assert "R_VSS_0 vss vss 30" in deck
+        assert "C_vdd_1 vdd 0 5.9999999999999997e-15" in deck
+        assert "C_COUPLING_0 vdd zn " in deck
+
+
+def test_extracted_adapter_rejects_invalid_supply_tree_and_coupling():
+    module = _extracted_probe_module()
+    for mutate, match in (
+        (lambda rc: rc["nets"][2].update(root="VDD:missing"),
+         "invalid supply RC root"),
+        (lambda rc: rc.update(coupling_capacitances=[
+            {"from_net": "VDD", "from_node": "VDD:missing",
+             "to_net": "VSS", "to_node": "VSS:p0", "capacitance_farad": 1e-15}]),
+         "unmapped coupling endpoint"),
+    ):
+        rc = _supply_extracted_rc()
+        rc["nets"][0]["name"] = "__port/inverter/1/0"
+        rc["nets"][1]["name"] = "__port/inverter/2/0"
+        mutate(rc)
+        with tempfile.TemporaryDirectory() as temporary:
+            work = Path(temporary)
+            (work / "extracted.spice").write_text(
+                ".subckt inverter VSS VDD ZN I VNW VPW\n.ends inverter\n")
+            with pytest.raises(ValueError, match=match):
+                module.make_deck(Path("/opt/pdks"), "inverter", rc, work)
+
+
 def test_extracted_adapter_uses_named_rc_terminals_not_route_order():
     module = _extracted_probe_module()
-    rc = _simple_extracted_rc()
+    rc = _supply_extracted_rc()
     rc["nets"][0]["name"] = "__port/inverter/1/0"
     rc["nets"][1]["name"] = "__port/inverter/2/0"
     with tempfile.TemporaryDirectory() as temporary:
@@ -2796,7 +2852,7 @@ def test_extracted_adapter_uses_named_rc_terminals_not_route_order():
 def test_extracted_adapter_binds_only_known_primitive_or_logical_ports(ports, instance):
     """Logical a/y renaming is explicit binding, not positional guessing."""
     module = _extracted_probe_module()
-    rc = _simple_extracted_rc()
+    rc = _supply_extracted_rc()
     rc["nets"][0]["name"] = "__port/inverter/1/0"
     rc["nets"][1]["name"] = "__port/inverter/2/0"
     with tempfile.TemporaryDirectory() as temporary:
@@ -2821,7 +2877,7 @@ def test_extracted_adapter_binds_only_known_primitive_or_logical_ports(ports, in
 ])
 def test_extracted_adapter_rejects_unknown_or_mixed_port_interfaces(ports):
     module = _extracted_probe_module()
-    rc = _simple_extracted_rc()
+    rc = _supply_extracted_rc()
     rc["nets"][0]["name"] = "__port/inverter/1/0"
     rc["nets"][1]["name"] = "__port/inverter/2/0"
     with tempfile.TemporaryDirectory() as temporary:
@@ -2834,7 +2890,7 @@ def test_extracted_adapter_rejects_unknown_or_mixed_port_interfaces(ports):
 
 def test_extracted_adapter_rejects_invalid_terminal_graph_without_rewriting_rc():
     module = _extracted_probe_module()
-    rc = _simple_extracted_rc()
+    rc = _supply_extracted_rc()
     rc["nets"][0]["name"] = "__port/inverter/1/0"
     rc["nets"][1]["name"] = "__port/inverter/2/0"
     rc["nets"][0]["terminals"] = {"PIN/a": "in:missing", "inverter/3/I": "in:p0"}
