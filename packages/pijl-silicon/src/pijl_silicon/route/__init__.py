@@ -813,7 +813,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     macros = _macro_geometry(pdk)
     from .supplies import explicit_supply_nets, reject_supply_shorts
     try:
-        from .geometry import macro_geometry, pin_access, physical_pin_geometry
+        from .geometry import macro_geometry, pin_access, physical_pin_geometry, routed_pin_access
         geometry = macro_geometry(doc, macros, {x.name: x.index for x in layers})
         physical_pins = physical_pin_geometry(doc, macros, layers)
     except ValueError as exc:
@@ -838,7 +838,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     for key, rects in pin_rects.items():
         for layer, box in rects:
             blockers.setdefault(layer, []).append(RouteBox(*box, terminal_nets.get(key)))
-    accesses = {key: pin_access(rects, layers, unit, Point)
+    accesses = {key: routed_pin_access(rects, physical_pins, key, layers, unit, Point)
                 for key, rects in pin_rects.items()}
     pin_points = {key: [a.point for a in value] for key, value in accesses.items() if value}
     top_rects: dict[tuple[str, str], list[tuple[int, tuple[int, int, int, int]]]] = {}
