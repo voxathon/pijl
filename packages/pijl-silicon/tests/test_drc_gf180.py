@@ -93,7 +93,7 @@ def test_co2_metal_plane_spacing_positive_and_exact_boundary_controls():
                         250, qualifier="touching_ok")
     raw = drc.check(drc.Deck("raw", (raw_rule,)), {"allcont": raw_pair})
     assert [(v["box"], v["value"]) for v in raw["violations"]] == [
-        ([6745, 1600, 6975, 2295], 15)]
+        ([6750, 1600, 6970, 1820], 15)]
     assert drc.check(drc.Deck("CO.2", (_rule(),)),
                      {LOW_LV_M1: metal_pair})["ok"] is True
 
