@@ -254,6 +254,14 @@ def read_parasitics(value: Any) -> dict[str, RCNetwork]:
         # Opposite switching gives a conservative Miller factor of two.  The
         # same factor is applied on both endpoints for the worst-case graph.
         # This is not a claim to resolve actual simultaneous aggressor timing.
+        alignment = value.get("alignment", {})
+        if not isinstance(alignment, dict):
+            raise TimingError("parasitic alignment must be an object")
+        excluded_supply = alignment.get("excluded_supply_nets", [])
+        if (not isinstance(excluded_supply, list)
+                or any(not isinstance(name, str) or not name for name in excluded_supply)):
+            raise TimingError("excluded_supply_nets must be a list of net names")
+        excluded_supply = set(excluded_supply)
         seen: set[tuple[Any, ...]] = set()
         for index, record in enumerate(raw_coupling):
             if not isinstance(record, dict):
@@ -278,7 +286,7 @@ def read_parasitics(value: Any) -> dict[str, RCNetwork]:
             capacitance = _coupling_number(record["capacitance_farad"], f"coupling record {index} capacitance")
             miller = 2.0 * abs(capacitance)
             for net_name, node in (fields[:2], fields[2:]):
-                if net_name is None:
+                if net_name is None or net_name in excluded_supply:
                     continue
                 coupling_by_net.setdefault(net_name, {})
                 coupling_by_net[net_name][node] = coupling_by_net[net_name].get(node, 0.0) + miller

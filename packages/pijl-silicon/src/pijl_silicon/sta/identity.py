@@ -174,21 +174,11 @@ def align_routed_rc_to_design(
         kept.append(record)
     result["nets"] = kept
     if excluded:
-        coupling = []
-        for item in result.get("coupling_capacitances", ()):
-            first, second = item.get("from_net"), item.get("to_net")
-            if first in excluded or second in excluded:
-                if first in excluded and second in excluded:
-                    continue
-                item = dict(item)
-                if first in excluded:
-                    item["from_net"] = item["from_node"] = None
-                    item["source_reference"] = f"{first}:{item.get('from_node')}"
-                else:
-                    item["to_net"] = item["to_node"] = None
-                    item["source_reference"] = f"{second}:{item.get('to_node')}"
-            coupling.append(item)
-        result["coupling_capacitances"] = coupling
+        # Keep every source capacitor byte-for-byte, including rail-to-rail
+        # records.  The RC reader uses this declared supply-tree ledger to
+        # apply only endpoints which survive in the logical timing graph.
+        # Rewriting endpoints to null or dropping rail-to-rail records would
+        # make the report's source count disagree with actual extraction.
         result["alignment"] = {"excluded_supply_nets": sorted(excluded)}
     return result
 
