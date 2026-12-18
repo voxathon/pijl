@@ -1181,3 +1181,21 @@ def test_pathfinder_prices_only_soft_geometry():
     assert crosses(low_path)
     assert not crosses(high_path)
     assert high_path == hard_path
+
+
+@slow
+def test_forced_negotiated_real_slice_has_zero_overuse_and_hard_replay():
+    placed = defio.parse(GF180_PLACED)
+    first = route(placed, pdk.load("gf180mcu"), negotiated=True,
+                  negotiated_force=True, negotiated_iterations=2)
+    second = route(placed, pdk.load("gf180mcu"), negotiated=True,
+                   negotiated_force=True, negotiated_iterations=2)
+    assert first.json() == second.json()
+    assert first.metrics["routed_nets"] == 1
+    assert first.metrics["unrouted_nets"] == 0
+    assert first.metrics["routing_algorithm"] == "pathfinder-negotiated-v1"
+    assert first.metrics["negotiation_history"] == [
+        {"iteration": 1, "overuse": 0, "conflict_pairs": 0,
+         "history_resources": 0}
+    ]
+    assert defio.dumps(defio.parse(defio.dumps(first.document))) == defio.dumps(first.document)
