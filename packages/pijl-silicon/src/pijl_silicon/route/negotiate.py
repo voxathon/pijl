@@ -140,9 +140,10 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
                 points = _merge_path(points, path)
             candidate = RoutedNet(net.name, tuple(net.connections), tuple(points),
                                   tuple(Via(via_defs[tuple(sorted((a.layer, b.layer)))].name,
-                                            a.x, a.y,
                                             layer_by_index(layers, min(a.layer, b.layer)).name,
-                                            layer_by_index(layers, max(a.layer, b.layer)).name)
+                                            layer_by_index(layers, max(a.layer, b.layer)).name,
+                                            via_defs[tuple(sorted((a.layer, b.layer)))].cut,
+                                            a.x, a.y)
                                         for a, b in zip(points, points[1:])
                                         if a.layer != b.layer))
             shapes = _path_geometry(candidate, layers, via_defs, unit, die)
