@@ -1,0 +1,173 @@
+{
+  "agree": false,
+  "candidate_valid": true,
+  "cell": "sg13g2_nand2_1",
+  "design": "nand2",
+  "details": {
+    "fall": {
+      "arc_extrapolated": [],
+      "candidate_raw": {
+        "cell": "sg13g2_nand2_1",
+        "conditional": false,
+        "delay_s": 2.3782035935022756e-11,
+        "extrapolated": [],
+        "from": "nand2/4.A",
+        "input_transition": "fall",
+        "output_slew_s": 1.580486254503822e-11,
+        "output_transition": "rise",
+        "slew_s": 1.580486254503822e-11,
+        "timing_type": "combinational",
+        "to": "nand2/4.Y"
+      },
+      "metrics": {
+        "cell_delay_s": {
+          "candidate": 2.3782035935022756e-11,
+          "candidate_minus_reference": -2.3623987054511337e-12,
+          "pass": true,
+          "reference": 2.614443464047389e-11,
+          "tolerance_s": 5e-12
+        },
+        "output_slew_s": {
+          "candidate": 1.9032400996612687e-11,
+          "candidate_minus_reference": 9.798201900613694e-12,
+          "pass": false,
+          "reference": 9.234199095998993e-12,
+          "tolerance_s": 5e-12
+        },
+        "path_delay_s": {
+          "candidate": 2.7608417703978496e-11,
+          "candidate_minus_reference": 1.4624006016163661e-12,
+          "pass": true,
+          "reference": 2.614601710236213e-11,
+          "tolerance_s": 5e-12
+        }
+      },
+      "output_transition": "rise"
+    },
+    "rise": {
+      "arc_extrapolated": [],
+      "candidate_raw": {
+        "cell": "sg13g2_nand2_1",
+        "conditional": false,
+        "delay_s": 3.169929637244402e-11,
+        "extrapolated": [],
+        "from": "nand2/4.A",
+        "input_transition": "rise",
+        "output_slew_s": 2.0989182342947065e-11,
+        "output_transition": "fall",
+        "slew_s": 2.0989182342947065e-11,
+        "timing_type": "combinational",
+        "to": "nand2/4.Y"
+      },
+      "metrics": {
+        "cell_delay_s": {
+          "candidate": 3.169929637244402e-11,
+          "candidate_minus_reference": -7.933262560246832e-13,
+          "pass": true,
+          "reference": 3.2492622628468704e-11,
+          "tolerance_s": 5e-12
+        },
+        "output_slew_s": {
+          "candidate": 2.031996403198155e-11,
+          "candidate_minus_reference": 7.885659311508292e-12,
+          "pass": false,
+          "reference": 1.243430472047326e-11,
+          "tolerance_s": 5e-12
+        },
+        "path_delay_s": {
+          "candidate": 3.666479572421427e-11,
+          "candidate_minus_reference": 4.1705994358228405e-12,
+          "pass": true,
+          "reference": 3.249419628839143e-11,
+          "tolerance_s": 5e-12
+        }
+      },
+      "output_transition": "fall"
+    }
+  },
+  "diagnostics": [
+    {
+      "capacitor_count": 12,
+      "code": "coupling_worst_case_miller",
+      "message": "Extracted coupling capacitors use conservative opposite-switching 2*abs(C) at both endpoints"
+    }
+  ],
+  "errors": [
+    "fall.output_slew_s: |2.0319964031981551e-11-1.2434304720473259e-11|>4.9999999999999997e-12",
+    "rise.output_slew_s: |1.9032400996612687e-11-9.2341990959989927e-12|>4.9999999999999997e-12"
+  ],
+  "family": "ihp-sg13g2",
+  "metrics": [
+    {
+      "candidate": 3.666479572421427e-11,
+      "metric": "path_delay_s",
+      "reference": 3.249419628839143e-11,
+      "transition": "rise"
+    },
+    {
+      "candidate": 2.031996403198155e-11,
+      "metric": "output_slew_s",
+      "reference": 1.243430472047326e-11,
+      "transition": "rise"
+    },
+    {
+      "candidate": 3.169929637244402e-11,
+      "metric": "cell_delay_s",
+      "reference": 3.2492622628468704e-11,
+      "transition": "rise"
+    },
+    {
+      "candidate": 2.7608417703978496e-11,
+      "metric": "path_delay_s",
+      "reference": 2.614601710236213e-11,
+      "transition": "fall"
+    },
+    {
+      "candidate": 1.9032400996612687e-11,
+      "metric": "output_slew_s",
+      "reference": 9.234199095998993e-12,
+      "transition": "fall"
+    },
+    {
+      "candidate": 2.3782035935022756e-11,
+      "metric": "cell_delay_s",
+      "reference": 2.614443464047389e-11,
+      "transition": "fall"
+    }
+  ],
+  "oracle_valid": true,
+  "reference_inputs": {
+    "extracted.spice": "f2996d0ea70cf93db2cac825a1e9acc76c065a29af0fdad5a2417c2ea4b70ae1",
+    "rc.json": "d11cdd3af429c5b733106fe37fdc98e37a58ca9023d2f5e0d1b390ae0d9351f9",
+    "reference.cir": "9592e394b0a56860fcce1cd7b02ea18ebfa52c6e26742e1634f0442600dd5c28",
+    "routed.gds": "2a4d7bc76e7bb9e4e8ede05c4b9db64d2ac5ac4f38c470234bd6456da811603b",
+    "wave.dat": "adc64675f31579659fe1ee4d85a92b0bef22570a1ab010188b1b8853afcb2c11"
+  },
+  "reference_protocol": {
+    "command": [
+      "/usr/bin/ngspice",
+      "-b",
+      "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/sta33f8/old/run/ihp-sg13g2/reference.cir"
+    ],
+    "derate": 1.0,
+    "fall_s": [
+      1e-09,
+      1.0465e-09
+    ],
+    "input_slew_s": 1.86e-11,
+    "output_load_f": 1e-15,
+    "returncode": 0,
+    "rise_s": [
+      1e-10,
+      1.465e-10
+    ],
+    "vdd": 1.2
+  },
+  "schema": "pijl-silicon-nonforbidden-extracted-sta-ngspice-comparison/1",
+  "source_revision": "5c7da44c585d3a982812d4c289dc7d974af8e8d3",
+  "tolerance": {
+    "absolute_s": 5e-12,
+    "relative": 0.1
+  },
+  "version": "v2"
+}

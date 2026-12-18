@@ -1,0 +1,77 @@
+{
+  "binding": {
+    "VDD": "vdd",
+    "VSS": "vss",
+    "a": "n0",
+    "b": "n8",
+    "y": "n14"
+  },
+  "cell": "sg13g2_nand2_1",
+  "cell_id": "nand2/4",
+  "derate": 1.0,
+  "design": "nand2",
+  "fall_s": [
+    1e-09,
+    1.0465e-09
+  ],
+  "family": "ihp-sg13g2",
+  "input_slew_s": 1.86e-11,
+  "inputs": {
+    "aligned-rc.json": "3f8439a8f49df0c4c1e4561c44f88503b3d8920a4f2c35dbfe67fd8012fafd0b",
+    "extracted.spice": "f2996d0ea70cf93db2cac825a1e9acc76c065a29af0fdad5a2417c2ea4b70ae1",
+    "rc.json": "d11cdd3af429c5b733106fe37fdc98e37a58ca9023d2f5e0d1b390ae0d9351f9",
+    "routed.gds": "2a4d7bc76e7bb9e4e8ede05c4b9db64d2ac5ac4f38c470234bd6456da811603b",
+    "sta.json": "2d77cd322c4f7faec407ae20e41fc8cb8ea061a3eaeef13bc37056d7a8493f7b"
+  },
+  "observed_nodes": {
+    "a": "n0",
+    "i": "n7",
+    "y": "n14",
+    "zn": "n19"
+  },
+  "output_load_f": 1e-15,
+  "output_loads_f": {
+    "y": 1e-15
+  },
+  "output_pin": "Y",
+  "pin_map": {
+    "a": "A",
+    "b": "B",
+    "out": "Y"
+  },
+  "ports": [
+    "VSS",
+    "VDD",
+    "y",
+    "b",
+    "a"
+  ],
+  "rise_s": [
+    1e-10,
+    1.465e-10
+  ],
+  "route_metrics": {
+    "drc": {
+      "agree": null,
+      "oracle": null,
+      "ours": null
+    },
+    "gds_output": "routed.gds",
+    "lvs": {
+      "pass": null
+    },
+    "routed_nets": 5,
+    "routing_algorithm": "obstruction-aware-gridded-astar-v2",
+    "unrouted_nets": 0,
+    "via_count": 6,
+    "wirelength_dbu": 24960,
+    "wirelength_um": 12.48
+  },
+  "selected_input": "a",
+  "selected_output": "y",
+  "source": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-sta-evidence-33f8/packages/pijl-silicon/designs/nand2/v2/ihp-sg13g2.json",
+  "source_sha256": "1b9331ace5eddb1ae62bea031c094c7c353ac28e14bedb1a467f7bbb2a4e3aea",
+  "top": "nand2",
+  "vdd": 1.2,
+  "version": "v2"
+}

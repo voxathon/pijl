@@ -1,0 +1,157 @@
+{
+  "controls": [
+    {
+      "installed_liberty": {
+        "delay_pair_pct": {
+          "input": 50.0,
+          "output": 50.0
+        },
+        "path": "/opt/pdks/ihp-sg13g2/libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_typ_1p20V_25C.lib",
+        "pdk_ciel_hash": "e73adb4045731ddec21634146d536380057f6a26",
+        "selection": "installed_liberty_header_exactly_once_no_defaults",
+        "sha256": "7677a8918689f452e80405ad16a83e744709342574f2aedcc507c2758986b396",
+        "slew_pair_pct": {
+          "lower": 20.0,
+          "upper": 80.0
+        },
+        "thresholds": {
+          "input_threshold_pct_fall": 50.0,
+          "input_threshold_pct_rise": 50.0,
+          "output_threshold_pct_fall": 50.0,
+          "output_threshold_pct_rise": 50.0,
+          "slew_derate_from_library": 1.0,
+          "slew_lower_threshold_pct_fall": 20.0,
+          "slew_lower_threshold_pct_rise": 20.0,
+          "slew_upper_threshold_pct_fall": 80.0,
+          "slew_upper_threshold_pct_rise": 80.0
+        }
+      },
+      "name": "installed_and_synthetic_select_50_20_80_derate1",
+      "pass": true
+    },
+    {
+      "name": "missing_input_threshold_pct_rise",
+      "pass": true,
+      "rejected": "Liberty timing thresholds are missing: input_threshold_pct_rise"
+    },
+    {
+      "name": "missing_input_threshold_pct_fall",
+      "pass": true,
+      "rejected": "Liberty timing thresholds are missing: input_threshold_pct_fall"
+    },
+    {
+      "name": "missing_output_threshold_pct_rise",
+      "pass": true,
+      "rejected": "Liberty timing thresholds are missing: output_threshold_pct_rise"
+    },
+    {
+      "name": "missing_output_threshold_pct_fall",
+      "pass": true,
+      "rejected": "Liberty timing thresholds are missing: output_threshold_pct_fall"
+    },
+    {
+      "name": "missing_slew_lower_threshold_pct_rise",
+      "pass": true,
+      "rejected": "Liberty timing thresholds are missing: slew_lower_threshold_pct_rise"
+    },
+    {
+      "name": "missing_slew_upper_threshold_pct_rise",
+      "pass": true,
+      "rejected": "Liberty timing thresholds are missing: slew_upper_threshold_pct_rise"
+    },
+    {
+      "name": "missing_slew_lower_threshold_pct_fall",
+      "pass": true,
+      "rejected": "Liberty timing thresholds are missing: slew_lower_threshold_pct_fall"
+    },
+    {
+      "name": "missing_slew_upper_threshold_pct_fall",
+      "pass": true,
+      "rejected": "Liberty timing thresholds are missing: slew_upper_threshold_pct_fall"
+    },
+    {
+      "name": "missing_slew_derate_from_library",
+      "pass": true,
+      "rejected": "slew_derate_from_library must be a finite number"
+    },
+    {
+      "name": "inconsistent_lower_edges",
+      "pass": true,
+      "rejected": "inconsistent rise/fall slew_lower thresholds: 20.0, 30.0"
+    },
+    {
+      "name": "inconsistent_upper_edges",
+      "pass": true,
+      "rejected": "inconsistent rise/fall slew_upper thresholds: 80.0, 70.0"
+    },
+    {
+      "name": "reordered_bounds",
+      "pass": true,
+      "rejected": "invalid rise Liberty slew thresholds: 80.0, 20.0"
+    },
+    {
+      "name": "nonfinite_nan",
+      "pass": true,
+      "rejected": "slew_upper_threshold_pct_rise must be a finite number"
+    },
+    {
+      "name": "nonfinite_infinity",
+      "pass": true,
+      "rejected": "slew_upper_threshold_pct_rise must be a finite number"
+    },
+    {
+      "name": "nonnumeric",
+      "pass": true,
+      "rejected": "slew_upper_threshold_pct_rise must be a finite number"
+    },
+    {
+      "name": "zero_lower",
+      "pass": true,
+      "rejected": "invalid rise Liberty slew thresholds: 0.0, 80.0"
+    },
+    {
+      "name": "hundred_upper",
+      "pass": true,
+      "rejected": "invalid rise Liberty slew thresholds: 20.0, 100.0"
+    },
+    {
+      "name": "negative_delay",
+      "pass": true,
+      "rejected": "invalid input rise delay threshold: -50.0"
+    },
+    {
+      "name": "zero_delay",
+      "pass": true,
+      "rejected": "invalid output fall delay threshold: 0.0"
+    },
+    {
+      "name": "duplicate_declaration",
+      "pass": true,
+      "rejected": "slew_lower_threshold_pct_rise must have exactly one declaration; found 2"
+    },
+    {
+      "name": "nonunit_derate_rejected",
+      "pass": true,
+      "rejected": "this successor preserves only unit Liberty slew derate"
+    },
+    {
+      "name": "zero_derate_rejected",
+      "pass": true,
+      "rejected": "slew_derate_from_library must be in (0, 1]"
+    },
+    {
+      "declared_20_80_slew_s": 6e-12,
+      "historical_30_70_slew_s": 4e-12,
+      "name": "synthetic_ramp_distinguishes_domains",
+      "pass": true
+    },
+    {
+      "name": "missing_output_crossing_rejected",
+      "pass": true,
+      "rejected": "no crossing col=4 level=0.96 window=-1e-12,2e-11"
+    }
+  ],
+  "pass": true,
+  "schema": "pijl-silicon-sta036f-ihp-current-main-source-controls/4",
+  "source_revision": "5c7da44c585d3a982812d4c289dc7d974af8e8d3"
+}

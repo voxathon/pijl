@@ -1,0 +1,446 @@
+{
+  "coupling_capacitances": [
+    {
+      "capacitance_farad": 9.080782144973337e-19,
+      "from_net": "__port/nand2/1/0",
+      "from_node": "__port/nand2/1/0:p0",
+      "to_net": "__port/nand2/2/0",
+      "to_node": "__port/nand2/2/0:p0"
+    },
+    {
+      "capacitance_farad": 7.721847228099874e-18,
+      "from_net": "__port/nand2/1/0",
+      "from_node": "__port/nand2/1/0:p0",
+      "to_net": "__port/nand2/2/0",
+      "to_node": "__port/nand2/2/0:p4"
+    },
+    {
+      "capacitance_farad": 3.927481514676228e-18,
+      "from_net": "__port/nand2/1/0",
+      "from_node": "__port/nand2/1/0:p0",
+      "to_net": "VDD",
+      "to_node": "VDD:p0"
+    },
+    {
+      "capacitance_farad": 2.5663762811127383e-17,
+      "from_net": "__port/nand2/1/0",
+      "from_node": "__port/nand2/1/0:p0",
+      "to_net": "VSS",
+      "to_node": "VSS:p0"
+    },
+    {
+      "capacitance_farad": 6.790555095277548e-18,
+      "from_net": "__port/nand2/1/0",
+      "from_node": "__port/nand2/1/0:p4",
+      "to_net": "__port/nand2/2/0",
+      "to_node": "__port/nand2/2/0:p2"
+    },
+    {
+      "capacitance_farad": 1.3502800658978587e-17,
+      "from_net": "__port/nand2/1/0",
+      "from_node": "__port/nand2/1/0:p4",
+      "to_net": "__port/nand2/3/0",
+      "to_node": "__port/nand2/3/0:p3"
+    },
+    {
+      "capacitance_farad": 6.187886944818305e-18,
+      "from_net": "__port/nand2/1/0",
+      "from_node": "__port/nand2/1/0:p6",
+      "to_net": "__port/nand2/2/0",
+      "to_node": "__port/nand2/2/0:p4"
+    },
+    {
+      "capacitance_farad": 1.2004177545691907e-17,
+      "from_net": "__port/nand2/2/0",
+      "from_node": "__port/nand2/2/0:p0",
+      "to_net": "VDD",
+      "to_node": "VDD:p0"
+    },
+    {
+      "capacitance_farad": 1.1043958683641606e-18,
+      "from_net": "__port/nand2/2/0",
+      "from_node": "__port/nand2/2/0:p0",
+      "to_net": "VSS",
+      "to_node": "VSS:p0"
+    },
+    {
+      "capacitance_farad": 1.1274002751031639e-17,
+      "from_net": "__port/nand2/2/0",
+      "from_node": "__port/nand2/2/0:p2",
+      "to_net": "__port/nand2/3/0",
+      "to_node": "__port/nand2/3/0:p3"
+    },
+    {
+      "capacitance_farad": 9.308736059479554e-18,
+      "from_net": "__port/nand2/2/0",
+      "from_node": "__port/nand2/2/0:p4",
+      "to_net": "VDD",
+      "to_node": "VDD:p0"
+    },
+    {
+      "capacitance_farad": 1.1981100478468899e-17,
+      "from_net": "__port/nand2/2/0",
+      "from_node": "__port/nand2/2/0:p4",
+      "to_net": "VSS",
+      "to_node": "VSS:p0"
+    },
+    {
+      "capacitance_farad": 8.145481335952849e-18,
+      "from_net": "VDD",
+      "from_node": "VDD:p0",
+      "to_net": "VSS",
+      "to_node": "VSS:p0"
+    }
+  ],
+  "coverage": {
+    "coupling_capacitance": true,
+    "coupling_model": "Magic defaultsidewall edge overlap",
+    "geometry": "GDS-verified Manhattan terminal chains",
+    "pdk": "ihp-sg13g2",
+    "vias": true
+  },
+  "format": "pijl-silicon-extracted-rc",
+  "model": "distributed_elmore",
+  "nets": [
+    {
+      "edges": [
+        {
+          "from": "__port/nand2/1/0:p0",
+          "kind": "wire",
+          "resistance_ohm": 1.0965624999999999,
+          "to": "__port/nand2/1/0:p1"
+        },
+        {
+          "from": "__port/nand2/1/0:p1",
+          "kind": "wire",
+          "resistance_ohm": 0.15125,
+          "to": "__port/nand2/1/0:p2"
+        },
+        {
+          "from": "__port/nand2/1/0:p2",
+          "kind": "wire",
+          "resistance_ohm": 0.1134375,
+          "to": "__port/nand2/1/0:p3"
+        },
+        {
+          "from": "__port/nand2/1/0:p4",
+          "kind": "wire",
+          "resistance_ohm": 1.1967999999999999,
+          "to": "__port/nand2/1/0:p5"
+        },
+        {
+          "from": "__port/nand2/1/0:p6",
+          "kind": "wire",
+          "resistance_ohm": 0.1134375,
+          "to": "__port/nand2/1/0:p7"
+        },
+        {
+          "cut_count": 1,
+          "from": "__port/nand2/1/0:p3",
+          "kind": "via",
+          "resistance_ohm": 9.0,
+          "to": "__port/nand2/1/0:p4"
+        },
+        {
+          "cut_count": 1,
+          "from": "__port/nand2/1/0:p5",
+          "kind": "via",
+          "resistance_ohm": 9.0,
+          "to": "__port/nand2/1/0:p6"
+        }
+      ],
+      "name": "__port/nand2/1/0",
+      "nodes": [
+        {
+          "capacitance_farad": 7.393958899999999e-17,
+          "id": "__port/nand2/1/0:p0"
+        },
+        {
+          "capacitance_farad": 8.959815299999999e-17,
+          "id": "__port/nand2/1/0:p1"
+        },
+        {
+          "capacitance_farad": 2.8985887e-17,
+          "id": "__port/nand2/1/0:p2"
+        },
+        {
+          "capacitance_farad": 1.3327323000000003e-17,
+          "id": "__port/nand2/1/0:p3"
+        },
+        {
+          "capacitance_farad": 1.0655512000000003e-16,
+          "id": "__port/nand2/1/0:p4"
+        },
+        {
+          "capacitance_farad": 1.0655512000000003e-16,
+          "id": "__port/nand2/1/0:p5"
+        },
+        {
+          "capacitance_farad": 1.3327323000000003e-17,
+          "id": "__port/nand2/1/0:p6"
+        },
+        {
+          "capacitance_farad": 1.3327323000000003e-17,
+          "id": "__port/nand2/1/0:p7"
+        }
+      ],
+      "root": "__port/nand2/1/0:p0",
+      "terminals": {
+        "PIN/a": "__port/nand2/1/0:p0",
+        "nand2/4/A": "__port/nand2/1/0:p7"
+      }
+    },
+    {
+      "edges": [
+        {
+          "from": "__port/nand2/2/0:p0",
+          "kind": "wire",
+          "resistance_ohm": 0.275,
+          "to": "__port/nand2/2/0:p1"
+        },
+        {
+          "from": "__port/nand2/2/0:p2",
+          "kind": "wire",
+          "resistance_ohm": 1.3816,
+          "to": "__port/nand2/2/0:p3"
+        },
+        {
+          "from": "__port/nand2/2/0:p4",
+          "kind": "wire",
+          "resistance_ohm": 0.43656249999999996,
+          "to": "__port/nand2/2/0:p5"
+        },
+        {
+          "cut_count": 1,
+          "from": "__port/nand2/2/0:p1",
+          "kind": "via",
+          "resistance_ohm": 9.0,
+          "to": "__port/nand2/2/0:p2"
+        },
+        {
+          "cut_count": 1,
+          "from": "__port/nand2/2/0:p3",
+          "kind": "via",
+          "resistance_ohm": 9.0,
+          "to": "__port/nand2/2/0:p4"
+        }
+      ],
+      "name": "__port/nand2/2/0",
+      "nodes": [
+        {
+          "capacitance_farad": 2.3288080000000005e-17,
+          "id": "__port/nand2/2/0:p0"
+        },
+        {
+          "capacitance_farad": 2.3288080000000005e-17,
+          "id": "__port/nand2/2/0:p1"
+        },
+        {
+          "capacitance_farad": 1.2193384000000001e-16,
+          "id": "__port/nand2/2/0:p2"
+        },
+        {
+          "capacitance_farad": 1.2193384000000001e-16,
+          "id": "__port/nand2/2/0:p3"
+        },
+        {
+          "capacitance_farad": 3.3248837000000006e-17,
+          "id": "__port/nand2/2/0:p4"
+        },
+        {
+          "capacitance_farad": 3.3248837000000006e-17,
+          "id": "__port/nand2/2/0:p5"
+        }
+      ],
+      "root": "__port/nand2/2/0:p0",
+      "terminals": {
+        "PIN/b": "__port/nand2/2/0:p0",
+        "nand2/4/B": "__port/nand2/2/0:p5"
+      }
+    },
+    {
+      "edges": [
+        {
+          "from": "__port/nand2/3/0:p0",
+          "kind": "wire",
+          "resistance_ohm": 0.7700000000000001,
+          "to": "__port/nand2/3/0:p1"
+        },
+        {
+          "from": "__port/nand2/3/0:p1",
+          "kind": "wire",
+          "resistance_ohm": 0.48125,
+          "to": "__port/nand2/3/0:p2"
+        },
+        {
+          "from": "__port/nand2/3/0:p3",
+          "kind": "wire",
+          "resistance_ohm": 0.7215999999999998,
+          "to": "__port/nand2/3/0:p4"
+        },
+        {
+          "cut_count": 1,
+          "from": "__port/nand2/3/0:p2",
+          "kind": "via",
+          "resistance_ohm": 9.0,
+          "to": "__port/nand2/3/0:p3"
+        },
+        {
+          "cut_count": 1,
+          "from": "__port/nand2/3/0:p4",
+          "kind": "via",
+          "resistance_ohm": 9.0,
+          "to": "__port/nand2/3/0:p5"
+        }
+      ],
+      "name": "__port/nand2/3/0",
+      "nodes": [
+        {
+          "capacitance_farad": 5.380614400000001e-17,
+          "id": "__port/nand2/3/0:p0"
+        },
+        {
+          "capacitance_farad": 8.981008400000001e-17,
+          "id": "__port/nand2/3/0:p1"
+        },
+        {
+          "capacitance_farad": 3.6003940000000005e-17,
+          "id": "__port/nand2/3/0:p2"
+        },
+        {
+          "capacitance_farad": 6.700984000000001e-17,
+          "id": "__port/nand2/3/0:p3"
+        },
+        {
+          "capacitance_farad": 6.700984000000001e-17,
+          "id": "__port/nand2/3/0:p4"
+        },
+        {
+          "capacitance_farad": 0.0,
+          "id": "__port/nand2/3/0:p5"
+        }
+      ],
+      "root": "__port/nand2/3/0:p0",
+      "terminals": {
+        "PIN/y": "__port/nand2/3/0:p0",
+        "nand2/4/Y": "__port/nand2/3/0:p5"
+      }
+    },
+    {
+      "edges": [
+        {
+          "from": "VDD:p0",
+          "kind": "wire",
+          "resistance_ohm": 0.694375,
+          "to": "VDD:p1"
+        }
+      ],
+      "name": "VDD",
+      "nodes": [
+        {
+          "capacitance_farad": 4.9143662000000005e-17,
+          "id": "VDD:p0"
+        },
+        {
+          "capacitance_farad": 4.9143662000000005e-17,
+          "id": "VDD:p1"
+        }
+      ],
+      "root": "VDD:p0",
+      "terminals": {
+        "PIN/VDD": "VDD:p0",
+        "nand2/4/VDD": "VDD:p1"
+      }
+    },
+    {
+      "edges": [
+        {
+          "from": "VSS:p0",
+          "kind": "wire",
+          "resistance_ohm": 0.694375,
+          "to": "VSS:p1"
+        }
+      ],
+      "name": "VSS",
+      "nodes": [
+        {
+          "capacitance_farad": 4.9143662000000005e-17,
+          "id": "VSS:p0"
+        },
+        {
+          "capacitance_farad": 4.9143662000000005e-17,
+          "id": "VSS:p1"
+        }
+      ],
+      "root": "VSS:p0",
+      "terminals": {
+        "PIN/VSS": "VSS:p0",
+        "nand2/4/VSS": "VSS:p1"
+      }
+    }
+  ],
+  "physical_pin_nodes": [
+    {
+      "box_nm": [
+        480,
+        7340,
+        2400,
+        7780
+      ],
+      "capacitance_farad": 0.0,
+      "layer": "Metal1",
+      "net": "VDD",
+      "node": "nand2/4/VDD:Metal1:0"
+    },
+    {
+      "box_nm": [
+        1820,
+        5860,
+        2080,
+        7780
+      ],
+      "capacitance_farad": 0.0,
+      "layer": "Metal1",
+      "net": "VDD",
+      "node": "nand2/4/VDD:Metal1:1"
+    },
+    {
+      "box_nm": [
+        800,
+        5860,
+        1060,
+        7780
+      ],
+      "capacitance_farad": 0.0,
+      "layer": "Metal1",
+      "net": "VDD",
+      "node": "nand2/4/VDD:Metal1:2"
+    },
+    {
+      "box_nm": [
+        480,
+        3560,
+        2400,
+        4000
+      ],
+      "capacitance_farad": 0.0,
+      "layer": "Metal1",
+      "net": "VSS",
+      "node": "nand2/4/VSS:Metal1:0"
+    },
+    {
+      "box_nm": [
+        800,
+        3560,
+        1060,
+        5055
+      ],
+      "capacitance_farad": 0.0,
+      "layer": "Metal1",
+      "net": "VSS",
+      "node": "nand2/4/VSS:Metal1:1"
+    }
+  ],
+  "status": "complete",
+  "version": 1
+}
