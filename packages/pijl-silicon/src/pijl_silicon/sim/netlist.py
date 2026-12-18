@@ -96,6 +96,12 @@ _PMOS = frozenset({
 })
 
 
+# The shipped sky130 constant cell uses this explicit two-terminal poly
+# resistor subcircuit.  It is a passive, always-conducting switch element,
+# not a MOS transistor and not an instance-specific behavioral shortcut.
+_RESISTORS = frozenset({"sky130_fd_pr__res_generic_po"})
+
+
 def mos_kind(model: str) -> str:
     name = model.lower()
     if name in _NMOS:
@@ -131,18 +137,50 @@ class Transistor:
 
 
 @dataclass(frozen=True)
+class Resistor:
+    """Two-terminal passive connection with geometry-derived switch strength."""
+    name: str
+    a: str
+    b: str
+    model: str
+    width_m: float | None
+    length_m: float | None
+    parameters: Mapping[str, str]
+
+    @property
+    def conductance(self) -> float:
+        if self.width_m is None or self.length_m is None or self.width_m <= 0 or self.length_m <= 0:
+            raise NetlistError(f"{self.name}: positive W and L are required for switch strength")
+        return self.width_m * number(self.parameters.get("m", "1")) / self.length_m
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"name": self.name, "a": self.a, "b": self.b, "model": self.model,
+                "width_m": self.width_m, "length_m": self.length_m,
+                "parameters": dict(sorted(self.parameters.items()))}
+
+
+@dataclass(frozen=True)
 class CellGraph:
     name: str
     pins: tuple[str, ...]
     transistors: tuple[Transistor, ...]
     unsupported: tuple[Instance, ...] = ()
+    resistors: tuple[Resistor, ...] = ()
 
     @classmethod
     def from_subcircuit(cls, circuit: Subcircuit) -> "CellGraph":
         devices = []
+        resistors = []
         unsupported = []
         for item in circuit.instances:
             kind = item.kind
+            if item.model.lower() in _RESISTORS and len(item.nodes) == 2:
+                resistors.append(Resistor(
+                    name=item.name, a=item.nodes[0], b=item.nodes[1], model=item.model,
+                    width_m=number(item.parameters.get("w"), optional=True),
+                    length_m=number(item.parameters.get("l"), optional=True),
+                    parameters=item.parameters))
+                continue
             if kind == "unsupported" or len(item.nodes) != 4:
                 unsupported.append(item)
                 continue
@@ -155,13 +193,15 @@ class CellGraph:
                 length_m=number(item.parameters.get("l"), optional=True),
                 parameters=item.parameters,
             ))
-        return cls(circuit.name, circuit.pins, tuple(devices), tuple(unsupported))
+        return cls(circuit.name, circuit.pins, tuple(devices), tuple(unsupported), tuple(resistors))
 
     @property
     def nodes(self) -> tuple[str, ...]:
         found = set(self.pins)
         for device in self.transistors:
             found.update((device.gate, device.source, device.drain, device.bulk))
+        for resistor in self.resistors:
+            found.update((resistor.a, resistor.b))
         return tuple(sorted(found, key=str.lower))
 
     @property
@@ -179,6 +219,10 @@ class CellGraph:
             for net in (device.drain, device.gate, device.source, device.bulk):
                 if net not in names:
                     names.append(net)
+        for resistor in self.resistors:
+            for net in (resistor.a, resistor.b):
+                if net not in names:
+                    names.append(net)
         return tuple(names)
 
     @property
@@ -194,6 +238,7 @@ class CellGraph:
     @property
     def outputs(self) -> tuple[str, ...]:
         channels = {d.drain for d in self.transistors} | {d.source for d in self.transistors}
+        channels.update(net for resistor in self.resistors for net in (resistor.a, resistor.b))
         gates = {d.gate for d in self.transistors}
         gates = {d.gate for d in self.transistors}
         return tuple(pin for pin in self.pins if pin not in self.power_nets and pin in channels
@@ -202,6 +247,7 @@ class CellGraph:
     def to_dict(self) -> dict[str, Any]:
         return {"name": self.name, "pins": list(self.pins), "nodes": list(self.nodes),
                 "transistors": [device.to_dict() for device in self.transistors],
+                "resistors": [item.to_dict() for item in self.resistors],
                 "unsupported": [item.to_dict() for item in self.unsupported]}
 
 
@@ -353,6 +399,7 @@ def flatten(netlist: Netlist, cell: str) -> CellGraph:
     """
     top = netlist.subcircuit(cell)
     devices: list[Transistor] = []
+    resistors: list[Resistor] = []
     unsupported: list[Instance] = []
 
     def visit(circuit: Subcircuit, mapping: Mapping[str, str], prefix: str,
@@ -368,6 +415,14 @@ def flatten(netlist: Netlist, cell: str) -> CellGraph:
                              for pin, node in zip(child.pins, item.nodes)}
                 visit(child, child_map, prefix + item.name + "/", stack + (circuit.name.lower(),))
                 continue
+            if item.model.lower() in _RESISTORS and len(item.nodes) == 2:
+                a, b = (mapping.get(n, prefix + n) for n in item.nodes)
+                resistors.append(Resistor(
+                    name=prefix + item.name, a=a, b=b, model=item.model,
+                    width_m=number(item.parameters.get("w"), optional=True),
+                    length_m=number(item.parameters.get("l"), optional=True),
+                    parameters=item.parameters))
+                continue
             if item.kind == "unsupported" or len(item.nodes) != 4:
                 unsupported.append(item)
                 continue
@@ -381,4 +436,4 @@ def flatten(netlist: Netlist, cell: str) -> CellGraph:
 
     mapping = {pin: pin for pin in top.pins}
     visit(top, mapping, "", ())
-    return CellGraph(top.name, top.pins, tuple(devices), tuple(unsupported))
+    return CellGraph(top.name, top.pins, tuple(devices), tuple(unsupported), tuple(resistors))
