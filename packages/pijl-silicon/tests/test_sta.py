@@ -2114,3 +2114,54 @@ def test_sta036f_ihp_source_threshold_control_does_not_fit_30_70_references(tmp_
         assert candidate == pytest.approx(expected_candidate, rel=1e-13)
         assert abs(candidate - source_slew) * 1e-12 < 5e-12
         assert abs(candidate - slew30_70) * 1e-12 > 5e-12
+
+
+def test_gf180_nand2_characterization_control_is_source_derived(gf_library) -> None:
+    """Pin the Liberty-domain control independently of the ngspice residual.
+
+    The selected A1->ZN arc is on the first row and column of every installed
+    table: 20 ps input transition and 1 fF load.  Thus no interpolation or
+    fitted factor enters these expectations.  GF180's source header declares
+    30/70 slew thresholds and a 0.5 slew derate; only the reported physical
+    output slew, not the table lookup coordinate, receives that conversion.
+    """
+    from dataclasses import replace
+
+    cell = "gf180mcu_fd_sc_mcu7t5v0__nand2_1"
+    arcs = [arc for arc in gf_library.arcs[(cell, "ZN")]
+            if arc.related_pin == "A1" and not arc.conditional]
+    assert len(arcs) == 1
+    arc = arcs[0]
+    assert gf_library.time_unit_s == 1e-9
+    assert gf_library.capacitance_unit_f == 1e-12
+    assert gf_library.thresholds["slew_lower_threshold_pct_rise"] == 30.0
+    assert gf_library.thresholds["slew_upper_threshold_pct_rise"] == 70.0
+    assert gf_library.thresholds["slew_lower_threshold_pct_fall"] == 30.0
+    assert gf_library.thresholds["slew_upper_threshold_pct_fall"] == 70.0
+    assert float(gf_library.thresholds["slew_derate_from_library"]) == 0.5
+
+    # Decimal source entries are in ns.  Expected values below are simply
+    # entry * 1000 ps, and transition expectations additionally use derate .5.
+    expected = {
+        "cell_fall": (arc.delay["cell_fall"], 163.3, None),
+        "cell_rise": (arc.delay["cell_rise"], 221.2, None),
+        "fall_transition": (arc.transition["fall_transition"], 200.2, 100.1),
+        "rise_transition": (arc.transition["rise_transition"], 284.3, 142.15),
+    }
+    for kind, (table, raw_ps, physical_ps) in expected.items():
+        assert table.index_1[0] == 0.02
+        assert table.index_2 is not None and table.index_2[0] == 0.001
+        lookup = gf_library.table_seconds(table, 20e-12, 1e-15)
+        assert lookup.extrapolated == ()
+        assert lookup.value * 1e12 == pytest.approx(raw_ps, abs=1e-12)
+        if physical_ps is not None:
+            assert gf_library.output_slew_s(lookup.value) * 1e12 == pytest.approx(
+                physical_ps, abs=1e-12)
+
+    # A malformed/missing derate must never silently turn into unit derate.
+    for invalid in (None, 0.0, -0.5, 1.01, math.nan, math.inf, "bad", True):
+        thresholds = dict(gf_library.thresholds)
+        thresholds["slew_derate_from_library"] = invalid
+        broken = replace(gf_library, thresholds=thresholds)
+        with pytest.raises(TimingError, match="slew_derate_from_library"):
+            broken.output_slew_s(200.2e-12)
