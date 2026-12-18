@@ -80,10 +80,9 @@ def _magic_point_scale(text: str) -> tuple[str, Fraction]:
         # converts with lscale/exts_unitsPerLambda; these two operations give
         # the same exact 5 nm factor.  Keep the installed-style identity
         # explicit instead of treating a large lscale as micrometre geometry.
-        # The caller multiplies by the centimicron factor of 10 as for every
-        # technology, so this lambda-to-lscale ratio is the value returned.
+        # The caller applies the common 10 nm base unit, hence one half here.
         if scale == 500000:
-            scale = Fraction(1, 100000)
+            scale = Fraction(1, 2)
     return technology, scale
 
 
