@@ -880,7 +880,10 @@ def test_gf180_curated_comp_and_contact_use_installed_drc_aliases():
     assert by_name["DF.1a_lv"].layers == ("alldifflv",)
     assert by_name["DF.9_lv"].layers == ("alldifflv",)
     assert by_name["CO.1"].layers == ("allcont",)
-    assert by_name["CO.2"].layers == ("allcont", "allcont")
+    assert by_name["CO.2"].layers == (
+        "ndc,nsc,pdc,psc,ndic,pdic,pc/m1",
+        "ndc,nsc,pdc,psc,ndic,pdic,pc/m1",
+    )
     assert by_name["CO.3"].layers == ("pc/a", "*poly")
     assert [by_name[name].layers for name in
             ("CO.4", "CO.4#2", "CO.4#3", "CO.4#4", "CO.4#5", "CO.4#6")] == [
