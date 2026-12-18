@@ -1241,3 +1241,60 @@ def test_grid_clearance_fast_paths_preserve_exact_geometry_predicates():
     index = _ObstacleIndex(obstacles)
     assert index.candidates(10, 20) == []
     assert index.candidates(9, 21) == obstacles[:2]
+
+
+def test_grid_2d_candidate_index_matches_exact_spatial_filter():
+    """Bucket lookup preserves strict X/Y relevance and stable X ordering."""
+    from pijl_silicon.route.grid import _ObstacleIndex
+
+    # Different X/Y extents, duplicate coordinates, negative DBU and a large
+    # spanning rectangle exercise bucket insertion and duplicate suppression.
+    obstacles = [
+        RouteBox(-30, -20, -10, 20, "west", 0),
+        RouteBox(0, 0, 10, 10, "origin-a", 0),
+        RouteBox(0, 0, 10, 10, "origin-b", 0),
+        RouteBox(12, 0, 18, 10, "touch-left", 0),
+        RouteBox(40, 40, 50, 50, "remote", 0),
+        RouteBox(-100, -100, 100, 100, "span", 0),
+        RouteBox(20, 11, 30, 30, "above", 0),
+        RouteBox(20, -30, 30, -11, "below", 0),
+    ]
+    index = _ObstacleIndex(obstacles)
+    queries = [
+        (-40, 40, -40, 40),
+        (10, 12, 0, 10),
+        (9, 13, -1, 11),
+        (20, 30, 10, 11),
+        (20, 30, 11, 12),
+        (20, 30, -12, -11),
+        (20, 30, -10, -9),
+        (60, 70, 60, 70),
+    ]
+    for lo, hi, ylo, yhi in queries:
+        expected = [obstacle for obstacle in index.candidates(lo, hi)
+                    if obstacle.y0 < yhi and obstacle.y1 > ylo]
+        assert index.candidates_2d(lo, hi, ylo, yhi) == expected
+
+    # Every 2D result is exactly the old X-index result with the additional
+    # strict-Y relevance window applied, never a reordered approximation.
+    for lo, hi, ylo, yhi in queries:
+        expected = [obstacle for obstacle in index.candidates(lo, hi)
+                    if obstacle.y0 < yhi and obstacle.y1 > ylo]
+        assert index.candidates_2d(lo, hi, ylo, yhi) == expected
+
+# The accelerated query uses the same stable X ordering as ``candidates``;
+# compare against that canonical order rather than construction order.
+def test_grid_2d_candidate_index_uses_stable_x_order():
+    from pijl_silicon.route.grid import _ObstacleIndex
+    obstacles = [RouteBox(-30, -20, -10, 20, "west", 0),
+                 RouteBox(0, 0, 10, 10, "origin-a", 0),
+                 RouteBox(0, 0, 10, 10, "origin-b", 0),
+                 RouteBox(12, 0, 18, 10, "touch-left", 0),
+                 RouteBox(40, 40, 50, 50, "remote", 0),
+                 RouteBox(-100, -100, 100, 100, "span", 0),
+                 RouteBox(20, 11, 30, 30, "above", 0),
+                 RouteBox(20, -30, 30, -11, "below", 0)]
+    index = _ObstacleIndex(obstacles)
+    assert index.candidates_2d(-40, 40, -40, 40) == [
+        obstacles[5], obstacles[0], obstacles[1], obstacles[2],
+        obstacles[3], obstacles[6], obstacles[7]]
