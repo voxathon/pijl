@@ -2000,3 +2000,117 @@ def test_sta036f_deck_keeps_physical_port_compatibility(tmp_path):
     deck = (tmp_path / "reference.cir").read_text()
     assert "XDUT vss vdd vnw vpw n2 n1 n0 nand2" in deck
     assert "CLOAD_y n2 0 1.0000000000000001e-15" in deck
+
+
+def test_sta036f_gf180_candidate_is_exact_table_domain_lookup(gf_library):
+    """The GF180 probe supplies table-domain slew; do not derate it twice.
+
+    Hand interpolation at the first input-slew row uses only the first two
+    load columns.  The external 1 fF load and extracted ground/coupling caps
+    give 1.5575074001096546 fF, so the load fraction is exactly
+    0.0005575074001096546 / 0.0013.  These are the selected A1 arcs from the
+    real full probe; the separate A2 max-arrival arcs must not be substituted.
+    """
+    cell = "gf180mcu_fd_sc_mcu7t5v0__nand2_1"
+    arc = next(item for item in gf_library.arcs[(cell, "ZN")]
+               if item.related_pin == "A1" and not item.conditional)
+    load_f = 1.5575074001096546e-15
+    load_fraction = ((load_f / gf_library.capacitance_unit_f - 0.001) /
+                     (0.0023 - 0.001))
+    expected_ps = {}
+    for name in ("cell_fall", "cell_rise", "fall_transition", "rise_transition"):
+        table = arc.delay.get(name) or arc.transition[name]
+        row = table.values[0]
+        hand_value = row[0] + (row[1] - row[0]) * load_fraction
+        lookup = gf_library.table_seconds(table, 20e-12, load_f)
+        assert table.index_1[0] == 0.02
+        assert lookup.extrapolated == ()
+        assert lookup.value * 1e12 == pytest.approx(hand_value * 1000, rel=2e-15)
+        expected_ps[name] = hand_value * 1000
+    assert expected_ps == pytest.approx({
+        "cell_fall": 177.19479981811758,
+        "cell_rise": 241.7420034348096,
+        "fall_transition": 223.91550709697223,
+        "rise_transition": 319.16565509916534,
+    }, rel=2e-13)
+    assert gf_library.output_slew_s(expected_ps["fall_transition"] * 1e-12) * 1e12 == pytest.approx(111.95775354848611)
+    assert gf_library.output_slew_s(expected_ps["rise_transition"] * 1e-12) * 1e12 == pytest.approx(159.58282754958267)
+
+
+
+@pytest.mark.slow
+def test_sta036f_ihp_source_threshold_control_does_not_fit_30_70_references(tmp_path):
+    """Run the real probe, retaining RED while checking Liberty thresholds.
+
+    IHP is characterized at 20--80%, unlike this historical probe's 30--70%
+    measurement.  The control measures the same generated waveform at both
+    threshold pairs.  It does not rewrite references or relax the 5 ps bound.
+    """
+    import importlib.util
+    import os
+    import subprocess
+    import sys
+    import tempfile
+
+    package = DESIGN_ROOT.parent
+    path = package / "evidence" / "sta" / "runs" / "sta036f" / "probe.py"
+    env = dict(os.environ, PYTHONPATH=str(package / "src"), PDK_ROOT="/opt/pdks",
+               PYTHONDONTWRITEBYTECODE="1")
+    result = subprocess.run(
+        [sys.executable, str(path), str(tmp_path), "sta081e-threshold-control",
+         "all", "ihp-sg13g2"], cwd=package, env=env, text=True,
+        capture_output=True, timeout=180)
+    assert result.returncode == 0, result.stdout + result.stderr
+    work = tmp_path / "ihp-sg13g2"
+    comparison = json.loads((work / "comparison.json").read_text())
+    assert comparison["candidate_valid"] and comparison["oracle_valid"]
+    assert not comparison["agree"]
+    assert [(transition, metric) for transition, details in comparison["details"].items()
+            for metric, item in details["metrics"].items() if not item["pass"]] == [
+                ("fall", "output_slew_s"), ("rise", "output_slew_s")]
+
+    spec = importlib.util.spec_from_file_location("sta036f_threshold_control", path)
+    assert spec is not None and spec.loader is not None
+    with tempfile.TemporaryDirectory(prefix="sta036f-threshold-import-") as root:
+        sys.argv = [str(path), root, "threshold-control", "none"]
+        probe = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(probe)
+
+    meta = json.loads((work / "meta.json").read_text())
+    reference = json.loads((work / "reference.json").read_text())
+    rows = []
+    for line in (work / "wave.dat").read_text().splitlines():
+        try:
+            values = tuple(float(value) for value in line.split())
+        except ValueError:
+            continue
+        if len(values) == 5 and all(math.isfinite(value) for value in values):
+            rows.append(values)
+    assert len(rows) > 100
+    expected = {
+        "rise": (12.346553819079963, 19.341152053527505, 20.796777543283902),
+        "fall": (9.184223724801893, 15.069483651673176, 15.665071586010654),
+    }
+    for transition, start in (("rise", meta["rise_s"][0]),
+                              ("fall", meta["fall_s"][0])):
+        lo, hi = start - 20e-12, start + 800e-12
+        crossings = {
+            pct: probe.cross(rows, 4, meta["vdd"] * pct / 100, lo + 1e-12, hi)
+            for pct in (20, 30, 70, 80)
+        }
+        slew30_70 = abs(crossings[70] - crossings[30]) * 1e12
+        source_slew = abs(crossings[80] - crossings[20]) * 1e12
+        old_reference = reference["references"][transition]["output_slew_s"] * 1e12
+        out_edge = "fall" if transition == "rise" else "rise"
+        cell_arc = next(
+            arc for arc in json.loads((work / "sta.json").read_text())["arc_delays"]
+            if arc.get("from") == "nand2/4.A" and arc.get("to") == "nand2/4.Y"
+            and arc["output_transition"] == out_edge and not arc["conditional"])
+        candidate = cell_arc["output_slew_s"] * 1e12
+        expected_30_70, expected_source, expected_candidate = expected[transition]
+        assert old_reference == pytest.approx(expected_30_70, rel=1e-13)
+        assert slew30_70 == pytest.approx(expected_30_70, rel=1e-13)
+        assert source_slew == pytest.approx(expected_source, rel=1e-13)
+        assert candidate == pytest.approx(expected_candidate, rel=1e-13)
+        assert abs(candidate - source_slew) * 1e-12 < 5e-12
+        assert abs(candidate - slew30_70) * 1e-12 > 5e-12
