@@ -3194,3 +3194,51 @@ class PhysicalLvsLadderTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "missing raw Magic"):
                 self.module.retain_ext_observations(
                     work, work / "missing", ["top", "child"])
+
+
+class GF180LibertyPexControlTests(unittest.TestCase):
+    def test_complete_subckt_and_port_order(self):
+        import gf180_liberty_pex_control as probe
+        cell = "gf180mcu_fd_sc_mcu7t5v0__nand2_1"
+        text = f".SUBCKT {cell} VDD VSS ZN A1 A2 VNW VPW\nX0 a b c d n\n.ENDS\n"
+        self.assertEqual(probe._subckt(text, cell), text)
+        with self.assertRaises(ValueError):
+            probe._subckt(f".SUBCKT {cell} a\n", cell)
+        self.assertIn('"vdd vss zn a1 a2 vnw vpw"',
+                      (ORACLE / "gf180_liberty_pex_control.py").read_text())
+
+    def test_incomplete_crossing_is_not_a_measurement(self):
+        import gf180_liberty_pex_control as probe
+        base = probe._base_module()
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "wave.csv"
+            path.write_text("time a zn\n" + "\n".join(
+                f"{100e-12+i*1e-12} {i/100*1.8} {1.8-i/100*1.8}"
+                for i in range(101)))
+            timing = {"rise_s": [100e-12, 150e-12],
+                      "fall_s": [1000e-12, 1050e-12]}
+            with self.assertRaises(ValueError):
+                base.read_wave(path, timing)
+            rows = probe._rows(path)
+            window = probe._window_summary(rows, 100e-12, 400e-12)
+            self.assertEqual(window["samples"], 101)
+            self.assertAlmostEqual(window["minimum_v"], 0.0)
+
+    def test_real_ngspice_preserved_pex_view_is_explicitly_incomplete(self):
+        import gf180_liberty_pex_control as probe
+        with tempfile.TemporaryDirectory(prefix="gf180-pex-control-") as root:
+            root = Path(root)
+            result = subprocess.run(
+                [sys.executable, str(ORACLE / "gf180_liberty_pex_control.py"),
+                 "--pdk-root", os.environ.get("PDK_ROOT", "/opt/pdks"),
+                 "--work", str(root / "work"), "--json", str(root / "report.json")],
+                text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
+            self.assertEqual(result.returncode, 0, result.stdout)
+            report = json.loads((root / "report.json").read_text())
+            self.assertEqual(report["source"]["preserved_pex_sha256"],
+                             "69ff5dcfa117074a5ea09b576cd302f7aad4d1c8c67a17ab8c532b97f477d77b")
+            self.assertEqual(report["shipped"]["status"], "pass")
+            self.assertEqual(report["preserved_magic_pex"]["status"], "simulation_complete")
+            self.assertEqual(report["preserved_magic_pex"]["crossing_status"], "incomplete")
+            self.assertNotIn("measurements", report["preserved_magic_pex"])
+            self.assertLess(report["preserved_magic_pex"]["output_windows"]["fall"]["minimum_v"], 0)

@@ -4369,3 +4369,52 @@ supply the original per-cell `.ext`, extraction stdout/exit records, exact GDS,
 netlist, PDK and tool identity files, or explicitly authorize a new observed
 13-cell campaign.  Only then can an immutable identity manifest be generated.
 The historical 13-cell/34-R comparison remains unverified, not passed.
+
+## 2026-12-18 — Wake657 GF180 shipped-cell versus preserved PEX characterization control
+
+Independent diagnostic-only follow-up on main
+`f4f3184ed75f133cc160f3f25e2059b04bc02361`.  No product, PDK, historical
+evidence, threshold, tolerance, fixture, or STA result was changed.  This is
+not an acceptance, parity, stage, freeze, or sign-off claim.
+
+The new `oracle/gf180_liberty_pex_control.py` compares the unchanged shipped
+SPICE leaf with the already-preserved raw Magic NAND2 leaf, using real
+ngspice, the unchanged 50 ps full ramp (20 ps physical 30--70 input slew),
+1 fF load, and the existing 50% delay/30--70 output measurement code.  It
+binds the PEX leaf's declared `VDD VSS ZN A1 A2 VNW VPW` order, rather than
+the shipped leaf's different order.  Raw PEX SHA256 is
+`69ff5dcfa117074a5ea09b576cd302f7aad4d1c8c67a17ab8c532b97f477d77b`.
+
+Reproduction from `packages/pijl-silicon`:
+
+```
+PDK_ROOT=/opt/pdks PYTHONPATH=src PYTHONDONTWRITEBYTECODE=1 \
+  uv run --no-project --with numpy python \
+  oracle/gf180_liberty_pex_control.py --work /tmp/gf180-c03e-final \
+  --json /tmp/gf180-c03e-final.json
+```
+
+Return code 0 means both real simulations produced evidence, not timing
+agreement.  The shipped control exactly reproduces delays
+`109.16185714044301`/`138.6236840385459` ps and signed 30--70 output slews
+`-52.89761633099972`/`73.53706416099338` ps.  The PEX simulation completes,
+but crossing analysis is explicitly incomplete: fall 90% (1.62 V) is absent
+from the historical 300 ps window.  In rise/fall windows its output ranges
+are `0.109498076..2.05847441` V and `-0.262736484..1.43206449` V,
+respectively; fall ends at `1.43206449` V.  PEX deck/log SHA256 values are
+`fa07d813d3a3450b33f0b381ecc69e922a6f7850bf2ea82555a1e9bd2efc2af1`
+and `8ae336432f0fe8a25de8efb7f54a6e45ffe37d26da96ecabab7290ee73eb9464`;
+the generated report has SHA256
+`475913277663ea6dde3e872c8916beea252e9d278c979c9d4aabfbc4a469022f`.
+
+**Disposition:** the junction-bearing layout view does not provide a clean,
+source-faithful explanation or replacement for the Liberty residual under
+this bounded stimulus.  Its non-monotonic/incomplete ideal-load response is
+retained as diagnostic evidence, not normalized into a number or used to fit
+load, stimulus, devices, thresholds, or tolerances.  The pinned upstream
+metadata still contains released tables but no characterization campaign, so
+the concrete Liberty-generator semantics remain unproven.  Smallest next
+owner: upstream GF180 library maintainer/proctor must supply the foundry
+characterization recipe identifying transistor/PEX view, source waveform,
+effective load, and measurement definitions.  Keep all six GF180 sta036f
+metrics RED until then; no further oracle fitting is justified.
