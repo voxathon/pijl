@@ -159,6 +159,7 @@ def test_pdk_parse_cache_reuses_identical_file_and_honours_bypass(monkeypatch):
 def test_gds_adapter_supplies_raw_sources_for_derived_selectors(monkeypatch):
     import numpy as np
     from pijl_silicon.drc import parse_deck
+    from pijl_silicon.drc.derived import source_spec
     from pijl_silicon.pdk import gds_adapter as adapter
 
     class Shape:
@@ -177,14 +178,24 @@ def test_gds_adapter_supplies_raw_sources_for_derived_selectors(monkeypatch):
     class Library:
         pass
 
+    pdk = load("gf180mcu")
+
     class Resolver:
-        spec = type("Spec", (), {"family": "gf180mcuD"})()
         label_sources = set()
         raw_identities = {"NWELL": (21, 0), "l01": (21, 0), "DIFF": (22, 0),
                           "NPLUS": (32, 0), "DUALGATE": (55, 0)}
+        contacts = {}
+        aliases = {}
 
         def __init__(self):
+            # Match the real resolver's read-only source contract. This
+            # synthetic raw layout has no classified cuts, so the installed
+            # wiring declarations cannot fabricate any contact image.
+            self.spec = source_spec(pdk.name, pdk.pdk_root.parent)
             self.raw = None
+
+        def selector(self, name):
+            raise KeyError(name)
 
         def with_geometry(self, raw, labels=None):
             self.raw = raw
@@ -212,7 +223,7 @@ def test_gds_adapter_supplies_raw_sources_for_derived_selectors(monkeypatch):
     monkeypatch.setattr(adapter, "flatten_gds", lambda library, top=None, include_text=False: Layout(), raising=False)
     monkeypatch.setattr(adapter, "convert_to_dbu", lambda layout, target: layout, raising=False)
     monkeypatch.setattr(adapter, "read", lambda source: Library(), raising=False)
-    value = adapter.gds_polygons(load("gf180mcu"), Library(),
+    value = adapter.gds_polygons(pdk, Library(),
                                  parse_deck("rule N width allnwell 860\n"))
     assert value.polygons["allnwell"] == ([0, 0, 230, 300],)
     assert value.ignored_identities == ((999, 99, 1),)
