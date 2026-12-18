@@ -11,17 +11,22 @@ from math import ceil, floor
 
 
 class _ObstacleIndex:
-    """Exact static interval index for the X axis of rectangular blockers.
+    """Exact static 2D bucket index for rectangular blockers.
 
-    A* asks the same blockers about many short candidate edges.  Keeping the
-    rectangles in X order with a max-X1 segment tree avoids scanning every
-    pin, obstruction and routed wire for every edge without changing which
-    rectangles are tested or their spacing/soft-cost semantics.
+    A* asks the same blockers about many short candidate edges.  Rectangles
+    are bucketed on a coarse uniform grid so a query visits only obstacles
+    near the candidate instead of scanning every pin, obstruction and routed
+    wire.  Bucketing is purely an acceleration: every returned obstacle is
+    still subjected to the identical spacing/soft-cost predicates, and the
+    result ordering matches the previous stable X ordering so determinism is
+    preserved.
     """
 
     def __init__(self, obstacles):
         self._items = sorted(enumerate(obstacles),
                              key=lambda item: (box(item[1])[0], item[0]))
+        # Bucket positions address this list directly and sorting them gives
+        # precisely the same stable (x0, original position) output order.
         self._starts = [box(item[1])[0] for item in self._items]
         self._size = 1
         while self._size < len(self._items):
@@ -32,6 +37,23 @@ class _ObstacleIndex:
         for i in range(self._size - 1, 0, -1):
             self._max_end[i] = max(self._max_end[2 * i],
                                    self._max_end[2 * i + 1])
+        self._buckets = {}
+        if self._items:
+            widths = sorted(box(o)[2] - box(o)[0] for _, o in self._items)
+            heights = sorted(box(o)[3] - box(o)[1] for _, o in self._items)
+            self._cell = max(1, max(widths[len(widths) // 2],
+                                    heights[len(heights) // 2]))
+            for pos, (_, obstacle) in enumerate(self._items):
+                r = box(obstacle)
+                cx0 = int(r[0] // self._cell)
+                cx1 = int(r[2] // self._cell)
+                cy0 = int(r[1] // self._cell)
+                cy1 = int(r[3] // self._cell)
+                for cx in range(cx0, cx1 + 1):
+                    for cy in range(cy0, cy1 + 1):
+                        self._buckets.setdefault((cx, cy), []).append(pos)
+        else:
+            self._cell = 1
 
     def candidates(self, lo, hi):
         """Return every obstacle with ``x0 < hi`` and ``x1 > lo``."""
@@ -50,9 +72,35 @@ class _ObstacleIndex:
                 out.append(self._items[left][1])
                 continue
             middle = (left + right) // 2
-            # Reverse push preserves the original stable X ordering.
             stack.append((2 * node + 1, middle, right))
             stack.append((2 * node, left, middle))
+        return out
+
+    def candidates_2d(self, lo, hi, ylo, yhi):
+        """Return obstacles overlapping the X range and Y range (strict).
+
+        An obstacle is returned only when ``x0 < hi and x1 > lo`` and
+        ``y0 < yhi and y1 > ylo``.  This is the exact relevance window the
+        caller's spacing predicate needs; results use the same stable X
+        ordering as ``candidates``.
+        """
+        if not self._items:
+            return ()
+        seen = set()
+        cx0 = int(lo // self._cell)
+        cx1 = int(hi // self._cell)
+        cy0 = int(ylo // self._cell)
+        cy1 = int(yhi // self._cell)
+        for cx in range(cx0, cx1 + 1):
+            for cy in range(cy0, cy1 + 1):
+                for pos in self._buckets.get((cx, cy), ()):
+                    seen.add(pos)
+        out = []
+        for pos in sorted(seen):
+            obstacle = self._items[pos][1]
+            r = box(obstacle)
+            if r[0] < hi and r[2] > lo and r[1] < yhi and r[3] > ylo:
+                out.append(obstacle)
         return out
 
 
@@ -232,8 +280,9 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
         clearance = max(0, round(layers[layer].spacing * unit))
         penalty = 0
         for part in parts:
-            candidates = obstacle_indices[layer].candidates(
-                part[0] - clearance, part[2] + clearance)
+            candidates = obstacle_indices[layer].candidates_2d(
+                part[0] - clearance, part[2] + clearance,
+                part[1] - clearance, part[3] + clearance)
             for obstacle in candidates:
                 if owner(obstacle) is not None and owner(obstacle) == net:
                     continue
