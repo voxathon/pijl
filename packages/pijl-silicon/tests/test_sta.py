@@ -418,6 +418,45 @@ def test_uncovered_setup_endpoint_withholds_whole_design_max_clock(gf_library):
     assert unknown["status"] == "unknown" and unknown["slack_s"] is None
 
 
+def test_one_sided_setup_data_transition_withholds_max_clock(gf_library, monkeypatch):
+    """A rise-only path cannot cover the source's characterized fall setup."""
+    setup_arcs = [arc for arc in gf_library.arcs[(DFF, "D")]
+                  if arc.timing_type.startswith("setup_")]
+    assert {key for arc in setup_arcs for key in arc.constraint} == {
+        "rise_constraint", "fall_constraint"}
+    design = netlist(
+        [("src", GF), ("ff", DFF)],
+        [net("a", {"pin": "a"}, [endpoint("src", "I")]),
+         net("d", endpoint("src", "ZN"), [endpoint("ff", "D")]),
+         net("clk", {"pin": "clk"}, [endpoint("ff", "CLKN")])],
+        ["a", "clk"], [])
+    original_initialize = _Engine.initialize
+
+    def initialize_without_input_fall(self):
+        original_initialize(self)
+        # Model an edge-specific characterization/source without altering the
+        # installed Liberty or inventing a zero-delay falling data path.
+        self.states["a"].rise = None
+
+    monkeypatch.setattr(_Engine, "initialize", initialize_without_input_fall)
+    report = analyze(design, gf_library, input_slew_s=20e-12,
+                     clock_slew_s=20e-12)
+    assert [path["transition"] for path in report["sequential_paths"]] == ["rise"]
+    assert report["setup_endpoint_coverage"]["status"] == "incomplete"
+    assert report["setup_endpoint_coverage"]["missing_endpoints"] == ["ff.D"]
+    assert report["setup_endpoint_coverage"]["missing_checks"] == [
+        {"endpoint": "ff.D", "transition": "fall"}]
+    assert report["max_clock_hz"] is None
+
+    monkeypatch.undo()
+    both = analyze(design, gf_library, input_slew_s=20e-12,
+                   clock_slew_s=20e-12)
+    assert {path["transition"] for path in both["sequential_paths"]} == {"rise", "fall"}
+    assert both["setup_endpoint_coverage"]["status"] == "complete"
+    assert both["setup_endpoint_coverage"]["missing_checks"] == []
+    assert both["max_clock_hz"] is not None
+
+
 @pytest.mark.slow
 def test_extracted_null_rc_is_explicit_error_not_zero(gf_library):
     design = netlist([("u", GF)], [net("a", {"pin": "a"}, [endpoint("u", "I")]),

@@ -776,26 +776,34 @@ class _Engine:
                                 latch=latch,
                                 timing_assumption=("transparent latch: no time borrowing/window constraints; arrival+setup is not a max-clock bound" if latch else None))
                     sequential_paths.append(path)
-        setup_endpoints = sorted(
-            f"{cell}.{pin}" for (kind, pin), arcs in self.library.arcs.items()
-            if any(arc.timing_type.startswith("setup_") for arc in arcs)
+        setup_checks = sorted({
+            (f"{cell}.{pin}", transition.rsplit("_", 1)[0])
+            for (kind, pin), arcs in self.library.arcs.items()
+            for arc in arcs if arc.timing_type.startswith("setup_")
+            for transition, table in arc.constraint.items()
+            if table is not None
             for cell, cell_kind in self.netlist.cells.items()
-            if cell_kind == kind and not self._latch(cell))
+            if cell_kind == kind and not self._latch(cell)})
+        setup_endpoints = sorted({endpoint for endpoint, _ in setup_checks})
         bounded = [path for path in sequential_paths if path["required_period_s"] is not None]
+        covered_checks = {(item["endpoint"], item["transition"]) for item in bounded}
+        missing_checks = [{"endpoint": endpoint, "transition": transition}
+                          for endpoint, transition in setup_checks
+                          if (endpoint, transition) not in covered_checks]
         covered_endpoints = {item["endpoint"] for item in bounded}
-        missing_endpoints = [endpoint for endpoint in setup_endpoints
-                             if endpoint not in covered_endpoints]
+        missing_endpoints = sorted({item["endpoint"] for item in missing_checks})
         for endpoint in missing_endpoints:
             self.diagnostic("missing_setup_path",
-                            f"{endpoint}: no launch-to-setup timing path; whole-design max clock is unknown",
+                            f"{endpoint}: one or more characterized data transitions have no launch-to-setup timing path; whole-design max clock is unknown",
                             endpoint=endpoint)
-        setup_coverage = {"status": "complete" if not missing_endpoints else "incomplete",
+        setup_coverage = {"status": "complete" if not missing_checks else "incomplete",
                           "expected_endpoints": setup_endpoints,
                           "covered_endpoints": sorted(covered_endpoints & set(setup_endpoints)),
-                          "missing_endpoints": missing_endpoints}
+                          "missing_endpoints": missing_endpoints,
+                          "missing_checks": missing_checks}
+        required = bounded[0]["required_period_s"] if bounded and not missing_checks else None
         bounded.sort(key=lambda path: (-path["required_period_s"], path["endpoint"], path["transition"]))
         critical = bounded[0] if bounded else (candidates[0] if candidates else None)
-        required = bounded[0]["required_period_s"] if bounded and not missing_endpoints else None
         if critical is None and (self.netlist.cells or self.netlist.outputs):
             self.diagnostic("no_critical_path",
                             "No timed output, sequential endpoint, or flagged cartoon path is available; critical delay is unknown")
