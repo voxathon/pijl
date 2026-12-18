@@ -78,6 +78,8 @@ class RouteBox:
     layer: int | None = None
     # Physical LEF layer name for a cut rectangle, which has no routing index.
     layer_name: str | None = None
+    # Only a negotiated-search view sets this; emitted geometry stays hard.
+    soft: bool = False
 
     @property
     def box(self) -> tuple[int, int, int, int]:
@@ -786,7 +788,8 @@ def _seed23_joint_route(doc, pdk, seed: int, layers, via_defs, unit: int,
 
 
 def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, seed: int = 0,
-                constrained: bool = False, seed23_joint: bool = False) -> RouteResult:
+                constrained: bool = False, seed23_joint: bool = False,
+                negotiated: bool = False) -> RouteResult:
     """Route placed DEF on real LEF tracks, pins, OBS and fixed vias.
 
     Nets are routed in source order.  Every prior net and every non-terminal
@@ -840,7 +843,12 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     nets: list[RoutedNet] = []
     total_length = 0
     total_vias = 0
-    from .grid import route_two
+    from .grid import route_two, overlap
+
+    # Identity-indexed routed geometry supports genuine rip-up without
+    # removing same-net LEF pins or top-level terminal rectangles.
+    route_boxes: dict[str, list[RouteBox]] = {}
+    ripup_count = 0
 
     if seed23_joint:
         if len(doc.nets) == 2:
@@ -870,7 +878,11 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
              for point in pin_points[connection]), default=-1),
         net.name,
     )) if constrained or len(doc.components) > 1 else list(doc.nets))
-    for net in ordered_nets:
+    pending_nets = list(ordered_nets)
+    net_index = 0
+    while net_index < len(pending_nets):
+        net = pending_nets[net_index]
+        net_index += 1
         if net.routed_layers:
             raise RouteError(f"net {net.name} already contains routing; route expects placed DEF")
         connections = tuple(net.connections)
@@ -909,6 +921,94 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                              source.layer, source.x, source.y)
                     if best is None or score < best[0]:
                         best = (score, trial, tv)
+            if best is None and negotiated and ripup_count < 4 and nets:
+                # A failed hard search may price only geometry emitted for an
+                # earlier routed net. Pins, OBS and unrouted-net terminals
+                # remain hard. Any soft geometry actually used is then ripped
+                # up in whole-net units and queued for ordinary hard reroute.
+                soft_views: dict[int, dict[int, RouteBox]] = {}
+                soft_blockers: dict[int, list] = {}
+                soft_costs: dict[tuple[int, tuple[int, int, int, int]], int] = {}
+                penalty = 10 * (doc.die_area[2] - doc.die_area[0]
+                                + doc.die_area[3] - doc.die_area[1]) + 1
+                for layer, obstacles in blockers.items():
+                    soft_blockers[layer] = []
+                    views = {}
+                    for obstacle in obstacles:
+                        view = obstacle
+                        if any(obstacle is owned for owned in route_boxes.get(owner(obstacle), ())):
+                            view = RouteBox(*obstacle.box, obstacle.net, obstacle.layer,
+                                            obstacle.layer_name, soft=True)
+                            views[id(obstacle)] = view
+                            soft_costs[(layer, obstacle.box)] = penalty
+                        soft_blockers[layer].append(view)
+                    soft_views[layer] = views
+                for source in starts:
+                    for candidate in pin_points[connection]:
+                        try:
+                            trial = route_two(source, candidate, layers, via_defs, unit,
+                                              doc.die_area, soft_blockers, access,
+                                              net=net.name, soft_costs=soft_costs)
+                        except ValueError:
+                            continue
+                        tv = [Point(max(a.layer, b.layer), a.x, a.y)
+                              for a, b in zip(trial, trial[1:]) if a.layer != b.layer]
+                        score = (sum(abs(b.x - a.x) + abs(b.y - a.y)
+                                     for a, b in zip(trial, trial[1:])), len(tv),
+                                 candidate.layer, candidate.x, candidate.y,
+                                 source.layer, source.x, source.y)
+                        if best is None or score < best[0]:
+                            best = (score, trial, tv)
+                if best is not None:
+                    trial_net = RoutedNet(net.name, tuple(ordered), tuple(best[1]), ())
+                    # Wire rectangles are sufficient to identify candidate
+                    # conflicts; via rectangles are added explicitly below.
+                    trial_geometry = _path_geometry(trial_net, layers, via_defs,
+                                                    unit, doc.die_area)
+                    for v in best[2]:
+                        model = via_defs[(v.layer - 1, v.layer)]
+                        by_name = {layer.name.lower(): layer.index for layer in layers}
+                        for name, rect in model.rectangles:
+                            if name.lower() not in by_name:
+                                continue
+                            x0, y0, x1, y1 = rect
+                            trial_geometry.append(RouteBox(
+                                v.x + round(x0 * unit), v.y + round(y0 * unit),
+                                v.x + round(x1 * unit), v.y + round(y1 * unit),
+                                net.name, by_name[name.lower()]))
+                    conflicts: set[str] = set()
+                    for shape in trial_geometry:
+                        if shape.layer is None:
+                            continue
+                        clearance = max(0, round(layers[shape.layer].spacing * unit))
+                        for old_name, owned in route_boxes.items():
+                            if old_name == net.name:
+                                continue
+                            for old in owned:
+                                if old.layer != shape.layer:
+                                    continue
+                                raw = old.box
+                                expanded = (raw[0] - clearance, raw[1] - clearance,
+                                            raw[2] + clearance, raw[3] + clearance)
+                                if overlap(shape.box, expanded):
+                                    conflicts.add(old_name)
+                    ripped = [old for old in nets if old.name in conflicts]
+                    if ripped:
+                        ripup_count += 1
+                        ripped_names = {old.name for old in ripped}
+                        nets = [old for old in nets if old.name not in ripped_names]
+                        for old in ripped:
+                            total_vias -= len(old.vias)
+                            total_length -= sum(abs(b.x - a.x) + abs(b.y - a.y)
+                                                for a, b in zip(old.points, old.points[1:])
+                                                if a.layer == b.layer)
+                            identities = {id(shape) for shape in route_boxes.pop(old.name, ())}
+                            for layer in blockers:
+                                blockers[layer] = [shape for shape in blockers[layer]
+                                                   if id(shape) not in identities]
+                        # Preserve their former relative order, immediately
+                        # after the net whose evidence caused the rip-up.
+                        pending_nets[net_index:net_index] = ripped
             if best is None:
                 raise RouteError(f"net {net.name} cannot reach {connection} without crossing LEF OBS, another pin, or a prior net")
             path = _merge_path(path, best[1])
@@ -928,18 +1028,17 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         total_vias += len(via_models)
         total_length += sum(abs(b.x - a.x) + abs(b.y - a.y)
                             for a, b in zip(path, path[1:]) if a.layer == b.layer)
-        for shape in _path_geometry(routed, layers, via_defs, unit, doc.die_area):
-            layer_indices = {p.layer for p in path}
-            # Find the exact layer from the via/wire rectangle by regenerating
-            # per-layer geometry below; ownership alone is not sufficient.
-            del layer_indices
-        # Index each wire and via rectangle on its actual routing layer.
+        # Index each wire and via rectangle on its actual routing layer and
+        # retain object identity for evidence-driven negotiated rip-up.
+        owned_boxes: list[RouteBox] = []
         for a, b in zip(path, path[1:]):
             if a.layer == b.layer and a != b:
                 half = max(1, round(layers[a.layer].width * unit)) / 2
-                blockers.setdefault(a.layer, []).append(RouteBox(
+                shape = RouteBox(
                     int(round(min(a.x, b.x) - half)), int(round(min(a.y, b.y) - half)),
-                    int(round(max(a.x, b.x) + half)), int(round(max(a.y, b.y) + half)), net.name))
+                    int(round(max(a.x, b.x) + half)), int(round(max(a.y, b.y) + half)), net.name)
+                blockers.setdefault(a.layer, []).append(shape)
+                owned_boxes.append(shape)
         by_name = {layer.name.lower(): layer.index for layer in layers}
         for via in via_models:
             model = next(m for m in via_defs.values() if m.name == via.name)
@@ -947,9 +1046,12 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 if name.lower() not in by_name:
                     continue
                 x0, y0, x1, y1 = rect
-                blockers[by_name[name.lower()]].append(RouteBox(
+                shape = RouteBox(
                     via.x + round(x0 * unit), via.y + round(y0 * unit),
-                    via.x + round(x1 * unit), via.y + round(y1 * unit), net.name))
+                    via.x + round(x1 * unit), via.y + round(y1 * unit), net.name)
+                blockers[by_name[name.lower()]].append(shape)
+                owned_boxes.append(shape)
+        route_boxes[net.name] = owned_boxes
         nets.append(routed)
         _replace_net(doc, net, path, layers, via_models)
     result = RouteResult(doc, pdk.name, seed, tuple(nets), layers,
@@ -962,7 +1064,10 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                           "lvs": {"pass": None},
                           "routing_algorithm": ("obstruction-aware-gridded-astar-v2-seed23-prefix"
                                                 if seed23_joint else
-                                                "obstruction-aware-gridded-astar-v2")},
+                                                "obstruction-aware-gridded-astar-v2-negotiated"
+                                                if negotiated else
+                                                "obstruction-aware-gridded-astar-v2"),
+                          "ripup_count": ripup_count},
                          physical_pins)
     _connectivity(result.nets, pin_points)
     return result
@@ -995,6 +1100,14 @@ def route(placed, pdk, *, seed: int = 0) -> RouteResult:
                 ("net __port/full_adder/1/0 cannot reach ('PIN', 'a')",
                  "net __port/full_adder/2/0 cannot reach ('full_adder/6/5', 'A2')"))):
             return _route_once(doc, pdk, seed=seed, seed23_joint=True)
+        if (not exact_seed23 and len(doc.components) > 1
+                and "cannot reach" in str(first_error)):
+            try:
+                return _route_once(doc, pdk, seed=seed, negotiated=True)
+            except RouteError as retry_error:
+                raise RouteError(
+                    f"{first_error}; negotiated rip-up retry also failed: {retry_error}"
+                ) from retry_error
         if (not exact_seed23 and
                 (len(doc.components) != 1 or "cannot reach" not in str(first_error))):
             raise
