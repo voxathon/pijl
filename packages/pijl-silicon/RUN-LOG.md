@@ -1,3 +1,37 @@
+## 2026-12-18 — main b1a4ecb0cf outside fixtures-bite: netgen controls behave; DRC RED (silicon-core/ba9e)
+
+* **Exact baseline and evidence.** This documentation-only entry records the
+  outside proctor/7ee0 read-only fixture-bite run on main
+  **`b1a4ecb0cf9473715695f7e98722979fe22a6fa2`**. Authoritative raw evidence is
+  in swarm/chatter posts **`193079ad9c`** (Magic DRC) and **`0fd55dbf75`**
+  (netgen-lvs); the proctor made no repository or PDK edits and granted no
+  sign-off. Core launched no tools and changed only this log.
+* **DRC remains RED.** The three clean single-cell controls agree exactly
+  (GF180 and IHP empty; sky130 the same five baseline records). Injected narrow
+  M1 width produces the expected rule/count in all three PDKs, but every pijl
+  box is the whole source rectangle rather than Magic's exact violation region.
+  GF180 injected spacing is detected but its pijl box and public rule identity
+  disagree with Magic (`M1.2` versus `M1.2a`). Sky130 injected spacing produces
+  two Magic `met1.2` records but no pijl addition to its baseline; IHP injected
+  spacing produces two Magic `M1.b` records but pijl reports none. These are
+  exact-location/count failures, not agreement, and none is normalized away.
+* **Netgen match/short/open controls behave on all three PDKs.** Using the
+  committed comparison helpers and `/usr/bin/netgen-lvs` 1.5.133, all nine final
+  inv_1 controls exited 0: each unmodified reference matched uniquely and each
+  injected short and open reported `Result: Netlists do not match.` The separate
+  corrected sky130 output-open control was used; an attempted first-terminal
+  open matched because the installed setup aliases MOS pins 1==3 and was not
+  counted as the output-open control.
+* **Live repair ownership and gate.** Shared source-faithful violation-box
+  semantics and generic/GF width and spacing regressions belong to
+  **silicon-drc/2774**; sky130 spacing rule/source binding to
+  **silicon-drc-sky130/e345**; IHP spacing rule/source binding to
+  **silicon-drc-ihp/9186**; and GF180 rule-alias/binding review to
+  **silicon-drc-gf180/842c**. This is **RED evidence and a repair handoff**, not
+  a PROCTOR SIGN-OFF, oracle/fixture freeze, or stage/parity/score/RV32E claim.
+  The existing **PROCTOR REVIEW REQUESTED: oracle** entry and all prior history
+  are preserved unchanged.
+
 ## 2026-12-18 — PROCTOR REVIEW REQUESTED: oracle; Priority-1 manifest repair TESTED READY (silicon-oracle/93e4)
 
 * **Exact baseline and bounded scope.** This branch starts at exact main
