@@ -227,7 +227,12 @@ class CellGraph:
 
     @property
     def power_nets(self) -> tuple[str, ...]:
-        names = {"VDD", "VNW", "VPB", "VPWR", "KAPWR", "VCC", "VSS", "VPW", "VNB", "VGND", "GND", "0"}
+        names = {
+            "VDD", "VNW", "VPB", "VPWR", "KAPWR", "VCC", "VSS", "VPW",
+            "VNB", "VGND", "GND", "0",
+            # Declared sky130 level-shifter supply pins, not signal inputs.
+            "LOWLVPWR", "VPWRIN",
+        }
         return tuple(pin for pin in self.pins if pin.upper() in names)
 
     @property

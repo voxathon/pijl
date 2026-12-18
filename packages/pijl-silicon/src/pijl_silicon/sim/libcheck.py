@@ -55,7 +55,7 @@ def _liberty_supplies(library, graph) -> dict[str, int]:
         if attribute.name != "voltage_map":
             continue
         name, value = attribute.value.split(",", 1)
-        pin = names.get(name.strip().upper())
+        pin = names.get(name.strip().strip('"').upper())
         if pin is not None:
             supplies[pin] = 1 if float(value.strip()) > 0.0 else 0
     return supplies
