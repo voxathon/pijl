@@ -370,7 +370,8 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
         candidates = []
         resources = {}
         shapes_by_net = {}
-        for net in doc.nets:
+        net_start = __import__("time").monotonic()
+        for net_index, net in enumerate(doc.nets, 1):
             other_shapes = {name: shapes for name, shapes in previous.items()
                             if name != net.name}
             result = _route_once(doc, pdk, seed=seed,
@@ -378,6 +379,15 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
                 routing_cache=cache, soft_routes=other_shapes, only_net=net.name)
             if len(result.nets) != 1:
                 raise RouteError("negotiated production route returned partial nets")
+            if __import__("os").environ.get("PIJL_NEGOTIATION_NET_LEDGER"):
+                import json
+                import time
+                print(json.dumps({"iteration": iteration + 1,
+                                  "net_index": net_index,
+                                  "net_count": len(doc.nets),
+                                  "net": net.name,
+                                  "net_seconds": time.monotonic() - net_start}), flush=True)
+                net_start = time.monotonic()
             # _route_once currently routes the complete document.  Select this
             # net, but its all-other soft geometry remains exactly the prior
             # complete iteration.  Subsequent nets see the updated candidate.
