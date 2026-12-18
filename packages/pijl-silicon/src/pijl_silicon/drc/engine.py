@@ -1093,7 +1093,29 @@ def check_overhang(a: np.ndarray, b: np.ndarray, distance: int, *, option: str =
 
 
 def check_extend(a: np.ndarray, b: np.ndarray, distance: int, *, option: str = "") -> list[dict[str, Any]]:
-    return _outward_violations(a, b, distance, option=option)
+    """Magic ``extend``/``edge4way`` extension at operand boundaries.
+
+    ``DRCtech.c:drcExtend`` installs the forward rule only for a tile in the
+    second operand set butting a tile in the first set.  It does not install a
+    trigger around an isolated first-operand shape.  In particular, a contact
+    or tap residue represented in ``a`` must actually touch ``b``; merely
+    having ``b`` elsewhere in the layout is not a butting-tap extension rule.
+    """
+    raw = _outward_violations(a, b, distance, option=option)
+    selected = []
+    for diagnostic in raw:
+        x0, y0, x1, y1 = diagnostic["bbox"]
+        if y0 == y1:
+            x = (x0 + x1) / 2
+            inside = 1 if _point_covered(a, x, y0 + 0.5) else -1
+            if _point_covered(b, x, y0 - inside * 0.5):
+                selected.append(diagnostic)
+        else:
+            y = (y0 + y1) / 2
+            inside = 1 if _point_covered(a, x0 + 0.5, y) else -1
+            if _point_covered(b, x0 - inside * 0.5, y):
+                selected.append(diagnostic)
+    return selected
 
 
 def check_directional_surround(inner: np.ndarray, outer: np.ndarray, distance: int,
