@@ -108,6 +108,7 @@ class RouteResult:
     layers: tuple[RoutingLayer, ...]
     metrics: dict[str, object]
     physical_pins: tuple[PhysicalPin, ...] = ()
+    physical_access: tuple = ()
 
     def json(self) -> str:
         """Canonical, human-readable routing report (LF line endings)."""
@@ -1014,6 +1015,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                     via.x + round(x1 * unit), via.y + round(y1 * unit), net.name))
         nets.append(routed)
         _replace_net(doc, net, path, layers, via_models)
+    from . import source as source_geometry
     result = RouteResult(doc, pdk.name, seed, tuple(nets), layers,
                          {"wirelength_um": total_length / unit,
                           "wirelength_dbu": total_length,
@@ -1025,7 +1027,9 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                           "routing_algorithm": ("obstruction-aware-gridded-astar-v2-seed23-prefix"
                                                 if seed23_joint else
                                                 "obstruction-aware-gridded-astar-v2")},
-                         physical_pins)
+                         physical_pins,
+                         physical_access=source_geometry.physical_access(
+                             doc, physical_pins, pdk))
     _connectivity(result.nets, pin_points)
     return result
 
