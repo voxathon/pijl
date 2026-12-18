@@ -2265,13 +2265,13 @@ def test_real_sky130_routed_v2_wrapper_binds_lef_well_supplies(tmp_path):
     placed = def_io.parse(text(place(process, design, seed=0)))
     routed = route_file(placed, process, seed=0, gds_output=tmp_path / "routed.gds")
     result = extract(tmp_path / "routed.gds", process, top="inverter")
-    assert result.ports == ("VSS", "VDD", "y", "a")
+    assert result.ports == ("VSS", "VDD", "Y", "A")
     assert [device.terminals for device in result.devices] == [
-        ("y", "a", "VSS", "VSS"),
-        ("y", "a", "VDD", "VDD"),
+        ("Y", "A", "VSS", "VSS"),
+        ("Y", "A", "VDD", "VDD"),
     ]
-    assert [net["name"] for net in result.nets] == ["VSS", "VDD", "y", "a"]
-    assert all("w=0.65u" in line or "w=0.42u" in line
+    assert [net["name"] for net in result.nets] == ["VSS", "VDD", "Y", "A"]
+    assert all("w=0.65 " in line or "w=0.42 " in line
                for line in result.spice().splitlines() if line.startswith("M"))
 
 
