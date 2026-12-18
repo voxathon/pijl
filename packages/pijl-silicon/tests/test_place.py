@@ -670,3 +670,68 @@ def test_ihp_large_generic_ladder_is_legal_and_byte_deterministic(design_name, s
     assert result.dumps_def() == again.dumps_def()
     assert validity(result)["valid"], validity(result)["errors"]
     assert validity(again)["valid"], validity(again)["errors"]
+
+
+def test_placement_evidence_covers_exact_active_ladder_and_preserves_unchanged_cases():
+    from pijl_silicon.place.evidence.matrix import PDKS, SEED, cases, summarize
+
+    selected = cases(ROOT)
+    manifest = json.loads((ROOT / "designs/manifest.json").read_text())
+    active = [entry["name"] for entry in manifest["designs"]
+              if entry.get("status") == "active" and entry["name"] != "rv32e"]
+    assert len(selected) == len(active) * len(PDKS) == 33
+    assert [(case["design"], case["pdk"]) for case in selected] == [
+        (design, pdk) for design in active for pdk in PDKS]
+    assert len({case["sha256"] for case in selected}) == len(selected)
+    for case in selected:
+        source = ROOT / case["source"]
+        import hashlib
+        assert hashlib.sha256(source.read_bytes()).hexdigest() == case["sha256"]
+        versions = sorted(source.parent.parent.glob(f"v*/{case['pdk']}.json"),
+                          key=lambda path: int(path.parent.name[1:]))
+        if versions:
+            assert source == versions[-1]
+        assert SEED == 23
+
+    def row(name, valid=True, improved=True):
+        flags = {key: improved for key in
+                 ("hpwl_decreased", "estimated_max_decreased", "estimated_mean_decreased")}
+        return {"design": name, "pdk": "gf180mcu", "validity": {"valid": valid},
+                "initial_final": flags}
+
+    summary = summarize([row("better"), row("flat", improved=False),
+                         {"design": "broken", "pdk": "sky130", "error": "exact failure"}])
+    assert summary["cases"] == 3 and summary["completed"] == 2
+    assert summary["errors"] == 1 and summary["valid"] == 2
+    assert summary["all_metrics_decreased"] == 1
+    assert summary["unchanged_or_regressed"] == ["flat/gf180mcu"]
+    assert summary["failed_cases"] == ["flat/gf180mcu", "broken/sky130"]
+
+
+def test_committed_seed23_matrix_is_complete_and_honest_about_flat_cases():
+    source = ROOT / "src/pijl_silicon/place/evidence/seed23_matrix.json"
+    report = json.loads(source.read_text())
+    assert report["format"] == "pijl-silicon-placement-evidence"
+    assert report["version"] == 1 and report["complete"] is True
+    assert report["seed"] == 23 and report["iterations"] == 200
+    assert report["summary"]["cases"] == report["summary"]["valid"] == 33
+    assert report["summary"]["all_metrics_decreased"] == 25
+    assert report["summary"]["unchanged_or_regressed"] == [
+        "inverter/gf180mcu", "inverter/sky130", "inverter/ihp-sg13g2",
+        "nand2/gf180mcu", "nand2/sky130", "nand2/ihp-sg13g2",
+        "half_adder/gf180mcu", "half_adder/ihp-sg13g2"]
+    assert len(report["cases"]) == 33
+    for case in report["cases"]:
+        assert case["validity"]["valid"], (case["design"], case["pdk"])
+        points = case["checkpoints"]
+        assert points[-1]["elapsed_s"] >= points[0]["elapsed_s"] >= 0
+        assert case["runtime_s"]["placement"] >= points[-1]["elapsed_s"]
+        final = points[-1]
+        assert final["hpwl_2x_dbu"] == case["recomputed_final"]["hpwl_2x_dbu"]
+        assert final["congestion"]["estimated_max"] == case["recomputed_final"]["estimated_max"]
+        assert final["congestion"]["estimated_mean"] == case["recomputed_final"]["estimated_mean"]
+        if case["cells"] > 2:
+            initial = points[0]
+            assert final["hpwl_2x_dbu"] < initial["hpwl_2x_dbu"]
+            assert final["congestion"]["estimated_max"] < initial["congestion"]["estimated_max"]
+            assert final["congestion"]["estimated_mean"] < initial["congestion"]["estimated_mean"]
