@@ -419,6 +419,7 @@ def test_real_gf180_routed_inverter_devices_connectivity_and_rc(tmp_path):
     from pijl_silicon.place import place
     from pijl_silicon.place.defout import text as def_text
     from pijl_silicon.route import route_file
+    from pijl_silicon.route import route_file
     from pijl_silicon.extract.rc import extract_routed_rc
 
     process = pdk.load("gf180mcu")
@@ -486,6 +487,7 @@ def test_real_sky130_routed_inverter_devices_vias_and_rc(tmp_path):
 
     from pijl_silicon.place import place
     from pijl_silicon.place.defout import text as def_text
+    from pijl_silicon.route import route_file
     from pijl_silicon.route import route_file
     from pijl_silicon.extract.rc import extract_routed_rc
 
@@ -1715,3 +1717,101 @@ def test_real_routed_same_drawing_plane_supply_controls_unchanged(tmp_path, fami
     with pytest.raises(RcExtractionError, match="placed LEF rectangle is not fully present"):
         extract_routed_rc(replace(routed, physical_pins=(moved,) + pins[1:]),
                           source, process)
+
+
+@pytest.mark.slow
+def test_real_ihp_routed_magic_child_signal_pin_mapping_has_exact_controls(tmp_path):
+    """Magic child A/Y are placed LEF terminals, not route RC vertices."""
+    import importlib
+    import subprocess
+    from pijl_silicon.extract.magic_coupling import apply_magic_coupling
+    from pijl_silicon.extract.magic_nodes import (
+        MagicNodeMapError, map_magic_nodes_to_routed_rc, mapping_failures)
+    from pijl_silicon.extract.rc import extract_routed_rc
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text as def_text
+    D = importlib.import_module("pijl_silicon.io.def")
+    from pijl_silicon.route import route_file
+    p = pdk.load("ihp-sg13g2")
+    design = json.loads((Path(__file__).parents[1] / "designs/inverter/v1/generic.json").read_text())
+    doc = D.parse(def_text(place(p, design, seed=0, iterations=0)))
+    gds = tmp_path / "inverter.gds"
+    result = route_file(doc, p, seed=0, gds_output=gds,
+                        def_output=tmp_path / "inverter.def")
+    script = (
+        f"gds read {{{gds.resolve()}}}\n"
+        "load inverter\nselect top cell\nextract do coupling\nextract all\n"
+        'puts "ORACLE_EXTRACT_END"\nquit -noprompt\n')
+    run = subprocess.run(
+        ["magic", "-dnull", "-noconsole", "-rcfile", str(p.oracle["magic_rc"])],
+        input=script, text=True, capture_output=True, cwd=tmp_path,
+        env={**os.environ, "PDK_ROOT": os.environ.get("PDK_ROOT", "/opt/pdks")},
+        timeout=180)
+    assert run.returncode == 0 and "ORACLE_EXTRACT_END" in run.stdout, run.stdout + run.stderr
+    ext = (tmp_path / "inverter.ext").read_text()
+    rc = extract_routed_rc(result, gds, p)
+    mapped = map_magic_nodes_to_routed_rc(result, gds, p, ext)
+    assert mapped["sg13g2_inv_1_0/A"] == ("__port/inverter/1/0",
+                                          "__port/inverter/1/0:p0")
+    assert mapped["sg13g2_inv_1_0/Y"] == ("__port/inverter/2/0",
+                                          "__port/inverter/2/0:p0")
+    assert mapping_failures(ext, mapped) == []
+    applied = apply_magic_coupling(rc, ext, mapped)
+    assert len(applied["coupling_capacitances"]) == 3
+    assert applied["coupling_capacitances"][2]["capacitance_farad"] == -5.75504e-15
+
+    # Moving the Magic representative off its source LEF box must not alias a
+    # neighbouring net or invoke a coordinate tolerance.
+    moved = ext.replace('node "sg13g2_inv_1_0/A" 0 0 310 1520 m1',
+                        'node "sg13g2_inv_1_0/A" 0 0 300 1520 m1')
+    assert moved != ext
+    with pytest.raises(MagicNodeMapError, match="sg13g2_inv_1_0/A"):
+        apply_magic_coupling(rc, moved,
+                             map_magic_nodes_to_routed_rc(result, gds, p, moved))
+    # A wrong child-id/origin or source layer must not justify A by spelling.
+    wrong_instance = ext.replace("sg13g2_inv_1_0/A", "absent_0/A")
+    wrong_layer = ext.replace('node "sg13g2_inv_1_0/A" 0 0 310 1520 m1',
+                              'node "sg13g2_inv_1_0/A" 0 0 310 1520 m2')
+    for bad in (wrong_instance, wrong_layer):
+        bad_map = map_magic_nodes_to_routed_rc(result, gds, p, bad)
+        assert "sg13g2_inv_1_0/A" not in bad_map
+        assert len(mapping_failures(bad, bad_map)) == 3
+
+
+@pytest.mark.slow
+def test_real_gf180_and_sky130_signal_pin_mapping_controls(tmp_path):
+    """Same placed-source path works without changing established mappings."""
+    import importlib
+    import subprocess
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text as def_text
+    from pijl_silicon.extract.magic_nodes import map_magic_nodes_to_routed_rc
+    D = importlib.import_module("pijl_silicon.io.def")
+    from pijl_silicon.route import route_file
+    for family, macro, node in (
+        ("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__inv_1", "inv_1_0/I"),
+        ("sky130", "sky130_fd_sc_hd__inv_1", "sky130_fd_sc_hd__inv_1_0/A"),
+    ):
+        p = pdk.load(family)
+        design = json.loads((Path(__file__).parents[1] / "designs/inverter/v1/generic.json").read_text())
+        doc = D.parse(def_text(place(p, design, seed=0, iterations=0)))
+        gds = tmp_path / f"{family}.gds"
+        result = route_file(doc, p, seed=0, gds_output=gds)
+        script = (
+            f"gds read {{{gds.resolve()}}}\n"
+            "load inverter\nselect top cell\nextract do coupling\nextract all\n"
+            'puts "ORACLE_EXTRACT_END"\nquit -noprompt\n')
+        run = subprocess.run(
+            ["magic", "-dnull", "-noconsole", "-rcfile", str(p.oracle["magic_rc"])],
+            input=script, text=True, capture_output=True, cwd=tmp_path,
+            env={**os.environ, "PDK_ROOT": os.environ.get("PDK_ROOT", "/opt/pdks")},
+            timeout=180)
+        assert run.returncode == 0 and "ORACLE_EXTRACT_END" in run.stdout
+        ext = (tmp_path / "inverter.ext").read_text()
+        mapped = map_magic_nodes_to_routed_rc(result, gds, p, ext)
+        assert node in mapped, (family, mapped)
+        moved = ext.replace(f'node "{node}"', f'node "moved/{node.rsplit("/", 1)[1]}"', 1)
+        assert "moved/" in moved
+        moved_map = map_magic_nodes_to_routed_rc(result, gds, p, moved)
+        assert not any(name.startswith("moved/") for name in moved_map)
+        (tmp_path / "inverter.ext").unlink()
