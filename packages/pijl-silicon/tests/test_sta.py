@@ -5,6 +5,14 @@ These are table/graph checks only: no ngspice agreement or stage-green claim.
 Bounded triage disposition on exact main
 5c7da44c585d3a982812d4c289dc7d974af8e8d3 (sta/58ad; evidence only):
 
+* Reproduction from ``packages/pijl-silicon`` used
+  ``PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1
+  UV_PROJECT_ENVIRONMENT=$XDG_CACHE_HOME/sta58ad-uv uv run --project ../..
+  --frozen --group dev pytest -q tests/test_sta.py --tb=short``.
+  The real probes used the same environment/PYTHONPATH=src with
+  ``python oracle/extracted_sta_ngspice.py evidence <work> --json
+  <work>/comparison.json`` and ``python
+  evidence/sta/runs/sta036f/probe.py <work> sta58ad all ihp-sg13g2``.
 * The stale-audit paths ``sta/ngspice.py`` and ``oracle/sta_reference.py`` do
   not exist in this tree or any ref.  The orchestrator confirmed that there is
   no missing reproducer.  No alias was invented.
@@ -24,8 +32,9 @@ Bounded triage disposition on exact main
 * The fresh routed GF180 inverter extraction has eight top-level coupling
   records, all with a VDD/VSS endpoint.  Its signal nets have no coupling
   records and the rail nets are excluded by source-declared POWER/GROUND
-  alignment.  There is no complete/extracted identity for a ninth record;
-  forcing the expected 12 would suppress real source facts rather than fix STA.
+  alignment.  There is no complete/extracted identity for the four additional records
+  needed to force the expected 12; doing so would suppress real source facts
+  rather than fix STA.
 * The two sky130 failures reach the extractor's physical VGND terminal source
   composite check.  ``evidence/route/SKY130_SOURCE_IDENTITY_BLOCKER.md`` owns
   that boundary; STA must not drop the signal load or relax geometry.
