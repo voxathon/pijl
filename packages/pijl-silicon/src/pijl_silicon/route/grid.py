@@ -32,7 +32,7 @@ def _point(value):
 
 
 def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=None,
-              soft_costs=None):
+              soft_costs=None, negotiated=False):
     """Find one shortest deterministic path, raising when none exists.
 
     ``access`` contains ``(layer_index, rectangle)`` pairs belonging to the
@@ -69,6 +69,13 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
         ys = sorted(grid_y)
         coords[layer.index] = (xs, ys, {x: i for i, x in enumerate(xs)},
                                {y: i for i, y in enumerate(ys)})
+    if not hasattr(blockers, "get"):
+        grouped = {}
+        for obstacle in blockers:
+            layer = getattr(obstacle, "layer", None)
+            if layer is not None:
+                grouped.setdefault(layer, []).append(obstacle)
+        blockers = grouped
     access = {(l, tuple(b)) for l, b in access}
     by_name = {x.name.lower(): x.index for x in layers}
 
@@ -168,9 +175,18 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
                 if overlap(part, other):
                     # Only explicitly marked routed-net geometry may be priced
                     # during negotiated search.  Pins and OBS remain hard.
-                    if soft_costs is not None and getattr(obstacle, "soft", False):
-                        penalty += soft_costs.get((layer, raw), 0)
-                        continue
+                    if getattr(obstacle, "soft", False):
+                        if negotiated:
+                            # PathFinder: (base + history) * (1 + present).
+                            # Present is the current number of other-net uses;
+                            # add history independently for each occupied shape.
+                            penalty += (round(layers[layer].pitch * unit) *
+                                        (1 + obstacle.history) *
+                                        (1 + obstacle.present))
+                            continue
+                        if soft_costs is not None:
+                            penalty += soft_costs.get((layer, raw), 0)
+                            continue
                     return None
         return penalty
 
