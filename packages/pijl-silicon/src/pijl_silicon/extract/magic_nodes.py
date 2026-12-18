@@ -274,7 +274,7 @@ def _source_pin_at_point(pin, point, polygons_by_identity, unit, layout, pdk):
     identities = {item.name: item.key for item in pdk.gds_layers()}
     identity = identities.get(layer)
     if identity is None and pin.layer.lower() in {"nwell", "pwell"}:
-        identity = (TEXT_LAYERS[pdk.name][pin.layer][0], 0)
+        identity = (TEXT_LAYERS[pdk.name][pin.layer.lower()][0], 0)
     polygons = polygons_by_identity.get(identity)
     if polygons is None:
         # The layout is already converted to 1000 DBU/um (one DBU = 1 nm).
