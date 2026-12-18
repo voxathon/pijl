@@ -113,12 +113,12 @@ def make_deck(work,meta,rc,design):
   return matches[0]
  primary_inputs=[p['name'] for p in design['inputs']]; primary_outputs=[p['name'] for p in design['outputs']]
  signal_nodes={p:terminal_node('PIN/'+p) for p in primary_inputs+primary_outputs}
- aliases={physical:logical for c in design['cells'] for logical,physical in c['physical']['pin_map'].items() if logical in signal_nodes and physical not in signal_nodes}
+ physical_to_logical={physical:(meta['selected_output'] if logical=='out' else logical) for c in design['cells'] for logical,physical in c['physical']['pin_map'].items()}
  binding={}
  for p in ports:
   if p in supply_names: binding[p]=supply_names[p][0]
   elif p in signal_nodes: binding[p]=signal_nodes[p]
-  elif p in aliases: binding[p]=signal_nodes[aliases[p]]
+  elif p in physical_to_logical: binding[p]=signal_nodes[physical_to_logical[p]]
  if set(binding)!=set(ports): raise ValueError((ports,binding,primary_inputs,primary_outputs))
  selected=meta['selected_input']
  for p in primary_inputs:
