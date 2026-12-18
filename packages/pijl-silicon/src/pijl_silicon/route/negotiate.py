@@ -334,7 +334,8 @@ def _candidate(net, points, via_defs, layers):
 
 
 def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
-              reporter=None, history_factor=3.0, present_growth=1.4):
+              reporter=None, history_factor=3.0, present_growth=1.4,
+              physical_history_limit=None):
     """All-net rip-up/reroute using the complete production terminal model."""
     from . import _route_once, _path_geometry, RouteError
     if max_iterations < 1 or max_iterations > 1000:
@@ -427,7 +428,10 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
         # Physical spacing conflicts are first-class monotone history.  This
         # prevents a canonical-resource two-cycle from freezing history while
         # the emitted DEF remains overused.
-        for key, count in sorted(counts.items()):
+        retained = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+        if physical_history_limit is not None:
+            retained = retained[:physical_history_limit]
+        for key, count in retained:
             physical_counts[key] = physical_counts.get(key, 0) + history_factor * count
         physical_history = PhysicalHistory(physical_counts)
         for resource, users in sorted(graph_occupancy.items(), key=repr):
