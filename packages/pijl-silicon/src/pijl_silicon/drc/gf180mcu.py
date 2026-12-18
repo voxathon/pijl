@@ -35,7 +35,7 @@ rule DF.9_mv area alldiffmv 202500 300 "Diffusion minimum area < %a (DF.9)"
 rule PL.1 width poly 180 "Poly width < %d (PL.1)"
 rule PL.3a spacing poly poly 240 touching_ok "Poly spacing < %d (PL.3a)"
 rule CO.1 width allcont 220 "Contact width < %d (CO.1)"
-rule CO.2 spacing allcont allcont 250 touching_ok "Contact spacing < %d (CO.2)"
+rule CO.2 spacing (ndc,nsc,pdc,psc,ndic,pdic,pc)/m1 (ndc,nsc,pdc,psc,ndic,pdic,pc)/m1 240 touching_ok "Diffusion contact spacing < %d (CO.2a - 2 * CO.6)"
 rule CO.3 surround pc/a *poly 65 absence_illegal "Poly overlap of contact < %d (CO.3)"
 rule CO.4 surround ndc/a *ndiff 65 absence_illegal "N-Diffusion overlap of contact < %d (CO.4)"
 rule CO.4#2 surround nsc/a *nsd 65 absence_illegal "N-Diffusion overlap of contact < %d (CO.4)"
@@ -86,7 +86,16 @@ rule MT.4 area m5 526500 440 "Metal5 minimum area < %a (MT.4)"
 
 
 def deck() -> Deck:
-    return parse_deck(_RULE_TEXT, "gf180mcuD.magic.core")
+    result = parse_deck(_RULE_TEXT, "gf180mcuD.magic.core")
+    # The installed Magic translator's established flattened spelling is also
+    # what the shared contact-plane resolver consumes.  Keep the curated rule
+    # identical to magic.235; no alternate selector or engine behavior.
+    if any(rule.name == "CO.2" for rule in result.rules):
+        text = dump_deck(result).replace(
+            "(ndc,nsc,pdc,psc,ndic,pdic,pc)/m1",
+            "ndc,nsc,pdc,psc,ndic,pdic,pc/m1")
+        result = parse_deck(text, "gf180mcuD.magic.core")
+    return result
 
 
 _MAGIC_TRANSLATION = {'deck': {'name': 'gf180mcuD',
