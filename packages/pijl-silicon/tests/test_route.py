@@ -1494,3 +1494,33 @@ def test_sky130_composite_supply_rejects_missing_or_mislabeled_source(monkeypatc
         monkeypatch.setattr(gds, "flatten_gds", damaged)
         assert source_access_geometry(process, document, _macro_geometry(process),
                                       _layer_models(process)) == {}
+
+
+def test_supply_access_physical_history_prices_the_complete_direct_edge():
+    """A supply A* target must see the whole wire's physical-history cost.
+
+    This is a 20,000 x 6,000 dbu one-layer VDD access reproduction.  The
+    direct 10,000 dbu edge intersects one 200 dbu history rectangle with
+    count 1000; its exact physical-history contribution is 280,000 dbu-cost
+    units.  The one-track-detoured rectangle has zero contribution.  The
+    bounded access search must therefore not return the direct crossing.
+    """
+    from pijl_silicon.route.grid import route_access
+    from pijl_silicon.route.negotiate import PhysicalHistory, TrackCosts
+
+    layer = RoutingLayer("Metal1", 0, "HORIZONTAL", 0.28, 0, 0.14, 0.24)
+    layers = (layer,)
+    raw = (6000, -70, 6200, 70)
+    history = {(0, "", raw): 1000}
+    costs = TrackCosts({}, history, (), layers, 1000,
+                       PhysicalHistory(history))
+    costs.net = "VDD"
+    assert costs.box_cost(0, (0, -70, 10000, 70)) == 280000
+    assert costs.box_cost(0, (0, 210, 10000, 350)) == 0
+    path, _, _ = route_access((0, 0, 0), (0, 10000, 0), layers, {}, 1000,
+                              (0, -1000, 20000, 5000),
+                              [RouteBox(*raw, "other", 0, soft=True)],
+                              net="VDD", negotiated=True, soft_costs=costs)
+    assert not any(a.y == b.y == 0 and min(a.x, b.x) < 6200
+                   and max(a.x, b.x) > 6000
+                   for a, b in zip(path, path[1:])), path
