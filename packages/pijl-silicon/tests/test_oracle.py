@@ -2608,3 +2608,70 @@ class ExplicitNetgenAliasTests(unittest.TestCase):
             workspace=self.root / "empty")
         self.assertFalse(result["valid"])
         self.assertFalse(result["verify_completed"])
+
+
+class RoutedPijlNetgenConnectivityTests(unittest.TestCase):
+    """Full routed-DEF/GDS -> pijl-SPICE comparison, without Magic extraction."""
+
+    def test_missing_pijl_extracted_subcircuit_fails_closed(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            reference = root / "reference.cdl"
+            reference.write_text(
+                ".subckt inverter a y VDD VSS VNW VPW\n"
+                "X0 a y VDD VNW VPW VSS gf180mcu_fd_sc_mcu7t5v0__inv_1\n.ends inverter\n"
+                ".subckt gf180mcu_fd_sc_mcu7t5v0__inv_1 I ZN VDD VNW VPW VSS\n"
+                "X0 ZN I VSS VPW nfet_05v0 W=0.82u L=0.6u\n"
+                "X1 ZN I VDD VNW pfet_05v0 W=1.22u L=0.5u\n.ends child\n"
+            )
+            extracted = root / "pijl.spice"
+            extracted.write_text("* no inverter subcircuit\n")
+            result = load("routed_connectivity").compare_routed(
+                reference, extracted, "inverter", "gf180mcu", root / "evidence",
+                pdk_root=Path("/opt/pdks"))
+            self.assertFalse(result["valid"])
+            self.assertFalse(result["connectivity_match"])
+            self.assertFalse(result["positive"]["comparison_log_present"])
+
+    def test_reference_cannot_be_changed_by_negative_control(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            reference = root / "reference.cdl"
+            reference.write_text(
+                ".subckt inverter a y\nX0 a y gf180mcu_fd_sc_mcu7t5v0__inv_1\n.ends inverter\n"
+                ".subckt gf180mcu_fd_sc_mcu7t5v0__inv_1 I ZN\nX0 ZN I 0 0 nfet_05v0 W=1u L=1u\n"
+                "X1 ZN I 1 1 pfet_05v0 W=1u L=1u\n.ends child\n"
+            )
+            extracted = root / "pijl.spice"
+            extracted.write_text(reference.read_text())
+            original = reference.read_bytes()
+            load("routed_connectivity").compare_routed(
+                reference, extracted, "inverter", "gf180mcu", root / "evidence",
+                netgen="/does/not/exist", pdk_root=Path("/opt/pdks"))
+            self.assertEqual(reference.read_bytes(), original)
+
+    @pytest.mark.slow
+    def test_real_gf180_full_routed_def_gds_pijl_netgen_connectivity(self):
+        if not shutil.which("netgen-lvs"):
+            self.fail("netgen-lvs is required for this real routed connectivity check")
+        module = load("routed_connectivity")
+        design = Path(__file__).resolve().parents[1] / "designs/inverter/v2/gf180mcu.json"
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            report = module.generate_and_compare(
+                design, "gf180mcu", 0, root / "work",
+                netgen="netgen-lvs", pdk_root=Path("/opt/pdks"))
+            (root / "report.json").write_text(json.dumps(report, indent=2, sort_keys=True))
+            if not report["valid"]:
+                self.fail(json.dumps(report, indent=2))
+            self.assertEqual(report["route_metrics"]["unrouted_nets"], 0)
+            self.assertEqual(report["extraction"]["device_count"], 2)
+            self.assertTrue(report["comparison"]["positive"]["circuits_match_uniquely"])
+            self.assertTrue(report["comparison"]["positive"]["netlists_match_uniquely"])
+            self.assertFalse(report["comparison"]["positive"]["pin_mismatch_reported"])
+            self.assertTrue(report["comparison"]["positive"]["lvs_done"])
+            self.assertFalse(report["comparison"]["removed_device"]["valid"])
+            self.assertTrue(report["comparison"]["removed_device"]["mismatch_valid"])
+            self.assertFalse(report["comparison"]["removed_device"]["not_checked_reported"])
+            self.assertEqual(report["extraction"]["oracle"], {"magic": None, "lvs": None})
+            self.assertEqual(len(report["artifacts"]), 4)
