@@ -1,0 +1,6 @@
+* pijl-silicon deterministic GDS extraction: inverter
+* PDK: sky130; coordinates: integer nm
+.subckt inverter VGND VPWR Y A VNB VPB
+XM0 Y A VGND VNB sky130_fd_pr__nfet_01v8 ad=0.169p pd=1.82u as=0.169p ps=1.82u w=0.65u l=0.15u
+XM1 Y A VPWR VPB sky130_fd_pr__pfet_01v8_hvt ad=0.26p pd=2.52u as=0.26p ps=2.52u w=1u l=0.15u
+.ends

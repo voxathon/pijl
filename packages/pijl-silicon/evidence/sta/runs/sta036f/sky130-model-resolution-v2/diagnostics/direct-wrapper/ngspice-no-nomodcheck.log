@@ -1,0 +1,15 @@
+Warning: m=xx on .subckt line will override multiplier m hierarchy!
+
+
+Note: Compatibility modes selected: hs a
+
+
+Circuit: * extracted sky130 selected single-input path; no candidate fitting.
+
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+Error on line 56 or its substitute:
+  m.xdut.xm0.msky130_fd_pr__nfet_01v8 n5 n0 vss vnb sky130_fd_pr__nfet_01v8__model l=    1.500000000000000e-07     w=    6.500000000000000e-07     nf=    1.000000000000000e+00     ad=    1.690000000000000e-13     as=    1.690000000000000e-13     pd=    1.820000000000000e-06     ps=    1.820000000000000e-06     nrd=    0.000000000000000e+00     nrs=    0.000000000000000e+00     sa=    0.000000000000000e+00     sb=    0.000000000000000e+00     sd=    0.000000000000000e+00   
+could not find a valid modelname
+    Simulation interrupted due to error!
+
+Note: No ".plot", ".print", or ".fourier" lines; no simulations run

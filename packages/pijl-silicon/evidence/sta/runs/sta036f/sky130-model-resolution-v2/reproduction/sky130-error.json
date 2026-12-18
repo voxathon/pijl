@@ -1,0 +1,6 @@
+{
+  "action": "all",
+  "error": "ngspice 1: evidence/sta/runs/sta036f/sky130-model-resolution-v2/reproduction/sky130/reference.cir: No such file or directory\n",
+  "family": "sky130",
+  "traceback": "Traceback (most recent call last):\n  File \"/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-sta-evidence-a795/packages/pijl-silicon/evidence/sta/runs/sta036f/probe.py\", line 224, in <module>\n    if action in ('all','reference'):reference(family)\n                                     ~~~~~~~~~^^^^^^^^\n  File \"/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-sta-evidence-a795/packages/pijl-silicon/evidence/sta/runs/sta036f/probe.py\", line 196, in reference\n    if run.returncode or not (work/'wave.dat').exists():raise RuntimeError(f'ngspice {run.returncode}: {(work/\"ngspice.log\").read_text()[-4000:]}')\n                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nRuntimeError: ngspice 1: evidence/sta/runs/sta036f/sky130-model-resolution-v2/reproduction/sky130/reference.cir: No such file or directory\n\n"
+}

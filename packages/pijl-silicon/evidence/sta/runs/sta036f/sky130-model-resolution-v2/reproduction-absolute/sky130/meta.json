@@ -1,0 +1,78 @@
+{
+  "binding": {
+    "A": "n0",
+    "VGND": "vss",
+    "VNB": "vnb",
+    "VPB": "vpb",
+    "VPWR": "vdd",
+    "Y": "n5"
+  },
+  "cell": "sky130_fd_sc_hd__inv_1",
+  "cell_id": "inverter/3",
+  "derate": 1.0,
+  "design": "inverter",
+  "fall_s": [
+    1e-09,
+    1.025e-09
+  ],
+  "family": "sky130",
+  "input_slew_s": 1.0000000000000001e-11,
+  "inputs": {
+    "aligned-rc.json": "d69a5294ae959931d4c9645d49d340b6fccd53a819ee59b6a91b6cfafa44f7c5",
+    "extracted.spice": "d590351f0bf9a8cc1b6ffe7049763b033b317c7c4710d661f405d2cb6e83fcfd",
+    "rc.json": "6201433817221c14216a773f9266b295350ffb1b9ed40d2d1c0b9bb5ce0e968c",
+    "routed.gds": "a1cc298d27cc28ab880fc19966ab64966b8eb2d0a36cfd2dff1cacad03d3aa05",
+    "sta.json": "afc434c673bb18702f5ad651a8d6660ea416b31a534316355faf560b99e0b8cf"
+  },
+  "observed_nodes": {
+    "a": "n0",
+    "i": "n4",
+    "y": "n5",
+    "zn": "n10"
+  },
+  "output_load_f": 5e-16,
+  "output_loads_f": {
+    "y": 5e-16
+  },
+  "output_pin": "Y",
+  "pin_map": {
+    "a": "A",
+    "out": "Y"
+  },
+  "ports": [
+    "VGND",
+    "VPWR",
+    "Y",
+    "A",
+    "VNB",
+    "VPB"
+  ],
+  "rise_s": [
+    1e-10,
+    1.25e-10
+  ],
+  "route_metrics": {
+    "drc": {
+      "agree": null,
+      "oracle": null,
+      "ours": null
+    },
+    "gds_output": "routed.gds",
+    "lvs": {
+      "pass": null
+    },
+    "routed_nets": 2,
+    "routing_algorithm": "obstruction-aware-gridded-astar-v2",
+    "unrouted_nets": 0,
+    "via_count": 2,
+    "wirelength_dbu": 7220,
+    "wirelength_um": 3.61
+  },
+  "selected_input": "a",
+  "selected_output": "y",
+  "source": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-sta-evidence-a795/packages/pijl-silicon/designs/inverter/v2/sky130.json",
+  "source_sha256": "2fc7b0f21a4422fe68b37f5b8ca9e2f2e602d3d3895b91d8a476b04651b72d35",
+  "top": "inverter",
+  "vdd": 1.8,
+  "version": "v2"
+}
