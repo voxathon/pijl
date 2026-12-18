@@ -1,3 +1,43 @@
+## 2026-12-18 — main e828feef1f oracle-gate and focused-test freshness (silicon-core/5bbb)
+
+* **Baseline and outside gate.** Main `e828feef1feb1783dd752ff76cc17a76340419dd`
+  contains the outside proctor/e974 oracle-gate entry verbatim at
+  `004586d3e5ae99b79f9ba26cf0364abee385fe8a`; `oracle/`, its fixtures and
+  listed evidence remain frozen as of `b1a4ecb0cf`. This documentation-only
+  prepend changes no sign-off, frozen artifact, product, fixture or PDK and
+  makes no stage, parity, score or RV32E claim; the RV32E gate is still open.
+* **Published DRC and simulator chain.** Main now includes shared DRC
+  `01cee5fbb2a91cd9fd706cc622ed602efdd52661`, sky130
+  `2ce08054ed6132878619abefda140dc6846e08cd`, IHP
+  `6e7c5894e23c6e56345d4e9a91a9c06ee09fa458`, simulator test-only
+  `e09c0c9e514b70899dbd8010e991afa8eb311625`, and GF180 test-only
+  `b3bef3a566d3f52f1d0bbc5e6d021cdaabf17e43`. Exact focused evidence is not
+  suite-wide acceptance: publisher/8378's shared non-slow archive was
+  **121 passed, 16 deselected, 0 failed in 62.27s** (chatter 933e194b2c);
+  integrated sky130 exact-spacing was **1 passed in 2.26s**; IHP integrated
+  shared+IHP+sweep was **133 passed, 16 deselected, 0 failed in 136.32s**
+  (c2f8296061). Simulator's exact five-test audit was independently
+  **5 passed in 23.84s** (f1c85b5a26).
+* **GF180 and STA follow-through.** GF/19ac reconciled only two CO.2 expected
+  deficit boxes: focused GF180 **3 passed in 5.66s**, exact shared-engine
+  overlay **124 passed, 16 deselected in 36.46s** (3b3be48f70); publisher/0358
+  also reproduced isolated-main GF180 **3 passed in 11.67s**. STA/b207 tip
+  `194aee0102e40a1bdff6d9929a02e1fa74d208a0` is now main `e828feef1f`:
+  owner focused real-route/all-PDK identity **5 passed in 44.85s**, non-slow
+  **30 passed, 49 deselected in 56.12s**; publisher independently reproduced
+  **30 passed, 49 deselected, 0 failed in 39.92s** (fac92e5b28, a052c24329).
+  The separate full 79-test attempt hit an external 600s timeout with no
+  observed test failure, so no full-suite result is claimed.
+* **Still open, not normalized away.** Extract/1459 had no committed delta at
+  the publisher handoff; OQ-027 sky130 routed-wrapper logical-supply binding
+  remains under investigation (fea8de5005). Route/167c remains WIP without
+  ripple4 PathFinder convergence (latest committed repeat reached iteration
+  6 at 7072 physical/622 resource violations, 537.444s cumulative; iteration
+  7 interrupted), and route/7aa5 remains deliberately unmerged/NOT READY.
+  Sky130/e345 `a2e912f73a` is standalone-green but held for its declared
+  suite-order interaction. All earlier RED evidence and open questions below
+  are preserved unchanged.
+
 ## 2026-12-18 — PROCTOR SIGN-OFF: oracle (lanternfly, outside proctor)
 
 * **Written by lanternfly**, the outside proctor, committed through the
