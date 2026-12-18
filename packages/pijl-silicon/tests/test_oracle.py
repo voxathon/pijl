@@ -399,6 +399,38 @@ class NetlistLvsLadderTests(unittest.TestCase):
         self.assertNotIn("--no-improve", source)
 
 
+class Gf180LibertyCharacterizationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "oracle"))
+        import gf180_liberty_characterization as probe
+        cls.probe = probe
+
+    def test_same_physical_slew_has_different_full_ramp(self):
+        for ramp, expected in ((40e-12, 16e-12), (50e-12, 20e-12)):
+            self.assertAlmostEqual(0.4*ramp, expected)
+
+    def test_independent_threshold_intervals_and_delay(self):
+        rows=[]
+        for index in range(241):
+            t=100e-12+index*0.5e-12
+            rows.append((t, (t-100e-12)/50e-12*1.8,
+                         min(1.8,max(0,1.8-(t-110e-12)/100e-12*1.8))))
+        result=self.probe.intervals(rows,1,(100e-12,150e-12))
+        self.assertAlmostEqual(result["30_70_s"],20e-12)
+        self.assertAlmostEqual(self.probe.intervals(rows,2,(110e-12,220e-12))["30_70_s"],40e-12)
+        delay=self.probe.cross(rows,2,0.9,110e-12,220e-12)-self.probe.cross(rows,1,0.9,100e-12,150e-12)
+        self.assertAlmostEqual(delay,35e-12)
+
+    def test_probe_uses_real_ngspice_and_pinned_source(self):
+        import inspect
+        source=inspect.getsource(self.probe)
+        self.assertIn('"--ngspice",default="ngspice"',source)
+        self.assertIn('libs.tech/ngspice/sm141064.ngspice',source)
+        self.assertIn('characterization_source_decks_found',source)
+        self.assertNotIn('agree',source)
+
+
 if __name__ == "__main__":
     unittest.main()
 
