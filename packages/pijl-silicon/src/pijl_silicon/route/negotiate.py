@@ -10,9 +10,6 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 
-from dataclasses import dataclass
-
-
 def resource_key(layer, layer_name, box):
     return (layer if layer is not None else -1, layer_name or "", tuple(box))
 
@@ -72,6 +69,21 @@ def present_cost(box, layers, unit, history, present):
     return (1 + history.get(shape.key, 0)) * (1 + present.get(shape.key, 0))
 
 
+def _refresh_present(occupancy, layers, unit):
+    """Price every already-routed net against every *other* routed net.
+
+    A* must see the current iteration's present cost, not the zero-initialized
+    field from the preceding iteration.  Recomputing from the same conflict
+    predicate as the overuse ledger also avoids stale incremental counters when
+    a whole net is ripped up and replaced.
+    """
+    values = [shape for shapes in occupancy.values() for shape in shapes]
+    present, _ = overuse(shapes_for(shape, layers, unit) for shape in values)
+    for shape in values:
+        key = resource_key(shape.layer, shape.layer_name, shape.box)
+        object.__setattr__(shape, "present", present.get(key, 0))
+
+
 @dataclass(slots=True)
 class Result:
     document: object
@@ -86,9 +98,10 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
               reporter=None):
     """Route every net each iteration using monotone PathFinder pressure.
 
-    LEF pins/OBS are always hard.  Previous nets' emitted wire/via rectangles
-    are soft and carry history/present weights.  A final independent hard
-    replay is deliberately outside this loop and cannot inherit soft costs.
+    LEF pins/OBS are always hard.  All previous-iteration nets are ripped up
+    before an iteration.  Nets already routed in the current iteration are soft
+    and carry exact history/present weights.  A final independent hard replay
+    is deliberately outside this loop and cannot inherit soft costs.
     """
     from . import (_macro_geometry, _top_pin_geometry, RoutedNet, Via, RouteBox,
                    Point, RouteError, _connectivity, _path_geometry, _merge_path,
@@ -122,11 +135,13 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
     history = {}
     report = []
     for iteration in range(max_iterations):
-        occupancy = defaultdict(list)
+        # ``occupancy`` contains only current-iteration candidates: assigning a
+        # replacement below is the whole-net rip-up for every net in ``order``.
+        occupancy = {}
         candidates = []
         for net in order:
             connections = list(net.connections)
-            points, vias = [], []
+            points = []
             for endpoint in connections[1:]:
                 start = next((p for c in connections if c != endpoint
                               for p in pin_points[c] if p in points),
@@ -135,10 +150,10 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
                              key=lambda p: (abs(p.x-start.x)+abs(p.y-start.y),
                                             p.layer, p.x, p.y))
                 path = route_two(start, target, layers, via_defs, unit, die,
-                                     blockers + [b for values in occupancy.values()
-                                                 for b in values],
-                                     access, net=net.name, negotiated=True,
-                                     _cache=routing_cache)
+                                 blockers + [b for values in occupancy.values()
+                                             for b in values],
+                                 access, net=net.name, negotiated=True,
+                                 _cache=routing_cache)
                 points = _merge_path(points, path)
             candidate = RoutedNet(net.name, tuple(net.connections), tuple(points),
                                   tuple(Via(via_defs[tuple(sorted((a.layer, b.layer)))].name,
@@ -156,19 +171,10 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
                                          shape.layer_name, history.get(key, 0), 0, True))
             occupancy[net.name] = weighted
             candidates.append(candidate)
+            _refresh_present(occupancy, layers, unit)
         all_shapes = [s for values in occupancy.values() for s in values]
         physical = [shapes_for(s, layers, unit) for s in all_shapes]
         counts, pairs = overuse(physical)
-        # Present congestion is per resource usage by other nets.  Rebuild
-        # weights from the exact same conflict pairs used for telemetry.
-        present = defaultdict(int)
-        for left, right in pairs:
-            present[left.key] += 1
-            present[right.key] += 1
-        for values in occupancy.values():
-            for shape in values:
-                key = resource_key(shape.layer, shape.layer_name, shape.box)
-                object.__setattr__(shape, "present", present.get(key, 0))
         entry = {"iteration": iteration + 1,
                  "overuse": sum(counts.values()),
                  "conflict_pairs": len(pairs),
