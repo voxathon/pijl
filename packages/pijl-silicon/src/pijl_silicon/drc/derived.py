@@ -122,15 +122,20 @@ def contact_paint_tiles(
                     if ix0 >= ix1 or iy0 >= iy1:
                         next_pieces.append((ax0, ay0, ax1, ay1))
                         continue
+                    if ax0 < ix0:
+                        next_pieces.append((ax0, iy0, ix0, iy1))
                     if ay0 < iy0:
                         next_pieces.append((ax0, ay0, ax1, iy0))
                     if iy1 < ay1:
                         next_pieces.append((ax0, iy1, ax1, ay1))
-                    if ax0 < ix0:
-                        next_pieces.append((ax0, iy0, ix0, iy1))
-                    if ix1 < ax1:
-                        next_pieces.append((ix1, iy0, ax1, iy1))
+                    # The later m1 declaration repaints the full raw wiring
+                    # rectangle.  Its right-hand contact residue is therefore
+                    # part of that new base tile, not an independent old-tile
+                    # fragment; only the left/top/bottom U boundaries survive.
                 pieces = next_pieces
+            # CIF paint inserts the left residue before the top/bottom/right
+            # fragments of the old tile.  Sorting would lose this observable
+            # per-tile order, so retain the scan insertion order here.
             split[tile_name] = parse_rects(pieces)
     return {name: tuple(tuple(map(int, rect)) for rect in split[name]) for name in split}
 

@@ -19,47 +19,23 @@ the deck generator; the checker itself does not read PDK files.
 """
 from __future__ import annotations
 
+from collections import UserDict
 from dataclasses import dataclass, field
 import json
 import math
 import shlex
-from collections import UserDict
-from collections.abc import Iterator
 from typing import Any, Iterable, Mapping, Sequence
 
 import numpy as np
 
 
 class DrcLayerMapping(UserDict[str, Any]):
-    """Transparent layer map with an optional area-only tile view.
-
-    ``polygons`` equality and all ordinary selector lookups use canonical
-    geometry.  ``area_tiles`` contains only source-derived contact paint
-    history; its absence preserves check_area's normal canonicalization.
-    """
+    """Canonical layer mapping plus an auxiliary area-diagnostic tile view."""
 
     def __init__(self, *args: Any, area_tiles: Mapping[str, Any] | None = None,
                  **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.area_tiles = dict(area_tiles or {})
-
-    def area_geometry(self, selector: str, canonical: np.ndarray) -> np.ndarray:
-        if selector in self.area_tiles:
-            # Keep source paint rectangles as tiles.  _shape_geometry still
-            # canonicalizes only within each connected component for its area
-            # and union boundary, but its diagnostic rectangles must retain
-            # these contact-created splits.
-            return parse_rects(self.area_tiles[selector])
-        # Composite selectors are painted one operand at a time.  A direct
-        # raw tile view can therefore contribute only where that exact operand
-        # exists; unrelated canonical operands remain canonical.
-        names = [part.strip() for part in selector.split(",") if part.strip()]
-        if len(names) > 1 and any(name in self.area_tiles for name in names):
-            chunks = [self.area_tiles[name] if name in self.area_tiles
-                      else self.data.get(name, []) for name in names]
-            arrays = [parse_rects(chunk) for chunk in chunks if len(chunk)]
-            return _merge_layer(np.concatenate(arrays)) if arrays else parse_rects([])
-        return canonical
 
 
 @dataclass(frozen=True)
@@ -595,17 +571,21 @@ def check_width(rule: Rule, layer: np.ndarray) -> list[dict[str, Any]]:
     return out
 
 
-def check_area(rule: Rule, layer: np.ndarray) -> list[dict[str, Any]]:
+def check_area(rule: Rule, layer: np.ndarray, *,
+               measurement: np.ndarray | None = None) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     lim = rule.value
+    auxiliary_tiles = measurement is not None
+    diagnostic_rects = parse_rects(layer) if auxiliary_tiles else None
+    layer = parse_rects(measurement) if auxiliary_tiles else layer
     for comp in _components(layer):
         geo = _shape_geometry(comp)
         if geo["area"] < lim:
-            # Magic measures the connected component as a whole, then paints
-            # the area error on each of its tiles.  Preserve that component
-            # area on every diagnostic instead of replacing the tile locations
-            # with one bounding box (which can include unpainted concavities).
-            out.extend(_diag(rule, tile, geo["area"]) for tile in geo["rects"])
+            # Measure the connected canonical footprint.  When source paint
+            # history is available, Magic paints each residue tile instead of
+            # replacing those tiles with one bounding box.
+            tiles = diagnostic_rects if auxiliary_tiles else geo["rects"]
+            out.extend(_diag(rule, tile, geo["area"]) for tile in tiles)
     return out
 
 
@@ -1388,9 +1368,16 @@ def check(deck: Deck | str, layers: Mapping[str, Any] | Iterable[tuple[str, Any]
                 width_layer = parse_rects(contact_images[rule.layers[0]])
             found = check_width(rule, width_layer)
         elif rule.kind == "area":
-            area_layer = (layers.area_geometry(rule.layers[0], la)
-                          if isinstance(layers, DrcLayerMapping) else la)
-            found = check_area(rule, area_layer)
+            # Derived area selectors may carry Magic's contact-created tile
+            # history.  Measure the canonical connected footprint, but paint
+            # each source residue tile.  Plain mappings retain canonical area
+            # behavior because no separate measurement is supplied.
+            if (isinstance(layers, DrcLayerMapping)
+                    and rule.layers[0] in layers.area_tiles):
+                tiles = parse_rects(layers.area_tiles[rule.layers[0]])
+                found = check_area(rule, tiles, measurement=la)
+            else:
+                found = check_area(rule, la)
         elif rule.kind == "spacing":
             if len(rule.layers) < 2:
                 lb = la
