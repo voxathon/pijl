@@ -265,7 +265,7 @@ def _gf180_via_case():
         ((36, 0), (810, -140, 1190, 140)),
     ]
     structure = GDSStructure("top", prefix=[
-        GDSRecord(BGNSTR, 0, b"\0" * 24), GDSRecord(STRNAME, 3, b"top")], suffix=[GDSRecord(ENDSTR, 0)])
+        GDSRecord(BGNSTR, 0, b"\0" * 24), GDSRecord(STRNAME, 6, b"top\0")], suffix=[GDSRecord(ENDSTR, 0)])
     for _name, ids, box in expected:
         structure.elements.append(boundary(*ids, box))
     library = GDSLibrary(prefix=read_gds(silicon_pdk.cell_gds_path).prefix,
@@ -353,7 +353,7 @@ def test_multiterminal_rc_uses_real_def_pin_access(family, routing_layer):
     from pijl_silicon.io.gds import GDSLibrary, GDSRecord, GDSStructure, BGNSTR, STRNAME, ENDSTR
     from pijl_silicon.route.gds import boundary
     structure = GDSStructure("top", prefix=[GDSRecord(BGNSTR, 0, b"\0" * 24),
-                                               GDSRecord(STRNAME, 3, b"top")],
+                                               GDSRecord(STRNAME, 6, b"top\0")],
                               suffix=[GDSRecord(ENDSTR, 0)])
     for _name, identity, box in net_gds_boxes(result, silicon_pdk):
         structure.elements.append(boundary(*identity, box))
@@ -668,7 +668,7 @@ def test_installed_multipdk_sidewall_produces_exact_cross_net_record(
     silicon_pdk = pdk.load(family)
     from pijl_silicon.io.gds import GDSLibrary, GDSRecord, GDSStructure, BGNSTR, STRNAME, ENDSTR
     structure = GDSStructure("top", prefix=[GDSRecord(BGNSTR, 0, b"\0" * 24),
-                                               GDSRecord(STRNAME, 3, b"top")],
+                                               GDSRecord(STRNAME, 6, b"top\0")],
                               suffix=[GDSRecord(ENDSTR, 0)])
     for _name, identity, box in net_gds_boxes(result, silicon_pdk, gds_db_unit=1e-9):
         structure.elements.append(boundary(*identity, box))
@@ -711,7 +711,7 @@ def test_ihp_signed_coupling_survives_real_gds_extraction():
     silicon_pdk = pdk.load("ihp-sg13g2")
     from pijl_silicon.io.gds import GDSLibrary, GDSRecord, GDSStructure, BGNSTR, STRNAME, ENDSTR
     structure = GDSStructure("top", prefix=[GDSRecord(BGNSTR, 0, b"\0" * 24),
-                                               GDSRecord(STRNAME, 3, b"top")],
+                                               GDSRecord(STRNAME, 6, b"top\0")],
                               suffix=[GDSRecord(ENDSTR, 0)])
     for _name, identity, box in net_gds_boxes(result, silicon_pdk, gds_db_unit=1e-9):
         structure.elements.append(boundary(*identity, box))
@@ -1860,3 +1860,24 @@ def test_routed_magic_acceptance_evidence_is_explicit_about_pairwise_gaps():
     assert "VGND" in report["cases"][3]["rc_error"]
     # No matching tolerance is meaningful: every case has zero pairwise matches.
     assert all(case["raw_caps"] >= case["mapping_failed_caps"] for case in report["cases"])
+
+
+def test_magic_cached_gf180_nand2_noncentre_vss_remains_partial():
+    """Replay the committed observation without launching Magic."""
+    import os, pickle
+    from pijl_silicon.extract.magic_nodes import (
+        map_magic_nodes_to_routed_rc, mapping_failures)
+    cache = Path(os.environ["XDG_CACHE_HOME"]) / "extract-ba07/ladder/gf180mcu/nand2"
+    if not cache.is_dir():
+        pytest.skip("local committed-observation cache unavailable")
+    routed = pickle.loads((cache / "routed.pickle").read_bytes())
+    ext = (cache / "magic/nand2.ext").read_text()
+    mapped = map_magic_nodes_to_routed_rc(
+        routed, cache / "nand2.gds", pdk.load("gf180mcu"), ext)
+    # Rejected candidate: source-rectangle containment would fabricate a
+    # physical endpoint from a child-cell Magic coordinate.  Preserve the
+    # committed six-case RED, not a no-effect/speculative product correction.
+    assert "VSS" not in mapped
+    failures = mapping_failures(ext, mapped)
+    assert len(failures) == 6
+    assert any("unmapped Magic coupling node(s) VSS" in item for item in failures)
