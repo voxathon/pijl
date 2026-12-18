@@ -27,17 +27,70 @@ def test_root_adapter_delegates_top_level_help(capsys):
     assert "score-grid" in captured.out
 
 
-def test_score_has_all_null_stage_fields(capsys):
-    assert main(["score", "inverter.json", "--pdk", "gf180mcu"]) == 0
+def test_score_resolves_identity_and_counts_but_keeps_stage_fields_null(capsys):
+    design = Path(__file__).parents[1] / "designs/inverter/v2/gf180mcu.json"
+    assert main(["score", str(design), "--pdk", "gf180mcu"]) == 0
     value = json.loads(capsys.readouterr().out)
     assert value["design"] == "inverter"
     assert value["pdk"] == "gf180mcu"
     assert value["seed"] == 0
-    assert value["cells"] is None
+    assert value["cells"] == 1
+    assert value["cartoon_parts"] == 0
     assert value["drc"] == {"ours": None, "oracle": None, "agree": None}
     assert value["lvs"] == {"pass": None}
-    assert set(value["runtime_s"]) == {"place", "route", "drc", "extract"}
-    assert all(item is None for item in value["runtime_s"].values())
+    assert value["wirelength_um"] is None
+    assert value["vias"] is None
+    assert value["max_track_util"] is None
+    assert value["runtime_s"] == {"place": None, "route": None, "drc": None,
+                                  "extract": None}
+    assert set(value) == {"design", "pdk", "seed", "cells", "cartoon_parts", "drc",
+                          "lvs", "wirelength_um", "vias", "max_track_util", "runtime_s"}
+
+
+def test_score_generic_design_counts_only_cartoon_parts(capsys):
+    design = Path(__file__).parents[1] / "designs/full_adder/v1/generic.json"
+    assert main(["score", str(design), "--pdk", "sky130"]) == 0
+    value = json.loads(capsys.readouterr().out)
+    assert value["design"] == "full_adder"
+    assert value["cells"] == 0
+    assert value["cartoon_parts"] == 5
+
+
+def test_score_missing_and_unresolved_inputs_fail_closed(tmp_path, capsys):
+    missing = tmp_path / "missing.json"
+    assert main(["score", str(missing), "--pdk", "gf180mcu"]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.startswith("pijl silicon: score: ")
+
+    unresolved = tmp_path / "unresolved.json"
+    unresolved.write_text('{"format":"pijl-silicon-cell-netlist","version":1,'
+                          '"name":"demo","pdk":"generic","cells":[{"kind":"UNKNOWN"}]}')
+    assert main(["score", str(unresolved), "--pdk", "gf180mcu"]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "cannot classify cell kind" in captured.err
+
+
+def test_score_rejects_design_pdk_mismatch(capsys):
+    design = Path(__file__).parents[1] / "designs/inverter/v2/gf180mcu.json"
+    assert main(["score", str(design), "--pdk", "sky130"]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "does not match requested PDK" in captured.err
+
+
+def test_score_output_is_deterministic(capsys):
+    design = Path(__file__).parents[1] / "designs/ripple_adder_4/v2/gf180mcu.json"
+    argv = ["score", str(design), "--pdk", "gf180mcu", "--seed", "17"]
+    assert main(argv) == 0
+    first = capsys.readouterr().out
+    assert main(argv) == 0
+    assert capsys.readouterr().out == first
+    assert first.endswith("\n")
+    value = json.loads(first)
+    assert (value["design"], value["seed"], value["cells"], value["cartoon_parts"]) == (
+        "ripple_adder_4", 17, 20, 0)
 
 
 @pytest.mark.parametrize("name", ["rv32e", "RV32E", "rv32-e", "rv32_e.json"])
@@ -133,8 +186,10 @@ def test_cells_rejects_an_unrelated_design_argument(capsys):
 def test_root_command_delegates_without_opening_a_project(capsys):
     from pijl.cli import main as root_main
 
-    assert root_main(["silicon", "score", "inverter.json", "--pdk", "gf180mcu"]) == 0
-    assert json.loads(capsys.readouterr().out)["pdk"] == "gf180mcu"
+    design = Path(__file__).parents[1] / "designs/inverter/v2/gf180mcu.json"
+    assert root_main(["silicon", "score", str(design), "--pdk", "gf180mcu"]) == 0
+    value = json.loads(capsys.readouterr().out)
+    assert (value["design"], value["pdk"], value["cells"]) == ("inverter", "gf180mcu", 1)
 
 
 def test_score_grid_covers_every_manifest_design_and_pdk(capsys):
