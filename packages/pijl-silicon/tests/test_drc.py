@@ -2038,3 +2038,31 @@ def test_ihp_dfrbp_magic_union_overhang_has_no_actc():
     result = drc.check(deck, geometry.polygons,
                        contact_images=geometry.contact_images)
     assert [(v["rule"], v["box"]) for v in result["violations"]] == []
+
+
+def test_extend_requires_magic_operand_boundary_trigger():
+    """drcExtend checks a/b edges, never an isolated a perimeter."""
+    deck = drc.Deck("extend-trigger", (
+        _rule("extend", ("tap", "diff"), 100),))
+    isolated = {
+        "tap": [[0, 0, 100, 100]],
+        # A remote opposite diffusion cannot trigger the tap's perimeter.
+        "diff": [[1000, 0, 1100, 100]],
+    }
+    assert drc.check(deck, isolated)["violations"] == []
+
+    # At a genuine butting boundary the second operand must extend by the
+    # full rule distance.  Non-butting sides have no edge4way trigger.
+    butting = {
+        "tap": [[0, 0, 100, 100]],
+        "diff": [[100, 0, 150, 100]],
+    }
+    assert [v["box"] for v in drc.check(deck, butting)["violations"]] == [
+        [100, 0, 100, 100],
+    ]
+
+    covered = {
+        "tap": [[0, 0, 100, 100]],
+        "diff": [[100, -10, 200, 110]],
+    }
+    assert drc.check(deck, covered)["violations"] == []
