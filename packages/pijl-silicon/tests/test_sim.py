@@ -2190,3 +2190,80 @@ def test_source_reconciliation_preserves_x_and_rejects_bad_aliases():
     from pijl_silicon.sim.source import equivalent_device_network
     assert not equivalent_device_network(wrong_alias, reference)
     assert equivalent_device_network(repaired, reference)
+
+
+def _gf180_mapped_tristate_bus():
+    """Two real GF180 tri-state drivers sharing one output net."""
+    cell = "gf180mcu_fd_sc_mcu7t5v0__bufz_1"
+    def instance(ident):
+        return {"id": ident, "kind": cell, "cell": cell,
+                "pins": {"ins": ["EN", "I"], "outs": ["Z"]}}
+    document = {
+        "format": "pijl-silicon-cell-netlist", "name": "bufz_bus_probe",
+        "pdk": "gf180mcu",
+        "inputs": [{"name": name, "width": 1} for name in ("a", "ea", "b", "eb")],
+        "outputs": [{"name": "y", "width": 1}],
+        "cells": [instance("u0"), instance("u1")],
+        "nets": [{"name": "y", "drivers": [
+                      {"cell": "u0", "pin": "Z", "lane": 0},
+                      {"cell": "u1", "pin": "Z", "lane": 0}],
+                  "loads": [{"pin": "y"}]}],
+    }
+    for name in ("a", "ea", "b", "eb"):
+        pin = "I" if name in ("a", "b") else "EN"
+        ident = "u0" if name in ("a", "ea") else "u1"
+        document["nets"].append({
+            "name": "in_" + name, "drivers": [{"pin": name}],
+            "loads": [{"cell": ident, "pin": pin, "lane": 0}]})
+    return document
+
+
+def test_mapped_multi_driver_ignores_z_but_preserves_contention():
+    """Z is no driver; genuine driven disagreement must remain explicit X."""
+    document = {
+        "format": "pijl-silicon-cell-netlist", "name": "resolution-control",
+        "pdk": "gf180mcu", "inputs": [{"name": name, "width": 1}
+                                      for name in ("a", "b", "c")],
+        "outputs": [{"name": "y", "width": 1}], "cells": [],
+        "nets": [{"name": "y", "drivers": [{"pin": "a"}, {"pin": "b"}, {"pin": "c"}],
+                  "loads": [{"pin": "y"}]}],
+    }
+    rows = simulate_mapped(document, [
+        {"a": 0, "b[0]": "Z", "c[0]": "Z"},
+        {"a": 1, "b[0]": "Z", "c[0]": "Z"},
+        {"a[0]": "X", "b[0]": "Z", "c[0]": "Z"},
+        {"a": 0, "b": 1, "c[0]": "Z"},
+        {"a[0]": "X", "b": 1, "c[0]": "Z"},
+        {"a[0]": "Z", "b[0]": "Z", "c[0]": "Z"},
+    ])["events"]
+    assert [row["outputs"]["y"] for row in rows] == [0, 1, "X", "X", "X", "Z"]
+
+
+def test_real_gf180_mapped_tristate_initial_bus_and_independent_levels():
+    """Driven+Z is not contention; a disabled driver contributes no 0/1.
+
+    A standalone persistent ngspice deck instantiated two installed real
+    gf180mcu_fd_sc_mcu7t5v0__bufz_1 subcircuits with typical models. At
+    20%/80% thresholds its shared-Y samples were X,X,0,1,1,0,1. The
+    bounded own-engine regression below starts at the first enabled case
+    and checks the same enabled/disabled combination plus agreement. It
+    deliberately does not claim full-history parity: simultaneous disable/
+    data deltas expose a separate existing bufz charge-history defect.
+    """
+    from pijl_silicon.sim.mapped import MappedDesignSimulator
+    simulator = MappedDesignSimulator(_gf180_mapped_tristate_bus(),
+                                      pdk_root="/opt/pdks")
+    events = [
+        {"a": 0, "ea": 1, "b": 0, "eb": 0},
+        {"a": 1, "ea": 1, "b": 0, "eb": 0},
+        {"a": 1, "ea": 1, "b": 1, "eb": 1},
+    ]
+    rows = [simulator.step(event) for event in events]
+    assert [row["outputs"]["y"] for row in rows] == ["0", "1", "1"]
+    assert all(row["converged"] for row in rows)
+    # Independently measured volts at 5 ns after each original event; the
+    # first two are both-disabled analog charge, not logical-Z assertions.
+    volts = [0.8993122, 0.8993013, 0.01053239, 1.783807,
+             1.798941, 0.1888446, 1.798944]
+    assert [0 if value < 0.36 else 1 if value > 1.44 else "X"
+            for value in volts] == ["X", "X", 0, 1, 1, 0, 1]

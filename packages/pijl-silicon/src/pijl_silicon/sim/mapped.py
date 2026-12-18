@@ -42,15 +42,18 @@ class _Instance:
     engine: SwitchSimulator
     previous: dict[str, Any] | None = None
     snapshot: Snapshot | None = None
+    previous_event_index: int = -1
 
-    def step(self, inputs: Mapping[str, Any]) -> Snapshot:
-        # Unchanged events cannot alter a deterministic instance's state.  The
-        # cache is local to that instance and retains all of its charge/state.
-        if self.snapshot is not None and dict(inputs) == self.previous:
+    def step(self, inputs: Mapping[str, Any], event_index: int) -> Snapshot:
+        # Cache only repeated evaluations within one top-level event.  Even an
+        # unchanged input vector may release a stored charge at the next event.
+        if (self.snapshot is not None and dict(inputs) == self.previous
+                and self.previous_event_index == event_index):
             return self.snapshot
         snapshots = self.engine.run([inputs])
         self.snapshot = snapshots[-1]
         self.previous = dict(inputs)
+        self.previous_event_index = event_index
         return self.snapshot
 
 
@@ -147,7 +150,7 @@ class MappedDesignSimulator:
             result[pin] = self._net(net)
         return result
 
-    def _step_cell(self, name: str) -> Snapshot:
+    def _step_cell(self, name: str, event_index: int) -> Snapshot:
         instance = self.instances[name]
         if name in self._cell_active:
             if name not in self.sequential:
@@ -163,7 +166,7 @@ class MappedDesignSimulator:
                     self._cell_values[(name, pin)] = previous
             return instance.snapshot
         self._cell_active.add(name)
-        snapshot = instance.step(self._cell_inputs(name))
+        snapshot = instance.step(self._cell_inputs(name), event_index)
         self._cell_active.remove(name)
         for pin in instance.graph.outputs:
             self._cell_values[(name, pin)] = snapshot.outputs.get(pin, "X")
@@ -182,16 +185,18 @@ class MappedDesignSimulator:
                 continue
             key = (raw["cell"], raw["pin"])
             if key not in self._cell_values:
-                self._step_cell(raw["cell"])
+                self._step_cell(raw["cell"], self._event_index)
             values.append(self._cell_values.get(key, "X"))
-        if not values:
+        driven = [item for item in values if item != "Z"]
+        if not driven:
             value = "Z"
-        elif all(item == values[0] for item in values):
-            value = values[0]
+        elif all(item == driven[0] for item in driven):
+            # High-impedance drivers do not contend with an active driver.
+            value = driven[0]
         else:
-            # Do not conceal a mapped multi-driver contention as an arbitrary
-            # driver choice.  Per-transistor contention is still resolved by
-            # the switch engine inside each instance.
+            # Do not conceal mapped 0/1 (or unknown/driven) contention as an
+            # arbitrary driver choice.  Per-transistor strength is resolved
+            # inside each instance, never by choosing a top-level driver.
             value = "X"
         self._active.remove(name)
         self._net_values[name] = value
@@ -254,7 +259,7 @@ class MappedDesignSimulator:
         self._net_values = {}
         for name in self.sequential:
             instance = self.instances[name]
-            snapshot = instance.step(pending[name])
+            snapshot = instance.step(pending[name], self._event_index)
             for pin in instance.graph.outputs:
                 self._cell_values[(name, pin)] = snapshot.outputs.get(pin, "X")
         outputs = {}
@@ -306,7 +311,7 @@ class MappedDesignSimulator:
                     str(value).upper() == "1" for name, value in packed.items())):
             return self._step_resolved(event)
         committed = self._step_resolved(event)
-        saved = {name: (instance.previous, instance.snapshot,
+        saved = {name: (instance.previous, instance.previous_event_index, instance.snapshot,
                         None if instance.engine._stored is None else instance.engine._stored.copy(),
                         None if instance.engine._charge is None else instance.engine._charge.copy(),
                         None if instance.engine._last is None else instance.engine._last.copy())
@@ -327,7 +332,7 @@ class MappedDesignSimulator:
             self._consensus_active = False
             for name, state in saved.items():
                 instance = self.instances[name]
-                (instance.previous, instance.snapshot, instance.engine._stored,
+                (instance.previous, instance.previous_event_index, instance.snapshot, instance.engine._stored,
                  instance.engine._charge, instance.engine._last) = state
             self._event_index = saved_index
         def consensus(key: str) -> dict[str, str]:
