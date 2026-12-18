@@ -76,3 +76,50 @@ guard until all three families pass with no sequential/keeper regressions.
 All original source/model data, tolerances, fixtures, XFAILs and protected
 artifacts are preserved. Candidate experiments are not source of truth and
 are intentionally omitted.
+
+## Bounded continuation: exact definite-chain and channel-only evidence
+
+This continuation started at exact main `13ddcc3ef869ffbb3f2648e4c02578f4cd780b29`.
+The same four-family command above again produced 1 passed/3 failed families
+and 7 vectors. This section is EVIDENCE-ONLY BLOCKED; no engine correction is
+retained.
+
+For `lpflow_lsbuf_lh_hl_isowell_tap_1` with A=0, the first definite-channel
+traversal finds `a_505_297#=1` and `a_620_911#=0` directly from VPWRIN/A and
+VGND respectively. At that same instant all PMOS devices controlled by
+`a_620_911#` remain off because gate decoding uses the incoming X label.
+Consequently `a_1028_32#` does not receive its definite VPWR drive, the output
+NMOS controlled by it remains off, and X is only an uncertain-channel result.
+For A=1 the corresponding definite starting points are `a_505_297#=0`,
+`a_714_58#=0`, and (through the VPWR PMOS controlled by A=0 hypothesis only
+after the preceding stage) the feedback chain still has to be evaluated in
+channel-event order. The smallest tap mechanism is therefore stale gate
+activation after a newly definite channel drive, not missing supply mapping.
+
+A bounded local experiment recomputed gates solely from definite channel
+paths, restarting every pass from the incoming labels and adding no
+conditional candidate as a gate source. It was rejected and reverted. It did
+not make either tap vector pass, and its focused four-family run regressed
+`macro_sparecell` from LO=0 to LO=Z. This is a smaller independent counterexample
+to that candidate: recomputation must not erase the transient/stored X labels
+that later relaxation iterations legitimately retain. The rejected experiment
+was not promoted to a focused or non-slow regression run and is not evidence
+for a correction.
+
+The separate `_isowell_4` topology confirms why it cannot inherit a tap-only
+rule. `a_424_82#` and `a_505_297#` are channel-only nodes (they control no
+transistor gate), while `a_1032_911#`, `a_714_47#`, and `a_620_911#` are the
+three feedback/storage hypotheses selected by the current topology analysis.
+With A=0 the first two of eight storage assignments make `a_424_82#` resolve
+1 while the other six resolve Z; `a_1032_911#`, `a_714_47#`, `a_620_911#`, and
+output X remain X in every assignment. With A=1, `a_424_82#` is 1 in four
+assignments and Z in four, and X remains X. Adding channel-only nodes as
+storage hypotheses would change the state space and charge semantics, so it
+must not be inferred from the tap defect or used to manufacture a binary
+output.
+
+Residual owner: silicon-sim needs an event/channel update rule that admits
+the newly definite tap drives while preserving relaxation-time storage, with
+an independent `_isowell_4` channel-state treatment. All three strict RED/XFAIL
+families, the passing macro_sparecell control, tolerances, fixtures, PDK data,
+and protected artifacts remain unchanged.
