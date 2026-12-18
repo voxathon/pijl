@@ -156,31 +156,6 @@ def pin_access(rects: Sequence[tuple[int, tuple[int, int, int, int]]],
     return tuple(sorted(out, key=lambda a: a.point))
 
 
-def routed_pin_access(rects, physical_pins, connection, layers, unit, point_type):
-    """Return terminal tracks without aliasing a source-backed pin vertex.
-
-    A route vertex and a placed physical-pin vertex have different identities.
-    If a preferred track lands exactly on the physical pin's source-box centre,
-    retain the other real tracks in that same rectangle instead of creating an
-    ambiguous coincident graph vertex.  A terminal with no distinct access is
-    unroutable; never move the source pin or silently collapse the identities.
-    """
-    access = list(pin_access(rects, layers, unit, point_type))
-    reserved = {(pin.layer.lower(), pin.point) for pin in physical_pins
-                if (pin.instance, pin.pin) == connection}
-    if not reserved:
-        return tuple(access)
-    distinct = [item for item in access
-                if (layers[item.point.layer].name.lower(),
-                    (item.point.x, item.point.y)) not in reserved]
-    if access and not distinct:
-        raise ValueError(
-            f"terminal {connection[0]}/{connection[1]} has no route access "
-            "distinct from its physical source-pin vertex")
-    return tuple(distinct)
-
-
-
 def physical_pin_geometry(doc, macros: Mapping[str, object], layers) -> tuple[PhysicalPin, ...]:
     """Expose placed LEF POWER/GROUND PORTs without inventing connectivity.
 

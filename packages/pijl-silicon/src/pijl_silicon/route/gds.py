@@ -256,30 +256,6 @@ def write_routed_gds(result, path, pdk):
             raise ValueError(f"DEF pin {pin.name} has no routed metal on its declared layer {pin_layer}")
         layer_name,box=same_layer[0]
         labels.append((port_names.get(pin.name, pin.name),layer_name,x,y))
-    # An explicit supply route retains its DIEAREA terminal, but the wrapper
-    # PIN declaration belongs at the connected source rail's exact centre.
-    # sky130's installed LI/MCON/met1-PIN composite uses that point as its
-    # physical attachment witness.  Moving only this label does not create or
-    # alter geometry; it must be inside a real same-net, same-layer route box.
-    physical_sources = getattr(result, "physical_pins", ())
-    for pin in result.document.pins:
-        candidates = []
-        for source_pin in physical_sources:
-            if source_pin.net != pin.name:
-                continue
-            layer_name = source_pin.layer.lower()
-            if layer_name not in {"metal1", "met1"}:
-                continue
-            x, y = source_pin.point
-            connected = [box for route_layer, box in route_boxes.get(pin.net, ())
-                         if route_layer.lower() == layer_name and _inside((x, y), box)]
-            if connected:
-                candidates.append((x, y, source_pin.layer, min(connected)))
-        if candidates:
-            x, y, layer_name, _box = min(candidates)
-            labels = [item for item in labels if item[0] != pin.name]
-            labels.append((pin.name, layer_name, x, y))
-
     # One label per physical supply net, at a connected top-cell rail centre.
     # Well/body supplies have no rail, so their own well PORT is sufficient.
     body_labels = set()

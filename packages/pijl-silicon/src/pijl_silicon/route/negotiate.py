@@ -93,14 +93,13 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
     from . import (_macro_geometry, _top_pin_geometry, RoutedNet, Via, RouteBox,
                    Point, RouteError, _connectivity, _path_geometry, _merge_path,
                    layer_by_index)
-    from .geometry import macro_geometry, physical_pin_geometry, routed_pin_access
+    from .geometry import macro_geometry, pin_access
     from .grid import route_two
     if max_iterations < 1 or max_iterations > 1000:
         raise RouteError("negotiated iterations must be between 1 and 1000")
     macros = _macro_geometry(pdk)
     placed = macro_geometry(doc, macros, {x.name: x.index for x in layers})
-    physical_pins = physical_pin_geometry(doc, macros, layers)
-    accesses = {key: routed_pin_access(rects, physical_pins, key, layers, unit, Point)
+    accesses = {key: pin_access(rects, layers, unit, Point)
                 for key, rects in placed.pins.items()}
     pin_points = {key: [a.point for a in value]
                   for key, value in accesses.items() if value}
