@@ -1165,25 +1165,18 @@ def _directional_contact_outer(
     selector: str,
     inner_selector: str,
     contact_images: Mapping[str, Any] | None,
+    *,
+    aliases: Iterable[str] = (),
 ) -> np.ndarray:
     """Add declared contact images to directional-surround outer material.
 
-    A Magic ``contact/plane`` tile is paint of that plane as well as its cut
-    residue.  GDSGeometry keeps those source-declared images separate from
-    raw polygons.  Only a directional surround with a contact inner selector
-    consumes them here; raw layers and every other rule kind are unchanged.
-    ``locali`` is Magic's layer alias for the LI contact plane.
+    Expanded Magic edge masks are not literal ``contact/plane`` keys.  Use
+    only source-declared aliases for the same contact; never another plane.
     """
     if not contact_images:
         return outer
     inner_parts = {part.strip() for part in inner_selector.split(",")}
     outer_parts = {part.strip() for part in selector.split(",")}
-    # ``*li`` and ``locali`` are compound Magic names, not literal aliases.
-    # The installed sky130 selector is written ``*li,rli,coreli``.
-    # Retain the exact ``contact/plane`` selector too.  In particular, IHP
-    # M1.c1 checks ``pdc,psc/m1`` against ``*m1,rm1``; filtering these names
-    # as raw cuts silently discards Magic's contact-on-metal image.
-    inner_parts = set(inner_parts)
     outer_parts.update(part.lstrip("*") for part in tuple(outer_parts))
     selected = []
     for name, boxes in contact_images.items():
@@ -1201,14 +1194,11 @@ def _directional_contact_outer(
             or (plane == "li" and candidate in {"*li", "li", "coreli", "rli"})
             for candidate in outer_parts
         )
-        if matches:
+        if matches or name in inner_parts:
             selected.append(parse_rects(boxes))
     if not selected:
         return outer
-    # Do not canonicalize away a declared image boundary that is needed by
-    # Magic's edge search. This is a temporary rule operand, never raw paint.
     return np.concatenate([parse_rects(outer), *selected]).astype(np.int64, copy=False)
-
 
 def check(deck: Deck | str, layers: Mapping[str, Any] | Iterable[tuple[str, Any]],
           *, allow_unresolved: bool = False,
@@ -1221,6 +1211,7 @@ def check(deck: Deck | str, layers: Mapping[str, Any] | Iterable[tuple[str, Any]
     """
     if isinstance(deck, str):
         deck = parse_deck(deck)
+    aliases = aliases or {}
     if not isinstance(layers, Mapping):
         by_layer: dict[str, list[Any]] = {}
         for lname, shape in layers:
