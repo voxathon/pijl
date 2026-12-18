@@ -148,7 +148,13 @@ def align_routed_rc_to_design(
             if not isinstance(terminal, str):
                 return False
             prefix, separator, pin = terminal.rpartition("/")
-            if not separator or prefix not in cells:
+            if not separator:
+                return False
+            # An extracted top-level rail is represented by a synthetic PIN
+            # even though logical netlists deliberately omit supply ports.
+            if prefix == "PIN":
+                return pin in set().union(*supply_pins.values(), set())
+            if prefix not in cells:
                 return False
             return pin in supply_pins.get(prefix, set()) or cells[prefix].get(pin) in supply_pins.get(prefix, set())
         # Extraction emits complete rail trees although logical netlists omit
@@ -170,8 +176,17 @@ def align_routed_rc_to_design(
     if excluded:
         coupling = []
         for item in result.get("coupling_capacitances", ()):
-            if item.get("from_net") in excluded or item.get("to_net") in excluded:
-                continue
+            first, second = item.get("from_net"), item.get("to_net")
+            if first in excluded or second in excluded:
+                if first in excluded and second in excluded:
+                    continue
+                item = dict(item)
+                if first in excluded:
+                    item["from_net"] = item["from_node"] = None
+                    item["source_reference"] = f"{first}:{item.get('from_node')}"
+                else:
+                    item["to_net"] = item["to_node"] = None
+                    item["source_reference"] = f"{second}:{item.get('to_node')}"
             coupling.append(item)
         result["coupling_capacitances"] = coupling
         result["alignment"] = {"excluded_supply_nets": sorted(excluded)}

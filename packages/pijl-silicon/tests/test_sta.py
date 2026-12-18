@@ -1085,7 +1085,7 @@ def test_real_route_rc_physical_v2_identity_feeds_sta(tmp_path, family: str) -> 
     assert sum(arc["timing_type"] == "distributed_elmore_wire"
                for arc in report["arc_delays"]) == 2
     assert not any(d["code"] == "cartoon_no_real_delay" for d in report["diagnostics"])
-    coupling = parasitics["coupling_capacitances"]
+    coupling = [record for record in aligned["coupling_capacitances"]]
     assert report["coupling_capacitor_count"] == len(coupling)
     if coupling:
         # Consume actual extractor records, not a zero-coupling stand-in.

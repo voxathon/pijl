@@ -260,7 +260,14 @@ def read_parasitics(value: Any) -> dict[str, RCNetwork]:
                 raise TimingError(f"coupling record {index} must be an object")
             fields = tuple(record.get(key) for key in
                            ("from_net", "from_node", "to_net", "to_node"))
-            if any(not isinstance(field, str) or not field for field in fields):
+            # A rail-side Miller capacitor has one timing endpoint after the
+            # identity adapter removes its fixed supply RC tree.  Retain its
+            # conservative load at that endpoint, not at the absent rail.
+            if fields[0] is None and record.get("from_node") is None:
+                fields = fields[2:] + (None, None)
+            if fields[2] is None and record.get("to_node") is None:
+                fields = fields[:2] + (None, None)
+            if any(not isinstance(field, str) or not field for field in fields[:2]):
                 raise TimingError(f"coupling record {index} needs explicit net and node identities")
             identity = (fields, record.get("capacitance_farad"))
             if identity in seen:
@@ -271,6 +278,8 @@ def read_parasitics(value: Any) -> dict[str, RCNetwork]:
             capacitance = _coupling_number(record["capacitance_farad"], f"coupling record {index} capacitance")
             miller = 2.0 * abs(capacitance)
             for net_name, node in (fields[:2], fields[2:]):
+                if net_name is None:
+                    continue
                 coupling_by_net.setdefault(net_name, {})
                 coupling_by_net[net_name][node] = coupling_by_net[net_name].get(node, 0.0) + miller
             coupling_count += 1
