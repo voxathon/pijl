@@ -167,7 +167,7 @@ class SwitchSimulator:
             value = self._power.get(name)
             if value is None:
                 upper = name.upper()
-                if upper in ("VDD", "VPWR", "VCC", "VNW", "VPB"):
+                if upper in ("VDD", "VPWR", "KAPWR", "VCC", "VNW", "VPB"):
                     value = 1
                 elif upper in ("VSS", "VGND", "GND", "VPW", "VNB", "0"):
                     value = 0
@@ -734,7 +734,7 @@ def simulate(graph: CellGraph, inputs: Mapping[str, bool | int | str], *,
     supply = dict(supplies or {})
     names = {name.upper(): name for name in graph.nets}
     for name in list(inputs):
-        if name.upper() in {"VDD", "VPWR", "VCC", "VNW", "VPB", "VSS", "VGND", "GND", "VPW", "VNB", "0"}:
+        if name.upper() in {"VDD", "VPWR", "KAPWR", "VCC", "VNW", "VPB", "VSS", "VGND", "GND", "VPW", "VNB", "0"}:
             supply[name] = inputs[name]
     drive = {name: value for name, value in inputs.items() if name not in supply}
     # The engine uses canonical pin spelling, not the caller's case.
