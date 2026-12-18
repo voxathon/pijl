@@ -669,3 +669,83 @@ def test_gds_without_resolver_binder_preserves_real_pdk_results():
         assert hooked.as_dict() == geometry.as_dict()
         assert (hooked.top, hooked.dbu_per_um) == (geometry.top, geometry.dbu_per_um)
     assert bound_families == ["gf180mcuD", "sky130", "ihp-sg13g2"]
+
+
+@pytest.mark.slow
+def test_sky130_seed23_terminal_identity_preserves_distinct_magic_representatives(tmp_path):
+    """A source PhysicalPin and Magic's DIEAREA representative are both real.
+
+    This is an IO-boundary regression for the historical centre mismatch: the
+    installed child GDS is read unchanged, the routed top label remains at the
+    DIEAREA edge, and neither point is snapped to the other.
+    """
+    import hashlib
+    import importlib
+    import json
+    import subprocess
+
+    from pijl_silicon import pdk
+    from pijl_silicon.drc.sky130 import deck
+    from pijl_silicon.extract.magic_nodes import (
+        magic_node_points, map_magic_nodes_to_routed_rc, mapping_failures)
+    from pijl_silicon.extract.rc import extract_routed_rc
+    from pijl_silicon.pdk.gds_adapter import gds_polygons
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text as def_text
+    from pijl_silicon.route import route_file
+    from pijl_silicon.route.geometry import source_access_geometry
+    from pijl_silicon.route import _layer_models, _macro_geometry
+
+    process = pdk.load("sky130")
+    design = json.loads(Path("designs/inverter/v2/sky130.json").read_text())
+    defio = importlib.import_module("pijl_silicon.io.def")
+    document = defio.parse(def_text(place(process, design, seed=23, iterations=0)))
+    layers = _layer_models(process)
+    witnesses = source_access_geometry(
+        process, document, _macro_geometry(process), layers)
+    assert witnesses == {
+        ("inverter/3", "VGND", "met1"): ((1380, 5440), (920, 4960, 3680, 5920)),
+        ("inverter/3", "VPWR", "met1"): ((1380, 10880), (920, 10400, 3680, 11360)),
+    }
+
+    source = tmp_path / "inverter.gds"
+    routed = route_file(document, process, seed=23, gds_output=source)
+    assert routed.metrics["unrouted_nets"] == 0
+    assert hashlib.sha256(source.read_bytes()).hexdigest() == (
+        "c1243e2325db5a6a1f747cda1eb0b75ab5e10e4255cb1703162ef494b3437338")
+    assert [(pin.net, pin.point, pin.box) for pin in routed.physical_pins
+            if pin.layer == "met1"] == [
+        ("VGND", (1380, 5440), (920, 4960, 3680, 5920)),
+        ("VPWR", (1380, 10880), (920, 10400, 3680, 11360)),
+    ]
+    assert extract_routed_rc(routed, source, process)["status"] == "complete"
+
+    # Public adapter construction retains the actual wrapper port text under
+    # the installed CIF raw-source spelling MET1PIN (GDS identity 68/16).
+    # Its zero-area label is at Magic's independent (0,2720) nm representative,
+    # not at the child PhysicalPin's (690,2720) nm source point.
+    geometry = gds_polygons(process, source, deck(), top="inverter")
+    assert geometry.labels["MET1PIN"]["VGND"] == ((0, 2720, 0, 2720),)
+    assert geometry.labels["MET1PIN"]["VPWR"] == ((0, 5440, 0, 5440),)
+
+    script = (
+        f"gds read {{{source.resolve()}}}\n"
+        "load inverter\nselect top cell\nextract do coupling\nextract all\n"
+        'puts "ORACLE_EXTRACT_END"\nquit -noprompt\n')
+    run = subprocess.run(
+        ["magic", "-dnull", "-noconsole", "-rcfile", str(process.oracle["magic_rc"])],
+        input=script, text=True, capture_output=True, cwd=tmp_path,
+        env={**os.environ, "PDK_ROOT": os.environ.get("PDK_ROOT", "/opt/pdks")},
+        timeout=180)
+    assert run.returncode == 0 and "ORACLE_EXTRACT_END" in run.stdout, run.stdout + run.stderr
+    ext = (tmp_path / "inverter.ext").read_text()
+    points = magic_node_points(ext)[1]
+    assert points["VGND"] == (0, 2720, "m1")
+    assert points["VPWR"] == (0, 5440, "m1")
+    mapped = map_magic_nodes_to_routed_rc(routed, source, process, ext)
+    assert mapped["VGND"] == ("VGND", "VGND:p1")
+    assert mapped["VPWR"] == ("VPWR", "VPWR:p1")
+    # The well still has no exact routed terminal: retain its honest partial
+    # mapping rather than treating terminal-name aliases as geometry.
+    failures = mapping_failures(ext, mapped)
+    assert len(failures) == 4 and all("VPB" in failure for failure in failures)
