@@ -25,6 +25,7 @@ Shared+IHP+sweep tests: 145 passed.  No product correction was indicated and no
 Magic, cache, evidence or PDK mutation occurred.  Evidence only; no protected claim.
 """
 from collections import Counter
+import copy
 import json
 from pathlib import Path
 
@@ -32,6 +33,7 @@ from pijl_silicon.drc import check
 from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
 from pijl_silicon.drc.ihp_sg13g2 import _bind_via1_contact, deck
 from pijl_silicon.drc.sweep.core import _oracle
+from pijl_silicon.io import gds
 from pijl_silicon.pdk import load
 from pijl_silicon.pdk.gds_adapter import gds_polygons
 
@@ -200,3 +202,59 @@ def test_via2_binding_keeps_export_recipe_and_via5_mim_negative_controls():
     }, labels={})
     assert bound.selector("v5").size == 0
     assert bound.selector("via5").size == 0
+
+
+def _boundary(layer, datatype, box):
+    x0, y0, x1, y1 = box
+    points = ((x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0))
+    return gds.GDSElement([
+        gds.GDSRecord(gds.BOUNDARY, 0),
+        gds.GDSRecord(gds.LAYER, 2, int(layer).to_bytes(2, "big")),
+        gds.GDSRecord(gds.DATATYPE, 2, int(datatype).to_bytes(2, "big")),
+        gds.GDSRecord(gds.XY, 3, b"".join(
+            int(value).to_bytes(4, "big", signed=True)
+            for point in points for value in point)),
+        gds.GDSRecord(gds.ENDEL, 0),
+    ])
+
+
+def test_injected_metal1_spacing_matches_proctor_exact_boxes(tmp_path):
+    """PROCTOR BITE A: IHP M1.b, two records at the injected 100 nm gap."""
+    cell = "sg13g2_inv_1"
+    source = gds.read(load("ihp-sg13g2", Path("/opt/pdks")).cell_gds_path)
+    structure = copy.deepcopy(source.structure(cell))
+    assert source.units == (0.001, 1e-09)  # one database unit is one nm
+    structure.elements.extend([
+        _boundary(8, 0, (1300, 1400, 1600, 1750)),
+        _boundary(8, 0, (1300, 1850, 1600, 2200)),
+    ])
+    injected = gds.GDSLibrary(
+        prefix=copy.deepcopy(source.prefix), structures=[structure],
+        suffix=copy.deepcopy(source.suffix), padding=source.padding)
+    path = tmp_path / "ihp-m1b-spacing.gds"
+    gds.write(injected, path)
+
+    compare, _ = _oracle()
+    translated = deck()
+    clean = compare.ours(Path("/opt/pdks"), "ihp-sg13g2", cell, translated)
+    assert clean["valid"] is True and clean["by_rule"] == {}
+    ours = compare.ours(Path("/opt/pdks"), "ihp-sg13g2", cell, translated, gds=path)
+    assert ours["valid"] is True
+    assert ours["by_rule"] == {"M1.b": 2}
+    assert [(v["rule"], v["box"]) for v in ours["violations"]] == [
+        ("M1.b", [1300, 1670, 1600, 1750]),
+        ("M1.b", [1300, 1850, 1600, 1930]),
+    ]
+    # Verbatim outside-proctor Magic observations (chatter 193079ad9c).
+    magic = {
+        "valid": True,
+        "drc_count": 2,
+        "reason_ids": ["M1.b", "M1.b"],
+        "reasons": ["Metal1 spacing < 36 (M1.b)"] * 2,
+        "violations": [
+            {"reason_id": "M1.b", "box_nm": [1300, 1670, 1600, 1750]},
+            {"reason_id": "M1.b", "box_nm": [1300, 1850, 1600, 1930]},
+        ],
+    }
+    assert compare.agreement(translated, magic, ours)[0] is True
+    assert compare.location_agreement(translated, magic, ours)[0] is True
