@@ -12,6 +12,12 @@ active checked-in design and all three PDKs. `render` currently writes real
 SVG from GDS or DEF; the other physical stages remain unavailable rather than
 returning fabricated success. The package never writes to the PDK installation.
 
+Run outputs, handoffs, logs, layouts, and other evidence belong under
+`evidence/<area>/`, never under `src/pijl_silicon/`. The import package contains
+only Python code and declared runtime package data (the DRC rule decks and PDK
+lock). Historical evidence documents are moved byte-identically; paths recorded
+inside them describe their original runs.
+
 The JSON CLI adapters now also expose the merged `place`, `route`, `extract`,
 `sim`, and `sta` backends when their inputs are implemented. They report
 unsupported inputs and incomplete physical evidence honestly; in particular,
