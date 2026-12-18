@@ -3182,3 +3182,15 @@ class PhysicalLvsLadderTests(unittest.TestCase):
             "magic_drc_count": 20, "magic_drc_clean": False,
             "netgen_lvs_match": False, "negative_control_detected": True,
         })
+    def test_raw_ext_retention_is_fail_closed(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            work = Path(temporary) / "work"
+            work.mkdir()
+            (work / "top.ext").write_text("use a a\n")
+            retained = self.module.retain_ext_observations(
+                work, work / "raw", ["top"])
+            self.assertEqual(retained["top.ext"]["bytes"], 8)
+            self.assertEqual((work / "raw" / "top.ext").read_text(), "use a a\n")
+            with self.assertRaisesRegex(ValueError, "missing raw Magic"):
+                self.module.retain_ext_observations(
+                    work, work / "missing", ["top", "child"])

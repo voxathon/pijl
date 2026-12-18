@@ -4229,3 +4229,57 @@ on the bound main; upstream negotiated routing remains nonconvergent. No GDS
 was manufactured and route nonconvergence was not called a pass. This is a
 new RED physical observation, not a fixture freeze, skip, stage disposition,
 or proctor sign-off.
+
+## 2026-12-17 — Wake646/651 half-adder physical replay and raw-RC evidence boundary
+
+On main `0921676cf0bae71292b33f2c4e7d574e29ee86a2`, a fresh replay of
+`oracle/wake635_physical_ladder/inputs/half_adder.v2.seed23.gds` with the checked-in
+`half_adder/v2/gf180mcu.json` and routed DEF returned 1 and independently
+reproduced Magic DRC=20, physical `lvs_match=false`, and
+`negative_control_detected=true`.  This is an observation, not acceptance or a
+sign-off.  The 20 Magic `drc(fast)` markers classify as **1 `Can't overlap those
+layers`, 12 `Metal1 spacing < 0.23um (M1.2a)`, and 7 `Metal1 width < 0.23um
+(M1.1)`**.  Their `box_nm` coordinates are, respectively:
+`[129.999997,7409.999834,5469.999878,8269.999815]` for the overlap;
+the twelve M1.2a markers occupy x=`4594.999897..5404.999879`,
+y=`9659.999784..9879.999780`; and the seven M1.1 markers occupy
+x=`114.999997..229.999995`, y=`6834.999847..9634.999785` (all approximate nm,
+with the exact per-marker decimal rows retained in the replay JSON).  All 20
+markers arise after adding top-level routed geometry; no child-cell-local DRC
+marker is reported.  An earlier uncommitted 16-M1/4-M2 1.3b classification was
+wrong and is not retained as evidence.
+
+The preserved raw Magic hierarchy and complete native `comp.out` narrow the
+LVS defect beyond the flattened-SPICE summary.  The AND2/VDD electrical net is
+merged into XOR2/VSS and top-level VSS.  AND2/VSS and AND2/VNW remain separate,
+with no VDD connection.  Netgen reports **16 devices = 8 NMOS + 8 PMOS in each
+circuit**, so this is a connectivity mismatch, not a missing-device mismatch.
+The mapped adapter preserves the installed SPICE declarations verbatim; both
+cell `.subckt` declarations and all instance pin lists match.
+
+The routed geometry assigns the smallest owner to **routing**, not the DEF/GDS
+adapter, extraction, netgen wrapper, or oracle.  In particular, the sole AND2
+Metal1 segment on `_net2` is `(11280,15680)-(12320,16280)` nm, below the AND2
+VSS LEF rectangles whose lowest y edge is 16280 nm.  `_net2` has no VDD route.
+The top-level VDD Metal2 segment at `(2240,16800)-(5040,17360)` nm crosses the
+XOR2 VSS rail, consistent with Magic's AND2/VDD-to-XOR2/VSS merge.  Required
+owner action: correct routing's physical supply/body connectivity and Metal1/2
+minimum-width geometry without changing the preserved half-adder input,
+reference netlist, installed PDK, DRC rules, or comparison tolerances.  Re-run
+the same real physical ladder; mapped-netlist LVS remains a different control.
+
+### Wake648 requested 13-cell same-input raw Magic RC restore — BLOCKED
+
+The original same-input 13-cell raw Magic RC observations and per-run identity
+manifest are **absent** from current-main oracle/evidence artifacts and from
+the accessible extract/oracle work caches.  The 759 retained extraction rows
+are DRC-only and cannot substantiate resistance or capacitance.  The retained
+`magic_cell_rc.py` source and isolated inverter/NAND2/routed `.ext` probes do
+not constitute that 13-cell corpus.  No raw observations were synthesized or
+relabelled, and no historical byte was modified.
+
+Smallest action: the original extract/oracle owner or proctor must locate and
+supply the original per-cell `.ext`, extraction stdout/exit records, exact GDS,
+netlist, PDK and tool identity files, or explicitly authorize a new observed
+13-cell campaign.  Only then can an immutable identity manifest be generated.
+The historical 13-cell/34-R comparison remains unverified, not passed.

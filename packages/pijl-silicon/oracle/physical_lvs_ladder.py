@@ -60,6 +60,25 @@ def _validate_identity(reference: Path, extracted: Path, cell: str,
         raise ValueError("mapped design identity does not match requested cell/PDK")
 
 
+
+def retain_ext_observations(work: Path, destination: Path,
+                            expected_cells: Sequence[str]) -> dict[str, Any]:
+    """Retain the raw hierarchical observations consumed by ext2spice.
+
+    The flattened SPICE loses the merge chain needed to distinguish supply
+    connectivity from device mismatches.  Missing observations fail closed.
+    """
+    destination.mkdir(parents=True, exist_ok=True)
+    required = [work / f"{name}.ext" for name in expected_cells]
+    if any(not source.is_file() or source.stat().st_size == 0 for source in required):
+        raise ValueError(f"missing raw Magic .ext observations: {required!r}")
+    artifacts = {}
+    for source in required:
+        target = destination / source.name
+        target.write_bytes(source.read_bytes())
+        artifacts[source.name] = _record_path(target)
+    return artifacts
+
 def verify_physical(gds: Path, design: Path, evidence: Path, *,
                     cell: str | None = None, routed_def: Path | None = None,
                     pdk_root: Path = Path("/opt/pdks"),
@@ -108,6 +127,8 @@ def verify_physical(gds: Path, design: Path, evidence: Path, *,
     report["runtime_seconds"] = runtime
     report.update(magic_result)
     report["drc_clean"] = magic_result["drc"]["clean"]
+    report["raw_magic_ext"] = retain_ext_observations(
+        work, work / "raw-ext", [cell, *(row["cell"] for row in adapter["source_cells"])])
     if not magic_result["extraction"]["valid"]:
         report.update(lvs_match=False, negative_control_detected=None, valid=False,
                       failure="Magic extraction did not complete with a subcircuit")
