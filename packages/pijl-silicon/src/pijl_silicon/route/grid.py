@@ -221,10 +221,15 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
     # Within one route_two call the complete blocker list is immutable.  Keep
     # the combined static+dynamic result locally; only the static half is
     # eligible for the negotiation-scoped cache above.
-    local_clear_cache = {}
-    local_geometry_cache = {}
-    local_dynamic_cache = {}
-    terminal_access_cache = {}
+    # All targets of one net see the same static and soft blockers and access
+    # exemptions.  Reuse exact combined predicates across route_access calls;
+    # negotiate resets this work dictionary per net so results cannot leak to
+    # a subsequent rip-up iteration.  Without a cache these stay call-local.
+    work = {} if _cache is None else _cache.setdefault("work", {})
+    local_clear_cache = work.setdefault("clear", {})
+    local_geometry_cache = work.setdefault("geometry", {})
+    local_dynamic_cache = work.setdefault("dynamic", {})
+    terminal_access_cache = work.setdefault("terminals", {})
 
     def via_geometry(a):
         model = vias.get(tuple(sorted((a[0], a[0] + 1))))

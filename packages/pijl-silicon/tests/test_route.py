@@ -1404,6 +1404,9 @@ def test_negotiated_shared_static_cache_preserves_dynamic_soft_costs():
             (0, -1000, 12000, 5000))
     cache = {"blockers": (hard,), "indices": None, "clear": {}}
     low_cached = route_two(*args, [hard, low], negotiated=True, _cache=cache)
+    # Production resets the combined work predicates at each net boundary;
+    # static ownerless clearance remains shared for the whole iteration.
+    cache["work"] = {}
     high_cached = route_two(*args, [hard, high], negotiated=True, _cache=cache)
     assert low_cached == route_two(*args, [hard, low], negotiated=True)
     assert high_cached == route_two(*args, [hard, high], negotiated=True)

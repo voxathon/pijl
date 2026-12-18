@@ -383,6 +383,10 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
         shapes_by_net = {}
         net_start = __import__("time").monotonic()
         for net_index, net in enumerate(doc.nets, 1):
+            # All target-access searches for this net see the same soft shapes
+            # and access exemptions.  Never carry combined predicates across
+            # a net/iteration boundary.
+            cache["work"] = {}
             other_shapes = {name: shapes for name, shapes in previous.items()
                             if name != net.name}
             result = _route_once(doc, pdk, seed=seed,
