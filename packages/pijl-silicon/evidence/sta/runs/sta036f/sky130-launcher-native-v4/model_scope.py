@@ -168,7 +168,7 @@ def assert_native_deck(lines, report):
     return True
 
 
-def controls():
+def controls(root=None):
     """Deterministic positive and negative native wrapper/bin controls."""
     records = []
     audit = native_scope_audit()

@@ -14,6 +14,14 @@ import sys
 import tempfile
 import traceback
 
+from pijl_silicon import pdk
+from pijl_silicon.place import place
+from pijl_silicon.place.defout import text
+from pijl_silicon.route import route_file
+from pijl_silicon.extract import extract_file
+from pijl_silicon.extract.rc import extract_routed_rc
+from pijl_silicon.sta import align_routed_rc_to_design, analyze
+
 HERE = Path(__file__).resolve().parent
 THRESHOLD_PARENT = HERE.parent / "sky130-liberty-thresholds-v3"
 PARENT = THRESHOLD_PARENT / ".." / "sky130-model-resolution-v2"
@@ -36,6 +44,7 @@ if _spec is None or _spec.loader is None:
     raise RuntimeError("cannot load the published native-model probe")
 legacy = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(legacy)
+native = legacy.legacy
 ROOT = legacy.ROOT
 REV = legacy.REV
 PROTECTED_ROOTS = {
@@ -64,17 +73,17 @@ def build(family, design_name="nand2", version="v2"):
     meta["native_launcher"] = {
         "schema": "sta036f-native-launcher/4",
         "resolver": str(PARENT / "probe_model.py"),
-        "resolver_sha256": legacy.sha(PARENT / "probe_model.py"),
+        "resolver_sha256": native.sha(PARENT / "probe_model.py"),
         "copied_bins": False, "ng_nomodcheck": False,
         "ordinary_pfet_wrapper": "sky130_fd_pr__pfet_01v8",
         "ordinary_pfet_source_sha256": native["models"]["sky130_fd_pr__pfet_01v8"]["source_sha256"],
     }
-    meta["liberty_measurement"] = library_measurement(legacy.pdk.load(family))
+    meta["liberty_measurement"] = library_measurement(pdk.load(family))
     meta["threshold_domains"] = {
         "historical_acceptance": {"slew_lower_pct": 30.0, "slew_upper_pct": 70.0},
         "declared_diagnostic": {"selection": "installed Liberty header; no default"},
     }
-    legacy.dump(ROOT / family / "meta.json", meta)
+    native.dump(ROOT / family / "meta.json", meta)
     return meta
 
 
@@ -82,12 +91,12 @@ def reference(family):
     """Run the unchanged native-wrapper deck, then measure one wave both ways."""
     work = ROOT / family
     meta = json.loads((work / "meta.json").read_text())
-    spec = legacy.SPECS[family]
-    exe = legacy.shutil.which("ngspice")
+    spec = native.SPECS[family]
+    exe = native.shutil.which("ngspice")
     if not exe:
         raise RuntimeError("ngspice is required")
     (work / ".spiceinit").write_text("set ngbehavior=hsa\nset skywaterpdk\n")
-    run = legacy.subprocess.run(
+    run = native.subprocess.run(
         [exe, "-b", str(work / "reference.cir")], cwd=work,
         text=True, capture_output=True,
     )
@@ -103,12 +112,12 @@ def reference(family):
         references=domains["historical_30_70"],
         declared_20_80_references=domains["declared_20_80"],
         reference_inputs={
-            n: legacy.sha(work / n)
+            n: native.sha(work / n)
             for n in ("routed.gds", "extracted.spice", "rc.json", "reference.cir", "wave.dat")
         },
-        ngspice_log_sha256=legacy.sha(work / "ngspice.log"),
+        ngspice_log_sha256=native.sha(work / "ngspice.log"),
     )
-    legacy.dump(work / "reference.json", ref)
+    native.dump(work / "reference.json", ref)
     return ref
 
 
@@ -173,7 +182,7 @@ def compare(family):
         raise ValueError(f"historical RED disposition changed: {comp['errors']}")
     comp["historical_measurement_domain"] = "30/70 slew; 50% delay"
     comp["diagnostic_companion"] = "declared-20-80-diagnostic.json (non-acceptance)"
-    legacy.dump(work / "comparison.json", comp)
+    native.dump(work / "comparison.json", comp)
 
     diagnostic_details = _domain_details(sta, ref, ref["declared_20_80_references"], "historical STA 30/70")
     diagnostic = {
@@ -194,7 +203,7 @@ def compare(family):
             "therefore not an identical-semantics acceptance comparison."
         ),
     }
-    legacy.dump(work / "declared-20-80-diagnostic.json", diagnostic)
+    native.dump(work / "declared-20-80-diagnostic.json", diagnostic)
     same_wave = {
         "schema": "pijl-silicon-sta036f-same-wave-dual-domain/3",
         "wave_sha256": ref["reference_inputs"]["wave.dat"],
@@ -208,7 +217,7 @@ def compare(family):
     }
     if not same_wave["delay_measurements_unchanged"]:
         raise ValueError("declared slew thresholds changed a delay measurement")
-    legacy.dump(work / "same-wave-threshold-control.json", same_wave)
+    native.dump(work / "same-wave-threshold-control.json", same_wave)
     return comp, diagnostic
 
 
@@ -233,8 +242,17 @@ def _parse_control(source):
         return declared_measurement_thresholds(read_timing_library(path), path)
 
 
+def _load_native():
+    spec = importlib.util.spec_from_file_location("sta036f_sky130_native_v2", PARENT / "probe.py")
+    if spec is None or spec.loader is None:
+        raise RuntimeError("cannot load published native resolver controls")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def threshold_controls():
-    installed = library_measurement(legacy.pdk.load("sky130"))
+    installed = library_measurement(pdk.load("sky130"))
     expected = {
         "input_threshold_pct_rise": 50.0, "input_threshold_pct_fall": 50.0,
         "output_threshold_pct_rise": 50.0, "output_threshold_pct_fall": 50.0,
@@ -276,22 +294,22 @@ def threshold_controls():
         else:
             records.append({"name": name, "pass": False, "error": "declaration was not rejected"})
     rows = [(t * 1e-12, t * 1e-12, 0.12 * t, 0.12 * t, 0.12 * t) for t in range(11)]
-    t20 = legacy.cross(rows, 4, 0.24, -1e-12, 20e-12)
-    t80 = legacy.cross(rows, 4, 0.96, -1e-12, 20e-12)
-    t30 = legacy.cross(rows, 4, 0.36, -1e-12, 20e-12)
-    t70 = legacy.cross(rows, 4, 0.84, -1e-12, 20e-12)
+    t20 = native.cross(rows, 4, 0.24, -1e-12, 20e-12)
+    t80 = native.cross(rows, 4, 0.96, -1e-12, 20e-12)
+    t30 = native.cross(rows, 4, 0.36, -1e-12, 20e-12)
+    t70 = native.cross(rows, 4, 0.84, -1e-12, 20e-12)
     ramp = {"name": "synthetic_ramp_distinguishes_domains", "pass": t80-t20 == 6e-12 and t70-t30 == 4e-12,
             "declared_20_80_slew_s": t80-t20, "historical_30_70_slew_s": t70-t30}
     records.append(ramp)
     try:
-        legacy.cross([(t * 1e-12, t * 1e-12, 0.12*t, 0.12*t, 0.0) for t in range(11)], 4, 0.96, -1e-12, 20e-12)
+        native.cross([(t * 1e-12, t * 1e-12, 0.12*t, 0.12*t, 0.0) for t in range(11)], 4, 0.96, -1e-12, 20e-12)
     except ValueError as exc:
         records.append({"name": "missing_output_crossing_rejected", "pass": True, "rejected": str(exc)})
     else:
         records.append({"name": "missing_output_crossing_rejected", "pass": False})
     result = {"schema": "pijl-silicon-sta036f-sky130-threshold-controls/3",
               "source_revision": REV, "pass": all(r["pass"] for r in records), "controls": records}
-    legacy.dump(ROOT / "controls.json", result)
+    native.dump(ROOT / "controls.json", result)
     if not result["pass"]:
         raise AssertionError("one or more controls failed")
     return result
@@ -301,7 +319,7 @@ def controls():
     """Run all inherited controls and add explicit wrapper/bin scope controls."""
     threshold = threshold_controls()
     (ROOT / "controls.json").replace(ROOT / "threshold-controls.json")
-    legacy.legacy.run_controls(ROOT)
+    native.run_controls(ROOT)
     (ROOT / "controls.json").replace(ROOT / "native-resolver-controls.json")
     scope = model_scope_controls(ROOT)
     result = {
@@ -310,7 +328,7 @@ def controls():
         "pass": threshold["pass"] and scope["pass"],
         "counts": {
             "threshold_declaration": len(threshold["controls"]),
-            "published_native_resolver": len(scope["published_native_resolver_negative_controls"]),
+            "published_native_resolver": len(json.loads((ROOT / "native-resolver-controls.json").read_text())["negative_controls"]),
             "wrapper_bin_scope": len(scope["controls"]),
         },
         "artifacts": {
@@ -320,7 +338,7 @@ def controls():
         },
         "acceptance_policy": "controls validate construction only; physical REDs remain unchanged",
     }
-    legacy.dump(ROOT / "controls.json", result)
+    native.dump(ROOT / "controls.json", result)
     print(json.dumps(result, indent=2), flush=True)
     return result
 
@@ -345,7 +363,7 @@ if __name__ == "__main__":
                                   "declared_diagnostic": diagnostic["details"]}, indent=2), flush=True)
         except Exception as exc:
             failures.append(family)
-            legacy.dump(ROOT / f"{family}-error.json", {
+            native.dump(ROOT / f"{family}-error.json", {
                 "family": family, "action": action, "error": str(exc),
                 "traceback": traceback.format_exc(),
             })

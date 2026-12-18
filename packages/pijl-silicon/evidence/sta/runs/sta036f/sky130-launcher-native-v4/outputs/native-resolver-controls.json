@@ -1,0 +1,102 @@
+{
+  "negative_controls": [
+    {
+      "name": "unknown-model",
+      "rejected": true
+    },
+    {
+      "name": "missing-wrapper",
+      "rejected": true
+    },
+    {
+      "name": "missing-tt-include",
+      "rejected": true
+    },
+    {
+      "name": "missing-l",
+      "rejected": true
+    },
+    {
+      "name": "bad-w-unit",
+      "rejected": true
+    },
+    {
+      "name": "duplicate-l",
+      "rejected": true
+    },
+    {
+      "name": "unexpected-instance",
+      "rejected": true
+    },
+    {
+      "name": "unmatched-ends",
+      "rejected": true
+    },
+    {
+      "name": "unclosed-subckt",
+      "rejected": true
+    },
+    {
+      "name": "mismatched-ends",
+      "rejected": true
+    }
+  ],
+  "ng_nomodcheck": false,
+  "positive": {
+    "models": {
+      "sky130_fd_pr__nfet_01v8": {
+        "bin_count": 180,
+        "included_by": "/opt/pdks/sky130A/libs.tech/ngspice/corners/tt.spice",
+        "included_by_sha256": "961b2e4f381bb8a6306a16840afacd8772b400b42cd4dee6c284d58e03983d9d",
+        "model_type": "nmos",
+        "native_wrapper": "sky130_fd_pr__nfet_01v8",
+        "source": "/opt/pdks/sky130A/libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_01v8__tt.pm3.spice",
+        "source_sha256": "459eca963a134574cf7c842ad6d3814e7e0752bfb5de8e581c2f483534b5ad06"
+      },
+      "sky130_fd_pr__pfet_01v8_hvt": {
+        "bin_count": 198,
+        "included_by": "/opt/pdks/sky130A/libs.tech/ngspice/corners/tt.spice",
+        "included_by_sha256": "961b2e4f381bb8a6306a16840afacd8772b400b42cd4dee6c284d58e03983d9d",
+        "model_type": "pmos",
+        "native_wrapper": "sky130_fd_pr__pfet_01v8_hvt",
+        "source": "/opt/pdks/sky130A/libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_01v8_hvt__tt.pm3.spice",
+        "source_sha256": "3a1be2e1c50d710bdb951d414ecca711113a8c3fe8bcc1be65fb16c6fe004e83"
+      }
+    },
+    "rewrite": {
+      "devices": [
+        "sky130_fd_pr__nfet_01v8",
+        "sky130_fd_pr__pfet_01v8_hvt"
+      ],
+      "method": "installed-native-wrappers; numeric scaled l/w; no copied bins; no ng_nomodcheck",
+      "models": {
+        "sky130_fd_pr__nfet_01v8": {
+          "bin_count": 180,
+          "included_by": "/opt/pdks/sky130A/libs.tech/ngspice/corners/tt.spice",
+          "included_by_sha256": "961b2e4f381bb8a6306a16840afacd8772b400b42cd4dee6c284d58e03983d9d",
+          "model_type": "nmos",
+          "native_wrapper": "sky130_fd_pr__nfet_01v8",
+          "source": "/opt/pdks/sky130A/libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_01v8__tt.pm3.spice",
+          "source_sha256": "459eca963a134574cf7c842ad6d3814e7e0752bfb5de8e581c2f483534b5ad06"
+        },
+        "sky130_fd_pr__pfet_01v8_hvt": {
+          "bin_count": 198,
+          "included_by": "/opt/pdks/sky130A/libs.tech/ngspice/corners/tt.spice",
+          "included_by_sha256": "961b2e4f381bb8a6306a16840afacd8772b400b42cd4dee6c284d58e03983d9d",
+          "model_type": "pmos",
+          "native_wrapper": "sky130_fd_pr__pfet_01v8_hvt",
+          "source": "/opt/pdks/sky130A/libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_01v8_hvt__tt.pm3.spice",
+          "source_sha256": "3a1be2e1c50d710bdb951d414ecca711113a8c3fe8bcc1be65fb16c6fe004e83"
+        }
+      }
+    },
+    "rewritten_lines": [
+      "* control",
+      ".subckt inverter_MODELLED VGND VPWR Y A VNB VPB",
+      "XM0 Y A VGND VNB sky130_fd_pr__nfet_01v8 ad=0.169p pd=1.82u as=0.169p ps=1.82u w=0.65 l=0.15",
+      "XM1 Y A VPWR VPB sky130_fd_pr__pfet_01v8_hvt ad=0.26p pd=2.52u as=0.26p ps=2.52u w=1 l=0.15",
+      ".ends"
+    ]
+  },
+  "status": "pass"
+}
