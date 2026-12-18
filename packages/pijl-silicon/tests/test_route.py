@@ -1388,7 +1388,7 @@ def test_negotiated_shared_static_index_is_reused_across_nets():
     assert _clear_with_shared_static(*args, (*args, "b"), cache, 0.2, clear_static, {}, {}, True, None) == reference
     assert cache["shared_indices"][0] is shared
     assert cache["static_blockers"][0] == (static,)
-    assert len(calls) == 4
+    assert len(calls) == 3
     assert calls[0][2] == calls[1][2] == ()
 
 

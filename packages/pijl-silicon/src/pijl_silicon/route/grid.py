@@ -591,10 +591,11 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
 def _clear_with_shared_static(layer, geometry, terminal_rects, key, cache, layer_width,
                               clear_static, local_dynamic_cache, dynamic_indices,
                               negotiated, soft_costs):
-    cached = cache.setdefault("clear", {}).get(key, False)
+    static_key = key[:-1]  # shared LEF geometry is ownerless; net is irrelevant
+    cached = cache.setdefault("clear", {}).get(static_key, False)
     if cached is False:
         cached = clear_static(layer, geometry, terminal_rects)
-        cache.setdefault("clear", {})[key] = cached
+        cache.setdefault("clear", {})[static_key] = cached
     if cached is None:
         return None
     own, penalty = cached
