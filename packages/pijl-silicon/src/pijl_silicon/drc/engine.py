@@ -23,9 +23,43 @@ from dataclasses import dataclass, field
 import json
 import math
 import shlex
+from collections import UserDict
+from collections.abc import Iterator
 from typing import Any, Iterable, Mapping, Sequence
 
 import numpy as np
+
+
+class DrcLayerMapping(UserDict[str, Any]):
+    """Transparent layer map with an optional area-only tile view.
+
+    ``polygons`` equality and all ordinary selector lookups use canonical
+    geometry.  ``area_tiles`` contains only source-derived contact paint
+    history; its absence preserves check_area's normal canonicalization.
+    """
+
+    def __init__(self, *args: Any, area_tiles: Mapping[str, Any] | None = None,
+                 **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.area_tiles = dict(area_tiles or {})
+
+    def area_geometry(self, selector: str, canonical: np.ndarray) -> np.ndarray:
+        if selector in self.area_tiles:
+            # Keep source paint rectangles as tiles.  _shape_geometry still
+            # canonicalizes only within each connected component for its area
+            # and union boundary, but its diagnostic rectangles must retain
+            # these contact-created splits.
+            return parse_rects(self.area_tiles[selector])
+        # Composite selectors are painted one operand at a time.  A direct
+        # raw tile view can therefore contribute only where that exact operand
+        # exists; unrelated canonical operands remain canonical.
+        names = [part.strip() for part in selector.split(",") if part.strip()]
+        if len(names) > 1 and any(name in self.area_tiles for name in names):
+            chunks = [self.area_tiles[name] if name in self.area_tiles
+                      else self.data.get(name, []) for name in names]
+            arrays = [parse_rects(chunk) for chunk in chunks if len(chunk)]
+            return _merge_layer(np.concatenate(arrays)) if arrays else parse_rects([])
+        return canonical
 
 
 @dataclass(frozen=True)
@@ -1354,7 +1388,9 @@ def check(deck: Deck | str, layers: Mapping[str, Any] | Iterable[tuple[str, Any]
                 width_layer = parse_rects(contact_images[rule.layers[0]])
             found = check_width(rule, width_layer)
         elif rule.kind == "area":
-            found = check_area(rule, la)
+            area_layer = (layers.area_geometry(rule.layers[0], la)
+                          if isinstance(layers, DrcLayerMapping) else la)
+            found = check_area(rule, area_layer)
         elif rule.kind == "spacing":
             if len(rule.layers) < 2:
                 lb = la
@@ -1416,7 +1452,7 @@ def check(deck: Deck | str, layers: Mapping[str, Any] | Iterable[tuple[str, Any]
 __all__ = [
     "Rule", "Deck", "parse_rects", "rectangles_from_polygons", "parse_deck",
     "dump_deck", "check", "check_width", "check_spacing", "check_surround",
-    "check_area",
+    "check_area", "DrcLayerMapping",
 ]
 
 
