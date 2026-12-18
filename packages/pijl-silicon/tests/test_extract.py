@@ -455,13 +455,48 @@ def test_real_gf180_routed_inverter_devices_connectivity_and_rc(tmp_path):
     rc = extract_routed_rc(routed, tmp_path / "inverter.gds", process)
     assert rc["status"] == "complete"
     assert rc["coverage"] == {
-        "pdk": "gf180mcu", "vias": False, "coupling_capacitance": False,
+        "pdk": "gf180mcu", "vias": False, "coupling_capacitance": True,
         "geometry": "GDS-verified Manhattan terminal chains",
         "coupling_model": "Magic defaultsidewall edge overlap",
     }
     assert [net["name"] for net in rc["nets"]] == [
-        "__port/inverter/1/0", "__port/inverter/2/0",
+        "__port/inverter/1/0", "__port/inverter/2/0", "VDD", "VSS",
     ]
+    supplies = {net["name"]: net for net in rc["nets"][-2:]}
+    assert supplies["VDD"]["terminals"] == {
+        "PIN/VDD": "VDD:p0", "inverter/3/VDD": "VDD:p2"}
+    assert supplies["VSS"]["terminals"] == {
+        "PIN/VSS": "VSS:p0", "inverter/3/VSS": "VSS:p2"}
+    for name in ("VDD", "VSS"):
+        assert len(supplies[name]["nodes"]) == 3
+        assert len(supplies[name]["edges"]) == 2
+        assert all(edge["kind"] == "wire" for edge in supplies[name]["edges"])
+
+    # Explicit supply geometry creates real pairwise sidewall capacitors.
+    # Check every occurrence against the installed deck equation rather than
+    # suppressing supply nets or accepting an unexplained coupling count.
+    coupling = {}
+    for capacitor in rc["coupling_capacitances"]:
+        key = tuple(sorted((capacitor["from_net"], capacitor["to_net"])))
+        coupling.setdefault(key, []).append(capacitor)
+    assert set(coupling) == {
+        ("VDD", "__port/inverter/1/0"),
+        ("VDD", "VSS"),
+        ("VSS", "__port/inverter/1/0"),
+    }
+    expected = {
+        # sidewall_af_um2 * parallel_overlap_um / (gap_um + offset_um)
+        ("VDD", "__port/inverter/1/0"): 33.896 * 1.135 / (2.010 + 0.034),
+        ("VDD", "VSS"): 33.896 * 1.135 / (3.690 + 0.034),
+        ("VSS", "__port/inverter/1/0"): 33.896 * 1.135 / (5.360 + 0.034),
+    }
+    for pair, occurrences in coupling.items():
+        # Magic's directed records are retained for each parallel wire pair.
+        expected_count = 4 if pair == ("VDD", "VSS") else 2
+        assert len(occurrences) == expected_count
+        for capacitor in occurrences:
+            assert capacitor["capacitance_farad"] == pytest.approx(
+                expected[pair] * 1e-15, rel=1e-12)
     for net, resistance, capacitance, terminals in zip(
         rc["nets"],
         (0.6057391304347826, 1.2384782608695653),
@@ -1394,7 +1429,7 @@ def test_magic_node_mapper_uses_exact_gf180_point_layer_and_preserves_partial_fa
         assert layer == ("nw" if name == "VNW" else "pw")
         assert any(region.contains(x, y) for region in regions), name
     assert {net.name for net in result.nets} == {
-        "__port/inverter/1/0", "__port/inverter/2/0"
+        "__port/inverter/1/0", "__port/inverter/2/0", "VDD", "VSS"
     }
     # Physical polygons and labels alone cannot manufacture identities.
     for name in ("VDD", "VSS", "VNW", "VPW"):

@@ -340,6 +340,7 @@ def map_magic_nodes_to_routed_rc(result, source, pdk, ext_text: str) -> dict[str
     unit = result.document.units_per_micron
     for magic_name, point in magic_points.items():
         physical = vertices.get(point)
+        source_backed_pin = False
         if physical is None:
             # ext(5) defines this coordinate as *a* point inside the node,
             # not necessarily a LEF centre, label, or routed path vertex.
@@ -359,17 +360,41 @@ def map_magic_nodes_to_routed_rc(result, source, pdk, ext_text: str) -> dict[str
             if len(candidates) != 1:
                 continue
             physical = candidates.pop()
+            source_backed_pin = True
             # A representative need not coincide with a top-level label.
             # Geometry, not the coincidentally equal pin/net name, established
-            # this identity, so a label at another source point is no veto.
-            declared = None
+            # this identity.  Retain any same-name top-level label declaration
+            # for the explicit source-pin exception below.
+            declared = labels.get(magic_name)
         else:
             # If this Magic name is a real top-level GDS label, it must have a
             # declaration at this exact point.  A moved label must not silently
             # validate a coordinate match to another physical node.
             declared = labels.get(magic_name)
-        if declared is not None and point not in declared:
-            continue
+        # A top-level label is one declaration of a net, not an exhaustive
+        # list of its legal representative points.  Explicit supply routing
+        # can move that label to a DIEAREA pin while Magic retains a point in
+        # the original cell PORT.  The complete source rectangle and flattened
+        # GDS containment above are stronger evidence than label coincidence.
+        # Ordinary routed vertices still require an existing same-name label
+        # to occur at the exact Magic point (the moved-label negative control).
+        if declared is not None and point not in declared and not source_backed_pin:
+            # The exact point may already be the centre of a physical pin, so
+            # the containment fallback above was not needed.  Validate that
+            # same graph vertex against its complete source rectangle before
+            # accepting a representative away from the top-level label.
+            matching_pins = [pin for pin in result.physical_pins
+                             if (pin.net, pin.vertex) == physical]
+            if (len(matching_pins) == 1 and source is not None
+                    and isinstance(unit, int) and unit > 0):
+                if layout is None:
+                    layout = gds.convert_to_dbu(
+                        gds.flatten_gds(gds.read(source), result.document.design), 1000)
+                source_backed_pin = _source_pin_at_point(
+                    matching_pins[0], point, polygons_by_identity,
+                    unit, layout, pdk) == physical
+            if not source_backed_pin:
+                continue
         owner = owners.get(physical)
         if owner is not None:
             # One .ext representative point belongs to one electrical node.
