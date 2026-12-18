@@ -401,7 +401,7 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
                                 indices=dynamic_indices, own=own)
         if dynamic is None:
             return None
-        if negotiated and soft_costs is not None:
+        if negotiated and soft_costs is not None and hasattr(soft_costs, "get"):
             penalty += soft_costs.get((layer, tuple(geometry)), 0)
         return own, penalty + dynamic[1]
 
@@ -537,11 +537,15 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
                 if edge_penalty is None:
                     continue
                 extra = abs(q[1] - x) + abs(q[2] - y) + edge_penalty
+                if negotiated and hasattr(soft_costs, "path_cost"):
+                    extra += soft_costs.path_cost(p, q)
             else:
                 via_penalty = via_clear(p, q, path_vias[p])
                 if via_penalty is None:
                     continue
                 extra = round(2 * layers[layer].pitch * unit) + via_penalty
+                if negotiated and hasattr(soft_costs, "via_cost"):
+                    extra += soft_costs.via_cost(p, q)
             new = cost[p] + extra
             if new < cost.get(q, 10**30):
                 cost[q] = new
