@@ -223,10 +223,31 @@ def test_real_routed_wrapper_multipdk_public_ports_and_rc(tmp_path, family, expe
     rc = extract_routed_rc(routed, tmp_path / "routed.gds", process)
     assert rc["status"] == "complete"
     if family == "sky130":
-        # This real route has no parallel same-layer edge overlap.  Coupling
-        # support is covered separately by exact installed-GDS geometry above;
-        # claiming a coupling here would fabricate a parasitic.
-        assert rc["coverage"]["coupling_capacitance"] is False
+        # Route 59ce27f6fe adds explicit met1 VGND/VPWR wires.  Their real
+        # parallel edge overlap with each other and the input wire produces
+        # exactly three installed-deck sidewall records, independently checked
+        # against route.gds.net_gds_boxes below.
+        assert rc["coverage"]["coupling_capacitance"] is True
+        assert [(item["from_net"], item["to_net"]) for item in rc["coupling_capacitances"]] == [
+            ("__port/inverter/1/0", "VGND"),
+            ("__port/inverter/1/0", "VPWR"),
+            ("VGND", "VPWR"),
+        ]
+        # nm boxes in extraction coordinates; Magic's sky130 m1 rule is
+        # 45.560 aF/um2 * parallel_overlap_um / (gap_um + 0.268 um).
+        from pijl_silicon.extract.rc import sidewall_coupling
+        from pijl_silicon.extract.process import process as extract_process
+        models = extract_process("sky130")
+        expected_coupling = [
+            ((0, 7680, 600, 7960), (0, 5300, 1520, 5580)),
+            ((0, 7680, 600, 7960), (0, 10740, 1520, 11020)),
+            ((0, 5300, 1520, 5580), (0, 10740, 1520, 11020)),
+        ]
+        assert [item["capacitance_farad"] for item in rc["coupling_capacitances"]] == pytest.approx([
+            sidewall_coupling(left, right, models.sidewall_cap_af_um2["m1"],
+                              models.sidewall_offset_um["m1"]) * 1e-18
+            for left, right in expected_coupling
+        ], rel=1e-15)
     else:
         assert rc["coverage"]["coupling_capacitance"] is True
     assert {net["name"] for net in rc["nets"]} == supplies | {
@@ -571,17 +592,21 @@ def test_real_sky130_routed_inverter_devices_vias_and_rc(tmp_path):
     rc = extract_routed_rc(routed, tmp_path / "inverter.gds", process)
     assert rc["status"] == "complete"
     assert rc["coverage"] == {
-        "pdk": "sky130", "vias": True, "coupling_capacitance": False,
+        "pdk": "sky130", "vias": True, "coupling_capacitance": True,
         "geometry": "GDS-verified Manhattan terminal chains",
         "coupling_model": "Magic defaultsidewall edge overlap",
     }
     assert [net["name"] for net in rc["nets"]] == [
-        "__port/inverter/1/0", "__port/inverter/2/0",
+        "__port/inverter/1/0", "__port/inverter/2/0", "VGND", "VPWR",
     ]
     expected = (
         ({"PIN/a": "__port/inverter/1/0:p0", "inverter/3/A": "__port/inverter/1/0:p4"},
-         (0.6785714285714285, 32.0, 13.176470588235292, 9.3),
-         1.378654536e-16),
+         # Historical stale values after exact access indexing were
+         # 0.6785714285714285, 32.0 ohms and 1.378654536e-16 F.  The
+         # independently measured GDS control below replaces both wire R and
+         # total C; the third wire and MCON values are retained.
+         (0.26785714285714285, 66.63529411764706, 13.176470588235292, 9.3),
+         1.380594356e-16),
         # The six physical output vertices are p0..p5.  MCON is the p2->p3
         # resistor, not an additional p6 vertex; Y terminates on li1 at p5.
         # Four actual GDS wire rectangles produce four wire edges plus one
@@ -590,7 +615,9 @@ def test_real_sky130_routed_inverter_devices_vias_and_rc(tmp_path):
         # than copied from extractor resistance output.
         ({"PIN/y": "__port/inverter/2/0:p0", "inverter/3/Y": "__port/inverter/2/0:p5"},
          (0.6428571428571428, 1.9107142857142856,
-          32.752941176470586, 20.705882352941178, 9.3), 3.163481252e-16),
+          32.752941176470586, 20.705882352941178, 9.3),
+         # Historical centreline-derived total was 3.163481252e-16 F.
+         2.832042648e-16),
     )
     # Independent physical control for the formerly stale p6/p5 and 5/6-edge
     # expectations.  These are centreline vertices and rectangle dimensions,
@@ -600,9 +627,15 @@ def test_real_sky130_routed_inverter_devices_vias_and_rc(tmp_path):
     # RouteResult currently reports point.layer through a reversed layer
     # table (route-owned JSON/DEF bug).  Do not bless that mapping here:
     # independent physical dimensions and GDS rectangles are the control.
+    # Output wire dimensions are independently taken from net_gds_boxes:
+    # (3610,4300)-(3680,4660), (1540,4520)-(3680,4660),
+    # (1260,4505)-(1695,4675), (1260,4505)-(1430,4780) nm.
+    # The old first-wire centreline length was 0.72 um; its actual vertical
+    # rectangle is length 0.36 um and width 0.07 um.  Output historical C was
+    # 3.163481252e-16 F versus the rectangle-equation 2.832042648e-16 F.
     wire_dimensions = (
         # (length um, width um, physical layer, resistance entry)
-        (0.72, 0.14, "m1", 0),
+        (0.36, 0.07, "m1", 0),
         (2.14, 0.14, "m1", 1),
         (0.435, 0.17, "li1", 2),
         (0.275, 0.17, "li1", 3),
@@ -626,7 +659,29 @@ def test_real_sky130_routed_inverter_devices_vias_and_rc(tmp_path):
         independent_capacitance += 1e-18 * (
             models.area_cap_af_um2[layer] * length * width
             + models.perimeter_cap_af_um[layer] * 2.0 * (length + width))
-    assert independent_capacitance == pytest.approx(3.163481252e-16, abs=1e-28)
+    assert independent_capacitance == pytest.approx(2.832042648e-16, abs=1e-28)
+
+    # Exact input GDS rectangles, independent of RouteResult.point.layer's
+    # known reversed table: (0,3840)-(300,3980) nm is m1;
+    # (145,3825)-(1030,3995) and (860,3825)-(1030,4000) nm are li1.
+    # The former 32-ohm expectation incorrectly treated the 0.885x0.170 um
+    # long segment as m1 (4 ohms/sq); it is li1 at 12.8 ohms/sq.
+    input_dimensions = (
+        (0.300, 0.140, "m1", 0),
+        (0.885, 0.170, "li1", 1),
+        # Third segment runs vertically: 0.175 um long, 0.170 um wide.
+        (0.175, 0.170, "li1", 2),
+    )
+    input_net = rc["nets"][0]
+    input_capacitance = 0.0
+    for length, width, layer, edge_index in input_dimensions:
+        resistance = models.sheet_resistance_ohm[layer] * length / width
+        assert input_net["edges"][edge_index]["resistance_ohm"] == pytest.approx(
+            resistance, rel=1e-12)
+        input_capacitance += 1e-18 * (
+            models.area_cap_af_um2[layer] * length * width
+            + models.perimeter_cap_af_um[layer] * 2.0 * (length + width))
+    assert input_capacitance == pytest.approx(1.380594356e-16, abs=1e-28)
 
     for net, (terminals, resistances, total_capacitance) in zip(rc["nets"], expected):
         assert net["terminals"] == terminals
@@ -1670,13 +1725,13 @@ def test_real_sky130_routed_supply_met1_composite_source_planes(tmp_path):
         ("VGND", "inverter/3/VGND:met1:0", [460, 2480, 1840, 2960], 0.0,
          {"kind": "li1+mcon+met1-pin",
           "li1_box_nm": [460, 2635, 1840, 2805],
-          "mcon_box_nm": [1065, 2635, 1235, 2805],
-          "met1_pin_point_nm": [1150, 2720]}),
+          "mcon_box_nm": [605, 2635, 775, 2805],
+          "met1_pin_point_nm": [690, 2720]}),
         ("VPWR", "inverter/3/VPWR:met1:0", [460, 5200, 1840, 5680], 0.0,
          {"kind": "li1+mcon+met1-pin",
           "li1_box_nm": [460, 5355, 1840, 5525],
-          "mcon_box_nm": [1065, 5355, 1235, 5525],
-          "met1_pin_point_nm": [1150, 5440]}),
+          "mcon_box_nm": [605, 5355, 775, 5525],
+          "met1_pin_point_nm": [690, 5440]}),
     ]
     physical = read_gds(source)
     assert not any(element.kind == 4 and (element.layer, element.datatype) == (68, 20)
@@ -1686,8 +1741,8 @@ def test_real_sky130_routed_supply_met1_composite_source_planes(tmp_path):
     # supply net or GDS-text-only attachment was introduced.
     from pijl_silicon.extract.magic_nodes import map_magic_nodes_to_routed_rc
     ext = ("tech sky130A\nscale 1000 1 1\n"
-           'node "VGND" 0 0 115 272 m1\n'
-           'node "VPWR" 0 0 115 544 m1\n')
+           'node "VGND" 0 0 69 272 m1\n'
+           'node "VPWR" 0 0 69 544 m1\n')
     assert map_magic_nodes_to_routed_rc(routed, source, process, ext) == {
         "VGND": ("VGND", "inverter/3/VGND:met1:0"),
         "VPWR": ("VPWR", "inverter/3/VPWR:met1:0"),
@@ -1742,10 +1797,13 @@ def test_real_sky130_routed_supply_composite_rejects_every_missing_plane(tmp_pat
             if item.name == structure.name else item
             for item in source_library.structures))
 
-    # A real MCON is removed while its LI and met1 PIN remain.
+    # Route 59ce27f6fe selects the first actual non-centre access witness,
+    # not the old composite centre.  Remove exactly that MCON while its LI
+    # and met1 PIN remain.  The selected source point is (690,2720) nm; its
+    # placed raw-GDS MCON starts at (145,2635).
     damaged = without(library, cell, lambda element: (
         element.kind == gds_io.BOUNDARY and (element.layer, element.datatype) == (67, 44)
-        and element.xy[:, 0].min() == 605 and element.xy[:, 1].min() == -85))
+        and element.xy[:, 0].min() == 145 and element.xy[:, 1].min() == 2635))
     path = tmp_path / "no-mcon.gds"
     gds_io.write(damaged, path)
     with pytest.raises(RcExtractionError, match="exact LI/mcon/met1-PIN source composite"):
@@ -1759,12 +1817,21 @@ def test_real_sky130_routed_supply_composite_rejects_every_missing_plane(tmp_pat
     with pytest.raises(RcExtractionError, match="exact LI/mcon/met1-PIN source composite"):
         extract_routed_rc(routed, path, process)
 
-    damaged = without(library, top, lambda element: (
+    damaged = without(library, cell, lambda element: (
         element.kind == gds_io.TEXT and element.first(gds_io.STRING).text() == "VGND"))
     path = tmp_path / "no-pin.gds"
     gds_io.write(damaged, path)
     with pytest.raises(RcExtractionError, match="exact LI/mcon/met1-PIN source composite"):
         extract_routed_rc(routed, path, process)
+
+    # Moving the exact route witness away from its MCON/text point cannot be
+    # rescued by the other contacts in the same source LI rail.
+    moved = replace(routed.physical_pins[0],
+                    point=(routed.physical_pins[0].point[0] + 100,
+                           routed.physical_pins[0].point[1]))
+    with pytest.raises(RcExtractionError, match="exact LI/mcon/met1-PIN source composite"):
+        extract_routed_rc(replace(routed, physical_pins=(moved,) + routed.physical_pins[1:]),
+                          source, process)
 
     # A moved LEF source box cannot be rescued by a nearby physical rail.
     pins = routed.physical_pins
@@ -1919,14 +1986,28 @@ def test_real_sky130_magic_micron_style_scale_and_coupling(tmp_path):
     points = magic_node_points(ext)[1]
     assert points["A"] == (0, 3910, "m1")
     assert points["Y"] == (3680, 4370, "m1")
-    assert points["VGND"] == (1150, 2720, "m1")
+    # route 59ce27f6fe selects the exact non-centre source witness; Magic's
+    # independent representative remains (0,2720), not a centre-snapped point.
+    assert points["VGND"] == (0, 2720, "m1")
     rc = extract_routed_rc(routed, source, process)
     mapped = map_magic_nodes_to_routed_rc(routed, source, process, ext)
     assert mapped["A"] == mapped["sky130_fd_sc_hd__inv_1_0/A"] == (
         "__port/inverter/1/0", "__port/inverter/1/0:p0")
     assert mapped["Y"] == ("__port/inverter/2/0", "__port/inverter/2/0:p0")
-    assert mapped["VGND"] == ("VGND", "inverter/3/VGND:met1:0")
-    assert mapped["VPWR"] == ("VPWR", "inverter/3/VPWR:met1:0")
+    # Historical expectations were the isolated source-terminal identities
+    # inverter/3/{VGND,VPWR}:met1:0.  Those source pins remain present, but
+    # Magic's (0,2720)/(0,5440) nm points are the DIEAREA route roots at DEF
+    # (0,5440)/(0,10880), not the instance witnesses at (1380,5440)/(1380,10880).
+    source_pins = {pin.vertex: pin for pin in routed.physical_pins}
+    assert source_pins["inverter/3/VGND:met1:0"].point == (1380, 5440)
+    assert source_pins["inverter/3/VPWR:met1:0"].point == (1380, 10880)
+    supply_nets = {net.name: net for net in routed.nets}
+    assert (supply_nets["VGND"].points[0].x,
+            supply_nets["VGND"].points[0].y) == (0, 5440)
+    assert (supply_nets["VPWR"].points[0].x,
+            supply_nets["VPWR"].points[0].y) == (0, 10880)
+    assert mapped["VGND"] == ("VGND", "VGND:p0")
+    assert mapped["VPWR"] == ("VPWR", "VPWR:p0")
     # The well's exact source-plane point has no exact routed RC terminal.
     # It must remain a partial-map failure, not be coordinate-snapped.
     assert "VPB" not in mapped
