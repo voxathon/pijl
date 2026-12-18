@@ -242,6 +242,8 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
     # the combined static+dynamic result locally; only the static half is
     # eligible for the negotiation-scoped cache above.
     local_clear_cache = {}
+    local_geometry_cache = {}
+    local_dynamic_cache = {}
     terminal_access_cache = {}
 
     def via_geometry(a):
@@ -276,6 +278,16 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
         return (x0, y0, x1, y1)
 
     def clear_on_layer(layer, geometry, a, b=None, via=False, prior_vias=()):
+        geometry = tuple(geometry)
+        full_key = (layer, geometry, a, b, tuple(sorted(prior_vias)))
+        cached = local_geometry_cache.get(full_key, False)
+        if cached is not False:
+            return cached
+        result = clear_on_layer_uncached(layer, geometry, a, b, via, prior_vias)
+        local_geometry_cache[full_key] = result
+        return result
+
+    def clear_on_layer_uncached(layer, geometry, a, b=None, via=False, prior_vias=()):
         terminals = (a,) if b is None else (a, b)
         terminal_rects = []
         for terminal in terminals:
@@ -413,12 +425,18 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
         if cached is None:
             return None
         own, penalty = cached
-        dynamic = _clear_static(layer, geometry, terminal_rects,
-                                indices=dynamic_indices, own=own)
+        dynamic_key = (layer, geometry, own)
+        dynamic = local_dynamic_cache.get(dynamic_key, False)
+        if dynamic is False:
+            dynamic = _clear_static(layer, geometry, terminal_rects,
+                                    indices=dynamic_indices, own=own)
+            local_dynamic_cache[dynamic_key] = dynamic
         if dynamic is None:
             return None
         if negotiated and soft_costs is not None and hasattr(soft_costs, "get"):
-            penalty += soft_costs.get((layer, tuple(geometry)), 0)
+            penalty += (soft_costs.box_cost(layer, tuple(geometry))
+                        if hasattr(soft_costs, "box_cost")
+                        else soft_costs.get((layer, tuple(geometry)), 0))
         return own, penalty + dynamic[1]
 
     def edge_clear(a, b):

@@ -306,6 +306,16 @@ class TrackCosts:
         self.cache[key] = value
         return value
 
+    def box_cost(self, layer, raw):
+        key = (layer, raw)
+        cached = self.cache.get(key)
+        if cached is None:
+            model = self.models[layer]
+            cached = self.physical_history.cost(
+                layer, raw, round(model.spacing * self.unit), self.pitches[layer])
+            self.cache[key] = cached
+        return cached
+
     def path_cost(self, a, b):
         return self._edge_cost(a, b)
 
