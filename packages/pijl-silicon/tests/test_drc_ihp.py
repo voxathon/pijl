@@ -1,4 +1,17 @@
-"""IHP imported-via binding against immutable cached Magic evidence."""
+"""IHP imported-via binding against immutable cached Magic evidence.
+
+Wake611 evidence-only disposition on main dbb22a983779683f79c11b468c9963d07f7b8f6a:
+the complete 84-cell cached inventory was recomputed through the production
+oracle entrypoint.  All 84 Magic and pijl results were valid; all 84 source-rule
+count and integer-nm location comparisons agreed, with Magic 0 / pijl 0 total
+violations and no RED or unknown cells.  Every cache schema, identity, key,
+payload digest and Magic payload validated.  The preserved identity's comparator
+hash b9cad59475249d5dde14486c3c4a32d17d719033f4a87b638e000e2ff5ed9423
+differs from current 5e02445be9cf45853ca58739cec8e1356c997a3318b04123fedfbb3d1124a022;
+the installed PDK/GDS/Magic sources, translated deck and sweep core still match.
+No Magic was launched and no cache, historical result or IHP product bytes were
+changed.  This is evidence only, not a stage, parity, freeze or sign-off claim.
+"""
 from collections import Counter
 import json
 from pathlib import Path
