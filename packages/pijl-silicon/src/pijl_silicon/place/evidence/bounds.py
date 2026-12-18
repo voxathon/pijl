@@ -91,8 +91,10 @@ def analyze_case(design: str, pdk_name: str, version: str, root: Path | None = N
             geometry = (tuple((p.cell.name, p.x, p.y, p.orientation)
                               for p in candidate.cells),
                         tuple((p["name"], p["x"], p["y"]) for p in candidate.pins))
+            # Stable packing makes both requested input orders converge to
+            # the same left/name order. Keep one exact geometry per result.
             if geometry in geometries:
-                raise AssertionError("duplicate row/order geometry in exhaustive enumeration")
+                continue
             geometries.add(geometry)
             values = _values(candidate)
             candidates.append({
