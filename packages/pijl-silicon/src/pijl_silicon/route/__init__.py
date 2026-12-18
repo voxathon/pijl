@@ -1008,17 +1008,35 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
             trial_path: list[Point] = []
             trial_vias: list[Point] = []
             tree_sources: dict[Point, list[Point]] = {}
+            if negotiation_costs is not None:
+                tree_sources = {source: [source] for source in pin_points[root]}
             negotiated_edges: list[tuple[Point, Point]] = []
             net_blockers = ({layer: [b for b in values
                                   if getattr(b, "net", None) != net.name]
                          for layer, values in blockers.items()}
                         if negotiation_costs is not None else
                         {layer: list(values) for layer, values in blockers.items()})
-            for connection in remaining:
+            pending = list(remaining)
+            while pending:
+                if negotiation_costs is None:
+                    connection = pending.pop(0)
+                else:
+                    # Grow a rectilinear Steiner tree by its nearest remaining
+                    # real terminal.  The old fixed placement order could send
+                    # a supply search across the whole die while several close
+                    # terminals were still pending, then repeat that global
+                    # frontier for every later attachment.  Every terminal is
+                    # still connected; only the attachment schedule changes.
+                    connection = min(pending, key=lambda terminal: (
+                        min(abs(target.x-source.x) + abs(target.y-source.y)
+                            for target in pin_points[terminal]
+                            for source in tree_sources), terminal))
+                    pending.remove(connection)
                 best = None
                 # Try every source access as well as every target rectangle.  This
                 # is essential for upper-layer pins and multi-port output shapes.
-                if not trial_path and not negotiated_edges:
+                if (not trial_path and not negotiated_edges
+                        and negotiation_costs is None):
                     tree_sources = {source: [source] for source in pin_points[root]}
                 expanded_blockers = {layer: list(values) for layer, values in net_blockers.items()}
                 for source, prefix in tree_sources.items():
