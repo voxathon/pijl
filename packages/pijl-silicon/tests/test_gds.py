@@ -335,6 +335,8 @@ def test_gds_geometry_supports_legacy_six_argument_construction():
     assert geometry.ignored_identities == ((7, 4, 1),)
     assert geometry.ignored_shapes == 3
     assert geometry.labels == {}
+    assert geometry.area_tiles == {}
+    assert geometry.as_dict()["area_tile_counts"] == {}
     assert geometry.as_dict()["ignored_shapes"] == 3
     assert geometry.as_dict()["ignored_identities"] == [
         {"layer": 7, "datatype": 4, "shapes": 1}
@@ -523,6 +525,75 @@ def test_gds_resolver_binder_runs_before_raw_identity_mapping(monkeypatch):
     assert geometry.polygons == {"m1": ([0, 0, 230, 300],)}
     assert geometry.ignored_identities == ()
     assert geometry.ignored_shapes == 0
+
+
+def test_gds_adapter_preserves_auxiliary_area_tiles_without_changing_polygons(monkeypatch):
+    """Contact-created source tiles survive; canonical selector paint does not split."""
+    from pijl_silicon.drc import parse_deck
+    from pijl_silicon.pdk import gds_adapter as adapter
+    from pijl_silicon.pdk import load
+
+    canonical = np.asarray([[85, 2095, 375, 2325]], dtype=np.int64)
+    source_tiles = np.asarray([
+        [85, 2095, 375, 2125],
+        [85, 2125, 145, 2295],
+        [85, 2295, 375, 2325],
+    ], dtype=np.int64)
+
+    class Resolved(dict):
+        def __init__(self, with_tiles):
+            super().__init__(m1=canonical)
+            if with_tiles:
+                self.area_tiles = {"m1": source_tiles}
+
+    class Resolver:
+        raw_identities = {"m1": (68, 20), "CORELI": (68, 21)}
+        label_sources = set()
+        definitions = {}
+        spec = type("Spec", (), {"family": "sky130", "tech": Path(__file__)})()
+
+        def with_geometry(self, geometry, *, labels):
+            return self
+
+        def resolve_deck(self, deck, *, allow_unused):
+            assert allow_unused is True
+            return resolved
+
+    resolved = None
+
+    def source_identities(pdk, binder=None):
+        return Resolver(), {(68, 20): ["m1"]}
+
+    class Layout:
+        top = "top"
+        shapes = ()
+
+    monkeypatch.setattr(adapter, "_raw_source_identities", source_identities)
+    monkeypatch.setattr(adapter, "flatten_gds", lambda *args, **kwargs: Layout(), raising=False)
+    monkeypatch.setattr(adapter, "convert_to_dbu", lambda layout, target: layout, raising=False)
+    monkeypatch.setattr(adapter, "read", lambda source: object(), raising=False)
+    monkeypatch.setattr(adapter, "contact_plane_images", lambda *args: {})
+    deck = parse_deck("rule M1 area m1 83000\n")
+
+    resolved = Resolved(with_tiles=True)
+    geometry = adapter.gds_polygons(load("sky130"), object(), deck)
+    assert geometry.polygons == {"m1": ([85, 2095, 375, 2325],)}
+    assert geometry.area_tiles == {
+        "m1": (
+            [85, 2095, 375, 2125],
+            [85, 2125, 145, 2295],
+            [85, 2295, 375, 2325],
+        )
+    }
+    assert geometry.as_dict()["area_tile_counts"] == {"m1": 3}
+    # No shared mutable arrays cross the public boundary.
+    assert geometry.area_tiles["m1"] is not geometry.polygons["m1"]
+
+    resolved = Resolved(with_tiles=False)
+    plain = adapter.gds_polygons(load("sky130"), object(), deck)
+    assert plain.polygons == geometry.polygons
+    assert plain.area_tiles == {}
+    assert plain.as_dict()["area_tile_counts"] == {}
 
 
 def test_gds_deck_resolver_binder_fallback_and_explicit_override(monkeypatch):
