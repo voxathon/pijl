@@ -23,6 +23,7 @@ from typing import Mapping
 import numpy as np
 
 from ..io import gds
+from .geometry import intersect, rectangle_polygon
 from ..route.gds import ALIASES, TEXT_LAYERS
 
 
@@ -152,12 +153,19 @@ def _routed_vertices(result, pdk) -> dict[tuple[Fraction, Fraction, str], tuple[
         y = Fraction(y_dbu * 1000, unit)
         identity = ((x, y), _magic_layer(layer_name, pdk))
         old = vertices.get(identity)
+        # A same-net routed path vertex and its exact access PhysicalPin can
+        # now share a non-centre source witness.  Defer that alias until the
+        # routed connection/index relation is consumed below.  A different
+        # PhysicalPin or any cross-net collision remains a hard error.
         if old is not None and old != physical:
-            vertices[identity] = None
+            if (isinstance(old, tuple) and old[0] == physical[0]
+                    and (old[1].startswith("pin:")
+                         or old[1].startswith(f"{physical[0]}:p"))):
+                vertices[identity] = physical
+            else:
+                vertices[identity] = None
         else:
             vertices[identity] = physical
-    if any(value is None for value in vertices.values()):
-        raise MagicNodeMapError("same point/layer is an ambiguous physical vertex")
     vertices = {(point[0], point[1], layer): identity
                 for (point, layer), identity in vertices.items()}
     # A router access vertex and its placed-cell PhysicalPin are two records
@@ -187,29 +195,47 @@ def _routed_vertices(result, pdk) -> dict[tuple[Fraction, Fraction, str], tuple[
         if identity in physical_identities:
             raise MagicNodeMapError("duplicate physical pin terminal")
         physical_identities.add(identity)
-        prefix = pin.vertex.rsplit(":", 1)[0]
+        # PhysicalPin.vertex is cell/pin:layer:source-rectangle-index.
+        # Strip both source geometry fields, never comparing that rectangle
+        # index with the route's access-terminal point index.
+        prefix = pin.vertex.rsplit(":", 2)[0]
         cell, separator, terminal = prefix.rpartition("/")
         routed = routed_terminals.get((pin.net, cell, terminal)) if separator else None
         point = (exact_point(pin.point), _magic_layer(pin.layer, pdk))
         if routed is not None:
+            # The access index is the route's exact identity.  sky130 composite
+            # supply witnesses intentionally differ from the LEF box centre;
+            # do not reimpose a centre-coordinate check here.  Malformed and
+            # ambiguous terminal indices have already failed closed in
+            # _terminal_indices.
             routed_point, index = routed
             expected = (exact_point((routed_point.x, routed_point.y)),
                         _magic_layer(pin.layer, pdk))
-            if point != expected or not pin.vertex.endswith(f":{index}"):
-                routed = None
+            if point != expected:
+                # Keep legacy physical pins distinct unless route explicitly
+                # publishes their exact source witness.  sky130 composite
+                # replacement is that explicit case; no nearest-point alias.
+                if not (pdk.name == "sky130" and pin.layer.lower() == "met1"):
+                    routed = None
         if routed is not None:
+            key = (*point[0], point[1])
             representative = (pin.net, f"{pin.net}:p{routed[1]}")
-            if vertices.get((*point[0], point[1])) == representative:
+            if vertices.get(key) == representative:
+                vertices[key] = identity
                 continue
         elif separator:
             # An isolated source rectangle may have no routed access vertex
             # (for example a second placed supply terminal).  It is not an
             # alias candidate and retains its exact source identity.
             routed = None
-        old = vertices.get((*point[0], point[1]))
+        key = (*point[0], point[1])
+        old = vertices.get(key)
+        if routed is not None and old == (pin.net, f"{pin.net}:p{routed[1]}"):
+            vertices[key] = identity
+            continue
         if old is not None and old != identity:
             raise MagicNodeMapError("same point/layer is an ambiguous physical vertex")
-        vertices[(*point[0], point[1])] = identity
+        vertices[key] = identity
     return vertices
 
 
@@ -302,15 +328,12 @@ def _merge_coupling_endpoints(ext_text: str, mapped: dict[str, tuple[str, str]])
 
 
 def _source_pin_at_point(pin, point, polygons_by_identity, unit, layout, pdk):
-    """Return a pin identity when Magic's point is inside its real source box.
+    """Return a pin identity only for exact source-plane containment.
 
-    Both the placed LEF rectangle and the flattened GDS drawing must contain
-    the representative, and the complete LEF rectangle must be source-covered.
-    The returned identity already exists in route's physical-pin graph; this
-    function never creates a net, vertex, or electrical connection.
+    The point may be on a closed rectangle boundary.  sky130 met1 PINs have
+    no met1 drawing in the cell; their complete source attachment is the
+    exact LI drawing plus MCON cut, with the route witness at their overlap.
     """
-    from .geometry import intersect, rectangle_polygon
-
     layer = _magic_layer(pin.layer, pdk)
     if layer != point[2]:
         return None
@@ -318,48 +341,65 @@ def _source_pin_at_point(pin, point, polygons_by_identity, unit, layout, pdk):
     if any(value.denominator != 1 for value in values):
         return None
     box = tuple(int(value) for value in values)
-    if not (box[0] <= point[0] <= box[2] and box[1] <= point[1] <= box[3]):
-        return None
     if box[2] <= box[0] or box[3] <= box[1]:
+        return None
+    if not (box[0] <= point[0] <= box[2] and box[1] <= point[1] <= box[3]):
         return None
     identities = {item.name: item.key for item in pdk.gds_layers()}
     identity = identities.get(layer)
     if identity is None and pin.layer.lower() in {"nwell", "pwell"}:
         identity = (TEXT_LAYERS[pdk.name][pin.layer.lower()][0], 0)
-    polygons = polygons_by_identity.get(identity)
-    if polygons is None:
-        # The layout is already converted to 1000 DBU/um (one DBU = 1 nm).
-        # Convert its integer coordinates to that physical nanometre grid.
-        source_to_def = Fraction(1000) / layout.dbu_per_um
-        polygons = []
-        for shape in layout.shapes:
-            if shape.kind != "boundary" or shape.identity != identity:
-                continue
-            converted = []
-            for x_raw, y_raw in shape.points:
-                pair = []
-                for value in (int(x_raw), int(y_raw)):
-                    number = Fraction(value) * source_to_def
-                    if number.denominator != 1:
+    def polygons_for(key):
+        polygons = polygons_by_identity.get(key)
+        if polygons is None:
+            source_to_def = Fraction(1000) / layout.dbu_per_um
+            polygons = []
+            for shape in layout.shapes:
+                if shape.kind != "boundary" or shape.identity != key:
+                    continue
+                converted = []
+                for x_raw, y_raw in shape.points:
+                    pair = []
+                    for value in (int(x_raw), int(y_raw)):
+                        number = Fraction(value) * source_to_def
+                        if number.denominator != 1:
+                            break
+                        pair.append(int(number))
+                    if len(pair) != 2:
                         break
-                    pair.append(int(number))
-                if len(pair) != 2:
-                    break
-                converted.append(pair)
-            else:
-                polygons.append(np.asarray(converted, dtype=np.int64))
-        polygons_by_identity[identity] = polygons
-    if not polygons:
-        return None
+                    converted.append(pair)
+                else:
+                    polygons.append(np.asarray(converted, dtype=np.int64))
+            polygons_by_identity[key] = polygons
+        return polygons
     rectangle = rectangle_polygon(box)
-    # Intersect the complete layer union once.  Per-polygon clipping would
-    # erase the concavity of touching/adjacent source polygons.
-    covered_regions = intersect(tuple(polygons), (rectangle,))
-    covered = sum(region.area_nm2 for region in covered_regions)
-    if covered != (box[2] - box[0]) * (box[3] - box[1]):
-        return None
-    if not any(region.contains(point[0], point[1]) for region in covered_regions):
-        return None
+    if pdk.name == "sky130" and pin.layer.lower() == "met1":
+        planes = (polygons_for(identities.get("li1")),
+                  polygons_for(identities.get("mcon")))
+    else:
+        polygons = polygons_for(identity)
+        if not polygons:
+            return None
+        planes = (polygons,)
+    for polygons in planes:
+        if not polygons:
+            return None
+        covered_regions = intersect(tuple(polygons), (rectangle,))
+        covered = sum(region.area_nm2 for region in covered_regions)
+        if pdk.name == "sky130" and pin.layer.lower() == "met1":
+            # The source met1 box is the LEF routing PORT, not LI/MCON drawn
+            # extent.  RC's attachment witness is exact: one LI region, one
+            # MCON region and the met1 PIN text at the source point.  The
+            # caller's PhysicalPin and route terminal already prove net and
+            # identity; this helper proves the two source planes contain it.
+            if not any(region.contains(point[0], point[1])
+                       for region in covered_regions):
+                return None
+            continue
+        if covered != (box[2] - box[0]) * (box[3] - box[1]):
+            return None
+        if not any(region.contains(point[0], point[1]) for region in covered_regions):
+            return None
     return pin.net, pin.vertex
 
 

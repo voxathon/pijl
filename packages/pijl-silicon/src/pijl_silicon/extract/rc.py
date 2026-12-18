@@ -457,8 +457,8 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
             if covered != area and family == "sky130" and pin.layer.lower() == "met1":
                 # Installed sky130 cells abstract a real LI/MCON rail as one
                 # LEF met1 PORT rectangle.  Accept only the actual composite:
-                # LI drawing and an MCON cut must cover the exact LEF centre,
-                # and the unmodified cell's top-level met1 PIN text must name
+                # LI drawing and an MCON cut must cover the exact route source
+                # witness, and the unmodified cell's top-level met1 PIN text must name
                 # this physical terminal at that same point.  In particular,
                 # do not treat the LEF box as a new met1 drawing polygon.
                 # The installed cell keeps its PIN as met1 texttype 5 inside
@@ -512,7 +512,8 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
                         else:
                             attachment[f"{name}_regions_nm"] = [
                                 list(rect) for rect in region.rects]
-            if covered != area and attachment is None:
+            composite_pin = family == "sky130" and pin.layer.lower() == "met1"
+            if (covered != area or composite_pin) and attachment is None:
                 raise RcExtractionError(
                     f"physical pin {pin.vertex}: placed LEF rectangle is not fully present in routed GDS"
                     + (" or its exact LI/mcon/met1-PIN source composite"
