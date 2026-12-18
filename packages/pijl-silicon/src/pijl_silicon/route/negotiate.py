@@ -360,6 +360,9 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
     present_factor = 1.0
     previous = {}
     previous_resources = {}
+    retained_resources = {}
+    previous_routes = {}
+    congested = set()
     # A separate immutable static blocker cache is built by the production
     # path.  The supplied cache is local to this negotiation and deterministic.
     cache = {"blockers": (), "indices": None, "clear": {}}
@@ -376,13 +379,21 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
                               present_factor)
             item.net = net.name
             costs[net.name] = item
-        # Rebuild all nets in every iteration, including currently overused
-        # and currently clean ones.  No net-order tuning is involved.
+        # PathFinder rip-up: every net participating in a resource or physical
+        # conflict is rebuilt, while clean nets retain their exact geometry.
+        # The first iteration necessarily builds every net.  No net ordering
+        # or selective conflict suppression is involved.
         candidates = []
         resources = {}
         shapes_by_net = {}
         net_start = __import__("time").monotonic()
         for net_index, net in enumerate(doc.nets, 1):
+            if iteration and net.name not in congested:
+                chosen = previous_routes[net.name]
+                candidates = [x for x in candidates if x.name != net.name] + [chosen]
+                resources[net.name] = retained_resources[net.name]
+                shapes_by_net[net.name] = previous[net.name]
+                continue
             # All target-access searches for this net see the same soft shapes
             # and access exemptions.  Never carry combined predicates across
             # a net/iteration boundary.
@@ -420,18 +431,30 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
                         if name != net.name}
             previous[net.name] = shapes_by_net[net.name]
             previous_resources = dict(resources)
+            previous_routes[net.name] = chosen
         candidates.sort(key=lambda n: next(i for i,x in enumerate(doc.nets)
                                            if x.name == n.name))
+        # Retained nets do not rebuild previous_resources above; snapshot the
+        # complete candidate resource set for the next rip-up decision.
+        retained_resources = dict(resources)
         all_shapes = [s for net in candidates
                       for s in _path_geometry(net, layers, via_defs, unit, die)]
         physical = [shapes_for(s, layers, unit) for s in all_shapes]
         counts, pairs = overuse(physical)
+        physical_by_net = {name: [shapes_for(s, layers, unit)
+                                  for s in shapes]
+                           for name, shapes in previous.items()}
+        congested = {shape.net for shape in physical if shape.net in physical_by_net
+                     and counts.get(shape.key, 0) > 1}
         graph_occupancy = defaultdict(set)
         for name, values in previous_resources.items():
             for resource in values:
                 graph_occupancy[resource].add(name)
         resource_overuse = sum(max(0, len(users) - 1)
                                for users in graph_occupancy.values())
+        congested.update(name for name in previous_routes
+                         if any(len(graph_occupancy[resource]) > 1
+                                for resource in previous_resources[name]))
         entry = {"iteration": iteration + 1,
                  "overuse": sum(counts.values()),
                  "conflict_pairs": len(pairs),
