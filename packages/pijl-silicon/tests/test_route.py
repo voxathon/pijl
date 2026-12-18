@@ -1529,3 +1529,33 @@ def test_supply_access_physical_history_prices_the_complete_direct_edge():
     assert not any(a.y == b.y == 0 and min(a.x, b.x) < 6200
                    and max(a.x, b.x) > 6000
                    for a, b in zip(path, path[1:])), path
+
+
+def test_physical_history_vectorized_cost_matches_exact_reference():
+    """Every spacing boundary and count is preserved by array accounting."""
+    from pijl_silicon.route.negotiate import PhysicalHistory
+
+    boxes = (
+        (0, 0, 100, 10), (20, -30, 40, 100),
+        (-500, 400, 10000, 420), (1000, 1000, 1010, 1020),
+    )
+    counts = {(0, "Metal1", raw): i + 1 for i, raw in enumerate(boxes)}
+    history = PhysicalHistory(counts)
+    queries = (
+        (0, -10, 200, 20), (-501, 390, 0, 430),
+        (-1, -1, 0, 0), (99, 9, 101, 11),
+        (2000, 2000, 2010, 2020),
+    )
+    for spacing in (0, 7, 100):
+        for raw in queries:
+            for pitch in (1, 280):
+                expected = sum(
+                    pitch * counts[key] for key in sorted(counts)
+                    for other in (key[2],)
+                    if (raw[0] < other[2] + spacing
+                        and other[0] < raw[2] + spacing
+                        and raw[1] < other[3] + spacing
+                        and other[1] < raw[3] + spacing)
+                )
+                assert history.cost(0, raw, spacing, pitch) == expected
+    assert history.cost(1, queries[0], 100, 280) == 0

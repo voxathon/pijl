@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass
+import numpy as np
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,23 +34,33 @@ class PhysicalHistory:
         if not self.counts:
             return 0
         if self._indices is None:
-            from .grid import _ObstacleIndex
+            # A long supply wire makes a rectangle-bucket index visit almost
+            # every bucket, while a short query visits almost every long
+            # rectangle.  Both cases are the same four comparisons over a
+            # few thousand immutable boxes.  Numpy evaluates those exact
+            # comparisons as contiguous integer arrays instead of executing
+            # millions of Python index/candidate calls per negotiated net.
+            # Keep integer arithmetic so the accumulated PathFinder cost is
+            # identical to the reference loop, including its determinism.
             grouped = {}
-            for key in self.counts:
-                grouped.setdefault(key[0], []).append(_HistoryEntry(key))
-            self._indices = {index: _ObstacleIndex(entries)
-                             for index, entries in grouped.items()}
-        index = self._indices.get(layer)
-        if index is None:
+            for index in {key[0] for key in self.counts}:
+                entries = sorted(key for key in self.counts if key[0] == index)
+                boxes = np.asarray([key[2] for key in entries], dtype=np.int64)
+                grouped[index] = (
+                    boxes[:, 0].copy(), boxes[:, 1].copy(),
+                    boxes[:, 2].copy(), boxes[:, 3].copy(),
+                    np.asarray([self.counts[key] for key in entries],
+                               dtype=np.int64),
+                )
+            self._indices = grouped
+        arrays = self._indices.get(layer)
+        if arrays is None:
             return 0
-        value = 0
-        for entry in index.candidates_2d(raw[0] - spacing, raw[2] + spacing,
-                                         raw[1] - spacing, raw[3] + spacing):
-            other = entry.key[2]
-            if (raw[0] < other[2] + spacing and other[0] < raw[2] + spacing
-                    and raw[1] < other[3] + spacing and other[1] < raw[3] + spacing):
-                value += pitch * self.counts[entry.key]
-        return value
+        x0, y0, x1, y1, counts = arrays
+        relevant = ((x1 > raw[0] - spacing) & (x0 < raw[2] + spacing)
+                    & (y1 > raw[1] - spacing) & (y0 < raw[3] + spacing))
+        # int(....) keeps the public scalar type independent of numpy.
+        return int(pitch * counts[relevant].sum(dtype=np.int64))
 
 
 def resource_key(layer, layer_name, box):
