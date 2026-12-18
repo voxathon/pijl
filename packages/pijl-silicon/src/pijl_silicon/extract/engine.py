@@ -311,6 +311,7 @@ def extract(source, pdk, top: str | None = None) -> ExtractionResult:
         net_shapes.append(members)
     labels: dict[int, list[str]] = {}
     public_labels: dict[int, list[str]] = {}
+    child_identities: dict[int, list[tuple[str, str]]] = {}
     unmapped_text = []
     port_identities = {(34, 10), (21, 10), (204, 10)}
     for text in texts:
@@ -333,6 +334,9 @@ def extract(source, pdk, top: str | None = None) -> ExtractionResult:
         name = (_label_net(text.text) if text.path == (layout.top,) else
                 "/".join((*text.path[1:], _label_net(text.text))))
         labels.setdefault(hits[0], []).append(name)
+        if text.path != (layout.top,):
+            child_identities.setdefault(hits[0], []).append(
+                (text.path[-1], _label_net(text.text)))
         # A routed wrapper carries both the child pin (I/ZN) and its external
         # port (a/y) on the same physical conductor.  Only text attached at
         # the requested top level declares a public wrapper port; the child
@@ -362,21 +366,23 @@ def extract(source, pdk, top: str | None = None) -> ExtractionResult:
     for i, values in labels.items():
         for value in values:
             local_occurrences.setdefault(value.rsplit("/", 1)[-1], set()).add(i)
-    # A public label and a child label with the same spelling on separate
-    # components is an explicit physical identity collision.  It is different
-    # from two child-local VDD names (which are legal) and from a real VSS/VDD
-    # short (which has distinct spellings and must remain visible).
+    # A public label and one child label with the same spelling on separate
+    # components is a misplaced/duplicated port identity.  Repeated child
+    # ports are different: half_adder has XOR2 VSS on public VSS and a separate
+    # AND2 VSS.  Count child occurrences independently of public ownership;
+    # subtracting public owners would erase the XOR2 occurrence and reject the
+    # real physical short.  Names never create a union-find edge.
+    child_local_occurrences = {}
+    for i, values in child_identities.items():
+        for _structure, local in values:
+            child_local_occurrences.setdefault(local, set()).add(i)
     identity_collisions = []
-    for local, owners in local_occurrences.items():
-        public_owners = public_occurrences.get(local, set())
-        child_owners = owners - public_owners
-        # With only one child occurrence, a same-spelling public label on a
-        # different net is a misplaced/duplicated port identity.  Two child
-        # occurrences (the two half-adder cells) instead prove that this is a
-        # normal repeated cell port, not evidence for either a global join or
-        # a label-collision error.
-        if len(child_owners) == 1 and public_owners - child_owners:
-            identity_collisions.append(local)
+    for local, public_owners in public_occurrences.items():
+        child_owners = child_local_occurrences.get(local, set())
+        if len(child_owners) == 1:
+            child_owner = next(iter(child_owners))
+            if public_owners - {child_owner}:
+                identity_collisions.append(local)
     if identity_collisions:
         raise ExtractionError(
             f"one physical port label occurs on multiple nets: {sorted(identity_collisions)}")
