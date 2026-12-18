@@ -218,3 +218,39 @@ parallel-device folding); the already-passing isowell-tap_4 has 22 in each,
 and macro_sparecell has 7 in each.  A complete-CDL loading probe is being
 checked family by family before any product correction; partial evidence is
 not READY or a parity claim.
+
+## Targeted correction at `2672f1b794`
+
+The earlier evidence-only disposition is superseded for this cell.  The
+product now retains the unique complete-device-network reconciliation proved
+above: `Netlist.load("sky130")` reads both independently pinned, read-only
+shipped sources, and `reconcile_subcircuit` permits an internal-net alias to
+an existing supply pin only when every gate, channel, bulk, model kind and
+folded geometry matches the same cell in shipped CDL.  A missing or wrong
+match preserves the original circuit; multiple matches are an error.  For
+this target nine `a_424_82#` channel terminals become `VGND`; device
+parameters, source lines and instance identities remain unchanged.
+
+The earlier X/X diagnosis remains correct **for the shipped SPICE graph**:
+its isolated channel island has no definite rail drive.  The shipped CDL
+shows the missing isolation-device connectivity.  Correcting that source
+connection lets the unchanged engine find the real pull-down path; it does
+not change X propagation or manufacture an expected value.
+
+Validation at `2672f1b794`:
+
+* exact four-family audit: **4 passed / 0 failed / 7 vectors**, including
+  target A=0 -> 0 and A=1 -> 1, both isowell-tap controls and macro_sparecell;
+* focused real-source and synthetic negative/X controls: **2 passed**;
+* owned non-slow suite: **62 passed / 61 deselected in 122.61s**.
+
+The synthetic corrected inverter preserves 0->1, 1->0 and X->X.  The
+opposite-rail alias fails complete-network comparison.  The tap cells and
+ordinary inverter return without mutation.  A wholesale complete-CDL parser
+probe remains rejected: its three isowell families passed but macro_sparecell
+failed hierarchy pin arity (7 connections for a 6-pin child).  The retained
+correction does not replace the source wholesale and cannot encounter that
+hierarchy defect.
+
+This is a targeted product correction only.  It is not Stage-7 parity, an
+external-oracle agreement claim, a skip, or a sign-off.
