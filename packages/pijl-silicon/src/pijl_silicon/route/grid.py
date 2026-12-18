@@ -188,6 +188,11 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
         # Prior vias are path-dependent and therefore intentionally outside
         # the memoized static result.  Apply the original spacing predicate
         # to their pads against the same non-terminal partition.
+        # With no prior via there is no path-dependent geometry left to
+        # compare.  The static predicate above already checked every part;
+        # rebuilding the same terminal split on every edge is pure overhead.
+        if not prior_vias:
+            return penalty
         parts = _unexempt_parts(geometry, own_static)
         clearance = max(0, round(layers[layer].spacing * unit))
         for prior_layer, raw in prior_vias:
@@ -204,6 +209,8 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
 
     def _unexempt_parts(geometry, own):
         """Split a candidate exactly at its exempt terminal boundaries."""
+        if not own:
+            return [geometry]
         xcuts = {geometry[0], geometry[2]}
         ycuts = {geometry[1], geometry[3]}
         for raw in own:
@@ -216,8 +223,6 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
                 mx, my = (x0 + x1) / 2, (y0 + y1) / 2
                 if not any(r[0] < mx < r[2] and r[1] < my < r[3] for r in own):
                     parts.append((x0, y0, x1, y1))
-        if not parts and not own:
-            parts = [geometry]
         return parts
 
     def _clear_static(layer, geometry, terminal_rects):
@@ -233,6 +238,13 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
                 if owner(obstacle) is not None and owner(obstacle) == net:
                     continue
                 raw = box(obstacle)
+                # The X-index already established the X comparisons.  Apply
+                # the exact same strict Y-spacing predicate before allocating
+                # an expanded rectangle; most long-edge candidates are remote
+                # in Y and therefore cannot affect this query at all.
+                if (part[1] >= raw[3] + clearance
+                        or raw[1] - clearance >= part[3]):
+                    continue
                 if any(raw == own_box for own_box in own):
                     if overlap(raw, geometry):
                         continue
