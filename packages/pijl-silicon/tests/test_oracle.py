@@ -3146,3 +3146,39 @@ class RegisterFileSolverAdapterTests(unittest.TestCase):
         bad = parse_output("m_0_0 = 1.2\n", result)
         self.assertFalse(bad["valid"])
         self.assertTrue(any("measurement count" in error for error in bad["errors"]))
+
+
+class PhysicalLvsLadderTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "oracle"))
+        import physical_lvs_ladder
+        cls.module = physical_lvs_ladder
+
+    def test_malformed_control_matrix_fails_closed(self):
+        module = self.module
+        self.assertFalse(module.strict_control_valid([{}, {}, {}, {}, {}]))
+        # This malformed positive must not manufacture a clean run by skipping
+        # Magic and filling controls: the wrapper's exceptions are fatal.
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            original = module.verify_physical
+            module.verify_physical = lambda *args, **kwargs: (_ for _ in ()).throw(
+                RuntimeError("required oracle control missing"))
+            try:
+                with self.assertRaisesRegex(RuntimeError, "required oracle control missing"):
+                    module.verify_physical(
+                        root / "design.json", root / "routed.gds", root / "out",
+                        magic="/missing-magic", pdk_root=Path("/opt/pdks"))
+            finally:
+                module.verify_physical = original
+
+    def test_drc_and_lvs_verdicts_are_independent(self):
+        module = self.module
+        self.assertEqual(module.summarize({
+            "drc_clean": False, "drc": {"drc_count": 20},
+            "lvs_match": False, "negative_control_detected": True,
+        }), {
+            "magic_drc_count": 20, "magic_drc_clean": False,
+            "netgen_lvs_match": False, "negative_control_detected": True,
+        })

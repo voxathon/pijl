@@ -1,0 +1,301 @@
+{
+  "cells": [
+    {
+      "height": 7840,
+      "kind": "gf180mcu_fd_sc_mcu7t5v0__xor2_1",
+      "macro": "gf180mcu_fd_sc_mcu7t5v0__xor2_1",
+      "name": "half_adder/5",
+      "orientation": "FS",
+      "pin_map": {
+        "a": "A1",
+        "b": "A2",
+        "out": "Z"
+      },
+      "width": 13440,
+      "x": 14560,
+      "y": 15680
+    },
+    {
+      "height": 7840,
+      "kind": "gf180mcu_fd_sc_mcu7t5v0__and2_1",
+      "macro": "gf180mcu_fd_sc_mcu7t5v0__and2_1",
+      "name": "half_adder/8",
+      "orientation": "N",
+      "pin_map": {
+        "a": "A1",
+        "b": "A2",
+        "out": "Z"
+      },
+      "width": 8960,
+      "x": 1120,
+      "y": 7840
+    }
+  ],
+  "design": "half_adder",
+  "die_area": [
+    0,
+    0,
+    23520,
+    39200
+  ],
+  "format": "pijl-silicon-placement",
+  "history": [
+    {
+      "estimated_max": 437,
+      "estimated_mean": 83,
+      "fixed_point_scale": 1000000,
+      "hpwl_2x_dbu": 153440,
+      "iteration": 0,
+      "method": "pin_bbox_rudy_8x8"
+    },
+    {
+      "estimated_max": 437,
+      "estimated_mean": 83,
+      "fixed_point_scale": 1000000,
+      "hpwl_2x_dbu": 153440,
+      "iteration": 1,
+      "method": "pin_bbox_rudy_8x8"
+    },
+    {
+      "estimated_max": 437,
+      "estimated_mean": 83,
+      "fixed_point_scale": 1000000,
+      "hpwl_2x_dbu": 153440,
+      "iteration": 100,
+      "method": "pin_bbox_rudy_8x8"
+    },
+    {
+      "estimated_max": 437,
+      "estimated_mean": 83,
+      "fixed_point_scale": 1000000,
+      "hpwl_2x_dbu": 153440,
+      "iteration": 300,
+      "method": "pin_bbox_rudy_8x8"
+    },
+    {
+      "estimated_max": 437,
+      "estimated_mean": 83,
+      "fixed_point_scale": 1000000,
+      "hpwl_2x_dbu": 153440,
+      "iteration": 400,
+      "method": "pin_bbox_rudy_8x8"
+    },
+    {
+      "estimated_max": 437,
+      "estimated_mean": 83,
+      "fixed_point_scale": 1000000,
+      "hpwl_2x_dbu": 153440,
+      "iteration": 500,
+      "method": "pin_bbox_rudy_8x8"
+    },
+    {
+      "estimated_max": 437,
+      "estimated_mean": 83,
+      "fixed_point_scale": 1000000,
+      "hpwl_2x_dbu": 153440,
+      "iteration": 600,
+      "method": "pin_bbox_rudy_8x8"
+    },
+    {
+      "estimated_max": 437,
+      "estimated_mean": 83,
+      "fixed_point_scale": 1000000,
+      "hpwl_2x_dbu": 153440,
+      "iteration": 700,
+      "method": "pin_bbox_rudy_8x8"
+    },
+    {
+      "estimated_max": 437,
+      "estimated_mean": 83,
+      "fixed_point_scale": 1000000,
+      "hpwl_2x_dbu": 153440,
+      "iteration": 900,
+      "method": "pin_bbox_rudy_8x8"
+    },
+    {
+      "estimated_max": 437,
+      "estimated_mean": 83,
+      "fixed_point_scale": 1000000,
+      "hpwl_2x_dbu": 153440,
+      "iteration": 1000,
+      "method": "pin_bbox_rudy_8x8"
+    },
+    {
+      "estimated_max": 437,
+      "estimated_mean": 83,
+      "final_legalized": true,
+      "fixed_point_scale": 1000000,
+      "hpwl_2x_dbu": 153440,
+      "iteration": 1000,
+      "method": "pin_bbox_rudy_8x8"
+    }
+  ],
+  "metrics": {
+    "congestion": {
+      "estimated_max": 437,
+      "estimated_mean": 83,
+      "fixed_point_scale": 1000000,
+      "method": "pin_bbox_rudy_8x8"
+    },
+    "hpwl_2x_dbu": 153440,
+    "hpwl_um": 38.36,
+    "validity": {
+      "duplicate_component": 0,
+      "duplicate_pin": 0,
+      "errors": [],
+      "illegal_macro_size": 0,
+      "non_boundary_pin": 0,
+      "off_grid_pin": 0,
+      "off_site": 0,
+      "outside_die": 0,
+      "outside_die_pin": 0,
+      "overlap": 0,
+      "overlaps": 0,
+      "pin_net_membership": 0,
+      "pin_overlap": 0,
+      "unsupported_orientation": 0,
+      "utilization": 0.3508771929824561,
+      "valid": true
+    }
+  },
+  "nets": [
+    {
+      "connections": [
+        [
+          "PIN",
+          "a"
+        ],
+        [
+          "half_adder/5",
+          "A1"
+        ],
+        [
+          "half_adder/8",
+          "A1"
+        ]
+      ],
+      "name": "__port/half_adder/1/0"
+    },
+    {
+      "connections": [
+        [
+          "PIN",
+          "b"
+        ],
+        [
+          "half_adder/5",
+          "A2"
+        ],
+        [
+          "half_adder/8",
+          "A2"
+        ]
+      ],
+      "name": "__port/half_adder/2/0"
+    },
+    {
+      "connections": [
+        [
+          "PIN",
+          "sum"
+        ],
+        [
+          "half_adder/5",
+          "Z"
+        ]
+      ],
+      "name": "__port/half_adder/3/0"
+    },
+    {
+      "connections": [
+        [
+          "PIN",
+          "carry"
+        ],
+        [
+          "half_adder/8",
+          "Z"
+        ]
+      ],
+      "name": "__port/half_adder/4/0"
+    }
+  ],
+  "pdk": "gf180mcu",
+  "pins": [
+    {
+      "direction": "INPUT",
+      "name": "a",
+      "x": 0,
+      "y": 19040
+    },
+    {
+      "direction": "INPUT",
+      "name": "b",
+      "x": 0,
+      "y": 20160
+    },
+    {
+      "direction": "OUTPUT",
+      "name": "sum",
+      "x": 23520,
+      "y": 17920
+    },
+    {
+      "direction": "OUTPUT",
+      "name": "carry",
+      "x": 23520,
+      "y": 21280
+    }
+  ],
+  "rows": [
+    {
+      "count": 19,
+      "name": "ROW_0",
+      "orientation": "N",
+      "site": "GF018hv5v_mcu_sc7",
+      "x": 1120,
+      "y": 7840
+    },
+    {
+      "count": 19,
+      "name": "ROW_1",
+      "orientation": "FS",
+      "site": "GF018hv5v_mcu_sc7",
+      "x": 1120,
+      "y": 15680
+    },
+    {
+      "count": 19,
+      "name": "ROW_2",
+      "orientation": "N",
+      "site": "GF018hv5v_mcu_sc7",
+      "x": 1120,
+      "y": 23520
+    }
+  ],
+  "seed": 23,
+  "site": {
+    "height": 7840,
+    "width": 1120
+  },
+  "units_per_micron": 2000,
+  "validity": {
+    "duplicate_component": 0,
+    "duplicate_pin": 0,
+    "errors": [],
+    "illegal_macro_size": 0,
+    "non_boundary_pin": 0,
+    "off_grid_pin": 0,
+    "off_site": 0,
+    "outside_die": 0,
+    "outside_die_pin": 0,
+    "overlap": 0,
+    "overlaps": 0,
+    "pin_net_membership": 0,
+    "pin_overlap": 0,
+    "unsupported_orientation": 0,
+    "utilization": 0.3508771929824561,
+    "valid": true
+  },
+  "version": 1
+}

@@ -1,0 +1,140 @@
+{
+  "designs": [
+    {
+      "design": "half_adder",
+      "failure": "Magic DRC is not clean (20 violations); native netgen physical comparison did not establish a unique match",
+      "magic_runtime_seconds": 2.637922042005812,
+      "mapped": "designs/half_adder/v2/gf180mcu.json",
+      "mapped_netlist_control": {
+        "negative_explicit_mismatch_detected": true,
+        "positive_unique_match": true,
+        "scope": "adapter control only; no physical layout"
+      },
+      "netgen_negative_runtime_seconds": 0.01435835201118607,
+      "netgen_positive_runtime_seconds": 0.013910962996305898,
+      "physical": {
+        "magic_drc_clean": false,
+        "magic_drc_count": 20,
+        "magic_extraction_valid": true,
+        "negative_explicit_mismatch_detected": true,
+        "netgen_lvs_match": false,
+        "valid": false
+      },
+      "route": {
+        "routed_nets": 4,
+        "routing_algorithm": "obstruction-aware-gridded-astar-v2",
+        "unrouted_nets": 0,
+        "via_count": 9,
+        "wirelength_um": 61.85
+      },
+      "seed": 23
+    }
+  ],
+  "files": {
+    "inputs/half_adder.v2.seed23.gds": {
+      "bytes": 1455212,
+      "sha256": "4ee04aeabaa2d52613b0da55b356fff52db43bf3ba8d4328c83404ddf1a39033"
+    },
+    "inputs/half_adder.v2.seed23.placed.def": {
+      "bytes": 1315,
+      "sha256": "d7860b3ef7ca5e2286c41e56f7db4d24e86f09f252c60e950437bd4fbf6c849e"
+    },
+    "inputs/half_adder.v2.seed23.routed.def": {
+      "bytes": 2077,
+      "sha256": "75682dda9553ba91f29a9fc830e7f262caa95d9006262a58d129f817a04f614a"
+    },
+    "logs/place.json": {
+      "bytes": 6003,
+      "sha256": "06d56dbfd23acd99607ac7b8cefd304bc511c8b72ffe82f78ce93cb2b2f6b4ef"
+    },
+    "logs/route.json": {
+      "bytes": 13586,
+      "sha256": "a2c394cf4fb092600ba534cfce50b76a1c6f480c0dfbfd99f8abbcd95e4986b2"
+    },
+    "netlist-control/copy.spice": {
+      "bytes": 1137,
+      "sha256": "4c3821339535808b5224fe885e9326f92011c4958c0c94d0ecc417d01c4eb3be"
+    },
+    "netlist-control/negative.lvs.log": {
+      "bytes": 3367,
+      "sha256": "7e2bbf8a8817506f4c1803d181ddb157a0a624cc772279683635d43f6f992532"
+    },
+    "netlist-control/negative.spice": {
+      "bytes": 1082,
+      "sha256": "004d3929137d1d60c9abeba05199f7ddb93553d31ed389aab56d8ef1898e052b"
+    },
+    "netlist-control/negative.stdout.txt": {
+      "bytes": 5199,
+      "sha256": "5d7e3021fe8b9d31e3b8cac6c241c8d80cc031343daae0a272fc7570be754ac3"
+    },
+    "netlist-control/positive.lvs.log": {
+      "bytes": 1786,
+      "sha256": "c952cbd2ee9cdfcf9c43dd2d2635213e147e0def39a4192b501df576fda583b7"
+    },
+    "netlist-control/reference.spice": {
+      "bytes": 1137,
+      "sha256": "4c3821339535808b5224fe885e9326f92011c4958c0c94d0ecc417d01c4eb3be"
+    },
+    "netlist-control/reference.stdout.txt": {
+      "bytes": 5205,
+      "sha256": "ca7690c5aac25c6fc9838b6618d0a78411f693d970d42bcd3c993585b3737003"
+    },
+    "netlist-control/summary.json": {
+      "bytes": 21524,
+      "sha256": "aa29bb782722cb901a27af467cdbcb77a045f3681321be9f221f21fbeaedb986"
+    },
+    "physical/magic-drc.log": {
+      "bytes": 13726,
+      "sha256": "411f936f2dbce807c0b32822c5410c9db473c7bd93eabfde576be5fadccd3c81"
+    },
+    "physical/magic-extract.log": {
+      "bytes": 11730,
+      "sha256": "4d6a222753ea097987d489058246258b20291d8ef2eb1374cb54c6ad10d42978"
+    },
+    "physical/mapped_flattened.cdl": {
+      "bytes": 1137,
+      "sha256": "47e296e5cca45df4fe8ecb6a28bae8780bfbe5ef73b578274f31fe27a20e5052"
+    },
+    "physical/negative-comp.out": {
+      "bytes": 17740,
+      "sha256": "804d4fc5f34fb8cfdd7dd75dc7da33eb115e23e115499129b7383f0bbd5a11ab"
+    },
+    "physical/negative-control.cdl": {
+      "bytes": 1083,
+      "sha256": "b00123e66c6ddb9d041fce6cd57c3fee48d8c3d51fac58e3a9824c477bac6ce2"
+    },
+    "physical/negative-netgen.log": {
+      "bytes": 4847,
+      "sha256": "5d4b1f5a449dc9eb2d41e2fe946ff7736650f3bdf5cdabd982cdd131708ce296"
+    },
+    "physical/positive-comp.out": {
+      "bytes": 12634,
+      "sha256": "53c8c0cd1989627443bebca710d4ffa33f224ee5f32c0209d024e52f86fda4f6"
+    },
+    "physical/positive-netgen.log": {
+      "bytes": 4785,
+      "sha256": "9296066286fdfbf937e98d61d2cc44385b2f17fb71ce2685b81a54ff300bb98a"
+    },
+    "physical/summary.json": {
+      "bytes": 57318,
+      "sha256": "edd5454e61ba7788a61339b1ef2aef0cc326a8e4c8c5d5986a0229ef5b770ffe"
+    },
+    "physical/top_magic_extract.spice": {
+      "bytes": 1972,
+      "sha256": "39bed2906743c7aa0839bd029f7170358b4a7a66d38fb6829e70306236475114"
+    }
+  },
+  "not_run": {
+    "ripple_adder_4": "No real routed ripple_adder_4 seed23 result exists on the bound main; current upstream route is nonconvergent. No fixture or physical verdict was manufactured."
+  },
+  "pdk_ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+  "pdk_root": "/opt/pdks",
+  "schema": "pijl-silicon-wake635-physical-ladder-manifest/1",
+  "source_main": "af8d15c6df1ee70c8c80e42957b8c470f047a4a0",
+  "status": "real-routed-half-adder-RED-not-acceptance-not-fixture",
+  "tools": {
+    "magic": "8.3 revision 715 (Magic --version: 8.3.715)",
+    "netgen": "Netgen 1.5.133 compiled Thu Dec 1 22:32:11 UTC 2022",
+    "netgen_executable": "/usr/bin/netgen-lvs"
+  }
+}
