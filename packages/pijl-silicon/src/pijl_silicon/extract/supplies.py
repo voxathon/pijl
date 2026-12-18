@@ -6,6 +6,8 @@ This module applies only that declaration; net names alone never merge nodes.
 """
 from __future__ import annotations
 
+from dataclasses import replace
+
 from ..io.gds import GDSLibrary, read
 
 
@@ -161,8 +163,8 @@ def normalize_routed_supplies(result, source, design=None):
     def terminal_name(terminal):
         return names[terminal_indices.get(terminal, -1)] if terminal in terminal_indices else terminal
 
-    devices = tuple(device.__replace__(terminals=tuple(terminal_name(terminal)
-                                                   for terminal in device.terminals))
+    devices = tuple(replace(device, terminals=tuple(terminal_name(terminal)
+                                                for terminal in device.terminals))
                     for device in result.devices)
     ports = tuple(dict.fromkeys(terminal_name(port) for port in result.ports
                                 if port.rsplit("/", 1)[-1] not in declarations))
