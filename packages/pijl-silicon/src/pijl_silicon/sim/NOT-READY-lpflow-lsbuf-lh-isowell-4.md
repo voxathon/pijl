@@ -170,3 +170,14 @@ analog voltage although the switch graph has no definite rail path to that
 component. The analog result does not justify manufacturing a digital source
 in the switch engine or choosing the branch-4 `X=1` artifact. No product code,
 expectation, tolerance, PDK, oracle script, or protected claim is changed.
+
+Two additional isolated gate-decoding probes were not corrections. Decoding
+all gates from the current working values (no retained `_last` labels), and
+letting a stronger opposite definite source path override a weak same-polarity
+hypothesis, each retained **3 passed / 1 failed families over 7 vectors**;
+`lpflow_lsbuf_lh_isowell` remained X/X and the other three families passed.
+Both source edits were fully reverted after the probe. The installed CDL at
+`cdl/sky130_fd_sc_hd.cdl:10943` also differs structurally from the SPICE input:
+it has direct output pull-up/pull-down channels that the shipped SPICE lacks.
+That difference is source evidence only, not permission to replace the parsed
+SPICE graph with CDL behavior.
