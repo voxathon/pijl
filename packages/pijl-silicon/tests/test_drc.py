@@ -1994,3 +1994,44 @@ def test_sky130_mux4_directional_contact_consumes_declared_plane_aliases():
     assert result["violation_count"] == 55
     assert [v for v in result["violations"] if v["rule"] not in names | {"li.5#2"}] == [
         v for v in baseline["violations"] if v["rule"] not in names | {"li.5#2"}]
+
+
+def test_overhang_uses_magic_union_of_both_edge_layers():
+    """drcOverhang's setM contains layers1 and layers2 in both directions."""
+    deck = drc.parse_deck(
+        'rule Act.c overhang *ndiff nfet 230 '
+        '"N-Diffusion overhang of nFET < %d (Act.c)"\n'
+    )
+    # The outer FETs have 230 nm to their neighbouring nfet edges.  The
+    # middle source/drain boundary and the other minimum-width FET therefore
+    # satisfy the same bidirectional edge rule, rather than becoming errors.
+    adjacent = {
+        "*ndiff": [[1000, 0, 1260, 420]],
+        "nfet": [[0, 0, 1000, 420], [1260, 0, 1390, 420],
+                 [1390, 0, 1520, 420]],
+    }
+    assert drc.check(deck, adjacent)["violations"] == []
+
+    # A real missing-overhang edge remains checked; unlike the case above,
+    # there is no second FET supplying the required distance on either side.
+    missing = {"*ndiff": [[1000, 0, 1100, 420]],
+               "nfet": [[0, 0, 1000, 420]]}
+    result = drc.check(deck, missing)
+    assert [v["box"] for v in result["violations"]] == [[1000, 0, 1000, 420]]
+
+
+def test_ihp_dfrbp_magic_union_overhang_has_no_actc():
+    """Installed dfrbp: the four former Act.c boundaries are legal active."""
+    from pijl_silicon.pdk import load
+    from pijl_silicon.pdk.gds_adapter import gds_polygons
+
+    root = Path("/opt/pdks")
+    if not root.exists():
+        pytest.skip("installed IHP source is required")
+    pdk = load("ihp-sg13g2", root=root)
+    gds = root / "ihp-sg13g2/libs.ref/sg13g2_stdcell/gds/sg13g2_stdcell.gds"
+    deck = drc.ihp_sg13g2_deck()
+    geometry = gds_polygons(pdk, gds, deck, top="sg13g2_dfrbp_1")
+    result = drc.check(deck, geometry.polygons,
+                       contact_images=geometry.contact_images)
+    assert [(v["rule"], v["box"]) for v in result["violations"]] == []
