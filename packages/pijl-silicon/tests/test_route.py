@@ -1502,7 +1502,7 @@ def test_supply_access_physical_history_prices_the_complete_direct_edge():
     This is a 20,000 x 6,000 dbu one-layer VDD access reproduction.  The
     direct 10,000 dbu edge intersects one 200 dbu history rectangle with
     count 1000; its exact physical-history contribution is 280,000 dbu-cost
-    units.  The one-track-detoured rectangle has zero contribution.  The
+    units.  The two-track-detoured rectangle has zero contribution.  The
     bounded access search must therefore not return the direct crossing.
     """
     from pijl_silicon.route.grid import route_access
@@ -1516,8 +1516,8 @@ def test_supply_access_physical_history_prices_the_complete_direct_edge():
                        PhysicalHistory(history))
     costs.net = "VDD"
     assert costs.box_cost(0, (0, -70, 10000, 70)) == 280000
-    assert costs.box_cost(0, (0, 210, 10000, 350)) == 0
-    path, _, _ = route_access((0, 0, 0), (0, 10000, 0), layers, {}, 1000,
+    assert costs.box_cost(0, (0, 490, 10000, 630)) == 0
+    path, _, _ = route_access(((0, 0, 0),), ((0, 10000, 0),), layers, {}, 1000,
                               (0, -1000, 20000, 5000),
                               [RouteBox(*raw, "other", 0, soft=True)],
                               net="VDD", negotiated=True, soft_costs=costs)

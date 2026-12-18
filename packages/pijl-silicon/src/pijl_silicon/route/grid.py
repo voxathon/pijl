@@ -330,6 +330,13 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
             cached = static_clear_cache.get(key, False)
             if cached is False:
                 cached = _clear_static(layer, geometry, terminal_rects)
+                if (cached is not None and negotiated
+                        and soft_costs is not None and hasattr(soft_costs, "get")):
+                    own, penalty = cached
+                    penalty += (soft_costs.box_cost(layer, tuple(geometry))
+                                if hasattr(soft_costs, "box_cost")
+                                else soft_costs.get((layer, tuple(geometry)), 0))
+                    cached = own, penalty
                 static_clear_cache[key] = cached
         local_clear_cache[local_key] = cached
         if cached is None:
@@ -434,6 +441,9 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
         if dynamic is None:
             return None
         if negotiated and soft_costs is not None and hasattr(soft_costs, "get"):
+            # Physical history is a property of this complete emitted
+            # rectangle.  Replace the old soft rectangle fallback instead
+            # of adding a second, differently-keyed charge.
             penalty += (soft_costs.box_cost(layer, tuple(geometry))
                         if hasattr(soft_costs, "box_cost")
                         else soft_costs.get((layer, tuple(geometry)), 0))
@@ -592,8 +602,7 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
                 parent[q] = p
                 path_vias[q] = path_vias[p] + (via_geometry(p) if q[0] != layer else ())
                 serial += 1
-                heuristic = (min(abs(q[1] - t[1]) + abs(q[2] - t[2])
-                                 + abs(q[0] - t[0]) * round(2 * layers[layer].pitch * unit)
-                                 for t in targets))
+                heuristic = min(abs(q[1] - t[1]) + abs(q[2] - t[2])
+                                for t in targets)
                 heapq.heappush(queue, (new + heuristic, heuristic, serial, q))
     raise ValueError(f"no obstruction-free route from {start} to {end}")
