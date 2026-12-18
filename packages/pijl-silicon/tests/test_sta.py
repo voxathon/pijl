@@ -1,6 +1,40 @@
 """Focused Stage-5 graph tests against installed typical Liberty tables.
 
 These are table/graph checks only: no ngspice agreement or stage-green claim.
+
+Bounded triage disposition on exact main
+5c7da44c585d3a982812d4c289dc7d974af8e8d3 (sta/58ad; evidence only):
+
+* The stale-audit paths ``sta/ngspice.py`` and ``oracle/sta_reference.py`` do
+  not exist in this tree or any ref.  The orchestrator confirmed that there is
+  no missing reproducer.  No alias was invented.
+* ``oracle/extracted_sta_ngspice.py`` against real GF180 completed with
+  candidate_valid=oracle_valid=true, agree=false and exactly the two output
+  slew REDs: fall candidate/reference 83.57973820733774/73.29578591341004 ps;
+  rise 201.2616757047231/176.39208551942406 ps.  No KeyError occurred.
+* ``evidence/sta/runs/sta036f/probe.py`` against real IHP completed with
+  candidate_valid=oracle_valid=true, agree=false and exactly two output slew
+  REDs: fall 20.319964031981551/12.434304720473259 ps; rise
+  19.032400996612687/9.234199095998993 ps.  The probe's reference measures
+  30--70%, while installed IHP Liberty declares 20--80% with derate one.
+  The existing source-threshold control measures that waveform in the Liberty
+  domain and passes at the unchanged 5 ps tolerance.  Thus the discrepancy is
+  a non-STA-owned reference protocol issue, not evidence for fitting delay or
+  slew to an RC result.
+* The fresh routed GF180 inverter extraction has eight top-level coupling
+  records, all with a VDD/VSS endpoint.  Its signal nets have no coupling
+  records and the rail nets are excluded by source-declared POWER/GROUND
+  alignment.  There is no complete/extracted identity for a ninth record;
+  forcing the expected 12 would suppress real source facts rather than fix STA.
+* The two sky130 failures reach the extractor's physical VGND terminal source
+  composite check.  ``evidence/route/SKY130_SOURCE_IDENTITY_BLOCKER.md`` owns
+  that boundary; STA must not drop the signal load or relax geometry.
+* Generic-source GF180 inverter/v2 has a physical pin map but no source-backed
+  mapping from logical NOT pins a/out to physical I/ZN.  Treating NOT as a
+  cartoon cannot justify a Liberty alias or timing pass.
+
+No test, tolerance, engine, oracle, extraction, PDK or append-only evidence
+was changed by this disposition.  No stage, parity, freeze or sign-off claim.
 """
 from __future__ import annotations
 
