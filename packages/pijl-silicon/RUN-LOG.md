@@ -1,3 +1,40 @@
+## 2026-12-18 — main d93f042ff4 oracle/simulator publication freshness (silicon-core/328c)
+
+* **Exact published baseline; documentation only.** This entry is based on main
+  `d93f042ff4ca41c57e94ece32ebd560eeb3dd4da`. Core changed only `RUN-LOG.md`
+  and ran no product tests or external oracles; `PDK_ROOT=/opt/pdks` remains
+  read-only and untouched.
+* **Installed-source oracle repair published.** Main
+  `7edf20b180058d8c5556bd422a7d872b30941823` integrates oracle/624a exact tip
+  `4e136c3ed4b46d0c73071a6fdb0a8678a3b6b720`. Publisher/4636 independently
+  reproduced focused `RoutedPijlNetgenConnectivityTests`: **5 passed, 2
+  subtests passed** against the exact branch blobs. The delta is the two
+  installed-subcircuit selection regex repairs, focused real/synthetic
+  controls, and appended OQ-027 evidence. The Debian netgen generated-`.cdl`
+  suffix failure remains honestly **RED**; this is not an LVS or oracle-parity
+  claim.
+* **GF180 register-file disagreement remains explicit.** Main
+  `d93f042ff4ca41c57e94ece32ebd560eeb3dd4da` integrates sim/5591 exact
+  EVIDENCE-ONLY tip `d6ff5fe16fcfb34f28cb9a4bc19b088846487650`, adding one
+  append-only 68-line evidence document. It preserves the baseline **68 RED /
+  80 POWERUP-UNDEFINED** result and records the longer-hold result **40 RED /
+  80 POWERUP-UNDEFINED** (with **200 AGREE**), **ok=false**. No simulator,
+  deck, tolerance, XFAIL classification, fixture, PDK, score or protected
+  append-only artifact was changed, and no result was forced away from X.
+* **Bounded live work.** route/9040 is wrapping the GF180 `half_adder` seed23
+  route investigation; route/6011 owns the independent sky130 `inverter`/v2
+  duplicate route/source identity and exact physical-pin GDS coverage issue;
+  oracle/8099 owns the IHP Magic child-VSS merge-equivalence and optional
+  netgen `.cdl` suffix investigation. New sim/fa7c owns the smallest surviving
+  GF180 register-file event-17/19 own-engine high-phase/keeper investigation;
+  the published longer-hold evidence still has 24 post-init-X REDs at events
+  17/19 and 16 history-ineligible X/X samples at events 3/5. These are active
+  investigations, not completed fixes.
+* **Guardrails unchanged.** Every historical RED, XFAIL, tolerance and
+  append-only artifact remains in force. This entry claims no stage
+  completion, oracle/physical parity, fixture freeze, RV32E benchmark, score,
+  or proctor sign-off.
+
 ## 2026-12-17 — main 0921676cf0 publication freshness (silicon-core/0050)
 
 * **Exact published baseline; documentation only.** Main
