@@ -252,10 +252,12 @@ def _merge_coupling_endpoints(ext_text: str, mapped: dict[str, tuple[str, str]])
 
     Hierarchical extraction can omit a ``node`` record for a child terminal:
     its coupling records retain the child name, while ``merge`` identifies the
-    parent representative.  Only an unmapped raw ``cap`` endpoint with a merge
-    to an already exactly mapped node is eligible.  The other direction (a
-    merge with no mapped representative) remains a mapping failure.  Merge
-    records never introduce coordinates, vertices, or connectivity by name.
+    parent representative.  Only an unmapped raw ``cap`` endpoint, or an
+    explicit merge-only intermediate needed to reach one, is eligible.  Every
+    step must be an explicit merge to an already exactly mapped node; the
+    initial representative must have been established by exact geometry.
+    Merge records never introduce coordinates, vertices, or connectivity by
+    name.
     """
     cap_endpoints = set()
     merge_records = []
@@ -273,10 +275,14 @@ def _merge_coupling_endpoints(ext_text: str, mapped: dict[str, tuple[str, str]])
             if len(fields) < 3:
                 raise MagicNodeMapError(f".ext line {line_number}: short merge record")
             merge_records.append((fields[1], fields[2]))
+    # A merge-only node (notably IHP's ``sub!``) can be the explicit bridge
+    # between a mapped top node and a raw coupling endpoint.  Traverse the
+    # declared merge graph rather than treating only cap endpoints as aliases.
+    merge_endpoints = {name for record in merge_records for name in record}
     progress = True
     while progress:
         progress = False
-        for name in sorted(cap_endpoints):
+        for name in sorted(cap_endpoints | merge_endpoints):
             if name in mapped:
                 continue
             for left, right in merge_records:

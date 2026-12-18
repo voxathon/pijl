@@ -1830,9 +1830,17 @@ def test_real_ihp_magic_merge_child_endpoint_uses_mapped_top_port(tmp_path):
     mapped = map_magic_nodes_to_routed_rc(routed, source, process, ext)
     assert mapped["sg13g2_inv_1_0/A"] == mapped["a"] == (
         "__port/inverter/1/0", "__port/inverter/1/0:p0")
+    # Magic explicitly merges the child ground through the merge-only sub!
+    # intermediate before reaching top-level VSS.  Follow that declared chain;
+    # no substrate name or coordinate heuristic is involved.
+    assert mapped["sub!"] == mapped["VSS"] == mapped["sg13g2_inv_1_0/VSS"] == (
+        "VSS", "VSS:p0")
     assert mapping_failures(ext, mapped) == []
     applied = apply_magic_coupling(rc, ext, mapped)
-    assert len(applied["coupling_capacitances"]) == 7
+    # Historical partial-map evidence was 7 records: exactly the three child
+    # VSS capacitors were unmapped.  The explicit sub! merge chain accounts for
+    # all 10 raw records without changing any capacitance or endpoint.
+    assert len(applied["coupling_capacitances"]) == 10
     child_caps = [item for item in applied["coupling_capacitances"]
                   if "sg13g2_inv_1_0/A" in item["source_record"]]
     assert len(child_caps) == 3
@@ -1840,7 +1848,12 @@ def test_real_ihp_magic_merge_child_endpoint_uses_mapped_top_port(tmp_path):
                or item["to_node"] == "__port/inverter/1/0:p0" for item in child_caps)
     assert child_caps[-1]["capacitance_farad"] == pytest.approx(-5.75504e-18)
 
-    # No coordinate or name heuristic may replace the explicit Magic merge.
+    # No coordinate or name heuristic may replace any explicit Magic merge.
+    without_substrate_merge = ext.replace('merge "sub!" "VSS"\n', "")
+    partial = map_magic_nodes_to_routed_rc(
+        routed, source, process, without_substrate_merge)
+    assert "sub!" not in partial and "sg13g2_inv_1_0/VSS" not in partial
+    assert len(mapping_failures(without_substrate_merge, partial)) == 3
     without_merge = ext.replace(merge + "\n", "")
     partial = map_magic_nodes_to_routed_rc(routed, source, process, without_merge)
     assert "sg13g2_inv_1_0/A" not in partial
