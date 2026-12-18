@@ -790,7 +790,8 @@ def _seed23_joint_route(doc, pdk, seed: int, layers, via_defs, unit: int,
 
 
 def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, seed: int = 0,
-                constrained: bool = False, seed23_joint: bool = False) -> RouteResult:
+                constrained: bool = False, seed23_joint: bool = False,
+                net_order: tuple[str, ...] | None = None) -> RouteResult:
     """Route placed DEF on real LEF tracks, pins, OBS and fixed vias.
 
     Nets are routed in source order.  Every prior net and every non-terminal
@@ -870,6 +871,13 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         total_length += prefix.metrics["wirelength_dbu"]
         doc.section("NETS").statements = list(doc.section("NETS").statements[2:])
 
+    if net_order is not None:
+        by_name = {net.name: net for net in doc.nets}
+        if set(net_order) != set(by_name):
+            raise RouteError("explicit routing order does not match DEF nets")
+        doc.section("NETS").statements = [by_name[name].statement for name in net_order]
+        doc.nets = [by_name[name] for name in net_order]
+
     # On multi-row designs, route highest terminal access first so a prior
     # input's vertical access cannot wall off a lower fanout terminal on a
     # neighbouring instance.  Single-cell vertical slices retain DEF order.
@@ -893,37 +901,80 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         ordered = list(connections)
         shift = seed % len(ordered)
         ordered = ordered[shift:] + ordered[:shift]
+        if len(doc.components) > 1:
+            # Join every real cell sink before a shared boundary source.  A
+            # boundary pin is a single narrow port, not a branching trunk.
+            output_pins = {pin.name for pin in doc.pins if pin.direction == "OUTPUT"}
+            ordered.sort(key=lambda connection: (
+                connection[0] == "PIN" and connection[1] not in output_pins,
+                connection[0] == "PIN",
+                pin_points[connection][0].y,
+                pin_points[connection][0].x, connection))
         access = []
         for connection in ordered:
             for layer, box in pin_rects.get(connection, top_rects.get(connection, ())):
                 access.append((layer, box))
         start = pin_points[ordered[0]][0]
-        path: list[Point] = []
-        vias: list[Point] = []
-        for connection in ordered[1:]:
-            best = None
-            # Try every source access as well as every target rectangle.  This
-            # is essential for upper-layer pins and multi-port output shapes.
-            starts = pin_points[ordered[0]] if not path else [path[-1]]
-            for source in starts:
-                for candidate in pin_points[connection]:
-                    try:
-                        trial = route_two(source, candidate, layers, via_defs, unit,
-                                          doc.die_area, blockers, access, net=net.name)
-                    except ValueError:
-                        continue
-                    tv = [Point(max(a.layer, b.layer), a.x, a.y)
-                          for a, b in zip(trial, trial[1:]) if a.layer != b.layer]
-                    score = (sum(abs(b.x - a.x) + abs(b.y - a.y)
-                                 for a, b in zip(trial, trial[1:])), len(tv),
-                             candidate.layer, candidate.x, candidate.y,
-                             source.layer, source.x, source.y)
-                    if best is None or score < best[0]:
-                        best = (score, trial, tv)
-            if best is None:
-                raise RouteError(f"net {net.name} cannot reach {connection} without crossing LEF OBS, another pin, or a prior net")
-            path = _merge_path(path, best[1])
-            vias.extend(best[2])
+        best_net = None
+        roots = ([(root_index, ordered[:root_index] + ordered[root_index + 1:])
+                  for root_index in range(len(ordered))]
+                 if constrained or len(doc.components) > 1 else [(0, ordered[1:])])
+        for root_index, remaining in roots:
+            root = ordered[root_index]
+            if root[0] == "PIN" and len(ordered) > 2:
+                continue
+            trial_path: list[Point] = []
+            trial_vias: list[Point] = []
+            tree_sources: dict[Point, list[Point]] = {}
+            net_blockers = {layer: list(values) for layer, values in blockers.items()}
+            for connection in remaining:
+                best = None
+                # Try every source access as well as every target rectangle.  This
+                # is essential for upper-layer pins and multi-port output shapes.
+                if not trial_path:
+                    tree_sources = {source: [source] for source in pin_points[root]}
+                expanded_blockers = {layer: list(values) for layer, values in net_blockers.items()}
+                for source, prefix in tree_sources.items():
+                    for a, b in zip(prefix, prefix[1:]):
+                        if a.layer == b.layer and a != b:
+                            half = max(1, round(layers[a.layer].width * unit)) / 2
+                            expanded_blockers.setdefault(a.layer, []).append(RouteBox(
+                                int(round(min(a.x, b.x) - half)), int(round(min(a.y, b.y) - half)),
+                                int(round(max(a.x, b.x) + half)), int(round(max(a.y, b.y) + half)), net.name))
+                for source in sorted(tree_sources):
+                    for candidate in pin_points[connection]:
+                        try:
+                            trial = route_two(source, candidate, layers, via_defs, unit,
+                                              doc.die_area, expanded_blockers, access, net=net.name)
+                        except ValueError:
+                            continue
+                        tv = [Point(max(a.layer, b.layer), a.x, a.y)
+                              for a, b in zip(trial, trial[1:]) if a.layer != b.layer]
+                        prefix = tree_sources[source]
+                        trial = list(prefix) + trial[1:]
+                        tv = [Point(max(a.layer, b.layer), a.x, a.y)
+                              for a, b in zip(trial, trial[1:]) if a.layer != b.layer]
+                        score = (sum(abs(b.x - a.x) + abs(b.y - a.y)
+                                     for a, b in zip(trial, trial[1:])), len(tv),
+                                 candidate.layer, candidate.x, candidate.y,
+                                 source.layer, source.x, source.y)
+                        if best is None or score < best[0]:
+                            best = (score, trial, tv)
+                if best is None:
+                    break
+                trial_path = _merge_path(trial_path, best[1])
+                trial_vias.extend(best[2])
+                tree_sources[best[1][-1]] = best[1]
+            else:
+                trial_score = (sum(abs(b.x - a.x) + abs(b.y - a.y)
+                                   for a, b in zip(trial_path, trial_path[1:])),
+                               len(trial_vias), root_index,
+                               tuple(trial_path))
+                if best_net is None or trial_score < best_net[0]:
+                    best_net = (trial_score, trial_path, trial_vias, [root, *remaining])
+        if best_net is None:
+            raise RouteError(f"net {net.name} cannot reach its terminals without crossing LEF OBS, another pin, or a prior net")
+        path, vias, ordered = best_net[1], best_net[2], best_net[3]
         via_models: list[Via] = []
         for v in sorted(set(vias), key=lambda p: (p.layer, p.x, p.y)):
             lower, upper = layers[v.layer - 1], layers[v.layer]

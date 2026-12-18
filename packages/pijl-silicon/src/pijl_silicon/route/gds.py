@@ -24,8 +24,8 @@ ALIASES = {
 
 # DEF orientation to GDS rotation and reflection.  GDS reflects X (y -> -y)
 # before applying its angle.
-ORIENT = {"N":(0,False), "E":(90,False), "S":(180,False), "W":(270,False),
-          "FN":(0,True), "FS":(180,True), "FE":(270,True), "FW":(90,True)}
+ORIENT = {"N":(0,False), "E":(270,False), "S":(180,False), "W":(90,False),
+          "FN":(180,True), "FS":(0,True), "FE":(90,True), "FW":(270,True)}
 
 # These are exact port-label identities from each installed Magic CIF input
 # layer table, not conventions inferred from drawing numbers.  In particular,

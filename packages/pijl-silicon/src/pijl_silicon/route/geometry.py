@@ -45,9 +45,15 @@ class PhysicalPin:
 
 
 def transform(x: float, y: float, orientation: str) -> tuple[float, float]:
+    """Apply the same DEF origin transform used by placement and GDS.
+
+    DEF component coordinates name the untransformed macro origin.  In
+    particular, FN reflects x and FS reflects y; row placement relies on that
+    distinction.  Keep this table identical to ``place.geometry.transform``.
+    """
     return {
-        "N": (x, y), "S": (-x, -y), "E": (-y, x), "W": (y, -x),
-        "FN": (x, -y), "FS": (-x, y), "FE": (y, x), "FW": (-y, -x),
+        "N": (x, y), "S": (-x, -y), "E": (y, -x), "W": (-y, x),
+        "FN": (-x, y), "FS": (x, -y), "FE": (y, x), "FW": (-y, -x),
     }[orientation]
 
 
