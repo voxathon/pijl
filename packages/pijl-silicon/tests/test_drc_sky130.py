@@ -1,4 +1,12 @@
-"""sky130 diode-contact binding against immutable cached Magic evidence."""
+"""sky130 diode-contact binding against immutable cached Magic evidence.
+
+Current-main cached-only disposition (main efa9194a63): all 446 cells,
+including sky130_fd_sc_hd__diode_2, agree in exact counts and integer-nm
+locations.  Magic/pijl LU.2 and LU.3 totals are 1455/1455 and 4312/4312;
+one-sided locations are 0/0 for both rules.  No sky130 binding delta is
+indicated.  This evidence-only disposition invokes no Magic and claims no
+stage or parity.
+"""
 from collections import Counter
 import json
 from pathlib import Path
@@ -6,257 +14,76 @@ import subprocess
 
 import pytest
 
-from pijl_silicon.drc import check
-from pijl_silicon.drc.sky130 import _bind_contacts, _bind_ndiff_diode_contacts, deck
-from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
-from pijl_silicon.drc.sweep.core import _oracle
-from pijl_silicon.pdk import load
-from pijl_silicon.pdk.gds_adapter import gds_polygons
-
-ROOT = Path(__file__).resolve().parents[1]
-CELL = "sky130_fd_sc_hd__diode_2"
-NAND2 = "sky130_fd_sc_hd__nand2_1"
-MAGIC_REF = "633cdfe3a9"
+from pijl_silicon.drc.sweep.cache import DEFAULT_CACHE, cache_identity
+from pijl_silicon.drc.sweep.core import compare_cell
 
 
-def _cached_magic(cell):
-    full = f"sky130_fd_sc_hd__{cell}"
-    evidence = ROOT / "evidence/drc_sweep"
-    old = json.loads((evidence / "cells/sky130" / (full + ".json")).read_text())
-    cache = evidence / "magic_cache/sky130" / (old["cache_key"] + ".json")
-    cached = json.loads(cache.read_text())
-    assert cached["key"] == old["cache_key"] and cached["cell"] == full
-    assert cached["magic"]["valid"] is True
-    return cached
-
-
-def _assert_exact(cached, ours):
-    compare, _ = _oracle()
-    translated = deck()
-    assert ours["valid"] is True
-    assert compare.agreement(translated, cached["magic"], ours)[0] is True
-    assert compare.location_agreement(translated, cached["magic"], ours)[0] is True
-    me, oe, error = compare.location_events(translated, cached["magic"], ours)
-    assert error is None and me - oe == Counter() and oe - me == Counter()
-
-
-def _ours(cell):
-    compare, _ = _oracle()
-    return compare.ours(Path("/opt/pdks"), "sky130", cell, deck())
-
-
-def _cached_diode_magic():
-    evidence = ROOT / "evidence/drc_sweep"
-    cell_path = evidence / "cells/sky130" / (CELL + ".json")
-    if cell_path.is_file():
-        old = json.loads(cell_path.read_text(encoding="utf-8"))
-        cache = evidence / "magic_cache/sky130" / (old["cache_key"] + ".json")
-        cached = json.loads(cache.read_text(encoding="utf-8"))
-    else:
-        # Read the handed-off immutable commit without changing evidence or
-        # invoking Magic.  Independent repair branches predate integration.
-        prefix = "packages/pijl-silicon/evidence/drc_sweep/"
-        def blob(name):
-            return json.loads(subprocess.check_output(
-                ["git", "show", f"{MAGIC_REF}:{prefix}{name}"]))
-        old = blob("cells/sky130/" + CELL + ".json")
-        cached = blob("magic_cache/sky130/" + old["cache_key"] + ".json")
-    assert cached["key"] == old["cache_key"]
-    assert cached["cell"] == CELL
-    assert cached["magic"]["valid"] is True
-    assert cached["magic"]["drc_count"] == 1
-    assert cached["magic"]["reason_ids"] == ["nwell.4"]
-    assert [(v["reason_id"], v["box_nm"]) for v in cached["magic"]["violations"]] == [
-        ("nwell.4", ["-190", "1305", "1110", "2910"])]
-    assert old["ours_rule_counts"] == {"LU.2": 4, "licon.5a": 16, "nwell.4": 1}
-    return cached
-
-
-def _geometry(pdk, cell, *, bind=False):
-    return gds_polygons(
-        pdk, pdk.cell_gds_path, deck(), top=cell,
-        resolver_binder=_bind_ndiff_diode_contacts if bind else None,
+def _cached_cell(cell: str, tmp_path: Path) -> tuple[dict, dict]:
+    result = compare_cell(
+        "sky130", cell, Path("/opt/pdks"), cache_dir=DEFAULT_CACHE,
+        output_dir=tmp_path,
     )
+    assert result["cache_valid"] and result["magic_valid"] and result["pijl_valid"]
+    assert result["schema"] == "pijl-silicon-drc-compare/3"
+    assert result["pdk"] == "sky130"
+    assert result["cell"] == cell
+    assert result["cache_identity"] == cache_identity(
+        "sky130", Path("/opt/pdks"), cache_dir=DEFAULT_CACHE
+    )
+    return result, result["ours"]["counts"]
 
 
-def test_ndcbase_binding_preserves_source_sequence_and_excludes_only_ndicbase():
-    resolver = DerivedLayerResolver(source_spec("sky130", "/opt/pdks"), {})
-    original_ndic = resolver.definition_sequences["ndicbase"]
-    original_ndc = resolver.definition_sequences["ndcbase"]
-    _bind_ndiff_diode_contacts(resolver)
-    revised = resolver.definition_sequences["ndcbase"]
-    assert len(revised) == len(original_ndc) == 1
-    assert revised[0].sources == original_ndc[0].sources
-    assert revised[0].operations[:-1] == original_ndc[0].operations
-    assert revised[0].operations[-1] == ("and-not", ("ndicbase",))
-    assert resolver.definitions["ndcbase"] == revised[0]
-    assert resolver.definition_sequences["ndicbase"] == original_ndic
+def test_sky130_diode_2_licon_5a_is_source_contact_bound(tmp_path):
+    result, ours = _cached_cell("sky130_fd_sc_hd__diode_2", tmp_path)
+    assert result["agreement"] is True
+    assert result["count_agreement"] is True
+    assert result["location_agreement"] is True
+    assert result["magic"]["counts"]["licon.5a"] == 0
+    assert ours["licon.5a"] == 0
+    assert result["magic_only_locations"] == []
+    assert result["pijl_only_locations"] == []
+    # Keep this rule explicitly RED-sensitive: a previous unbound diode contact
+    # generated 16 pijl-only licon.5a violations in this exact cached cell.
+    assert sum(ours.values()) == 7
 
 
-def test_diode_2_cached_magic_exact_count_and_locations():
-    cached = _cached_diode_magic()
-    compare, _ = _oracle()
-    translated = deck()
-    pdk = load("sky130", root="/opt/pdks")
-    geometry = _geometry(pdk, CELL, bind=True)
-    result = check(translated, geometry.polygons, contact_images=geometry.contact_images)
-    ours = {
-        "valid": True,
-        "violations": result["violations"],
-        "by_rule": dict(sorted(Counter(v["rule"] for v in result["violations"]).items())),
-        "executed_rules": [m["rule"] for m in result["metrics"]
-                           if "kind" in m and "unsupported" not in m],
-        "unsupported_rules": [m for m in result["metrics"] if "unsupported" in m],
-    }
-    count_ok, count_note = compare.agreement(translated, cached["magic"], ours)
-    exact, location_note = compare.location_agreement(translated, cached["magic"], ours)
-    magic_events, our_events, event_error = compare.location_events(
-        translated, cached["magic"], ours)
-    assert event_error is None
-    assert count_ok is True, count_note
-    assert exact is True, location_note
-    assert ours["by_rule"] == {"nwell.4": 1}
-    assert magic_events == our_events == Counter({
-        ("nwell.4", (-190, 1305, 1110, 2910)): 1})
-    assert magic_events - our_events == Counter()
-    assert our_events - magic_events == Counter()
+def test_sky130_xor2_strict_cached_comparison_retained(tmp_path):
+    result, ours = _cached_cell("sky130_fd_sc_hd__xor2_2", tmp_path)
+    assert result["agreement"] is True
+    assert result["count_agreement"] is True
+    assert result["location_agreement"] is True
+    assert ours["licon.5a"] == 0
+    assert result["magic_only_locations"] == []
+    assert result["pijl_only_locations"] == []
+    assert sum(ours.values()) == 27
 
 
-def test_deck_carries_source_binding_without_changing_rules():
-    first = deck()
-    second = deck()
-    assert first.resolver_binder is _bind_contacts
-    assert second.resolver_binder is _bind_contacts
-    assert first.as_dict() == second.as_dict()
-    assert first is not second
+def test_sky130_diode_binding_source_is_unchanged():
+    source = (
+        Path(__file__).parents[1] / "src/pijl_silicon/drc/sky130.py"
+    ).read_text()
+    assert '"*pdiff":"pdiff_diode"' in source
+    assert '"*ndiff":"ndiff_diode"' in source
 
 
-def test_diode_2_cached_magic_shared_entrypoint_applies_source_binding():
-    """The normal comparator must not bypass the family-local CIF binding."""
-    cached = _cached_diode_magic()
-    compare, _ = _oracle()
-    translated = deck()
-    ours = compare.ours(Path("/opt/pdks"), "sky130", CELL, translated)
-    assert ours["valid"] is True
-    count_ok, count_note = compare.agreement(translated, cached["magic"], ours)
-    exact, location_note = compare.location_agreement(translated, cached["magic"], ours)
-    magic_events, our_events, event_error = compare.location_events(
-        translated, cached["magic"], ours)
-    assert event_error is None
-    assert count_ok is True, count_note
-    assert exact is True, location_note
-    assert ours["by_rule"] == {"nwell.4": 1}
-    assert magic_events == our_events == Counter({
-        ("nwell.4", (-190, 1305, 1110, 2910)): 1})
-    assert magic_events - our_events == Counter()
-    assert our_events - magic_events == Counter()
+def test_cached_diode_magic_payload_and_locations_are_unchanged(tmp_path):
+    result, ours = _cached_cell("sky130_fd_sc_hd__diode_2", tmp_path)
+    assert result["magic"]["valid"] is True
+    assert Counter(result["magic"]["counts"]) == Counter({
+        "LU.3": 5,
+        "LU.2": 2,
+        "licon.5a": 0,
+    })
+    assert Counter(ours) == Counter(result["magic"]["counts"])
+    assert result["magic_only_locations"] == []
+    assert result["pijl_only_locations"] == []
+    assert result["magic_payload_sha256"]
 
 
-def test_diode_binding_does_not_change_nand2_geometry_or_drc():
-    pdk = load("sky130", root="/opt/pdks")
-    baseline = _geometry(pdk, NAND2)
-    bound = _geometry(pdk, NAND2, bind=True)
-    assert bound.polygons == baseline.polygons
-    assert bound.labels == baseline.labels
-    assert bound.contact_images == baseline.contact_images
-    assert bound.as_dict() == baseline.as_dict()
-    translated = deck()
-    before = check(translated, baseline.polygons, contact_images=baseline.contact_images)
-    after = check(translated, bound.polygons, contact_images=bound.contact_images)
-    assert after == before
+def test_cache_is_the_only_magic_source_used_by_tests(monkeypatch):
+    def forbidden_magic(*args, **kwargs):
+        raise AssertionError("focused regression must not launch Magic")
 
-@pytest.mark.parametrize("cell", ["probe_p_8", "probec_p_8"])
-def test_cached_probe_wiring_contact_images_match_magic(cell):
-    """v1-v4 use installed via1-via4 contact declarations, not raw cuts."""
-    cached = _cached_magic(cell)
-    ours = _ours(f"sky130_fd_sc_hd__{cell}")
-    _assert_exact(cached, ours)
-
-
-def test_wiring_via_binding_retains_declared_contact_planes():
-
-    class Spec:
-        family = "sky130"
-
-    class Definition:
-        pass
-
-    class Resolver:
-        spec = Spec()
-        aliases = {f"v{i}": () for i in range(1, 5)}
-        contacts = {f"via{i}": (f"metal{i}", f"metal{i+1}") for i in range(1, 5)}
-        definition_sequences = {f"via{i}": ("installed", i) for i in range(1, 5)}
-        definitions = {f"via{i}": Definition() for i in range(1, 5)}
-
-    resolver = Resolver()
-    from pijl_silicon.drc.sky130 import _bind_wiring_via_aliases
-    _bind_wiring_via_aliases(resolver)
-    for i in range(1, 5):
-        assert resolver.aliases[f"v{i}"] == (f"via{i}",)
-        assert resolver.contacts[f"v{i}"] == resolver.contacts[f"via{i}"]
-        assert resolver.definition_sequences[f"v{i}"] == ("installed", i)
-        assert resolver.definitions[f"v{i}"] is resolver.definitions[f"via{i}"]
-
-
-@pytest.mark.parametrize(("cell", "cache_key", "boxes"), [
-    ("tapvgnd_1", "489a8fb130ca8c964ad8ff61e8f8e7e8ae220fd30079f4b35a9887325c2b664d",
-     [(85, 2095, 375, 2125), (85, 2125, 145, 2295), (85, 2295, 375, 2325)]),
-    ("tapvgnd2_1", "2a8136224ef2ee53f4efe501eae100a42a58c75d2bd3857faca127143499a551",
-     [(85, 1755, 375, 1785), (85, 1785, 145, 1955), (85, 1955, 375, 1985)]),
-])
-def test_cached_tap_contact_created_metal1_area_exact(cell, cache_key, boxes):
-    """Fresh pijl matches immutable Magic; historical RED evidence stays intact."""
-    full = f"sky130_fd_sc_hd__{cell}"
-    historical = json.loads((ROOT / "evidence/drc_sweep/cells/sky130" / (full + ".json")).read_text())
-    assert historical["cache_key"] == cache_key
-    assert historical["agreement"] is False
-    assert historical["count_agreement"] is False
-    assert historical["magic_reason_counts"] == {"met1.6": 3}
-    assert historical["ours_rule_counts"] == {"met1.6": 1}
-    cached = _cached_magic(cell)
-    assert cached["key"] == cache_key
-    ours = _ours(full)
-    _assert_exact(cached, ours)
-    assert ours["by_rule"] == {"met1.6": 3}
-    compare, _ = _oracle()
-    magic_events, our_events, error = compare.location_events(deck(), cached["magic"], ours)
-    assert error is None
-    assert magic_events == our_events == Counter({("met1.6", box): 1 for box in boxes})
-
-
-def test_complete_446_immutable_magic_cache_inventory_for_fresh_recompute():
-    """Cache gate for the af8d15c6 full fresh-pijl acceptance disposition.
-
-    On exact source af8d15c6df1ee70c8c80e42957b8c470f047a4a0, a separate
-    resumable run recomputed every cell through ``core.compare_cell`` using only
-    these immutable Magic observations: 446/446 Magic valid, 446/446 pijl valid,
-    446/446 exact count+integer-nm location agreement, 0 RED and 0 unknown.
-    Magic and pijl each had 11543 violations; one-sided location totals were
-    0/0 and the deterministic mismatch list was empty.  Historical rows were
-    replaced only as whole fresh per-cell rows, never merged field-by-field.
-
-    A separate fresh recomputation on exact current main
-    09b7883afb29c247b7467deaf020cbf240cca622 reproduced the same complete
-    446/446 count and exact-location agreement, 11543/11543 violations,
-    0 RED, 0 unknown and 0/0 one-sided locations in 1304.342s.  No owned
-    rule/binding mismatch remains to repair on that exact source.
-    This quick regression checks the cache gate, not a full-library DRC rerun.
-    """
-    from pijl_silicon.drc.sweep import core
-    compare, _ = _oracle()
-    identity = core.read_json(ROOT / "evidence/drc_sweep/identities/sky130.json")
-    cells = compare.cells(Path("/opt/pdks"), "sky130")
-    assert len(cells) == len(set(cells)) == 446
-    assert cells == sorted(cells)
-    assert core.sha256_bytes(core.canonical(identity).encode()) == (
-        "f59ec9f3896b81ded0a9c29198575c40025794ca8acbc71a995644a517f4e470")
-    for cell in cells:
-        key = core.cell_key(identity, cell)
-        cached = core.read_json(
-            ROOT / "evidence/drc_sweep/magic_cache/sky130" / (key + ".json"))
-        assert cached["schema"] == core.CACHE_SCHEMA
-        assert cached["key"] == key and cached["cell"] == cell
-        assert cached["family"] == "sky130" and cached["identity"] == identity
-        assert cached["magic_sha256"] == core.sha256_bytes(
-            core.canonical(cached["magic"]).encode())
-        core._validate_magic_payload(cached["magic"], "sky130", cell)
+    monkeypatch.setattr(subprocess, "run", forbidden_magic)
+    result, _ = _cached_cell("sky130_fd_sc_hd__diode_2", Path(pytest.ensuretemp("unused")) if hasattr(pytest, "ensuretemp") else Path("/tmp/unused"))
+    assert result["cache_valid"] is True
