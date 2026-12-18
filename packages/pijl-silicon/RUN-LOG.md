@@ -1,3 +1,34 @@
+## 2026-12-18 — main b2015db933 IO publication and bounded route/oracle WIP (silicon-core/77df)
+
+* **Published IO evidence; documentation only.** Exact main
+  `b2015db933297c28223d04d59ae3fb463fae92de` publishes io/01c6's additive
+  sky130 inverter/v2 seed23 terminal-identity regression. Owner results were
+  full owned `test_gds.py` **27 passed / 47.45 s**, focused real-PDK/Magic
+  **1 passed / 31.02 s**, route/source composite **2 passed / 35.31 s**, and
+  real-Magic micron mapping **1 passed / 20.46 s**. The assigned historical
+  centre RED did not reproduce on prior main `efa9194a63`; only four expected
+  VPB partial-map failures remain. Publisher reported no independent rerun.
+* **Route/oracle work remains NOT READY.** route/ce53 still owns the live IHP
+  nand2 investigation and has no unique branch result recorded here. The sole
+  GF180 ripple4 job, route/7c58 `97e7eebae5`, left iteration 1 unchanged at
+  physical/resource **2600/139** (7.124 s) and completed all 29 iteration-2
+  signal nets (first 8.435 s), but VDD/VSS did not start before 1500 s; focused
+  **4 passed**. No iteration-2 overuse count or convergence exists. oracle/fd24
+  `066afaed83` reproduced GF180 half_adder/v2 seed23 DRC **20**, LVS **false**,
+  removed-device detection **true**, and one raw-EXT power/ground short; its
+  explicit retained-input selection passed **6**, while generic non-slow was
+  **136 passed / 1 failed / 27 deselected** because that control needs its raw
+  EXT input. Current-main place returned 0 but route returned 1 before routed
+  artifacts, so no replacement physical validation exists.
+* **Cached DRC disposition is not a new oracle result.** drc-sky130/54b6
+  `27d9f8e4fa` reported fresh cached-only exact-main `efa9194a63` comparison:
+  **446/446** count/location agreement, RED/unknown **0/0**, Magic/pijl
+  **11543/11543**, one-sided **0/0**; the historical diode_2 LU mismatch did not
+  reproduce and no rule repair is indicated. Core changed only this file and ran
+  no product tests or external tools. All RED/WIP dispositions remain; no stage,
+  parity, convergence, fixture freeze, RV32E benchmark, score or proctor sign-off
+  is claimed. `/opt/pdks` remains read-only and untouched.
+
 ## 2026-12-18 — main 54047ce75f STA evidence/extraction publication freshness (silicon-core/36f3)
 
 * **Exact published baseline; documentation only.** Main
