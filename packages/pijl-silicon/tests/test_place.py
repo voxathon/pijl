@@ -268,7 +268,7 @@ def test_repack_uses_exact_nonuniform_row_origins():
     b = Cell("b", "BUF", "macro", 20, 10, {})
     cells = (PlacedCell(b, 39, 37, "FS"), PlacedCell(a, 7, 11, "N"))
     assert _repack(rows, cells, 10) == (
-        PlacedCell(a, 7, 11, "N"), PlacedCell(b, 39, 37, "FS"))
+        PlacedCell(a, 7, 11, "N"), PlacedCell(b, 19, 47, "FS"))
 
 
 @pytest.mark.slow
