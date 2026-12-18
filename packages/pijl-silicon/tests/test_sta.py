@@ -1906,15 +1906,26 @@ def test_cached_nand2_comparison_uses_selected_input_path(family):
 
 
 def _load_sta036f_probe():
-    """Load the evidence generator without executing its command-line driver."""
+    """Load the generator with its own arguments, not pytest's argv."""
     import importlib.util
+    import sys
+    import tempfile
 
     path = (DESIGN_ROOT.parent / "evidence" / "sta" / "runs" /
             "sta036f" / "probe.py")
     spec = importlib.util.spec_from_file_location("sta036f_deck_regression", path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    # probe.py creates its output directory during import but executes an
+    # action only under __main__. Supply an isolated directory and restore
+    # pytest's argv even if importing fails.
+    with tempfile.TemporaryDirectory(prefix="sta036f-import-") as root:
+        previous_argv = sys.argv[:]
+        sys.argv = [str(path), root, "test-import"]
+        try:
+            spec.loader.exec_module(module)
+        finally:
+            sys.argv = previous_argv
     return module
 
 
