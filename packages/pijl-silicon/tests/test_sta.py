@@ -1085,7 +1085,7 @@ def test_real_route_rc_physical_v2_identity_feeds_sta(tmp_path, family: str) -> 
     assert sum(arc["timing_type"] == "distributed_elmore_wire"
                for arc in report["arc_delays"]) == 2
     assert not any(d["code"] == "cartoon_no_real_delay" for d in report["diagnostics"])
-    coupling = parasitics["coupling_capacitances"]
+    coupling = [record for record in aligned["coupling_capacitances"]]
     assert report["coupling_capacitor_count"] == len(coupling)
     if coupling:
         # Consume actual extractor records, not a zero-coupling stand-in.
@@ -1204,7 +1204,7 @@ def test_extracted_coupling_survives_declared_physical_terminal_mapping(gf_libra
           "coupling_capacitances": [
               {"from_net": "a", "from_node": "ar", "to_net": "y", "to_node": "sink",
                "capacitance_farad": 3e-15}]}
-    aligned = align_routed_rc_to_design(rc, design)
+    aligned = align_routed_rc_to_design(rc, design, {"u0": {"ZN": "ZN"}, "u1": {"I": "I"}})
     y_record = next(n for n in aligned["nets"] if n["name"] == "y")
     assert y_record["terminals"]["u1.I"] == "sink"
     assert aligned["coupling_capacitances"][0]["to_node"] == "sink"
