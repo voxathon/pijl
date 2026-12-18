@@ -1903,3 +1903,89 @@ def test_cached_nand2_comparison_uses_selected_input_path(family):
         expected_delay_pass = family == "ihp-sg13g2"
         for metric in ("cell_delay_s", "path_delay_s"):
             assert expected["metrics"][metric]["within_unchanged_tolerance"] is expected_delay_pass
+
+
+def _load_sta036f_probe():
+    """Load the evidence generator without executing its command-line driver."""
+    import importlib.util
+
+    path = (DESIGN_ROOT.parent / "evidence" / "sta" / "runs" /
+            "sta036f" / "probe.py")
+    spec = importlib.util.spec_from_file_location("sta036f_deck_regression", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_sta036f_deck_binds_extracted_logical_top_ports(tmp_path):
+    """External RC attaches to logical ports, independently of child pin names."""
+    probe = _load_sta036f_probe()
+    family = "ihp-sg13g2"
+    design = json.loads((DESIGN_ROOT / "nand2" / "v2" /
+                         f"{family}.json").read_text())
+    # Tiny, topology-independent RC: one distinct terminal node per signal.
+    rc = {"nets": [
+        {"name": "a", "root": "port", "nodes": [
+            {"id": "port", "capacitance_farad": 0.0}],
+         "edges": [], "terminals": {"PIN/a": "port", "nand2/4/A": "port"}},
+        {"name": "b", "root": "port", "nodes": [
+            {"id": "port", "capacitance_farad": 0.0}],
+         "edges": [], "terminals": {"PIN/b": "port", "nand2/4/B": "port"}},
+        {"name": "y", "root": "port", "nodes": [
+            {"id": "port", "capacitance_farad": 0.0}],
+         "edges": [], "terminals": {
+             "PIN/y": "port", "nand2/4/Y": "port"}},
+    ], "coupling_capacitances": []}
+    meta = {"family": family, "top": "nand2", "vdd": 1.2,
+            "input_slew_s": 20e-12, "derate": 1.0,
+            "selected_input": "a", "selected_output": "y",
+            "output_loads_f": {"y": 1e-15}, "cell_id": "nand2/4",
+            "pin_map": {"a": "A", "b": "B", "out": "Y"}}
+    (tmp_path / "extracted.spice").write_text(
+        ".subckt nand2 VSS VDD y b a\n.ends nand2\n")
+    probe.make_deck(tmp_path, meta, rc, design)
+
+    assert meta["ports"] == ["VSS", "VDD", "y", "b", "a"]
+    assert meta["binding"] == {
+        "VSS": "vss", "VDD": "vdd", "a": "n0", "b": "n1", "y": "n2"}
+    assert not set(meta["binding"]) & {"A", "B", "Y"}
+    deck = (tmp_path / "reference.cir").read_text()
+    assert "VIN n0 0 PWL(" in deck
+    assert "VSTATIC_b n1 0 1.2" in deck
+    assert "XDUT vss vdd n2 n1 n0 nand2" in deck
+    assert "CLOAD_y n2 0 1.0000000000000001e-15" in deck
+    assert meta["observed_nodes"] == {
+        "a": "n0", "i": "n0", "zn": "n2", "y": "n2"}
+
+
+def test_sta036f_deck_keeps_physical_port_compatibility(tmp_path):
+    """Older physical top names remain aliases of the same logical RC nodes."""
+    probe = _load_sta036f_probe()
+    family = "gf180mcu"
+    design = json.loads((DESIGN_ROOT / "nand2" / "v2" /
+                         f"{family}.json").read_text())
+    cell_id = design["cells"][0]["id"]
+    pin_map = design["cells"][0]["physical"]["pin_map"]
+    rc = {"nets": [
+        {"name": name, "root": "port", "nodes": [
+            {"id": "port", "capacitance_farad": 0.0}], "edges": [],
+         "terminals": {f"PIN/{name}": "port",
+                       f"{cell_id}/{pin_map[logical]}": "port"}}
+        for name, logical in (("a", "a"), ("b", "b"), ("y", "out"))],
+        "coupling_capacitances": []}
+    meta = {"family": family, "top": "nand2", "vdd": 1.8,
+            "input_slew_s": 20e-12, "derate": 1.0,
+            "selected_input": "a", "selected_output": "y",
+            "output_loads_f": {"y": 1e-15}, "cell_id": cell_id,
+            "pin_map": pin_map}
+    (tmp_path / "extracted.spice").write_text(
+        ".subckt nand2 VSS VDD VNW VPW ZN A2 A1\n.ends nand2\n")
+    probe.make_deck(tmp_path, meta, rc, design)
+
+    assert meta["binding"] == {
+        "VSS": "vss", "VDD": "vdd", "VNW": "vnw", "VPW": "vpw",
+        "A1": "n0", "A2": "n1", "ZN": "n2"}
+    deck = (tmp_path / "reference.cir").read_text()
+    assert "XDUT vss vdd vnw vpw n2 n1 n0 nand2" in deck
+    assert "CLOAD_y n2 0 1.0000000000000001e-15" in deck
