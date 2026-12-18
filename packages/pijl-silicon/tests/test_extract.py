@@ -57,6 +57,78 @@ def test_extract_is_deterministic_and_writes_spice_json(tmp_path):
     assert "XM1 ZN I VDD VNW pfet_05v0" in first.spice()
 
 
+
+def test_retained_gf180_half_adder_preserves_raw_ext_supply_short():
+    """Extraction must report, not repair, the retained physical VSS/VDD short.
+
+    The GDS and three unfiltered Magic EXT files are immutable oracle inputs.
+    Magic connects xor2/VSS, and2/VDD, wrapper VSS and and2/VNW.  This test
+    deliberately expects that RED connectivity; it is not an LVS pass claim.
+    """
+    root = Path(__file__).parents[1]
+    observation = root / "oracle/magic_ext_half_adder_supply_short_v1"
+    provenance = json.loads((observation / "PROVENANCE.json").read_text())
+    import hashlib
+    gds = Path(provenance["gds"]["path"])
+    if not gds.is_absolute():
+        gds = root / gds
+    assert hashlib.sha256(gds.read_bytes()).hexdigest() == provenance["gds"]["sha256"]
+    raw = (observation / "raw-ext/half_adder.ext").read_text()
+    assert hashlib.sha256(raw.encode()).hexdigest() == provenance["raw_ext_sha256"]["half_adder.ext"]
+    for line in raw.splitlines():
+        if line.startswith("merge "):
+            fields = line.split()
+            if fields[1] == '"VSS_0"':
+                assert fields[2] == '"gf180mcu_fd_sc_mcu7t5v0__and2_1/VDD_0"'
+            if fields[1] == '"gf180mcu_fd_sc_mcu7t5v0__and2_1/VNW_0"':
+                assert fields[2] == '"gf180mcu_fd_sc_mcu7t5v0__xor2_1/VSS_0"'
+    result = extract(gds, pdk.load("gf180mcu"), top="half_adder")
+    assert len(result.devices) == 16
+    assert len([d for d in result.devices if d.terminals[3] == "VSS"]) == 1
+    by_name = {net["name"]: net for net in result.nets}
+    assert by_name["VSS"]["labels"] == [
+        "VSS", "gf180mcu_fd_sc_mcu7t5v0__and2_1/VDD",
+        "gf180mcu_fd_sc_mcu7t5v0__xor2_1/VSS"]
+    assert by_name["VDD"]["labels"] == [
+        "VDD", "gf180mcu_fd_sc_mcu7t5v0__xor2_1/VDD"]
+    # Geometry, not the repeated spelling VSS, leaves and2/VSS separate.
+    assert "gf180mcu_fd_sc_mcu7t5v0__and2_1/VSS" in by_name
+
+
+@pytest.mark.slow
+def test_real_gf180_xor2_contacts_do_not_short_adjacent_m1_landings():
+    """XOR2 A1/A2 is a real same-cut-neighbour negative connectivity control."""
+    result = extract(pdk.load("gf180mcu").cell_gds_path, pdk.load("gf180mcu"),
+                     top="gf180mcu_fd_sc_mcu7t5v0__xor2_1")
+    by_name = {net["name"]: net for net in result.nets}
+    assert by_name["A1"]["labels"] == ["A1"]
+    assert by_name["A2"]["labels"] == ["A2"]
+    assert by_name["VSS"]["labels"] == ["VSS"]
+    assert by_name["VDD"]["labels"] == ["VDD"]
+    gates = sorted(d.terminals[1] for d in result.devices)
+    assert gates == ["A1"] * 5 + ["A2"] * 5
+    assert len({d.terminals[1] for d in result.devices}) == 2
+
+
+def test_channel_well_ownership_requires_enclosure_not_edge_overlap():
+    """A 90 nm overlap with a neighbouring well cannot change MOS polarity."""
+    from pijl_silicon.io.gds import GDSElement, GDSLibrary, GDSStructure
+    from pijl_silicon.io.gds import BOUNDARY, XY, LAYER, DATATYPE, ENDEL
+    def rect(element, points):
+        records = list(element.records)
+        for record in records:
+            if record.record_type == XY:
+                payload = b"".join(struct.pack(">i", int(v)) for point in points for v in point)
+                record.payload = payload
+        return element
+    # Exercise the exact geometric predicate through a real XOR2: its three
+    # NMOS channels at (1600,8180), (2520,8180), (3640,8180) all touch the
+    # neighbouring AND2 nwell but are completely enclosed by the XOR2 pwell.
+    result = extract("oracle/wake635_physical_ladder/inputs/half_adder.v2.seed23.gds",
+                     pdk.load("gf180mcu"), top="half_adder")
+    assert [(d.model, d.width_um, d.length_um) for d in result.devices[:3]] == [
+        ("nfet_05v0", 0.82, 0.6)] * 3
+
 def test_manhattan_boolean_geometry_is_area_preserving():
     a = ((0, 0), (0, 10), (10, 10), (10, 0), (0, 0))
     b = ((5, 0), (5, 10), (15, 10), (15, 0), (5, 0))

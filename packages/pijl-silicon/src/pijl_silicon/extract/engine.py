@@ -1,7 +1,6 @@
 """GDS-to-SPICE extraction; no external tool is used by this engine."""
 from __future__ import annotations
 
-from collections import Counter
 from dataclasses import dataclass
 from fractions import Fraction
 import json
@@ -13,7 +12,7 @@ import numpy as np
 
 from ..io.gds import GDSLibrary, convert_to_dbu, flatten_gds, read
 from ..pdk.layers import layer_name
-from .geometry import (diffusion_terminal_geometry, intersect, rectangle_polygon,
+from .geometry import (diffusion_terminal_geometry, intersect,
                        region_polygons, subtract, touches_positive, union)
 from .process import Process, process as process_model
 from .parasitics import physical_parasitics
@@ -250,24 +249,26 @@ def extract(source, pdk, top: str | None = None) -> ExtractionResult:
                 f"contact at {contact.bbox} needs exactly one poly/diffusion landing; "
                 f"found {len(lower)}")
         lower_index = lower[0]
-        # Restrict M1 to the cut footprint.  Landing rectangles intentionally
-        # extend beyond Contact; using their whole area would again turn the
-        # contact into a metal-to-metal short.
-        footprint = union((rectangle_polygon(contact.bbox),))
-        landings = intersect(region_polygons(conducting[metal_start:metal_offsets[1]]),
-                             region_polygons(footprint))
-        if len(landings) != 1:
+        # Match the M1 landing by its intersection with the cut itself.
+        # Testing a clipped union against the original region is insufficient:
+        # its bounding-box slabs can touch an adjacent, unrelated M1 net.
+        hits = []
+        for i in range(metal_start, metal_offsets[1]):
+            overlap = intersect(region_polygons((contact,)),
+                                region_polygons((conducting[i],)))
+            if overlap:
+                hits.append((i, sum(region.area_nm2 for region in overlap)))
+        if not hits:
+            raise ExtractionError(f"contact at {contact.bbox} has no metal1 landing")
+        # A legal contact cut is covered by one M1 landing.  Select the landing
+        # actually covering the cut; do not merge every M1 shape that grazes it.
+        covering = [(i, area) for i, area in hits
+                    if area == contact.area_nm2]
+        if len(covering) != 1:
             raise ExtractionError(
-                f"contact at {contact.bbox} needs one metal1 landing; found {len(landings)}")
-        # Match the clipped landing to the original M1 region.  Multiple
-        # overlapping M1 regions on the cut are ambiguous physical input, not
-        # permission to merge their nets.
-        hits = [i for i in range(metal_start, metal_offsets[1])
-                if touches_positive(landings[0], conducting[i])]
-        if len(hits) != 1:
-            raise ExtractionError(
-                f"contact at {contact.bbox} has ambiguous metal1 regions: {len(hits)}")
-        join(lower_index, hits[0])
+                f"contact at {contact.bbox} needs one full metal1 landing; "
+                f"found {len(covering)} of {len(hits)} overlapping regions")
+        join(lower_index, covering[0][0])
     # The installed Magic stack connects adjacent metals only through its
     # explicit via layer.  Routed cell wrappers need this physical stack:
     # their M2 access wires can overlap a child pin even when its GDS TEXT
@@ -325,7 +326,12 @@ def extract(source, pdk, top: str | None = None) -> ExtractionResult:
                 if conducting[i].contains(x, y)]
         if len(hits) != 1:
             raise ExtractionError(f"metal port label {text.text!r} at {(x, y)} has {len(hits)} nets")
-        name = _label_net(text.text)
+        # Cell-local labels are hierarchical identities, not implicit global
+        # connections.  Preserve the placed child path in the netlist so that
+        # two instances may both have VDD/Z without being shorted by spelling.
+        # Top-level text remains the public port identity.
+        name = (_label_net(text.text) if text.path == (layout.top,) else
+                "/".join((*text.path[1:], _label_net(text.text))))
         labels.setdefault(hits[0], []).append(name)
         # A routed wrapper carries both the child pin (I/ZN) and its external
         # port (a/y) on the same physical conductor.  Only text attached at
@@ -333,14 +339,39 @@ def extract(source, pdk, top: str | None = None) -> ExtractionResult:
         # spelling remains an alias, not a second port or an error.
         if text.path == (layout.top,):
             public_labels.setdefault(hits[0], []).append(name)
-    aliases = {i: sorted(set(values)) for i, values in labels.items()}
     public = {i: sorted(set(values)) for i, values in public_labels.items()}
-    flattened = [label for values in aliases.values() for label in values]
-    if len(set(flattened)) != sum(len(values) for values in aliases.values()):
-        collisions = {label for label, count in Counter(flattened).items() if count > 1}
-        details = {label: [i for i, values in aliases.items() if label in values]
-                   for label in sorted(collisions)}
-        raise ExtractionError(f"one physical port label occurs on multiple nets: {details}")
+    # Resolve local spellings after connectivity, not before it.  On the
+    # public net with the same name, retain the established short alias (I/ZN
+    # on an inverter).  A local VDD/VSS/Z that survives on a different public
+    # net must retain its child identity: that discrepancy is real evidence,
+    # and flattening it to the public name would hide the short.  Child-only
+    # nets retain their simple local names for backwards-compatible SPICE.
+    public_occurrences = {}
+    for i, values in public.items():
+        for value in values:
+            public_occurrences.setdefault(value, set()).add(i)
+    repeated_public = {value for value, owners in public_occurrences.items()
+                       if len(owners) > 1}
+    if repeated_public:
+        raise ExtractionError("one physical port label occurs on multiple nets")
+    # Count same-spelling local labels on different components.  A singleton
+    # child I/ZN or VDD is just an alias and remains short.  Repetition is not
+    # a connection rule; qualifying those occurrences simply prevents two
+    # distinct child nets from being emitted under one ambiguous SPICE name.
+    local_occurrences = {}
+    for i, values in labels.items():
+        for value in values:
+            local_occurrences.setdefault(value.rsplit("/", 1)[-1], set()).add(i)
+    aliases = {}
+    for i, values in labels.items():
+        resolved = []
+        for value in values:
+            local = value.rsplit("/", 1)[-1]
+            if len(local_occurrences[local]) > 1 and "/" in value:
+                resolved.append(value)
+            else:
+                resolved.append(local)
+        aliases[i] = sorted(set(resolved))
     all_labels = sorted({label for values in public.values() for label in values})
     names = {i: ((public.get(i) or aliases.get(i) or [f"__net_{i}"])[0])
              for i in range(len(net_shapes))}
