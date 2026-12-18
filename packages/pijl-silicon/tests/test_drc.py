@@ -1265,6 +1265,19 @@ def test_width_does_not_fragment_wide_cross_at_manhattan_t_join():
     ]
     assert sorted(v["value"] for v in result["violations"]) == [100, 100, 200, 200]
 
+def test_width_square_emits_one_diagnostic_per_exact_location():
+    # IHP v1/m1 and v4/m4 are raw imported cuts on metal-plane images.  The
+    # two opposing-boundary scans see the same narrow square; that is one
+    # Magic error tile, not a raw-cut error plus a separate plane-image error.
+    result = drc.check("rule V width via/m1 200\n",
+                       {"via/m1": [(0, 0, 190, 190), (500, 0, 690, 190)]})
+    assert [(v["box"], v["value"]) for v in result["violations"]] == [
+        ([0, 0, 190, 190], 190), ([500, 0, 690, 190], 190),
+    ]
+    assert drc.check("rule V width via/m1 200\n",
+                     {"via/m1": [(0, 0, 200, 200)]})["ok"] is True
+
+
 def test_width_still_rejects_isolated_thin_arm_beyond_wide_join():
     layer = np.array([[0, 0, 1000, 200], [400, 200, 600, 400]])
     result = drc.check("rule W width m 230\n", {"m": layer})

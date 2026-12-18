@@ -542,14 +542,22 @@ def check_width(rule: Rule, layer: np.ndarray) -> list[dict[str, Any]]:
                 j2 += 1
             out.append(_diag(rule, (int(xs[start]), int(ys[j]),
                                     int(xs[end + 1]), int(ys[j2])), value))
+        # Horizontal and vertical scans can identify the same physical
+        # minimum-width event (a square cut is the simplest example).  Magic
+        # reports one error tile, not one error per scan direction.  Retain
+        # distinct locations and different measured widths.
+        def append_unique(box: Sequence[int], value: int) -> None:
+            if not any(d["box"] == _bbox(box) and d["value"] == value for d in out):
+                out.append(_diag(rule, box, value))
+
         for (i, start), (stop, value) in vertical.items():
             end = stop
             i2 = i + 1
             while (i2, start) in vertical and vertical[(i2, start)][0] == stop:
                 end = vertical.pop((i2, start))[0]
                 i2 += 1
-            out.append(_diag(rule, (int(xs[i]), int(ys[start]),
-                                    int(xs[i2]), int(ys[end + 1])), value))
+            append_unique((int(xs[i]), int(ys[start]),
+                           int(xs[i2]), int(ys[end + 1])), value)
     return out
 
 
