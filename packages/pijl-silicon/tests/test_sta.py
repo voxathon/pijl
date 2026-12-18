@@ -408,7 +408,9 @@ def test_uncovered_setup_endpoint_withholds_whole_design_max_clock(gf_library):
     report = analyze(design, gf_library, clock_slew_s=0.02e-9)
     assert report["setup_endpoint_coverage"] == {
         "status": "incomplete", "expected_endpoints": ["ff.D", "orphan.D"],
-        "covered_endpoints": ["ff.D"], "missing_endpoints": ["orphan.D"]}
+        "covered_endpoints": ["ff.D"], "missing_endpoints": ["orphan.D"],
+        "missing_checks": [{"endpoint": "orphan.D", "transition": "fall"},
+                           {"endpoint": "orphan.D", "transition": "rise"}]}
     assert report["critical_path"]["required_period_s"] > 0
     assert report["max_clock_hz"] is None
     assert any(item["code"] == "missing_setup_path" and

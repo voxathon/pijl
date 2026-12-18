@@ -801,8 +801,8 @@ class _Engine:
                           "covered_endpoints": sorted(covered_endpoints & set(setup_endpoints)),
                           "missing_endpoints": missing_endpoints,
                           "missing_checks": missing_checks}
-        required = bounded[0]["required_period_s"] if bounded and not missing_checks else None
         bounded.sort(key=lambda path: (-path["required_period_s"], path["endpoint"], path["transition"]))
+        required = bounded[0]["required_period_s"] if bounded and not missing_checks else None
         critical = bounded[0] if bounded else (candidates[0] if candidates else None)
         if critical is None and (self.netlist.cells or self.netlist.outputs):
             self.diagnostic("no_critical_path",
