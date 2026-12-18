@@ -297,6 +297,39 @@ def test_area_connected_union_not_rectangle_sum():
     assert d["ok"] is True
 
 
+def test_area_deficient_component_paints_each_merged_tile():
+    # Exact sky130 tapvgnd_1 met1.6 geometry from the immutable cached Magic
+    # observation: a U is one deficient 66,700 nm² component with three tiles.
+    tiles = [
+        [85, 2095, 375, 2125],
+        [85, 2125, 145, 2295],
+        [85, 2295, 375, 2325],
+    ]
+    result = drc.check("rule met1.6 area m 83000 140\n", {"m": tiles})
+    violations = result["violations"]
+    assert result["violation_count"] == 3
+    assert sorted(v["box"] for v in violations) == sorted(tiles)
+    # 2 * (290 * 30) + 60 * 170; every tile retains the component area.
+    assert [v["value"] for v in violations] == [27600, 27600, 27600]
+
+
+def test_area_legal_u_component_is_negative_control():
+    # The area threshold applies to the complete connected union, not tiles.
+    tiles = [
+        [85, 2095, 375, 2125],
+        [85, 2125, 145, 2295],
+        [85, 2295, 375, 2325],
+    ]
+    assert drc.check("rule met1.6 area m 27600 140\n", {"m": tiles})["ok"] is True
+
+
+def test_area_deficient_rectangle_retains_its_tile_and_component_area():
+    result = drc.check("rule A area m 83000\n", {"m": [[0, 0, 290, 230]]})
+    assert len(result["violations"]) == 1
+    assert result["violations"][0]["box"] == [0, 0, 290, 230]
+    assert result["violations"][0]["value"] == 66700
+
+
 def test_gf180mcu_source_deck_has_core_rules():
     from pijl_silicon.drc import GF180MCU_DECK, gf180mcu_deck
     assert len(GF180MCU_DECK.rules) == 58

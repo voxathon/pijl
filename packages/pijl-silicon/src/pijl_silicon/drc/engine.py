@@ -567,7 +567,11 @@ def check_area(rule: Rule, layer: np.ndarray) -> list[dict[str, Any]]:
     for comp in _components(layer):
         geo = _shape_geometry(comp)
         if geo["area"] < lim:
-            out.append(_diag(rule, geo["bbox"], geo["area"]))
+            # Magic measures the connected component as a whole, then paints
+            # the area error on each of its tiles.  Preserve that component
+            # area on every diagnostic instead of replacing the tile locations
+            # with one bounding box (which can include unpainted concavities).
+            out.extend(_diag(rule, tile, geo["area"]) for tile in geo["rects"])
     return out
 
 
