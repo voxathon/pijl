@@ -234,6 +234,12 @@ def test_complete_446_immutable_magic_cache_inventory_for_fresh_recompute():
     Magic and pijl each had 11543 violations; one-sided location totals were
     0/0 and the deterministic mismatch list was empty.  Historical rows were
     replaced only as whole fresh per-cell rows, never merged field-by-field.
+
+    A separate fresh recomputation on exact current main
+    09b7883afb29c247b7467deaf020cbf240cca622 reproduced the same complete
+    446/446 count and exact-location agreement, 11543/11543 violations,
+    0 RED, 0 unknown and 0/0 one-sided locations in 1304.342s.  No owned
+    rule/binding mismatch remains to repair on that exact source.
     This quick regression checks the cache gate, not a full-library DRC rerun.
     """
     from pijl_silicon.drc.sweep import core
