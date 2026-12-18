@@ -1298,3 +1298,30 @@ def test_grid_2d_candidate_index_uses_stable_x_order():
     assert index.candidates_2d(-40, 40, -40, 40) == [
         obstacles[5], obstacles[0], obstacles[1], obstacles[2],
         obstacles[3], obstacles[6], obstacles[7]]
+
+
+def test_grid_2d_candidate_long_edge_matches_segment_tree_with_tuples():
+    """The bounded long-edge path is exact and retains generic box support."""
+    from pijl_silicon.route.grid import _ObstacleIndex
+
+    obstacles = [
+        (-100, -20, -90, 90),
+        (-30, -20, -10, 20),
+        (0, 0, 10, 10),
+        (0, 0, 10, 10),
+        (12, 0, 18, 10),
+        (40, 40, 50, 50),
+        (-100, -100, 100, 100),
+        (20, 11, 30, 30),
+        (20, -30, 30, -11),
+    ]
+    index = _ObstacleIndex(obstacles)
+    # The query spans more uniform buckets than there are candidates before
+    # HI, selecting the segment-tree path.  Compare to the canonical X query
+    # rather than merely checking membership or construction order.
+    for query in [(-200, 200, -200, 200), (-200, 200, 11, 12),
+                  (-200, 200, -12, -11), (-200, 200, 50, 60)]:
+        lo, hi, ylo, yhi = query
+        expected = [obstacle for obstacle in index.candidates(lo, hi)
+                    if obstacle[1] < yhi and obstacle[3] > ylo]
+        assert index.candidates_2d(*query) == expected
