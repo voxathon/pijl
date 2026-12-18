@@ -1199,6 +1199,44 @@ def test_extracted_coupling_uses_explicit_conservative_miller_elmore(gf_library)
     assert control["coupling_model"] is None
 
 
+def test_declared_supply_coupling_keeps_source_ledger_and_signal_load(gf_library):
+    """Excluded rail trees retain provenance without inventing timing nets."""
+    from copy import deepcopy
+    design = netlist([("u0", GF)],
+                     [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
+                      net("y", endpoint("u0", "ZN"), [{"pin": "y"}])], ["a"], ["y"])
+    coupled = _coupled_single_cell_rc()
+    coupled["alignment"] = {"excluded_supply_nets": ["VDD", "VSS"]}
+    coupled["coupling_capacitances"].extend([
+        {"from_net": "a", "from_node": "ap", "to_net": "VDD", "to_node": "vp",
+         "capacitance_farad": 4e-15},
+        {"from_net": "VDD", "from_node": "vp", "to_net": "VSS", "to_node": "sp",
+         "capacitance_farad": 8e-15},
+    ])
+    report = analyze(design, gf_library, parasitics=coupled, output_loads_f={"y": 2e-15})
+    # a--y gives 4 fF at a and 7 fF total at y.  The a--VDD capacitor adds
+    # another 8 fF at a.  VDD--VSS has no logical timing endpoint.
+    assert report["net_loads_f"]["a"] == pytest.approx(12e-15)
+    assert report["net_loads_f"]["y"] == pytest.approx(7e-15)
+    assert report["coupling_capacitor_count"] == 3
+    assert report["coupling_timing_net_capacitor_count"] == 2
+    assert report["coupling_fixed_supply_capacitor_count"] == 1
+    assert {"coupling_worst_case_miller", "coupling_fixed_supply_only"} <= {
+        item["code"] for item in report["diagnostics"]}
+
+    supply_only = _coupled_single_cell_rc()
+    supply_only["alignment"] = {"excluded_supply_nets": ["VDD", "VSS"]}
+    supply_only["coupling_capacitances"] = [deepcopy(coupled["coupling_capacitances"][-1])]
+    control = analyze(design, gf_library, parasitics=supply_only, output_loads_f={"y": 2e-15})
+    assert control["net_loads_f"]["a"] == pytest.approx(0.0)
+    assert control["net_loads_f"]["y"] == pytest.approx(3e-15)
+    assert control["coupling_capacitor_count"] == 1
+    assert control["coupling_timing_net_capacitor_count"] == 0
+    assert control["coupling_fixed_supply_capacitor_count"] == 1
+    assert control["coupling_model"] is None
+    assert "coupling_fixed_supply_only" in {item["code"] for item in control["diagnostics"]}
+
+
 def test_signed_extracted_coupling_uses_conservative_absolute_miller_bound(gf_library):
     """Finite signed IHP Magic coupling must not reduce worst-case load."""
     design = netlist([("u0", GF)],
@@ -1334,10 +1372,26 @@ def test_real_nonzero_route_gds_coupling_changes_elmore_as_derived(tmp_path, fam
     assert control["coupling_capacitor_count"] == 0
     assert control["coupling_model"] is None
 
+    # Alignment is provenance-preserving: raw rail trees are not timing nets,
+    # but every original capacitor still has both source identities.
+    assert aligned["coupling_capacitances"] == coupling
+    excluded_supply = set(aligned.get("alignment", {}).get("excluded_supply_nets", []))
+    for name in sorted(excluded_supply):
+        assert name not in report["net_loads_f"]
+    expected_timing = sum(any(net not in excluded_supply for net in
+                              (record["from_net"], record["to_net"]))
+                          for record in coupling)
+    assert report["coupling_timing_net_capacitor_count"] == expected_timing
+    assert report["coupling_fixed_supply_capacitor_count"] == len(coupling) - expected_timing
+
     # Independent tree sum: for each terminal, every record at a downstream
     # node contributes R*2*abs(C) through each resistor above that node.
+    # Raw supply-only trees have no logical graph terminals; their coupling
+    # still contributes at every surviving signal endpoint below.
     for net_record in parasitics["nets"]:
         name = net_record["name"]
+        if name in excluded_supply:
+            continue
         children = {node["id"]: [] for node in net_record["nodes"]}
         resistance = {}
         for edge in net_record["edges"]:
