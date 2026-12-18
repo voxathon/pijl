@@ -19,6 +19,7 @@ import json
 import os
 from pathlib import Path
 from typing import Iterable, Mapping, Sequence
+from functools import lru_cache
 
 from importlib import import_module
 
@@ -207,14 +208,15 @@ def _point_tokens(point: Point, previous: Point,
     return [Token("("), Token(x), Token(y), Token(")")]
 
 
-def _layer_models(pdk) -> tuple[RoutingLayer, ...]:
+@lru_cache(maxsize=8)
+def _layer_models_cached(tech_lef_path: str) -> tuple[RoutingLayer, ...]:
     """Read routing pitches/directions from the actual technology LEF.
 
     The LEF parser is intentionally reused for macro/pin geometry, while the
     small technology scanner below also handles its non-macro layer blocks.
     Only explicit ROUTING layers are accepted; no process is guessed.
     """
-    text = Path(pdk.tech_lef_path).read_text(encoding="utf-8")
+    text = Path(tech_lef_path).read_text(encoding="utf-8")
     lines = text.splitlines()
     models: list[RoutingLayer] = []
     i = 0
@@ -263,7 +265,7 @@ def _layer_models(pdk) -> tuple[RoutingLayer, ...]:
                     spacing = str(min(candidates[-1][1:]))
                 if (direction not in {"HORIZONTAL", "VERTICAL"} or not pitches
                         or width is None):
-                    raise RouteError(f"incomplete routing layer {name} in {pdk.tech_lef_path}")
+                    raise RouteError(f"incomplete routing layer {name} in {tech_lef_path}")
                 # LEF permits separate X and Y values (IHP uses both).  A
                 # horizontal layer's tracks vary in Y, hence its Y pitch is
                 # the second value; a vertical layer uses the X pitch.
@@ -276,8 +278,12 @@ def _layer_models(pdk) -> tuple[RoutingLayer, ...]:
             i = j
         i += 1
     if len(models) < 2:
-        raise RouteError(f"technology {pdk.tech_lef_path} has fewer than two routing layers")
+        raise RouteError(f"technology {tech_lef_path} has fewer than two routing layers")
     return tuple(models)
+
+
+def _layer_models(pdk) -> tuple[RoutingLayer, ...]:
+    return _layer_models_cached(str(pdk.tech_lef_path))
 
 
 def _technology_values(body: Sequence[str], key: str) -> list[str]:
@@ -289,8 +295,13 @@ def _technology_values(body: Sequence[str], key: str) -> list[str]:
     return []
 
 
+@lru_cache(maxsize=8)
+def _macro_geometry_cached(cell_lef_path: str) -> dict[str, object]:
+    return {m.name: m for m in lef_io.read(cell_lef_path).macros}
+
+
 def _macro_geometry(pdk) -> dict[str, object]:
-    return {m.name: m for m in lef_io.read(pdk.cell_lef_path).macros}
+    return _macro_geometry_cached(str(pdk.cell_lef_path))
 
 
 def _transform(x: float, y: float, orientation: str) -> tuple[float, float]:
