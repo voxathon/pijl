@@ -455,11 +455,17 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
     queue = [(0, 0, 0, source) for source in starts]
     heapq.heapify(queue)
     seen = set()
+    expansions = 0
     while queue:
         _, _, _, p = heapq.heappop(queue)
         if p in seen:
             continue
         seen.add(p)
+        expansions += 1
+        if negotiated and expansions % 25000 == 0 and __import__("os").environ.get("PIJL_ASTAR_LEDGER"):
+            print("ASTAR_PROGRESS", {"net": net, "starts": len(starts),
+                  "targets": len(targets), "expansions": expansions,
+                  "queue": len(queue)}, flush=True)
         if p in targets_set:
             end = p
             goal = p
@@ -514,6 +520,9 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
                         and all(edge_clear(a, b) is not None for a, b in zip(result[i + 3:], result[i + 4:]) if a[0] == b[0])):
                     result[i + 1] = alternative
                 break
+            if negotiated and __import__("os").environ.get("PIJL_ASTAR_LEDGER"):
+                print("ASTAR_SUCCESS", {"net": net, "starts": len(starts),
+                      "targets": len(targets), "expansions": expansions}, flush=True)
             return [Point(*v) for v in result], Point(*start), Point(*goal)
         layer, x, y = p
         xs, ys, xi, yi = coords[layer]
@@ -570,6 +579,9 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
                 heuristic = min(abs(q[1] - t[1]) + abs(q[2] - t[2])
                                 for t in targets)
                 heapq.heappush(queue, (new + heuristic, heuristic, serial, q))
+    if negotiated and __import__("os").environ.get("PIJL_ASTAR_LEDGER"):
+        print("ASTAR_FAIL", {"net": net, "starts": len(starts),
+              "targets": len(targets), "expansions": expansions}, flush=True)
     raise ValueError(f"no obstruction-free route from {start} to {end}")
 
 
