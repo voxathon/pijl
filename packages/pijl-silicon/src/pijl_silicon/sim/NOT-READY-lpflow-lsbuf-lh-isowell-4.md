@@ -191,3 +191,30 @@ drive. Restored product controls: the four-family audit remains **3 passed /
 1 failed over 7 vectors**, and `tests/test_sim.py -m 'not slow'` is **60
 passed / 61 deselected in 102.68s**. Engine SHA-256 is
 `ec4cf5ad49647c9cc49a98252bd09ced843e6471c259e010a00f71fc49f596e3`.
+
+## Wake830 structural source reconciliation at `bf292ed4ca`
+
+A minimal graph experiment isolates the source discrepancy without touching
+storage, gate decoding, event ordering, strengths, X joining, tolerances, or
+expectations.  In the nine shipped-SPICE instances containing `a_424_82#`,
+that net is used only as a channel terminal; there is no channel to a rail.
+The shipped CDL instead connects every corresponding channel to `VGND`
+(`net72`), and folds the parallel output pull-down channels into `MI25` with
+`m=4`.  The CDL also folds the parallel output pull-ups into `MI24` with
+`m=4` and the input inverter/pull-down groups into `m=4` devices.
+
+Replacing only those nine `a_424_82#` terminals by `VGND` in a temporary
+parsed graph makes the unchanged switch engine converge to the exact Liberty
+outputs **A=0 -> X=0 and A=1 -> X=1**.  The internal inverter is then
+`a_505_297#=1/0` and `a_714_47#=1/0` for A=0/1.  A negative control that
+instead replaces every `VGND` token by `a_424_82#` remains **X/X**.  Thus the
+rail connection, not a forced output or state hypothesis, is causally
+sufficient in the current engine.  No source edit has yet been retained as a
+product correction.
+
+Both shipped files contain exactly **437 subcircuits**, with identical cell
+names.  For the target, SPICE has 22 instances and CDL has 10 (equivalent
+parallel-device folding); the already-passing isowell-tap_4 has 22 in each,
+and macro_sparecell has 7 in each.  A complete-CDL loading probe is being
+checked family by family before any product correction; partial evidence is
+not READY or a parity claim.
