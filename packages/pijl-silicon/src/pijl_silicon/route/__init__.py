@@ -989,9 +989,18 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 access.append((layer, box))
         start = pin_points[ordered[0]][0]
         best_net = None
-        roots = ([(root_index, ordered[:root_index] + ordered[root_index + 1:])
-                  for root_index in range(len(ordered))]
-                 if constrained or len(doc.components) > 1 else [(0, ordered[1:])])
+        # Negotiated trees already revisit every attachment in every global
+        # iteration.  Re-routing the *entire* tree once for every possible root
+        # adds a factor of terminal count without adding a new centreline
+        # domain: the same multi-source/multi-target A* is used for each tree.
+        # In particular, exhaustive roots make each real supply tree quadratic
+        # in its dozens of cell terminals.  Keep the deterministic seed/order
+        # root for negotiated routing; the legacy hard router retains its
+        # exhaustive root selection and therefore its established geometry.
+        roots = ([(0, ordered[1:])] if negotiation_costs is not None else
+                 ([(root_index, ordered[:root_index] + ordered[root_index + 1:])
+                   for root_index in range(len(ordered))]
+                  if constrained or len(doc.components) > 1 else [(0, ordered[1:])]))
         for root_index, remaining in roots:
             root = ordered[root_index]
             if root[0] == "PIN" and len(ordered) > 2:
