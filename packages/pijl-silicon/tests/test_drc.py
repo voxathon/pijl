@@ -2249,3 +2249,23 @@ def test_contact_free_area_diagnostics_remain_canonical():
     assert [(v["box"], v["value"]) for v in result["violations"]] == [
         ([85, 2095, 375, 2325], 66700)
     ]
+
+
+def test_contact_area_tiles_do_not_inherit_deficient_neighbor_component():
+    deck = drc.parse_deck("rule met1.6 area allm1,*obsm1 83000\n")
+    resolver = drc.derived.DerivedLayerResolver(
+        drc.derived.source_spec("sky130", "/opt/pdks"),
+        {
+            "MET1": [(85, 2095, 375, 2325), (0, -240, 460, 240)],
+            "MCON": [(145, 2125, 315, 2295), (145, -85, 315, 85)],
+            "MET1TXT": None, "MET1PIN": None,
+            "MET1RES": None, "MET1SHORT": None,
+        },
+    )
+    layers = resolver.resolve_deck(deck, allow_unused=True)
+    result = drc.check(deck, layers)
+    assert [(v["box"], v["value"]) for v in result["violations"]] == [
+        ([85, 2095, 375, 2125], 66700),
+        ([85, 2125, 145, 2295], 66700),
+        ([85, 2295, 375, 2325], 66700),
+    ]
