@@ -3446,9 +3446,28 @@ class MagicExtConnectivityTests(unittest.TestCase):
         cls.module = load("magic_ext_connectivity")
 
     def test_raw_ext_supply_short_and_historical_red(self):
-        self.assertTrue((ORACLE / "wake635_physical_ladder/inputs").is_dir())
-        physical_inputs = Path(os.environ.get(
-            "PIJL_PHYSICAL_INPUTS", ORACLE / "wake635_physical_ladder/inputs"))
+        # The default is a byte-exact retained Magic observation, not a
+        # synthesized layout.  An explicit override remains useful for an
+        # independent replay and must reproduce exactly the same assertion.
+        retained = ORACLE / "magic_ext_half_adder_supply_short_v1"
+        physical_inputs = Path(os.environ.get("PIJL_PHYSICAL_INPUTS", retained))
+        # Integrity checking belongs to the retained default.  An override is
+        # fresh evidence under test, and must not be authenticated by the old
+        # observation's hashes (its semantic assertions remain identical).
+        if physical_inputs == retained:
+            provenance = json.loads((retained / "PROVENANCE.json").read_text(
+                encoding="utf-8"))
+            self.assertEqual(provenance["schema"],
+                             "pijl-silicon-magic-ext-observation/1")
+            ext_files = sorted((retained / "raw-ext").glob("*.ext"))
+            self.assertEqual({path.name for path in ext_files},
+                             {Path(relative).name
+                              for relative in provenance["raw_ext"]})
+            for relative, expected in provenance["raw_ext"].items():
+                data = (retained / relative).read_bytes()
+                self.assertEqual(len(data), expected["bytes"], relative)
+                self.assertEqual(hashlib.sha256(data).hexdigest(),
+                                 expected["sha256"], relative)
         result = self.module.analyze(
             sorted((physical_inputs / "raw-ext").glob("*.ext")), top="half_adder")
         shorts = result["power_ground_shorts"]
