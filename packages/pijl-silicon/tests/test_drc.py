@@ -614,6 +614,43 @@ def test_cif_ignore_and_copyup_directives_are_source_backed():
     assert resolver.selector("EFUSE").size == 0
 
 
+def test_magic_type_synonyms_parse_only_the_indented_types_section():
+    text = """types
+  metal1 metal1,m1,met1
+  metal1 via1,v1
+# comment inside types
+  poly poly,p
+end
+  metal2 metal2,m2
+"""
+    synonyms = drc.derived._parse_magic_type_synonyms(text)
+    assert synonyms["m1"] == ("metal1", "m1", "met1")
+    assert synonyms["via1"] == ("via1", "v1")
+    assert synonyms["p"] == ("poly", "p")
+    assert "m2" not in synonyms
+
+
+def test_magic_type_synonyms_without_header_are_empty():
+    text = """planes
+  metal1 metal1,m1,met1
+  metal1 via1,v1
+end
+"""
+    assert drc.derived._parse_magic_type_synonyms(text) == {}
+
+
+def test_sky130_type_synonyms_expand_metal1_and_declared_contacts():
+    resolver = drc.derived.DerivedLayerResolver(
+        drc.derived.source_spec("sky130", "/opt/pdks"), {}
+    )
+    assert resolver.type_synonyms["m1"] == ("metal1", "m1", "met1")
+    assert resolver.contacts["via1"] == ("metal1", "metal2")
+    expanded = resolver.expand("*m1")
+    assert expanded[:3] == ("metal1", "m1", "met1")
+    assert "via1" in expanded
+    assert "v1" in expanded
+
+
 def test_sky130_gds_types_bind_short_cif_source_names():
     from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
 
