@@ -237,9 +237,21 @@ class TrackCosts:
         if a[0] != b[0]:
             return (("via", min(a[0], b[0]), a[1], a[2]),)
         if a[1] != b[1]:
-            return (("wire", a[0], min(a[1], b[1]), a[2], max(a[1], b[1]), a[2]),)
+            # Terminal-anchor edges may span many canonical track intervals.
+            # Price precisely the resources which path_resources() will later
+            # account for; one monolithic interval cannot match occupancy on
+            # an occupied subinterval and therefore makes that portion free.
+            x0, x1 = min(a[1], b[1]), max(a[1], b[1])
+            intervals = (_split_axis(x0, x1, self.axes[0]) if len(self.axes) > 1
+                         else ((x0, x1),))
+            return tuple(("wire", a[0], lo, a[2], hi, a[2])
+                         for lo, hi in intervals)
         if a[2] != b[2]:
-            return (("wire", a[0], a[1], min(a[2], b[2]), a[1], max(a[2], b[2])),)
+            y0, y1 = min(a[2], b[2]), max(a[2], b[2])
+            intervals = (_split_axis(y0, y1, self.axes[1]) if len(self.axes) > 1
+                         else ((y0, y1),))
+            return tuple(("wire", a[0], a[1], lo, a[1], hi)
+                         for lo, hi in intervals)
         return ()
 
     def _edge_cost(self, a, b):

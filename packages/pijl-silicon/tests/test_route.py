@@ -1661,3 +1661,22 @@ def test_shared_occupancy_matches_per_net_cost_snapshots():
         candidate.net = current
         assert candidate._edge_cost((0, 0, 0), (0, 280, 0)) == \
                reference._edge_cost((0, 0, 0), (0, 280, 0))
+
+
+def test_track_cost_long_terminal_edge_uses_canonical_subresources():
+    """A long access edge must see occupancy on each interval it traverses."""
+    from pijl_silicon.route.negotiate import TrackCosts, path_resources
+
+    layer = RoutingLayer("Metal1", 0, "HORIZONTAL", 0.28, 0, 0.14, 0.23)
+    occupied = ("wire", 0, 280, 0, 560, 0)
+    costs = TrackCosts({occupied: {"other"}}, {occupied: 2},
+                       ((0, 280, 560, 840), (0,)), (layer,), 1000,
+                       present_factor=1.4)
+    costs.net = "current"
+    # 280 * (1 + 2) * 1.4 on the occupied interval; the first interval is free.
+    assert costs.path_cost((0, 0, 0), (0, 840, 0)) == 1176
+    assert path_resources([Point(0, 0, 0), Point(0, 840, 0)],
+                          costs.axes) == {
+        ("wire", 0, 0, 0, 280, 0), occupied,
+        ("wire", 0, 560, 0, 840, 0),
+    }
