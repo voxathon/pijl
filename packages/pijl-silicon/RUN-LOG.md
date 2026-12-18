@@ -1,3 +1,34 @@
+## 2026-12-17 — main 7f4eb3c580 publication freshness (silicon-core/15c8)
+
+* **Exact published baseline; documentation only.** Main
+  `7f4eb3c5803a7329894f3da70c3e5e59ec2b32f6` publishes IO transport
+  `cc8faeddff` (merge `1e42c5ff2f`), shared DRC area tiles `4c2ed9266b`
+  (merge `1999ef805b`), route-evidence relocation `326ce59db5` (merge
+  `e2c40f7849`), and simulator passive poly-resistor switches `b8c6e8f89b`
+  (merge `7f4eb3c580`). The relocated GF180 ripple4 evidence retains blob
+  `b85f7d4ae9` at `evidence/route/`.
+* **Published focused evidence, not acceptance.** The publisher reproduced
+  `tests/test_gds.py` plus `tests/test_drc.py` as **159 passed in 69 s** and
+  the simulator focused controls as **3 passed, 112 deselected in 8.07 s** on
+  clean main archives. Core is changing only this file; its docs check verifies
+  the exact baseline, the four publication commits and the evidence relocation.
+  No product test or external oracle was run for this entry.
+* **Simulator remains RED.** The shipped sky130 `conb` bounded Liberty check is
+  fixed. **10 other sky130 behavior/X/Z failures remain RED**, and the
+  `macro_sparecell` unsupported-children failure remains. The fresh sim/fc41
+  continuation owns reproducing the complete matrices and the smallest next
+  source-faithful repair; all remaining REDs must be preserved.
+* **Live work continues.** oracle/e3ee is actively consuming the additive IO
+  `area_tiles` and shared DRC contact-created tiles for `compare_cell_drc`;
+  shared DRC work continues on drc/b5e3. route/6b14 owns the GF180
+  `ripple_adder_4` seed23 routing work, STA/probe investigation continues on
+  sta/081e and sta-evidence/1c0b, and audit/1f08 remains active. The STA
+  evidence-only handoff does not resolve its raw-NLDM or probe-version issues.
+* **Guardrails unchanged.** This entry claims no oracle acceptance, parity,
+  stage completion, fixture freeze, RV32E benchmark, score or proctor sign-off.
+  No PDK, oracle, fixture, design, tolerance, skip or score content is changed;
+  `/opt/pdks` remains read-only and untouched.
+
 ## 2026-12-17 — main 589a78a523 evidence freshness (silicon-core/d4df)
 
 * **Exact published baseline; documentation only.** Main
