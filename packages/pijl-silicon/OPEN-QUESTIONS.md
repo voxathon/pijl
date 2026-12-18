@@ -2192,6 +2192,31 @@ reproduced real-sky130 PRM rejection remains unchanged and is the established
 result of this item. No successful IRSIM logic check is claimed for either
 deck.
 
+## OQ-019 current-main manifest disposition — sky130 IRSIM remains tool/deck RED (oracle/93e4)
+
+Following the independent Priority-1 audit of exact main
+`1ad2d00cab9d93a4463c49096ea1a0e60f8fc277`, the oracle review manifest now
+explicitly labels the sky130 IRSIM row **EXPECTED RED/INCOMPATIBLE**, rather
+than merely saying that an installed deck exists. The literal manifest command
+was rerun from `packages/pijl-silicon` with read-only `PDK_ROOT=/opt/pdks`:
+```
+PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W="$(mktemp -d /tmp/oracle-irsim.XXXXXX)" && DISPLAY=:99 python3 oracle/irsim_probe.py --pdk-root /opt/pdks sky130 --evidence-dir "$W"
+```
+On installed Debian `irsim 9.7.104-1.1` this again exited **1**. The probe
+found the unmodified sky130A deck with SHA-256
+`f7d5ab15af7384736cb6de56775ae6a3b7fec5f849fc8f4512da417b8fc1eeb4`;
+IRSIM reported `unknown electrical parameter: (device)` at PRM lines 20--30,
+33--34 and 37--38, then `Too many errors`. The probe returned `passed=false`,
+`high=null`, `low=null`, and the explicit simulation error
+`Debian IRSIM rejects installed sky130 PRM device declarations`. Thus this is
+an installed-tool/installed-deck incompatibility and **no successful
+switch-level simulation is claimed**. The same literal row command for GF180
+and IHP also exited 1 with `missing real IRSIM parameter file`, preserving
+their separate OQ-008 missing-deck disposition. No PDK, tool, oracle source,
+comparison, tolerance, fixture, skip or evidence bytes were changed. The
+manifest change is documentation/launcher repair only, not freeze, stage,
+parity or proctor sign-off.
+
 ## OQ-020 — Generic real-cell ngspice DC runner and GF180 latq operating points
 
 The independent `oracle/ngspice_cell_dc.py` runner accepts an arbitrary real

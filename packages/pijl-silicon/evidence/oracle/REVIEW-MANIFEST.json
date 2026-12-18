@@ -34,12 +34,12 @@
           "variant": "gf180mcuA"
         }
       },
-      "notes": "Strict two-sided cell DRC comparator; nonzero means disagreement. Current ours() already forwards contact_images through DrcLayerMapping.",
+      "notes": "Strict two-sided cell DRC comparator; nonzero means disagreement. Current ours() already forwards contact_images through DrcLayerMapping. The uv launcher explicitly supplies NumPy on a clean system interpreter.",
       "path": "oracle/compare_cell_drc.py",
       "pdk_families": [
         "gf180mcu"
       ],
-      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 oracle/compare_cell_drc.py --pdk-root /opt/pdks --output /tmp/oracle-cell-drc-summary.json gf180mcu gf180mcu_fd_sc_mcu7t5v0__inv_1",
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src uv run --no-project --with numpy python3 oracle/compare_cell_drc.py --pdk-root /opt/pdks --output /tmp/oracle-cell-drc-summary.json gf180mcu gf180mcu_fd_sc_mcu7t5v0__inv_1",
       "sha256": "5e02445be9cf45853ca58739cec8e1356c997a3318b04123fedfbb3d1124a022",
       "working_directory": "packages/pijl-silicon"
     },
@@ -263,7 +263,7 @@
           "variant": "gf180mcuA"
         }
       },
-      "notes": "GF180/IHP EXPECTED UNSUPPORTED (OQ-008, no .prm); sky130 has an installed deck. All rows use DISPLAY=:99.",
+      "notes": "GF180/IHP EXPECTED UNSUPPORTED (OQ-008, no .prm). Sky130 EXPECTED RED/INCOMPATIBLE (OQ-019): installed Debian IRSIM rejects the unmodified installed .prm device declarations with 'unknown electrical parameter: (device)' and returns 1; this is a tool/deck incompatibility, not a successful simulation. All rows use DISPLAY=:99.",
       "path": "oracle/irsim_probe.py",
       "pdk_families": [
         "gf180mcu"
@@ -805,12 +805,12 @@
           "variant": "sky130A"
         }
       },
-      "notes": "Strict two-sided cell DRC comparator; nonzero means disagreement. Current ours() already forwards contact_images through DrcLayerMapping.",
+      "notes": "Strict two-sided cell DRC comparator; nonzero means disagreement. Current ours() already forwards contact_images through DrcLayerMapping. The uv launcher explicitly supplies NumPy on a clean system interpreter.",
       "path": "oracle/compare_cell_drc.py",
       "pdk_families": [
         "sky130"
       ],
-      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 oracle/compare_cell_drc.py --pdk-root /opt/pdks --output /tmp/oracle-cell-drc-summary.json sky130 sky130_fd_sc_hd__inv_1",
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src uv run --no-project --with numpy python3 oracle/compare_cell_drc.py --pdk-root /opt/pdks --output /tmp/oracle-cell-drc-summary.json sky130 sky130_fd_sc_hd__inv_1",
       "sha256": "5e02445be9cf45853ca58739cec8e1356c997a3318b04123fedfbb3d1124a022",
       "working_directory": "packages/pijl-silicon"
     },
@@ -845,7 +845,7 @@
           "variant": "sky130A"
         }
       },
-      "notes": "GF180/IHP EXPECTED UNSUPPORTED (OQ-008, no .prm); sky130 has an installed deck. All rows use DISPLAY=:99.",
+      "notes": "GF180/IHP EXPECTED UNSUPPORTED (OQ-008, no .prm). Sky130 EXPECTED RED/INCOMPATIBLE (OQ-019): installed Debian IRSIM rejects the unmodified installed .prm device declarations with 'unknown electrical parameter: (device)' and returns 1; this is a tool/deck incompatibility, not a successful simulation. All rows use DISPLAY=:99.",
       "path": "oracle/irsim_probe.py",
       "pdk_families": [
         "sky130"
@@ -1179,12 +1179,12 @@
           "variant": "ihp-sg13g2"
         }
       },
-      "notes": "Strict two-sided cell DRC comparator; nonzero means disagreement. Current ours() already forwards contact_images through DrcLayerMapping.",
+      "notes": "Strict two-sided cell DRC comparator; nonzero means disagreement. Current ours() already forwards contact_images through DrcLayerMapping. The uv launcher explicitly supplies NumPy on a clean system interpreter.",
       "path": "oracle/compare_cell_drc.py",
       "pdk_families": [
         "ihp-sg13g2"
       ],
-      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 oracle/compare_cell_drc.py --pdk-root /opt/pdks --output /tmp/oracle-cell-drc-summary.json ihp-sg13g2 sg13g2_inv_1",
+      "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src uv run --no-project --with numpy python3 oracle/compare_cell_drc.py --pdk-root /opt/pdks --output /tmp/oracle-cell-drc-summary.json ihp-sg13g2 sg13g2_inv_1",
       "sha256": "5e02445be9cf45853ca58739cec8e1356c997a3318b04123fedfbb3d1124a022",
       "working_directory": "packages/pijl-silicon"
     },
@@ -1219,7 +1219,7 @@
           "variant": "ihp-sg13g2"
         }
       },
-      "notes": "GF180/IHP EXPECTED UNSUPPORTED (OQ-008, no .prm); sky130 has an installed deck. All rows use DISPLAY=:99.",
+      "notes": "GF180/IHP EXPECTED UNSUPPORTED (OQ-008, no .prm). Sky130 EXPECTED RED/INCOMPATIBLE (OQ-019): installed Debian IRSIM rejects the unmodified installed .prm device declarations with 'unknown electrical parameter: (device)' and returns 1; this is a tool/deck incompatibility, not a successful simulation. All rows use DISPLAY=:99.",
       "path": "oracle/irsim_probe.py",
       "pdk_families": [
         "ihp-sg13g2"
@@ -2313,6 +2313,7 @@
     "GF180 wake635 half_adder replay is intentionally RED: Magic DRC=20, netgen LVS=false; negative control remains separate.",
     "OQ-017 official comparison and tolerances are unchanged and RED per the 2026-12-16 proctor directive; diagnostic scripts are not replacements.",
     "GF180 and IHP IRSIM have no installed .prm decks (OQ-008); their probes must report unsupported/failure rather than fabricate a simulation.",
+    "Sky130 IRSIM is EXPECTED RED/INCOMPATIBLE (OQ-019): installed Debian IRSIM rejects the unmodified installed .prm device declarations ('unknown electrical parameter: (device)') and exits 1. This does not alter or excuse the separate GF180/IHP OQ-008 missing-deck condition; no deck conversion or fabricated simulation is accepted.",
     "The GF180 resolved-controls package has no routed.gds; replay needs a caller-supplied matching GDS and is not represented as a self-contained passing replay.",
     "Focused 2026-12-18 control on this branch: sky130 xor2 compare_cell_drc exit 0, Magic=14/pijl=14, agreement/count/location all true; existing contact_images adapter required no new source commit.",
     "No claim of current fresh replay for every command is made; exact commands are supplied for proctor execution. Known historical results are identified per row."

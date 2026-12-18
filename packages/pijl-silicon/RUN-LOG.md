@@ -1,3 +1,57 @@
+## 2026-12-18 — PROCTOR REVIEW REQUESTED: oracle; Priority-1 manifest repair TESTED READY (silicon-oracle/93e4)
+
+* **Exact baseline and bounded scope.** This branch starts at exact main
+  `1ad2d00cab9d93a4463c49096ea1a0e60f8fc277` and repairs only the independent
+  audit/953d Priority-1 findings: the three NumPy-dependent
+  `compare_cell_drc.py` reproduction commands now explicitly use
+  `uv run --no-project --with numpy python3`, and the sky130 IRSIM row is
+  explicitly **EXPECTED RED/INCOMPATIBLE (OQ-019)**. The manifest reproduction
+  contract states that `uv` and its normal cache/network access are the
+  clean-archive NumPy precondition; no system-site NumPy is assumed. The
+  generator also implements the previously documented `--check` mode, which
+  compares bytes without writing. No oracle source, fixture, comparison,
+  tolerance, DRC/negative-fixture evidence, PDK or tool was changed.
+* **Deterministic review package.** Rebuilt
+  `evidence/oracle/REVIEW-MANIFEST.md` SHA-256
+  **`41f7cc3142f08bc5739b10bb1a91aafe2c45507cb4d7f11f57785482556a069a`**
+  and `evidence/oracle/REVIEW-MANIFEST.json` SHA-256
+  **`3bc8c8f9bb1cd42df00ee9dcdd1d0a228c9e773b04036a24659c74d7e1935932`**.
+  Generator `evidence/oracle/build_review_manifest.py` SHA-256 is
+  **`ff19cf2c7b5d9226b0ebe0246d07f041ca02e3d12a693fa2aefc2015b001de36`**.
+  From `packages/pijl-silicon`,
+  `PYTHONDONTWRITEBYTECODE=1 python3 evidence/oracle/build_review_manifest.py --check`
+  reports **checked 113 rows for 80 files**; 39 scripts and all installed PDK
+  hashes are retained. `OPEN-QUESTIONS.md` adds an OQ-019 current-main
+  execution note. `PDK_ROOT=/opt/pdks` remained read-only.
+* **Literal command results.** Each command below was executed literally from
+  the generated JSON in `packages/pijl-silicon`, with the system interpreter
+  otherwise lacking NumPy. All three repaired comparator commands returned
+  **0** (not merely an import success):
+  ```
+  PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src uv run --no-project --with numpy python3 oracle/compare_cell_drc.py --pdk-root /opt/pdks --output /tmp/oracle-cell-drc-summary.json gf180mcu gf180mcu_fd_sc_mcu7t5v0__inv_1
+  PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src uv run --no-project --with numpy python3 oracle/compare_cell_drc.py --pdk-root /opt/pdks --output /tmp/oracle-cell-drc-summary.json sky130 sky130_fd_sc_hd__inv_1
+  PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src uv run --no-project --with numpy python3 oracle/compare_cell_drc.py --pdk-root /opt/pdks --output /tmp/oracle-cell-drc-summary.json ihp-sg13g2 sg13g2_inv_1
+  ```
+  The literal sky130 IRSIM row
+  ```
+  PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W="$(mktemp -d /tmp/oracle-irsim.XXXXXX)" && DISPLAY=:99 python3 oracle/irsim_probe.py --pdk-root /opt/pdks sky130 --evidence-dir "$W"
+  ```
+  returned **1** on installed `irsim 9.7.104-1.1`: the unmodified deck
+  `f7d5ab15af7384736cb6de56775ae6a3b7fec5f849fc8f4512da417b8fc1eeb4`
+  produced `unknown electrical parameter: (device)` at lines 20--30, 33--34
+  and 37--38, then `Too many errors`; `passed=false`, high/low null. Literal
+  GF180 and IHP rows also returned **1**, with `missing real IRSIM parameter
+  file`, preserving OQ-008. These are explicit incompatible/unsupported
+  dispositions, not passes or normalized skips.
+* **Checks and gate.** With `PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src`, the
+  non-slow owned test command
+  `PDK_ROOT=/opt/pdks uv run --no-project --with numpy --with pytest python -m pytest -q tests/test_oracle.py -m 'not slow'`
+  gave **137 passed, 27 deselected, 11 subtests passed in 42.70s**.
+  OQ-017 remains unchanged and RED; no SKIPPED entry was added. This remains
+  a **PROCTOR REVIEW REQUEST**, not a freeze, stage/parity/score/RV32E claim
+  or PROCTOR SIGN-OFF. Existing evidence and all files under `oracle/` are
+  byte-identical to the baseline.
+
 ## 2026-12-18 — main 7b3ae829ac oracle-review handoff and complete v1 negative-DRC evidence (silicon-core/05a4)
 
 * **Exact published baseline and scope.** At verification time main/HEAD was

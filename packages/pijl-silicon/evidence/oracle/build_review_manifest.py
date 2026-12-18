@@ -34,8 +34,8 @@ def build() -> dict:
             c('python3 oracle/cell_drc_matrix.py --pdk-root /opt/pdks gf180mcu --output-dir "$(mktemp -d /tmp/oracle-cell-matrix.XXXXXX)"'),
             "Full-cell comparison; cached observations may be RED. Uses cell_drc_matrix.json and Magic plus pijl DRC."),
         "compare_cell_drc.py": ("executable oracle script", ["Magic"], FAMILIES,
-            c('python3 oracle/compare_cell_drc.py --pdk-root /opt/pdks --output /tmp/oracle-cell-drc-summary.json gf180mcu gf180mcu_fd_sc_mcu7t5v0__inv_1'),
-            "Strict two-sided cell DRC comparator; nonzero means disagreement. Current ours() already forwards contact_images through DrcLayerMapping."),
+            c('uv run --no-project --with numpy python3 oracle/compare_cell_drc.py --pdk-root /opt/pdks --output /tmp/oracle-cell-drc-summary.json gf180mcu gf180mcu_fd_sc_mcu7t5v0__inv_1'),
+            "Strict two-sided cell DRC comparator; nonzero means disagreement. Current ours() already forwards contact_images through DrcLayerMapping. The uv launcher explicitly supplies NumPy on a clean system interpreter."),
         "environment.py": ("executable oracle support module", [], FAMILIES,
             "python3 -c 'import sys; sys.path.insert(0,\"oracle\"); import environment; print(environment.INSTALLED)'",
             "PDK discovery/hash support only; no external oracle process."),
@@ -68,7 +68,7 @@ def build() -> dict:
             "DIAGNOSTIC ONLY: requires caller-supplied matching hierarchical reference and Magic extraction; explicit removed-device negative control; not acceptance."),
         "irsim_probe.py": ("executable oracle diagnostic script", ["IRSIM"], FAMILIES,
             c('W="$(mktemp -d /tmp/oracle-irsim.XXXXXX)" && DISPLAY=:99 python3 oracle/irsim_probe.py --pdk-root /opt/pdks gf180mcu --evidence-dir "$W"'),
-            "GF180/IHP EXPECTED UNSUPPORTED (OQ-008, no .prm); sky130 has an installed deck. All rows use DISPLAY=:99."),
+            "GF180/IHP EXPECTED UNSUPPORTED (OQ-008, no .prm). Sky130 EXPECTED RED/INCOMPATIBLE (OQ-019): installed Debian IRSIM rejects the unmodified installed .prm device declarations with 'unknown electrical parameter: (device)' and returns 1; this is a tool/deck incompatibility, not a successful simulation. All rows use DISPLAY=:99."),
         "layout_diagnostics.py": ("executable oracle support module", [], FAMILIES,
             "python3 -c 'import sys; sys.path.insert(0,\"oracle\"); import layout_diagnostics; print(\"parser import complete\")'",
             "Parser support only; no external oracle process."),
@@ -231,6 +231,7 @@ def build() -> dict:
         "GF180 wake635 half_adder replay is intentionally RED: Magic DRC=20, netgen LVS=false; negative control remains separate.",
         "OQ-017 official comparison and tolerances are unchanged and RED per the 2026-12-16 proctor directive; diagnostic scripts are not replacements.",
         "GF180 and IHP IRSIM have no installed .prm decks (OQ-008); their probes must report unsupported/failure rather than fabricate a simulation.",
+        "Sky130 IRSIM is EXPECTED RED/INCOMPATIBLE (OQ-019): installed Debian IRSIM rejects the unmodified installed .prm device declarations ('unknown electrical parameter: (device)') and exits 1. This does not alter or excuse the separate GF180/IHP OQ-008 missing-deck condition; no deck conversion or fabricated simulation is accepted.",
         "The GF180 resolved-controls package has no routed.gds; replay needs a caller-supplied matching GDS and is not represented as a self-contained passing replay.",
         "Focused 2026-12-18 control on this branch: sky130 xor2 compare_cell_drc exit 0, Magic=14/pijl=14, agreement/count/location all true; existing contact_images adapter required no new source commit.",
         "No claim of current fresh replay for every command is made; exact commands are supplied for proctor execution. Known historical results are identified per row.",
@@ -258,6 +259,7 @@ def markdown(data: dict) -> str:
         "**PROCTOR REVIEW REQUESTED: oracle.** Deterministic inventory of every regular source/fixture/evidence file under `oracle/`; SHA-256 values bind the reviewed bytes. This is not fixture freeze, acceptance, stage/parity, or sign-off. No oracle comparison was weakened or normalized.", "",
         "## Reproduction contract", "",
         "Run commands from `packages/pijl-silicon` with read-only `PDK_ROOT=/opt/pdks`. `/tmp` commands use fresh work directories; existing evidence is not overwritten. `PYTHONPATH=src` and `PYTHONDONTWRITEBYTECODE=1` are explicit. Use installed `/usr/local/bin/magic`, `/usr/bin/netgen-lvs`, `ngspice`, and (with `DISPLAY=:99`) IRSIM. IHP ngspice rows additionally require compiled models in `/opt/ihp-osdi`. Commands marked diagnostic or expected-RED can correctly return nonzero. Placeholders such as `/tmp/CALLER_INVERTER_GDS` are explicit prerequisites, not executable fake inputs. JSON is the authoritative complete inventory; this Markdown repeats every row.", "",
+        "NumPy is a declared dependency, not a system-Python precondition. Rows invoking NumPy-dependent code use the literal self-contained launcher `uv run --no-project --with numpy python3`; this supplies NumPy without modifying the source or installed PDK. The `uv` executable and its normal package cache/network access are required on a clean archive. IRSIM needs no NumPy and keeps the system `python3` launcher. Expected RED remains a failed check, not a successful reproduction of agreement.", "",
         f"Installed Ciel hashes from `pdks.lock` (`{lock}`):", "",
     ]
     lock_data = json.loads((PACKAGE / "pdks.lock").read_text())
@@ -294,8 +296,25 @@ def markdown(data: dict) -> str:
 
 
 if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true",
+        help="verify committed manifests exactly match the deterministic build without writing them")
+    args = parser.parse_args()
     result = build()
-    EVIDENCE.mkdir(parents=True, exist_ok=True)
-    (EVIDENCE / "REVIEW-MANIFEST.json").write_text(json.dumps(result, indent=2, sort_keys=True) + "\n")
-    (EVIDENCE / "REVIEW-MANIFEST.md").write_text(markdown(result))
-    print(f"wrote {result['entry_count']} rows for {result['inventory_file_count']} files")
+    outputs = {
+        EVIDENCE / "REVIEW-MANIFEST.json": json.dumps(result, indent=2, sort_keys=True) + "\n",
+        EVIDENCE / "REVIEW-MANIFEST.md": markdown(result),
+    }
+    if args.check:
+        stale = [str(path) for path, text in outputs.items()
+                 if not path.is_file() or path.read_text() != text]
+        if stale:
+            raise SystemExit("stale oracle review manifest(s): " + ", ".join(stale))
+        print(f"checked {result['entry_count']} rows for {result['inventory_file_count']} files")
+    else:
+        EVIDENCE.mkdir(parents=True, exist_ok=True)
+        for path, text in outputs.items():
+            path.write_text(text)
+        print(f"wrote {result['entry_count']} rows for {result['inventory_file_count']} files")
