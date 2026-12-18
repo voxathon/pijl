@@ -35,3 +35,13 @@ content is deterministic and does not include durations.
 exact box `[6745,1600,6975,2295]` nm. No other mismatch group. This is evidence
 for follow-up, not a diagnosis or rule change. The GF180 `inv_1 output_slew`
 prohibition was not touched.
+
+## sky130 resumable partial checkpoint
+
+104/446 structures through `sky130_fd_sc_hd__buf_2` are checkpointed. Magic
+valid 104/104, pijl valid 104/104, exact count+location agreement 104/104;
+there are no ranked mismatch groups in this partial prefix. The initial serial
+run hit the 1800 s tool timeout; no active Magic process remains. Resume with
+the same command and `--family sky130 --jobs 1`: only valid Magic observations
+are reused, while all 104 pijl comparisons are deliberately recomputed. Do not
+interpret the zero-mismatch prefix as a whole-library or parity result.
