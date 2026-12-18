@@ -393,7 +393,7 @@
       "value": 0
     }
   ],
-  "pijl_elapsed_s": 0.8836599360074615,
+  "pijl_elapsed_s": 0.8258580569963669,
   "schema": "pijl-silicon-drc-sweep-cell/1",
   "source_sha256": "afa52adad482ba5d21836a3a201856856850497a8b7b62ac3687bd80f9f302b3",
   "translated_rules_executed": [
