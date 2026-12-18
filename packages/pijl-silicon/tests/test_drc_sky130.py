@@ -272,3 +272,91 @@ def test_complete_446_immutable_magic_cache_inventory_for_fresh_recompute():
         assert cached["magic_sha256"] == core.sha256_bytes(
             core.canonical(cached["magic"]).encode())
         core._validate_magic_payload(cached["magic"], "sky130", cell)
+
+
+def _inv_1_spacing_gds(path, injected):
+    """Reproduce the proctor's 1 nm-DBU inv_1 stream-68/20 injection."""
+    from pijl_silicon.io import gds
+    import struct
+
+    cell = "sky130_fd_sc_hd__inv_1"
+    original = gds.read(Path("/opt/pdks") /
+        "ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/"
+        "sky130A/libs.ref/sky130_fd_sc_hd/gds/sky130_fd_sc_hd.gds")
+    assert original.units == (0.001, 1e-09)
+    structure = original.structure(cell)
+    elements = list(structure.elements)
+    for box in injected:
+        x0, y0, x1, y1 = box
+        points = [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]
+        elements.append(gds.GDSElement([
+            gds.GDSRecord(gds.BOUNDARY, 0),
+            gds.GDSRecord(gds.LAYER, 2, struct.pack(">h", 68)),
+            gds.GDSRecord(gds.DATATYPE, 2, struct.pack(">h", 20)),
+            gds.GDSRecord(gds.XY, 3, b"".join(
+                struct.pack(">ii", x, y) for x, y in points)),
+            gds.GDSRecord(gds.ENDEL, 0),
+        ]))
+    single = gds.GDSLibrary(prefix=list(original.prefix),
+        structures=[gds.GDSStructure(cell, list(structure.prefix), elements,
+                                     list(structure.suffix))],
+        suffix=list(original.suffix), padding=original.padding)
+    gds.write(single, path)
+    assert gds.read(path).units == (0.001, 1e-09)
+
+
+def _proctor_spacing_magic():
+    """Immutable inv_1 baseline plus verbatim PROCTOR BITE A observations."""
+    cached = _cached_magic("inv_1")
+    baseline = cached["magic"]
+    assert baseline["drc_count"] == 5
+    assert Counter(v["reason_id"] for v in baseline["violations"]) == Counter(
+        {"LU.2": 2, "LU.3": 2, "nwell.4": 1})
+    result = json.loads(json.dumps(baseline))
+    boxes = [(560, 600, 600, 2100), (700, 600, 740, 2100)]
+    for box in boxes:
+        result["violations"].append({
+            "message": "Metal1 spacing < 28 (met1.2)",
+            "reason_id": "met1.2",
+            "internal_box": [value // 5 for value in box],
+            "box_nm": [str(value) for value in box]})
+    result["reason_ids"] = sorted(set(result["reason_ids"]) | {"met1.2"})
+    result["reasons"].append("Metal1 spacing < 28 (met1.2)")
+    result["drc_count"] = 7
+    result["magic_reason_total"] = len(result["reasons"])
+    return result
+
+
+def test_proctor_bite_inv_1_metal1_spacing_exact_records(tmp_path):
+    """Two legal 300 nm wires with a 100 nm gap yield both Magic met1.2 boxes.
+
+    This compares production GDS ingestion/DRC with the verbatim proctor
+    observation and the immutable clean-cell Magic cache; it never runs Magic.
+    The pre-repair engine missed both records.  Exact expected boxes are the
+    two observed Magic rectangles, not normalized or pairwise-union regions.
+    """
+    from pijl_silicon.drc.sweep import core
+    injected = [(300, 600, 600, 2100), (700, 600, 1000, 2100)]
+    source = tmp_path / "inv_1_spacing.gds"
+    _inv_1_spacing_gds(source, injected)
+    translated = deck()
+    compare, _ = _oracle()
+    ours = compare.ours(Path("/opt/pdks"), "sky130",
+                        "sky130_fd_sc_hd__inv_1", translated, gds=source)
+    magic = _proctor_spacing_magic()
+    core._validate_magic_payload(magic, "sky130", "sky130_fd_sc_hd__inv_1")
+    assert ours["valid"] is True
+    assert compare.agreement(translated, magic, ours)[0] is True
+    assert compare.location_agreement(translated, magic, ours)[0] is True
+    magic_events, our_events, error = compare.location_events(
+        translated, magic, ours)
+    assert error is None
+    assert magic_events - our_events == Counter()
+    assert our_events - magic_events == Counter()
+    assert ours["by_rule"] == {
+        "LU.2": 2, "LU.3": 2, "met1.2": 2, "nwell.4": 1}
+    assert Counter((v["rule"], tuple(v["box"])) for v in ours["violations"]
+                   if v["rule"] == "met1.2") == Counter({
+        ("met1.2", (560, 600, 600, 2100)): 1,
+        ("met1.2", (700, 600, 740, 2100)): 1,
+    })
