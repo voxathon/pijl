@@ -59,11 +59,20 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("pijl.app")
 
-COMMANDS = ("launch", "gui", "prefs", "run", "list", "bench", "export-sv", "asm")
+COMMANDS = ("launch", "gui", "prefs", "run", "list", "bench", "export-sv", "asm", "silicon")
 
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if argv in (["silicon", "--help"], ["silicon", "-h"], ["silicon"]):
+        # The root parser otherwise consumes the only help flag before reaching
+        # the delegated parser. Bare silicon is command discovery, not launch.
+        try:
+            from pijl_silicon.cli import main as silicon
+        except ImportError:
+            print("pijl: silicon support is not installed; install pijl[silicon]", file=sys.stderr)
+            return 1
+        return silicon([])
     args = _parser().parse_args(argv if _has_command(argv) else ["launch", *argv])
     if args.data:
         os.environ["PIJL_DATA"] = args.data
@@ -82,6 +91,15 @@ def main(argv: list[str] | None = None) -> int:
         os.environ["PIJL_ENGINE"] = ",".join(
             t for t in (os.environ.get("PIJL_ENGINE", ""), args.engine) if t
         )
+    if args.command == "silicon":
+        try:
+            from pijl_silicon.cli import main as silicon
+        except ImportError:
+            print("pijl: silicon support is not installed; install pijl[silicon]", file=sys.stderr)
+            return 1
+        if not args.silicon_args:
+            args.silicon_args = ["--help"]
+        return silicon(args.silicon_args)
     if args.command == "prefs":
         return _prefs(args)
     if args.command == "asm":
@@ -253,6 +271,8 @@ def _parser() -> argparse.ArgumentParser:
     )
     common = common(argparse.SUPPRESS)
     sub = p.add_subparsers(dest="command", required=True)
+    silicon = sub.add_parser("silicon", help="silicon engine (requires pijl[silicon])")
+    silicon.add_argument("silicon_args", nargs=argparse.REMAINDER)
     launch = sub.add_parser("launch", parents=[common], help="the launcher (the default)")
     launch.add_argument("--tui", action="store_true", help="in the terminal, not a window")
     sub.add_parser("gui", parents=[common], help="the editor, skipping the launcher")

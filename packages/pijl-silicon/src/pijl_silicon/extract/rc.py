@@ -1,0 +1,540 @@
+"""Physical routed-wire RC extraction and the STA distributed-Elmore envelope.
+
+The routed GDS does not carry net text.  Consequently this module requires the
+router's exact net/terminal object *and* verifies every top-level wire rectangle
+against that GDS.  A geometry-only guess is never treated as connectivity.
+"""
+from __future__ import annotations
+
+from fractions import Fraction
+from functools import lru_cache
+from math import isfinite
+import json
+from pathlib import Path
+
+from ..io.gds import GDSLibrary, convert_to_dbu, flatten_gds, read
+from .process import Process, process as process_model
+
+
+class RcExtractionError(ValueError):
+    """Unsupported geometry or inconsistent routed source artifacts."""
+
+
+def _number(value: float) -> float:
+    result = float(value)
+    if not result == result or result in (float("inf"), float("-inf")):
+        raise RcExtractionError("non-finite parasitic")
+    return result
+
+
+@lru_cache(maxsize=8)
+def _installed_macros(cell_lef_path: str) -> dict[str, object]:
+    """Cache immutable installed cell macros across nets in one extraction.
+
+    Routed extraction reconstructs terminal access for every net.  Reparsing a
+    full standard-cell LEF for each net is quadratic in net count and dominated
+    the physical-v2 sky130 probe even after GDS units were reused.
+    """
+    from ..io import lef
+    return {macro.name: macro for macro in lef.read(cell_lef_path).macros}
+
+
+def _terminal_indices(result, routed, pdk) -> tuple[int, ...]:
+    """Match terminals to the exact access vertices used by the router.
+
+    Component access points come from placed LEF PORT rectangles and top-level
+    points from DEF PINS.  A two-terminal synthetic RouteResult without any
+    pin geometry retains the historical endpoint convention; anything richer
+    must provide physical terminal geometry instead of guessing by order.
+    """
+    from ..route import Point, _top_pin_geometry
+    from ..route.geometry import macro_geometry, pin_access
+
+    document = result.document
+    layers = result.layers
+    unit = int(document.units_per_micron)
+    component_pins = {}
+    if any(instance != "PIN" for instance, _pin in routed.connections):
+        try:
+            macros = _installed_macros(str(pdk.cell_lef_path))
+            geometry = macro_geometry(document, macros,
+                                      {layer.name: layer.index for layer in layers})
+            component_pins = geometry.pins
+        except (AttributeError, KeyError, TypeError, ValueError) as exc:
+            raise RcExtractionError(
+                f"net {routed.name}: cannot reconstruct placed terminal geometry: {exc}") from exc
+
+    available = {}
+    for connection in routed.connections:
+        instance, pin = connection
+        if instance == "PIN":
+            matches = [item for item in document.pins if item.name == pin]
+            if len(matches) != 1:
+                available[connection] = []
+                continue
+            try:
+                point, _rect = _top_pin_geometry(matches[0], layers, unit)
+            except (AttributeError, TypeError, ValueError) as exc:
+                raise RcExtractionError(
+                    f"net {routed.name}: invalid DEF pin {pin}: {exc}") from exc
+            available[connection] = (point,)
+        else:
+            rects = component_pins.get(connection, ())
+            try:
+                available[connection] = tuple(
+                    access.point for access in pin_access(rects, layers, unit, Point))
+            except (IndexError, TypeError, ValueError) as exc:
+                raise RcExtractionError(
+                    f"net {routed.name}: invalid LEF pin {instance}/{pin}: {exc}") from exc
+
+    # The small fixed-via unit fixture deliberately has no placed components
+    # or PINS.  It can still prove the series RC arithmetic, but a third terminal
+    # removes the information needed for this unambiguous fallback.
+    if len(routed.connections) == 2 and not any(available.values()):
+        return (0, len(routed.points) - 1)
+
+    points = tuple(routed.points)
+    indices = []
+    used = set()
+    for connection in routed.connections:
+        candidates = tuple(index for index, point in enumerate(points)
+                           if point in available[connection])
+        if len(candidates) != 1:
+            raise RcExtractionError(
+                f"net {routed.name}: terminal {connection[0]}/{connection[1]} has "
+                f"{len(candidates)} routed access vertices (expected exactly one)")
+        if candidates[0] in used:
+            raise RcExtractionError(
+                f"net {routed.name}: multiple terminals share one routed access vertex")
+        used.add(candidates[0])
+        indices.append(candidates[0])
+    if indices[0] != 0:
+        raise RcExtractionError(
+            f"net {routed.name}: source terminal is not the routed path root")
+    return tuple(indices)
+
+
+def sidewall_coupling(left: tuple[int, int, int, int],
+                      right: tuple[int, int, int, int],
+                      capacitance_af_um2: float | None,
+                      offset_um: float | None) -> float | None:
+    """Return one Magic ``defaultsidewall`` coupling in aF.
+
+    Only a positive parallel edge overlap contributes.  Separation is the
+    exact gap between rectangles, not centre-to-centre pitch.  The PDK rule is
+    C0 * overlap_um / (gap_um + offset_um).  A missing rule means unsupported
+    coupling and returns ``None`` rather than silently inventing a constant.
+    """
+    if capacitance_af_um2 is None or offset_um is None:
+        return None
+    lx1, ly1, lx2, ly2 = left
+    rx1, ry1, rx2, ry2 = right
+    horizontal_overlap = min(lx2, rx2) - max(lx1, rx1)
+    vertical_overlap = min(ly2, ry2) - max(ly1, ry1)
+    candidates = []
+    if horizontal_overlap > 0:
+        gap = max(ly1, ry1) - min(ly2, ry2)
+        if gap >= 0:
+            candidates.append((horizontal_overlap, gap))
+    if vertical_overlap > 0:
+        gap = max(lx1, rx1) - min(lx2, rx2)
+        if gap >= 0:
+            candidates.append((vertical_overlap, gap))
+    if len(candidates) != 1:
+        return None
+    overlap_nm, gap_nm = candidates[0]
+    # IHP M1..M3 have negative installed offsets.  Magic preserves the signed
+    # quotient when gap + offset is negative; rejecting that finite result
+    # would discard real deck behavior.  Only the exact singularity is
+    # unsupported.  Decimal-rational arithmetic avoids treating 0.057 - 0.057
+    # as a nonzero binary-float residue.
+    exact_denominator = Fraction(gap_nm, 1000) + Fraction(str(offset_um))
+    if exact_denominator == 0:
+        raise RcExtractionError("zero sidewall separation denominator")
+    denominator = gap_nm / 1000.0 + offset_um
+    return capacitance_af_um2 * (overlap_nm / 1000.0) / denominator
+
+
+def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
+    """Extract real routing-sheet/capacitance models from a routed GDS.
+
+    Coverage is limited to connected Manhattan vertex chains and explicit
+    fixed vias.  Every wire, landing and cut rectangle must exist in the actual GDS.
+    Wire segments and via cuts are series elements on the source path; no
+    connectivity is inferred from touching metal.  Half of each segment's
+    area/fringe capacitance is assigned to its incident physical nodes.
+    """
+    family = pdk if isinstance(pdk, str) else pdk.name
+    try:
+        process = process_model(family)
+    except (KeyError, NotImplementedError) as exc:
+        raise RcExtractionError(f"{family}: routed-wire RC not implemented") from exc
+    pdk_object = pdk
+    if getattr(result, "pdk", None) != family:
+        raise RcExtractionError("router/PDK mismatch")
+    if not getattr(result, "nets", None):
+        raise RcExtractionError("no routed nets")
+    unit = int(result.document.units_per_micron)
+    if unit <= 0:
+        raise RcExtractionError("invalid DEF distance units")
+    library = read(source) if not isinstance(source, GDSLibrary) else source
+    top_name = top or result.document.design
+    # Supply PIN text is a source-plane witness for sky130's LEF met1 access
+    # abstractions.  It never creates connectivity: the RouteResult physical
+    # pin remains authoritative and the LI/MCON drawing planes must also match.
+    layout = convert_to_dbu(flatten_gds(library, top_name, include_text=True), Fraction(1000))
+    from ..route.gds import net_gds_boxes
+    # Route owns the sole centreline/via-to-polygon conversion.  Keep each
+    # rectangle's logical-net attribution and the producer's exact GDS units.
+    _user_unit, gds_db_unit = library.units
+    nm_per_gds = Fraction(str(gds_db_unit)) * 1_000_000_000
+    def nm(value):
+        scaled = Fraction(value) * nm_per_gds
+        if scaled.denominator != 1:
+            raise RcExtractionError("GDS geometry is not on the nanometre grid")
+        return int(scaled)
+    canonical = {}
+    ownership = {}
+    for net_name, identity, box in net_gds_boxes(result, pdk_object, gds_db_unit=gds_db_unit):
+        item = (identity, box)
+        previous = ownership.get(item)
+        if previous is not None and previous != net_name:
+            raise RcExtractionError("identical routed rectangle has ambiguous net ownership")
+        ownership[item] = net_name
+        canonical.setdefault(net_name, []).append((identity, box))
+    aliases = {"metal1": "m1", "metal2": "m2", "metal3": "m3", "metal4": "m4", "metal5": "m5",
+               "met1": "m1", "met2": "m2", "met3": "m3", "met4": "m4", "met5": "m5", "li1": "li1"}
+    if hasattr(pdk_object, "gds_layers"):
+        identities = {row.name.lower(): row.key for row in pdk_object.gds_layers()}
+    else:
+        from ..pdk.layers import gds_layers
+        identities = {row.name.lower(): row.key for row in gds_layers(family)}
+    top_shapes = {}
+    source_shapes = {}
+    for shape in layout.shapes:
+        if shape.kind == "boundary":
+            source_shapes.setdefault((shape.layer, shape.datatype), []).append(shape.points)
+        if shape.kind == "boundary" and shape.path == (layout.top,):
+            key = (shape.layer, shape.datatype)
+            if key not in set(identities.values()):
+                raise RcExtractionError(f"unattributed top-level GDS layer {key}")
+            values = shape.points.tolist()
+            if len(values) != 5 or values[0] != values[-1]:
+                raise RcExtractionError("top-level route geometry is not a closed rectangle")
+            xs, ys = [p[0] for p in values[:-1]], [p[1] for p in values[:-1]]
+            if len(set(xs)) != 2 or len(set(ys)) != 2:
+                raise RcExtractionError("top-level route geometry is not an axis-aligned rectangle")
+            if any(tuple(point) not in {(min(xs), min(ys)), (min(xs), max(ys)),
+                                 (max(xs), min(ys)), (max(xs), max(ys))}
+                   for point in values[:-1]):
+                raise RcExtractionError("top-level route geometry is not an axis-aligned rectangle")
+            box = (min(xs), min(ys), max(xs), max(ys))
+            top_shapes.setdefault(key, []).append(box)
+
+    # Pairwise same-layer coupling uses the installed Magic sidewall rule.
+    # Rectangles are attributed to exactly one logical net by the route/GDS
+    # checks below; no touching geometry is used to infer connectivity.
+    wire_rectangles = []
+
+    records = []
+    # The writer emits one shared top-level geometry namespace.  Compare the
+    # complete global multiset, not one net against every rectangle on its
+    # layer (which falsely rejects independent same-layer nets).
+    expected_by_identity = {}
+    for routed in result.nets:
+        if len(routed.connections) < 2:
+            raise RcExtractionError(f"net {routed.name}: fewer than two terminals")
+        points = list(routed.points)
+        if len(points) < 2:
+            raise RcExtractionError(f"net {routed.name}: no routed wire geometry")
+        if len(set(points)) != len(points):
+            raise RcExtractionError(f"net {routed.name}: repeated route vertex")
+        terminal_indices = _terminal_indices(result, routed, pdk_object)
+        point_keys = [aliases.get(result.layers[p.layer].name.lower()) for p in points]
+        if any(k not in identities for k in point_keys):
+            raise RcExtractionError(f"net {routed.name}: no exact GDS identity for a routing layer")
+        layer = result.layers[points[0].layer]
+        key_name = aliases.get(layer.name.lower())
+        if key_name not in identities:
+            raise RcExtractionError(f"no exact GDS identity for {layer.name}")
+        boxes = canonical.get(routed.name, [])
+        expected = []
+        segments = []
+        via_geometry = {}
+        if routed.vias:
+            from ..route import _via_models
+            via_geometry = _via_models(pdk_object, result.layers)
+        # Consume every rectangle exactly once. Segment boxes are matched by
+        # centreline/order; remaining boxes are via cuts or via landing metal.
+        unused = list(boxes)
+        via_at = {}
+        for via in routed.vias:
+            matches = [model for (lo, hi), model in via_geometry.items()
+                       if model.name == via.name and model.cut == via.cut]
+            if len(matches) != 1:
+                raise RcExtractionError(f"net {routed.name}: unknown via master {via.name}")
+            model = matches[0]
+            layer_ids = {name.lower(): index for index, name in enumerate(routed.layers)} if hasattr(routed, "layers") else None
+            lower_index = next(i for i, x in enumerate(result.layers) if x.name == model.lower)
+            upper_index = next(i for i, x in enumerate(result.layers) if x.name == model.upper)
+            if upper_index != lower_index + 1:
+                raise RcExtractionError(f"net {routed.name}: via is not between adjacent routing layers")
+            transitions = [(i, a, b) for i, (a, b) in enumerate(zip(points, points[1:]))
+                           if a.layer != b.layer and a.x == via.x and a.y == via.y
+                           and {a.layer, b.layer} == {lower_index, upper_index}]
+            if len(transitions) != 1:
+                raise RcExtractionError(f"net {routed.name}: via has no unique path transition")
+            transition, a, b = transitions[0]
+            cuts = 0
+            cut_boxes = []
+            landing_boxes = {}
+            for layer_name, rect in model.rectangles:
+                def_to_nm = Fraction(1_000, unit)
+                if layer_name != via.cut:
+                    identity = identities.get(aliases.get(layer_name.lower(), layer_name.lower()))
+                    if identity is None:
+                        raise RcExtractionError(f"net {routed.name}: no via landing GDS identity")
+                    target = tuple(int((Fraction(str(coord)) * unit +
+                                        (via.x if i % 2 == 0 else via.y)) * def_to_nm)
+                                   for i, coord in enumerate(rect))
+                    found = [i for i, (ident, b) in enumerate(unused) if ident == identity and b == target]
+                    if len(found) != 1:
+                        raise RcExtractionError(f"net {routed.name}: via landing identity mismatch")
+                    unused.pop(found[0]); landing_boxes[layer_name] = target
+                    continue
+                target = tuple(int((Fraction(str(coord)) * unit +
+                                    (via.x if i % 2 == 0 else via.y)) * def_to_nm)
+                               for i, coord in enumerate(rect))
+                if layer_name == via.cut:
+                    identity = identities.get(layer_name.lower())
+                    if identity is None:
+                        raise RcExtractionError(f"net {routed.name}: no GDS mapping for via cut {layer_name}")
+                    found = [i for i, (ident, b) in enumerate(unused) if ident == identity and b == target]
+                    if len(found) != 1:
+                        raise RcExtractionError(f"net {routed.name}: via cut identity mismatch")
+                    unused.pop(found[0]); cuts += 1; cut_boxes.append(target)
+                    continue
+            if not cuts:
+                raise RcExtractionError(f"net {routed.name}: via has no cuts")
+            contact = process.via_aliases.get(via.cut)
+            resistance = None if process.via_contact_resistance_mohm is None else process.via_contact_resistance_mohm.get(contact)
+            if resistance is None:
+                raise RcExtractionError(f"net {routed.name}: no via resistance model for {via.cut}")
+            via_at[transition] = {"resistance": resistance / 1000.0 / cuts,
+                                  "cuts": cuts, "cut_boxes": cut_boxes,
+                                  "landings": landing_boxes}
+        for index, (a, b) in enumerate(zip(points, points[1:])):
+            if a.layer == b.layer:
+                if a.x != b.x and a.y != b.y:
+                    raise RcExtractionError(f"net {routed.name}: diagonal route edge")
+            elif index not in via_at:
+                raise RcExtractionError(
+                    f"net {routed.name}: layer transition has no explicit fixed via")
+
+        # Canonical route boxes contain all centreline wires first. Via cuts
+        # and landings follow and must never be interpreted as centreline wire.
+        wire_edges = [(index, a, b) for index, (a, b) in enumerate(zip(points, points[1:])) if a.layer == b.layer and a != b]
+        if len(boxes) < len(wire_edges):
+            raise RcExtractionError(f"net {routed.name}: too few routed rectangles")
+        for wire_index, (index, a, b) in enumerate(wire_edges):
+            identity, box_gds = boxes[wire_index]
+            if (identity, box_gds) not in unused:
+                raise RcExtractionError(f"net {routed.name}: segment rectangle missing or reused")
+            unused.remove((identity, box_gds))
+            box_nm = tuple(nm(value) for value in box_gds)
+            expected.append(box_nm)
+            length_nm = (box_nm[2] - box_nm[0] if a.y == b.y
+                         else box_nm[3] - box_nm[1])
+            width_nm = (box_nm[3] - box_nm[1] if a.y == b.y
+                        else box_nm[2] - box_nm[0])
+            length_um = length_nm / 1000.0
+            width_um = width_nm / 1000.0
+            segment_key = point_keys[index]
+            if segment_key not in process.sheet_resistance_ohm or segment_key not in process.area_cap_af_um2 or segment_key not in process.perimeter_cap_af_um:
+                raise RcExtractionError(f"no real PDK parasitic model for {result.layers[a.layer].name}")
+            sheet = process.sheet_resistance_ohm[segment_key]
+            area_cap = process.area_cap_af_um2[segment_key]
+            fringe_cap = process.perimeter_cap_af_um[segment_key]
+            resistance = sheet * length_um / width_um
+            # Magic defaultareacap/defaultperimeter apply to the actual
+            # conductor rectangle.  Its perimeter is 2*(L+W), not a
+            # centreline perimeter and not the former 2*L+W hybrid.
+            capacitance = (area_cap * length_um * width_um + fringe_cap * (2.0 * (length_um + width_um))) * 1e-18
+            segments.append((index, resistance, capacitance))
+            wire_rectangles.append((routed.name, index, segment_key, box_nm))
+        if unused:
+            raise RcExtractionError(f"net {routed.name}: canonical rectangles are not attributed to segments/vias")
+        for identity_key, box_gds in boxes:
+            expected_by_identity.setdefault(identity_key, []).append(tuple(nm(value) for value in box_gds))
+
+        # Node ids are physical route vertices; a via inserts one resistor per
+        # cut between the two same-coordinate layer vertices.  Wire capacitance
+        # stays attached to its own two endpoints, never to a via landing.
+        ids = [f"{routed.name}:p{index}" for index in range(len(points))]
+        node_caps = [0.0] * len(points)
+        edges = []
+        for index, resistance, capacitance in segments:
+            node_caps[index] += capacitance / 2.0
+            node_caps[index + 1] += capacitance / 2.0
+            edges.append({"from": ids[index], "to": ids[index + 1],
+                          "resistance_ohm": _number(resistance), "kind": "wire"})
+        for index, via in sorted(via_at.items()):
+            edges.append({"from": ids[index], "to": ids[index + 1],
+                          "resistance_ohm": _number(via["resistance"]), "kind": "via",
+                          "cut_count": via["cuts"]})
+        nodes = [{"id": node, "capacitance_farad": _number(cap)}
+                 for node, cap in zip(ids, node_caps)]
+        # Every terminal was matched to a unique router access vertex above;
+        # the source terminal is the root of this directed physical RC chain.
+        terminals = {f"{instance}/{pin}": ids[index]
+                     for (instance, pin), index in zip(routed.connections, terminal_indices)}
+        records.append({"name": routed.name, "root": ids[0], "nodes": nodes,
+                        "edges": edges, "terminals": terminals})
+
+    # Physical POWER/GROUND/well rectangles are source attachment sites, not
+    # routed nets.  Expose one isolated vertex per exact LEF rectangle so
+    # independently extracted coupling can bind to it without manufacturing
+    # global supplies, well routes, wire resistance, or pin capacitance.
+    physical_pin_nodes = []
+    physical_identities = set()
+    if family in {"gf180mcu", "sky130", "ihp-sg13g2"} and getattr(result, "physical_pins", ()):
+        from ..route.gds import ALIASES, TEXT_LAYERS
+        from .geometry import intersect, rectangle_polygon
+        for pin in result.physical_pins:
+            # This correction concerns only sky130's met1 supply access.  Its
+            # well abstractions have different source-plane semantics and are
+            # deliberately not promoted to RC attachment vertices here.
+            if family == "sky130" and pin.layer.lower() != "met1":
+                continue
+            identity = (pin.net, pin.vertex)
+            if identity in physical_identities:
+                raise RcExtractionError(f"duplicate physical pin RC node {identity!r}")
+            physical_identities.add(identity)
+            key = ALIASES.get(family, {}).get(pin.layer.lower(), pin.layer.lower())
+            gds_identity = identities.get(key)
+            if gds_identity is None and key in {"nwell", "pwell"}:
+                # Wells have no routing-layer row.  TEXT_LAYERS is the same
+                # source-tracked raw GDS layer number; datatype zero is the
+                # drawing plane, as distinct from its port-label texttype.
+                gds_identity = (TEXT_LAYERS[family][key][0], 0)
+            if gds_identity is None:
+                raise RcExtractionError(
+                    f"physical pin {pin.vertex}: no exact GDS identity for {pin.layer}")
+            values = tuple(Fraction(value * 1000, unit) for value in pin.box)
+            if any(value.denominator != 1 for value in values):
+                raise RcExtractionError(f"physical pin {pin.vertex}: box is not on nanometre grid")
+            box = tuple(int(value) for value in values)
+            if box[2] <= box[0] or box[3] <= box[1]:
+                raise RcExtractionError(f"physical pin {pin.vertex}: nonpositive source rectangle")
+            centre = ((pin.box[0] + pin.box[2]) // 2,
+                      (pin.box[1] + pin.box[3]) // 2)
+            if pin.point != centre:
+                raise RcExtractionError(f"physical pin {pin.vertex}: point is not its source-box centre")
+            area = (box[2] - box[0]) * (box[3] - box[1])
+            polygons = source_shapes.get(gds_identity, ())
+            covered = sum(region.area_nm2 for region in intersect(
+                polygons, (rectangle_polygon(box),)))
+            attachment = None
+            if covered != area and family == "sky130" and pin.layer.lower() == "met1":
+                # Installed sky130 cells abstract a real LI/MCON rail as one
+                # LEF met1 PORT rectangle.  Accept only the actual composite:
+                # LI drawing and an MCON cut must cover the exact LEF centre,
+                # and the unmodified cell's top-level met1 PIN text must name
+                # this physical terminal at that same point.  In particular,
+                # do not treat the LEF box as a new met1 drawing polygon.
+                centre_nm = (box[0] + box[2], box[1] + box[3])
+                if centre_nm[0] % 2 or centre_nm[1] % 2:
+                    raise RcExtractionError(
+                        f"physical pin {pin.vertex}: source-box centre is not on nanometre grid")
+                centre_nm = (centre_nm[0] // 2, centre_nm[1] // 2)
+
+                def rectangles(identity, *, text=None):
+                    found = []
+                    for shape in layout.shapes:
+                        if (shape.layer, shape.datatype) != identity:
+                            continue
+                        values = shape.points.tolist()
+                        if text is not None:
+                            if (shape.kind != "text" or shape.text != text
+                                    or shape.path != (layout.top,) or len(values) != 1):
+                                continue
+                            if tuple(values[0]) == centre_nm:
+                                found.append((centre_nm[0], centre_nm[1],
+                                              centre_nm[0], centre_nm[1]))
+                            continue
+                        if shape.kind != "boundary" or len(values) != 5 or values[0] != values[-1]:
+                            continue
+                        xs = [point[0] for point in values[:-1]]
+                        ys = [point[1] for point in values[:-1]]
+                        if len(set(xs)) != 2 or len(set(ys)) != 2:
+                            continue
+                        candidate = (min(xs), min(ys), max(xs), max(ys))
+                        if (candidate[0] <= centre_nm[0] <= candidate[2]
+                                and candidate[1] <= centre_nm[1] <= candidate[3]):
+                            found.append(candidate)
+                    return sorted(set(found))
+
+                li_boxes = rectangles(identities["li1"])
+                mcon_boxes = rectangles(identities["mcon"])
+                pin_boxes = rectangles(TEXT_LAYERS[family]["m1"], text=pin.net)
+                if len(li_boxes) == len(mcon_boxes) == len(pin_boxes) == 1:
+                    attachment = {"kind": "li1+mcon+met1-pin",
+                                  "li1_box_nm": list(li_boxes[0]),
+                                  "mcon_box_nm": list(mcon_boxes[0]),
+                                  "met1_pin_point_nm": list(centre_nm)}
+            if covered != area and attachment is None:
+                raise RcExtractionError(
+                    f"physical pin {pin.vertex}: placed LEF rectangle is not fully present in routed GDS"
+                    + (" or its exact LI/mcon/met1-PIN source composite"
+                       if family == "sky130" and pin.layer.lower() == "met1" else ""))
+            node = {
+                "net": pin.net, "node": pin.vertex, "layer": pin.layer,
+                "box_nm": list(box), "capacitance_farad": 0.0,
+            }
+            if attachment is not None:
+                node["source_attachment"] = attachment
+            physical_pin_nodes.append(node)
+
+    coupling_records = []
+    for left_index, (left_net, left_segment, layer, left_box) in enumerate(wire_rectangles):
+        for right_net, right_segment, other_layer, right_box in wire_rectangles[left_index + 1:]:
+            if left_net == right_net or layer != other_layer:
+                continue
+            coupling = sidewall_coupling(left_box, right_box,
+                                         process.sidewall_cap_af_um2.get(layer),
+                                         process.sidewall_offset_um.get(layer))
+            if coupling is None:
+                continue
+            coupling_records.append({"from_net": left_net, "from_node": f"{left_net}:p{left_segment}",
+                                     "to_net": right_net, "to_node": f"{right_net}:p{right_segment}",
+                                     "capacitance_farad": _number(coupling * 1e-18)})
+
+    for identity in sorted(set(top_shapes) | set(expected_by_identity)):
+        if sorted(expected_by_identity.get(identity, [])) != sorted(top_shapes.get(identity, [])):
+            raise RcExtractionError("routed GDS rectangles do not match RouteResult")
+
+    return {"format": "pijl-silicon-extracted-rc", "version": 1,
+            "model": "distributed_elmore", "status": "complete",
+            "coverage": {"pdk": family, "vias": any(n.vias for n in result.nets),
+                         "coupling_capacitance": bool(coupling_records),
+                         "geometry": "GDS-verified Manhattan terminal chains",
+                         "coupling_model": "Magic defaultsidewall edge overlap"},
+            "nets": records, "physical_pin_nodes": physical_pin_nodes,
+            "coupling_capacitances": coupling_records}
+
+
+def routed_rc_json(result, source, pdk, top: str | None = None) -> str:
+    return json.dumps(extract_routed_rc(result, source, pdk, top), indent=2,
+                      sort_keys=True, ensure_ascii=False, allow_nan=False) + "\n"
+
+
+def extract_routed_rc_file(result, source, pdk, output, top: str | None = None) -> dict:
+    data = extract_routed_rc(result, source, pdk, top)
+    Path(output).write_text(json.dumps(data, indent=2, sort_keys=True,
+                                      ensure_ascii=False, allow_nan=False) + "\n",
+                            encoding="utf-8", newline="\n")
+    return data
+
+
+__all__ = ["RcExtractionError", "sidewall_coupling", "extract_routed_rc", "routed_rc_json",
+           "extract_routed_rc_file"]

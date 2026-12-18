@@ -1,0 +1,743 @@
+"""Deterministic standard-cell legalization and seeded annealing."""
+from __future__ import annotations
+
+from collections import defaultdict
+from fractions import Fraction
+from pathlib import Path
+import math
+from functools import lru_cache
+from importlib import import_module
+
+import numpy as np
+
+from .model import Cell, Placement, Row, PlacedCell, congestion, hpwl, validity
+from .geometry import Origin, corner_for_origin, origin_for_corner
+
+class PlacementError(ValueError):
+    """The input cannot produce a legal physical placement."""
+
+
+GENERIC_CELLS = {
+    "gf180mcu": {
+        "NOT": ("inv", {"a": "I", "out": "ZN"}),
+        "BUF": ("buf", {"a": "I", "out": "Z"}),
+        "AND": ("and2", {"a": "A1", "b": "A2", "out": "Z"}),
+        "OR": ("or2", {"a": "A1", "b": "A2", "out": "Z"}),
+        "NAND": ("nand2", {"a": "A1", "b": "A2", "out": "ZN"}),
+        "XOR": ("xor2", {"a": "A1", "b": "A2", "out": "Z"}),
+        "REG": ("sdffq", {"d": "D", "scan_d": "SI", "en": "SE", "clk": "CLK", "q": "Q"}),
+    },
+    "sky130": {
+        "NOT": ("inv", {"a": "A", "out": "Y"}),
+        "BUF": ("buf", {"a": "A", "out": "X"}),
+        "AND": ("and2", {"a": "A", "b": "B", "out": "X"}),
+        "OR": ("or2", {"a": "A", "b": "B", "out": "X"}),
+        "NAND": ("nand2", {"a": "A", "b": "B", "out": "Y"}),
+        "XOR": ("xor2", {"a": "A", "b": "B", "out": "X"}),
+        "REG": ("edfxtp", {"d": "D", "en": "DE", "clk": "CLK", "q": "Q"}),
+    },
+    "ihp-sg13g2": {
+        "NOT": ("inv", {"a": "A", "out": "Y"}),
+        "BUF": ("buf", {"a": "A", "out": "X"}),
+        "AND": ("and2", {"a": "A", "b": "B", "out": "X"}),
+        "OR": ("or2", {"a": "A", "b": "B", "out": "X"}),
+        "NAND": ("nand2", {"a": "A", "b": "B", "out": "Y"}),
+        "XOR": ("xor2", {"a": "A", "b": "B", "out": "X"}),
+        # SG13G2 stdcell has no enabled DFF: use its real scan-mux DFF,
+        # with Q feeding D (hold) and external data on the scan input.
+        "REG": ("sdfrbpq", {"d": "D", "scan_d": "SCD", "en": "SCE", "clk": "CLK", "q": "Q"}),
+    },
+}
+
+
+def _um(value: float | Fraction, units: int) -> int:
+    result = Fraction(str(value)) * units
+    if result.denominator != 1:
+        raise ValueError(f"LEF dimension {value} is not on the {units}-DBU grid")
+    return result.numerator
+
+
+def _parts(pdk):
+    from ..cellgen import generate
+    result = {}
+    for part in generate(pdk.cell_lib_path, pdk.cell_lef_path):
+        if part["variants"]:
+            result[part["kind"]] = part
+    return result
+
+
+def cells_for(pdk, netlist: dict) -> tuple[Cell, ...]:
+    """Resolve every logical cell to an actual LEF macro, never a placeholder."""
+    lef = import_module("pijl_silicon.io.lef")
+    units = 2000
+    library = lef.read(pdk.cell_lef_path)
+    parts = _parts(pdk)
+    cells = []
+    for raw in sorted(netlist.get("cells", ()), key=lambda c: c["id"]):
+        kind = raw["kind"]
+        physical = raw.get("physical")
+        if physical is not None:
+            family = physical["family"]
+            mapping = dict(physical["pin_map"])
+            part = parts.get("comb:" + family) or parts.get("ff:" + family)
+            if part is None:
+                raise ValueError(f"{pdk.name}: required cell family {family!r} is absent")
+            variant = min(part["variants"], key=lambda v: (v["drive"], v["cell"]))
+            requested_drive = physical.get("drive")
+            if requested_drive is not None:
+                if isinstance(requested_drive, bool) or not isinstance(requested_drive, int):
+                    raise ValueError(f"{raw['id']}: physical drive must be an integer")
+                try:
+                    variant = next(v for v in part["variants"]
+                                   if v["drive"] == requested_drive)
+                except StopIteration as exc:
+                    raise ValueError(f"{pdk.name}: cell family {family!r} has no drive {requested_drive}") from exc
+            macro = variant["cell"]
+            if raw.get("cell", macro) != macro:
+                raise ValueError(f"{raw['id']}: cell {raw['cell']!r} disagrees with physical family/drive {macro!r}")
+            m = library.macro(macro)
+        elif netlist.get("pdk") == pdk.name:
+            macro = raw.get("cell", raw.get("macro"))
+            if macro:
+                m = library.macro(macro)
+                mapping = dict(raw.get("pin_map", {}))
+            else:
+                mapping = None
+        else:
+            mapping = None
+        if mapping is None:
+            try:
+                family, mapping = GENERIC_CELLS[pdk.name][kind]
+            except KeyError as exc:
+                raise ValueError(f"{pdk.name}: no physical mapping for logical kind {kind!r} in {raw['id']}") from exc
+            part = parts.get("comb:" + family) or parts.get("ff:" + family)
+            if part is None:
+                raise ValueError(f"{pdk.name}: required cell family {family!r} is absent")
+            variant = min(part["variants"], key=lambda v: (v["drive"], v["cell"]))
+            macro = variant["cell"]
+            m = library.macro(macro)
+            mapping = dict(mapping)
+            logical = raw.get("pins", {})
+            for pin_type in ("ins", "outs"):
+                for index, pin in enumerate(logical.get(pin_type, ())):
+                    if pin not in mapping:
+                        mapping[pin] = next(p["name"] for p in part["pins"]
+                                            if p["direction"] == ("input" if pin_type == "ins" else "output")
+                                            and sum(1 for q in part["pins"][:part["pins"].index(p) + 1]
+                                                    if q["direction"] == p["direction"]) == index + 1)
+        if m.size is None or not m.site:
+            raise ValueError(f"{pdk.name}: macro {macro} lacks LEF size/site")
+        macro_pins = {pin.name for pin in m.pins}
+        unknown_pins = sorted(set(mapping.values()) - macro_pins)
+        if unknown_pins:
+            raise ValueError(f"{raw['id']}: macro {macro} has no mapped pin(s) {unknown_pins}")
+        width, height = m.size
+        cells.append(Cell(raw["id"], kind, macro, _um(width, units), _um(height, units), mapping))
+    names = [cell.name for cell in cells]
+    if len(set(names)) != len(names):
+        duplicate = next(name for i, name in enumerate(names) if name in names[:i])
+        raise PlacementError(f"duplicate cell id {duplicate!r}")
+    return tuple(cells)
+
+
+def _site(pdk):
+    lef = import_module("pijl_silicon.io.lef")
+    for path in (pdk.tech_lef_path, pdk.cell_lef_path):
+        library = lef.read(path)
+        for site in library.sites:
+            values = {s.keyword: [t.text for t in s.tokens] for s in site.statements}
+            if "SIZE" in values and "CLASS" in values and values["CLASS"][1].lower() == "core":
+                return site.name, _um(float(values["SIZE"][1]), 2000), _um(float(values["SIZE"][3]), 2000)
+    raise ValueError(f"{pdk.name}: no CORE site in LEF")
+
+
+def _layer_models(pdk):
+    """Reuse the established technology-LEF routing geometry."""
+    from pijl_silicon.route import _layer_models
+    return _layer_models(pdk)
+
+
+def _pin_obstructions(pdk, rows, cells, unit):
+    """Placed foreign routing-pin rectangles, including power pins."""
+    from pijl_silicon.route import _macro_geometry
+    from pijl_silicon.route.geometry import placed_box
+    macros = _macro_geometry(pdk)
+    layers = _layer_models(pdk)
+    names = {layer.name: layer.index for layer in layers}
+    obstructions = {layer.index: [] for layer in layers}
+
+    for cell in cells:
+        macro = macros[cell.cell.macro]
+        origin = Origin(cell.x, cell.y)
+        for pin in macro.pins:
+            for port in pin.ports:
+                for layer in port.layers:
+                    if layer.name not in names:
+                        continue
+                    for shape in layer.shapes:
+                        if shape.kind != "RECT":
+                            continue
+                        numbers = shape.numbers()
+                        if len(numbers) >= 4:
+                            box = placed_box(numbers, origin, cell.orientation, unit)
+                            if box[2] > box[0] and box[3] > box[1]:
+                                obstructions[names[layer.name]].append(box)
+    return layers, obstructions
+
+
+def _escape_is_clear(pdk, die, rows, cells, pin, layers, obstructions, unit):
+    """Check the generated top pin and its local Metal1/Metal2 escape.
+
+    The top pin is a real default-width Metal1 shape.  Also reserve an
+    endpoint via and an arbitrary short horizontal access segment: a point
+    which is legal only because no metal has yet been emitted is not an
+    escape.  Foreign cell pins, notably VDD/VSS, remain hard blockers.
+    """
+    from pijl_silicon.route import _via_models
+    first, second = layers[:2]
+    if first.direction != "HORIZONTAL" or second.direction != "VERTICAL":
+        return True  # route remains authoritative for other stackups
+    x, y = pin["x"], pin["y"]
+    left = x if x == die[0] else x - round(second.pitch * unit)
+    right = x + round(second.pitch * unit) if x == die[0] else x
+    # Prefer a via at the terminal.  Reserve its complete physical shadow;
+    # testing only a zero-area DEF point would repeat the power-rail bug.
+    via = _via_models(pdk, layers).get((first.index, second.index))
+    shapes = []
+    half = round(first.width * unit) / 2
+    shapes.append((first.index, (left - half, y - half, right + half, y + half)))
+    if via is not None:
+        for name, rect in via.rectangles:
+            layer = next((item for item in layers if item.name.lower() == name.lower()), None)
+            if layer is not None:
+                shapes.append((layer.index, tuple(round(v * unit) + (x if i % 2 == 0 else y)
+                                                   for i, v in enumerate(rect))))
+    clearance = {layer.index: max(0, round(layer.spacing * unit)) for layer in layers}
+    for layer, box in shapes:
+        for obstacle in obstructions.get(layer, ()):
+            gap = clearance[layer]
+            if (max(box[0], obstacle[0]) < min(box[2], obstacle[2]) + gap
+                    and max(box[1], obstacle[1]) < min(box[3], obstacle[3]) + gap):
+                return False
+    return True
+
+
+def _pins(pdk, netlist, die, rows, site_width, site_height, cells=()):
+    """Assign each top-level port a unique legal routing-track boundary point.
+
+    Track selection accounts for actual placed foreign LEF pin geometry.  It
+    reserves the top-pin/via shadow and a short access wire, rather than
+    declaring an un-routable point legal merely because it lies on a track.
+    """
+    x0, y0, x1, y1 = die
+    ins = [(p["name"], p.get("width", 1)) for p in netlist.get("inputs", ())]
+    outs = [(p["name"], p.get("width", 1)) for p in netlist.get("outputs", ())]
+    pitch, offset = _boundary_track(pdk)
+    y_values = []
+    y = _first_track(y0, pitch, offset)
+    while y <= y1:
+        y_values.append(y)
+        y += pitch
+    capacity = len(y_values)
+    ins_count = sum(width for _, width in ins)
+    outs_count = sum(width for _, width in outs)
+    if max(ins_count, outs_count) > capacity:
+        raise PlacementError(
+            f"die side has {capacity} routing tracks but needs "
+            f"{max(ins_count, outs_count)} top-level pins")
+    if not capacity and (ins_count or outs_count):
+        raise PlacementError("die has no routing track for top-level pins")
+    layers, obstructions = _pin_obstructions(pdk, rows, cells, 2000)
+    pins = []
+    used = set()
+    for direction, ports, x, count in (
+            ("INPUT", ins, x0, ins_count), ("OUTPUT", outs, x1, outs_count)):
+        candidates = []
+        for y in y_values:
+            pin = {"x": x, "y": y}
+            if _escape_is_clear(pdk, die, rows, cells, pin, layers,
+                                obstructions, 2000):
+                candidates.append(y)
+        if len(candidates) < count:
+            raise PlacementError(
+                f"die side has {len(candidates)} legal boundary escapes but needs {count}")
+        # Deterministic centre-out assignment avoids clustering unrelated
+        # ports in the first legal channel and is stable under extra margins.
+        centre = (y0 + y1) / 2
+        candidates.sort(key=lambda y: (abs(y - centre), y))
+        selected = []
+        for y in candidates:
+            if y not in used:
+                selected.append(y)
+                used.add(y)
+            if len(selected) == count:
+                break
+        ys = iter(sorted(selected))
+        for name, width in ports:
+            for lane in range(width):
+                label = name if width == 1 else f"{name}[{lane}]"
+                pins.append({"name": label, "direction": direction,
+                             "x": x, "y": next(ys)})
+    return tuple(pins)
+
+
+def _boundary_track(pdk):
+    """Integer vertical-track pitch/offset from the installed technology LEF."""
+    lines = Path(pdk.tech_lef_path).read_text(encoding="utf-8").splitlines()
+    i = 0
+    while i < len(lines):
+        bits = lines[i].strip().split()
+        if len(bits) == 2 and bits[0].upper() == "LAYER":
+            name = bits[1]
+            body = []
+            j = i + 1
+            while j < len(lines) and not (lines[j].strip().startswith("END ") and lines[j].strip().split()[1:2] == [name]):
+                body.append(lines[j].strip())
+                j += 1
+            values = {b.split()[0].upper(): [v for v in b.split()[1:] if v != ";"]
+                      for b in body if b.split()}
+            if values.get("TYPE", [""])[0].upper() == "ROUTING":
+                direction = values.get("DIRECTION", [""])[0].upper()
+                pitch = values.get("PITCH", [])
+                offset = values.get("OFFSET", ["0"])
+                if direction and pitch:
+                    axis = 1 if direction == "HORIZONTAL" else 0
+                    pitch_value = float(pitch[min(axis, len(pitch) - 1)])
+                    offset_value = float(offset[min(axis, len(offset) - 1)])
+                    step = _um(pitch_value, 2000)
+                    base = _um(offset_value, 2000)
+                    if direction == "HORIZONTAL":
+                        # Metal1 pins are horizontal; Metal2 is the vertical
+                        # routing grid used by route.grid for via access.
+                        i = j + 1
+                        continue
+                    return step, base
+            i = j + 1
+        else:
+            i += 1
+    raise PlacementError(f"{pdk.name}: no vertical routing track for top-level pins")
+
+
+def _first_track(minimum, pitch, offset):
+    return offset + math.ceil(Fraction(minimum - offset, pitch)) * pitch
+
+
+def _expand_registers(pdk, netlist: dict) -> dict:
+    """Expand bused REGs into real per-bit sequential cells and explicit nets.
+
+    The generic REG is an enabled register.  GF180 (sdffq) and IHP
+    (sdfrbpq) have no dedicated enable pin, so their real scan-mux input is
+    the external data while Q feeds the normal D pin.  Sky130 uses the real
+    enable-pin flip-flop edfxtp.  No enable is ever left dangling.
+    """
+    if pdk.name not in GENERIC_CELLS or "REG" not in GENERIC_CELLS[pdk.name]:
+        raise ValueError(f"{pdk.name}: no REG mapping is defined")
+    registers = {raw["id"]: raw for raw in netlist.get("cells", ())
+                 if raw.get("kind") == "REG"}
+    expanded_cells = []
+    identities = {}
+    feedback_nets = []
+    for raw in netlist.get("cells", ()):
+        if raw.get("kind") != "REG":
+            expanded_cells.append(raw)
+            continue
+        width = int(raw.get("width", 1))
+        if width < 1:
+            raise ValueError(f"REG {raw['id']} has invalid width {width}")
+        family, mapping = GENERIC_CELLS[pdk.name]["REG"]
+        scan_mux = pdk.name in {"gf180mcu", "ihp-sg13g2"}
+        for lane in range(width):
+            name = raw["id"] if width == 1 else f"{raw['id']}[{lane}]"
+            item = dict(raw)
+            item["id"] = name
+            item["width"] = 1
+            item["physical"] = {"family": family, "pin_map": mapping}
+            expanded_cells.append(item)
+            identities[(raw["id"], lane)] = name
+            if scan_mux:
+                feedback_nets.append({"name": f"__place_q_feedback/{name}",
+                                      "drivers": [{"cell": name, "pin": "q"}],
+                                      "loads": [{"cell": name, "pin": "d"}]})
+    expanded_nets = []
+    for net in netlist.get("nets", ()):
+        copy = dict(net)
+        for key in ("drivers", "loads"):
+            ends = []
+            for end in net.get(key, ()):
+                cell = end.get("cell")
+                raw = registers.get(cell)
+                if raw is not None and int(raw.get("width", 1)) > 1:
+                    width = int(raw["width"])
+                    if end.get("pin") in {"d", "q"}:
+                        lane = int(end.get("lane", 0))
+                        if not 0 <= lane < width:
+                            raise ValueError(f"REG {cell} lane {lane} is out of range")
+                        new_end = dict(end)
+                        new_end["cell"] = identities[(cell, lane)]
+                        new_end["lane"] = 0
+                        ends.append(new_end)
+                    elif end.get("pin") in {"en", "clk"}:
+                        for lane in range(width):
+                            new_end = dict(end)
+                            new_end["cell"] = identities[(cell, lane)]
+                            new_end["lane"] = 0
+                            ends.append(new_end)
+                    else:
+                        raise ValueError(f"REG {cell}: unknown pin {end.get('pin')!r}")
+                elif raw is not None:
+                    new_end = dict(end)
+                    if end.get("pin") == "d":
+                        new_end["pin"] = "scan_d"
+                    ends.append(new_end)
+                else:
+                    ends.append(end)
+            copy[key] = ends
+        expanded_nets.append(copy)
+    result = dict(netlist)
+    result["cells"] = expanded_cells
+    result["nets"] = expanded_nets + feedback_nets
+    return result
+
+
+def initial_placement(netlist: dict, pdk, *, seed: int = 0) -> Placement:
+    netlist = _expand_registers(pdk, netlist)
+    cells = cells_for(pdk, netlist)
+    site_name, sw, sh = _site(pdk)
+    if any(c.height != sh or c.width % sw for c in cells):
+        bad = [c.macro for c in cells if c.height != sh or c.width % sw]
+        raise ValueError(f"{pdk.name}: cells do not fit CORE site {site_name}: {bad[:3]}")
+    # 70% area utilization, rounded outwards to whole rows/sites.
+    area = sum(c.width * c.height for c in cells)
+    boundary_bits = max((sum(int(port.get("width", 1))
+                             for port in netlist.get(key, ()))
+                         for key in ("inputs", "outputs")), default=0)
+    min_rows = max(1, math.ceil(boundary_bits * sh /
+                                max(1, _boundary_track(pdk)[0])))
+    row_count = max(min_rows, math.ceil(math.sqrt(max(1, area) / 0.70) / sh))
+    sites = max(1, max(c.width // sw for c in cells))
+    used = [0] * row_count
+    for c in cells:
+        target = min(range(row_count), key=lambda i: (used[i], i))
+        used[target] += c.width // sw
+    sites = max(sites, math.ceil(max(used) / 0.70))
+    # Reserve one empty site at the right of every initial row.  This is a
+    # routing escape channel, not a change to cell dimensions or utilization
+    # acceptance; it prevents a leftmost power rail from sealing the ports.
+    sites += 1
+    # A physical core halo contains real LEF substrate/power shapes which
+    # intentionally extend beyond the macro outline at row ends.  Macro
+    # outlines still occupy only the declared rows and sites.
+    width, height = (sites + 2) * sw, (row_count + 2) * sh
+    die = (0, 0, width, height)
+    rows = tuple(Row(f"ROW_{i}", site_name, sw, (i + 1) * sh, sites,
+                     "FS" if i % 2 else "N") for i in range(row_count))
+    rng = np.random.default_rng(seed)
+    order = list(range(len(cells)))
+    rng.shuffle(order)
+    offsets = [sw] * row_count
+    locations = {}
+    for index in order:
+        target = min(range(row_count), key=lambda i: (offsets[i], i))
+        c = cells[index]
+        if offsets[target] + c.width > width:
+            target = min(range(row_count), key=lambda i: (width - offsets[i], i))
+        if offsets[target] + c.width > width:
+            raise ValueError("internal row sizing failed")
+        locations[c.name] = (offsets[target], (target + 1) * sh, "FS" if target % 2 else "N")
+        offsets[target] += c.width
+    placed = tuple(PlacedCell(
+        c, *origin_for_corner(locations[c.name][0], locations[c.name][1],
+                              c.width, c.height, locations[c.name][2]),
+        locations[c.name][2]) for c in cells)
+    try:
+        pins = _pins(pdk, netlist, die, rows, sw, sh, placed)
+    except PlacementError:
+        # A cell touching the left die edge can make every first-metal escape
+        # illegal: its real power/pin shapes leave insufficient room for the
+        # boundary via plus one access wire.  Grow the core by one whole site
+        # and move the complete row origin right with its cells.  This is a
+        # geometry fallback, not a relaxation of any LEF spacing obstruction.
+        halo = sw
+        die = (die[0], die[1], die[2] + halo, die[3])
+        rows = tuple(Row(row.name, row.site, row.x + halo, row.y, row.count,
+                         row.orientation) for row in rows)
+        placed = tuple(PlacedCell(cell.cell, cell.x + halo, cell.y,
+                                  cell.orientation) for cell in placed)
+        pins = _pins(pdk, netlist, die, rows, sw, sh, placed)
+    nets = _nets(netlist, cells, pins)
+    result = Placement(netlist.get("name", "design"), pdk.name, seed, 2000, sw, sh,
+                       die, rows, placed, pins, nets, {}, ())
+    result.metrics = metrics(result)
+    result.history = ({"iteration": 0, "hpwl_2x_dbu": hpwl(result), **congestion(result)},)
+    return result
+
+
+def _nets(netlist, cells, pins):
+    by_name = {c.name: c for c in cells}
+    raw_nets = list(netlist.get("nets", ()))
+    names = [n["name"] for n in raw_nets]
+    if len(set(names)) != len(names):
+        duplicate = next(name for i, name in enumerate(names) if name in names[:i])
+        raise PlacementError(f"duplicate net name {duplicate!r}")
+    valid_pins = {p["name"] for p in pins}
+    result = []
+    for net in sorted(netlist.get("nets", ()), key=lambda n: n["name"]):
+        ends = list(net.get("drivers", ())) + list(net.get("loads", ()))
+        connections = []
+        for end in sorted(ends, key=lambda e: (e.get("cell", "PIN"), e.get("pin", ""), e.get("lane", 0))):
+            if "cell" in end:
+                if end["cell"] not in by_name:
+                    raise ValueError(f"net {net.get('name')}: unknown cell {end['cell']}")
+                c = by_name[end["cell"]]
+                pin = c.pin_map.get(end["pin"], end["pin"])
+                connections.append((c.name, pin))
+            elif end["pin"] in valid_pins:
+                connections.append(("PIN", end["pin"]))
+            else:
+                raise ValueError(f"net {net.get('name')}: undeclared top-level pin {end['pin']!r}")
+        result.append({"name": net["name"], "connections": connections})
+    return tuple(result)
+
+
+def metrics(placement: Placement) -> dict:
+    value = hpwl(placement)
+    return {"hpwl_2x_dbu": value, "hpwl_um": value / (2 * placement.units_per_micron),
+            "congestion": congestion(placement), "validity": validity(placement)}
+
+
+def _history_entry(iteration: int, placed: Placement, value: int) -> dict:
+    return {"iteration": iteration, "hpwl_2x_dbu": value, **congestion(placed)}
+
+
+def optimize(placement: Placement, *, iterations: int | None = None) -> Placement:
+    """Deterministic row-legal annealing of exact HPWL and fixed-point RUDY.
+
+    Both metrics participate in the objective.  Every recorded point is the
+    complete current state, not a cherry-picked per-metric best-so-far, so the
+    history honestly describes improvement (including congestion tradeoffs).
+    """
+    import copy
+    rng = np.random.default_rng(placement.seed)
+    # The optimizer only mutates ``current.cells``.  Copy that one immutable
+    # tuple rather than deep-copying every cell/net/history record whenever a
+    # new best is found (quadratic behaviour on the register-file ladder).
+    current = copy.copy(placement)
+    best_cells = current.cells
+    best_value = hpwl(current)
+    initial_congestion = congestion(current)["estimated_max"]
+    best_cost = best_value + initial_congestion
+    n = len(current.cells)
+    if n < 2:
+        return current
+    iterations = iterations if iterations is not None else min(30000, max(1000, 100 * n))
+    history = []
+    best = copy.copy(current)
+    best.cells = best_cells
+    by_name = {p.cell.name: i for i, p in enumerate(current.cells)}
+    connections = [[by_name[c] if c != "PIN" else "PIN:" + p for c, p in net["connections"]]
+                   for net in current.nets]
+    incident = [[] for _ in current.cells]
+    for ni, net in enumerate(connections):
+        for key in net:
+            if isinstance(key, int):
+                incident[key].append(ni)
+
+    def center(p):
+        box = corner_for_origin(p.x, p.y, p.cell.width, p.cell.height, p.orientation)
+        return box[0] + box[2], box[1] + box[3]
+
+    def net_value(ni: int) -> int:
+        points = []
+        for key in connections[ni]:
+            if isinstance(key, int):
+                p = current.cells[key]
+                points.append(center(p))
+            else:
+                pin = next(p for p in current.pins if "PIN:" + p["name"] == key)
+                points.append((2 * pin["x"], 2 * pin["y"]))
+        if len(points) < 2:
+            return 0
+        xs, ys = zip(*points)
+        return max(xs) - min(xs) + max(ys) - min(ys)
+
+    values = [net_value(i) for i in range(len(connections))]
+    current_value = sum(values)
+
+    # Incremental exact RUDY.  A move touches only its incident nets; copying
+    # the 8x8 fixed-point grid is bounded work even on the register file.
+    from fractions import Fraction
+    bins = 8
+    scale = 1_000_000
+    x0, y0, x1, y1 = current.die_area
+    bin_area = Fraction((x1 - x0) * (y1 - y0), bins * bins)
+
+    def net_spread(ni: int):
+        points = []
+        for key in connections[ni]:
+            if isinstance(key, int):
+                p = current.cells[key]
+                points.append(center(p))
+            else:
+                pin = next(p for p in current.pins if "PIN:" + p["name"] == key)
+                points.append((2 * pin["x"], 2 * pin["y"]))
+        if len(points) < 2:
+            return ()
+        xs, ys = zip(*points)
+        lo_x, hi_x = Fraction(min(xs), 2), Fraction(max(xs), 2)
+        lo_y, hi_y = Fraction(min(ys), 2), Fraction(max(ys), 2)
+        ix0 = max(0, min(bins - 1, int((lo_x - x0) * bins / (x1 - x0))))
+        ix1 = max(0, min(bins - 1, int((hi_x - x0) * bins / (x1 - x0))))
+        iy0 = max(0, min(bins - 1, int((lo_y - y0) * bins / (y1 - y0))))
+        iy1 = max(0, min(bins - 1, int((hi_y - y0) * bins / (y1 - y0))))
+        weight = Fraction((hi_x - lo_x + hi_y - lo_y),
+                          (ix1 - ix0 + 1) * (iy1 - iy0 + 1)) / bin_area
+        return tuple((iy * bins + ix, weight)
+                     for iy in range(iy0, iy1 + 1) for ix in range(ix0, ix1 + 1))
+
+    spreads = [net_spread(i) for i in range(len(connections))]
+    density = [Fraction(0) for _ in range(bins * bins)]
+    for spread in spreads:
+        for index, weight in spread:
+            density[index] += weight
+    current_congestion = int(max(density) * scale)
+    assert current_congestion == initial_congestion
+    history.append(_history_entry(0, best, best_value))
+    for iteration in range(1, iterations + 1):
+        movable = list(current.cells)
+        a, b = rng.choice(n, size=2, replace=False)
+        ca, cb = movable[a], movable[b]
+        movable[a] = PlacedCell(ca.cell, cb.x, cb.y, cb.orientation)
+        movable[b] = PlacedCell(cb.cell, ca.x, ca.y, ca.orientation)
+        if int(rng.integers(2)):
+            i = int(a)
+            c = movable[i]
+            row = int(rng.integers(len(current.rows)))
+            movable[i] = PlacedCell(c.cell, 0, current.rows[row].y,
+                                    current.rows[row].orientation)
+        try:
+            candidate = _repack(current.rows, movable, current.site_width)
+        except ValueError:
+            continue
+        affected = set()
+        for i, (old, new) in enumerate(zip(current.cells, candidate)):
+            if (old.x, old.y) != (new.x, new.y):
+                affected.update(incident[i])
+        old_cells = current.cells
+        current.cells = candidate
+        delta = 0
+        replacements = {}
+        for ni in affected:
+            value = net_value(ni)
+            replacements[ni] = value
+            delta += value - values[ni]
+        value = current_value + delta
+        candidate_density = density.copy()
+        candidate_spreads = {ni: net_spread(ni) for ni in affected}
+        for ni, spread in candidate_spreads.items():
+            for index, weight in spreads[ni]:
+                candidate_density[index] -= weight
+            for index, weight in spread:
+                candidate_density[index] += weight
+        candidate_congestion = int(max(candidate_density) * scale)
+        temperature = max(0.05, (1.0 - iteration / iterations) * 2.0)
+        delta_cost = ((value + candidate_congestion) -
+                      (current_value + current_congestion)) / max(1, 2 * current.units_per_micron)
+        if delta_cost <= 0 or rng.random() < math.exp(-min(700.0, delta_cost / temperature)):
+            current_value = value
+            current_congestion = candidate_congestion
+            density = candidate_density
+            for ni, spread in candidate_spreads.items():
+                spreads[ni] = spread
+            for ni, replacement in replacements.items():
+                values[ni] = replacement
+        else:
+            current.cells = old_cells
+        current_cost = current_value + current_congestion
+        # Never buy HPWL by worsening peak estimated congestion beyond the
+        # legal initial state.  The combined objective still actively seeks
+        # reductions in both terms inside that feasibility envelope.
+        if current_congestion <= initial_congestion and current_cost < best_cost:
+            best_cells = current.cells
+            best_value = current_value
+            best_cost = current_cost
+        if iteration == 1 or iteration % max(1, iterations // 10) == 0 or iteration == iterations:
+            best = copy.copy(current)
+            best.cells = best_cells
+            history.append(_history_entry(iteration, best, best_value))
+    best.metrics = metrics(best)
+    final = _history_entry(iterations, best, hpwl(best))
+    final["final_legalized"] = True
+    best.history = tuple(history + [final])
+    if not best.metrics["validity"]["valid"]:
+        raise PlacementError("optimizer failed to legalize placement")
+    return best
+
+def _repack(rows, cells, sw):
+    grouped = defaultdict(list)
+    # Every optimizer candidate is already on a row origin.  Avoid scanning
+    # every row for every cell on every annealing iteration (the old path was
+    # quadratic in core height on the 952-cell register file).
+    row_at_y = {row.y: i for i, row in enumerate(rows)}
+    for p in cells:
+        box = corner_for_origin(p.x, p.y, p.cell.width, p.cell.height, p.orientation)
+        row = row_at_y.get(box[1])
+        if row is None:
+            row = min(range(len(rows)), key=lambda i: abs(rows[i].y - box[1]))
+        grouped[row].append(p)
+    result = []
+    for i, row in enumerate(rows):
+        offset = row.x
+        for p in sorted(grouped[i], key=lambda p: (corner_for_origin(
+                p.x, p.y, p.cell.width, p.cell.height, p.orientation)[0], p.cell.name)):
+            if offset + p.cell.width > row.x + row.count * sw:
+                raise ValueError("row overflow during legalization")
+            result.append(PlacedCell(
+                p.cell, *origin_for_corner(offset, row.y, p.cell.width,
+                                            p.cell.height, row.orientation),
+                row.orientation))
+            offset += p.cell.width
+    return tuple(sorted(result, key=lambda p: p.cell.name))
+
+
+def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
+          iterations: int | None = None) -> Placement:
+    if isinstance(utilization, bool) or not isinstance(utilization, (int, float)) \
+            or not math.isfinite(utilization) or not 0 < utilization <= 1:
+        raise PlacementError("utilization must be a finite number in (0, 1]")
+    if not isinstance(seed, int) or isinstance(seed, bool):
+        raise PlacementError("seed must be an integer")
+    if iterations is not None and (not isinstance(iterations, int) or isinstance(iterations, bool)
+                                   or iterations < 0):
+        raise PlacementError("iterations must be a non-negative integer")
+    try:
+        initial = initial_placement(netlist, pdk, seed=seed)
+        # Keep the expanded (including per-bit REG) netlist for boundary-pin
+        # regeneration after a utilization resize.  Rebuilding from the raw
+        # netlist would lose REG lane names and feedback connectivity.
+        expanded = _expand_registers(pdk, netlist)
+        # Utilization changes whole-site core capacity without overlaps.
+        if utilization != 0.7:
+            width = max((c.cell.width for c in initial.cells), default=initial.site_width)
+            max_used = 0
+            for row in initial.rows:
+                used = sum(c.cell.width for c in initial.cells
+                           if corner_for_origin(c.x, c.y, c.cell.width, c.cell.height,
+                                                c.orientation)[1] == row.y)
+                max_used = max(max_used, used)
+            row_halo = max((row.x for row in initial.rows), default=0)
+            width = max(width + 2 * row_halo,
+                        int(np.ceil((max_used / utilization + 2 * row_halo) /
+                                    initial.site_width)) * initial.site_width)
+            initial.die_area = (0, 0, width, initial.die_area[3])
+            initial.rows = tuple(Row(r.name, r.site, r.x, r.y,
+                                     (width - 2 * row_halo) // initial.site_width,
+                                     r.orientation) for r in initial.rows)
+            initial.pins = _pins(pdk, expanded, initial.die_area, initial.rows,
+                                 initial.site_width, initial.site_height, initial.cells)
+            initial.metrics = metrics(initial)
+            initial.history = ({"iteration": 0, "hpwl_2x_dbu": hpwl(initial), **congestion(initial)},)
+        return optimize(initial, iterations=iterations)
+    except (ValueError, KeyError) as exc:
+        if isinstance(exc, PlacementError):
+            raise
+        raise PlacementError(str(exc)) from exc

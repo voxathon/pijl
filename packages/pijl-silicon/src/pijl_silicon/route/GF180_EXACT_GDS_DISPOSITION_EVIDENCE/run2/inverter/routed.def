@@ -1,0 +1,19 @@
+VERSION 5.8 ;
+DIVIDERCHAR "/" ;
+BUSBITCHARS "[]" ;
+DESIGN inverter ;
+UNITS DISTANCE MICRONS 2000 ;
+DIEAREA ( 0 0 ) ( 10080 23520 ) ;
+ROW ROW_0 GF018hv5v_mcu_sc7 1120 7840 N DO 7 BY 1 STEP 1120 0 ;
+COMPONENTS 1
+- inverter/3 gf180mcu_fd_sc_mcu7t5v0__inv_1 + PLACED ( 1120 7840 ) N ;
+END COMPONENTS
+PINS 2
+- a + NET __port/inverter/1/0 + DIRECTION INPUT + USE SIGNAL + LAYER Metal1 ( 0 0 ) ( 1 1 ) + PLACED ( 0 11200 ) N ;
+- y + NET __port/inverter/2/0 + DIRECTION OUTPUT + USE SIGNAL + LAYER Metal1 ( 0 0 ) ( 1 1 ) + PLACED ( 10080 12320 ) N ;
+END PINS
+NETS 2
+- __port/inverter/1/0 ( PIN a ) ( inverter/3 I ) + ROUTED Metal1 ( * * ) ( 2865 * ) ;
+- __port/inverter/2/0 ( PIN y ) ( inverter/3 ZN ) + ROUTED Metal1 ( * * ) ( 3980 * ) ;
+END NETS
+END DESIGN

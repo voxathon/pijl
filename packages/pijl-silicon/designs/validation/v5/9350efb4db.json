@@ -1,0 +1,249 @@
+{
+  "version": 5,
+  "format": "pijl-silicon-design-validation-sharded-report",
+  "base_commit": "9350efb4db226c0e16bae1eedd5d2b5a8d8e8c7a",
+  "evidence_only": true,
+  "design_bytes_modified": false,
+  "recorded_utc": "2026-12-17T10:54:30Z",
+  "status": "partial",
+  "prior_valid_report": "designs/validation/v3/0eed8047ef.partial.json",
+  "v4_correction": {
+    "artifact": "designs/validation/v4/0eed8047ef.json",
+    "valid": false,
+    "size_bytes": 119,
+    "sha256": "9423bdf33c86f547f32d66f2146887b6d123428f18785894ead9b95e8d127852",
+    "observed_content": "<2737 chars written to packages/pijl-silicon/designs/validation/v4/0eed8047ef.json; use read_file if you need it again>",
+    "json_tool_result": "Expecting value: line 1 column 1 (char 0)",
+    "disposition": "Invalid evidence: literal tool-output placeholder, not report JSON. Its bytes remain untouched because history is append-only. None of its sky130 or IHP claims are carried into this report as validated evidence.",
+    "publisher_disposition": "Rejected before publication; do not publish v4."
+  },
+  "command_template": "cd packages/pijl-silicon && export UV_PROJECT_ENVIRONMENT=/tmp/pijl-designs-163a-map PDK_ROOT=/opt/pdks PYTHONPATH=$PWD/src; start=$(date +%s); timeout 240s uv run --no-project --with numpy --with scipy python designs/tools/validate_design.py ARTIFACT; rc=$?; end=$(date +%s); echo VALIDATION_EXIT=$rc ELAPSED_S=$((end-start))",
+  "new_runs": [
+    {
+      "artifact": "ripple_adder_4/v3/ihp-sg13g2.json",
+      "artifact_sha256": "2aa23fb428d294bfcc6046d24bc5a3120bcc666bf9f401cdcf6f549badb0f38d",
+      "pdk": "ihp-sg13g2",
+      "timeout_s": 240,
+      "exit": 0,
+      "status": "passed",
+      "elapsed_s": 3,
+      "input_bits": 9,
+      "structural": {
+        "reachable_cells": 20,
+        "total_cells": 20,
+        "reachable_output_bits": 5,
+        "total_output_bits": 5,
+        "multiply_driven_nets": 0
+      },
+      "liberty_evaluated_cells": 20,
+      "whole_design_vectors": 512,
+      "whole_design_method": "exhaustive_liberty_evaluation"
+    },
+    {
+      "artifact": "ripple_adder_8/v3/ihp-sg13g2.json",
+      "artifact_sha256": "b19c7cb6b84c12f174d39b39835153be691f770d091e4872574d6c85025ee551",
+      "pdk": "ihp-sg13g2",
+      "timeout_s": 240,
+      "exit": 0,
+      "status": "passed",
+      "elapsed_s": 2,
+      "input_bits": 17,
+      "structural": {
+        "reachable_cells": 40,
+        "total_cells": 40,
+        "reachable_output_bits": 9,
+        "total_output_bits": 9,
+        "multiply_driven_nets": 0
+      },
+      "liberty_evaluated_cells": 40,
+      "whole_design_vectors": 131072,
+      "whole_design_method": "exhaustive_liberty_evaluation"
+    },
+    {
+      "artifact": "ripple_adder_32/v3/ihp-sg13g2.json",
+      "artifact_sha256": "9ab9717cdc91cf65bc86e244b6780da704071489bece861a0e10ef9787e49b95",
+      "pdk": "ihp-sg13g2",
+      "timeout_s": 240,
+      "exit": 0,
+      "status": "passed",
+      "elapsed_s": 3,
+      "input_bits": 65,
+      "structural": {
+        "reachable_cells": 160,
+        "total_cells": 160,
+        "reachable_output_bits": 33,
+        "total_output_bits": 33,
+        "multiply_driven_nets": 0
+      },
+      "liberty_evaluated_cells": 160,
+      "whole_design_vectors": null,
+      "whole_design_method": null,
+      "scope_note": "Structural reachability and Liberty cell bindings passed. The unchanged 20-input exhaustive limit produced no whole-design vectors; this is not an exhaustive 32-bit adder proof."
+    },
+    {
+      "artifact": "mux_tree/v3/ihp-sg13g2.json",
+      "artifact_sha256": "f25db8302a61981726cfe603215a0734c221bc20340bca24807bbfae05c16921",
+      "pdk": "ihp-sg13g2",
+      "timeout_s": 240,
+      "exit": 0,
+      "status": "passed",
+      "elapsed_s": 3,
+      "input_bits": 6,
+      "structural": {
+        "reachable_cells": 11,
+        "total_cells": 11,
+        "reachable_output_bits": 1,
+        "total_output_bits": 1,
+        "multiply_driven_nets": 0
+      },
+      "liberty_evaluated_cells": 11,
+      "whole_design_vectors": 64,
+      "whole_design_method": "exhaustive_liberty_evaluation"
+    },
+    {
+      "artifact": "decoder/v3/ihp-sg13g2.json",
+      "artifact_sha256": "21b4a9bca8be5f431649840ba307bf589d73a7634665cbf086c8e0e686aaf6d4",
+      "pdk": "ihp-sg13g2",
+      "timeout_s": 240,
+      "exit": 0,
+      "status": "passed",
+      "elapsed_s": 5,
+      "input_bits": 3,
+      "structural": {
+        "reachable_cells": 19,
+        "total_cells": 19,
+        "reachable_output_bits": 8,
+        "total_output_bits": 8,
+        "multiply_driven_nets": 0
+      },
+      "liberty_evaluated_cells": 19,
+      "whole_design_vectors": 8,
+      "whole_design_method": "exhaustive_liberty_evaluation"
+    },
+    {
+      "artifact": "alu/v3/ihp-sg13g2.json",
+      "artifact_sha256": "4a82886faa637808a3bc14ccbc6e90c8a47af0d2583249c1ff7799719e296ed3",
+      "pdk": "ihp-sg13g2",
+      "timeout_s": 240,
+      "exit": 0,
+      "status": "passed",
+      "elapsed_s": 17,
+      "input_bits": 19,
+      "structural": {
+        "reachable_cells": 242,
+        "total_cells": 242,
+        "reachable_output_bits": 9,
+        "total_output_bits": 9,
+        "multiply_driven_nets": 0
+      },
+      "liberty_evaluated_cells": 242,
+      "whole_design_vectors": 524288,
+      "whole_design_method": "exhaustive_liberty_evaluation"
+    }
+  ],
+  "new_run_summary": {
+    "pdk": "ihp-sg13g2",
+    "separate_bounded_invocations": 6,
+    "passed": 6,
+    "failed": 0,
+    "timeouts": 0,
+    "whole_design_vectors": 655944
+  },
+  "ihp_cumulative_from_valid_v3_plus_new_runs": {
+    "passed": 10,
+    "failed": 0,
+    "pending": 0,
+    "timeouts": 1,
+    "total": 11,
+    "passed_artifacts_from_v3": [
+      "inverter/v2/ihp-sg13g2.json",
+      "nand2/v2/ihp-sg13g2.json"
+    ],
+    "passed_artifacts_new": [
+      "ripple_adder_4/v3/ihp-sg13g2.json",
+      "ripple_adder_8/v3/ihp-sg13g2.json",
+      "ripple_adder_32/v3/ihp-sg13g2.json",
+      "mux_tree/v3/ihp-sg13g2.json",
+      "decoder/v3/ihp-sg13g2.json",
+      "alu/v3/ihp-sg13g2.json"
+    ],
+    "not_counted_as_passed": [
+      "half_adder/v3/ihp-sg13g2.json",
+      "full_adder/v3/ihp-sg13g2.json",
+      "register_file/v3/ihp-sg13g2.json"
+    ],
+    "note": "Half-adder and full-adder claims appeared only in invalid v4 and are intentionally not counted. The register-file timeout also appeared only there, but was independently reproduced below; it is not a pass."
+  },
+  "register_file_timeout": {
+    "artifact": "register_file/v3/ihp-sg13g2.json",
+    "artifact_sha256": "41805bb24ce89e7d3cab976cfb12c30555f53b5913b307052e2b6c161e5cc297",
+    "status": "timeout",
+    "exit": 124,
+    "timeout_s": 900,
+    "rerun_in_this_agent": false,
+    "evidence_provenance": "Inherited from designs/validation/v4/0eed8047ef.json, whose report is invalid. This timeout is retained only as an unresolved inherited observation, not promoted to validated pass evidence.",
+    "bottleneck_investigation": {
+      "status": "reproducible_algorithmic_bottleneck_identified",
+      "command": "cd packages/pijl-silicon && export UV_PROJECT_ENVIRONMENT=/tmp/pijl-designs-163a-map PDK_ROOT=/opt/pdks PYTHONPATH=\"$PWD/src:$PWD/designs/tools\"; start=$(date +%s); timeout 75s uv run --no-project --with numpy --with scipy python -c 'import cProfile,runpy,signal,sys; p=cProfile.Profile(); signal.signal(signal.SIGALRM, lambda *_: (p.disable(), p.print_stats(sort=\"cumtime\"), sys.exit(124))); signal.alarm(45); sys.argv=[\"designs/tools/validate_design.py\",\"register_file/v3/ihp-sg13g2.json\"]; p.enable(); runpy.run_path(\"designs/tools/validate_design.py\",run_name=\"__main__\")'; rc=$?; end=$(date +%s); echo \"PROFILE_EXIT=$rc ELAPSED_S=$((end-start)) PROFILE_LIMIT_S=45 OUTER_TIMEOUT_S=75\"",
+      "profile_exit": 124,
+      "profile_elapsed_s": 45,
+      "outer_timeout_s": 75,
+      "scope": "Diagnostic-only cProfile run of the unchanged artifact and unchanged check; interrupted at 45 seconds after two next-register-state calls. It is neither a completed validation nor a passing retry.",
+      "profile_totals": {
+        "function_calls": 20799400,
+        "primitive_calls": 18198006,
+        "cpu_seconds": 45.31
+      },
+      "hotspots": [
+        {
+          "function": "validate_design.py:176 net_value_for_validation",
+          "calls_at_interrupt": 1066,
+          "cumulative_s": 39.301
+        },
+        {
+          "function": "validate_design.py:69 MappedGraph.__init__",
+          "calls_at_interrupt": 1066,
+          "cumulative_s": 17.597
+        },
+        {
+          "function": "validate_design.py:195 MappedGraph.evaluate",
+          "calls_at_interrupt": 1070,
+          "cumulative_s": 17.166
+        },
+        {
+          "function": "validate_design.py:201 net_value",
+          "calls_at_interrupt": 1569662,
+          "cumulative_s": 17.04
+        },
+        {
+          "function": "validate_design.py:257 next_register_states",
+          "calls_completed": 2,
+          "cumulative_s": 39.379
+        }
+      ],
+      "finding": "Each next-register-state call probes every scalar DFF input. net_value_for_validation shallow-copies the full document, reconstructs the entire MappedGraph, and recursively re-evaluates whole cone/output sets for each probe. Profiling reached 1,066 full graph reconstructions and 1,070 evaluations after only two of 72 clock edges. This is repeated graph construction/evaluation, not an IHP model-read failure; Liberty loading was 5.113 seconds once.",
+      "actionable_owner": "Owner of designs/tools/validate_design.py (a future designs/core tooling role)",
+      "recommended_reproduction": "Run the exact diagnostic command above with an unabridged Python profiling script saved outside the repository, or use cProfile with a 45-second alarm, and compare cumulative net_value_for_validation/MappedGraph.__init__ calls. A semantics-preserving fix should cache the settled pre-edge net state and evaluate D input expressions from it rather than constructing a new graph per DFF input; validate all prior passing designs unchanged afterward. No such fix is included here.",
+      "not_done": [
+        "No design or validation-check edit",
+        "No reduced register count or stimulus",
+        "No timeout-to-pass conversion",
+        "No completed 72-cycle IHP register-file validation"
+      ]
+    }
+  },
+  "integrity": {
+    "command": "cd packages/pijl-silicon/designs && sha256sum -c manifest.sha256",
+    "passed": 22,
+    "failed": 0,
+    "scope": "Original v1 generic and macro artifacts; all remained byte-identical."
+  },
+  "notes": [
+    "Every new design validation was a separate 240-second-bounded invocation. Wall-clock durations are integer shell seconds and are not profiling-grade timings.",
+    "One initial invocation attempt used an unexported environment and failed to import pijl_silicon; one used an incorrect designs/designs path. Neither is counted as a design result. The exact successful template above was then used independently for every listed artifact.",
+    "The first profiling attempt omitted designs/tools from PYTHONPATH and failed importing build_ladder. The successful diagnostic command explicitly includes that directory; neither diagnostic attempt altered artifacts or expectations.",
+    "No sky130 result is newly claimed here. Existing valid GF180 and sky130 reports were not edited.",
+    "Logical/export validation only: no physical DRC/LVS, placement/routing, extraction, timing, transistor-level, stage-green, score, oracle-freeze or proctor-sign-off claim.",
+    "No RV32E artifact, reference, benchmark or score is included."
+  ]
+}

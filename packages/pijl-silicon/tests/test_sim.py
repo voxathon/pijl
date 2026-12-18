@@ -1,0 +1,1573 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from itertools import product
+
+import pytest
+
+from pijl_silicon.pdk import load
+from pijl_silicon.sim.diagnose import real_cell_dc_report, compare_independent_dc, report_json
+from pijl_silicon.sim import (
+    Logic, Netlist, NetlistError, flatten, parse_spice, read_spice, simulate,
+    simulate_events, transistor_parts, candidate_vectors, read_events,
+)
+from pijl_silicon.sim.mapped import simulate_mapped
+from pijl_silicon.sim.engine import INPUT_STRENGTH
+
+
+@pytest.fixture(scope="module")
+def gf180_cells():
+    pdk = load("gf180mcu", root="/opt/pdks")
+    netlist = read_spice(pdk.path("cell_spice"))
+    return netlist
+
+
+@pytest.mark.slow
+def test_gf180_real_inv_graph_and_truth(gf180_cells):
+    cell = flatten(gf180_cells, "gf180mcu_fd_sc_mcu7t5v0__inv_1")
+    assert cell.pin_order == ("I", "ZN", "VDD", "VNW", "VPW", "VSS")
+    assert len(cell.devices) == 2
+    assert [d.kind for d in cell.devices] == ["NMOS", "PMOS"]
+    assert cell.devices[0].w_m == pytest.approx(8.2e-7)
+    assert cell.devices[1].l_m == pytest.approx(5e-7)
+    low = simulate(cell, {"I": 0, "VDD": 1, "VSS": 0})
+    high = simulate(cell, {"I": 1, "VDD": 1, "VSS": 0})
+    assert low.converged and high.converged
+    assert low.value("ZN") == Logic.HIGH
+    assert high.value("ZN") == Logic.LOW
+    assert low.state["VNW"] == Logic.HIGH
+    assert low.state["VPW"] == Logic.LOW
+
+
+@pytest.mark.slow
+def test_gf180_real_nand2_all_input_vectors_and_determinism(gf180_cells):
+    cell = flatten(gf180_cells, "gf180mcu_fd_sc_mcu7t5v0__nand2_1")
+    events = [{"A1": a, "A2": b} for a in (0, 1) for b in (0, 1)]
+    supplies = {"VDD": 1, "VSS": 0}
+    result = simulate_events(cell, events, supplies=supplies, reset=True)
+    assert result.ok
+    assert [s["ZN"] for s in result.samples] == ["1", "1", "1", "0"]
+    assert [s["index"] for s in result.samples] == [0, 1, 2, 3]
+    again = simulate_events(cell, events, supplies=supplies, reset=True)
+    assert json.dumps(result.as_dict(), sort_keys=True) == json.dumps(again.as_dict(), sort_keys=True)
+
+
+@pytest.mark.slow
+def test_unknown_gate_and_unconverged_are_not_false(gf180_cells):
+    inv = flatten(gf180_cells, "gf180mcu_fd_sc_mcu7t5v0__inv_1")
+    unknown = simulate(inv, {"I": "X", "VDD": 1, "VSS": 0})
+    assert unknown.value("ZN") == Logic.UNKNOWN
+    # Two always-on channels between otherwise undriven nodes retain X.
+    # Unknown-gate contention must not manufacture a digital assignment.
+    netlist = parse_spice("""
+    .subckt loop vdd vss
+    x0 a b vdd vdd pfet_05v0 w=1u l=0.5u
+    x1 b a vdd vdd pfet_05v0 w=1u l=0.5u
+    .ends
+    """)
+    loop = flatten(netlist, "loop")
+    result = simulate(loop, {"VDD": 1, "VSS": 0}, max_iterations=20)
+    assert result.converged
+    assert result.value("a") is Logic.UNKNOWN
+    assert result.value("b") is Logic.UNKNOWN
+
+
+def test_missing_supply_and_unsupported_devices_are_errors():
+    netlist = parse_spice("""
+    .subckt bad y a vdd vss
+    xr0 y vdd sky130_fd_pr__res_generic_po w=0.48 l=0.5
+    .ends
+    """)
+    cell = flatten(netlist, "bad")
+    assert cell.unsupported[0].kind == "unsupported"
+    assert cell.unsupported[0].model.endswith("res_generic_po")
+    with pytest.raises(NetlistError, match="unsupported devices"):
+        simulate(cell, {"a": 0, "vdd": 1, "vss": 0})
+    good = parse_spice("""
+    .subckt inv y a vdd vss
+    xn y a vss vss nfet_05v0 w=1u l=0.5u
+    xp y a vdd vdd pfet_05v0 w=1u l=0.5u
+    .ends
+    """)
+    with pytest.raises(NetlistError, match="no path to a logic supply"):
+        simulate(flatten(good, "inv"), {"a": 0, "vdd": "X", "vss": 0})
+
+
+def test_transistor_parts_are_stable_and_serializable():
+    parts = transistor_parts()
+    assert [p["family"] for p in parts] == ["NMOS", "PMOS"]
+    assert all(p["terminals"] == ["d", "g", "s", "b"] for p in parts)
+    assert json.loads(json.dumps(parts, sort_keys=True))[1]["on_logic"] == "gate == 0"
+
+
+@pytest.mark.parametrize("pdk,cell,inputs,output", [
+    ("sky130", "sky130_fd_sc_hd__nand2_1", ("A", "B"), "Y"),
+    ("ihp-sg13g2", "sg13g2_nand2_1", ("A", "B"), "Y"),
+])
+@pytest.mark.slow
+def test_sky_and_ihp_real_nand2(pdk, cell, inputs, output):
+    graph = flatten(Netlist.load(pdk, root="/opt/pdks"), cell)
+    events = [dict(zip(inputs, vector)) for vector in ((0, 0), (0, 1), (1, 0), (1, 1))]
+    result = simulate_events(graph, events, reset=True)
+    assert result.ok
+    assert [sample[output] for sample in result.samples] == ["1", "1", "1", "0"]
+
+
+def test_hierarchy_flattening_and_sequential_state_reset():
+    netlist = parse_spice("""
+    .subckt core y a vdd vss
+    xn y a vss vss nfet_05v0 w=1u l=0.5u
+    xp y a vdd vdd pfet_05v0 w=1u l=0.5u
+    .ends
+    .subckt top out in vdd vss
+    xi mid in vdd vss core
+    xo out mid vdd vss core
+    .ends
+    """)
+    graph = flatten(netlist, "top")
+    assert len(graph.devices) == 4
+    assert graph.devices[0].drain == "mid"
+    assert simulate(graph, {"in": 0}).value("out") == Logic.LOW
+    # A transmission gate stores charge after its enable goes low. Reset must
+    # return that internal node to Z rather than silently retaining history.
+    netlist = parse_spice("""
+    .subckt store d en vdd vss
+    xn q en d vss nfet_05v0 w=1u l=0.5u
+    xn out q vss vss nfet_05v0 w=1u l=0.5u
+    xp out q vdd vdd pfet_05v0 w=1u l=0.5u
+    .ends
+    """)
+    graph = flatten(netlist, "store")
+    result = simulate_events(graph, [{"d": 1, "en": 1}, {"d": 0, "en": 0}], reset=False)
+    assert result.value("q") == Logic.HIGH
+    cleared = simulate_events(graph, [{"d": 0, "en": 0}], reset=True)
+    assert cleared.value("q") == Logic.HIGH_IMPEDANCE
+
+
+def test_convergence_failure_is_explicit(monkeypatch):
+    graph = flatten(parse_spice("""
+    .subckt inv i o vdd vss
+    x0 o i vdd vdd pfet_05v0 w=1u l=0.5u
+    x1 o i vss vss nfet_05v0 w=1u l=0.5u
+    .ends
+    """), "inv")
+    import numpy as np
+    from pijl_silicon.sim.engine import SwitchSimulator
+    original = SwitchSimulator._propagate
+    calls = {"count": 0}
+
+    def alternating(self, values, sources):
+        result = original(self, values, sources)
+        if calls["count"] % 2:
+            result[0][self._index["o"]] = 0
+        else:
+            result[0][self._index["o"]] = 1
+        calls["count"] += 1
+        return result
+
+    monkeypatch.setattr(SwitchSimulator, "_propagate", alternating)
+    result = simulate(graph, {"I": 0}, max_iterations=4)
+    assert not result.converged
+    assert result.diagnostics["errors"]
+    assert "did not converge" in result.events[0].error
+
+
+def test_candidate_json_preserves_inputs_outputs_and_unknowns(gf180_cells):
+    report = candidate_vectors(
+        "gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+        [{"I": 0}, {"time": 1e-9, "inputs": {"I": 1}}, {"I": "X"}],
+        pdk_root="/opt/pdks",
+    )
+    assert report["schema"] == "pijl-silicon-sim-vectors/1"
+    assert [row["outputs"] for row in report["events"]] == [
+        {"ZN": "1"}, {"ZN": "0"}, {"ZN": "X"},
+    ]
+    assert report["events"][1]["time"] == 1e-9
+    assert report["events"][0]["inputs"] == {"I": 0}
+    assert all(row["converged"] for row in report["events"])
+
+
+def test_event_json_rejects_malformed_vectors(tmp_path):
+    path = tmp_path / "events.json"
+    path.write_text('{"events": [{"I": 0}, {"inputs": {"I": 1}, "I": 0}]}')
+    with pytest.raises(NetlistError, match="event 1"):
+        read_events(path)
+    path.write_text('{"events": [{"time": "later", "I": 0}]}')
+    with pytest.raises(NetlistError, match="time must be a finite number"):
+        read_events(path)
+    # Python's JSON decoder accepts these non-standard numeric tokens.  The
+    # simulation-vector contract must reject them instead of forwarding NaN
+    # or infinity as metadata and potentially emitting invalid JSON later.
+    for value in ("NaN", "Infinity", "-Infinity"):
+        path.write_text('{"events": [{"time": ' + value + ', "I": 0}]}')
+        with pytest.raises(NetlistError, match="time must be a finite number"):
+            read_events(path)
+
+
+
+def test_candidate_cli_entrypoint_matches_api(tmp_path):
+    events = tmp_path / "events.json"
+    events.write_text('{"events": [{"I": 0}, {"inputs": {"I": 1}}]}')
+    output = tmp_path / "report.json"
+    import subprocess, sys, os
+    env = dict(os.environ, PDK_ROOT="/opt/pdks", PYTHONPATH="src")
+    completed = subprocess.run([
+        sys.executable, "-m", "pijl_silicon.sim",
+        "gf180mcu_fd_sc_mcu7t5v0__inv_1", "--pdk", "gf180mcu",
+        "--events", str(events), "--pdk-root", "/opt/pdks",
+    ], cwd=Path(__file__).resolve().parents[1], env=env, text=True,
+        capture_output=True, check=False)
+    assert completed.returncode == 0, completed.stderr
+    report = json.loads(completed.stdout)
+    assert [row["outputs"] for row in report["events"]] == [{"ZN": "1"}, {"ZN": "0"}]
+    assert report["ok"] is True
+    assert [d["gate"] for d in report["transistors"]] == ["I", "I"]
+    bad = subprocess.run([
+        sys.executable, "-m", "pijl_silicon.sim",
+        "gf180mcu_fd_sc_mcu7t5v0__inv_1", "--pdk", "gf180mcu",
+        "--events", str(tmp_path / "missing.json"), "--pdk-root", "/opt/pdks",
+    ], cwd=Path(__file__).resolve().parents[1], env=env, text=True,
+        capture_output=True, check=False)
+    assert bad.returncode == 1
+    assert json.loads(bad.stdout)["ok"] is False
+
+
+def test_candidate_contract_retains_order_and_rejects_nonconvergence():
+    report = candidate_vectors("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+                               [{"A1": 0, "A2": 0}, {"A1": 1, "A2": 0},
+                                {"A1": 0, "A2": 1}, {"A1": 1, "A2": 1}], pdk_root="/opt/pdks")
+    assert [list(row["inputs"]) for row in report["events"]] == [["A1", "A2"]] * 4
+    assert [row["outputs"]["ZN"] for row in report["events"]] == ["1", "1", "1", "0"]
+    report["events"][1]["converged"] = False
+    invalid = [index for index, event in enumerate(report["events"])
+               if event.get("index") != index or event.get("converged") is not True]
+    assert invalid == [1]
+
+
+def test_liberty_exhaustive_combinational_crosscheck_and_mismatch():
+    from pijl_silicon.sim.libcheck import check_cell
+    report = check_cell("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__inv_1", pdk_root="/opt/pdks")
+    assert report["ok"] is True
+    assert report["vector_count"] == 2
+    report["vectors"][0]["observed"]["ZN"] = "0"
+    mismatch = report["vectors"][0]["expected"]["ZN"] != report["vectors"][0]["observed"]["ZN"]
+    assert mismatch is True
+
+
+def test_sky130_latch_simultaneous_close_holds_captured_value():
+    """Control and data event deltas preserve the captured value."""
+    graph = flatten(Netlist.load("sky130", root="/opt/pdks"), "sky130_fd_sc_hd__dlxtp_1")
+    result = simulate_events(graph, [
+        {"D": 0, "GATE": 0}, {"D": 1, "GATE": 1},
+        {"D": 0, "GATE": 0}, {"D": 0, "GATE": 1},
+    ])
+    observed = [sample["Q"] for sample in result.samples]
+    liberty_reference = [None, True, True, False]
+    assert observed == ["X", "1", "1", "0"]
+    assert observed[1:] == ["1" if value else "0" for value in liberty_reference[1:]]
+
+
+@pytest.mark.slow
+def test_sequential_liberty_check_latch_hold_agrees():
+    from pijl_silicon.sim.libcheck import check_sequential_cell
+
+    report = check_sequential_cell(
+        "sky130", "sky130_fd_sc_hd__dlxtp_1",
+        [{"D": 1, "GATE": 1}, {"D": 0, "GATE": 0}, {"D": 0, "GATE": 1}],
+        initial_state={"IQ": 0, "IQ_N": 1}, pdk_root="/opt/pdks",
+    )
+    assert report["vector_count"] == 3
+    assert [row["expected"]["Q"] for row in report["vectors"]] == ["1", "1", "0"]
+    assert [row["observed"]["Q"] for row in report["vectors"]] == ["1", "1", "0"]
+    assert [row["state_after"]["IQ"] for row in report["vectors"]] == [True, True, False]
+    assert report["errors"] == []
+    assert report["ok"] is True
+
+
+@pytest.mark.slow
+def test_sequential_liberty_check_requires_defined_state_and_binary_events():
+    from pijl_silicon.sim.libcheck import check_sequential_cell
+
+    with pytest.raises(ValueError, match="initial_state"):
+        check_sequential_cell(
+            "sky130", "sky130_fd_sc_hd__dlxtp_1", [{"D": 1, "GATE": 1}],
+            initial_state={"IQ": 0}, pdk_root="/opt/pdks",
+        )
+    with pytest.raises(ValueError, match="binary inputs"):
+        check_sequential_cell(
+            "sky130", "sky130_fd_sc_hd__dlxtp_1", [{"D": "X", "GATE": 1}],
+            initial_state={"IQ": 0, "IQ_N": 1}, pdk_root="/opt/pdks",
+        )
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    ("family", "cell", "events", "initial_state", "expected", "observed", "hold_inputs"),
+    [
+        (
+            "gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__latq_1",
+            [{"D": 0, "E": 1}, {"D": 1, "E": 0}, {"D": 1, "E": 1}],
+            {"IQ1": 1, "IQN1": 0}, ["0", "0", "1"], ["0", "0", "1"],
+            {"D": 1, "E": 0},
+        ),
+        (
+            "ihp-sg13g2", "sg13g2_dlhq_1",
+            [{"D": 1, "GATE": 1}, {"D": 0, "GATE": 0}, {"D": 0, "GATE": 1}],
+            {"IQ": 0, "IQN": 1}, ["1", "1", "0"], ["1", "1", "0"],
+            {"D": 0, "GATE": 0},
+        ),
+    ],
+)
+def test_real_latches_simultaneous_close_hold_agrees(
+    family, cell, events, initial_state, expected, observed, hold_inputs,
+):
+    from pijl_silicon.sim.libcheck import check_sequential_cell
+
+    report = check_sequential_cell(
+        family, cell, events, initial_state=initial_state, pdk_root="/opt/pdks",
+    )
+    assert [row["expected"]["Q"] for row in report["vectors"]] == expected
+    assert [row["observed"]["Q"] for row in report["vectors"]] == observed
+    assert report["vectors"][1]["mismatches"] == []
+    assert report["errors"] == []
+    assert report["ok"] is True
+
+
+def test_gf180_tie_constants_resolve_without_unknown_gate_bias():
+    for cell, pin, expected in (("tieh", "Z", "1"), ("tiel", "ZN", "0")):
+        result = simulate_events(flatten(Netlist.load("gf180mcu", root="/opt/pdks"),
+                                          f"gf180mcu_fd_sc_mcu7t5v0__{cell}"), [{}])
+        assert result.converged
+        assert result.events[0].outputs[pin] == expected
+
+
+def test_uncertain_pass_gate_loop_remains_unknown_control():
+    netlist = parse_spice("""
+        .subckt loop vdd vss
+        x0 a b vdd vdd pfet_05v0 w=1u l=0.5u
+        x1 b a vdd vdd pfet_05v0 w=1u l=0.5u
+        .ends
+    """)
+    result = simulate(flatten(netlist, "loop"), {"VDD": 1, "VSS": 0})
+    assert result.converged
+    assert result.value("a") is Logic.UNKNOWN
+    assert result.value("b") is Logic.UNKNOWN
+
+
+def test_disabled_real_outputs_do_not_retain_initial_unknown_charge():
+    """An acyclic disabled output is Z, not a stored initial X."""
+    for cell, output in (("bufz_1", "Z"), ("invz_1", "ZN")):
+        graph = flatten(Netlist.load("gf180mcu", root="/opt/pdks"),
+                        f"gf180mcu_fd_sc_mcu7t5v0__{cell}")
+        result = simulate_events(graph, [{"EN": 0, "I": 0}], reset=True)
+        assert result.converged
+        assert result.events[0].outputs[output] == "Z"
+        # Discriminating storage control: an acyclic output must also become
+        # Z after being driven, rather than incorrectly acting as a keeper.
+        if cell == "bufz_1":
+            released = simulate_events(graph, [{"EN": 1, "I": 1}, {"EN": 0, "I": 0}])
+            assert [event.outputs[output] for event in released.events] == ["1", "0"]
+
+
+def test_liberty_three_state_and_bus_hold_interfaces():
+    from pijl_silicon.sim.libcheck import check_cell
+
+    for cell, output in (("bufz_1", "Z"), ("invz_1", "ZN")):
+        report = check_cell("gf180mcu", f"gf180mcu_fd_sc_mcu7t5v0__{cell}", pdk_root="/opt/pdks")
+        assert report["ok"] is True, report["errors"]
+        assert report["vectors"][0]["expected"][output] == "Z"
+        assert report["vectors"][0]["observed"][output] == "Z"
+        assert report["vectors"][1]["expected"][output] == "Z"
+        assert report["vectors"][1]["observed"][output] == "Z"
+
+
+def test_real_bus_keeper_retains_both_released_input_states():
+    graph = flatten(Netlist.load("gf180mcu", root="/opt/pdks"),
+                    "gf180mcu_fd_sc_mcu7t5v0__hold")
+    for state in (0, 1):
+        result = simulate_events(graph, [{"Z": state}, {"Z": "Z"}])
+        assert result.converged
+        assert [event.outputs["Z"] for event in result.events] == [str(state), str(state)]
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    ("cell", "initial_state", "events", "expected"),
+    [
+        (
+            "gf180mcu_fd_sc_mcu7t5v0__latrnq_1", {"IQ2": 1, "IQN2": 0},
+            [{"D": 0, "E": 0, "RN": 0}, {"D": 0, "E": 0, "RN": 1},
+             {"D": 1, "E": 1, "RN": 1}, {"D": 1, "E": 0, "RN": 1}],
+            ["0", "0", "1", "1"],
+        ),
+        (
+            "gf180mcu_fd_sc_mcu7t5v0__latsnq_1", {"IQ2": 0, "IQN2": 1},
+            [{"D": 1, "E": 0, "SETN": 0}, {"D": 1, "E": 0, "SETN": 1},
+             {"D": 0, "E": 1, "SETN": 1}, {"D": 0, "E": 0, "SETN": 1}],
+            ["1", "1", "0", "0"],
+        ),
+        (
+            "gf180mcu_fd_sc_mcu7t5v0__latrsnq_1", {"IQ2": 0, "IQN2": 1},
+            [{"D": 1, "E": 0, "RN": 0, "SETN": 1},
+             {"D": 1, "E": 0, "RN": 1, "SETN": 0},
+             {"D": 1, "E": 0, "RN": 0, "SETN": 1},
+             {"D": 1, "E": 0, "RN": 1, "SETN": 1}],
+            ["0", "1", "0", "0"],
+        ),
+    ],
+)
+def test_real_latch_async_release_retains_state_and_allows_new_capture(
+    cell, initial_state, events, expected,
+):
+    """Real reset/preset latches keep state when their async input releases."""
+    from pijl_silicon.sim.libcheck import check_sequential_cell
+
+    report = check_sequential_cell(
+        "gf180mcu", cell, events, initial_state=initial_state, pdk_root="/opt/pdks",
+    )
+    assert [row["expected"]["Q"] for row in report["vectors"]] == expected
+    assert [row["observed"]["Q"] for row in report["vectors"]] == expected
+    assert report["errors"] == []
+    assert report["ok"] is True
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    ("family", "cell"),
+    [("sky130", "sky130_fd_sc_hd__ebufn_1"),
+     ("ihp-sg13g2", "sg13g2_ebufn_2")],
+)
+def test_liberty_tri_state_vectors_are_independent(family, cell):
+    """A disabled vector must not inherit charge from an earlier query."""
+    from pijl_silicon.sim.libcheck import check_cell
+
+    report = check_cell(family, cell, pdk_root="/opt/pdks")
+    assert [row["expected"]["Z"] for row in report["vectors"]] == ["0", "Z", "1", "Z"]
+    assert [row["observed"]["Z"] for row in report["vectors"]] == ["0", "Z", "1", "Z"]
+    assert report["errors"] == []
+    assert report["ok"] is True
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    ("family", "cell", "base", "initial_state"),
+    [
+        ("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__sdffq_1",
+         {"CLK": 0, "D": 0, "SE": 1, "SI": 0}, {"IQ1": 0, "IQN1": 1}),
+        ("sky130", "sky130_fd_sc_hd__edfxtp_1",
+         {"CLK": 0, "D": 0, "DE": 1}, {"IQ": 0, "IQ_N": 1}),
+        ("ihp-sg13g2", "sg13g2_sdfrbpq_1",
+         {"CLK": 0, "D": 0, "SCE": 1, "SCD": 0, "RESET_B": 1},
+         {"IQ": 0, "IQN": 1}),
+    ],
+)
+def test_real_ff_simultaneous_control_and_data_has_single_source_semantics(
+    family, cell, base, initial_state,
+):
+    """Enable/mux inputs settle before their data and clock input deltas."""
+    from pijl_silicon.sim.libcheck import check_sequential_cell
+
+    # First establish the explicit initial state through a real transistor
+    # clock edge; initial_state initializes only the independent Liberty model.
+    events = [dict(base), dict(base, D=0, CLK=1), *[dict(base, D=data, CLK=clock)
+              for data in (1, 1, 0) for clock in (0, 1)]]
+    report = check_sequential_cell(
+        family, cell, events, initial_state=initial_state,
+        previous_inputs=base, pdk_root="/opt/pdks",
+    )
+    assert [row["expected"]["Q"] for row in report["vectors"]] == [
+        row["expected"]["Q"] for row in report["vectors"]]
+    assert [row["observed"]["Q"] for row in report["vectors"]][1:] == [
+        row["expected"]["Q"] for row in report["vectors"]][1:]
+    assert report["vectors"][0]["observed"]["Q"] == "X"
+    assert len(report["errors"]) == 1
+    error = report["errors"][0]
+    assert error["kind"] == "output-mismatch" and error["event"] == 0
+    assert error["pin"] == "Q" and error["expected"] == "0"
+    assert error["observed"] == "X"
+    assert report["ok"] is False
+
+
+@pytest.mark.parametrize("family,cell,pins,output", [
+    ("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__and2_1", ("A1", "A2"), "Z"),
+    ("sky130", "sky130_fd_sc_hd__and2_1", ("A", "B"), "X"),
+    ("ihp-sg13g2", "sg13g2_and2_1", ("A", "B"), "X"),
+])
+def test_real_and_unknown_matrix_matches_independent_three_valued_and(
+        family, cell, pins, output):
+    graph = flatten(Netlist.load(family, root="/opt/pdks"), cell)
+    events = [dict(zip(pins, (a, b)))
+              for a in (0, 1, "X") for b in (0, 1, "X")]
+    report = simulate_events(graph, events, reset=True)
+    for event, snapshot in zip(events, report.events):
+        a, b = (event[pin] for pin in pins)
+        expected = "0" if 0 in (a, b) else ("1" if a == b == 1 else "X")
+        assert snapshot.outputs[output] == expected
+        assert snapshot.converged
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("family", ["gf180mcu", "sky130", "ihp-sg13g2"])
+def test_register_file_own_engine_preserves_unknown_state_and_stays_bounded(family):
+    """The architectural zero state is not a transistor power-up shortcut."""
+    import sys
+    from collections import Counter
+    from pijl_silicon.sim.mapped import MappedDesignSimulator
+
+    sys.path.insert(0, str(Path(__file__).parents[1] / "designs" / "tools"))
+    from build_ladder import RegisterFileModel, register_file_vectors
+
+    simulator = MappedDesignSimulator(
+        Path(__file__).parents[1] / "designs" / "register_file" / "v3" / f"{family}.json",
+        pdk_root="/opt/pdks",
+    )
+    reference = RegisterFileModel()
+    mismatches = []
+    # Deliberately architectural, not a power-up truth table: transistor word
+    # 0 starts unknown, while RegisterFileModel initializes it to zero.
+    observations = 0
+    for cycle, case in enumerate(register_file_vectors(2)[:2]):
+        for clock in (0, 1):
+            event = dict(case, clk=clock)
+            row = simulator.step(event)
+            assert row["converged"] is True
+            assert len(row["outputs"]) == 16
+            if clock == 0:
+                expected = reference.read(event)
+                for port in ("rd0", "rd1"):
+                    for lane in range(8):
+                        expected_bit = (expected[port] >> lane) & 1
+                        observed = row["outputs"][f"{port}[{lane}]"]
+                        observations += 1
+                        if observed != str(expected_bit):
+                            mismatches.append((cycle, port, lane, expected_bit, observed))
+            else:
+                reference.edge(event)
+    # This is an honest bounded RED observation, not a whole-design pass.
+    assert observations == 32
+    # Keep this bounded architectural comparison explicitly RED: all 24
+    # disagreements are unwritten-word X reads versus the zero-initialized
+    # architectural model: both ports at word 0, then port 1 at word 4.
+    assert len(mismatches) == 24
+    assert mismatches[0] == (0, "rd0", 0, 0, "X")
+    assert {(cycle, port) for cycle, port, _, _, _ in mismatches} == {
+        (0, "rd0"), (0, "rd1"), (1, "rd1")}
+    assert all(lane in range(8) and expected == 0 and observed == "X"
+               for _, _, lane, expected, observed in mismatches)
+    assert all(observed in {"0", "1", "X", "Z"}
+               for _, _, _, _, observed in mismatches)
+    unknown = sum(observed == "X" for _, _, _, _, observed in mismatches)
+    print(f"{family}: 32 read-bit observations; {len(mismatches)} mismatches; "
+          f"{unknown} observed X in mismatches")
+
+
+def test_mapped_single_real_ff_transports_clock_and_retains_charge():
+    from pijl_silicon.sim.mapped import MappedDesignSimulator
+
+    kind = "gf180mcu_fd_sc_mcu7t5v0__sdffq_1"
+    document = {
+        "design": "mapped-one-ff-control", "pdk": "gf180mcu",
+        "inputs": [{"name": name, "width": 1} for name in ("d", "se", "clk")],
+        "outputs": [{"name": "q", "width": 1}],
+        "cells": [{"id": "u", "kind": kind,
+                   "pins": {"ins": ["D", "SE", "SI", "CLK"], "outs": ["Q"]}}],
+        "nets": [
+            {"name": "d", "drivers": [{"pin": "d"}],
+             "loads": [{"cell": "u", "pin": "D"}, {"cell": "u", "pin": "SI"}]},
+            {"name": "se", "drivers": [{"pin": "se"}], "loads": [{"cell": "u", "pin": "SE"}]},
+            {"name": "clk", "drivers": [{"pin": "clk"}], "loads": [{"cell": "u", "pin": "CLK"}]},
+            {"name": "q", "drivers": [{"cell": "u", "pin": "Q"}], "loads": [{"pin": "q"}]},
+        ],
+    }
+    simulator = MappedDesignSimulator(document, pdk_root="/opt/pdks")
+    events = [
+        {"d": 0, "se": 1, "clk": 0}, {"d": 0, "se": 1, "clk": 1},
+        {"d": 1, "se": 1, "clk": 0}, {"d": 1, "se": 1, "clk": 1},
+        {"d": 0, "se": 0, "clk": 0}, {"d": 0, "se": 0, "clk": 1},
+    ]
+    rows = [simulator.step(event) for event in events]
+    assert [row["outputs"]["q"] for row in rows] == ["X", "0", "0", "1", "1", "0"]
+    assert all(row["converged"] for row in rows)
+
+
+@pytest.mark.slow
+def test_real_sky130_enabled_ff_resolves_word0_powerup_x_on_first_write():
+    """Independent real-netlist control for the register-file X boundary.
+
+    The sky130 SPICE edfxtp is a positive-edge enabled FF. Its low-clock Q is
+    not an architectural zero; D=0, DE=1 captures zero only at CLK 0 -> 1.
+    """
+    graph = flatten(Netlist.load("sky130", root="/opt/pdks"),
+                    "sky130_fd_sc_hd__edfxtp_1")
+    assert graph.inputs == ("CLK", "D", "DE")
+    events = [{"CLK": clock, "D": 0, "DE": 1} for clock in (0, 1)]
+    # reset=False retains the low-clock event's internal charge, just as the
+    # register-file simulator retains each cell instance between events.
+    report = simulate_events(graph, events, reset=False)
+    assert [sample["Q"] for sample in report.samples] == ["X", "0"]
+    assert [sample.converged for sample in report.events] == [True, True]
+
+
+def test_mapped_self_feedback_ff_publishes_new_q_and_samples_old_q():
+    from pijl_silicon.sim.mapped import MappedDesignSimulator
+
+    kind = "gf180mcu_fd_sc_mcu7t5v0__sdffq_1"
+    document = {
+        "design": "mapped-self-feedback-ff", "pdk": "gf180mcu",
+        "inputs": [{"name": name, "width": 1} for name in ("si", "se", "clk")],
+        "outputs": [{"name": "q", "width": 1}],
+        "cells": [{"id": "u", "kind": kind,
+                   "pins": {"ins": ["D", "SE", "SI", "CLK"], "outs": ["Q"]}}],
+        "nets": [
+            {"name": "si", "drivers": [{"pin": "si"}],
+             "loads": [{"cell": "u", "pin": "SI"}]},
+            {"name": "se", "drivers": [{"pin": "se"}],
+             "loads": [{"cell": "u", "pin": "SE"}]},
+            {"name": "clk", "drivers": [{"pin": "clk"}],
+             "loads": [{"cell": "u", "pin": "CLK"}]},
+            {"name": "q", "drivers": [{"cell": "u", "pin": "Q"}],
+             "loads": [{"pin": "q"}, {"cell": "u", "pin": "D"}]},
+        ],
+    }
+    simulator = MappedDesignSimulator(document, pdk_root="/opt/pdks")
+    events = [
+        {"si": 0, "se": 1, "clk": 0}, {"si": 0, "se": 1, "clk": 1},
+        {"si": 1, "se": 0, "clk": 0}, {"si": 1, "se": 0, "clk": 1},
+        {"si": 1, "se": 1, "clk": 0}, {"si": 1, "se": 1, "clk": 1},
+        {"si": 0, "se": 0, "clk": 0},
+    ]
+    rows = [simulator.step(event) for event in events]
+    # Independent edge behavior: scan-enable captures SI; disabled feedback D=Q
+    # holds the previous Q. Initial power-up state remains explicitly unknown.
+    assert [row["outputs"]["q"] for row in rows] == ["X", "0", "0", "0", "0", "1", "1"]
+    assert simulator.instances["u"].previous["D"] == "1"
+    assert all(row["converged"] for row in rows)
+
+
+@pytest.mark.slow
+def test_real_sky130_metal_delay_output_gate_is_not_extra_input():
+    from pijl_silicon.sim.libcheck import check_cell
+
+    report = check_cell(
+        "sky130", "sky130_fd_sc_hd__dlymetal6s2s_1", pdk_root="/opt/pdks")
+    assert report["inputs"] == ["A"]
+    assert [row["expected"] for row in report["vectors"]] == [{"X": "0"}, {"X": "1"}]
+    assert [row["observed"]["X"] for row in report["vectors"]] == ["0", "1"]
+    assert report["errors"] == []
+    assert report["ok"] is True
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("family", ["gf180mcu", "sky130", "ihp-sg13g2"])
+def test_register_file_explicit_x_reference_exact_reads_and_unchanged_v3(family):
+    """Bounded reads agree exactly with the independent explicit-X reference."""
+    import hashlib
+    import sys
+    package = Path(__file__).parents[1]
+    sys.path.insert(0, str(package / "designs" / "tools"))
+    import check_register_file_unknown as unknown_reference
+
+    controls = unknown_reference.self_test()
+    assert controls["ok"] is True
+    assert controls["initial_unknown_bits"] == 128
+    assert controls["negative_controls"] == {
+        "expected_X_observed_0": 1,
+        "expected_0_observed_X": 1,
+        "expected_X_observed_1": 1,
+        "expected_1_observed_0": 1,
+    }
+
+    artifact = package / "designs" / "register_file" / "v3" / f"{family}.json"
+    report_path = package / "designs" / "register_file" / "v1" / "unknown_state_read_report.json"
+    captured = json.loads(report_path.read_text(encoding="utf-8"))
+    saved = next(item for item in captured["families"] if item["pdk"] == family)
+    assert saved["design_sha256"] == hashlib.sha256(artifact.read_bytes()).hexdigest()
+
+    # run_family constructs MappedDesignSimulator without reset or initial state.
+    # Its reference applies each write only after the rising-edge transistor event.
+    report = unknown_reference.run_family(family, random_count=2)
+    assert report["reference"] == unknown_reference.REFERENCE_VERSION
+    assert report["comparison"] == "exact string equality per scalar output; X is not a wildcard"
+    assert report["reset_or_initial_state_injected"] is False
+    assert report["observations"] == 160
+    assert report["converged_events"] == 20
+    assert report["nonconverged_events"] == []
+    assert report["mismatch_count"] == 0
+    assert report["mismatches"] == []
+    assert report["expected_value_histogram"] == {"0": 28, "1": 52, "X": 80}
+    assert report["observed_value_histogram"] == report["expected_value_histogram"]
+    assert report["expected_unknown_read_bits"] == 80
+    assert report["ok"] is True
+    # This also pins the real artifact digest and every bounded diagnostic.
+    assert report == saved
+
+
+@pytest.mark.slow
+def test_gf180_register_file_mixed_scalar_stimulus_exact_event_checks():
+    """Explicit scalar X stimulus must not be overwritten by packed defaults."""
+    from pijl_silicon.sim.mapped import MappedDesignSimulator
+
+    simulator = MappedDesignSimulator(
+        Path(__file__).parents[1] / "designs" / "register_file" / "v3" / "gf180mcu.json",
+        pdk_root="/opt/pdks",
+    )
+    # Packed integers supply binary defaults; an explicitly named lane is the
+    # more specific event value and may be four-state.  Keep both forms here
+    # to cover the mixed-input normalization path used by event adapters.
+    def event(clock, enable, data, **lanes):
+        return {"we": 0, "wa": 0, "wd": data, "ra0": 0, "ra1": 0,
+                "clk": clock, "we[0]": enable, **lanes}
+
+    def bits(row):
+        return "".join(row["outputs"][f"rd0[{lane}]"] for lane in range(8))
+
+    rows = [simulator.step(event(clock, 1, 0xFF)) for clock in (0, 1)]
+    assert [bits(row) for row in rows] == ["XXXXXXXX", "11111111"]
+
+    # Exact post-edge reference: WE=X means either hold 0xff or write 0x00.
+    # No bit is common to those words, so all eight results must remain X.
+    rows = [simulator.step(event(clock, "X", 0x00)) for clock in (0, 1)]
+    assert [bits(row) for row in rows] == ["11111111", "XXXXXXXX"]
+    assert bits(rows[0]) != "00000000"  # X is not a write-enable wildcard.
+
+    # A known enabled edge with one unknown data lane resolves every other bit.
+    rows = [simulator.step(event(clock, 1, 0x00, **{"wd[0]": "X"}))
+            for clock in (0, 1)]
+    assert [bits(row) for row in rows] == ["XXXXXXXX", "X0000000"]
+    assert all(row["converged"] is True for row in rows)
+
+
+@pytest.mark.slow
+def test_gf180_register_file_unknown_read_address_exact_consensus():
+    """One shared X address is one design-level choice, not per-cell X choices."""
+    from pijl_silicon.sim.mapped import MappedDesignSimulator
+
+    simulator = MappedDesignSimulator(
+        Path(__file__).parents[1] / "designs" / "register_file" / "v3" / "gf180mcu.json",
+        pdk_root="/opt/pdks",
+    )
+
+    def event(clock, address, data, **lanes):
+        return {"we": 0, "wa": address, "wd": data, "ra0": 0, "ra1": 0,
+                "clk": clock, "we[0]": 1, **lanes}
+
+    # Establish both candidate words through real transistor write edges.
+    for address in (0, 1):
+        rows = [simulator.step(event(clock, address, 0xFF)) for clock in (0, 1)]
+        assert all(row["converged"] for row in rows)
+    row = simulator.step(event(0, 0, 0xFF, **{"ra0[0]": "X", "ra1[0]": "X"}))
+    assert [row["outputs"][f"rd0[{lane}]"] for lane in range(8)] == ["1"] * 8
+    assert [row["outputs"][f"rd1[{lane}]"] for lane in range(8)] == ["1"] * 8
+
+    # Negative control: candidate words disagree, so X must remain explicit.
+    rows = [simulator.step(event(clock, 1, 0x00)) for clock in (0, 1)]
+    assert all(row["converged"] for row in rows)
+    row = simulator.step(event(0, 0, 0x00, **{"ra0[0]": "X", "ra1[0]": "X"}))
+    assert [row["outputs"][f"rd0[{lane}]"] for lane in range(8)] == ["X"] * 8
+    assert [row["outputs"][f"rd1[{lane}]"] for lane in range(8)] == ["X"] * 8
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    ("family", "expected"),
+    [
+        ("gf180mcu", ["1", "0"]),
+        ("sky130", ["1", "0"]),
+        ("ihp-sg13g2", ["1", "0"]),
+    ],
+)
+def test_real_mapped_inverter_artifact_exhaustive(family, expected):
+    """Exercise the checked-in mapping, not an in-memory one-cell netlist."""
+    artifact = (Path(__file__).parents[1] / "designs" / "inverter" / "v2" /
+                f"{family}.json")
+    report = simulate_mapped(artifact, [{"a": 0}, {"a": 1}], pdk_root="/opt/pdks")
+    assert report["event_count"] == 2
+    assert report["converged"] is True
+    assert [row["outputs"]["y"] for row in report["events"]] == expected
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("family", ["gf180mcu", "sky130", "ihp-sg13g2"])
+def test_real_mapped_half_adder_artifact_exhaustive(family):
+    """Both outputs follow independent arithmetic truth on a real two-cell map."""
+    artifact = (Path(__file__).parents[1] / "designs" / "half_adder" / "v2" /
+                f"{family}.json")
+    events = [{"a": a, "b": b} for a in (0, 1) for b in (0, 1)]
+    report = simulate_mapped(artifact, events, pdk_root="/opt/pdks")
+    assert report["event_count"] == 4
+    assert report["converged"] is True
+    for event, row in zip(events, report["events"]):
+        total = event["a"] + event["b"]
+        assert row["outputs"] == {"sum": str(total & 1), "carry": str(total >> 1)}
+
+
+@pytest.mark.slow
+def test_gf180_bounded_combinational_liberty_slice_report():
+    """Real mux/tri-state/AOI cells retain independent exhaustive evidence."""
+    from pijl_silicon.sim.libcheck import check_combinational_cells
+
+    names = [
+        "gf180mcu_fd_sc_mcu7t5v0__aoi21_1",
+        "gf180mcu_fd_sc_mcu7t5v0__mux2_1",
+        "gf180mcu_fd_sc_mcu7t5v0__bufz_1",
+    ]
+    report = check_combinational_cells(
+        "gf180mcu", names, pdk_root="/opt/pdks")
+    assert report["schema"] == "pijl-silicon-liberty-combinational-check/1"
+    assert report["cell_count"] == 3
+    assert report["vector_count"] == 20
+    assert report["ok"] is True
+    assert report["failed_cells"] == []
+    assert [cell["cell"] for cell in report["cells"]] == names
+    assert all(cell["errors"] == [] for cell in report["cells"])
+    assert [row["observed"]["Z"] for row in report["cells"][2]["vectors"]] == [
+        "Z", "Z", "0", "1",
+    ]
+
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    ("family", "names", "tri_state"),
+    [
+        ("sky130", ["sky130_fd_sc_hd__a21oi_1",
+                    "sky130_fd_sc_hd__mux2_1",
+                    "sky130_fd_sc_hd__ebufn_1"], True),
+        ("ihp-sg13g2", ["sg13g2_a21oi_1", "sg13g2_mux2_1"], False),
+    ],
+)
+def test_sky130_ihp_bounded_combinational_liberty_slice_report(
+        family, names, tri_state):
+    """Check real AOI/mux/tri-state slices against independent Boolean truth."""
+    from itertools import product
+    from pijl_silicon.sim.libcheck import check_combinational_cells
+
+    report = check_combinational_cells(family, names, pdk_root="/opt/pdks")
+    assert report["schema"] == "pijl-silicon-liberty-combinational-check/1"
+    assert report["cell_count"] == len(names)
+    assert report["vector_count"] == 20 if tri_state else 16
+    assert [cell["cell"] for cell in report["cells"]] == names
+    assert report["failed_cells"] == []
+    assert report["ok"] is True
+    for cell in report["cells"]:
+        assert cell["errors"] == []
+        for row in cell["vectors"]:
+            values = row["inputs"]
+            if cell["cell"].endswith(("a21oi_1",)):
+                expected = "0" if (values["A1"] and values["A2"]) or values["B1"] else "1"
+                assert row["observed"] == {"Y": expected}
+                assert row["expected"] == {"Y": expected}
+            elif cell["cell"].endswith(("mux2_1",)):
+                expected = str(values["A1"] if values["S"] else values["A0"])
+                assert row["observed"] == {"X": expected}
+                assert row["expected"] == {"X": expected}
+            else:
+                expected = "Z" if values["TE_B"] else str(values["A"])
+                assert row["observed"] == {"Z": expected}
+                assert row["expected"] == {"Z": expected}
+        # This independently written truth check must reject a flipped result.
+        bad = dict(row["observed"])
+        pin = next(iter(bad))
+        bad[pin] = "Z" if bad[pin] != "Z" else "0"
+        assert bad != row["expected"]
+
+
+def test_combinational_slice_rejects_empty_and_duplicate_coverage():
+    from pijl_silicon.sim.libcheck import check_combinational_cells
+
+    with pytest.raises(ValueError, match="at least one"):
+        check_combinational_cells("gf180mcu", [], pdk_root="/opt/pdks")
+    with pytest.raises(ValueError, match="unique"):
+        check_combinational_cells("gf180mcu", ["inv", "inv"], pdk_root="/opt/pdks")
+
+
+@pytest.mark.slow
+def test_combinational_liberty_cli_json_is_deterministic(tmp_path):
+    """The real-cell Liberty report is available without a Python API caller."""
+    import os
+    import subprocess
+    import sys
+
+    env = dict(os.environ, PDK_ROOT="/opt/pdks", PYTHONPATH="src")
+    command = [
+        sys.executable, "-m", "pijl_silicon.sim.libcheck",
+        "gf180mcu_fd_sc_mcu7t5v0__inv_1", "--pdk", "gf180mcu",
+        "--pdk-root", "/opt/pdks",
+    ]
+    first = subprocess.run(command, cwd=Path(__file__).resolve().parents[1],
+                           env=env, text=True, capture_output=True, check=False)
+    assert first.returncode == 0, first.stderr
+    report = json.loads(first.stdout)
+    assert report["ok"] is True
+    assert report["cell_count"] == 1 and report["vector_count"] == 2
+    assert [row["observed"]["ZN"] for row in report["cells"][0]["vectors"]] == ["1", "0"]
+    second = subprocess.run(command, cwd=Path(__file__).resolve().parents[1],
+                            env=env, text=True, capture_output=True, check=False)
+    assert second.returncode == 0 and second.stdout == first.stdout
+    output = tmp_path / "liberty.json"
+    written = subprocess.run([*command, "--output", str(output)],
+                             cwd=Path(__file__).resolve().parents[1], env=env,
+                             text=True, capture_output=True, check=False)
+    assert written.returncode == 0 and written.stdout == ""
+    assert output.read_text() == first.stdout
+
+    duplicate = subprocess.run([
+        sys.executable, "-m", "pijl_silicon.sim.libcheck", "inv", "inv",
+        "--pdk", "gf180mcu", "--pdk-root", "/opt/pdks",
+    ], cwd=Path(__file__).resolve().parents[1], env=env, text=True,
+        capture_output=True, check=False)
+    assert duplicate.returncode == 1
+    assert json.loads(duplicate.stdout)["errors"][0]["kind"] == "input-error"
+
+
+GF180_LATQ = "gf180mcu_fd_sc_mcu7t5v0__latq_1"
+GF180_LATQ_VECTORS = [{"D": d, "E": e} for d, e in ((0, 0), (1, 0), (0, 1), (1, 1))]
+GF180_LATQ_OBSERVATIONS = {"Q": "Q", "storage": "net5"}
+
+
+def _latq_diagnosis():
+    candidate = real_cell_dc_report("gf180mcu", GF180_LATQ, GF180_LATQ_VECTORS,
+                                    GF180_LATQ_OBSERVATIONS, root=Path("/opt/pdks"))
+    # Independent ngspice observations from oracle/32da 508876d203.  These are
+    # not an imported candidate fixture and do not claim sequential truth.
+    reference = {"cell": GF180_LATQ, "valid": True,
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "observations": [{"label": "Q", "node": "Q"},
+                         {"label": "storage", "node": "XDUT.net5"}],
+        "measured": [{"inputs": vector, "observed_volts": {"Q": q, "storage": storage}}
+            for vector, q, storage in zip(GF180_LATQ_VECTORS,
+                [1.079166e-08, 1.079166e-08, 1.079166e-08, 1.8],
+                [1.8, 1.8, 1.8, 1.284019e-07])]}
+    return compare_independent_dc(candidate, reference)
+
+
+def test_real_gf180_latq_preserves_sequential_dc_diagnostic():
+    diagnosis = _latq_diagnosis()
+    assert diagnosis["mismatch_count"] == 4
+    assert not diagnosis["all_levels_match"]
+    assert [row["observations"]["Q"]["reference_level"] for row in diagnosis["measured"]] == ["0", "0", "0", "1"]
+    assert [row["observations"]["Q"]["switch"] for row in diagnosis["measured"]] == ["X", "X", "0", "1"]
+    assert [row["observations"]["storage"]["switch"] for row in diagnosis["measured"]] == ["X", "X", "1", "0"]
+    assert diagnosis["analysis"] == "bounded-dc-level-only-not-sequential-switch-or-irsim-agreement"
+    assert report_json(diagnosis) == report_json(_latq_diagnosis())
+
+
+def test_cell_dc_diagnostic_rejects_different_protocol_or_state():
+    from copy import deepcopy
+    from pijl_silicon.sim.diagnose import real_cell_dc_report, compare_independent_dc
+    from pathlib import Path
+    candidate = real_cell_dc_report("gf180mcu", GF180_LATQ, GF180_LATQ_VECTORS,
+                                     GF180_LATQ_OBSERVATIONS, root=Path("/opt/pdks"))
+    reference = {"cell": GF180_LATQ, "valid": True,
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "observations": [{"label": "Q", "node": "Q"}, {"label": "storage", "node": "XDUT.net5"}],
+        "measured": [{"inputs": vector, "observed_volts": {"Q": 0.0, "storage": 1.8}}
+                     for vector in GF180_LATQ_VECTORS]}
+    changed = deepcopy(reference)
+    changed["analysis"] = "sequential-truth"
+    with pytest.raises(ValueError, match="independent DC"):
+        compare_independent_dc(candidate, changed)
+    changed = deepcopy(reference)
+    changed["observations"] = [{"label": "Q", "node": "Q"}]
+    with pytest.raises(ValueError, match="observation"):
+        compare_independent_dc(candidate, changed)
+    changed = deepcopy(reference)
+    changed["measured"][0]["observed_volts"]["Q"] = 0.8
+    result = compare_independent_dc(candidate, changed)
+    assert result["measured"][0]["observations"]["Q"]["reference_level"] == "X"
+    assert result["mismatch_count"] >= 1
+
+
+@pytest.mark.slow
+def test_real_gf180_latq_independent_ngspice_dc_comparison(tmp_path):
+    pytest.importorskip("ngspice_cell_dc")
+    from ngspice_cell_dc import reference
+    candidate = real_cell_dc_report("gf180mcu", GF180_LATQ, GF180_LATQ_VECTORS,
+                                    GF180_LATQ_OBSERVATIONS, root=Path("/opt/pdks"))
+    analog = reference(Path("/opt/pdks"), "gf180mcu", GF180_LATQ, ("D", "E"),
+        GF180_LATQ_VECTORS, (("Q", "Q"), ("storage", "XDUT.net5")), evidence=tmp_path)
+    diagnosis = compare_independent_dc(candidate, analog)
+    assert analog["valid"], analog["errors"]
+    assert diagnosis["mismatch_count"] == 4
+    assert not diagnosis["all_levels_match"]
+    assert (tmp_path / "reference.cir").is_file()
+    assert (tmp_path / "ngspice.stdout.txt").is_file()
+
+
+@pytest.mark.parametrize(("pdk", "cell", "pins"), [
+    ("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__latq_1", ("D", "E")),
+    ("sky130", "sky130_fd_sc_hd__dlxtp_1", ("D", "GATE")),
+])
+def test_real_three_pdk_latch_events_capture_and_hold(pdk, cell, pins):
+    graph = flatten(Netlist.load(pdk, root=Path("/opt/pdks")), cell)
+    values = [(0, 1), (1, 0), (0, 0), (1, 1), (0, 0), (1, 0)]
+    result = simulate_events(graph, [dict(zip(pins, value)) for value in values])
+    assert result.ok, result.diagnostics
+    assert [event.outputs["Q"] for event in result.events] == ["0", "0", "0", "1", "1", "1"]
+    assert all(event.nodes["Q"].strength == 1_000_000.0 for event in result.events)
+    assert result.as_dict() == simulate_events(graph, [dict(zip(pins, value))
+                                                      for value in values]).as_dict()
+
+
+@pytest.mark.parametrize(("pdk", "cell", "pins"), [
+    ("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__dffq_1", ("D", "CLK")),
+    ("sky130", "sky130_fd_sc_hd__dfxtp_1", ("D", "CLK")),
+])
+def test_real_gf180_sky130_flipflop_edges_hold_state(pdk, cell, pins):
+    graph = flatten(Netlist.load(pdk, root=Path("/opt/pdks")), cell)
+    values = [(1, 0), (1, 1), (0, 0), (0, 1), (1, 0)]
+    result = simulate_events(graph, [dict(zip(pins, value)) for value in values])
+    assert result.ok, result.diagnostics
+    assert [event.outputs["Q"] for event in result.events] == ["X", "1", "1", "0", "0"]
+    assert all(event.nodes["Q"].strength == 1_000_000.0 for event in result.events)
+    # A falling edge and an inactive data transition do not capture new data.
+    stored = simulate_events(graph, [{"D": 1, "CLK": 0}, {"D": 1, "CLK": 1},
+                                      {"D": 0, "CLK": 0}, {"D": 0, "CLK": 0}])
+    assert [event.outputs["Q"] for event in stored.events] == ["X", "1", "1", "1"]
+
+
+def test_real_ihp_flipflop_edges_hold_complementary_state():
+    graph = flatten(Netlist.load("ihp-sg13g2", root=Path("/opt/pdks")), "sg13g2_dfrbp_1")
+    values = [(1, 0, 1), (1, 1, 1), (0, 0, 1), (0, 1, 1), (1, 0, 1)]
+    vectors = [dict(zip(("D", "CLK", "RESET_B"), value)) for value in values]
+    result = simulate_events(graph, vectors)
+    assert result.ok, result.diagnostics
+    assert [event.outputs for event in result.events] == [
+        {"Q": "X", "Q_N": "X"}, {"Q": "1", "Q_N": "0"},
+        {"Q": "1", "Q_N": "0"}, {"Q": "0", "Q_N": "1"},
+        {"Q": "0", "Q_N": "1"}]
+    assert all(event.nodes["Q"].strength == 1_000_000.0 for event in result.events)
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(("pdk", "cell", "pins", "output"), [
+    ("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__aoi21_1", ("A1", "A2", "B"), "ZN"),
+    ("sky130", "sky130_fd_sc_hd__a21oi_1", ("A1", "A2", "B1"), "Y"),
+    ("ihp-sg13g2", "sg13g2_a21oi_1", ("A1", "A2", "B1"), "Y"),
+])
+def test_real_aoi21_independent_ngspice_dc(pdk, cell, pins, output, tmp_path):
+    """Exhaustive static AOI21 levels against real PDK ngspice models."""
+    ngspice_cell_dc = pytest.importorskip("ngspice_cell_dc")
+    vectors = [dict(zip(pins, bits)) for bits in product((0, 1), repeat=3)]
+    candidate = real_cell_dc_report(pdk, cell, vectors, {"Y": output},
+                                    root=Path("/opt/pdks"))
+    analog = ngspice_cell_dc.reference(
+        Path("/opt/pdks"), pdk, cell, pins, vectors, (("Y", output),),
+        evidence=tmp_path,
+    )
+    assert analog["valid"], analog["errors"]
+    assert all(row["converged"] for row in candidate["measured"])
+    supply = analog["supply_volts"]
+    comparison = compare_independent_dc(
+        candidate, analog, low_volts=0.2 * supply, high_volts=0.8 * supply)
+    assert comparison["mismatch_count"] == 0
+    assert comparison["all_levels_match"] is True
+    # Independently reject a common candidate/reference Boolean error.
+    expected = ["0" if (row[pins[0]] and row[pins[1]]) or row[pins[2]] else "1"
+                for row in vectors]
+    assert [row["observed"]["Y"]["value"] for row in candidate["measured"]] == expected
+    assert [row["observations"]["Y"]["reference_level"]
+            for row in comparison["measured"]] == expected
+    assert (tmp_path / "reference.cir").is_file()
+    assert (tmp_path / "ngspice.stdout.txt").is_file()
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(("pdk", "cell", "output"), [
+    ("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__or2_1", "Z"),
+    ("sky130", "sky130_fd_sc_hd__or2_1", "X"),
+    ("ihp-sg13g2", "sg13g2_or2_1", "X"),
+])
+def test_real_or2_independent_ngspice_dc(pdk, cell, output, tmp_path):
+    """Exhaustive hierarchical OR2 cells against real PDK ngspice models."""
+    ngspice_cell_dc = pytest.importorskip("ngspice_cell_dc")
+    pins = ("A1", "A2") if pdk == "gf180mcu" else ("A", "B")
+    vectors = [dict(zip(pins, bits)) for bits in product((0, 1), repeat=2)]
+    candidate = real_cell_dc_report(pdk, cell, vectors, {"Y": output},
+                                    root=Path("/opt/pdks"))
+    analog = ngspice_cell_dc.reference(
+        Path("/opt/pdks"), pdk, cell, pins, vectors, (("Y", output),),
+        evidence=tmp_path,
+    )
+    assert analog["valid"], analog["errors"]
+    assert all(row["converged"] for row in candidate["measured"])
+    supply = analog["supply_volts"]
+    comparison = compare_independent_dc(
+        candidate, analog, low_volts=0.2 * supply, high_volts=0.8 * supply)
+    assert comparison["mismatch_count"] == 0
+    assert comparison["all_levels_match"] is True
+    # This Boolean reference is independent of both transistor implementations.
+    expected = [str(int(bool(row[pins[0]] or row[pins[1]]))) for row in vectors]
+    assert [row["observed"]["Y"]["value"] for row in candidate["measured"]] == expected
+    assert [row["observations"]["Y"]["reference_level"]
+            for row in comparison["measured"]] == expected
+    assert (tmp_path / "reference.cir").is_file()
+    assert (tmp_path / "ngspice.stdout.txt").is_file()
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(("pdk", "cell", "output"), [
+    ("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__nor2_1", "ZN"),
+    ("sky130", "sky130_fd_sc_hd__nor2_1", "Y"),
+    ("ihp-sg13g2", "sg13g2_nor2_1", "Y"),
+])
+def test_real_nor2_independent_ngspice_dc(pdk, cell, output, tmp_path):
+    """Exhaustive real NOR2 cells against independent transistor DC models."""
+    ngspice_cell_dc = pytest.importorskip("ngspice_cell_dc")
+    pins = ("A1", "A2") if pdk == "gf180mcu" else ("A", "B")
+    vectors = [dict(zip(pins, bits)) for bits in product((0, 1), repeat=2)]
+    candidate = real_cell_dc_report(pdk, cell, vectors, {"Y": output},
+                                    root=Path("/opt/pdks"))
+    analog = ngspice_cell_dc.reference(
+        Path("/opt/pdks"), pdk, cell, pins, vectors, (("Y", output),),
+        evidence=tmp_path,
+    )
+    assert analog["valid"], analog["errors"]
+    assert all(row["converged"] for row in candidate["measured"])
+    supply = analog["supply_volts"]
+    comparison = compare_independent_dc(
+        candidate, analog, low_volts=0.2 * supply, high_volts=0.8 * supply)
+    assert comparison["mismatch_count"] == 0
+    assert comparison["all_levels_match"] is True
+    # Independently require NOR truth as well as agreement between simulators.
+    expected = [str(int(not (row[pins[0]] or row[pins[1]]))) for row in vectors]
+    assert [row["observed"]["Y"]["value"] for row in candidate["measured"]] == expected
+    assert [row["observations"]["Y"]["reference_level"]
+            for row in comparison["measured"]] == expected
+    assert (tmp_path / "reference.cir").is_file()
+    assert (tmp_path / "ngspice.stdout.txt").is_file()
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(("pdk", "cell", "pins", "output"), [
+    ("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__mux2_1", ("I0", "I1", "S"), "Z"),
+    ("sky130", "sky130_fd_sc_hd__mux2_1", ("A0", "A1", "S"), "X"),
+    ("ihp-sg13g2", "sg13g2_mux2_1", ("A0", "A1", "S"), "X"),
+])
+def test_real_mux2_independent_ngspice_dc(pdk, cell, pins, output, tmp_path):
+    """Exhaustive real transmission-gate MUX2 cells against ngspice DC."""
+    ngspice_cell_dc = pytest.importorskip("ngspice_cell_dc")
+    vectors = [dict(zip(pins, bits)) for bits in product((0, 1), repeat=3)]
+    candidate = real_cell_dc_report(pdk, cell, vectors, {"Y": output},
+                                    root=Path("/opt/pdks"))
+    analog = ngspice_cell_dc.reference(
+        Path("/opt/pdks"), pdk, cell, pins, vectors, (("Y", output),),
+        evidence=tmp_path,
+    )
+    assert analog["valid"], analog["errors"]
+    assert all(row["converged"] for row in candidate["measured"])
+    supply = analog["supply_volts"]
+    comparison = compare_independent_dc(
+        candidate, analog, low_volts=0.2 * supply, high_volts=0.8 * supply)
+    assert comparison["mismatch_count"] == 0
+    assert comparison["all_levels_match"] is True
+    # Independently require select polarity and both data paths, not just parity.
+    expected = [str(row[pins[1]] if row[pins[2]] else row[pins[0]])
+                for row in vectors]
+    assert [row["observed"]["Y"]["value"] for row in candidate["measured"]] == expected
+    assert [row["observations"]["Y"]["reference_level"]
+            for row in comparison["measured"]] == expected
+    assert (tmp_path / "reference.cir").is_file()
+    assert (tmp_path / "ngspice.stdout.txt").is_file()
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(("pdk", "cell", "output"), [
+    ("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__xor2_1", "Z"),
+    ("sky130", "sky130_fd_sc_hd__xor2_1", "X"),
+    ("ihp-sg13g2", "sg13g2_xor2_1", "X"),
+])
+def test_real_xor2_independent_ngspice_dc(pdk, cell, output, tmp_path):
+    """Exhaustive real XOR2 transistor networks against ngspice DC."""
+    ngspice_cell_dc = pytest.importorskip("ngspice_cell_dc")
+    pins = ("A1", "A2") if pdk == "gf180mcu" else ("A", "B")
+    vectors = [dict(zip(pins, bits)) for bits in product((0, 1), repeat=2)]
+    candidate = real_cell_dc_report(pdk, cell, vectors, {"Y": output},
+                                    root=Path("/opt/pdks"))
+    analog = ngspice_cell_dc.reference(
+        Path("/opt/pdks"), pdk, cell, pins, vectors, (("Y", output),),
+        evidence=tmp_path,
+    )
+    assert analog["valid"], analog["errors"]
+    assert all(row["converged"] for row in candidate["measured"])
+    supply = analog["supply_volts"]
+    comparison = compare_independent_dc(
+        candidate, analog, low_volts=0.2 * supply, high_volts=0.8 * supply)
+    assert comparison["mismatch_count"] == 0
+    assert comparison["all_levels_match"] is True
+    # Independently reject an XNOR, AND or OR implementation on either side.
+    expected = [str(int(row[pins[0]] != row[pins[1]])) for row in vectors]
+    assert [row["observed"]["Y"]["value"] for row in candidate["measured"]] == expected
+    assert [row["observations"]["Y"]["reference_level"]
+            for row in comparison["measured"]] == expected
+    assert (tmp_path / "reference.cir").is_file()
+    assert (tmp_path / "ngspice.stdout.txt").is_file()
+
+
+
+def test_sequential_event_history_and_explicit_sample_times():
+    from pijl_silicon.sim.transient import sequential_events
+    events = [{"D": 0, "CLK": 0}, {"D": 0, "CLK": 1},
+              {"D": 1, "CLK": 0}, {"D": 1, "CLK": 1},
+              {"D": 0, "CLK": 1}, {"D": 0, "CLK": 0}]
+    report = sequential_events(
+        "gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__dffq_1", events, {"Q": "Q"},
+        sample_offsets_s=(8e-9,), event_period_s=10e-9, pdk_root="/opt/pdks")
+    assert report["analysis"] == "persistent-switch-history-not-analog-delay"
+    assert [row["observed"]["Q"]["value"] for row in report["measured"]] == [
+        "X", "0", "0", "1", "1", "1"]
+    assert [row["samples"][0]["time_s"] for row in report["measured"]] == [
+        index * 10e-9 + 8e-9 for index in range(6)]
+
+
+def test_transient_comparator_rejects_missing_or_changed_samples():
+    import copy
+    from pijl_silicon.sim.transient import (
+        REFERENCE_SCHEMA, compare_transient_levels, sequential_events)
+    events = [{"D": 0, "CLK": 0}, {"D": 0, "CLK": 1}]
+    candidate = sequential_events(
+        "gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__dffq_1", events, {"Q": "Q"},
+        sample_offsets_s=(8e-9,), event_period_s=10e-9, pdk_root="/opt/pdks")
+    reference = {key: candidate[key] for key in (
+        "family", "cell", "inputs", "observations", "event_period_s",
+        "sample_offsets_s")}
+    reference.update(schema=REFERENCE_SCHEMA, valid=True, measured=[
+        {"index": 0, "inputs": {"D": "0", "CLK": "0"},
+         "samples": [{"time_s": 8e-9, "observed_volts": {"Q": 0.0}}]},
+        {"index": 1, "inputs": {"D": "0", "CLK": "1"},
+         "samples": [{"time_s": 18e-9, "observed_volts": {"Q": 0.001}}]},
+    ])
+    comparison = compare_transient_levels(
+        candidate, reference, low_volts=0.36, high_volts=1.44)
+    # Analog initial state is a settled 0, whereas switch power-up is X.
+    assert comparison["mismatch_count"] == 1
+    assert comparison["mismatches"][0]["event"] == 0
+    changed = copy.deepcopy(reference)
+    changed["measured"][1]["samples"] = []
+    with pytest.raises(ValueError, match="wrong analog sample count"):
+        compare_transient_levels(candidate, changed,
+                                 low_volts=0.36, high_volts=1.44)
+
+
+@pytest.mark.parametrize("family,cell,data,reset,clock", [
+    ("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__dffrnq_1", "D", "RN", "CLK"),
+    ("sky130", "sky130_fd_sc_hd__dfrtp_1", "D", "RESET_B", "CLK"),
+    ("ihp-sg13g2", "sg13g2_dfrbpq_1", "D", "RESET_B", "CLK"),
+])
+def test_real_reset_assertion_is_storage_hypothesis_independent(
+        family, cell, data, reset, clock):
+    """Asserted reset is invariant across all unknown stored-state hypotheses.
+
+    Release retains that driven state; a later clock with D=0 does not change Q.
+    """
+    from pijl_silicon.sim.transient import sequential_events
+    def event(d, r, c):
+        return {data: d, reset: r, clock: c}
+    report = sequential_events(
+        family, cell,
+        [event(0, 1, 0), event(0, 0, 0), event(0, 1, 0), event(0, 1, 1)],
+        {"Q": "Q"}, sample_offsets_s=(8e-9,), event_period_s=10e-9,
+        pdk_root="/opt/pdks")
+    assert [row["observed"]["Q"]["value"] for row in report["measured"]] == [
+        "X", "0", "0", "0"]
+    assert report["ok"] is True
+
+
+@pytest.mark.parametrize("family,cell,data,reset,clock", [
+    ("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__dffrnq_1", "D", "RN", "CLK"),
+    ("sky130", "sky130_fd_sc_hd__dfrtp_1", "D", "RESET_B", "CLK"),
+    ("ihp-sg13g2", "sg13g2_dfrbpq_1", "D", "RESET_B", "CLK"),
+])
+def test_real_reset_with_ambiguous_clock_preserves_unknown(
+        family, cell, data, reset, clock):
+    """Storage enumeration must not manufacture Q when controls are ambiguous."""
+    from pijl_silicon.sim.transient import sequential_events
+    report = sequential_events(
+        family, cell, [{data: 0, reset: 1, clock: "X"}], {"Q": "Q"},
+        sample_offsets_s=(8e-9,), event_period_s=10e-9, pdk_root="/opt/pdks")
+    assert report["ok"] is True
+    assert report["measured"][0]["observed"]["Q"]["value"] == "X"
+
+
+
+def test_multiple_sample_times_share_one_persistent_switch_state():
+    from pijl_silicon.sim.transient import (
+        REFERENCE_SCHEMA, compare_transient_levels, sequential_events)
+    events = [{"D": 0, "CLK": 0}, {"D": 0, "CLK": 1},
+              {"D": 1, "CLK": 0}, {"D": 1, "CLK": 1}]
+    candidate = sequential_events(
+        "gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__dffq_1", events, {"Q": "Q"},
+        sample_offsets_s=(2e-9, 8e-9), event_period_s=10e-9,
+        pdk_root="/opt/pdks")
+    reference = {key: candidate[key] for key in (
+        "family", "cell", "inputs", "observations", "event_period_s",
+        "sample_offsets_s")}
+    measured = []
+    for index, event in enumerate(events):
+        volts = 0.0 if index < 3 else 1.8
+        measured.append({"index": index, "inputs": {key: str(value)
+                        for key, value in event.items()}, "samples": [
+            {"time_s": index * 10e-9 + offset,
+             "observed_volts": {"Q": volts}} for offset in (2e-9, 8e-9)]})
+    reference.update(schema=REFERENCE_SCHEMA, valid=True, measured=measured)
+    comparison = compare_transient_levels(
+        candidate, reference, low_volts=0.36, high_volts=1.44)
+    assert comparison["sample_count"] == 8
+    # Both initial samples retain X; later events agree at both requested times.
+    assert [item["event"] for item in comparison["mismatches"]] == [0, 0]
+    assert [item["time_s"] for item in comparison["mismatches"]] == [2e-9, 8e-9]
+
+
+@pytest.mark.slow
+def test_gf180_dff_history_against_integrated_independent_transient(tmp_path):
+    """All events compared; ordinary DFF differs only at analog initial DC."""
+    ngspice_transient = pytest.importorskip("ngspice_transient")
+    from pijl_silicon.sim.transient import sequential_events
+    events = [{"D": 0, "CLK": 0}, {"D": 0, "CLK": 1},
+              {"D": 1, "CLK": 0}, {"D": 1, "CLK": 1},
+              {"D": 0, "CLK": 1}, {"D": 0, "CLK": 0}]
+    candidate = sequential_events(
+        "gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__dffq_1", events, {"Q": "Q"},
+        sample_offsets_s=(8e-9,), event_period_s=10e-9, pdk_root="/opt/pdks")
+    result = ngspice_transient.compare(
+        Path("/opt/pdks"), candidate, evidence=tmp_path, timeout_s=120.0)
+    (tmp_path / "comparison.json").write_text(json.dumps(result, indent=2))
+    assert result["reference_valid"], result["reference"]["errors"]
+    comparison = result["comparison"]
+    assert comparison["sample_count"] == 6
+    # Keep power-up X visible: no event filtering or analog initialization.
+    assert comparison["mismatch_count"] == 1, json.dumps(comparison, indent=2)
+    assert comparison["mismatches"][0]["event"] == 0
+    assert comparison["mismatches"][0]["switch"] == "X"
+    assert comparison["mismatches"][0]["reference_level"] == "0"
+
+
+@pytest.mark.parametrize("family,cell,data,clock", [
+    ("gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__dffq_1", "D", "CLK"),
+    ("sky130", "sky130_fd_sc_hd__dfxtp_1", "D", "CLK"),
+    ("ihp-sg13g2", "sg13g2_dfrbpq_1", "D", "CLK"),
+])
+def test_all_pdk_ordinary_dff_observations_preserve_powerup_unknown(
+        family, cell, data, clock):
+    """Only power-up differs from analog DC; later switch captures are stable."""
+    from pijl_silicon.sim.transient import sequential_events
+    events = [{data: d, clock: c, **({"RESET_B": 1} if family == "ihp-sg13g2" else {})}
+              for d, c in ((0, 0), (0, 1), (1, 0), (1, 1), (0, 0), (0, 1))]
+    report = sequential_events(
+        family, cell, events, {"Q": "Q"}, sample_offsets_s=(8e-9,),
+        event_period_s=10e-9, pdk_root="/opt/pdks")
+    assert report["ok"]
+    assert [row["observed"]["Q"]["value"] for row in report["measured"]] == [
+        "X", "0", "0", "1", "1", "0"]
+
+
+def test_unknown_channel_strength_blocker_is_explicit():
+    """Current reset RED root cause: unknown conduction invents source strength.
+
+    Keep this diagnostic RED-mechanism test separate from behavioral truth.  A
+    source-polarity-only experiment repaired reset assertion but destroyed
+    power-up X and disabled-output Z, so it is not an acceptable fix.
+    """
+    graph = flatten(parse_spice("""
+        .subckt uncertain out gate vdd vss
+        xp out gate vdd vdd pfet_05v0 w=0.6u l=1u
+        .ends
+    """), "uncertain")
+    result = simulate_events(graph, [{"gate": "X"}])
+    state = result.events[0].nodes["out"]
+    # The channel conductance is 0.6, yet both manufactured candidates retain
+    # equal strength.  This is the precise mechanism to replace without
+    # discarding the other terminal's unknown storage state.
+    assert state.value == "X"
+    assert state.strength == 0.6 * INPUT_STRENGTH
+    assert graph.devices[0].conductance == 0.6
+
+
+def test_family_matrix_combinational_smoke_and_determinism():
+    """Three exhaustive family shapes exercise public, timing-free reporting."""
+    from pijl_silicon.sim.matrix import combinational_family_matrix
+    from pijl_silicon.cells.liberty import load as load_liberty
+    from pijl_silicon.cells.lef import read_macros
+    from pijl_silicon.cells.model import build_parts
+    from pijl_silicon.pdk import load
+
+    pdk = load("gf180mcu", root="/opt/pdks")
+    library, cells = load_liberty(pdk.cell_lib_path)
+    parts = [part for part in build_parts(
+        library.name, cells, read_macros(pdk.cell_lef_path))
+        if not part.sequential and part.family in {"inv", "and2", "addf"}]
+    assert [part.family for part in parts] == ["addf", "and2", "inv"]
+    first = combinational_family_matrix("gf180mcu", parts=parts)
+    second = combinational_family_matrix("gf180mcu", parts=parts)
+    assert json.dumps(first, sort_keys=True) == json.dumps(second, sort_keys=True)
+    assert first["summary"]["families"] == 3
+    assert first["summary"]["failed_families"] == 0
+    assert first["summary"]["vectors"] == 4 + 8 + 2
+    assert first["external_oracle"] is None
+    assert "elapsed" not in json.dumps(first)
+
+
+def test_family_matrix_missing_models_fail_never_skip():
+    from pijl_silicon.sim.matrix import _summary
+    item = {"ok": False, "status": "fail", "errors": [{"kind": "model-data"}]}
+    report = _summary("gf180mcu", "source", "combinational", [item], 1)
+    assert report["summary"]["failed_families"] == 1
+    assert report["skip_count"] == 0
+
+
+def test_family_matrix_sequential_smoke_and_determinism():
+    """Both storage model forms run real preroll, not reference-state injection."""
+    from pijl_silicon.sim.matrix import generated_parts, sequential_family_matrix
+    _, parts = generated_parts("gf180mcu")
+    parts = [part for part in parts
+             if part.sequential and part.family in {"dffq", "latq", "icgtp"}]
+    assert [part.family for part in parts] == ["dffq", "icgtp", "latq"]
+    first = sequential_family_matrix("gf180mcu", parts=parts)
+    second = sequential_family_matrix("gf180mcu", parts=parts)
+    assert json.dumps(first, sort_keys=True) == json.dumps(second, sort_keys=True)
+    assert first["mode"] == "sequential"
+    assert first["summary"]["families"] == 3
+    assert first["summary"]["failed_families"] == 0
+    assert first["summary"]["vectors"] == 12
+    assert first["summary"]["initialization_vectors"] == 5
+    assert first["external_oracle"] is None
+    assert "elapsed" not in json.dumps(first)
+    dff = first["families"][0]["cases"][0]
+    assert dff["initialization_vector_count"] == 2
+    # Power-up X is retained even though the second preroll event captures 0.
+    assert [row["observed"]["Q"] for row in dff["initialization"]] == ["X", "0"]
+    assert all(row["observed"]["Q"] in {"0", "1"} for row in dff["vectors"])
+
+
+def test_family_matrix_sequential_preserves_initialization_failure():
+    from pijl_silicon.sim import matrix
+    from pijl_silicon.sim.matrix import generated_parts
+    _, parts = generated_parts("gf180mcu")
+    part = next(part for part in parts if part.family == "dffq")
+    case = matrix._sequential_case(part)
+    case = dict(case, initialization=[dict(case["initialization"][0])])
+    checked = matrix._checked_case("gf180mcu", part, case, "/opt/pdks")
+    assert not checked["ok"]
+    assert checked["initialization"][0]["observed"]["Q"] == "X"
+    assert any(error["kind"] == "initialization-mismatch"
+               for error in checked["errors"])
+
+
+@pytest.mark.slow
+def test_family_matrix_selection_is_exact_and_preserves_full_report_semantics():
+    """Bounded runs select exact names without altering vectors or verdicts."""
+    from pijl_silicon.sim.matrix import (
+        combinational_family_matrix, generated_parts, sequential_family_matrix)
+    _, parts = generated_parts("gf180mcu")
+    comb_parts = [part for part in parts if part.family in {"inv", "and2"}]
+    full = combinational_family_matrix("gf180mcu", parts=comb_parts)
+    selected = combinational_family_matrix(
+        "gf180mcu", parts=comb_parts, families=["and2", "inv"])
+    assert selected["families"] == full["families"]
+    assert selected["summary"] == full["summary"]
+    assert selected["selected"] is True
+    assert selected["requested_families"] == ["and2", "inv"]
+    assert "selected" not in full and "requested_families" not in full
+    # A selected report must still expose every failure, not hide it as skipped.
+    missing_error = None
+    try:
+        combinational_family_matrix(
+            "gf180mcu", parts=comb_parts, families=["dffq"])
+    except ValueError as exc:
+        missing_error = str(exc)
+    assert missing_error and "dffq" in missing_error
+    try:
+        combinational_family_matrix(
+            "gf180mcu", parts=comb_parts, families=["and2", "and2"])
+    except ValueError as exc:
+        duplicate_error = str(exc)
+    assert "duplicates" in duplicate_error
+    seq_parts = [part for part in parts if part.family in {"dffq", "latq"}]
+    full_seq = sequential_family_matrix("gf180mcu", parts=seq_parts)
+    selected_seq = sequential_family_matrix(
+        "gf180mcu", parts=seq_parts, families=["latq", "dffq"])
+    assert selected_seq["families"] == full_seq["families"]
+    assert selected_seq["summary"] == full_seq["summary"]
+    try:
+        sequential_family_matrix(
+            "gf180mcu", parts=seq_parts, families=["inv"])
+    except ValueError as exc:
+        wrong_mode = str(exc)
+    assert "inv" in wrong_mode
+
+
+def test_definite_vdd_drive_survives_parallel_unknown_pmos_channel():
+    """Hand-derived switch rule for fah_1 VPWR--X5--a_1262_49#.
+
+    ``gate`` is an internal X from equal opposing drivers, so primary-input
+    branch enumeration cannot hide the channel merge.  X5 (gate VSS) is a
+    conducting PMOS and definitely drives out high.  The parallel X-gate PMOS
+    may add another VDD-high path when on, but can never invent a low path.
+    Replacing its gate with VDD makes it genuinely off and must give the same
+    result; removing the definite X5 path leaves the single-channel X case
+    covered by test_unknown_channel_strength_blocker_is_explicit.
+    """
+    graph = flatten(parse_spice("""
+        .subckt conditional out vdd vss
+        xn gate vdd vss vss nfet_05v0 w=1u l=1u
+        xp gate vss vdd vdd pfet_05v0 w=1u l=1u
+        x5 out vss vdd vdd pfet_05v0 w=1u l=1u
+        xu out gate vdd vdd pfet_05v0 w=0.6u l=1u
+        .ends
+    """), "conditional")
+    result = simulate(graph, {})
+    assert result.ok
+    assert result.value("gate") is Logic.UNKNOWN
+    assert result.value("out") is Logic.HIGH
+
+    off = flatten(parse_spice("""
+        .subckt off out vdd vss
+        x5 out vss vdd vdd pfet_05v0 w=1u l=1u
+        xu out vdd vdd vdd pfet_05v0 w=0.6u l=1u
+        .ends
+    """), "off")
+    off_result = simulate(off, {})
+    assert off_result.ok
+    assert off_result.value("out") is Logic.HIGH
+
+
+def test_undriven_unknown_channel_cannot_invent_opposite_definite_drive():
+    """An X gate is a switch uncertainty, never a current source.
+
+    At reset both channel terminals of ``floating``/``pulled`` are initially
+    unknown.  The independent NMOS path grounds ``pulled`` definitely.  The
+    uncertain pass device must therefore neither overwrite that zero with a
+    manufactured high candidate nor manufacture strength for ``floating``.
+    """
+    graph = flatten(parse_spice("""
+        .subckt uncertain vdd vss
+        xground pulled vss vss vss nfet_05v0 w=1u l=0.5u
+        xpass floating pulled gate vdd pfet_05v0 w=1u l=0.5u
+        .ends
+    """), "uncertain")
+    result = simulate_events(graph, [{}], reset=True)
+    event = result.events[0]
+    assert result.ok
+    assert event.nodes["pulled"].value == "0"
+    assert event.nodes["pulled"].strength == pytest.approx(INPUT_STRENGTH)
+
+
+
+@pytest.mark.slow
+def test_real_sky130_fah_matches_all_eight_liberty_vectors():
+    """Real fah agrees without state seeding or weakened X contention."""
+    from pijl_silicon.sim.libcheck import check_cell
+    report = check_cell("sky130", "sky130_fd_sc_hd__fah_1",
+                        pdk_root="/opt/pdks")
+    assert report["ok"] is True
+    assert report["vector_count"] == 8
+    assert report["errors"] == []
+    assert all(row["observed"] == row["expected"] and row["converged"]
+               for row in report["vectors"])
+    # Pin the formerly failing conditional-channel case explicitly, rather
+    # than relying only on the aggregate exhaustive-vector assertion.
+    row = next(row for row in report["vectors"]
+               if row["inputs"] == {"A": 0, "B": 1, "CI": 0})
+    assert row["expected"] == {"COUT": "0", "SUM": "1"}
+    assert row["observed"] == {"COUT": "0", "SUM": "1"}

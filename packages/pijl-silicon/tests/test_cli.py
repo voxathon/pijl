@@ -1,0 +1,369 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from pijl_silicon.cli import main
+
+
+def test_top_level_help_lists_real_subcommands(capsys):
+    with pytest.raises(SystemExit) as exc:
+        main(["--help"])
+    assert exc.value.code == 0
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    assert "silicon_args ..." not in captured.out
+    for command in ("drc", "place", "route", "extract", "sta", "sim", "score"):
+        assert command in captured.out
+
+
+def test_root_adapter_delegates_top_level_help(capsys):
+    from pijl.cli import main as root_main
+
+    assert root_main(["silicon", "--help"]) == 0
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    assert "silicon_args ..." not in captured.out
+    assert "score-grid" in captured.out
+
+
+def test_score_has_all_null_stage_fields(capsys):
+    assert main(["score", "inverter.json", "--pdk", "gf180mcu"]) == 0
+    value = json.loads(capsys.readouterr().out)
+    assert value["design"] == "inverter"
+    assert value["pdk"] == "gf180mcu"
+    assert value["seed"] == 0
+    assert value["cells"] is None
+    assert value["drc"] == {"ours": None, "oracle": None, "agree": None}
+    assert value["lvs"] == {"pass": None}
+    assert set(value["runtime_s"]) == {"place", "route", "drc", "extract"}
+    assert all(item is None for item in value["runtime_s"].values())
+
+
+@pytest.mark.parametrize("name", ["rv32e", "RV32E", "rv32-e", "rv32_e.json"])
+def test_score_enforces_rv32e_gate_before_emitting_a_null_row(name, capsys):
+    assert main(["score", name, "--pdk", "gf180mcu"]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "RV32E cannot be scored" in captured.err
+
+
+def test_unknown_pdk_is_rejected(capsys):
+    try:
+        main(["score", "x", "--pdk", "pijlium"])
+    except SystemExit as exc:
+        assert exc.code == 2
+    else:
+        raise AssertionError("unknown PDK accepted")
+
+
+def test_place_missing_input_is_honest(capsys):
+    assert main(["place", "x.json", "--pdk", "sky130"]) == 1
+    assert "pijl silicon: place:" in capsys.readouterr().err
+
+
+def test_route_missing_input_is_honest(capsys):
+    assert main(["route", "missing.def", "--pdk", "gf180mcu"]) == 1
+    assert "pijl silicon: route:" in capsys.readouterr().err
+
+
+def test_sim_missing_input_is_honest(capsys):
+    assert main(["sim", "missing.spice", "--pdk", "gf180mcu"]) == 1
+    assert "pijl silicon: sim:" in capsys.readouterr().err
+
+
+def test_extract_missing_input_is_honest(capsys):
+    assert main(["extract", "missing.gds", "--pdk", "gf180mcu"]) == 1
+    assert "pijl silicon: extract:" in capsys.readouterr().err
+
+
+def test_place_cli_writes_def_and_json(tmp_path, capsys):
+    design = Path(__file__).parents[1] / "designs/inverter/v1/generic.json"
+    output = tmp_path / "placed.def"
+    report = tmp_path / "place.json"
+    argv = ["place", str(design), "--pdk", "gf180mcu", "--def", str(output),
+            "--json", str(report)]
+    assert main(argv) == 0
+    assert capsys.readouterr().out == ""
+    assert output.read_text().startswith("VERSION 5.8 ;\n")
+    assert json.loads(report.read_text())["pdk"] == "gf180mcu"
+    assert main(argv) == 0
+    assert output.read_bytes() and report.read_bytes().endswith(b"\n")
+
+
+def test_sim_cli_runs_inline_spice_and_events(tmp_path, capsys):
+    source = tmp_path / "inv.spice"
+    source.write_text(""".subckt inv a y vdd vss
+xn y a vss vss nfet_05v0 w=1u l=0.5u
+xp y a vdd vdd pfet_05v0 w=1u l=0.5u
+.ends
+""")
+    events = tmp_path / "events.json"
+    events.write_text('[{"a": 0}, {"a": 1}]')
+    report = tmp_path / "sim.json"
+    argv = ["sim", str(source), "--pdk", "gf180mcu", "--cell", "inv",
+            "--inputs", str(tmp_path / "inputs.json"), "--events", str(events),
+            "--json", str(report)]
+    (tmp_path / "inputs.json").write_text('{"supplies": {"vdd": 1, "vss": 0}}')
+    assert main(argv) == 0
+    value = json.loads(report.read_text())
+    assert value["ok"] is True
+    assert [s["y"] for s in value["samples"]] == ["1", "0"]
+    assert capsys.readouterr().out == ""
+
+
+@pytest.mark.slow
+def test_cells_emits_stable_json(capsys):
+    assert main(["cells", "--pdk", "gf180mcu"]) == 0
+    value = json.loads(capsys.readouterr().out)
+    assert isinstance(value, list) and value
+    assert len({part["family"] for part in value}) == len(value)
+    nand = next(part for part in value if part["family"] == "nand2")
+    assert nand["kind"] == "comb:nand2"
+
+
+def test_cells_rejects_an_unrelated_design_argument(capsys):
+    try:
+        main(["cells", "inverter.json", "--pdk", "gf180mcu"])
+    except SystemExit as exc:
+        assert exc.code == 2
+    else:
+        raise AssertionError("cells accepted an unrelated design argument")
+    assert "unrecognized arguments" in capsys.readouterr().err
+def test_root_command_delegates_without_opening_a_project(capsys):
+    from pijl.cli import main as root_main
+
+    assert root_main(["silicon", "score", "inverter.json", "--pdk", "gf180mcu"]) == 0
+    assert json.loads(capsys.readouterr().out)["pdk"] == "gf180mcu"
+
+
+def test_score_grid_covers_every_manifest_design_and_pdk(capsys):
+    from pijl_silicon.pdk import available
+    from pijl_silicon.score import load_manifest
+
+    assert main(["score-grid"]) == 0
+    value = json.loads(capsys.readouterr().out)
+    designs = [entry for entry in load_manifest()["designs"] if entry["status"] == "active"]
+    assert len(value["scores"]) == len(designs) * len(available())
+    assert {(row["design"], row["pdk"]) for row in value["scores"]} == {
+        (entry["name"], pdk) for entry in designs for pdk in available()
+    }
+    assert all(row["drc"]["ours"] is None for row in value["scores"])
+
+
+def test_score_grid_can_write_deterministic_json(tmp_path, capsys):
+    output = tmp_path / "grid.json"
+    assert main(["score-grid", "--output", str(output)]) == 0
+    assert not capsys.readouterr().out
+    assert output.read_bytes().endswith(b"\n")
+    first = output.read_bytes()
+    assert main(["score-grid", "--output", str(output)]) == 0
+    assert output.read_bytes() == first
+
+
+@pytest.mark.slow
+def test_render_cli_writes_real_gds_svg(tmp_path, capsys):
+    from pijl_silicon.pdk import load
+    output = tmp_path / "cell.svg"
+    library = load("gf180mcu").cell_gds_path
+    assert main(["render", str(library), "--pdk", "gf180mcu",
+                 "--svg", str(output)]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["ok"] is True
+    assert output.read_text(encoding="utf-8").startswith("<?xml")
+    assert "<polygon " in output.read_text(encoding="utf-8")
+
+
+def test_render_cli_supports_def_macro_placements(tmp_path, capsys):
+    source = tmp_path / "placed.def"
+    source.write_text("VERSION 5.8 ;\nDESIGN demo ;\nUNITS DISTANCE MICRONS 1000 ;\n"
+                      "COMPONENTS 1 ;\n- u0 gf180mcu_fd_sc_mcu7t5v0__inv_1 + PLACED ( 0 0 ) N ;\n"
+                      "END COMPONENTS\nEND DESIGN\n", encoding="utf-8")
+    output = tmp_path / "placed.svg"
+    assert main(["render", str(source), "--pdk", "gf180mcu", "--svg", str(output)]) == 0
+    assert json.loads(capsys.readouterr().out)["ok"] is True
+    assert '<polygon ' in output.read_text(encoding="utf-8")
+
+
+def test_drc_cli_emits_engine_json_and_honours_top(tmp_path, capsys, monkeypatch):
+    from pijl_silicon.pdk.gds_adapter import GDSGeometry
+
+    seen = {}
+    geometry = GDSGeometry("chosen", 1000, {"m1": ((0, 0, 100, 200),)},
+                           {"m1": 1}, (), 0)
+
+    def fake_polygons(pdk, source, deck, *, top=None):
+        seen.update(pdk=pdk.name, source=source, top=top, deck=deck)
+        return geometry
+
+    def fake_check(deck, polygons, *, contact_images):
+        assert contact_images is geometry.contact_images
+        assert deck is seen["deck"]
+        assert polygons == geometry.polygons
+        return {"format": "pijl-silicon-drc", "version": 1, "deck": deck.name,
+                "ok": False, "violation_count": 1,
+                "violations": [{"rule": "M1.1", "layers": ["m1"],
+                                "box": [0, 0, 100, 200], "value": 100,
+                                "message": "width"}], "metrics": []}
+
+    monkeypatch.setattr("pijl_silicon.pdk.gds_adapter.gds_polygons", fake_polygons)
+    monkeypatch.setattr("pijl_silicon.drc.engine.check", fake_check)
+    source = tmp_path / "layout.gds"
+    assert main(["drc", str(source), "--pdk", "gf180mcu", "--top", "chosen", "--json"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert {key: value for key, value in seen.items() if key != "deck"} == {
+        "pdk": "gf180mcu", "source": str(source), "top": "chosen"}
+    assert seen["deck"].name == "gf180mcuD.magic.core"
+    assert result["top"] == "chosen"
+    assert result["pdk"] == "gf180mcu"
+    assert result["violation_count"] == 1
+    assert result["violations"][0]["box"] == [0, 0, 100, 200]
+    assert result["geometry"]["grid"] == "integer nanometres"
+    assert "agree" not in result
+
+
+def test_drc_cli_forwards_contact_images_and_preserves_raw_polygons(tmp_path, capsys, monkeypatch):
+    from pijl_silicon.pdk.gds_adapter import GDSGeometry
+
+    raw_polygons = {"locali": ((0, 0, 100, 200),)}
+    contact_images = {"ndc/li": ((635, 335, 805, 665),)}
+    geometry = GDSGeometry("chosen", 1000, raw_polygons, {"locali": 1}, (), 0,
+                           contact_images=contact_images)
+    monkeypatch.setattr("pijl_silicon.pdk.gds_adapter.gds_polygons",
+                        lambda *args, **kwargs: geometry)
+    seen = {}
+
+    def fake_check(deck, polygons, *, contact_images):
+        seen.update(polygons=polygons, contact_images=contact_images)
+        assert polygons is raw_polygons
+        assert contact_images is geometry.contact_images
+        return {"ok": True, "violations": []}
+
+    monkeypatch.setattr("pijl_silicon.drc.engine.check", fake_check)
+    assert main(["drc", str(tmp_path / "cell.gds"), "--pdk", "sky130"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert seen == {"polygons": raw_polygons, "contact_images": contact_images}
+    assert geometry.polygons is raw_polygons
+    assert geometry.polygons == raw_polygons
+    assert result["geometry"]["contact_image_counts"] == {"ndc/li": 1}
+
+
+def test_drc_output_is_deterministic_and_suppresses_stdout(tmp_path, capsys, monkeypatch):
+    from pijl_silicon.pdk.gds_adapter import GDSGeometry
+
+    geometry = GDSGeometry("top", 1000, {}, {}, (), 0)
+    monkeypatch.setattr("pijl_silicon.pdk.gds_adapter.gds_polygons",
+                        lambda *args, **kwargs: geometry)
+    monkeypatch.setattr("pijl_silicon.drc.engine.check",
+                        lambda deck, polygons, *, contact_images: {"format": "pijl-silicon-drc", "version": 1,
+                                                "deck": deck.name, "ok": True,
+                                                "violation_count": 0, "violations": [],
+                                                "metrics": []})
+    output = tmp_path / "drc.json"
+    argv = ["drc", "layout.gds", "--pdk", "sky130", "--output", str(output)]
+    assert main(argv) == 0
+    assert capsys.readouterr().out == ""
+    first = output.read_bytes()
+    assert first.endswith(b"\n") and b"\r" not in first
+    assert main(argv) == 0
+    assert output.read_bytes() == first
+
+
+def test_drc_unresolved_selectors_are_errors_not_clean_results(capsys, monkeypatch):
+    def fail(*args, **kwargs):
+        raise ValueError("deck layers lack source-backed GDS mappings: derived")
+
+    monkeypatch.setattr("pijl_silicon.pdk.gds_adapter.gds_polygons", fail)
+    assert main(["drc", "cell.gds", "--pdk", "ihp-sg13g2"]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == ("pijl silicon: drc: deck layers lack source-backed "
+                            "GDS mappings: derived\n")
+
+
+def test_drc_input_and_output_failures_have_stable_nonzero_status(tmp_path, capsys, monkeypatch):
+    assert main(["drc", "missing.gds", "--pdk", "gf180mcu"]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "pijl silicon: drc:" in captured.err
+    assert "Traceback" not in captured.err
+
+    geometry = __import__("pijl_silicon.pdk.gds_adapter", fromlist=["GDSGeometry"]).GDSGeometry(
+        "top", 1000, {}, {}, (), 0)
+    monkeypatch.setattr("pijl_silicon.pdk.gds_adapter.gds_polygons",
+                        lambda *args, **kwargs: geometry)
+    monkeypatch.setattr("pijl_silicon.drc.engine.check",
+                        lambda deck, polygons, *, contact_images: {"ok": True, "violations": []})
+    assert main(["drc", "cell.gds", "--pdk", "gf180mcu",
+                 "--output", str(tmp_path)]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == "" and "pijl silicon: drc:" in captured.err
+
+
+def test_sta_missing_input_is_honest(capsys):
+    assert main(["sta", "missing.json", "--pdk", "gf180mcu"]) == 1
+    assert "pijl silicon: sta:" in capsys.readouterr().err
+
+
+def test_sta_output_creates_missing_parent(tmp_path, monkeypatch, capsys):
+    design = tmp_path / "design.json"
+    design.write_text('{"cells":[],"nets":[]}', encoding="utf-8")
+    output = tmp_path / "new" / "nested" / "sta.json"
+    assert main(["sta", str(design), "--pdk", "gf180mcu", "--output", str(output)]) == 0
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert report["format"] == "pijl-silicon-sta"
+    assert capsys.readouterr().out == ""
+
+
+def test_route_cli_forwards_every_output_to_the_backend(tmp_path, capsys, monkeypatch):
+    """The CLI is a thin adapter; route owns DEF/GDS/JSON serialization."""
+    seen = {}
+
+    class Result:
+        def json(self):
+            raise AssertionError("stdout serialization must not duplicate --json output")
+
+    def fake_route_file(source, silicon_pdk, *, seed, def_output, json_output, gds_output):
+        seen.update(source=source, pdk=silicon_pdk.name, seed=seed,
+                    def_output=def_output, json_output=json_output, gds_output=gds_output)
+        for output in (def_output, json_output, gds_output):
+            Path(output).write_bytes(b"backend output\n")
+        return Result()
+
+    monkeypatch.setattr("pijl_silicon.route.route_file", fake_route_file)
+    outputs = {kind: tmp_path / f"routed.{kind}" for kind in ("def", "json", "gds")}
+    assert main(["route", "placed.def", "--pdk", "gf180mcu", "--seed", "17",
+                 "--def", str(outputs["def"]), "--json", str(outputs["json"]),
+                 "--gds", str(outputs["gds"])]) == 0
+    assert capsys.readouterr().out == ""
+    assert seen == {"source": "placed.def", "pdk": "gf180mcu", "seed": 17,
+                    "def_output": outputs["def"], "json_output": outputs["json"],
+                    "gds_output": outputs["gds"]}
+    assert all(path.read_bytes() == b"backend output\n" for path in outputs.values())
+
+
+def test_extract_cli_forwards_top_and_both_outputs(tmp_path, capsys, monkeypatch):
+    seen = {}
+
+    class Result:
+        def json(self):
+            raise AssertionError("stdout serialization must not duplicate --json output")
+
+    def fake_extract_file(source, silicon_pdk, top=None, *, spice_output, json_output):
+        seen.update(source=source, pdk=silicon_pdk.name, top=top,
+                    spice_output=spice_output, json_output=json_output)
+        Path(spice_output).write_text("* backend SPICE\n", encoding="utf-8")
+        Path(json_output).write_text('{"oracle":{"magic":null,"lvs":null}}\n', encoding="utf-8")
+        return Result()
+
+    monkeypatch.setattr("pijl_silicon.extract.extract_file", fake_extract_file)
+    spice = tmp_path / "extracted.spice"
+    report = tmp_path / "extract.json"
+    assert main(["extract", "routed.gds", "--pdk", "sky130", "--top", "inverter",
+                 "--spice", str(spice), "--json", str(report)]) == 0
+    assert capsys.readouterr().out == ""
+    assert seen == {"source": "routed.gds", "pdk": "sky130", "top": "inverter",
+                    "spice_output": spice, "json_output": report}
+    assert spice.read_text(encoding="utf-8") == "* backend SPICE\n"
+    assert json.loads(report.read_text(encoding="utf-8"))["oracle"] == {
+        "magic": None, "lvs": None}

@@ -1,0 +1,39 @@
+{
+  "base_commit": "a3d453e70996ec00dd9a881b7649bf3928c508ad",
+  "completed_at_base": true,
+  "design_bytes_modified": false,
+  "evidence_only": true,
+  "format": "pijl-silicon-design-validation-sharded-report",
+  "generic": {
+    "command_template": "cd <repository-root> && export UV_PROJECT_ENVIRONMENT=/tmp/pijl-designs-e288-generic PYTHONPATH=src && uv run --no-project --with numpy --with scipy --with pyglet python packages/pijl-silicon/designs/tools/build_ladder.py --design DESIGN --check",
+    "designs": ["inverter", "nand2", "half_adder", "full_adder", "ripple_adder_4", "ripple_adder_8", "ripple_adder_32", "mux_tree", "decoder", "alu", "register_file"],
+    "failed": 0,
+    "passed": 11,
+    "per_design_vectors": {"inverter": 2, "nand2": 4, "half_adder": 4, "full_adder": 8, "ripple_adder_4": 523, "ripple_adder_8": 523, "ripple_adder_32": 269, "mux_tree": 64, "decoder": 8, "alu": 271, "register_file": 144},
+    "timeouts": 0,
+    "total_vectors": 1820
+  },
+  "mapped_whole_design": {
+    "command_template": "cd packages/pijl-silicon && export UV_PROJECT_ENVIRONMENT=/tmp/pijl-designs-e288-map PDK_ROOT=/opt/pdks PYTHONPATH=src && uv run --no-project --with numpy --with scipy python designs/tools/validate_design.py ARTIFACT",
+    "gf180mcu": {
+      "artifacts": ["inverter/v2/gf180mcu.json", "nand2/v2/gf180mcu.json", "half_adder/v2/gf180mcu.json", "full_adder/v2/gf180mcu.json", "ripple_adder_4/v2/gf180mcu.json", "ripple_adder_8/v2/gf180mcu.json", "ripple_adder_32/v2/gf180mcu.json", "mux_tree/v3/gf180mcu.json", "decoder/v3/gf180mcu.json", "alu/v4/gf180mcu.json", "register_file/v3/gf180mcu.json"],
+      "failed": 0,
+      "passed": 11,
+      "timeouts": 0,
+      "whole_design_vectors": 656106,
+      "whole_design_vectors_note": "ripple_adder_32 has 65 inputs and therefore structural/Liberty-cell validation only under the unchanged 20-input whole-design limit; its null vector count contributes zero."
+    },
+    "ihp-sg13g2": {"failed": 0, "passed": 0, "pending": 11, "timeouts": 0},
+    "sky130": {"failed": 0, "passed": 0, "pending": 11, "timeouts": 0}
+  },
+  "notes": [
+    "Interim checkpoint committed promptly at orchestrator request; 22 of 33 active mapped whole-design shards remain.",
+    "Every completed shard was a separate bounded tool invocation; no check, input limit, fixture or expectation was changed.",
+    "Durations were not captured for these already-completed shards and are not fabricated.",
+    "This is logical/export evidence only, not physical DRC/LVS, placement/routing, extraction, timing, transistor-level, stage-green, score, oracle-freeze or proctor-sign-off evidence.",
+    "No RV32E artifact, reference, benchmark or score is included."
+  ],
+  "prior_report": "designs/validation/v1/98360ccb49.json",
+  "status": "partial",
+  "version": 2
+}
