@@ -315,43 +315,19 @@ class TimingLibrary:
                 return _finite(value, f"{cell}.{pin} {transition}_capacitance") * self.capacitance_unit_f
         return self.pin_capacitance(cell, pin)
 
-    def output_slew_s(self, transition_table_value_s: float,
-                      transition: str | None = None) -> float:
-        """Convert a characterized transition to the physical 30--70% report.
+    def output_slew_s(self, transition_table_value_s: float) -> float:
+        """Convert a Liberty transition-table value to physical 30--70% slew.
 
-        Table indices and constraint lookups remain in Liberty's transition
-        domain.  A transition table is measured between the library's slew
-        thresholds; apply its derate and the linear threshold-span ratio to
-        express that value over 40% of the supply.  For GF180's 30--70%
-        characterization the span ratio is exactly one.  IHP's 20--80%
-        tables, by contrast, must not be reported as 30--70% merely because
-        their derate is one.
-
-        ``transition`` selects edge-specific thresholds when they differ.
-        Omitting it is valid only when rise and fall thresholds are identical;
-        the ambiguity is rejected rather than silently choosing an edge.
-        Primary and clock input slew values are already physical 30--70%.
+        Table indices and constraint lookups remain in Liberty's normalized
+        transition domain.  Only cell output/pin reports use this conversion;
+        primary and clock input slew values are already physical.
         """
         value = _finite(transition_table_value_s, "transition table value")
         derate = _finite(self.thresholds.get("slew_derate_from_library"),
                          "slew_derate_from_library")
         if not 0.0 < derate <= 1.0:
             raise TimingError("slew_derate_from_library must be in (0, 1]")
-        if transition is None:
-            if any(self.thresholds[f"slew_{bound}_threshold_pct_rise"] !=
-                   self.thresholds[f"slew_{bound}_threshold_pct_fall"]
-                   for bound in ("lower", "upper")):
-                raise TimingError("edge-specific Liberty slew thresholds require transition")
-            transition = "rise"
-        if transition not in ("rise", "fall"):
-            raise TimingError(f"unknown output transition {transition!r}")
-        lower = _finite(self.thresholds[f"slew_lower_threshold_pct_{transition}"],
-                        f"slew_lower_threshold_pct_{transition}")
-        upper = _finite(self.thresholds[f"slew_upper_threshold_pct_{transition}"],
-                        f"slew_upper_threshold_pct_{transition}")
-        if not 0.0 <= lower < upper <= 100.0:
-            raise TimingError(f"invalid Liberty {transition} slew thresholds: {lower}, {upper}")
-        return value * derate * (70.0 - 30.0) / (upper - lower)
+        return value * derate
 
     def table_seconds(self, table: Table, first_s: float,
                       second_s_or_f: float) -> Lookup:
