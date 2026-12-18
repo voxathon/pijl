@@ -1656,3 +1656,212 @@ def test_ihp_mapped_deck_preloads_osdi_before_run():
     run = deck.index("\nrun\n", control)
     for model in ("psp103", "psp103_nqs", "r3_cmc", "mosvar", "cap_cmomi", "cap_cmomf"):
         assert control < deck.index(f"pre_osdi /opt/ihp-osdi/{model}.osdi") < run
+
+
+def _register_contract_events():
+    return [
+        {"we": 0, "wa": 0, "wd": 0, "ra0": 0, "ra1": 0, "clk": 0},
+        {"we": 1, "wa": 0, "wd": 165, "ra0": 0, "ra1": 0, "clk": 1},
+        {"we": 1, "wa": 0, "wd": 165, "ra0": 0, "ra1": 0, "clk": 0},
+    ]
+
+
+def _register_contract_candidate():
+    from pijl_silicon.sim.register_file_contract import expected_reads
+    from pijl_silicon.sim.register_file_events import SCHEMA
+    events = _register_contract_events()
+    expected = expected_reads(events)
+    labels = [f"rd{port}[{lane}]" for port in (0, 1) for lane in range(8)]
+    rows = []
+    for index, event in enumerate(events):
+        rows.append({
+            "index": index, "inputs": event, "converged": True,
+            "observed": {label: expected.get((index, label), "1") for label in labels},
+            "sample_time_s": index * 10e-9 + 5e-9,
+        })
+    return {
+        "schema": SCHEMA, "family": "gf180mcu", "design": "register_file",
+        "power_up": "explicit-X", "observations": labels, "inputs": events,
+        "event_period_s": 10e-9, "sample_offset_s": 5e-9, "ok": True,
+        "measured": rows,
+    }
+
+
+def _register_contract_reference(candidate, event=0, value=1.079166e-8):
+    from pijl_silicon.sim.register_file_contract import expected_reads
+    expected = expected_reads(candidate["inputs"])
+    rows = [{"index": row["index"], "inputs": row["inputs"],
+             "observed_volts": {
+                 label: (1.8 if expected.get((row["index"], label)) == "1"
+                         else 0.0 if expected.get((row["index"], label)) == "0"
+                         else 1.8)
+                 for label in candidate["observations"]}}
+            for row in candidate["measured"]]
+    for label in candidate["observations"]:
+        rows[event]["observed_volts"][label] = value
+    return {
+        "valid": True, "family": candidate["family"], "design": candidate["design"],
+        "observations": candidate["observations"], "inputs": candidate["inputs"],
+        "event_period_s": candidate["event_period_s"],
+        "sample_offset_s": candidate["sample_offset_s"], "supply_volts": 1.8,
+        "measured": rows,
+        "analog_initialization": {
+            "kind": "ngspice-transient-operating-point",
+            "transient_uic": False, "node_initial_conditions_injected": False,
+            "explicit_x_state_available": False,
+        },
+    }
+
+
+def test_register_file_independent_explicit_x_reference_and_exact_controls():
+    from pijl_silicon.sim.register_file_contract import (
+        compare_exact_reads, expected_reads)
+    events = _register_contract_events()
+    expected = expected_reads(events)
+    assert [expected[(0, f"rd0[{lane}]")] for lane in range(8)] == ["X"] * 8
+    assert [expected[(2, f"rd0[{lane}]")] for lane in range(8)] == list("10100101")
+    # Retention and pre-edge read: the low event after the write observes wd,
+    # while the earlier low event remains X even though a write is pending.
+    assert [expected[(2, f"rd1[{lane}]")] for lane in range(8)] == list("10100101")
+    events.insert(1, dict(events[0], we=1, wd=165))
+    expected = expected_reads(events)
+    assert [expected[(1, f"rd0[{lane}]")] for lane in range(8)] == ["X"] * 8
+    candidate = _register_contract_candidate()
+    result = compare_exact_reads(candidate)
+    assert result["ok"]
+    assert result["expected_unknown_count"] == 16
+    assert result["initialized_or_written_read_count"] == 16
+    for actual in ("0", "1"):
+        changed = json.loads(json.dumps(candidate))
+        changed["measured"][0]["observed"]["rd0[0]"] = actual
+        result = compare_exact_reads(changed)
+        assert result["mismatch_count"] == 1
+        assert result["mismatches"][0]["expected"] == "X"
+        assert result["mismatches"][0]["observed"] == actual
+        assert not result["ok"]
+    changed = json.loads(json.dumps(candidate))
+    changed["measured"][2]["observed"]["rd1[7]"] = "0"
+    result = compare_exact_reads(changed)
+    assert result["mismatch_count"] == 1 and result["mismatches"][0]["event"] == 2
+    assert result["mismatches"][0]["expected"] == "1"
+    changed = json.loads(json.dumps(candidate))
+    changed["measured"][2]["observed"]["rd1[7]"] = "X"
+    result = compare_exact_reads(changed)
+    assert result["mismatch_count"] == 1 and result["mismatches"][0]["event"] == 2
+    assert result["mismatches"][0]["expected"] == "1"
+
+
+@pytest.mark.parametrize("family", ["gf180mcu", "sky130", "ihp-sg13g2"])
+def test_register_file_powerup_undefined_disposition_all_pdks(family):
+    from pijl_silicon.sim.register_file_events import compare_levels
+    candidate = _register_contract_candidate()
+    candidate["family"] = family
+    reference = _register_contract_reference(candidate)
+    reference["family"] = family
+    result = compare_levels(candidate, reference)
+    # Both eight-bit pre-write ports remain raw mismatches, not agreements.
+    assert result["sample_count"] == 48
+    assert result["mismatch_count"] == 16
+    assert result["powerup_undefined_count"] == 16
+    assert result["agree_count"] == 32
+    assert result["red_count"] == 0
+    assert all(row["classification"] == "POWERUP-UNDEFINED"
+               for row in result["mismatches"])
+    assert all(row["directive_sha256"].startswith("841f18ad74")
+               and row["reason"] == result["directive_reason"]
+               for row in result["powerup_undefined"])
+    assert all("storage_word" in row["history"] and "storage_bit" in row["history"]
+               and row["history"]["last_initialising_event"] is None
+               for row in result["powerup_undefined"])
+    assert result["all_levels_match"] is False
+    assert result["ok"] is True
+    assert result["analog_power_up_parity_claimed"] is False
+    assert "1.079166" not in str(result["mismatches"][0]["switch"])
+    # Exact X/X samples are still the separate class, never AGREE.
+    both_x = _register_contract_reference(candidate)
+    both_x["family"] = family
+    both_x["measured"][0]["observed_volts"]["rd0[0]"] = 0.5 * both_x["supply_volts"]
+    classified = compare_levels(candidate, both_x)["dispositions"][0]
+    assert classified["classification"] == "POWERUP-UNDEFINED"
+    assert classified["raw_level_mismatch"] is False
+    assert compare_levels(candidate, both_x)["agree_count"] == 32
+
+
+def test_register_file_powerup_undefined_history_and_negative_controls():
+    from copy import deepcopy
+    from pijl_silicon.sim.register_file_events import compare_levels
+    from pijl_silicon.sim.register_file_contract import compare_exact_reads
+    candidate = _register_contract_candidate()
+    # X injected after a write is RED and retains its raw mismatch.
+    written = deepcopy(candidate)
+    written["measured"][2]["observed"]["rd0[0]"] = "X"
+    reference = _register_contract_reference(written)
+    reference["measured"][2]["observed_volts"]["rd0[0]"] = 0.0
+    result = compare_levels(written, reference)
+    assert result["red_count"] == 1
+    assert result["powerup_undefined_count"] == 16
+    assert result["red"][0]["event"] == 2
+    assert not result["ok"]
+    # OP metadata cannot grant or revoke history-derived eligibility.
+    for metadata in (None, {"kind": "other", "transient_uic": True,
+                            "node_initial_conditions_injected": True}):
+        ref = _register_contract_reference(candidate)
+        ref["analog_initialization"] = metadata
+        result = compare_levels(candidate, ref)
+        assert result["red_count"] == 0
+        assert result["powerup_undefined_count"] == 16
+        assert result["ok"]
+    # Wrong 0/1 at power-up remains an architectural failure even if it agrees
+    # with analog data. The tri-state ledger itself must not relabel it.
+    for actual in ("0", "1"):
+        changed = deepcopy(candidate)
+        changed["measured"][0]["observed"]["rd0[0]"] = actual
+        ref = _register_contract_reference(changed)
+        ref["measured"][0]["observed_volts"]["rd0[0]"] = (
+            0.0 if actual == "0" else ref["supply_volts"])
+        result = compare_levels(changed, ref)
+        assert result["dispositions"][0]["classification"] == "AGREE"
+        architectural = compare_exact_reads(changed)
+        assert architectural["mismatch_count"] == 1
+        assert not architectural["ok"]
+    # Binary disagreements at power-up and after writes are RED.
+    for index, pin, voltage in ((2, "rd0[0]", 0.0), (2, "rd0[1]", 3.3)):
+        changed = deepcopy(candidate)
+        ref = _register_contract_reference(changed)
+        ref["measured"][index]["observed_volts"][pin] = voltage
+        result = compare_levels(changed, ref)
+        assert result["red_count"] == 1
+        assert not result["ok"]
+    # A history saying an earlier write occurred revokes later eligibility.
+    changed = deepcopy(candidate)
+    changed["inputs"].insert(1, {"we": 1, "wa": 0, "wd": 165,
+                                  "ra0": 0, "ra1": 0, "clk": 1})
+    for row in changed["measured"]:
+        row["index"] = 2
+    changed["measured"].insert(1, {"index": 1, "inputs": changed["inputs"][1],
+                                   "converged": True,
+                                   "observed": deepcopy(changed["measured"][0]["observed"]),
+                                   "sample_time_s": 15e-9})
+    for index, row in enumerate(changed["measured"]):
+        row["index"] = index
+        row["inputs"] = changed["inputs"][index]
+        row["sample_time_s"] = index * 10e-9 + 5e-9
+    ref = _register_contract_reference(changed)
+    ref["inputs"] = deepcopy(changed["inputs"])
+    for index, row in enumerate(ref["measured"]):
+        row["index"] = index
+        row["inputs"] = changed["inputs"][index]
+        row["sample_time_s"] = index * 10e-9 + 5e-9
+    result = compare_levels(changed, ref)
+    assert result["red_count"] == 16
+    assert result["powerup_undefined_count"] == 16
+    # Invalid controls cannot be used to invent eligibility.
+    invalid = deepcopy(candidate)
+    invalid_ref = _register_contract_reference(invalid)
+    invalid["measured"][0]["inputs"]["clk"] = "X"
+    invalid_ref["measured"][0]["inputs"]["clk"] = "X"
+    result = compare_levels(invalid, invalid_ref)
+    assert result["red_count"] == 16
+    assert result["powerup_undefined_count"] == 0
+    assert result["eligibility_error"] is not None
+    assert not result["ok"]

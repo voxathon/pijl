@@ -204,6 +204,13 @@ def make_deck(document: Mapping[str, Any], events: Sequence[Mapping[str, Any]], 
         "observations": [label for label, _ in observations],
         "event_period_s": event_period_s, "sample_offset_s": sample_offset_s,
         "supply_volts": vdd, "cell_count": len(cells),
+        "analog_initialization": {
+            "kind": "ngspice-transient-operating-point",
+            "transient_uic": False,
+            "node_initial_conditions_injected": False,
+            "explicit_x_state_available": False,
+            "note": "analog DC operating point is not a source-faithful initial bit state",
+        },
     }
     return "\n".join(lines) + "\n", metadata
 
