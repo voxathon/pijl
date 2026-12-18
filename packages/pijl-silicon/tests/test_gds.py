@@ -450,3 +450,118 @@ def test_installed_magic_wiring_and_plane_declarations_parse(family):
     for declaration in wiring.contacts:
         assert declaration.layer1 in types
         assert declaration.layer2 in types
+
+
+def test_gds_resolver_binder_runs_before_raw_identity_mapping(monkeypatch):
+    from pijl_silicon.drc import parse_deck
+    from pijl_silicon.pdk import gds_adapter as adapter
+    from pijl_silicon.pdk import load
+
+    events = []
+
+    class Resolver:
+        def __init__(self):
+            self.raw_identities = {"m1": (34, 0)}
+            self.label_sources = set()
+            self.spec = type("Spec", (), {"family": "gf180mcuD", "tech": Path(__file__)})()
+
+        def with_geometry(self, geometry, *, labels):
+            events.append(("bind", dict(geometry), labels))
+            return self
+
+        def resolve_deck(self, deck, *, allow_unused):
+            events.append(("resolve", allow_unused))
+            return {"m1": np.asarray([[0, 0, 230, 300]], dtype=np.int64)}
+
+    resolver = Resolver()
+
+    def source_identities(pdk, binder=None):
+        events.append(("sources", binder))
+        if binder is not None:
+            binder(resolver)
+        # The production helper derives this inventory after binding.  This
+        # assertion proves the callback had the same early opportunity.
+        assert resolver.raw_identities["family_source"] == (999, 99)
+        return resolver, {(34, 0): ["m1"], (999, 99): ["family_source"]}
+
+    def binder(bound):
+        assert bound is resolver
+        events.append(("binder", tuple(bound.raw_identities)))
+        bound.raw_identities["family_source"] = (999, 99)
+        return "ignored"
+
+    class Shape:
+        def __init__(self, layer, datatype, points):
+            self.layer, self.datatype = layer, datatype
+            self.points = np.asarray(points, dtype=np.int64)
+            self.kind, self.path = "boundary", ("top",)
+
+    class Layout:
+        top = "top"
+        shapes = (
+            Shape(34, 0, [(0, 0), (230, 0), (230, 300), (0, 300), (0, 0)]),
+            Shape(999, 99, [(10, 0), (20, 0), (20, 10), (10, 10), (10, 0)]),
+        )
+
+    monkeypatch.setattr(adapter, "_raw_source_identities", source_identities)
+    monkeypatch.setattr(adapter, "flatten_gds", lambda *args, **kwargs: Layout(), raising=False)
+    monkeypatch.setattr(adapter, "convert_to_dbu", lambda layout, target: layout, raising=False)
+    monkeypatch.setattr(adapter, "read", lambda source: object(), raising=False)
+    monkeypatch.setattr(adapter, "contact_plane_images", lambda *args: {})
+
+    geometry = adapter.gds_polygons(
+        load("gf180mcu"), object(), parse_deck("rule M1 width m1 230\n"),
+        resolver_binder=binder,
+    )
+
+    assert events[0] == ("sources", binder)
+    assert events[1] == ("binder", ("m1",))
+    assert events[2][0] == "bind"
+    assert events[2][1]["m1"].tolist() == [[0, 0, 230, 300]]
+    assert events[2][1]["family_source"].tolist() == [[10, 0, 20, 10]]
+    assert events[3] == ("resolve", True)
+    assert geometry.polygons == {"m1": ([0, 0, 230, 300],)}
+    assert geometry.ignored_identities == ()
+    assert geometry.ignored_shapes == 0
+
+
+def test_gds_without_resolver_binder_preserves_real_pdk_results():
+    from pijl_silicon import pdk
+    from pijl_silicon.drc.gf180mcu import deck as gf_deck
+    from pijl_silicon.drc.ihp_sg13g2 import deck as ihp_deck
+    from pijl_silicon.drc.sky130 import deck as sky_deck
+    from pijl_silicon.pdk.gds_adapter import gds_polygons
+
+    root = os.environ.get("PDK_ROOT")
+    if not root:
+        pytest.skip("PDK_ROOT is not installed")
+    cells = {
+        "gf180mcu": "gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+        "sky130": "sky130_fd_sc_hd__nand2_1",
+        "ihp-sg13g2": "sg13g2_nand2_1",
+    }
+    decks = {"gf180mcu": gf_deck, "sky130": sky_deck, "ihp-sg13g2": ihp_deck}
+    bound_families = []
+
+    def no_op_binder(resolver):
+        # A source-family hook may inspect declarations without changing them.
+        assert resolver.raw_identities
+        bound_families.append(resolver.spec.family)
+
+    for family, top in cells.items():
+        p = pdk.load(family, root=root)
+        geometry = gds_polygons(p, p.cell_gds_path, decks[family](), top=top)
+        hooked = gds_polygons(
+            p, p.cell_gds_path, decks[family](), top=top,
+            resolver_binder=no_op_binder,
+        )
+        assert geometry.polygons
+        assert geometry.layer_counts == {name: len(boxes) for name, boxes in geometry.polygons.items()}
+        assert geometry.as_dict()["ignored_shapes"] == geometry.ignored_shapes
+        # The additive callback does not perturb any established public result.
+        assert hooked.polygons == geometry.polygons
+        assert hooked.labels == geometry.labels
+        assert hooked.contact_images == geometry.contact_images
+        assert hooked.as_dict() == geometry.as_dict()
+        assert (hooked.top, hooked.dbu_per_um) == (geometry.top, geometry.dbu_per_um)
+    assert bound_families == ["gf180mcuD", "sky130", "ihp-sg13g2"]

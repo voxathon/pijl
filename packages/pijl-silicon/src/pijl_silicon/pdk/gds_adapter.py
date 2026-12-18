@@ -62,11 +62,18 @@ class GDSGeometry:
         }
 
 
-def _raw_source_identities(pdk: "Pdk"):
-    """Return the installed source declarations, without binding geometry."""
+def _raw_source_identities(pdk: "Pdk", resolver_binder=None):
+    """Return installed source declarations, without binding geometry.
+
+    A family owner may bind its source-derived declarations before the raw
+    identity inventory is consumed.  The callback mutates the unbound resolver
+    in place; ``with_geometry`` later carries those declarations to the clone.
+    """
     from ..drc.derived import DerivedLayerResolver, source_spec
 
     resolver = DerivedLayerResolver(source_spec(pdk.name, pdk.pdk_root.parent), {})
+    if resolver_binder is not None:
+        resolver_binder(resolver)
     by_identity = defaultdict(list)
     for name, identity in resolver.raw_identities.items():
         if identity is not None:
@@ -316,7 +323,8 @@ def _flush_path_polygons(shape) -> tuple[np.ndarray, ...]:
 
 
 def gds_polygons(pdk: "Pdk", source, deck, *, top: str | None = None,
-                 dbu_per_um: Fraction | int = 1000) -> GDSGeometry:
+                 dbu_per_um: Fraction | int = 1000,
+                 resolver_binder=None) -> GDSGeometry:
     """Resolve one deck against a GDS file/library and return exact nm polygons.
 
     Raw GDS shapes are supplied to every installed CIF source spelling with the
@@ -326,6 +334,13 @@ def gds_polygons(pdk: "Pdk", source, deck, *, top: str | None = None,
     annotation/label identities are counted in diagnostics. Finite-width,
     flush-ended Manhattan paths are converted to their exact physical polygons;
     other geometry kinds unsupported by the DRC engine are errors.
+
+    ``resolver_binder`` is an optional family-local source-declaration hook.
+    It receives the unbound ``DerivedLayerResolver`` once, before raw source
+    identities are mapped and before ``with_geometry`` clones it.  The hook
+    mutates declarations in place and its return value is ignored; exceptions
+    propagate.  Omitting it preserves the established geometry, diagnostics,
+    and all PDK-family behavior.
     """
     from ..io.gds import GDSLibrary, read
     convert_to_dbu = globals().get("convert_to_dbu")
@@ -337,7 +352,10 @@ def gds_polygons(pdk: "Pdk", source, deck, *, top: str | None = None,
     # Parse the installed source declarations before reading geometry. This is
     # deliberately separate from Pdk.deck_layers(), whose raw-only API is used
     # by callers that must reject derived selectors.
-    resolver, source_names = _raw_source_identities(pdk)
+    if resolver_binder is None:
+        resolver, source_names = _raw_source_identities(pdk)
+    else:
+        resolver, source_names = _raw_source_identities(pdk, resolver_binder)
     # The raw-only public mapping remains authoritative for annotation/ignored
     # classification. Physical collection additionally accepts every installed
     # CIF input identity: real cells contain source streams such as GF180 NPLUS
