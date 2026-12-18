@@ -1,0 +1,39 @@
+{
+  "cache_key": "03515eeccf56ff3dd000384ba769d6963fb76c29e3f3724f371e6f87261fc70e",
+  "cell": "sg13g2_sdfbbp_1",
+  "comparison_note": "Complete deck executed; per-source-reason counts agree (including empty counts).",
+  "count_agreement": true,
+  "entrypoint": "production oracle compare.ours",
+  "event_error": null,
+  "exact_location_agreement": true,
+  "family": "ihp-sg13g2",
+  "location_note": "Complete source-rule and exact-nm-location multisets agree.",
+  "magic_count": 0,
+  "magic_launched": false,
+  "magic_only_locations": 0,
+  "magic_source": "preserved immutable evidence-only Magic cache",
+  "observation_class": "current-main cached-only revalidation; separate from all historical ledger rows",
+  "ours_valid": true,
+  "pijl_count": 0,
+  "pijl_elapsed_s": 14.430492137995316,
+  "pijl_only_locations": 0,
+  "pijl_rule_counts": {},
+  "prior_main_red": {
+    "magic_count": 0,
+    "observed_product_main": "25847ab9b897a079f31d48c67d5309ea9af7101d",
+    "pijl_count": 4,
+    "pijl_rule_counts": {
+      "magic.465": 3,
+      "magic.471": 1
+    },
+    "source_handoff": "silicon-drc-ihp/8672, #silicon-drc 5c95fba5da"
+  },
+  "product_main": "8975233d6f167e2a6cb9bb5ae79a0cd0f452fc0a",
+  "reproduction": {
+    "archive_command": "git archive 8975233d6f167e2a6cb9bb5ae79a0cd0f452fc0a packages/pijl-silicon | tar -x -C /tmp/pijl-current-8975233d",
+    "python_path": "/tmp/pijl-current-8975233d/packages/pijl-silicon/src",
+    "steps": "Load magic from the cache_key JSON; deck = compare_cell_drc.deck_for('ihp-sg13g2'); ours = compare_cell_drc.ours(Path('/opt/pdks'), 'ihp-sg13g2', 'sg13g2_sdfbbp_1', deck); apply existing agreement and location_agreement/location_events. No Magic invocation."
+  },
+  "schema": "pijl-silicon-drc-sweep-current-cached-check/1",
+  "scope": "One named cell on the named product commit only; not a whole-library, stage, parity, freeze or sign-off claim"
+}
