@@ -1,0 +1,57 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: * independent source semantics: zero capture, disabled hold, enabled capture one
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vpwr                                       1.8
+vpb                                        1.8
+vnb                                          0
+vgnd                                         0
+clk                                          0
+d                                            0
+de                                         1.8
+q                                          1.8
+vde#branch                                   0
+vd#branch                                    0
+vclk#branch                                  0
+vgnd#branch                        1.66894e-11
+vnb#branch                         1.72756e-11
+vpb#branch                        -1.62608e-11
+vdd#branch                        -1.77052e-11
+
+ Reference value :  0.00000e+00 Reference value :  3.81116e-09 Reference value :  6.94116e-09 Reference value :  1.02912e-08
+No. of Data Rows : 1388
+
+  Measurements for Transient Analysis
+
+q_initial           =  1.800000e+00
+q_after_zero_capture=  -3.320887e-06
+q_before_disabled_edge=  -3.332478e-06
+q_after_disabled_edge=  -1.388744e-06
+q_after_enabled_one =  1.800009e+00
+
+
+Total analysis time (seconds) = 1.74439
+
+Total elapsed time (seconds) = 29.007 
+
+Total DRAM available = 3921.629 MB.
+DRAM currently available =  589.477 MB.
+Maximum ngspice program size =  417.523 MB.
+Current ngspice program size =  352.086 MB.
+
+Shared ngspice pages =   10.367 MB.
+Text (code) pages =    6.543 MB.
+Stack = 0 bytes.
+Library pages =  397.816 MB.
+
