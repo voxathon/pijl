@@ -65,6 +65,22 @@ def add_sky130_wrapper(lines,sub):
   lines.append(line)
  lines.append('.ends')
 
+def assert_balanced_subckts(lines):
+ stack=[]
+ for number,line in enumerate(lines,1):
+  fields=line.split()
+  if not fields: continue
+  directive=fields[0].lower()
+  if directive=='.subckt':
+   if len(fields)<2: raise ValueError(f'missing subcircuit name at deck line {number}')
+   stack.append((fields[1],number))
+  elif directive=='.ends':
+   if not stack: raise ValueError(f'unmatched .ends at deck line {number}')
+   name,opened=stack.pop()
+   if len(fields)>1 and fields[1].lower()!=name.lower():
+    raise ValueError(f'.ends {fields[1]} at deck line {number} closes {name} from line {opened}')
+ if stack: raise ValueError(f'unclosed subcircuits: {stack}')
+
 def emit_all(rc,node_names,lines,reserved):
  for net in rc['nets']:
   terms=net['terminals']; root=net.get('root')
@@ -86,6 +102,7 @@ def make_deck(work,meta,rc,design):
  supply_names={'VDD':('vdd',meta['vdd']),'VNW':('vnw',meta['vdd']),'VPWR':('vdd',meta['vdd']),'VPB':('vpb',meta['vdd']),'VSS':('vss',0.0),'VGND':('vss',0.0),'VNB':('vnb',0.0),'VPW':('vpw',0.0)}
  lines=[f'* Extracted {family} selected single-input path; no candidate fitting.', '.temp 25',*spec['models']]
  if family=='sky130':
+  model_names={}
   for dev in ('nfet','pfet'):
    source=Path(f'/opt/pdks/sky130A/libs.ref/sky130_fd_pr/spice/sky130_fd_pr__{dev}_01v8__tt.pm3.spice').read_text()
    blocks=re.split(r'(?=^\.model )',source,flags=re.M)
@@ -94,14 +111,21 @@ def make_deck(work,meta,rc,design):
     if not lm: continue
     lo,hi,wlo,whi=map(float,lm.groups()); target_w=0.65e-6 if dev=='nfet' else 0.42e-6
     if lo<=0.15e-6<hi and wlo<=target_w<whi:
-     lines.append(block.replace('sky130_fd_pr__'+dev+'_01v8__model.','sky130_'+dev+'_sta_bin_',1)); break
+     # A model bin is not a subcircuit: omit only the PDK wrapper's closing .ends.
+     end=re.search(r'^\.ends(?:\s|$)',block,flags=re.M)
+     if end: block=block[:end.start()]
+     block=block.replace('sky130_fd_pr__'+dev+'_01v8__model.','sky130_'+dev+'_sta_bin_',1)
+     model_names[dev]=block.splitlines()[0].split()[1]
+     lines.extend(block.splitlines()); break
    else: raise ValueError('no exact model bin '+dev)
  if family=='sky130':
   # Preserve exact geometry but bind to the installed bin copied verbatim above.
   sub=re.sub(r'(?<= sky130_fd_pr__)nfet_01v8(?= )','nfet_01v8',sub)
   for line in sub.splitlines():
+   if line.lower().startswith('.subckt '):
+    fields=line.split(); lines.append('.subckt '+fields[1]+'_MODELLED '+' '.join(fields[2:])); continue
    if line.startswith('XM'):
-    fields=line.split(); dev='nfet' if 'nfet_01v8' in fields[5] else 'pfet'; fields[5]='sky130_'+dev+'_sta_bin_'+next(b.split('_')[-1] for b in lines if b.startswith('.model sky130_'+dev+'_sta_bin_')); lines.append('M'+fields[0][2:]+' '+' '.join(fields[1:5]+fields[5:])); continue
+    fields=line.split(); dev='nfet' if 'nfet_01v8' in fields[5] else 'pfet'; fields[5]=model_names[dev]; lines.append('M'+fields[0][2:]+' '+' '.join(fields[1:5]+fields[5:])); continue
    lines.append(line)
  else: lines.append(f'.include {work / "extracted.spice"}')
  for node,v in sorted({v for v in supply_names.values()}): lines.append(f'V_{node} {node} 0 {v:.17g}')
@@ -137,6 +161,7 @@ def make_deck(work,meta,rc,design):
  lines += ['.control','set wr_singlescale','set wr_vecnames']
  if family=='ihp-sg13g2': lines += [f'pre_osdi /opt/ihp-osdi/{n}.osdi' for n in OSDI]
  lines += ['tran 0.05p 2n 0 0.05p',f'wrdata {work / "wave.dat"} '+ ' '.join(f'v({observed[k]})' for k in ('a','i','zn','y')),'.endc','.end','']
+ assert_balanced_subckts(lines)
  (work/'reference.cir').write_text('\n'.join(lines)); dump(work/'meta.json',meta)
 
 
