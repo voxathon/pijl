@@ -1060,7 +1060,11 @@ def check_overhang(a: np.ndarray, b: np.ndarray, distance: int, *, option: str =
     which does not touch ``a`` has no trigger: in particular, the channel
     sides of a FET face poly and are not source/drain overhang violations.
     """
-    raw = _outward_violations(b, a, distance, option=option)
+    # drcOverhang uses layers1|layers2 for both drcc_mask and drcc_corner.
+    # The search is therefore over the union, not independently over a and b:
+    # another FET tile may supply the same continuous material as active.
+    overhang = _merge_layer(np.concatenate((parse_rects(a), parse_rects(b))))
+    raw = _outward_violations(b, overhang, distance, option=option)
     selected = []
     for diagnostic in raw:
         x0, y0, x1, y1 = diagnostic["bbox"]
@@ -1074,15 +1078,11 @@ def check_overhang(a: np.ndarray, b: np.ndarray, distance: int, *, option: str =
             inside = 1 if _point_covered(b, x0 + 0.5, y) else -1
             if _point_covered(a, x0 - inside * 0.5, y):
                 selected.append(diagnostic)
-    # drcOverhang installs the same edge rule in both directions: its setM
-    # includes both layers1 and layers2, so either layer may satisfy the
-    # forward distance check.  The trigger above still requires a genuine
-    # a-to-b tile boundary; this union only removes an independent violation
-    # when the other layer already supplies the declared overhang.  In
-    # particular, source/drain active separated by another minimum-width FET
-    # is continuous legal active material, not two Act.c errors.
+    # The reverse-installed rule has the same union mask and trigger; its
+    # diagnostics already describe the same a-to-b boundary in the opposite
+    # direction, so they must not be emitted as independent violations.
     remaining = []
-    for d in _outward_violations(a, b, distance, option=option):
+    for d in _outward_violations(a, overhang, distance, option=option):
         x0, y0, x1, y1 = d["bbox"]
         if y0 == y1:
             x = (x0 + x1) / 2
@@ -1094,7 +1094,6 @@ def check_overhang(a: np.ndarray, b: np.ndarray, distance: int, *, option: str =
             inside = 1 if _point_covered(a, x0 + 0.5, y) else -1
             if _point_covered(b, x0 - inside * 0.5, y):
                 remaining.append(d)
-    # Corner handling is the same for the forward and reverse rules.
     by_span = {(d["bbox"], d.get("value")): d for d in remaining}
     return [d for d in selected
             if (d["bbox"], d.get("value")) not in by_span]
