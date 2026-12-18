@@ -136,3 +136,42 @@ def test_via1_binding_does_not_change_inv_1_geometry_or_drc():
     before = check(translated, baseline.polygons, contact_images=baseline.contact_images)
     after = check(translated, bound.polygons, contact_images=bound.contact_images)
     assert after == before
+
+
+def test_via2_binding_uses_raw_via2_not_preceding_via1_recipe():
+    """Positive: Via1 cannot leak into *m3 through the Via2 short alias."""
+    resolver = DerivedLayerResolver(source_spec("ihp-sg13g2", "/opt/pdks"), {})
+    _bind_via1_contact(resolver)
+    for alias in ("v2", "via2"):
+        definition = resolver.definitions[alias]
+        assert definition.sources == ("VIA2",)
+        assert definition.operations == (("and-not", ("EDGESEAL",)),)
+        assert resolver.definition_sequences[alias] == (definition,)
+    bound = resolver.with_geometry({
+        "VIA1": [(1000, 0, 1190, 190)],
+        "VIA2": [(0, 0, 190, 190), (2000, 0, 2190, 190)],
+        "EDGESEAL": [(2000, 0, 2190, 190)],
+    }, labels={})
+    assert bound.selector("v2").tolist() == [[0, 0, 190, 190]]
+    assert bound.selector("*m3").tolist() == [[0, 0, 190, 190]]
+    assert bound.selector("*m2").tolist() == [
+        [0, 0, 190, 190], [1000, 0, 1190, 190],
+    ]
+
+
+def test_via2_binding_keeps_export_recipe_and_via5_mim_negative_controls():
+    """Negative: output paint and source exclusions are not weakened."""
+    resolver = DerivedLayerResolver(source_spec("ihp-sg13g2", "/opt/pdks"), {})
+    original = resolver.definitions["m3c"]
+    original_sequence = resolver.definition_sequences["m3c"]
+    _bind_via1_contact(resolver)
+    assert resolver.definitions["m3c"] == original
+    assert resolver.definition_sequences["m3c"] == original_sequence
+    assert any(operation[0] == "grow" for operation in original.operations)
+    bound = resolver.with_geometry({
+        "VIA5": [(0, 0, 190, 190), (1000, 0, 1190, 190)],
+        "MIM": [(0, 0, 190, 190)],
+        "EDGESEAL": [(1000, 0, 1190, 190)],
+    }, labels={})
+    assert bound.selector("v5").size == 0
+    assert bound.selector("via5").size == 0
