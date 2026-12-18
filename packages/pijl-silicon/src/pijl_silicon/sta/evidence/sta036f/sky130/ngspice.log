@@ -1,0 +1,13 @@
+
+Note: Compatibility modes selected: hs a
+
+Warning: m=xx on .subckt line will override multiplier m hierarchy!
+
+
+Error: Mismatch of .subckt ... .ends statements!
+    in file /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/sta036f/evidence/sky130/reference.cir
+    This will cause subsequent errors.
+
+Check .ends in line number 554
+
+ERROR: fatal error in ngspice, exit(1)
