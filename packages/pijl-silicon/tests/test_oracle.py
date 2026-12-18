@@ -2930,3 +2930,64 @@ def test_real_sky130_mapped_or2_ngspice_supply_positive_control(tmp_path):
     assert result["valid"], result["errors"]
     assert [row["observed_volts"]["rd0"] for row in result["measured"]][0] < 0.2 * 1.8
     assert result["measured"][1]["observed_volts"]["rd0"] > 0.8 * 1.8
+
+class RegisterFileSolverAdapterTests(unittest.TestCase):
+    """IHP numerical solver adapter must preserve deck and failure semantics."""
+
+    def _document(self, family):
+        if family == "ihp-sg13g2":
+            kind, ins, outs = "sg13g2_inv_1", ["A"], ["Y"]
+        else:
+            kind, ins, outs = "gf180mcu_fd_sc_mcu7t5v0__inv_1", ["I"], ["ZN"]
+        cells = [{"id": "inv", "kind": kind, "pins": {"ins": ins, "outs": outs}}]
+        nets = [{"name": "a", "drivers": [{"pin": "clk"}],
+                 "loads": [{"cell": "inv", "pin": ins[0]}]},
+                {"name": "y", "drivers": [{"cell": "inv", "pin": outs[0]}],
+                 "loads": [{"pin": "rd0"}]}]
+        return {"name": "register_file", "pdk": family,
+                "inputs": [{"name": "clk", "width": 1}], "cells": cells, "nets": nets}
+
+    def test_ihp_adds_only_explicit_solver_options(self):
+        from register_file_solver import IHP_OPTIONS, make_deck
+        from pijl_silicon.sim.register_file_ngspice import make_deck as original
+        document = self._document("ihp-sg13g2")
+        events = [{"clk": 0}, {"clk": 1}]
+        adapted, metadata = make_deck(document, events)
+        baseline, _ = original(document, events)
+        anchor = ".control\nset noaskquit\n"
+        self.assertEqual(adapted, baseline.replace(
+            anchor, anchor + "\n".join(IHP_OPTIONS) + "\n", 1))
+        self.assertEqual(metadata["unadapted_deck_sha256"], hashlib.sha256(
+            baseline.encode()).hexdigest())
+        self.assertIn("pre_osdi /opt/ihp-osdi/psp103.osdi", adapted)
+        self.assertNotIn("uic", adapted)
+        self.assertNotIn(".ic ", adapted)
+
+    def test_non_ihp_deck_is_byte_identical(self):
+        from register_file_solver import make_deck
+        from pijl_silicon.sim.register_file_ngspice import make_deck as original
+        document = self._document("gf180mcu")
+        events = [{"clk": 0}, {"clk": 1}]
+        adapted, metadata = make_deck(document, events)
+        baseline, _ = original(document, events)
+        self.assertEqual(adapted, baseline)
+        self.assertEqual(metadata["ngspice_solver"], {"linear_solver": "ngspice default"})
+
+    def test_ihp_inverter_positive_and_diagnostic_negative_controls(self):
+        from register_file_solver import reference
+        document = self._document("ihp-sg13g2")
+        result = reference(document, [{"clk": 0}, {"clk": 1}], timeout_s=60)
+        self.assertTrue(result["valid"], result["errors"])
+        self.assertEqual(len(result["measured"]), 2)
+        self.assertGreater(result["measured"][0]["observed_volts"]["rd0"], 0.8 * 1.2)
+        self.assertLess(result["measured"][1]["observed_volts"]["rd0"], 0.2 * 1.2)
+        from register_file_solver import parse_output
+        # Preserve the exact observed OSDI diagnostic as a parser control;
+        # no measured agreement or candidate event is manufactured.
+        warning = "Warning: singular matrix: check node n.xu345.xp0.nsg13_lv_pmos#NOI\n"
+        bad = parse_output(warning + result["output_tail"], result)
+        self.assertFalse(bad["valid"])
+        self.assertTrue(any("singular matrix" in error for error in bad["errors"]))
+        bad = parse_output("m_0_0 = 1.2\n", result)
+        self.assertFalse(bad["valid"])
+        self.assertTrue(any("measurement count" in error for error in bad["errors"]))
