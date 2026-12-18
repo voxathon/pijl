@@ -1551,10 +1551,19 @@ def test_family_matrix_sequential_preserves_initialization_failure():
                for error in checked["errors"])
 
 
+def test_sequential_event_order_closes_enable_before_clock_edge():
+    """A simultaneous DE release is not observed as an enabled clock edge."""
+    from pijl_silicon.sim.event_order import sequential_event_order
+
+    _, parts = matrix.generated_parts("sky130")
+    part = next(part for part in parts if part.family == "edfxtp")
+    order = sequential_event_order(part)
+    previous = {"CLK": "0", "D": "0", "DE": "1"}
+    requested = {"CLK": "1", "D": "0", "DE": "0"}
+    assert order(previous, requested) == ["DE", "CLK"]
+
+
 @pytest.mark.slow
-@pytest.mark.xfail(strict=True, reason=(
-    "unresolved switch-engine state retention: DE=0 currently manufactures Q=0; "
-    "the independent Liberty next-state expression retains prior IQ"))
 def test_real_sky130_enabled_flipflop_preroll_really_captures_zero():
     """An inactive DE must not leave Liberty zero-state preroll at X."""
     for family in ("edfxbp", "edfxtp", "sedfxbp", "sedfxtp"):

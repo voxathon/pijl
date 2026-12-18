@@ -44,8 +44,10 @@ def _order(ranks: Mapping[str, int], declaration: Iterable[str],
            previous: Mapping[str, str], requested: Mapping[str, str]) -> list[str]:
     changed = [name for name in declaration if name in requested and requested[name] != previous.get(name)]
     # Old code used reversed declaration order. Keep that deterministic tie
-    # breaker, but put enable/data before clocks and async controls before both.
-    return sorted(changed, key=lambda name: (-ranks.get(name, 1),
+    # breaker, but apply the low-to-high semantic ranks: asynchronous controls,
+    # then enable/data, then clock.  In particular, an enable released on a
+    # clock edge must close the input path before that edge is evaluated.
+    return sorted(changed, key=lambda name: (ranks.get(name, 1),
                                              -tuple(declaration).index(name)))
 
 
