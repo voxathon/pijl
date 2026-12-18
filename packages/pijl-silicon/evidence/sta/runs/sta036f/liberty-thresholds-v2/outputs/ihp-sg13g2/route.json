@@ -1,0 +1,354 @@
+{
+  "design": "nand2",
+  "layers": [
+    {
+      "direction": "HORIZONTAL",
+      "index": 0,
+      "name": "Metal1",
+      "offset_um": 0.0,
+      "pitch_um": 0.42,
+      "spacing_um": 0.18,
+      "width_um": 0.16
+    },
+    {
+      "direction": "VERTICAL",
+      "index": 1,
+      "name": "Metal2",
+      "offset_um": 0.0,
+      "pitch_um": 0.48,
+      "spacing_um": 0.21,
+      "width_um": 0.2
+    },
+    {
+      "direction": "HORIZONTAL",
+      "index": 2,
+      "name": "Metal3",
+      "offset_um": 0.0,
+      "pitch_um": 0.42,
+      "spacing_um": 0.21,
+      "width_um": 0.2
+    },
+    {
+      "direction": "VERTICAL",
+      "index": 3,
+      "name": "Metal4",
+      "offset_um": 0.0,
+      "pitch_um": 0.48,
+      "spacing_um": 0.21,
+      "width_um": 0.2
+    },
+    {
+      "direction": "HORIZONTAL",
+      "index": 4,
+      "name": "Metal5",
+      "offset_um": 0.0,
+      "pitch_um": 0.42,
+      "spacing_um": 0.21,
+      "width_um": 0.2
+    },
+    {
+      "direction": "VERTICAL",
+      "index": 5,
+      "name": "TopMetal1",
+      "offset_um": 1.64,
+      "pitch_um": 3.28,
+      "spacing_um": 1.64,
+      "width_um": 1.64
+    },
+    {
+      "direction": "HORIZONTAL",
+      "index": 6,
+      "name": "TopMetal2",
+      "offset_um": 2.0,
+      "pitch_um": 4.0,
+      "spacing_um": 2.0,
+      "width_um": 2.0
+    }
+  ],
+  "metrics": {
+    "drc": {
+      "agree": null,
+      "oracle": null,
+      "ours": null
+    },
+    "gds_output": "routed.gds",
+    "lvs": {
+      "pass": null
+    },
+    "routed_nets": 3,
+    "routing_algorithm": "obstruction-aware-gridded-astar-v2",
+    "unrouted_nets": 0,
+    "via_count": 4,
+    "wirelength_dbu": 21960,
+    "wirelength_um": 10.98
+  },
+  "nets": [
+    {
+      "connections": [
+        [
+          "PIN",
+          "y"
+        ],
+        [
+          "nand2/4",
+          "Y"
+        ]
+      ],
+      "name": "__port/nand2/3/0",
+      "points": [
+        {
+          "layer": "Metal1",
+          "x": 8640,
+          "y": 12480
+        },
+        {
+          "layer": "Metal1",
+          "x": 8640,
+          "y": 12600
+        },
+        {
+          "layer": "Metal1",
+          "x": 5760,
+          "y": 12600
+        },
+        {
+          "layer": "Metal2",
+          "x": 5760,
+          "y": 12600
+        },
+        {
+          "layer": "Metal2",
+          "x": 2880,
+          "y": 12600
+        },
+        {
+          "layer": "Metal1",
+          "x": 2880,
+          "y": 12600
+        }
+      ],
+      "vias": [
+        {
+          "cut": "Via1",
+          "lower": "Metal1",
+          "name": "Via1_XX",
+          "upper": "Metal2",
+          "x": 2880,
+          "y": 12600
+        },
+        {
+          "cut": "Via1",
+          "lower": "Metal1",
+          "name": "Via1_XX",
+          "upper": "Metal2",
+          "x": 5760,
+          "y": 12600
+        }
+      ]
+    },
+    {
+      "connections": [
+        [
+          "PIN",
+          "b"
+        ],
+        [
+          "nand2/4",
+          "B"
+        ]
+      ],
+      "name": "__port/nand2/2/0",
+      "points": [
+        {
+          "layer": "Metal1",
+          "x": 0,
+          "y": 11520
+        },
+        {
+          "layer": "Metal1",
+          "x": 960,
+          "y": 11520
+        },
+        {
+          "layer": "Metal1",
+          "x": 960,
+          "y": 10920
+        },
+        {
+          "layer": "Metal1",
+          "x": 1910,
+          "y": 10920
+        }
+      ],
+      "vias": []
+    },
+    {
+      "connections": [
+        [
+          "PIN",
+          "a"
+        ],
+        [
+          "nand2/4",
+          "A"
+        ]
+      ],
+      "name": "__port/nand2/1/0",
+      "points": [
+        {
+          "layer": "Metal1",
+          "x": 0,
+          "y": 10560
+        },
+        {
+          "layer": "Metal1",
+          "x": 0,
+          "y": 5880
+        },
+        {
+          "layer": "Metal1",
+          "x": 3840,
+          "y": 5880
+        },
+        {
+          "layer": "Metal2",
+          "x": 3840,
+          "y": 5880
+        },
+        {
+          "layer": "Metal2",
+          "x": 3840,
+          "y": 10920
+        },
+        {
+          "layer": "Metal1",
+          "x": 3840,
+          "y": 10920
+        },
+        {
+          "layer": "Metal1",
+          "x": 3830,
+          "y": 10920
+        }
+      ],
+      "vias": [
+        {
+          "cut": "Via1",
+          "lower": "Metal1",
+          "name": "Via1_XX",
+          "upper": "Metal2",
+          "x": 3840,
+          "y": 5880
+        },
+        {
+          "cut": "Via1",
+          "lower": "Metal1",
+          "name": "Via1_XX",
+          "upper": "Metal2",
+          "x": 3840,
+          "y": 10920
+        }
+      ]
+    }
+  ],
+  "pdk": "ihp-sg13g2",
+  "physical_pins": [
+    {
+      "box": [
+        960,
+        14680,
+        4800,
+        15560
+      ],
+      "instance": "nand2/4",
+      "layer": "Metal1",
+      "net": "VDD",
+      "pin": "VDD",
+      "point": {
+        "x": 2880,
+        "y": 15120
+      },
+      "scope": "instance",
+      "source": "placed_lef_port_rect",
+      "vertex": "nand2/4/VDD:Metal1:0"
+    },
+    {
+      "box": [
+        3640,
+        11720,
+        4160,
+        15560
+      ],
+      "instance": "nand2/4",
+      "layer": "Metal1",
+      "net": "VDD",
+      "pin": "VDD",
+      "point": {
+        "x": 3900,
+        "y": 13640
+      },
+      "scope": "instance",
+      "source": "placed_lef_port_rect",
+      "vertex": "nand2/4/VDD:Metal1:1"
+    },
+    {
+      "box": [
+        1600,
+        11720,
+        2120,
+        15560
+      ],
+      "instance": "nand2/4",
+      "layer": "Metal1",
+      "net": "VDD",
+      "pin": "VDD",
+      "point": {
+        "x": 1860,
+        "y": 13640
+      },
+      "scope": "instance",
+      "source": "placed_lef_port_rect",
+      "vertex": "nand2/4/VDD:Metal1:2"
+    },
+    {
+      "box": [
+        960,
+        7120,
+        4800,
+        8000
+      ],
+      "instance": "nand2/4",
+      "layer": "Metal1",
+      "net": "VSS",
+      "pin": "VSS",
+      "point": {
+        "x": 2880,
+        "y": 7560
+      },
+      "scope": "instance",
+      "source": "placed_lef_port_rect",
+      "vertex": "nand2/4/VSS:Metal1:0"
+    },
+    {
+      "box": [
+        1600,
+        7120,
+        2120,
+        10110
+      ],
+      "instance": "nand2/4",
+      "layer": "Metal1",
+      "net": "VSS",
+      "pin": "VSS",
+      "point": {
+        "x": 1860,
+        "y": 8615
+      },
+      "scope": "instance",
+      "source": "placed_lef_port_rect",
+      "vertex": "nand2/4/VSS:Metal1:1"
+    }
+  ],
+  "seed": 0,
+  "units_per_micron": 2000
+}

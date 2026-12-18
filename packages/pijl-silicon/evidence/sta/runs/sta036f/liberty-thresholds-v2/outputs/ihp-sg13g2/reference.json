@@ -1,0 +1,196 @@
+{
+  "binding": {
+    "VDD": "vdd",
+    "VSS": "vss",
+    "a": "n10",
+    "b": "n6",
+    "y": "n0"
+  },
+  "cell": "sg13g2_nand2_1",
+  "cell_id": "nand2/4",
+  "command": [
+    "/usr/bin/ngspice",
+    "-b",
+    "evidence/sta/runs/sta036f/liberty-thresholds-v2/outputs/ihp-sg13g2/reference.cir"
+  ],
+  "cwd": null,
+  "derate": 1.0,
+  "design": "nand2",
+  "fall_s": [
+    1e-09,
+    1.0465e-09
+  ],
+  "family": "ihp-sg13g2",
+  "input_slew_s": 1.86e-11,
+  "inputs": {
+    "aligned-rc.json": "80705933fbd0af416036a367dd073a282db5aecf15af78c97eed7849e1a7da17",
+    "extracted.spice": "f2996d0ea70cf93db2cac825a1e9acc76c065a29af0fdad5a2417c2ea4b70ae1",
+    "rc.json": "d9b3f37b338e01f9930e5b61a335a8e5765e8a32f34b48fa66c6b5168d32d699",
+    "routed.gds": "2b39223831d2103b37114855e51e48e38b1f43db5b2eea39d038d0b05b78a3a0",
+    "sta.json": "4fae066f2669d0a791ff03c9e42f4edc0fb8759b6b7b89d87ffe3950af744cc2"
+  },
+  "liberty_measurement": {
+    "path": "/opt/pdks/ihp-sg13g2/libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_typ_1p20V_25C.lib",
+    "pdk_ciel_hash": "e73adb4045731ddec21634146d536380057f6a26",
+    "selection": "installed_liberty_header_no_defaults",
+    "sha256": "7677a8918689f452e80405ad16a83e744709342574f2aedcc507c2758986b396",
+    "slew_pair_pct": {
+      "lower": 20.0,
+      "upper": 80.0
+    },
+    "thresholds": {
+      "input_threshold_pct_fall": 50.0,
+      "input_threshold_pct_rise": 50.0,
+      "output_threshold_pct_fall": 50.0,
+      "output_threshold_pct_rise": 50.0,
+      "slew_lower_threshold_pct_fall": 20.0,
+      "slew_lower_threshold_pct_rise": 20.0,
+      "slew_upper_threshold_pct_fall": 80.0,
+      "slew_upper_threshold_pct_rise": 80.0
+    }
+  },
+  "measurement_contract": "declared Liberty delay crossings and declared 20/80 slew for the pinned IHP typical library",
+  "ngspice_log_sha256": "014fac90fbdb71c000fe95598b83e7313c2f69e2cecce028c7fa43a3d1ccab5f",
+  "observed_nodes": {
+    "a": "n10",
+    "i": "n16",
+    "y": "n0",
+    "zn": "n5"
+  },
+  "output_load_f": 1e-15,
+  "output_loads_f": {
+    "y": 1e-15
+  },
+  "output_pin": "Y",
+  "pin_map": {
+    "a": "A",
+    "b": "B",
+    "out": "Y"
+  },
+  "ports": [
+    "VSS",
+    "VDD",
+    "y",
+    "b",
+    "a"
+  ],
+  "reference_inputs": {
+    "extracted.spice": "f2996d0ea70cf93db2cac825a1e9acc76c065a29af0fdad5a2417c2ea4b70ae1",
+    "rc.json": "d9b3f37b338e01f9930e5b61a335a8e5765e8a32f34b48fa66c6b5168d32d699",
+    "reference.cir": "2afc23adb8159b4861e7dcd6b7c3e4af6b1b14d3bb51273ae10cc9b83d79e9d2",
+    "routed.gds": "2b39223831d2103b37114855e51e48e38b1f43db5b2eea39d038d0b05b78a3a0",
+    "wave.dat": "ff6ecdfb8bbc3d7ce9f8b4c9fe05c392538f0a7c3d4866f5fa28efc1b785eaac"
+  },
+  "references": {
+    "fall": {
+      "cell_delay_s": 2.606674725858375e-11,
+      "cell_input50_s": 1.0232553057933095e-09,
+      "cell_output50_s": 1.0493220530518933e-09,
+      "crossings_s": {
+        "a": {
+          "20.0": 1.0372e-09,
+          "50.0": 1.0232500000000002e-09,
+          "80.0": 1.0092999999999998e-09
+        },
+        "i": {
+          "20.0": 1.0372055083248276e-09,
+          "50.0": 1.0232553057933095e-09,
+          "80.0": 1.0093052816508448e-09
+        },
+        "y": {
+          "20.0": 1.0423888791329054e-09,
+          "50.0": 1.0493203591359162e-09,
+          "80.0": 1.0574583627845785e-09
+        },
+        "zn": {
+          "20.0": 1.042390658161193e-09,
+          "50.0": 1.0493220530518933e-09,
+          "80.0": 1.0574600565810217e-09
+        }
+      },
+      "input50_s": 1.0232500000000002e-09,
+      "input_rc_delay_s": 5.305793309381628e-15,
+      "measurement_thresholds_pct": {
+        "input_delay": 50.0,
+        "output_delay": 50.0,
+        "output_slew_lower": 20.0,
+        "output_slew_upper": 80.0
+      },
+      "output_rc_delay_s": -1.6939159771215622e-15,
+      "output_slew_s": 1.5069483651673177e-11,
+      "path_delay_s": 2.6070359135916012e-11,
+      "port_output50_s": 1.0493203591359162e-09
+    },
+    "rise": {
+      "cell_delay_s": 3.237854143191905e-11,
+      "cell_input50_s": 1.2325529382656536e-10,
+      "cell_output50_s": 1.556338352584844e-10,
+      "crossings_s": {
+        "a": {
+          "20.0": 1.093e-10,
+          "50.0": 1.2325000000000001e-10,
+          "80.0": 1.372e-10
+        },
+        "i": {
+          "20.0": 1.0930528476612814e-10,
+          "50.0": 1.2325529382656536e-10,
+          "80.0": 1.3720543009211002e-10
+        },
+        "y": {
+          "20.0": 1.66285670915289e-10,
+          "50.0": 1.5563213952868288e-10,
+          "80.0": 1.469445188617615e-10
+        },
+        "zn": {
+          "20.0": 1.6628736812156754e-10,
+          "50.0": 1.556338352584844e-10,
+          "80.0": 1.4694621415727319e-10
+        }
+      },
+      "input50_s": 1.2325000000000001e-10,
+      "input_rc_delay_s": 5.2938265653440476e-15,
+      "measurement_thresholds_pct": {
+        "input_delay": 50.0,
+        "output_delay": 50.0,
+        "output_slew_lower": 20.0,
+        "output_slew_upper": 80.0
+      },
+      "output_rc_delay_s": -1.6957298015272226e-15,
+      "output_slew_s": 1.9341152053527504e-11,
+      "path_delay_s": 3.238213952868287e-11,
+      "port_output50_s": 1.5563213952868288e-10
+    }
+  },
+  "returncode": 0,
+  "rise_s": [
+    1e-10,
+    1.465e-10
+  ],
+  "route_metrics": {
+    "drc": {
+      "agree": null,
+      "oracle": null,
+      "ours": null
+    },
+    "gds_output": "routed.gds",
+    "lvs": {
+      "pass": null
+    },
+    "routed_nets": 3,
+    "routing_algorithm": "obstruction-aware-gridded-astar-v2",
+    "unrouted_nets": 0,
+    "via_count": 4,
+    "wirelength_dbu": 21960,
+    "wirelength_um": 10.98
+  },
+  "schema": "pijl-silicon-nonforbidden-extracted-ngspice-liberty-thresholds/2",
+  "selected_input": "a",
+  "selected_output": "y",
+  "source": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-sta-evidence-2f5d/packages/pijl-silicon/designs/nand2/v2/ihp-sg13g2.json",
+  "source_revision": "dbb22a983779683f79c11b468c9963d07f7b8f6a",
+  "source_sha256": "1b9331ace5eddb1ae62bea031c094c7c353ac28e14bedb1a467f7bbb2a4e3aea",
+  "status": "complete",
+  "top": "nand2",
+  "vdd": 1.2,
+  "version": "v2"
+}
