@@ -7,103 +7,321 @@
   },
   "failures": [],
   "identities": {
-    "gf180mcu": {
+    "sky130": {
       "comparison_semantics": {
         "oracle_compare_sha256": "b9cad59475249d5dde14486c3c4a32d17d719033f4a87b638e000e2ff5ed9423",
         "script": "drc(full); exact source reason + exact integer-nm box multisets",
         "sweep_core_sha256": "a27ef84c4a520a32ee4b54cf96af931b5f9ed32bb1ee02a68f7a17724aa81673",
-        "translated_deck_sha256": "c0e8554ce5acac1ff7922aa6d3fa36f8743b54b152a65ad55053351abc5b5a65",
-        "translated_rule_count": 58
+        "translated_deck_sha256": "8eb95bb62b88a27afea17407376abb2189e393a38b1ef0f7e7c25bfdcb6262b4",
+        "translated_rule_count": 193
       },
       "evidence_only": true,
-      "family": "gf180mcu",
+      "family": "sky130",
       "frozen_oracle_fixture": false,
-      "gds_path": "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.ref/gf180mcu_fd_sc_mcu7t5v0/gds/gf180mcu_fd_sc_mcu7t5v0.gds",
-      "gds_sha256": "9555f53bed9df27fb284784c219b5f3af9aef12a3f769971bc73b40cfd76a06d",
-      "library": "gf180mcu_fd_sc_mcu7t5v0",
+      "gds_path": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/gds/sky130_fd_sc_hd.gds",
+      "gds_sha256": "c7a4b86999b812ed88709210d052b91e1842f1db577e54d0974eeface847550d",
+      "library": "sky130_fd_sc_hd",
       "magic_executable": "/usr/local/bin/magic",
       "magic_sources_sha256": {
-        "libs.tech/magic/gf180mcuA-BindKeys": "88bf779e980241bb8df2be19878565e3bb42a83dd5237e02a76dd00feb52d320",
-        "libs.tech/magic/gf180mcuA-GDS.tech": "d66fbc5d2223243b6116cf3b1e63c38eedda82193b46aee78158d3ee2703378c",
-        "libs.tech/magic/gf180mcuA-bjt.tcl": "7492da5513618f9c7daba949b563d80eec74f96b2d44c23f589d98d92343725d",
-        "libs.tech/magic/gf180mcuA-cap.tcl": "328fe367a3198d85c81b26d9842c9a7f178e505a7ad706855a134d30864205ae",
-        "libs.tech/magic/gf180mcuA-cifin.tech": "82625fcb5a03613e2f16ddc7fb8e98e5880110edb82080e9878a99de740cf655",
-        "libs.tech/magic/gf180mcuA-cifout.tech": "8034c5251f0fe812a469e6445a0affd2f03c839752dd2d06e9055e20592f6fd0",
-        "libs.tech/magic/gf180mcuA-dio.tcl": "2edcecd73aa39771c116277f333e10f2c0791581b2ce5b820dccd8648f50badf",
-        "libs.tech/magic/gf180mcuA-drc.tech": "7a09c56d780b8d838e6832317637e28e5cf751a226f3f9fd4588ea61d4919cee",
-        "libs.tech/magic/gf180mcuA-extract.tech": "f71fb50efe166038df9d4247746f88acab8d86e5a958e0ebb9e5214812ee41a2",
-        "libs.tech/magic/gf180mcuA-fet.tcl": "cd0389583278296c7de9541e0ed1245034e27890e0b76392588522ee53e08214",
-        "libs.tech/magic/gf180mcuA-misc.tcl": "acd6d08163d3d29c85c10a1464c12cfdfd7fef43fc0c041cf407adb6feae759f",
-        "libs.tech/magic/gf180mcuA-res.tcl": "4059709e008a3c6127c6843eec9662761d4bd95c4fe6fe88344ceeb30cc44542",
-        "libs.tech/magic/gf180mcuA-util.tcl": "aa2b5a2c7248ede6b01162eba1cb413b2bd1f87b494f377da84679860a9d6ead",
-        "libs.tech/magic/gf180mcuA-via.tcl": "236081be0488f23bcc23db988b41f4a873a2a70420df1a98fe102f7ee8931d03",
-        "libs.tech/magic/gf180mcuA.magicrc": "822d5c08860117856f23fe663e95f349401d92337ac370b0ee5f460a868269ef",
-        "libs.tech/magic/gf180mcuA.tcl": "97b9203d6e864f85481b64a066e6f1f889664aa5ff7a542aeb1797f38e836ae6",
-        "libs.tech/magic/gf180mcuA.tech": "17a61a4763e8051f2c4f92d39ec553a8c8b7045310cc68a8f1d2d0dd966f8ce8"
+        "libs.tech/magic/check_antenna.py": "1bbccfe41517ad64a6916f345da812e07d36000bbb9a072188382e94d40f440f",
+        "libs.tech/magic/check_density.py": "9ef4c226f45014d20419f38388a205a55ff40589cddd1f97ffb5c6a1e0ab0a1a",
+        "libs.tech/magic/generate_fill.py": "4be7806c1192225e28ff11d3cc52734dac1c2c0f5229379653de482ac809f0b4",
+        "libs.tech/magic/run_standard_drc.py": "33b045c668064d65fc91e48e39c2e62c6a549e2f4b1d294734e83f60041ba1ab",
+        "libs.tech/magic/sky130A-BindKeys": "1bdcb070f04fb313a108cbeb3a4c1b65080f4244cd6fbbc9ff7b6064f1da4167",
+        "libs.tech/magic/sky130A-GDS.tech": "ae686d8debec3f8ef1134fc862b54d932d4954d2c3af1eabce5cf4e9ddd06c79",
+        "libs.tech/magic/sky130A-cap.tcl": "348c50043ff312b9bff4a9db88a0e06e8bef425eef1638009a4698e567bc14b8",
+        "libs.tech/magic/sky130A-cifin.tech": "40f66da5cd9513f94ec9d9f9ad3f31f1b73f3672be61a0967dcb494cee865c99",
+        "libs.tech/magic/sky130A-cifout.tech": "283b4e0ce512518d4c1bcfacb967f08d6ed5d266ce4afa3463c52ea86521d3b5",
+        "libs.tech/magic/sky130A-dio.tcl": "c91324fbd70739d241cf6138cb3f600b4ee1bef215c6211dc42ae9ae21f6c3b1",
+        "libs.tech/magic/sky130A-drc.tech": "4497b06a8cdae7ce41b3c996fde8154ef82067c2e705031f581d2fa8be0f4d01",
+        "libs.tech/magic/sky130A-extract.tech": "b276dcdf0e381434bd6a6bdf72027551f3cc7f6fc69a9d0f7d6dc44fda91fe99",
+        "libs.tech/magic/sky130A-fet.tcl": "eeafb6c8254c7ccace1cb5deb47e3d4f63b7f46b7a3e605efdeff66c96055f40",
+        "libs.tech/magic/sky130A-fix.tcl": "f7425e4cf5c29fdadbc40b7bdf0dd65a2091b9913b8b8ffb1a90672a79cdfecf",
+        "libs.tech/magic/sky130A-misc.tcl": "08433286540566e39584904a2ef4bf6e79d6186d8d07824b5fcc4775422c6ecb",
+        "libs.tech/magic/sky130A-res.tcl": "226517d2faac63cf58057acdc36c22ee0cf7c40d25a6ca81a56f4dacc5c8abf0",
+        "libs.tech/magic/sky130A-util.tcl": "dc65b96c0109a154f8bec95f1c0f2f06e1d3166e85e3053c77c3ae60b33159e5",
+        "libs.tech/magic/sky130A-via.tcl": "d8dc0951be13531c7ab05fbf71274da2446dbf5bc80e46e18b5804e78f76b66a",
+        "libs.tech/magic/sky130A.magicrc": "8e9015078a91fa2a33b86f0983eb3e1f53d51655d8779adbdc3ec851d905590f",
+        "libs.tech/magic/sky130A.tcl": "2ca1101bed3468791c1270c8673ebc3b083d2f6aee6da4548249c1823808d705",
+        "libs.tech/magic/sky130A.tech": "bcae555a410e4a15c0eedecec1f1c9498137e6ec0a85384b39d3482e929aa0f3"
       },
       "magic_version": "8.3.715",
-      "magicrc_path": "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/magic/gf180mcuA.magicrc",
-      "magicrc_sha256": "822d5c08860117856f23fe663e95f349401d92337ac370b0ee5f460a868269ef",
-      "pdk_lock_hash": "02c0359cab629fef0602ed6b6c83e85d329c9d297eb707d3e8ff60ee9237d5c4",
+      "magicrc_path": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/magic/sky130A.magicrc",
+      "magicrc_sha256": "8e9015078a91fa2a33b86f0983eb3e1f53d51655d8779adbdc3ec851d905590f",
+      "pdk_lock_hash": "e0edd0c38e2deff5b5c24c2f0e8327339326d68282dbae81756f1db58d008d11",
       "schema": "pijl-silicon-magic-evidence-cache/1",
-      "variant": "gf180mcuA"
+      "variant": "sky130A"
     }
   },
-  "limits": {},
+  "limits": {
+    "sky130": 208
+  },
   "mismatch_ledger": [
     {
       "affected_cell_count": 1,
       "affected_cells": [
-        "gf180mcu_fd_sc_mcu7t5v0__invz_3"
+        "sky130_fd_sc_hd__diode_2"
       ],
       "cells": [
         {
-          "cell": "gf180mcu_fd_sc_mcu7t5v0__invz_3",
+          "cell": "sky130_fd_sc_hd__diode_2",
           "magic_count": 0,
           "magic_only_locations": [],
-          "pijl_count": 1,
+          "pijl_count": 16,
           "pijl_only_locations": [
             {
               "box_nm": [
-                6745,
-                1600,
-                6975,
-                2295
+                200,
+                285,
+                200,
+                455
               ],
               "count": 1,
-              "rule": "CO.2"
+              "rule": "licon.5a"
+            },
+            {
+              "box_nm": [
+                200,
+                285,
+                370,
+                285
+              ],
+              "count": 1,
+              "rule": "licon.5a"
+            },
+            {
+              "box_nm": [
+                200,
+                455,
+                370,
+                455
+              ],
+              "count": 1,
+              "rule": "licon.5a"
+            },
+            {
+              "box_nm": [
+                200,
+                625,
+                200,
+                795
+              ],
+              "count": 1,
+              "rule": "licon.5a"
+            },
+            {
+              "box_nm": [
+                200,
+                625,
+                370,
+                625
+              ],
+              "count": 1,
+              "rule": "licon.5a"
+            },
+            {
+              "box_nm": [
+                200,
+                795,
+                370,
+                795
+              ],
+              "count": 1,
+              "rule": "licon.5a"
+            },
+            {
+              "box_nm": [
+                370,
+                285,
+                370,
+                455
+              ],
+              "count": 1,
+              "rule": "licon.5a"
+            },
+            {
+              "box_nm": [
+                370,
+                625,
+                370,
+                795
+              ],
+              "count": 1,
+              "rule": "licon.5a"
+            },
+            {
+              "box_nm": [
+                575,
+                285,
+                575,
+                455
+              ],
+              "count": 1,
+              "rule": "licon.5a"
+            },
+            {
+              "box_nm": [
+                575,
+                285,
+                745,
+                285
+              ],
+              "count": 1,
+              "rule": "licon.5a"
+            },
+            {
+              "box_nm": [
+                575,
+                455,
+                745,
+                455
+              ],
+              "count": 1,
+              "rule": "licon.5a"
+            },
+            {
+              "box_nm": [
+                575,
+                625,
+                575,
+                795
+              ],
+              "count": 1,
+              "rule": "licon.5a"
+            },
+            {
+              "box_nm": [
+                575,
+                625,
+                745,
+                625
+              ],
+              "count": 1,
+              "rule": "licon.5a"
+            },
+            {
+              "box_nm": [
+                575,
+                795,
+                745,
+                795
+              ],
+              "count": 1,
+              "rule": "licon.5a"
+            },
+            {
+              "box_nm": [
+                745,
+                285,
+                745,
+                455
+              ],
+              "count": 1,
+              "rule": "licon.5a"
+            },
+            {
+              "box_nm": [
+                745,
+                625,
+                745,
+                795
+              ],
+              "count": 1,
+              "rule": "licon.5a"
             }
           ]
         }
       ],
       "magic_only_locations": 0,
       "magic_violations": 0,
-      "pdk": "gf180mcu",
-      "pijl_only_locations": 1,
-      "pijl_violations": 1,
-      "rule": "CO.2"
+      "pdk": "sky130",
+      "pijl_only_locations": 16,
+      "pijl_violations": 16,
+      "rule": "licon.5a"
+    },
+    {
+      "affected_cell_count": 1,
+      "affected_cells": [
+        "sky130_fd_sc_hd__diode_2"
+      ],
+      "cells": [
+        {
+          "cell": "sky130_fd_sc_hd__diode_2",
+          "magic_count": 0,
+          "magic_only_locations": [],
+          "pijl_count": 4,
+          "pijl_only_locations": [
+            {
+              "box_nm": [
+                200,
+                285,
+                370,
+                455
+              ],
+              "count": 1,
+              "rule": "LU.2"
+            },
+            {
+              "box_nm": [
+                200,
+                625,
+                370,
+                795
+              ],
+              "count": 1,
+              "rule": "LU.2"
+            },
+            {
+              "box_nm": [
+                575,
+                285,
+                745,
+                455
+              ],
+              "count": 1,
+              "rule": "LU.2"
+            },
+            {
+              "box_nm": [
+                575,
+                625,
+                745,
+                795
+              ],
+              "count": 1,
+              "rule": "LU.2"
+            }
+          ]
+        }
+      ],
+      "magic_only_locations": 0,
+      "magic_violations": 0,
+      "pdk": "sky130",
+      "pijl_only_locations": 4,
+      "pijl_violations": 4,
+      "rule": "LU.2"
     }
   ],
   "per_pdk": {
-    "gf180mcu": {
+    "sky130": {
       "agreement_unknown_or_failure": 0,
-      "count_agreement": 228,
-      "exact_count_and_location_agreement": 228,
+      "count_agreement": 207,
+      "exact_count_and_location_agreement": 207,
       "exact_disagreement": 1,
-      "magic_valid": 229,
-      "magic_violations": 0,
+      "magic_valid": 208,
+      "magic_violations": 5229,
       "pijl_failures": [],
-      "pijl_valid": 229,
-      "pijl_violations": 1,
-      "reported_cells": 229,
-      "requested_cells": 229
+      "pijl_valid": 208,
+      "pijl_violations": 5249,
+      "reported_cells": 208,
+      "requested_cells": 208
     }
   },
   "ranking": "affected cells desc, exact one-sided locations desc, violations desc, PDK/rule asc",
   "requested_families": [
-    "gf180mcu"
+    "sky130"
   ],
   "schema": "pijl-silicon-drc-sweep-ledger/1",
   "status": "evidence-only; not a stage/parity/freeze/sign-off claim",
-  "sweep_wall_s": 1062.1923100459971
+  "sweep_wall_s": 1036.456113002001
 }

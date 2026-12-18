@@ -65,3 +65,16 @@ pijl-only `LU.2` locations and sixteen pijl-only `licon.5a` locations. Exact
 locations are retained in `sky130_partial_160.json` and the per-cell row; this
 is evidence only, not a rule diagnosis or repair. Resume after cell 160; do
 not rerun Magic for the validated cache entries.
+
+## sky130 resumable checkpoint at 208 cells
+
+Continuation `sky130_partial_208.json` covers inventory cells 1..208, ending
+`sky130_fd_sc_hd__fill_8`. The six new batches add cells 161..208 in
+1036.456113002001 s total invocation wall time (including fresh recomputation
+of the earlier prefix); their own six batch records total 613.4911455230031 s
+wall and 427.6820465670171 s Magic wall. There are 208 valid Magic results,
+208 valid pijl results, 207 exact count+location agreements, one preserved
+`diode_2` RED and no unknown/failure. Totals are Magic 5229 and pijl 5249
+violations; the only mismatch groups remain pijl-only `licon.5a` (16) and
+`LU.2` (4), both on `diode_2`. All 208 cache payloads and identities were
+revalidated. Tests: 5 passed. This is evidence only.
