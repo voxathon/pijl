@@ -1,0 +1,299 @@
+{
+  "family_counts": {
+    "gf180mcu": 8
+  },
+  "fixture_count": 8,
+  "fixtures": [
+    {
+      "description": "N-well is 800 nm wide; minimum is 860 nm",
+      "family": "gf180mcu",
+      "fixture_id": "GF180_NW_1A_WIDTH_V1",
+      "gds": "gf180_nw_1a_width_v1.gds",
+      "gds_identities": [
+        [
+          21,
+          0
+        ]
+      ],
+      "gds_sha256": "7b8a25b2ea06f88a3d563ed776a7aeebb879bd1ea5abbaec5f99374168ff0c20",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            800,
+            2000
+          ],
+          "layer": "nwell"
+        }
+      ],
+      "rule": "NW.1a",
+      "source_rule": "NW.1a",
+      "top": "gf180_nw_1a_width_v1",
+      "version": 1
+    },
+    {
+      "description": "Two legal N-wells have 500 nm edge spacing; minimum is 600 nm",
+      "family": "gf180mcu",
+      "fixture_id": "GF180_NW_2A_SPACING_V1",
+      "gds": "gf180_nw_2a_spacing_v1.gds",
+      "gds_identities": [
+        [
+          21,
+          0
+        ],
+        [
+          21,
+          0
+        ]
+      ],
+      "gds_sha256": "22cfbd7c3f840497e88b4b85bfc3df0cafd343dbe1f7de0ad1d57f597f5f4ec1",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            1000,
+            2000
+          ],
+          "layer": "nwell"
+        },
+        {
+          "box_nm": [
+            1500,
+            0,
+            2500,
+            2000
+          ],
+          "layer": "nwell"
+        }
+      ],
+      "rule": "NW.2a",
+      "source_rule": "NW.2a",
+      "top": "gf180_nw_2a_spacing_v1",
+      "version": 1
+    },
+    {
+      "description": "Poly is 160 nm wide; minimum is 180 nm",
+      "family": "gf180mcu",
+      "fixture_id": "GF180_PL_1_WIDTH_V1",
+      "gds": "gf180_pl_1_width_v1.gds",
+      "gds_identities": [
+        [
+          30,
+          0
+        ]
+      ],
+      "gds_sha256": "c0b557821d276e51ffbf12ddab50f0721420c9e8ed1d6d094a7655807d93b04d",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            160,
+            2000
+          ],
+          "layer": "poly"
+        }
+      ],
+      "rule": "PL.1",
+      "source_rule": "PL.1",
+      "top": "gf180_pl_1_width_v1",
+      "version": 1
+    },
+    {
+      "description": "Two legal poly shapes have 200 nm spacing; minimum is 240 nm",
+      "family": "gf180mcu",
+      "fixture_id": "GF180_PL_3A_SPACING_V1",
+      "gds": "gf180_pl_3a_spacing_v1.gds",
+      "gds_identities": [
+        [
+          30,
+          0
+        ],
+        [
+          30,
+          0
+        ]
+      ],
+      "gds_sha256": "e02034b712ba89cdcfa7eecc68b39cedcb3775ef7b2eabe974d35e1c42d21d3e",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            300,
+            2000
+          ],
+          "layer": "poly"
+        },
+        {
+          "box_nm": [
+            500,
+            0,
+            800,
+            2000
+          ],
+          "layer": "poly"
+        }
+      ],
+      "rule": "PL.3a",
+      "source_rule": "PL.3a",
+      "top": "gf180_pl_3a_spacing_v1",
+      "version": 1
+    },
+    {
+      "description": "Metal1 is 200 nm wide but retains legal minimum area",
+      "family": "gf180mcu",
+      "fixture_id": "GF180_M1_1_WIDTH_V1",
+      "gds": "gf180_m1_1_width_v1.gds",
+      "gds_identities": [
+        [
+          34,
+          0
+        ]
+      ],
+      "gds_sha256": "743d801351ef59a49b9f0fef41273159ffe7fba0426b75bce4ae7b7709603b4e",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            200,
+            1000
+          ],
+          "layer": "m1"
+        }
+      ],
+      "rule": "M1.1",
+      "source_rule": "M1.1",
+      "top": "gf180_m1_1_width_v1",
+      "version": 1
+    },
+    {
+      "description": "Two area-legal Metal1 shapes have 200 nm spacing; minimum is 230 nm",
+      "family": "gf180mcu",
+      "fixture_id": "GF180_M1_2A_SPACING_V1",
+      "gds": "gf180_m1_2a_spacing_v1.gds",
+      "gds_identities": [
+        [
+          34,
+          0
+        ],
+        [
+          34,
+          0
+        ]
+      ],
+      "gds_sha256": "6f3a0c7ac66b1a7aa3e26a2122cf4982d5411b0a4c0a10b319056e5b42926b3b",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            500,
+            500
+          ],
+          "layer": "m1"
+        },
+        {
+          "box_nm": [
+            700,
+            0,
+            1200,
+            500
+          ],
+          "layer": "m1"
+        }
+      ],
+      "rule": "M1.2",
+      "source_rule": "M1.2a",
+      "top": "gf180_m1_2a_spacing_v1",
+      "version": 1
+    },
+    {
+      "description": "Metal2 is 240 nm wide but retains legal minimum area",
+      "family": "gf180mcu",
+      "fixture_id": "GF180_M2_1_WIDTH_V1",
+      "gds": "gf180_m2_1_width_v1.gds",
+      "gds_identities": [
+        [
+          36,
+          0
+        ]
+      ],
+      "gds_sha256": "c1707d19aa10a02126771e50afd9d7a01485d23b748c5a3ee439d6d4700d8e39",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            240,
+            1000
+          ],
+          "layer": "m2"
+        }
+      ],
+      "rule": "M2.1",
+      "source_rule": "M2.1",
+      "top": "gf180_m2_1_width_v1",
+      "version": 1
+    },
+    {
+      "description": "Two area-legal Metal2 shapes have 240 nm spacing; minimum is 280 nm",
+      "family": "gf180mcu",
+      "fixture_id": "GF180_M2_2A_SPACING_V1",
+      "gds": "gf180_m2_2a_spacing_v1.gds",
+      "gds_identities": [
+        [
+          36,
+          0
+        ],
+        [
+          36,
+          0
+        ]
+      ],
+      "gds_sha256": "fe417aa9b6f07f4df3126ca2ce40142a8757c17580a62de62457da02ece49bfe",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            500,
+            500
+          ],
+          "layer": "m2"
+        },
+        {
+          "box_nm": [
+            740,
+            0,
+            1240,
+            500
+          ],
+          "layer": "m2"
+        }
+      ],
+      "rule": "M2.2",
+      "source_rule": "M2.2a",
+      "top": "gf180_m2_2a_spacing_v1",
+      "version": 1
+    }
+  ],
+  "generator": "designs/drc_negative/generate.py",
+  "grid": {
+    "coordinate_unit": "nm",
+    "dbu_per_um": 1000,
+    "integer_coordinates": true
+  },
+  "policy": {
+    "acceptance": "pijl has exactly one violation of the named deck statement; Magic has exactly one violation of the named source reason",
+    "evidence_only": true,
+    "geometry_changes_require_new_version": true,
+    "magic_style": "drc(full)",
+    "one_intended_rule_per_fixture": true,
+    "proctor_signoff": false
+  },
+  "schema": "pijl-silicon-drc-negative-manifest/1"
+}
