@@ -1527,6 +1527,62 @@ def test_family_matrix_sequential_preserves_initialization_failure():
 
 
 @pytest.mark.slow
+def test_real_sky130_enabled_flipflop_preroll_really_captures_zero():
+    """An inactive DE must not leave Liberty zero-state preroll at X."""
+    _, parts = matrix.generated_parts("sky130")
+    for family in ("edfxbp", "edfxtp", "sedfxbp", "sedfxtp"):
+        part = next(part for part in parts if part.family == family)
+        case = matrix._sequential_case(part)
+        assert case["initialization"][-1]["D"] is False
+        assert case["initialization"][-1]["DE"] is True
+        checked = matrix._checked_case("sky130", part, case, "/opt/pdks")
+        assert [row["observed"]["Q"] for row in checked["initialization"]] == ["X", "0"]
+        assert checked["ok"], checked["errors"]
+
+    # The source-faithful disabled-enable behavior remains X, rather than
+    # initialization forcing a known state or the engine discarding charge.
+    part = next(part for part in parts if part.family == "edfxtp")
+    case = matrix._sequential_case(part)
+    disabled = dict(case["initialization"][-1], DE=False)
+    checked = matrix._checked_case(
+        "sky130", part, dict(case, initialization=[case["initialization"][0], disabled]),
+        "/opt/pdks")
+    assert checked["initialization"][-1]["observed"]["Q"] == "X"
+    assert not checked["ok"]
+
+
+@pytest.mark.slow
+def test_real_sky130_declared_level_shifter_supplies_are_not_floating():
+    """Liberty voltage_map declares the nonstandard SPICE supply pin names."""
+    for family in ("lpflow_lsbuf_lh_hl_isowell_tap", "lpflow_lsbuf_lh_isowell",
+                   "lpflow_lsbuf_lh_isowell_tap"):
+        report = matrix.combinational_family_matrix(
+            "sky130", families=[family], pdk_root="/opt/pdks")
+        assert report["summary"]["failed_families"] == 0
+        assert [row["observed"]["X"] for row in report["families"][0]["vectors"]] == ["0", "1"]
+
+
+def test_liberty_supplies_use_only_declared_rails():
+    graph = Netlist(parse_spice("""
+    .subckt ls A X VGND VPWR LOWLVPWR
+    xn X A VGND VGND nfet w=1u l=1u
+    xp X A LOWLVPWR LOWLVPWR pfet w=1u l=1u
+    .ends
+    """)).cell("ls")
+    from pijl_silicon.cells.liberty import Attribute, Group
+    from pijl_silicon.sim.libcheck import _liberty_supplies
+    library = Group("library", "test", attributes=[
+        Attribute("voltage_map", '"VGND", 0.0'),
+        Attribute("voltage_map", '"LOWLVPWR", 1.8'),
+        Attribute("voltage_map", '"MISSING", 1.8'),
+    ])
+    assert _liberty_supplies(library, graph) == {"VGND": 0, "LOWLVPWR": 1}
+    # No declaration means no manufactured assignment for the unusual rail.
+    empty = Group("library", "empty")
+    assert _liberty_supplies(empty, graph) == {}
+
+
+@pytest.mark.slow
 def test_family_matrix_selection_is_exact_and_preserves_full_report_semantics():
     """Bounded runs select exact names without altering vectors or verdicts."""
     from pijl_silicon.sim.matrix import (

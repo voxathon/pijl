@@ -47,6 +47,20 @@ def _load_part(family: str, cell: str, pdk_root: str | None):
     return pdk, library, part
 
 
+def _liberty_supplies(library, graph) -> dict[str, int]:
+    """Drive only voltage_map rails that occur in the selected SPICE graph."""
+    names = {name.upper(): name for name in graph.nets}
+    supplies = {}
+    for attribute in library.attributes:
+        if attribute.name != "voltage_map":
+            continue
+        name, value = attribute.value.split(",", 1)
+        pin = names.get(name.strip().upper())
+        if pin is not None:
+            supplies[pin] = 1 if float(value.strip()) > 0.0 else 0
+    return supplies
+
+
 def check_sequential_cell(
     family: str,
     cell: str,
@@ -117,7 +131,9 @@ def check_sequential_cell(
     if previous is not None:
         all_events = [previous] + all_events
         offset = 1
-    result = simulate_events(graph, all_events, event_order=sequential_event_order(part))
+    result = simulate_events(
+        graph, all_events, supplies=_liberty_supplies(library, graph),
+        event_order=sequential_event_order(part))
     errors.extend(result.diagnostics["errors"])
     initialization_rows = []
     preroll = [previous] if previous is not None else []
@@ -219,7 +235,8 @@ def check_cell(family: str, cell: str, *, pdk_root: str | None = None) -> dict[s
     # Every combinational vector is an independent truth-table query.  Charge
     # retained from a preceding vector is sequential stimulus, not a different
     # Liberty function (notably for tri-state outputs released after driving).
-    result = simulate_events(graph, events, reset=True)
+    result = simulate_events(
+        graph, events, supplies=_liberty_supplies(library, graph), reset=True)
     errors = list(result.diagnostics["errors"])
     rows = []
     for event, snapshot in zip(events, result.events):
