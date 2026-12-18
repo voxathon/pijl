@@ -901,3 +901,30 @@ def test_ripple32_boundary_capacity_grows_only_empty_top_halo(
     assert rows[-1].y + base.site_height <= original_top + base.site_height
     assert len({(p["x"], p["y"]) for p in pins}) == len(pins)
     assert validity(base, pdk=pdk)["valid"] is True
+
+
+def test_two_cell_placement_takes_one_forced_row_swap():
+    """The complementary two-cell assignment is reachable in one iteration."""
+    from pijl_silicon.place.engine import optimize
+    from pijl_silicon.place.model import Cell, Placement, PlacedCell, Row, congestion, hpwl
+
+    a = Cell("a", "BUF", "macro", 10, 10, {})
+    b = Cell("b", "BUF", "macro", 10, 10, {})
+    initial = Placement(
+        "synthetic", "synthetic", 23, 1000, 10, 10,
+        (0, 0, 100, 80),
+        (Row("r0", "core", 0, 0, 2), Row("r1", "core", 0, 10, 2, "FS")),
+        (PlacedCell(a, 0, 0), PlacedCell(b, 0, 20, "FS")),
+        ({"name": "pa", "x": 0, "y": 15},
+         {"name": "pb", "x": 100, "y": 5}),
+        ({"name": "na", "connections": (("a", "Z"), ("PIN", "pa"))},
+         {"name": "nb", "connections": (("b", "Z"), ("PIN", "pb"))}),
+        {}, (),
+    )
+    assert hpwl(initial) == 240
+    result = optimize(initial, iterations=1)
+    assert [(p.cell.name, p.y) for p in result.cells] == [("a", 20), ("b", 0)]
+    assert hpwl(result) == 200
+    assert validity(result)["valid"]
+    assert result.metrics["congestion"]["estimated_max"] < congestion(initial)["estimated_max"]
+    assert result.metrics["congestion"]["estimated_mean"] < congestion(initial)["estimated_mean"]

@@ -674,16 +674,28 @@ def optimize(placement: Placement, *, iterations: int | None = None) -> Placemen
     history.append(_history_entry(0, best, best_value))
     for iteration in range(1, iterations + 1):
         movable = list(current.cells)
-        a, b = rng.choice(n, size=2, replace=False)
-        ca, cb = movable[a], movable[b]
-        movable[a] = PlacedCell(ca.cell, cb.x, cb.y, cb.orientation)
-        movable[b] = PlacedCell(cb.cell, ca.x, ca.y, ca.orientation)
-        if int(rng.integers(2)):
-            i = int(a)
-            c = movable[i]
-            row = int(rng.integers(len(current.rows)))
-            movable[i] = PlacedCell(c.cell, 0, current.rows[row].y,
-                                    current.rows[row].orientation)
+        if n == 2:
+            # A two-cell move is the exhaustive complementary row assignment.
+            # Choosing it directly reaches both assignments every second
+            # iteration; random swaps followed by a one-sided row move can
+            # starve one assignment even on long seeded runs.  Repacking below
+            # remains the single source of exact site coordinates/orientations.
+            first, second = movable
+            movable[0] = PlacedCell(first.cell, second.x, second.y,
+                                    second.orientation)
+            movable[1] = PlacedCell(second.cell, first.x, first.y,
+                                    first.orientation)
+        else:
+            a, b = rng.choice(n, size=2, replace=False)
+            ca, cb = movable[a], movable[b]
+            movable[a] = PlacedCell(ca.cell, cb.x, cb.y, cb.orientation)
+            movable[b] = PlacedCell(cb.cell, ca.x, ca.y, ca.orientation)
+            if int(rng.integers(2)):
+                i = int(a)
+                c = movable[i]
+                row = int(rng.integers(len(current.rows)))
+                movable[i] = PlacedCell(c.cell, 0, current.rows[row].y,
+                                        current.rows[row].orientation)
         try:
             candidate = _repack(current.rows, movable, current.site_width)
         except ValueError:
