@@ -105,3 +105,91 @@ Their unique test changes are not integrated: `aba8` deliberately supersedes
 those expectations with reviewed strict-XFAIL DE-hold/isowell evidence and
 independent Liberty controls.  There is no remaining unique engine work to
 merge from those WIPs, and their rejected expectations must not be restored.
+# sky130 isowell definite-X correction blocker (role/silicon-sim/88c2)
+
+Base and final product state: `26d77091c548f74cb2d0d7460a110c07764a63f5`.
+This is an evidence-only increment.  No simulator engine, expectation,
+tolerance, fixture, design, score, historical evidence, or oracle file changed.
+The previously tested candidate edits were restored after regressions; the
+product engine at this commit is byte-identical to the base.
+
+## Exact current-main reproduction
+
+From `packages/pijl-silicon`, with `PDK_ROOT=/opt/pdks PYTHONPATH=src
+PYTHONDONTWRITEBYTECODE=1 UV_PROJECT_ENVIRONMENT=/tmp/pijl-sim88-venv`, run:
+
+```sh
+uv run --no-project --with numpy --with scipy python -u - <<'PY'
+from pijl_silicon.sim import matrix
+r = matrix.combinational_family_matrix(
+    'sky130',
+    families=['lpflow_lsbuf_lh_hl_isowell_tap',
+              'lpflow_lsbuf_lh_isowell',
+              'lpflow_lsbuf_lh_isowell_tap', 'macro_sparecell'],
+    pdk_root='/opt/pdks')
+print(r['summary'])
+for f in r['families']:
+    print(f['family'], f['status'], f['errors'])
+    for v in f.get('vectors', []):
+        print(v['inputs'], v['expected'], v['observed'])
+PY
+```
+
+Observed on the unmodified base: 0/4 families passed.  All three isowell
+families reported `A=0 -> X=X` (expected 0) and `A=1 -> X=X` (expected 1).
+`macro_sparecell` remained the distinct `model-data: PDK transistor model
+invalid or devices unsupported` failure.  The 59 non-slow simulator tests
+passed with 61 deselected.
+
+## Source inspection
+
+The installed sky130 SPICE was inspected read-only.  All 16 devices in the
+examined tap variant saturate to switch attenuation 1.0.  The raw `0.79 *
+INPUT_STRENGTH` candidate visible in an early trace is conductance before the
+engine's strength normalization, not an independently supportable weaker
+resolved drive.  A geometry-strength dominance edit is therefore unjustified.
+The non-tap `_4` generated-Liberty variant contains additional feedback and
+cannot be assumed equivalent to either tap topology.
+
+## Tested and rejected candidate rules
+
+1. Dropping only a weaker opposite conditional candidate did not recover any
+   isowell family; equalized strengths still published X.  A generic equal-
+   strength control remained X, but this was not a fix.
+2. Treating every one-sided conditional candidate as non-contending recovered
+   both tap families but caused **five regressions**: two GF180 disabled
+   three-state checks and all three real reset/ambiguous-clock X checks
+   (GF180, sky130, IHP).  It also made reset Q definite 0 instead of X.
+3. Limiting that relaxation using feedback/Z state left both tap families X/X,
+   made non-tap `A=0` incorrectly high, and regressed both GF180 disabled
+   three-state checks.
+4. Restoring only the independent definite polarity before conditional merge
+   recovered both tap families but still regressed
+   `test_liberty_three_state_and_bus_hold_interfaces` at `EN=0,I=1`, and left
+   non-tap X/X.  This candidate was rejected and restored, not committed.
+
+These experiments establish that the failure is in conditional/definite state
+publication, but do not justify weakening unknown or Z semantics.  A sound
+successor must track the separate definite and conditional candidates through
+iterations rather than reinterpret an already merged X as a fresh opposite
+path, while preserving disabled-Z and sequential unknown behavior.
+
+## Preserved boundaries and next command
+
+No DE=0 hold-X expectation was edited; both existing strict XFAILs remain.
+No forbidden WIP (`5fbb258a`, `99be756653`) was used.  No sign-off, parity,
+stage, full-matrix, or RV32E claim is made.  Macro child-model support remains
+a separate RED.
+
+After any successor product edit, rerun the matrix command above and:
+
+```sh
+PDK_ROOT=/opt/pdks PYTHONPATH=src PYTHONDONTWRITEBYTECODE=1 \
+UV_PROJECT_ENVIRONMENT=/tmp/pijl-sim88-pytest \
+uv run --no-project --with numpy --with scipy --with pytest \
+python -m pytest -q -m 'not slow' tests/test_sim.py
+```
+
+Do not convert the isowell XFAIL by changing expectations.  A proposed product
+correction is publishable only with generic positive/negative controls,
+focused real-PDK coverage, and no regression in the non-slow suite.
