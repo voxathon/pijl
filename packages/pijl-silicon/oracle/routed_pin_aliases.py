@@ -5,7 +5,9 @@ This module never edits a netlist, DEF, LEF, PDK or netgen setup file.  It
 also never changes netgen's pin table.  An alias is accepted only when a DEF
 net explicitly connects exactly one top ``PIN`` and one pin on the expected
 standard-cell instance, both names occur in the installed LEF/design contract,
-and that pair exactly explains a two-sided netgen pin-table mismatch.
+and either that pair exactly explains a two-sided netgen pin-table mismatch or
+native netgen already matched every pin.  In the latter case the unchanged
+strict comparison is authoritative; an empty ``equate classes`` run is not.
 
 The returned verdict is *alias-aware connectivity evidence*, not strict LVS:
 the strict result and all physical labels remain in the caller's report.
@@ -187,11 +189,54 @@ def alias_bindings(def_data: dict[str, Any], *, design: str, child: str,
     return bindings
 
 
+def _wrapper_child_bindings(netlist: str, design: str, child: str) -> list[tuple[str, str]]:
+    """Read the independent logical wrapper's positional child instance map."""
+    child_ports = subcircuit_ports(netlist, child)
+    lines = netlist.splitlines()
+    body = []
+    in_design = False
+    for line in lines:
+        declaration = re.match(rf"\s*\.subckt\s+{re.escape(design)}(?:\s|$)", line,
+                               re.IGNORECASE)
+        if declaration:
+            if in_design:
+                raise ValueError(f"nested logical wrapper {design}")
+            in_design = True
+            continue
+        if in_design and re.match(r"\s*\.ends(?:\s|$)", line, re.IGNORECASE):
+            in_design = False
+            continue
+        if in_design:
+            body.append(line)
+    if in_design:
+        raise ValueError(f"unterminated logical wrapper {design}")
+    logical = []
+    for line in body:
+        fields = line.split()
+        if not fields or line.lstrip().startswith("*"):
+            continue
+        if fields[-1].lower() == child.lower():
+            if not fields[0].lower().startswith("x"):
+                raise ValueError("logical child connection is not a subcircuit instance")
+            logical.append(fields[1:-1])
+    if len(logical) != 1:
+        raise ValueError(f"expected exactly one logical {child} instance in {design}")
+    if len(logical[0]) != len(child_ports):
+        raise ValueError("logical child instance and declaration have different pin counts")
+    top_ports = set(subcircuit_ports(netlist, design))
+    # ``alias_bindings`` records explicit DEF top-PIN/child-pin nets.  Rails
+    # and body nets in SPECIALNETS are not signal aliases, so this expected
+    # map must make the same explicit-DEF distinction.
+    return [(port, pin) for port, pin in zip(logical[0], child_ports)
+            if port in top_ports]
+
+
 def evaluate_aliases(*, def_path: Path, lef_path: Path, design: str, child: str,
                      reference_ports: Iterable[str], physical_ports: Iterable[str],
                      mismatch_rows: list[dict[str, str]], strict_result: dict[str, Any],
                      negative_result: dict[str, Any], unique_match: bool = True,
-                     netgen_result: dict[str, Any] | None = None) -> dict[str, Any]:
+                     netgen_result: dict[str, Any] | None = None,
+                     logical_netlist: str | None = None) -> dict[str, Any]:
     """Return a fail-closed alias verdict and all source provenance."""
     reference_ports = list(reference_ports)
     physical_ports = list(physical_ports)
@@ -203,6 +248,7 @@ def evaluate_aliases(*, def_path: Path, lef_path: Path, design: str, child: str,
         "reference_ports": reference_ports,
         "physical_ports": physical_ports,
         "physical_ports_preserved": True,
+        "strict_mismatch_rows": list(mismatch_rows),
         "unique_match": unique_match,
         "valid": False,
     }
@@ -221,12 +267,30 @@ def evaluate_aliases(*, def_path: Path, lef_path: Path, design: str, child: str,
         mismatch_pairs = [(r["reference"], r["layout"]) for r in mismatch_rows]
         if len(binding_pairs) != len(set(binding_pairs)):
             raise ValueError("duplicate DEF top/child pin binding")
+        if (len({left for left, _ in binding_pairs}) != len(binding_pairs)
+                or len({right for _, right in binding_pairs}) != len(binding_pairs)):
+            raise ValueError("DEF top/child pin bindings are not one-to-one")
+        native_zero_mismatch = strict_result.get("valid") is True and not mismatch_rows
+        expected_pairs = None
+        if logical_netlist is not None:
+            # Only explicit PINS participate in this mapping; supply/well
+            # connections in SPECIALNETS intentionally have no DEF alias row.
+            explicit_top_ports = set(def_data["top_pins"])
+            expected_pairs = [(left, right) for left, right in _wrapper_child_bindings(
+                logical_netlist, design, child) if left in explicit_top_ports]
+            if native_zero_mismatch and set(binding_pairs) != set(expected_pairs):
+                raise ValueError(
+                    f"DEF bindings {binding_pairs!r} do not exactly explain independent "
+                    f"logical wrapper mapping {expected_pairs!r}")
         if len(mismatch_pairs) != len(set(mismatch_pairs)):
             raise ValueError("duplicate netgen pin mismatch row")
         report["unexplained_mismatch_rows"] = [
             row for row in mismatch_rows
             if (row["reference"], row["layout"]) not in set(binding_pairs)]
-        if set(binding_pairs) != set(mismatch_pairs):
+        # A native strict match has no pin mismatch rows for the DEF pairs to
+        # explain.  Still validate every pair above and retain them as source
+        # evidence, but do not manufacture mismatch rows or run empty equates.
+        if not native_zero_mismatch and set(binding_pairs) != set(mismatch_pairs):
             raise ValueError(
                 f"DEF bindings {binding_pairs!r} do not exactly explain netgen mismatches {mismatch_pairs!r}")
         if set(reference_ports) != set(physical_ports):
@@ -239,16 +303,22 @@ def evaluate_aliases(*, def_path: Path, lef_path: Path, design: str, child: str,
                 raise ValueError("reference/physical top-port sets differ beyond explicit mismatches")
         if len(reference_ports) != len(physical_ports):
             raise ValueError("reference and physical top-port counts differ")
+        if expected_pairs is not None and set(binding_pairs) != set(expected_pairs):
+            raise ValueError(
+                f"DEF bindings {binding_pairs!r} do not exactly explain independent "
+                f"logical wrapper mapping {expected_pairs!r}")
         required_topology = (
             strict_result.get("returncode") == 0
             and strict_result.get("comparison_log_present") is True
             and strict_result.get("lvs_done") is True
             and strict_result.get("circuits_match_uniquely") is True
             and strict_result.get("netlists_match_uniquely") is True
-            and strict_result.get("pin_mismatch_reported") is True
             and not strict_result.get("missing_pin_reported")
             and not strict_result.get("not_checked_reported")
-            and bool(mismatch_rows)
+            and not (native_zero_mismatch and strict_result.get("pin_mismatch_reported"))
+            and (native_zero_mismatch or (
+                strict_result.get("pin_mismatch_reported") is True
+                and bool(mismatch_rows)))
         )
         negative_ok = (
             negative_result.get("returncode") == 0
@@ -259,7 +329,12 @@ def evaluate_aliases(*, def_path: Path, lef_path: Path, design: str, child: str,
         report["binding_valid"] = True
         report["topology_matched_except_names"] = required_topology
         report["top_removed_device_detected"] = negative_ok
-        netgen_ok = (netgen_result is not None
+        report["native_strict_match_used"] = native_zero_mismatch
+        # A contradictory native pin-mismatch marker is not a clean native
+        # match even if no row survived parsing; keep that evidence RED.
+        native_strict_match = native_zero_mismatch and required_topology
+        report["strict_match_without_pin_mismatch"] = native_strict_match
+        netgen_ok = (native_strict_match and netgen_result is None) or (netgen_result is not None
                      and netgen_result.get("valid") is True
                      and netgen_result.get("returncode") == 0
                      and netgen_result.get("aliases") == [{"reference": b["reference"], "layout": b["layout"]} for b in bindings]
@@ -277,7 +352,7 @@ def evaluate_aliases(*, def_path: Path, lef_path: Path, design: str, child: str,
         elif not negative_ok:
             report["failure"] = "logical-top removed-device negative was not detected"
         elif not netgen_ok:
-            report["failure"] = "explicit netgen alias equates/final verification did not complete"
+            report["failure"] = "strict native match or explicit netgen alias equates/final verification did not complete"
     except (OSError, UnicodeError, ValueError) as error:
         report["failure"] = f"{type(error).__name__}: {error}"
     return report
@@ -314,7 +389,8 @@ def analyze_def_pin_aliases(def_path: Path, design: str, child: str,
         reference_ports=reference_ports, physical_ports=physical_ports,
         mismatch_rows=mismatch_rows, strict_result=strict_result,
         negative_result=negative_result, unique_match=unique_match,
-        netgen_result=netgen_result)
+        netgen_result=netgen_result,
+        logical_netlist=reference.read_text(encoding="utf-8"))
     report["layout_pin_labels"] = physical_ports
     report["reference_pin_labels"] = reference_ports
     report["alias_bindings"] = report.get("bindings", [])

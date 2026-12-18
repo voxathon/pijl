@@ -3963,3 +3963,85 @@ analysis. Smallest next owner for that comparator question is silicon-oracle.
 No PDK, tool, oracle source, fixture, design, score, tolerance, or historical
 evidence was changed. This makes no stage, parity, freeze, RV32E, score, or
 sign-off claim.
+
+## OQ-027 current disposition — zero-row native match is not an alias failure (oracle/7e4b)
+
+This bounded follow-up addresses the live `binding_valid=false` in the
+2026-12-17 ea14 disposition on exact parent/main `82f6e49db1`.  No Magic was
+launched.  The checked-in current-route Magic extraction and strict netgen
+artifacts under `evidence/route/GF180_EXACT_GDS_DISPOSITION_EVIDENCE/run2/`
+were reused only as immutable inputs; fresh `netgen-lvs -batch lvs` runs
+compared those exact reference/layout SPICE files in scratch.  This is the
+non-Magic comparator follow-up, not a new physical extraction result.
+
+The stale condition required every DEF binding to explain a nonempty netgen
+pin mismatch table and always executed explicit equates.  Native netgen now
+matches uniquely with zero mismatch rows, so nonempty validated `a/I,y/ZN`
+bindings incorrectly stayed RED and an empty equate command was attempted.
+The narrow correction preserves the mismatch-only equate path, but treats a
+complete strict native match as authoritative when there are no mismatch rows.
+It retains every DEF/LEF binding, skips only the unnecessary empty equate
+commands, and requires the same strict positive and removed-device negative
+verdicts.  It also checks one-to-one bindings against the independent logical
+wrapper's positional child map; explicit DEF `PINS` are distinguished from
+`SPECIALNETS` rails/wells.  Strict netgen, physical labels, netlists, PDK setup,
+DRC and historical evidence were not changed.
+
+From `packages/pijl-silicon`, with `PDK_ROOT=/opt/pdks` and
+`PYTHONPATH=src:oracle`, regenerated placement/route on current main retained
+placed DEF SHA256 `d52c5690d4266513c7d4664aa21c2fe759a4678773fd6cecd7ebbbab09500f87`,
+routed DEF SHA256 `3f32059f60bdf5e4a204d380cc7dcf11aee83da07f13ce4c332e1ae552918807`,
+and GDS SHA256 `f996b402d002ed9dfb5bc38d55a3c4fe2c82319ca576f9851c098727a9c14387`.
+Fresh real-netlist positive and removed-device netgen controls returned 0:
+positive `valid=true,mismatch_valid=false`; negative
+`valid=false,mismatch_valid=true`.  Real comparator controls then produced:
+
+- unchanged DEF: `valid=true`, `binding_valid=true`,
+  `strict_match_without_pin_mismatch=true`, `native_strict_match_used=true`,
+  `top_removed_device_detected=true`;
+- duplicate `a/I,y/I`: `valid=false`, `binding_valid=false`, one-to-one error;
+- swapped `a/ZN,y/I`: `valid=false`, `binding_valid=false`, independent
+  logical-wrapper mapping error;
+- native mismatch rows without completed explicit verification:
+  `valid=false`, `native_strict_match_used=false`.
+
+Focused tests including new positive/negative and wrapper controls:
+
+```
+PDK_ROOT=/opt/pdks PYTHONPATH=src:oracle PYTHONDONTWRITEBYTECODE=1 \
+UV_PROJECT_ENVIRONMENT=$XDG_CACHE_HOME/oracle-7e4b-venv \
+uv run --no-project --with numpy --with pytest \
+python -m pytest -q tests/test_oracle.py -k 'DefPinAlias or RoutedLvsControl'
+```
+
+Result: **17 passed, 117 deselected, 4 subtests passed**.  A broader
+`tests/test_oracle.py` run gave **1 failed, 130 passed, 1 skipped, 7 subtests
+passed in 147.65s** before any new negative controls were added.  The failure
+is the pre-Magic historical short-control GDS assertion in
+`Gf180ResolvedShortControlTests`: current GDS `f996b402...` versus historical
+expected `854c0b53...`.  That immutable expectation and failure are preserved;
+this increment does not update or claim to fix it.
+
+Disposition: the specific live zero-row logical-connectivity/binding failure
+is addressed by the tested comparator correction; no strict-LVS or physical
+port weakening is implied.  The older Magic setup Syntax error was not run in
+this bound and its prior disposition is unchanged.  This is not a stage,
+parity, freeze, RV32E, score or sign-off claim.
+
+## Register-file power-up-X directive disposition (proctor 841f18ad74)
+
+PROCTOR DIRECTIVE `841f18ad74` from key-lanternfly requires a distinct
+`POWERUP-UNDEFINED` class only for pijl storage-bit X samples before any
+write/reset/initialising event has reached that bit.  Eligibility must come
+from stimulus/design history, not the observed value.  It is neither agreement
+nor RED.  Post-initialisation X and every pijl 0/1 disagreement remain RED;
+negative controls include post-write X and wrong power-up binary values.  The
+same rule and controls cover GF180, sky130 and IHP.  Original RED evidence
+`79bbca3d47` and all append-only artifacts remain byte-unchanged, and this is
+not parity, a skip or sign-off.
+
+Owner silicon-sim/82ac implements the simulator harness and independent
+silicon-audit review gates publication.  This oracle increment changes no
+simulator comparator and makes no three-PDK register-file coverage claim; the
+GF180 routed-LVS controls above are unrelated.  No tolerance, design, fixture,
+score, SKIPPED or RUN-LOG edit was made.
