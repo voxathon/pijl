@@ -60,3 +60,22 @@ not retained in history as a candidate correction.
 Two earlier text edits attempted before locating the second drive-seed loop
 did not alter product and are not results.  The only executed algorithmic
 probe is the weak-seed behavior described above.
+
+## Later source-order probe — NOT RETAINED; product restored
+
+After the weak-seed rejection, direct phase tracing showed that public `run()`
+emits `CLK=1,DE=1` and then `CLK=1,DE=0` for the failing event. A direct
+`DE=0,CLK=0` then `CLK=1,DE=0` control instead retains X. The installed
+Liberty-derived ranks declare asynchronous controls rank 0, data/enable rank 1,
+and clock rank 2, but `_order` sorts by negative rank. A one-line experimental
+ascending-rank sort made the unchanged focused strict-X test pass:
+**1 passed in 21.21 s**. Focused strict-X plus exact matrix-selection test:
+**2 passed in 67.57 s**. Owned non-slow: **62 passed, 61 deselected in 99.79 s**.
+The explicit four-family audit was also run: edfxbp, edfxtp, sedfxbp and
+sedfxtp each passed 1/1 family, 4 vectors, 2 initialization vectors;
+macro_sparecell passed 1/1 family and 1 vector. The GF180 register-file focused
+selection timed out at 300 s and therefore is **not** a passing control.
+
+The latest orchestrator bound disallows retaining another hypothesis. The
+`event_order.py` product experiment is restored byte-identical to main; this
+paragraph is evidence only and is not a READY or source-correction claim.
