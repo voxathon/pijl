@@ -214,6 +214,53 @@ class TrackCosts:
         self.present_factor = present_factor
         self.cache = {}
         self.net = None
+        self.models = {model.index: model for model in layers}
+        self.pitches = {index: max(1, round(model.pitch * unit))
+                        for index, model in self.models.items()}
+        self.reaches = {index: max(1, (round(model.spacing * unit) + self.pitches[index] - 1)
+                                      // self.pitches[index])
+                        for index, model in self.models.items()}
+
+    def _edge_resources(self, a, b):
+        """One A* graph step, independent of DEF path segmentation."""
+        if a[0] != b[0]:
+            return (("via", min(a[0], b[0]), a[1], a[2]),)
+        if a[1] != b[1]:
+            return (("wire", a[0], min(a[1], b[1]), a[2], max(a[1], b[1]), a[2]),)
+        if a[2] != b[2]:
+            return (("wire", a[0], a[1], min(a[2], b[2]), a[1], max(a[2], b[2])),)
+        return ()
+
+    def _edge_cost(self, a, b):
+        key = (self.net, a, b)
+        cached = self.cache.get(key)
+        if cached is not None:
+            return cached
+        value = 0
+        for resource in self._edge_resources(a, b):
+            if resource[0] == "via":
+                expanded = (resource, ("via", resource[1] + 1, resource[2], resource[3]))
+            else:
+                _, layer, x0, y0, x1, y1 = resource
+                step = self.pitches[layer]
+                reach = self.reaches[layer]
+                if x0 == x1:
+                    expanded = tuple((resource[0], layer, x0 + dx, y0, x1 + dx, y1)
+                        for dx in range(-reach * step, reach * step + 1, step))
+                else:
+                    expanded = tuple((resource[0], layer, x0, y0 + dy, x1, y1 + dy)
+                        for dy in range(-reach * step, reach * step + 1, step))
+            for expanded_resource in expanded:
+                users = self.occupancy.get(expanded_resource, ())
+                present = 0
+                for name in users:
+                    if name != self.net:
+                        present += 1
+                if present:
+                    base = self.pitches[expanded_resource[1]]
+                    value += base * (1 + self.history.get(expanded_resource, 0)) * self.present_factor * present
+        self.cache[key] = value
+        return value
 
     def _cost(self, resources):
         value = 0
@@ -260,12 +307,10 @@ class TrackCosts:
         return value
 
     def path_cost(self, a, b):
-        from . import Point
-        return self._cost(path_resources((Point(*a), Point(*b)), self.axes))
+        return self._edge_cost(a, b)
 
     def via_cost(self, a, b):
-        from . import Point
-        return self._cost(path_resources((Point(*a), Point(*b)), self.axes))
+        return self._edge_cost(a, b)
 
 
 def _candidate(net, points, via_defs, layers):
