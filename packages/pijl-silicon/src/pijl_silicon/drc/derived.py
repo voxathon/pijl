@@ -96,6 +96,18 @@ def _parse_magic_type_names(text: str) -> set[str]:
     return names
 
 
+def _parse_magic_type_synonyms(text: str) -> dict[str, tuple[str, ...]]:
+    """Return Magic tile spellings grouped by each installed types row."""
+    result: dict[str, tuple[str, ...]] = {}
+    for line in _section(text, "types"):
+        words = shlex.split(line, comments=True)
+        if len(words) >= 2:
+            names = tuple(word for word in words[1].split(",") if word)
+            for name in names:
+                result[name] = names
+    return result
+
+
 def _parse_gds_type_aliases(text: str) -> dict[str, tuple[str, ...]]:
     """Read GDS ``types`` rows as source-name aliases (never as geometry)."""
     result: dict[str, tuple[str, ...]] = {}
@@ -1202,24 +1214,10 @@ class DerivedLayerResolver:
     def type_synonyms(self) -> dict[str, tuple[str, ...]]:
         if hasattr(self, "_type_synonyms"):
             return self._type_synonyms
-        result: dict[str, tuple[str, ...]] = {}
-        in_types = False
-        for line in self.spec.tech.read_text(encoding="utf-8").splitlines():
-            stripped = line.strip()
-            if not line[:1].isspace():
-                if stripped == "types":
-                    in_types = True
-                    continue
-                if in_types:
-                    break
-            if in_types and stripped and not stripped.startswith("#"):
-                words = shlex.split(stripped, comments=True)
-                if len(words) >= 2:
-                    names = tuple(words[1].split(","))
-                    for name in names:
-                        result[name] = names
-        self._type_synonyms = result
-        return result
+        self._type_synonyms = _parse_magic_type_synonyms(
+            self.spec.tech.read_text(encoding="utf-8")
+        )
+        return self._type_synonyms
 
     def selector(self, selector: str) -> np.ndarray:
         chunks = []
