@@ -170,7 +170,27 @@ class TrackCosts:
 
     def _cost(self, resources):
         value = 0
+        expanded = set(resources)
         for resource in resources:
+            if resource[0] == "via":
+                _, layer, x, y = resource
+                expanded.add(("via", layer + 1, x, y))
+            else:
+                # Parallel same-layer tracks within minimum spacing are one
+                # negotiation neighborhood.  Exact emitted spacing remains
+                # the independent hard convergence predicate.
+                expanded.add(resource)
+                kind, layer, x0, y0, x1, y1 = resource
+                model = next(x for x in self.layers if x.index == layer)
+                step = max(1, round(model.pitch * self.unit))
+                reach = max(1, (round(model.spacing * self.unit) + step - 1) // step)
+                if x0 == x1:
+                    for dx in range(-reach * step, reach * step + 1, step):
+                        expanded.add((kind, layer, x0 + dx, y0, x1 + dx, y1))
+                else:
+                    for dy in range(-reach * step, reach * step + 1, step):
+                        expanded.add((kind, layer, x0, y0 + dy, x1, y1 + dy))
+        for resource in expanded:
             users = self.occupancy.get(resource, ())
             present = sum(name != self.net for name in users)
             if present:
@@ -202,80 +222,67 @@ def _candidate(net, points, via_defs, layers):
 
 def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
               reporter=None):
-    """All-net rip-up/reroute with PathFinder track-resource negotiation."""
-    from . import (_macro_geometry, _top_pin_geometry, RouteBox, Point,
-                   RouteError, _connectivity, _path_geometry, _merge_path)
-    from .geometry import macro_geometry, pin_access
-    from .grid import route_two
+    """All-net rip-up/reroute using the complete production terminal model."""
+    from . import _route_once, _path_geometry, RouteError
     if max_iterations < 1 or max_iterations > 1000:
         raise RouteError("negotiated iterations must be between 1 and 1000")
-    macros = _macro_geometry(pdk)
-    placed = macro_geometry(doc, macros, {x.name: x.index for x in layers})
-    accesses = {key: pin_access(rects, layers, unit, Point)
-                for key, rects in placed.pins.items()}
-    pin_points = {key: [a.point for a in value]
-                  for key, value in accesses.items() if value}
-    blockers = [RouteBox(*raw, layer)
-                for layer, values in placed.blockers.items() for raw in values]
-    access = []
-    for key, rects in placed.pins.items():
-        blockers.extend(RouteBox(*raw, layer) for layer, raw in rects)
-        for item in accesses.get(key, ()):
-            access.append((item.point.layer, item.box))
-    for pin in doc.pins:
-        point, raw = _top_pin_geometry(pin, layers, unit)
-        pin_points[("PIN", pin.name)] = [point]
-        access.append((point.layer, raw))
-        blockers.append(RouteBox(*raw, point.layer))
-    routing_cache = {"blockers": tuple(blockers), "indices": None, "clear": {}}
-    order = sorted(doc.nets, key=lambda n: (
-        -max(q.y for c in n.connections for q in pin_points[c]),
-        min(q.y for c in n.connections for q in pin_points[c]), n.name))
+    import copy
     axes = _track_axes(layers, unit, die)
     history = {}
     report = []
-    candidates = {}
+    previous = {}
     previous_resources = {}
+    # A separate immutable static blocker cache is built by the production
+    # path.  The supplied cache is local to this negotiation and deterministic.
+    cache = {"blockers": (), "indices": None, "clear": {}}
     for iteration in range(max_iterations):
-        for net in order:
-            # Remove the whole old net before rebuilding it.  Every other net
-            # remains present, including nets later in this iteration.
-            resources = dict(previous_resources)
-            resources.pop(net.name, None)
+        costs = {}
+        for net in doc.nets:
             occupancy = defaultdict(set)
-            for name, values in resources.items():
+            for name, values in previous_resources.items():
+                if name == net.name:
+                    continue
                 for resource in values:
                     occupancy[resource].add(name)
-            costs = TrackCosts(occupancy, history, axes, layers, unit)
-            costs.net = net.name
-            connections = list(net.connections)
-            points = []
-            for endpoint in connections[1:]:
-                start = next((p for c in connections if c != endpoint
-                              for p in pin_points[c] if p in points),
-                             pin_points[connections[0]][0])
-                target = min(pin_points[endpoint],
-                             key=lambda p: (abs(p.x-start.x)+abs(p.y-start.y),
-                                            p.layer, p.x, p.y))
-                path = route_two(start, target, layers, via_defs, unit, die,
-                                 blockers, access, net=net.name, negotiated=True,
-                                 soft_costs=costs, _cache=routing_cache)
-                points = _merge_path(points, path)
-            candidates[net.name] = _candidate(net, points, via_defs, layers)
-            previous_resources[net.name] = path_resources(points, axes)
-        ordered_candidates = [candidates[net.name] for net in order]
-        all_shapes = [s for net in ordered_candidates
+            item = TrackCosts(occupancy, history, axes, layers, unit)
+            item.net = net.name
+            costs[net.name] = item
+        # Rebuild all nets in every iteration, including currently overused
+        # and currently clean ones.  No net-order tuning is involved.
+        candidates = []
+        resources = {}
+        shapes_by_net = {}
+        for net in doc.nets:
+            other_shapes = {name: shapes for name, shapes in previous.items()
+                            if name != net.name}
+            result = _route_once(doc, pdk, seed=seed,
+                negotiation_costs={net.name: costs[net.name]},
+                routing_cache=cache, soft_routes=other_shapes, only_net=net.name)
+            if len(result.nets) != 1:
+                raise RouteError("negotiated production route returned partial nets")
+            # _route_once currently routes the complete document.  Select this
+            # net, but its all-other soft geometry remains exactly the prior
+            # complete iteration.  Subsequent nets see the updated candidate.
+            chosen = next(x for x in result.nets if x.name == net.name)
+            candidates = [x for x in candidates if x.name != net.name] + [chosen]
+            resources[net.name] = path_resources(chosen.points, axes)
+            for aa,bb in zip(chosen.points,chosen.points[1:]):
+                if aa.layer == bb.layer and aa.x != bb.x and aa.y != bb.y:
+                    print('BADPOINTS', net.name, aa, bb, 'N',len(chosen.points), flush=True)
+                    print('ALLPOINTS', chosen.points, flush=True)
+                    raise RuntimeError('bad points')
+            shapes_by_net[net.name] = list(_path_geometry(
+                chosen, layers, via_defs, unit, die))
+            previous = {name: shapes for name, shapes in previous.items()
+                        if name != net.name}
+            previous[net.name] = shapes_by_net[net.name]
+            previous_resources = dict(resources)
+        candidates.sort(key=lambda n: next(i for i,x in enumerate(doc.nets)
+                                           if x.name == n.name))
+        all_shapes = [s for net in candidates
                       for s in _path_geometry(net, layers, via_defs, unit, die)]
         physical = [shapes_for(s, layers, unit) for s in all_shapes]
         counts, pairs = overuse(physical)
-        resource_overuse = sum(max(0, len(users) - 1)
-                               for users in (set(names) for names in occupancy.values()))
-        # Recount all resources from all candidates (not just the last net's
-        # all-other view) for a deterministic graph ledger and history update.
-        graph_occupancy = defaultdict(set)
-        for values in previous_resources.values():
-            for resource in values:
-                graph_occupancy[resource].add("net")
         graph_occupancy = defaultdict(set)
         for name, values in previous_resources.items():
             for resource in values:
@@ -291,15 +298,12 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
         if reporter is not None:
             reporter(dict(entry))
         if not pairs:
-            validate_candidates(ordered_candidates, layers, via_defs, unit, die,
-                                blockers, access, pin_points)
-            total_length = sum(abs(a.x-b.x)+abs(a.y-b.y)
-                               for net in ordered_candidates
-                               for a,b in zip(net.points,net.points[1:]))
-            return Result(doc, ordered_candidates, layers, total_length,
-                          sum(len(net.vias) for net in ordered_candidates), report)
-        # h(n) is monotone and proportional to excess demand, as PathFinder
-        # requires.  Exact rectangles are deliberately not resource keys.
+            # Re-run the production hard route as an independent final gate;
+            # no soft candidate is emitted merely because graph demand is 1.
+            hard = _route_once(doc, pdk, seed=seed)
+            return Result(doc, list(hard.nets), layers,
+                          hard.metrics["wirelength_dbu"],
+                          hard.metrics["via_count"], report)
         for resource, users in sorted(graph_occupancy.items(), key=repr):
             excess = max(0, len(users) - 1)
             if excess:

@@ -499,6 +499,35 @@ def _merge_path(a: Sequence[Point], b: Sequence[Point]) -> list[Point]:
     return out
 
 
+def _serialize_tree(edges: Sequence[tuple[Point, Point]], root: Point) -> list[Point]:
+    """Serialize an undirected point tree, returning through branch joints.
+
+    DEF ROUTED paths are walks, not an unordered edge set.  A branch attached
+    at an interior point therefore needs a return walk to that joint; joining
+    the next terminal directly would manufacture a diagonal/disconnected edge.
+    """
+    adjacent: dict[Point, list[Point]] = {}
+    for a, b in edges:
+        if a == b:
+            continue
+        adjacent.setdefault(a, []).append(b)
+        adjacent.setdefault(b, []).append(a)
+    for values in adjacent.values():
+        values.sort()
+    out = [root]
+    visited = {root}
+    def visit(node):
+        for other in adjacent.get(node, ()):
+            if other in visited:
+                continue
+            visited.add(other)
+            out.append(other)
+            visit(other)
+            out.append(node)
+    visit(root)
+    return out
+
+
 def _route_two(start: Point, end: Point, layers: Sequence[RoutingLayer]) -> tuple[list[Point], list[Point]]:
     path, vias = _orthogonal_path(start, end, layers)
     # Coalesce collinear same-layer runs and remove duplicate points.
@@ -553,7 +582,7 @@ def _connectivity(nets: Iterable[RoutedNet], pin_points: Mapping[tuple[str, str]
         for a, b in zip(net.points, net.points[1:]):
             if a.layer == b.layer:
                 if a.x != b.x and a.y != b.y:
-                    raise RouteError(f"net {net.name} has a diagonal route edge")
+                    raise RouteError(f"net {net.name} has a diagonal route edge: {a} -> {b}; points={net.points}")
                 union(a, b)
         for via in net.vias:
             # Layer numbers are not serialized in Via; derive them from the
@@ -791,7 +820,11 @@ def _seed23_joint_route(doc, pdk, seed: int, layers, via_defs, unit: int,
 
 def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, seed: int = 0,
                 constrained: bool = False, seed23_joint: bool = False,
-                net_order: tuple[str, ...] | None = None) -> RouteResult:
+                net_order: tuple[str, ...] | None = None,
+                negotiation_costs: dict[str, object] | None = None,
+                routing_cache: dict | None = None,
+                soft_routes: dict[str, list] | None = None,
+                only_net: str | None = None) -> RouteResult:
     """Route placed DEF on real LEF tracks, pins, OBS and fixed vias.
 
     Nets are routed in source order.  Every prior net and every non-terminal
@@ -888,6 +921,13 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         total_length += prefix.metrics["wirelength_dbu"]
         doc.section("NETS").statements = list(doc.section("NETS").statements[2:])
 
+    if only_net is not None:
+        by_name = {net.name: net for net in doc.nets}
+        if only_net not in by_name:
+            raise RouteError(f"requested net {only_net} is absent")
+        selected = by_name[only_net]
+        doc.section("NETS").statements = [selected.statement]
+        # NETS statements are the authoritative document model.
     if net_order is not None:
         by_name = {net.name: net for net in doc.nets}
         if set(net_order) != set(by_name):
@@ -899,6 +939,11 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     # input's vertical access cannot wall off a lower fanout terminal on a
     # neighbouring instance.  Single-cell vertical slices retain DEF order.
     # This is deterministic constrained-net ordering, not altered connectivity.
+    if soft_routes:
+        for name, shapes in soft_routes.items():
+            for shape in shapes:
+                if shape.layer is not None:
+                    blockers.setdefault(shape.layer, []).append(shape)
     ordered_nets = (sorted(doc.nets, key=lambda net: (
         -max((point.y for connection in net.connections
               for point in pin_points[connection]), default=-1),
@@ -943,12 +988,17 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
             trial_path: list[Point] = []
             trial_vias: list[Point] = []
             tree_sources: dict[Point, list[Point]] = {}
-            net_blockers = {layer: list(values) for layer, values in blockers.items()}
+            negotiated_edges: list[tuple[Point, Point]] = []
+            net_blockers = ({layer: [b for b in values
+                                  if getattr(b, "net", None) != net.name]
+                         for layer, values in blockers.items()}
+                        if negotiation_costs is not None else
+                        {layer: list(values) for layer, values in blockers.items()})
             for connection in remaining:
                 best = None
                 # Try every source access as well as every target rectangle.  This
                 # is essential for upper-layer pins and multi-port output shapes.
-                if not trial_path:
+                if not trial_path and not negotiated_edges:
                     tree_sources = {source: [source] for source in pin_points[root]}
                 expanded_blockers = {layer: list(values) for layer, values in net_blockers.items()}
                 for source, prefix in tree_sources.items():
@@ -962,13 +1012,21 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                     for candidate in pin_points[connection]:
                         try:
                             trial = route_two(source, candidate, layers, via_defs, unit,
-                                              doc.die_area, expanded_blockers, access, net=net.name)
+                                              doc.die_area, expanded_blockers, access, net=net.name,
+                                      negotiated=negotiation_costs is not None,
+                                      soft_costs=(negotiation_costs or {}).get(net.name),
+                                      _cache=routing_cache)
                         except ValueError:
                             continue
                         tv = [Point(max(a.layer, b.layer), a.x, a.y)
                               for a, b in zip(trial, trial[1:]) if a.layer != b.layer]
+                        # A* already starts at this exact tree vertex.  The
+                        # stored prefix belongs to that vertex and must never
+                        # be prepended to a branch beginning elsewhere.
                         prefix = tree_sources[source]
-                        trial = list(prefix) + trial[1:]
+                        if trial[0] != source:
+                            continue
+                        trial = list(trial)
                         tv = [Point(max(a.layer, b.layer), a.x, a.y)
                               for a, b in zip(trial, trial[1:]) if a.layer != b.layer]
                         score = (sum(abs(b.x - a.x) + abs(b.y - a.y)
@@ -979,10 +1037,25 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                             best = (score, trial, tv)
                 if best is None:
                     break
-                trial_path = _merge_path(trial_path, best[1])
+                if negotiation_costs is not None:
+                    if not negotiated_edges:
+                        # The first successful branch establishes the one real
+                        # root; unused alternate source accesses are discarded.
+                        negotiated_edges.extend(zip(best[1], best[1][1:]))
+                    else:
+                        negotiated_edges.extend(zip(best[1], best[1][1:]))
+                    tree_sources = {p: [p] for edge in negotiated_edges for p in edge}
+                    tree_sources[best[1][-1]] = best[1]
+                else:
+                    trial_path = _merge_path(trial_path, best[1])
                 trial_vias.extend(best[2])
-                tree_sources[best[1][-1]] = best[1]
+                if negotiation_costs is None:
+                    tree_sources[best[1][-1]] = best[1]
             else:
+                if negotiation_costs is not None:
+                    tree_root = min((p for edge in negotiated_edges for p in edge
+                                     if p in pin_points[root]), default=negotiated_edges[0][0])
+                    trial_path = _serialize_tree(negotiated_edges, tree_root)
                 trial_score = (sum(abs(b.x - a.x) + abs(b.y - a.y)
                                    for a, b in zip(trial_path, trial_path[1:])),
                                len(trial_vias), root_index,
@@ -992,7 +1065,12 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         if best_net is None:
             raise RouteError(f"net {net.name} cannot reach its terminals without crossing LEF OBS, another pin, or a prior net")
         path, vias, ordered = best_net[1], best_net[2], best_net[3]
+        if negotiation_costs is not None:
+            path = _serialize_tree(list(zip(path, path[1:])), path[0])
         via_models: list[Via] = []
+        if negotiation_costs is not None:
+            vias = [Point(max(a.layer, b.layer), a.x, a.y)
+                    for a, b in zip(path, path[1:]) if a.layer != b.layer]
         for v in sorted(set(vias), key=lambda p: (p.layer, p.x, p.y)):
             lower, upper = layers[v.layer - 1], layers[v.layer]
             try:
