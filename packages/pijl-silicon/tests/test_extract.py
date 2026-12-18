@@ -1774,3 +1774,67 @@ def test_real_ihp_magic_merge_child_endpoint_uses_mapped_top_port(tmp_path):
                            merge.replace(' "a" ', ' "y" ', 1) + "\n")
     with pytest.raises(MagicNodeMapError, match="conflicting Magic merge"):
         map_magic_nodes_to_routed_rc(routed, source, process, conflict)
+
+
+@pytest.mark.slow
+def test_real_sky130_magic_micron_style_scale_and_coupling(tmp_path):
+    """Installed sky130 micron-style .ext coordinates are 5 nm DBU units."""
+    import importlib
+    import subprocess
+    from pijl_silicon.extract.magic_coupling import apply_magic_coupling
+    from pijl_silicon.extract.magic_nodes import (
+        magic_node_points, map_magic_nodes_to_routed_rc, mapping_failures)
+    from pijl_silicon.extract.rc import extract_routed_rc
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text as def_text
+    defio = importlib.import_module("pijl_silicon.io.def")
+    from pijl_silicon.route import route_file
+
+    process = pdk.load("sky130")
+    design = json.loads(Path("designs/inverter/v1/generic.json").read_text())
+    document = defio.parse(def_text(place(process, design, seed=0, iterations=0)))
+    source = tmp_path / "inverter.gds"
+    routed = route_file(document, process, seed=0, gds_output=source)
+    assert routed.metrics["unrouted_nets"] == 0
+    script = (
+        f"gds read {{{source.resolve()}}}\n"
+        "load inverter\nselect top cell\nextract do coupling\nextract all\n"
+        'puts "ORACLE_EXTRACT_END"\nquit -noprompt\n')
+    run = subprocess.run(
+        ["magic", "-dnull", "-noconsole", "-rcfile", str(process.oracle["magic_rc"])],
+        input=script, text=True, capture_output=True, cwd=tmp_path,
+        env={**os.environ, "PDK_ROOT": os.environ.get("PDK_ROOT", "/opt/pdks")},
+        timeout=180)
+    assert run.returncode == 0 and "ORACLE_EXTRACT_END" in run.stdout, run.stdout + run.stderr
+    ext = (tmp_path / "inverter.ext").read_text()
+    assert "scale 1000 1 500000\n" in ext
+    points = magic_node_points(ext)[1]
+    assert points["A"] == (0, 3910, "m1")
+    assert points["VGND"] == (1150, 2720, "m1")
+    # Magic's integer DBU point for the well is 2.5 nm from route's exact
+    # source-box centre.  No coordinate tolerance may silently alias it.
+    assert points["VPB"] == (1150, 4825, "nw")
+    rc = extract_routed_rc(routed, source, process)
+    mapped = map_magic_nodes_to_routed_rc(routed, source, process, ext)
+    assert mapped["A"] == mapped["sky130_fd_sc_hd__inv_1_0/A"] == (
+        "__port/inverter/1/0", "__port/inverter/1/0:p0")
+    assert mapped["Y"] == ("__port/inverter/2/0", "__port/inverter/2/0:p0")
+    assert mapped["VGND"] == ("VGND", "inverter/3/VGND:met1:0")
+    assert mapped["VPWR"] == ("VPWR", "inverter/3/VPWR:met1:0")
+    assert "VPB" not in mapped
+    failures = mapping_failures(ext, mapped)
+    assert len(failures) == 4
+    assert all("VPB" in failure for failure in failures)
+    unaffected_ext = "\n".join(
+        line for line in ext.splitlines()
+        if not (line.startswith("cap ") and '"VPB"' in line)) + "\n"
+    applied = apply_magic_coupling(rc, unaffected_ext, mapped)
+    assert len(applied["coupling_capacitances"]) == 6
+    assert applied["coupling_capacitances"][0]["source_record"] == (
+        'cap "sky130_fd_sc_hd__inv_1_0/A" "VGND" 20.008')
+    assert applied["coupling_capacitances"][0]["capacitance_farad"] == pytest.approx(
+        20.008e-18)
+    # Applying the sky130 factor to unrelated technologies is not allowed.
+    assert magic_node_points(
+        'tech gf180mcuA\nscale 1000 1 500000\nnode a 0 0 1 1 m1\n'
+    )[1]["a"] == (5000000, 5000000, "m1")
