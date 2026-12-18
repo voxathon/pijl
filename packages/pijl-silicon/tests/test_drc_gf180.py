@@ -1,4 +1,11 @@
-"""GF180 CO.2 source-selector regression against immutable cached Magic."""
+"""GF180 CO.2 source-selector regression against immutable cached Magic.
+
+Evidence-only disposition on base 7301973e97ddba359d1417139bba6f819854c586:
+all 229 inventory cells passed fresh production comparisons against validated
+immutable Magic cache rows, with exact counts and integer-nm locations; zero
+current mismatches or one-sided locations.  No rule correction was indicated.
+This records corpus evidence only, not a stage, parity, freeze or sign-off claim.
+"""
 from pathlib import Path
 import json
 import sys
