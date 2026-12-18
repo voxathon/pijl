@@ -201,9 +201,7 @@ class TrackCosts:
 
     def path_cost(self, a, b):
         from . import Point
-        # Unit-scaled integer costs preserve deterministic A* comparisons.
-        pitch = 1
-        return pitch * self._cost(path_resources((Point(*a), Point(*b)), self.axes))
+        return self._cost(path_resources((Point(*a), Point(*b)), self.axes))
 
     def via_cost(self, a, b):
         from . import Point

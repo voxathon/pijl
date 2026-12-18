@@ -1008,8 +1008,19 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                             expanded_blockers.setdefault(a.layer, []).append(RouteBox(
                                 int(round(min(a.x, b.x) - half)), int(round(min(a.y, b.y) - half)),
                                 int(round(max(a.x, b.x) + half)), int(round(max(a.y, b.y) + half)), net.name))
-                for source in sorted(tree_sources):
-                    for candidate in pin_points[connection]:
+                sources_to_try = sorted(tree_sources)
+                targets_to_try = list(pin_points[connection])
+                if negotiation_costs is not None:
+                    # A bounded deterministic access frontier avoids an
+                    # O(tree vertices * every pin track) A* explosion.  Keep
+                    # exact source witnesses and all distinct-layer entries;
+                    # nearby same-layer tracks are represented by the closest
+                    # ones to each current tree vertex.
+                    targets_to_try = sorted(targets_to_try, key=lambda p: (
+                        min(abs(p.x-s.x)+abs(p.y-s.y) for s in sources_to_try),
+                        p.layer, p.x, p.y))[:8]
+                for source in sources_to_try:
+                    for candidate in targets_to_try:
                         try:
                             trial = route_two(source, candidate, layers, via_defs, unit,
                                               doc.die_area, expanded_blockers, access, net=net.name,
