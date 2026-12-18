@@ -555,6 +555,14 @@ def _connectivity(nets: Iterable[RoutedNet], pin_points: Mapping[tuple[str, str]
                 if a.x != b.x and a.y != b.y:
                     raise RouteError(f"net {net.name} has a diagonal route edge")
                 union(a, b)
+            elif (a.x, a.y) != (b.x, b.y):
+                # A via is vertical at one exact coordinate.  Concatenating
+                # independent branches can otherwise introduce an unmodelled
+                # diagonal jump which connects a different net's terminal in
+                # the emitted GDS while the point-only check still passes.
+                raise RouteError(
+                    f"net {net.name} has a discontinuous layer transition at "
+                    f"{a} -> {b}")
         for via in net.vias:
             # Layer numbers are not serialized in Via; derive them from the
             # upper endpoint used by the path, which is unique at each via.

@@ -1481,3 +1481,28 @@ def test_sky130_composite_supply_rejects_missing_or_mislabeled_source(monkeypatc
         monkeypatch.setattr(gds, "flatten_gds", damaged)
         assert source_access_geometry(process, document, _macro_geometry(process),
                                       _layer_models(process)) == {}
+
+
+def test_connectivity_rejects_discontinuous_layer_transition():
+    """A via may not bridge two different XY coordinates or fake continuity."""
+    from pijl_silicon.route import RoutedNet, Via, _connectivity
+
+    start, jump, remote = (Point(0, 0, 1000), Point(1, 1000, 2000),
+                           Point(1, 1000, 3000))
+    net = RoutedNet("n", (("u", "A"), ("PIN", "a")),
+                    (start, jump, remote),
+                    (Via("v", "Metal1", "Metal2", "Via1", 0, 1000),))
+    pins = {("u", "A"): [start], ("PIN", "a"): [remote]}
+    with pytest.raises(RouteError) as error:
+        _connectivity([net], pins)
+    assert error.value.args == ("net n has a discontinuous layer transition at "
+                                "Point(layer=0, x=0, y=1000) -> "
+                                "Point(layer=1, x=1000, y=2000)",), error.value.args
+
+    diagonal = RoutedNet("n", net.connections, (jump, Point(1, 2000, 4000)), ())
+    with pytest.raises(RouteError, match="diagonal route edge"):
+        _connectivity([diagonal], pins)
+    valid = RoutedNet("n", net.connections,
+                      (start, Point(1, 0, 1000), Point(1, 0, 3000), remote),
+                      net.vias)
+    _connectivity([valid], pins)
