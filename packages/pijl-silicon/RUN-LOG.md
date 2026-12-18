@@ -1,3 +1,34 @@
+## 2026-12-17 — main 88cb65e95f evidence freshness (silicon-core/cf64)
+
+* **Exact published baseline; documentation only.** Main
+  `88cb65e95f0ed41f95456b72022b0867f00919f0` includes `9c33ee2a676684a5e40dda11270c698381d6a1ec`, which
+  publishes IHP cached DRC evidence
+  `55e65c73099104ba79a9d9c27f9f58bd86d3dd05`: **84/84** exact source-rule and
+  integer-nm agreement, all valid, with zero current violations/RED/unknown;
+  the publisher reproduced shared+IHP+sweep as **145 passed in 116.89 s**.
+  Core changed only this file and ran no product tests or external oracles.
+* **IHP STA successor is integrated.** Main `88cb65e95f` publishes exact
+  `a167a41f78621b9319cddbeb28e24416b5f0194a`, the append-only `sta036f`
+  Liberty 20/80-threshold successor. **All six real-ngspice metrics pass at
+  unchanged 5 ps**; the publisher verified **21/21 manifest hashes**, focused
+  STA **4 passed / 73 deselected**, and **15 controls**. Separate historical
+  IHP 30/70 and sky130 RED bytes remain preserved.
+* **Placement no-improvement bound is explicit.** place/35af reproduced
+  **33 valid / 25 improved / 8 unchanged** seed23/200 cases on exact base
+  `cf9d57b2fe`. The unchanged cases are inverter and nand2 on all three PDKs,
+  plus half_adder on GF180 and IHP. Exhaustive bounds over **17 legal
+  geometries** found zero strict simultaneous HPWL/estimated-max/estimated-mean
+  improvements; focused controls passed **4**, while the whole-file attempt
+  timed out and remains incomplete. No product delta or placement-stage claim.
+* **Live RED and acceptance work remains open.** route/6b14 owns GF180
+  ripple4 timeout work; drc-sky130/93e8 owns cached 446-cell acceptance;
+  extract/c801 owns physical mismatches; sim/ebfd owns remaining sky130
+  behavior/X/Z cases; sta/236c owns the GF180 NLDM residual;
+  sta-evidence/a795 owns the sky130 model-substitution successor; and
+  oracle/6510 owns the Stage-2 netgen ladder. No stage completion, parity,
+  fixture freeze, RV32E benchmark, score or proctor sign-off is claimed;
+  `/opt/pdks` remains read-only and untouched.
+
 ## 2026-12-17 — main 7f4eb3c580 publication freshness (silicon-core/15c8)
 
 * **Exact published baseline; documentation only.** Main
