@@ -581,6 +581,70 @@ ORACLE_END
         self.assertIn("outside the translated deck", note)
 
 
+class CellDrcAreaTileConsumerTests(unittest.TestCase):
+    """The production oracle consumer must retain auxiliary area paint tiles."""
+
+    @staticmethod
+    def _run(*, area_tiles):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        import compare_cell_drc
+        from pijl_silicon.drc import parse_deck
+
+        selector = "allm1,*obsm1"
+        canonical = {selector: ((85, 2095, 375, 2325),)}
+        contacts = {"m1/mcon": ((145, 2125, 315, 2295),)}
+        geometry = SimpleNamespace(
+            polygons=canonical,
+            area_tiles=area_tiles,
+            contact_images=contacts,
+            as_dict=lambda: {"layer_counts": {selector: 1}},
+        )
+        deck = parse_deck(f"rule met1.6 area {selector} 332000\n")
+        with (patch("pijl_silicon.pdk.load", return_value=object()),
+              patch("pijl_silicon.pdk.gds_adapter.gds_polygons", return_value=geometry)):
+            result = compare_cell_drc.ours(
+                Path("/unused"), "sky130", "synthetic-contact-u", deck,
+                gds=Path("/unused"),
+            )
+        # The DrcLayerMapping adapter must not replace or mutate either public
+        # geometry view; contact images still take their existing check path.
+        assert canonical == {selector: ((85, 2095, 375, 2325),)}
+        assert contacts == {"m1/mcon": ((145, 2125, 315, 2295),)}
+        return result
+
+    def test_contact_created_area_tiles_reach_diagnostics(self):
+        tiles = (
+            (85, 2125, 145, 2295),
+            (85, 2095, 375, 2125),
+            (85, 2295, 375, 2325),
+        )
+        result = self._run(area_tiles={"allm1,*obsm1": tiles})
+        self.assertTrue(result["valid"])
+        self.assertEqual(result["by_rule"], {"met1.6": 3})
+        self.assertEqual(
+            [violation["box"] for violation in result["violations"]],
+            [
+                [85, 2095, 375, 2125],
+                [85, 2125, 145, 2295],
+                [85, 2295, 375, 2325],
+            ],
+        )
+        # Area is still measured on the connected canonical U footprint.
+        self.assertEqual(
+            [violation["value"] for violation in result["violations"]],
+            [66700, 66700, 66700],
+        )
+
+    def test_absent_auxiliary_tiles_retain_canonical_negative_control(self):
+        result = self._run(area_tiles={})
+        self.assertTrue(result["valid"])
+        self.assertEqual(result["by_rule"], {"met1.6": 1})
+        self.assertEqual(result["violations"][0]["box"], [85, 2095, 375, 2325])
+        self.assertEqual(result["violations"][0]["value"], 66700)
+
+
+
 @pytest.mark.slow
 @pytest.mark.parametrize("cell_name", [
     "gf180mcu_fd_sc_mcu7t5v0__inv_1",

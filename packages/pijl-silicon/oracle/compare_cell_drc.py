@@ -182,11 +182,12 @@ def magic(root: Path, family: str, cell: str, work: Path, gds: Path | None = Non
 def ours(root: Path, family: str, cell: str, deck: Any, gds: Path | None = None) -> dict[str, Any]:
     from pijl_silicon.pdk import load
     from pijl_silicon.pdk.gds_adapter import gds_polygons
-    from pijl_silicon.drc.engine import check
+    from pijl_silicon.drc.engine import DrcLayerMapping, check
     pdk = load(family, root=root)
     try:
         geometry = gds_polygons(pdk, gds or library_path(root, family), deck, top=cell)
-        result = check(deck, geometry.polygons, contact_images=geometry.contact_images)
+        layers = DrcLayerMapping(geometry.polygons, area_tiles=geometry.area_tiles)
+        result = check(deck, layers, contact_images=geometry.contact_images)
         by_rule = Counter(v["rule"] for v in result["violations"])
         return {"valid": True, "violations": result["violations"],
                 "by_rule": dict(sorted(by_rule.items())),
