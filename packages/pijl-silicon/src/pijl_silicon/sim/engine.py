@@ -238,6 +238,64 @@ class SwitchSimulator:
                         and value_list[terminal] in (0, 1)
                         and gate_values[other] not in (0, 1)):
                     gate_values[other] = value_list[terminal]
+        # Resolve gates from definite paths before considering uncertain
+        # channels.  Only strong sources seed this phase; a gate event is a
+        # change in a known/unknown value, never a conditional X candidate.
+        for _gate_pass in range(len(values) + 1):
+            gate_levels = np.asarray(
+                [gate_values[gate] if gate >= 0 else 3 for gate in self._g], dtype=np.int8)
+            definite_on = self._on(gate_levels)
+            definite_on[len(self.graph.devices):] = True
+            definite_high = np.zeros(len(values))
+            definite_low = np.zeros(len(values))
+            pending = []
+            for node in np.flatnonzero(sources & (values != 3)):
+                if value_list[node] == 0:
+                    definite_low[node] = INPUT_STRENGTH
+                    pending.append((int(node), INPUT_STRENGTH, 0))
+                elif value_list[node] == 1:
+                    definite_high[node] = INPUT_STRENGTH
+                    pending.append((int(node), INPUT_STRENGTH, 1))
+            while pending:
+                node, drive_strength, value = pending.pop()
+                for device, other, device_attenuation in self._node_edges[node]:
+                    if device >= len(self.graph.devices) or not definite_on[device]:
+                        continue
+                    propagated = drive_strength * device_attenuation
+                    target = definite_low if value == 0 else definite_high
+                    if propagated > target[other]:
+                        target[other] = propagated
+                        pending.append((other, propagated, value))
+            # Carry a prior stored value only if this pass still has a
+            # definite path to a source of that same polarity.  An opposite
+            # definite path overrides it; no definite path means no event.
+            for node in range(len(values)):
+                if sources[node] or value_list[node] not in (0, 1):
+                    continue
+                polarity = int(value_list[node])
+                target = definite_low if polarity == 0 else definite_high
+                opposite = definite_high if polarity == 0 else definite_low
+                if opposite[node] > 0:
+                    gate_values[node] = 1 - polarity
+                elif target[node] > 0:
+                    gate_values[node] = polarity
+            changed = False
+            for node in range(len(values)):
+                if value_list[node] in (0, 1):
+                    continue
+                if definite_high[node] > definite_low[node]:
+                    gate_value = 1
+                elif definite_low[node] > definite_high[node]:
+                    gate_value = 0
+                elif definite_high[node] > 0 or definite_low[node] > 0:
+                    gate_value = 2
+                else:
+                    continue
+                if gate_values[node] != gate_value:
+                    gate_values[node] = gate_value
+                    changed = True
+            if not changed:
+                break
         gate_levels = np.asarray(
             [gate_values[gate] if gate >= 0 else 3 for gate in self._g], dtype=np.int8)
         on = self._on(gate_levels)
