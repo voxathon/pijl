@@ -1,0 +1,29 @@
+* Independent transient check of exact declared supply-port bindings
+* No pijl-silicon code is imported or used by this deck.
+.lib /opt/pdks/sky130A/libs.tech/ngspice/sky130.lib.spice tt
+.include /opt/pdks/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice
+VDD VPWR 0 1.8
+VPB VPB 0 1.8
+VNB VNB 0 0
+VGND VGND 0 0
+VLOW LOWLVPWR 0 1.8
+VIN VPWRIN 0 1.8
+VA A 0 PWL(0 0 5n 0 5.001n 1.8)
+XHL A VGND VPB VPWRIN VPWR XHL sky130_fd_sc_hd__lpflow_lsbuf_lh_hl_isowell_tap_1
+XLH A LOWLVPWR VGND VNB VPB VPWR XLH sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_4
+XTAP A LOWLVPWR VGND VPB VPWR XTAP sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_tap_1
+C1 XHL 0 1f
+C2 XLH 0 1f
+C3 XTAP 0 1f
+.tran 0.01n 10n
+.meas tran xhl_a0 FIND v(XHL) AT=4n
+.meas tran xlh_a0 FIND v(XLH) AT=4n
+.meas tran xtap_a0 FIND v(XTAP) AT=4n
+.meas tran xhl_a1 FIND v(XHL) AT=9n
+.meas tran xlh_a1 FIND v(XLH) AT=9n
+.meas tran xtap_a1 FIND v(XTAP) AT=9n
+.meas tran xlha714_a0 FIND v(xlh.a_714_47#) AT=4n
+.meas tran xlha620_a0 FIND v(xlh.a_620_911#) AT=4n
+.meas tran xlha714_a1 FIND v(xlh.a_714_47#) AT=9n
+.meas tran xlha620_a1 FIND v(xlh.a_620_911#) AT=9n
+.end

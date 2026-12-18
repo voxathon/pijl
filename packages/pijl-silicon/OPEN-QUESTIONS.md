@@ -4080,3 +4080,113 @@ tests/test_oracle.py -k 'sky130_mapped or real_sky130_mapped'
 Result: **3 passed, 134 deselected in 30.32s**.  No simulator source/tests,
 design, fixture, historical evidence, tolerance, Magic, skip or protected
 sign-off file was changed.
+
+## Wake626 independent sky130 enabled-FF and lpflow supply semantics (oracle/57e2)
+
+This is a bounded semantic review of the explicitly not-ready simulator handoff
+`99be75665316c4962833d01f8f0a00208f7b4a0f`. It uses only installed Liberty,
+installed cell SPICE and real `ngspice-44.2`; no pijl-silicon engine result was
+used to establish either verdict. The executable decks and unedited logs are in
+`oracle/wake626_semantics/` (not frozen fixtures). Reproduce from the package
+directory:
+
+```
+ngspice -b oracle/wake626_semantics/edfxtp_de_hold.spice
+ngspice -b oracle/wake626_semantics/lpflow_supplies.spice
+```
+
+Both batch commands returned 0. No simulator test/code, tolerance, fixture,
+PDK file, skip, score or protected sign-off file was changed.
+
+### Enabled flip-flop: incorrect negative-control expectation, not an engine defect
+
+The representative exact cell is `sky130_fd_sc_hd__edfxtp_1`. In
+`libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib`, lines
+68404-68407 declare:
+
+```
+ff ("IQ","IQ_N") {
+    clocked_on : "CLK";
+    next_state : "(D&DE) | (IQ&!DE)";
+}
+```
+
+Consequently, once a real `D=0, DE=1` rising edge has captured zero, a later
+rising edge with `DE=0` selects `IQ`, irrespective of D. It must not recreate
+power-up X. The same next-state expression occurs in `edfxbp_1` and the
+`edfxtp`/`sedfxtp` drive variants; this bounded ngspice run does not claim to
+exhaust all four families.
+
+`edfxtp_de_hold.spice` instantiates the exact installed
+`sky130_fd_sc_hd__edfxtp_1` subcircuit and drives VPWR/VPB=1.8 V, VGND/VNB=0 V.
+The history is: enabled zero capture at 2.001 ns; D rises at 5.001 ns; DE falls
+at 5.001 ns; disabled rising edge at 6.001 ns; DE rises at 9.001 ns; enabled
+rising edge at 10.001 ns. Measured Q values are:
+
+| sample | Q (V) |
+|---|---:|
+| initial, 1 ns | 1.800000e+00 |
+| after enabled zero capture, 3 ns | -3.320887e-06 |
+| immediately before disabled edge, 5.9 ns | -3.332478e-06 |
+| after disabled edge with D=1, 7 ns | -1.388744e-06 |
+| after re-enabled edge with D=1, 11 ns | 1.800009e+00 |
+
+**Verdict:** the inherited assertion that disabled enable must produce X is an
+incorrect negative-control expectation. Q=0 is both the independent Liberty
+semantics and the real transistor behavior. Retain a real disabled-hold check
+(with opposite D, as here); do not discard the control or convert it into a
+power-up-X claim. Any test expectation change belongs to the simulator owner,
+not this evidence-only oracle increment.
+
+### Three lpflow_lsbuf cells: bindings are not interchangeable
+
+Library-level lines 137-144 include `voltage_map("LOWLVPWR", 1.8)` and
+`voltage_map("VPWRIN", 1.8)` in addition to VPWR=1.8 and VGND=0. Exact
+minimum-drive/installed-cell names and their declared input-side rails are:
+
+* `sky130_fd_sc_hd__lpflow_lsbuf_lh_hl_isowell_tap_1`: `VPWRIN`; SPICE ports
+  `(A VGND VPB VPWRIN VPWR X)`, X5 uses VPWRIN as source and bulk, output
+  `power_down_function` is `(!VPWRIN+!VPWR+VGND)`.
+* `sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_4`: `LOWLVPWR`; SPICE ports
+  `(A LOWLVPWR VGND VNB VPB VPWR X)`, X9 uses LOWLVPWR as source and bulk,
+  output `power_down_function` is `(!LOWLVPWR+!VPWR+VGND)`. There is no
+  installed `_1` variant of this exact family.
+* `sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_tap_1`: `LOWLVPWR`; SPICE ports
+  `(A LOWLVPWR VGND VPB VPWR X)`, X5 uses LOWLVPWR as source and bulk,
+  output `power_down_function` is `(!LOWLVPWR+!VPWR+VGND)`.
+
+`lpflow_supplies.spice` drives every declared rail at its voltage_map value and
+A low until 5.001 ns, then high. The two tap cells produce definite buffer
+outputs:
+
+| cell output | A=0, 4 ns (V) | A=1, 9 ns (V) |
+|---|---:|---:|
+| LH_HL tap XHL | 1.932129e-09 | 1.800001e+00 |
+| LH tap XTAP | 1.932129e-09 | 1.800001e+00 |
+
+**Verdict for these two tap cells:** the installed transistor source has no
+missing-supply reason for persistent X once those exact declared rails are
+actually supplied. If the engine still returns X with these bindings, that is
+an engine/source-modeling defect requiring focused diagnosis; it is not a
+reason to manufacture another supply assignment. In particular, VPWRIN must
+not be substituted for LOWLVPWR or vice versa.
+
+The non-tap `lpflow_lsbuf_lh_isowell_4` is a separate installed-source
+inconsistency, not evidence for changing the two tap checks. Its measured X is
+0.4293931 V at A=0 and 1.130793 V at A=1, rather than the Liberty buffer's
+rails. The installed subcircuit has four NMOS devices (X8, X10, X17, X18) with
+both source and drain `a_714_47#`, rather than the tap cell's VGND-connected
+pull-downs, and its output has parallel opposite-orientation devices. Internal
+`a_714_47#` is 1.800000/1.799740 V and `a_620_911#` is
+4.830323e-10/-2.651019e-06 V at A=0/1. This real-SPICE result neither matches
+Liberty's digital function nor authorizes repairing the read-only PDK or
+normalizing X to pass. **Disposition: unresolved installed cell-view
+mismatch**, kept separate from the two tap-cell engine failures.
+
+Source SHA-256 values used for this exact evidence:
+
+```
+8e78e14442062dba34d414fca6490b2f6b96038d4510d1438ca44fee31487135  sky130_fd_sc_hd__tt_025C_1v80.lib
+6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3  sky130_fd_sc_hd.spice
+17c208a699228f5acb87bf59c09c22a4c4d3937b6766b4957737d34e8e075f64  sky130.lib.spice
+```
