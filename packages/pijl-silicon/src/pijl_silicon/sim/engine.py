@@ -194,17 +194,22 @@ class SwitchSimulator:
         Best 0 and best 1 strengths are tracked independently.  Discarding a
         weaker opposite candidate would incorrectly erase contention and X.
         """
-        high = np.zeros(len(values), dtype=np.float64)
-        low = np.zeros(len(values), dtype=np.float64)
-        definite_high = np.zeros(len(values), dtype=np.float64)
-        definite_low = np.zeros(len(values), dtype=np.float64)
-        gate_values = (self._last if self._last is not None else values).copy()
+        # Traversal is dominated by scalar strength updates. Python lists
+        # avoid NumPy scalar boxing at every node/device visit while retaining
+        # exactly the same float64 arithmetic and device order.
+        high = [0.0] * len(values)
+        low = [0.0] * len(values)
+        definite_high = [0.0] * len(values)
+        definite_low = [0.0] * len(values)
+        source_list = sources.tolist()
+        value_list = values.tolist()
+        gate_values = (self._last if self._last is not None else values).tolist()
         # Known supplies/inputs dominate any retained X gate label.
         for node in np.flatnonzero(sources):
-            gate_values[node] = values[node]
-            if values[node] == 0:
+            gate_values[node] = value_list[node]
+            if value_list[node] == 0:
                 definite_low[node] = INPUT_STRENGTH
-            elif values[node] == 1:
+            elif value_list[node] == 1:
                 definite_high[node] = INPUT_STRENGTH
         # Resolve a self-biased supply channel before decoding other gates.
         # Its definite pull is applied below as well; this does not add a
@@ -214,15 +219,15 @@ class SwitchSimulator:
             # Either channel terminal may carry the supply.  The other is
             # the gate node (for example VSS-A-A or VDD-A-A).
             for terminal, other in ((a, b), (b, a)):
-                if (gate == other and sources[terminal] and not sources[other]
-                        and values[terminal] in (0, 1)
+                if (gate == other and source_list[terminal] and not source_list[other]
+                        and value_list[terminal] in (0, 1)
                         and gate_values[other] not in (0, 1)):
-                    gate_values[other] = values[terminal]
-        gate_levels = gate_values[self._g]
-        on = self._on(gate_levels)
+                    gate_values[other] = value_list[terminal]
+        gate_levels = np.asarray(gate_values, dtype=np.int8)[self._g]
+        on = self._on(gate_levels).tolist()
         uncertain = self._uncertain(gate_levels)
         pending = [(i, INPUT_STRENGTH, int(values[i])) for i in range(len(values))
-                   if sources[i] and values[i] in (0, 1)]
+                   if source_list[i] and value_list[i] in (0, 1)]
         attenuation = self._attenuation
         while pending:
             node, drive_strength, value = pending.pop()
@@ -233,7 +238,7 @@ class SwitchSimulator:
             best[node] = drive_strength
             definite[node] = max(definite[node], drive_strength)
             for device, other, device_attenuation in self._node_edges[node]:
-                if not on[device] or sources[other]:
+                if not on[device] or source_list[other]:
                     continue
                 propagated = drive_strength * device_attenuation
                 if propagated > best[other]:
@@ -243,14 +248,14 @@ class SwitchSimulator:
         # is independent of the current iterative label at the gate.
         for device in self._diode_devices:
             a, b, gate = int(self._a[device]), int(self._b[device]), int(self._g[device])
-            if a == gate and sources[a] and not sources[b] and values[a] in (0, 1):
-                target = high if values[a] == 1 else low
-                definite = definite_high if values[a] == 1 else definite_low
+            if a == gate and source_list[a] and not source_list[b] and value_list[a] in (0, 1):
+                target = high if value_list[a] == 1 else low
+                definite = definite_high if value_list[a] == 1 else definite_low
                 target[b] = max(target[b], INPUT_STRENGTH * attenuation[device])
                 definite[b] = max(definite[b], INPUT_STRENGTH * attenuation[device])
-            if b == gate and sources[b] and not sources[a] and values[b] in (0, 1):
-                target = high if values[b] == 1 else low
-                definite = definite_high if values[b] == 1 else definite_low
+            if b == gate and source_list[b] and not source_list[a] and value_list[b] in (0, 1):
+                target = high if value_list[b] == 1 else low
+                definite = definite_high if value_list[b] == 1 else definite_low
                 target[a] = max(target[a], INPUT_STRENGTH * attenuation[device])
                 definite[a] = max(definite[a], INPUT_STRENGTH * attenuation[device])
         # An X gate does not select a polarity.  If an uncertain channel
@@ -266,7 +271,7 @@ class SwitchSimulator:
                 # A supply tied to its own gate is handled above as a known
                 # pull.  Reflecting the output back through that same X gate
                 # would add an opposite conditional polarity to the pull.
-                if gate in (self._a[device], self._b[device]) and sources[gate]:
+                if gate in (self._a[device], self._b[device]) and source_list[gate]:
                     continue
                 if self._g[device] == a:
                     a, b = b, a
@@ -276,7 +281,7 @@ class SwitchSimulator:
                     low[b] = max(low[b], low[a] * attenuation[device])
                 continue
             for node in (self._a[device], self._b[device]):
-                if sources[node]:
+                if source_list[node]:
                     continue
                 other = self._b[device] if self._a[device] == node else self._a[device]
                 if self._g[device] in (self._a[device], self._b[device]):
@@ -293,9 +298,9 @@ class SwitchSimulator:
                     # dominate an undriven uncertain channel while stored X
                     # remains represented by storage-charge semantics.
                     possible = INPUT_STRENGTH * attenuation[device]
-                    if sources[other] and values[other] == 0:
+                    if source_list[other] and value_list[other] == 0:
                         low[node] = max(low[node], possible)
-                    elif sources[other] and values[other] == 1:
+                    elif source_list[other] and value_list[other] == 1:
                         high[node] = max(high[node], possible)
                     elif definite_high[other] > 0:
                         # A conditional candidate depends on an unknown gate
@@ -314,6 +319,10 @@ class SwitchSimulator:
         # A conditional candidate with the *same* polarity as a definite path
         # adds no new possibility and must not create contention either.
         non_sources = ~sources
+        high = np.asarray(high, dtype=np.float64)
+        low = np.asarray(low, dtype=np.float64)
+        definite_high = np.asarray(definite_high, dtype=np.float64)
+        definite_low = np.asarray(definite_low, dtype=np.float64)
         conditional_high = (non_sources & (definite_high == 0) &
                             (high > definite_high))
         conditional_low = (non_sources & ~conditional_high &
