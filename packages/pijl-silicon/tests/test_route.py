@@ -1325,3 +1325,29 @@ def test_grid_2d_candidate_long_edge_matches_segment_tree_with_tuples():
         expected = [obstacle for obstacle in index.candidates(lo, hi)
                     if obstacle[1] < yhi and obstacle[3] > ylo]
         assert index.candidates_2d(*query) == expected
+
+
+def test_negotiated_shared_static_cache_preserves_dynamic_soft_costs():
+    """LEF clearance reuse never reuses routed-net history/present results."""
+    layer = RoutingLayer("Metal1", 0, "HORIZONTAL", 0.28, 0, 0.14, 0.24)
+    hard = RouteBox(6000, 2000, 6400, 3000, None, 0)
+    low = RouteBox(2000, 0, 3000, 100, "other", 0,
+                   history=0, present=0, soft=True)
+    high = RouteBox(2000, 0, 3000, 100, "other", 0,
+                    history=2, present=3, soft=True)
+    args = ((0, 0, 0), (0, 10000, 0), (layer,), {}, 1000,
+            (0, -1000, 12000, 5000))
+    cache = {"blockers": (hard,), "indices": None, "clear": {}}
+    low_cached = route_two(*args, [hard, low], negotiated=True, _cache=cache)
+    high_cached = route_two(*args, [hard, high], negotiated=True, _cache=cache)
+    assert low_cached == route_two(*args, [hard, low], negotiated=True)
+    assert high_cached == route_two(*args, [hard, high], negotiated=True)
+    assert low_cached != high_cached
+    assert cache["clear"]
+    # A cached static conflict stays a hard conflict even without soft shapes.
+    blocked = RouteBox(2000, -1000, 3000, 5000, None, 0)
+    cache = {"blockers": (blocked,), "indices": None, "clear": {}}
+    with pytest.raises(ValueError, match="no obstruction-free route"):
+        route_two(*args, [blocked], negotiated=True, _cache=cache)
+    with pytest.raises(ValueError, match="no obstruction-free route"):
+        route_two(*args, [blocked], negotiated=True, _cache=cache)
