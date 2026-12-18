@@ -156,6 +156,7 @@ class _Engine:
     net_loads: dict[str, float] = field(default_factory=dict)
     wire_delays: dict[tuple[str, str], float] = field(default_factory=dict)
     coupling_records: int = 0
+    coupling_timing_records: int = 0
     output_nets: dict[str, str] = field(default_factory=dict, init=False)
     input_nets: dict[str, tuple[str, ...]] = field(default_factory=dict, init=False)
     cell_output_nets: dict[str, tuple[str, ...]] = field(default_factory=dict, init=False)
@@ -180,11 +181,18 @@ class _Engine:
                 self.input_nets[load] = self.input_nets.get(load, ()) + (name,)
 
 
-        if self.coupling_records:
+        if self.coupling_timing_records:
             self.diagnostic(
                 "coupling_worst_case_miller",
-                "Extracted coupling capacitors use conservative opposite-switching 2*abs(C) at both endpoints",
-                capacitor_count=self.coupling_records)
+                "Extracted coupling capacitors use conservative opposite-switching 2*abs(C) at each surviving timing endpoint",
+                capacitor_count=self.coupling_records,
+                timing_net_capacitor_count=self.coupling_timing_records)
+        fixed_supply_records = self.coupling_records - self.coupling_timing_records
+        if fixed_supply_records:
+            self.diagnostic(
+                "coupling_fixed_supply_only",
+                "Source coupling between excluded supply trees is retained in accounting but loads no logical timing net",
+                capacitor_count=fixed_supply_records)
 
     def diagnostic(self, code: str, message: str, **details: Any) -> None:
         item = {"code": code, "message": message, **details}
@@ -829,8 +837,10 @@ class _Engine:
                            else "extracted_mixed_rc" if self.distributed_parasitics
                            else "extracted_lumped_rc" if self.parasitics else "fanout"),
             "coupling_model": ("worst_case_opposite_switching_miller_2x_at_both_endpoints"
-                               if self.coupling_records else None),
+                               if self.coupling_timing_records else None),
             "coupling_capacitor_count": self.coupling_records,
+            "coupling_timing_net_capacitor_count": self.coupling_timing_records,
+            "coupling_fixed_supply_capacitor_count": self.coupling_records - self.coupling_timing_records,
             "rc_assumption": ("Distributed rooted RC trees; driver sees total C and each receiver adds shared-path-R times downstream-C Elmore delay. No dynamic RC solver or inductance is implied."
                               if self.distributed_parasitics else
                               "Lumped net R/C; driver sees total C and each sink adds R*(sink_C+wire_C/2) Elmore delay. No distributed topology is implied."
@@ -846,7 +856,7 @@ class _Engine:
                 "hold_clock_model": "zero_cycle_same_edge_zero_skew_zero_uncertainty",
                 "conditional_arcs": "included_without_boolean_evaluation",
                 "coupling": ("2*abs(C) at each endpoint for conservative opposite switching; aggressor windows, direction correlation and crosstalk waveforms are not resolved"
-                             if self.coupling_records else None),
+                             if self.coupling_timing_records else None),
                 "wire_slew": {
                     "model": "additive_first_order_elmore",
                     "equation": "driver_slew + elmore_delay*ln((100-slew_lower_pct)/(100-slew_upper_pct))",
@@ -943,9 +953,17 @@ def analyze(netlist: Netlist | dict[str, Any] | str | Path, pdk: Any, *,
     lumped, distributed = _parasitics(parasitics)
     engine_args = (design, library, lumped, distributed, input_slew,
                    {key: value for key, value in output_load.items() if key != "*"}, clock_slew)
-    coupling_records = (len(parasitics.get("coupling_capacitances", []))
-                        if isinstance(parasitics, dict) else 0)
-    engine = _Engine(*engine_args, coupling_records=coupling_records)
+    raw_coupling = (parasitics.get("coupling_capacitances", [])
+                    if isinstance(parasitics, dict) else [])
+    alignment = parasitics.get("alignment", {}) if isinstance(parasitics, dict) else {}
+    excluded_supply = set(alignment.get("excluded_supply_nets", []))
+    coupling_records = len(raw_coupling)
+    coupling_timing_records = sum(
+        any(net is not None and net not in excluded_supply
+            for net in (record.get("from_net"), record.get("to_net")))
+        for record in raw_coupling)
+    engine = _Engine(*engine_args, coupling_records=coupling_records,
+                     coupling_timing_records=coupling_timing_records)
     for name, net in distributed.items():
         driver, loads = design.nets.get(name, (None, ()))
         terminals = set(net.terminals)
