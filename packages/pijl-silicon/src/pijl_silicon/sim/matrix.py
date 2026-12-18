@@ -133,6 +133,30 @@ def _control_pair(part: CellPart, expression_text: str,
     return inactive, active
 
 
+def _zero_capture_clock_pair(part: CellPart, base: Mapping[str, bool | int]):
+    """Find a real clock edge that captures zero independently of old state."""
+    memory = part.memory
+    assert memory is not None and memory.kind == "ff" and memory.next_state
+    expression = parse_expression(memory.next_state)
+    clock = parse_expression(memory.clocked_on)
+    asynchronous = {name for _, item in _async_expressions(part) for name in item.names()}
+    # The clock participates in the search: _async_base deliberately starts
+    # from its inactive value, which must be toggled to form a capture edge.
+    variable = [name for name in part.inputs if name not in asynchronous]
+    states = [dict(zip(memory.state, values))
+              for values in product((False, True), repeat=len(memory.state))]
+    for values in product((False, True), repeat=len(variable)):
+        active = dict(base)
+        active.update(zip(variable, values))
+        if not clock.evaluate(active):
+            continue
+        if any(expression.evaluate(active | state) for state in states):
+            continue
+        inactive, active = _control_pair(part, memory.clocked_on, active)
+        return inactive, active
+    raise ValueError(f"{part.family}: no binary zero-capture initialization vector")
+
+
 def _async_expressions(part: CellPart) -> list[tuple[str, Any]]:
     if part.memory is None:
         return []
@@ -166,6 +190,8 @@ def _sequential_case(part: CellPart, asserted: str | None = None) -> dict[str, A
     initial_state = dict.fromkeys(SequentialBehavior(part).state_names, False)
     if part.memory is not None and part.memory.kind == "ff":
         inactive, active = _control_pair(part, part.memory.clocked_on, base)
+        if asserted is None:
+            inactive, active = _zero_capture_clock_pair(part, base)
         initialization = [inactive, active]
         previous = inactive
         if asserted is None:
