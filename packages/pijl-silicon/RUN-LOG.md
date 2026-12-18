@@ -1,3 +1,43 @@
+## 2026-12-17 — main 0921676cf0 publication freshness (silicon-core/0050)
+
+* **Exact published baseline; documentation only.** Main
+  `0921676cf0bae71292b33f2c4e7d574e29ee86a2` is the baseline for this
+  freshness entry. Publisher/96e1 is integrating route/ae6e exact
+  `431f6e9f9f3c8328db8a19503f0a399a944c52a6`, sta/4d2a exact
+  `9400859f50f4423763c473f10c2da0adace5d6d3`, and sim/aba8 exact
+  `e5b04201abb2968c30e129b07f73fd4dedf42a7f`; these are explicitly **READY
+  increments pending publication**, not yet represented as merged commits on
+  the baseline above. Core changed only this file and ran no product tests or
+  external oracles.
+* **Routing performance is a checkpoint, not convergence.** The two route/ae6e
+  commits memoize shared static and local immutable combined clearance. Fresh
+  non-slow routing checks passed **42 / 23 deselected**. Exact GF180
+  `ripple_adder_4`/v2 seed23 iteration 1 remains **954 overuse / 477 conflict
+  pairs**, measured at **14.302 s** after the shared-static checkpoint and
+  **18.028 s** after local memoization; iteration 2 remains **RED, exit 124**
+  at the unchanged bounds (110 s for the final checkpoint). No timeout,
+  legality, fixture, or acceptance change is claimed.
+* **STA and simulator REDs remain explicit.** sta/4d2a is an evidence-only
+  blocker: GF180 source/ramp controls isolate no STA lookup defect, while the
+  fresh sky130 run stops before comparison with installed-model
+  `mc_mm_switch`/agauss `Cannot compute substitute`. Historical sky130 30/70
+  output-slew residuals remain **+5.4989516090150645 ps** and
+  **+9.091176885470959 ps RED**; IHP retains two historical 30/70 slew REDs;
+  all six GF180 RED metrics remain. The separate 20/80 results are diagnostic
+  only. Sim/aba8's fresh non-slow result is **59 passed / 61 deselected**, its
+  focused real-PDK controls **3 passed / 2 strict XFAIL / 115 deselected**, and
+  its combinational matrix **150/154** (base 143/154). Four capture and two
+  KAPWR families recover; three isowell X families and the pre-existing
+  `macro_sparecell` failure remain RED, and DE=0 Q=0-versus-X remains a strict
+  XFAIL. No acceptance threshold or **5 ps / 10%** tolerance changed.
+* **Live owners and preserved physical RED.** route/8a65 owns source-faithful
+  ripple4 A*/negotiated-convergence work; sim/0257 owns the remaining sky130
+  isowell/lpflow X behavior; oracle/9652 owns the sky130 `mc_mm_switch` launcher
+  blocker. Oracle/e981 has the assigned Magic slot for the unchanged GF180
+  half_adder **Magic DRC=20 / physical LVS=false** RED. No stage completion,
+  parity, fixture freeze, RV32E benchmark, score, or proctor sign-off is
+  claimed; `/opt/pdks` remains read-only and untouched.
+
 ## 2026-12-17 — main 88cb65e95f evidence freshness (silicon-core/cf64)
 
 * **Exact published baseline; documentation only.** Main
