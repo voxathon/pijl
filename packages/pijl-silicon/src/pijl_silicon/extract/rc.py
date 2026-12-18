@@ -86,7 +86,8 @@ def _terminal_indices(result, routed, pdk) -> tuple[int, ...]:
         else:
             rects = component_pins.get(connection, ())
             try:
-                candidates = list(pin_access(rects, layers, unit, Point))
+                candidates = [access.point for access in
+                              pin_access(rects, layers, unit, Point)]
                 # Consume exactly the same replacement as route._route_once.
                 # Keep the source LEF box and every non-witness layer; never
                 # infer a witness from a routed point or reconstruct its box.
@@ -101,8 +102,8 @@ def _terminal_indices(result, routed, pdk) -> tuple[int, ...]:
                                  for layer_index, layer_name in layer_names.items()
                                  for name, (point, box) in witnesses.items()
                                  if name == layer_name]
-                    other = [access.point for access in candidates
-                             if layers[access.point.layer].name not in witnesses]
+                    other = [point for point in candidates
+                             if layers[point.layer].name not in witnesses]
                     candidates = sorted(other + corrected)
                 available[connection] = tuple(candidates)
             except (IndexError, TypeError, ValueError) as exc:
@@ -448,10 +449,6 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
             box = tuple(int(value) for value in values)
             if box[2] <= box[0] or box[3] <= box[1]:
                 raise RcExtractionError(f"physical pin {pin.vertex}: nonpositive source rectangle")
-            if not (box[0] <= pin.point[0] <= box[2]
-                    and box[1] <= pin.point[1] <= box[3]):
-                raise RcExtractionError(
-                    f"physical pin {pin.vertex}: point is outside its source box")
             area = (box[2] - box[0]) * (box[3] - box[1])
             polygons = source_shapes.get(gds_identity, ())
             covered = sum(region.area_nm2 for region in intersect(
