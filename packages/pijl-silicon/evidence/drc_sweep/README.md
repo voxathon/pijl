@@ -45,3 +45,36 @@ run hit the 1800 s tool timeout; no active Magic process remains. Resume with
 the same command and `--family sky130 --jobs 1`: only valid Magic observations
 are reused, while all 104 pijl comparisons are deliberately recomputed. Do not
 interpret the zero-mismatch prefix as a whole-library or parity result.
+
+## Validated continuation from salvage 84189f720b (sky130 160-cell prefix)
+
+The 217-file salvage was independently checked before use. It adds exactly
+inventory cells 105..160 (`sky130_fd_sc_hd__buf_4` through
+`sky130_fd_sc_hd__dlclkp_4`) to the published 104-cell prefix: 56 new cell
+results, 56 new Magic-only cache rows, and eight new timing records. All 160
+cache identities, payload hashes and Magic payloads validate against the
+installed lock/GDS/Magic sources. All 160 pijl and Magic results are valid.
+The first 104 rows differ from c7300d1617 only in fresh `pijl_elapsed_s`
+values; all comparison observations are unchanged. The focused sweep tests
+pass (5 passed).
+
+The exact 160-cell ledger has 159 exact count+location agreements, one explicit
+RED, zero unknowns, Magic 3780 violations and pijl 3800. The RED is
+`sky130_fd_sc_hd__diode_2` (inventory 157): Magic 0, pijl 20, comprising four
+pijl-only `LU.2` locations and sixteen pijl-only `licon.5a` locations. Exact
+locations are retained in `sky130_partial_160.json` and the per-cell row; this
+is evidence only, not a rule diagnosis or repair. Resume after cell 160; do
+not rerun Magic for the validated cache entries.
+
+## sky130 resumable checkpoint at 208 cells
+
+Continuation `sky130_partial_208.json` covers inventory cells 1..208, ending
+`sky130_fd_sc_hd__fill_8`. The six new batches add cells 161..208 in
+1036.456113002001 s total invocation wall time (including fresh recomputation
+of the earlier prefix); their own six batch records total 613.4911455230031 s
+wall and 427.6820465670171 s Magic wall. There are 208 valid Magic results,
+208 valid pijl results, 207 exact count+location agreements, one preserved
+`diode_2` RED and no unknown/failure. Totals are Magic 5229 and pijl 5249
+violations; the only mismatch groups remain pijl-only `licon.5a` (16) and
+`LU.2` (4), both on `diode_2`. All 208 cache payloads and identities were
+revalidated. Tests: 5 passed. This is evidence only.
