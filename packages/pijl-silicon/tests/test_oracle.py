@@ -2872,3 +2872,61 @@ class RoutedPijlNetgenConnectivityTests(unittest.TestCase):
             self.assertFalse(report["comparison"]["removed_device"]["not_checked_reported"])
             self.assertEqual(report["extraction"]["oracle"], {"magic": None, "lvs": None})
             self.assertEqual(len(report["artifacts"]), 4)
+
+
+def _mapped_or2_document(family, kind, inputs, output):
+    return {
+        "name": "register_file", "pdk": family,
+        "inputs": [{"name": name, "width": 1} for name in inputs],
+        "cells": [{"id": "or2", "kind": kind,
+                   "pins": {"ins": list(inputs), "outs": [output]}}],
+        "nets": [
+            *[{"name": pin, "drivers": [{"pin": pin}],
+               "loads": [{"cell": "or2", "pin": pin}]} for pin in inputs],
+            {"name": "y", "drivers": [{"cell": "or2", "pin": output}],
+             "loads": [{"pin": "rd0"}]},
+        ],
+    }
+
+
+def test_sky130_mapped_deck_binds_all_declared_supply_ports():
+    from mapped_register_file_ngspice import make_deck
+    document = _mapped_or2_document(
+        "sky130", "sky130_fd_sc_hd__or2_0", ("A", "B"), "X")
+    deck, _ = make_deck(document, [{"A": 0, "B": 0}, {"A": 1, "B": 0}],
+                        root="/opt/pdks")
+    assert ("XU0 NET0 NET1 VSS VSS VDD VDD NET2 "
+            "sky130_fd_sc_hd__or2_0") in deck
+    assert "VVDD VDD 0 1.8\n" in deck and "VVSS VSS 0 0\n" in deck
+
+
+def test_sky130_mapped_deck_rejects_missing_supply_recognition():
+    from copy import deepcopy
+    from mapped_register_file_ngspice import SPECS, make_deck
+    document = _mapped_or2_document(
+        "sky130", "sky130_fd_sc_hd__or2_0", ("A", "B"), "X")
+    supplies = deepcopy(SPECS["sky130"]["supplies"])
+    try:
+        # Historical VDD/VSS-only recognition must remain a hard failure.
+        SPECS["sky130"]["supplies"] = {"VDD": ("VDD", 1.8),
+                                        "VSS": ("VSS", 0.0)}
+        with pytest.raises(ValueError, match="mapped/supply pins do not match"):
+            make_deck(document, [{"A": 0, "B": 0}], root="/opt/pdks")
+    finally:
+        SPECS["sky130"]["supplies"] = supplies
+
+
+@pytest.mark.slow
+@pytest.mark.skipif(not Path("/opt/pdks").is_dir(), reason="PDKs not installed")
+def test_real_sky130_mapped_or2_ngspice_supply_positive_control(tmp_path):
+    import shutil
+    from mapped_register_file_ngspice import reference
+    if shutil.which("ngspice") is None:
+        pytest.skip("ngspice not installed")
+    document = _mapped_or2_document(
+        "sky130", "sky130_fd_sc_hd__or2_0", ("A", "B"), "X")
+    result = reference(document, [{"A": 0, "B": 0}, {"A": 1, "B": 0}],
+                       root="/opt/pdks", evidence=tmp_path)
+    assert result["valid"], result["errors"]
+    assert [row["observed_volts"]["rd0"] for row in result["measured"]][0] < 0.2 * 1.8
+    assert result["measured"][1]["observed_volts"]["rd0"] > 0.8 * 1.8

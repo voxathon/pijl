@@ -4045,3 +4045,38 @@ silicon-audit review gates publication.  This oracle increment changes no
 simulator comparator and makes no three-PDK register-file coverage claim; the
 GF180 routed-LVS controls above are unrelated.  No tolerance, design, fixture,
 score, SKIPPED or RUN-LOG edit was made.
+
+## Independent mapped-register-file sky130 supply binding (Wake583)
+
+Exact reproduction on main `7a6f357f1d` (before the concurrently accepted
+simulator increment): `src/pijl_silicon/sim/register_file_ngspice.py` recognizes
+only `VDD`/`VSS` for sky130, but the installed declared OR2 ports are
+`('A', 'B', 'VGND', 'VNB', 'VPB', 'VPWR', 'X')`.  The full immutable
+952-cell v3 design therefore fails deck construction at
+`sky130_fd_sc_hd__or2_0: mapped/supply pins do not match declared subcircuit
+ports`, before ngspice is launched.  This is an independent deck defect, not a
+candidate logic mismatch and not a supply-value disagreement.
+
+The oracle-owned `oracle/mapped_register_file_ngspice.py` now binds declared
+sky130 `VPWR` and `VPB` to a 1.8 V `VDD` source and declared `VGND` and `VNB`
+to a 0 V `VSS` source, matching the existing independent single-cell oracle.
+The full 952-cell sky130 deck now constructs.  A separate real-ngspice
+two-event OR2 positive control settles below 0.2 VDD for `00` and above
+0.8 VDD for `10`; restoring the historical VDD/VSS-only recognition remains a
+hard negative-control failure.  All 0.2/0.8 thresholds are unchanged, and no
+X sample is converted into agreement.  The new oracle does not implement the
+simulator-owned POWERUP-UNDEFINED comparison: eligibility remains governed by
+proctor directive `841f18ad74` and `f360e52e36`; no reclassification or new
+whole-register-file comparison result is claimed here.
+
+Focused command:
+
+```
+PDK_ROOT=/opt/pdks PYTHONPATH=src:oracle PYTHONDONTWRITEBYTECODE=1 \
+uv run --no-project --with numpy --with pytest python -m pytest -q \
+tests/test_oracle.py -k 'sky130_mapped or real_sky130_mapped'
+```
+
+Result: **3 passed, 134 deselected in 30.32s**.  No simulator source/tests,
+design, fixture, historical evidence, tolerance, Magic, skip or protected
+sign-off file was changed.
