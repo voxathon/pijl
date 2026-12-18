@@ -111,6 +111,7 @@ class SwitchSimulator:
             for node, devices in enumerate(self._node_devices)
         ]
         self._diode = np.array([d.gate == d.a or d.gate == d.b for d in graph.devices], dtype=bool)
+        self._diode_devices = tuple(int(device) for device in np.flatnonzero(self._diode))
         self._is_nmos = np.array([d.kind == "NMOS" for d in graph.devices], dtype=bool)
         self._is_pmos = ~self._is_nmos
         self._gates = {d.gate for d in graph.devices}
@@ -208,7 +209,7 @@ class SwitchSimulator:
         # Resolve a self-biased supply channel before decoding other gates.
         # Its definite pull is applied below as well; this does not add a
         # drive to the other terminal or make an arbitrary X channel conduct.
-        for device in np.flatnonzero(self._diode):
+        for device in self._diode_devices:
             a, b, gate = int(self._a[device]), int(self._b[device]), int(self._g[device])
             # Either channel terminal may carry the supply.  The other is
             # the gate node (for example VSS-A-A or VDD-A-A).
@@ -235,12 +236,12 @@ class SwitchSimulator:
                 if not on[device] or sources[other]:
                     continue
                 propagated = drive_strength * device_attenuation
-                if propagated > 0:
-                    pending.append((int(other), propagated, value))
+                if propagated > best[other]:
+                    pending.append((other, propagated, value))
         # A supply whose rail is also the device gate is a known diode pull,
         # not an uncertain self-loop.  This is a topology/source property and
         # is independent of the current iterative label at the gate.
-        for device in np.flatnonzero(self._diode):
+        for device in self._diode_devices:
             a, b, gate = int(self._a[device]), int(self._b[device]), int(self._g[device])
             if a == gate and sources[a] and not sources[b] and values[a] in (0, 1):
                 target = high if values[a] == 1 else low
@@ -312,25 +313,21 @@ class SwitchSimulator:
         # (for example, an asynchronous reset would assert from power-up X).
         # A conditional candidate with the *same* polarity as a definite path
         # adds no new possibility and must not create contention either.
-        for node in range(len(values)):
-            if sources[node]:
-                continue
-            if high[node] > definite_high[node] and definite_high[node] == 0:
-                high[node] = low[node] = max(high[node], low[node])
-            elif low[node] > definite_low[node] and definite_low[node] == 0:
-                high[node] = low[node] = max(high[node], low[node])
+        non_sources = ~sources
+        conditional_high = (non_sources & (definite_high == 0) &
+                            (high > definite_high))
+        conditional_low = (non_sources & ~conditional_high &
+                           (definite_low == 0) & (low > definite_low))
+        conditional = conditional_high | conditional_low
+        possible = np.maximum(high, low)
+        high[conditional] = possible[conditional]
+        low[conditional] = possible[conditional]
         strength = np.maximum(high, low)
-        for node in range(len(values)):
-            if sources[node]:
-                continue
-            if high[node] > 0 and low[node] > 0:
-                values[node] = 2
-            elif high[node] > low[node]:
-                values[node] = 1
-            elif low[node] > high[node]:
-                values[node] = 0
-            else:
-                values[node] = 3
+        resolved = np.full(len(values), 3, dtype=values.dtype)
+        resolved[high > low] = 1
+        resolved[low > high] = 0
+        resolved[(high > 0) & (low > 0)] = 2
+        values[non_sources] = resolved[non_sources]
         return values, strength, sources.astype(np.int8)
 
     def _has_sequential_feedback(self) -> bool:
