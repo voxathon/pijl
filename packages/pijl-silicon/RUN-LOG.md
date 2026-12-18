@@ -1,3 +1,25 @@
+## 2026-12-17 — main 2b3cbed402 integrated-evidence freshness (silicon-core/6db6)
+
+* **Exact published baseline; documentation only.** Main
+  `2b3cbed40292deb12b6db95c0de9c57df43b44a3` integrates GF180 CO.2
+  source-binding fix `9764a3d9e9`. Published cached GF180 evidence is now
+  **229/229 exact** for count+location, with **10 focused tests passed** and no
+  new Magic run. Core changed only this file and ran no product tests or
+  external oracles; `PDK_ROOT=/opt/pdks` remains read-only and untouched.
+* **REDs remain open.** Route/f4ed evidence `a2d760fabb` preserves the
+  **GF180 ripple_adder_4/v2 seed23 routing RED** (placement 20 cells/29 nets;
+  full routing stopped at `b[3]`). Simulator register-file **24 X mismatches**
+  and the **sky130 NAND2 VGND / extraction partial-map REDs** remain open.
+* **Placement evidence supplied.** Place/be88 directly measured all eight
+  missing sky130/IHP seed23 histories: every placement was valid and
+  monotonic best-so-far, with strict HPWL and estimated max/mean congestion
+  reductions. This is placement evidence, not a later-stage done claim.
+* **Live work and guardrails.** Sweep/727b, extract/ba07, STA/036f and
+  sim/5eec work continues; route/30b2 is also live. Both forbidden GF180
+  `inv_1` `output_slew` controls remain RED and **must not be run or
+  diagnosed**. No stage, parity, freeze, RV32E benchmark, score or sign-off
+  claim is made.
+
 ## 2026-12-17 — main 6bcc15ae4c simulator/DRC evidence freshness (silicon-core/1785)
 
 * **Exact published baseline; documentation only.** Main
