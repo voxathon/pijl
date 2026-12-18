@@ -212,30 +212,38 @@ def verify_routed(gds: Path, design: str, evidence: Path, *,
             routed_def, design, child, reference, extracted,
             top_result.get("comparison_log_tail", ""), pdk_root=pdk_root,
             strict_result=top_result, negative_result=top_negative_result)
-        # Netgen initializes node classes during compare.  Apply the exact
-        # DEF/LEF aliases only after that comparison, then require every
-        # native equate to succeed and a fresh unique verification.  The
-        # original strict report and physical labels remain unchanged.
+        # A strict native match already includes equivalent pin labels.  The
+        # validated DEF/LEF bindings are then evidence about the source
+        # mapping, not a reason to run an empty ``equate classes`` command.
+        # Only a mismatch-only native result needs explicit post-compare
+        # equates and a fresh verification.  Never run either on bad bindings.
         bindings = alias.get("bindings", [])
-        setup = paths(pdk_root, "gf180mcu")["netgen"]
-        alias_pairs = [(b["reference"], b["layout"]) for b in bindings]
-        top_alias = verify_explicit_aliases(
-            reference=reference, extracted=extracted, cell=design, aliases=alias_pairs,
-            setup=setup, workspace=evidence / "logical_top_alias_netgen",
-            netgen=netgen) if alias.get("binding_valid") else {
-                "valid": False, "returncode": None, "design": design, "equates": [],
-                "failure": "DEF/LEF alias binding validation failed"}
-        negative_alias = verify_explicit_aliases(
-            reference=negative, extracted=extracted, cell=design, aliases=alias_pairs,
-            setup=setup, workspace=evidence / "logical_top_removed_alias_netgen",
-            netgen=netgen) if alias.get("binding_valid") else {
-                "valid": False, "returncode": None, "design": design, "equates": [],
-                "failure": "DEF/LEF alias binding validation failed"}
-        # Positive aliases require every native equate.  A deliberately damaged
-        # circuit can instead make equates fail after netgen flattens unmatched
-        # children; only the fresh final mismatch (plus top_negative_ok below)
-        # validates that negative control.
-        negative_alias_ok = alias_negative_control_detected(negative_alias)
+        native_strict_match = (top_ok and alias.get("binding_valid")
+                               and alias.get("strict_match_without_pin_mismatch"))
+        if native_strict_match:
+            top_alias = None
+            negative_alias = None
+            negative_alias_ok = True
+        else:
+            setup = paths(pdk_root, "gf180mcu")["netgen"]
+            alias_pairs = [(b["reference"], b["layout"]) for b in bindings]
+            top_alias = verify_explicit_aliases(
+                reference=reference, extracted=extracted, cell=design, aliases=alias_pairs,
+                setup=setup, workspace=evidence / "logical_top_alias_netgen",
+                netgen=netgen) if alias.get("binding_valid") else {
+                    "valid": False, "returncode": None, "design": design, "equates": [],
+                    "failure": "DEF/LEF alias binding validation failed"}
+            negative_alias = verify_explicit_aliases(
+                reference=negative, extracted=extracted, cell=design, aliases=alias_pairs,
+                setup=setup, workspace=evidence / "logical_top_removed_alias_netgen",
+                netgen=netgen) if alias.get("binding_valid") else {
+                    "valid": False, "returncode": None, "design": design, "equates": [],
+                    "failure": "DEF/LEF alias binding validation failed"}
+            # Positive aliases require every native equate.  A deliberately
+            # damaged circuit can instead make equates fail after netgen
+            # flattens unmatched children; only the fresh final mismatch (plus
+            # top_negative_ok below) validates that negative control.
+            negative_alias_ok = alias_negative_control_detected(negative_alias)
         report["controls"]["logical_top_alias_netgen"] = top_alias
         report["controls"]["logical_top_removed_alias_netgen"] = negative_alias
         alias = analyze_def_pin_aliases(

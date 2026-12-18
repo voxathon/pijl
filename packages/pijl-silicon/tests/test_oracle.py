@@ -1143,6 +1143,114 @@ class RoutedLvsControlTests(unittest.TestCase):
             self.assertTrue(report["top_negative_control_detected"])
             self.assertEqual(len(calls), 4)
 
+    def test_native_strict_match_skips_empty_alias_commands_and_stays_green(self):
+        module = load("routed_lvs")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            gds = root / "inverter.gds"
+            gds.write_bytes(b"caller supplied routed GDS; external execution is mocked")
+            (root / "routed.def").write_text("mock DEF supplied to mocked analyzer\n")
+            extracted = root / "work/top_magic_extract.spice"
+            extracted.parent.mkdir()
+            extracted.write_text(".subckt inverter a y VDD VSS VNW VPW\n.ends\n")
+            originals = {name: getattr(module, name) for name in (
+                "execute_magic", "compare_netlists", "verify_explicit_aliases",
+                "analyze_def_pin_aliases")}
+            calls = []
+            def fake_magic(*args, **kwargs):
+                return {"drc": {"clean": True, "drc_count": 0},
+                        "extraction": {"valid": True, "netlist": str(extracted)}}
+            def fake_compare(reference, layout, cell, family, evidence, **kwargs):
+                calls.append(cell)
+                evidence.mkdir(exist_ok=True)
+                if "removed_device" in evidence.name:
+                    return {"valid": False, "mismatch_valid": True,
+                            "not_checked_reported": False, "returncode": 0}
+                return {"valid": True, "mismatch_valid": False, "returncode": 0,
+                        "circuits_match_uniquely": True, "netlists_match_uniquely": True,
+                        "pin_mismatch_reported": False, "missing_pin_reported": False,
+                        "not_checked_reported": False, "comparison_log_present": True,
+                        "lvs_done": True, "comparison_log_tail": ""}
+            def forbidden_verify(*args, **kwargs):
+                raise AssertionError("empty alias netgen command must not run")
+            analyses = []
+            def fake_analyze(*args, **kwargs):
+                netgen_result = kwargs.get("netgen_result", "not-supplied")
+                if netgen_result == "not-supplied":
+                    return {"valid": False, "binding_valid": True, "bindings": [
+                        {"reference": "a", "layout": "I"},
+                        {"reference": "y", "layout": "ZN"}],
+                        "strict_match_without_pin_mismatch": True}
+                self.assertIsNone(netgen_result)
+                analyses.append(netgen_result)
+                return {"valid": True, "binding_valid": True, "bindings": []}
+            module.execute_magic = fake_magic
+            module.compare_netlists = fake_compare
+            module.verify_explicit_aliases = forbidden_verify
+            module.analyze_def_pin_aliases = fake_analyze
+            try:
+                report = module.verify_routed(
+                    gds, "inverter", root / "evidence", pdk_root=Path("/opt/pdks"),
+                    routed_def=root / "routed.def")
+            finally:
+                for name, value in originals.items():
+                    setattr(module, name, value)
+            self.assertTrue(report["logical_connectivity_match"])
+            self.assertTrue(report["lvs_match"])
+            self.assertTrue(report["valid"])
+            self.assertIsNone(report["controls"]["logical_top_alias_netgen"])
+            self.assertIsNone(report["controls"]["logical_top_removed_alias_netgen"])
+            self.assertEqual(len(calls), 4)
+            self.assertEqual(analyses, [None])
+
+    def test_native_strict_match_bad_bindings_never_call_alias_commands(self):
+        module = load("routed_lvs")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            gds = root / "inverter.gds"
+            gds.write_bytes(b"mock")
+            (root / "routed.def").write_text("mock DEF supplied to mocked analyzer\n")
+            extracted = root / "work/top_magic_extract.spice"
+            extracted.parent.mkdir()
+            extracted.write_text(".subckt inverter a y VDD VSS VNW VPW\n.ends\n")
+            originals = {name: getattr(module, name) for name in (
+                "execute_magic", "compare_netlists", "verify_explicit_aliases",
+                "analyze_def_pin_aliases")}
+            def fake_magic(*args, **kwargs):
+                return {"drc": {"clean": True, "drc_count": 0},
+                        "extraction": {"valid": True, "netlist": str(extracted)}}
+            def fake_compare(reference, layout, cell, family, evidence, **kwargs):
+                evidence.mkdir(exist_ok=True)
+                if "removed_device" in evidence.name:
+                    return {"valid": False, "mismatch_valid": True,
+                            "not_checked_reported": False, "returncode": 0}
+                return {"valid": True, "mismatch_valid": False, "returncode": 0,
+                        "circuits_match_uniquely": True, "netlists_match_uniquely": True,
+                        "pin_mismatch_reported": False, "missing_pin_reported": False,
+                        "not_checked_reported": False, "comparison_log_present": True,
+                        "lvs_done": True, "comparison_log_tail": ""}
+            def forbidden_verify(*args, **kwargs):
+                raise AssertionError("bad bindings must not reach alias netgen")
+            module.execute_magic = fake_magic
+            module.compare_netlists = fake_compare
+            module.verify_explicit_aliases = forbidden_verify
+            module.analyze_def_pin_aliases = lambda *args, **kwargs: {
+                "valid": False, "binding_valid": False, "bindings": [],
+                "failure": "wrong DEF binding"}
+            try:
+                report = module.verify_routed(
+                    gds, "inverter", root / "evidence", pdk_root=Path("/opt/pdks"),
+                    routed_def=root / "routed.def")
+            finally:
+                for name, value in originals.items():
+                    setattr(module, name, value)
+            self.assertTrue(report["lvs_match"])
+            self.assertFalse(report["logical_connectivity_match"])
+            # The original strict native match stays GREEN; only the separate
+            # DEF/LEF evidence verdict is RED and its alias command fails closed.
+            self.assertTrue(report["valid"])
+            self.assertEqual(report["controls"]["logical_top_alias_netgen"]["valid"], False)
+
     def test_reference_and_separate_strict_results_preserve_red_labels(self):
         module = load("routed_lvs")
         with tempfile.TemporaryDirectory() as temporary:
@@ -1314,6 +1422,95 @@ class DefPinAliasTests(unittest.TestCase):
         self.assertEqual({row["reference"] for row in result["alias_bindings"]}, {"a", "y"})
         # Explicitly not an LVS pass: this helper has no lvs_match field and
         # leaves the original raw table untouched in its evidence.
+
+    def native_zero_mismatch(self, design, def_source, **overrides):
+        """Run the native zero-row path without fabricating equate evidence."""
+        module = load("routed_pin_aliases")
+        root = self.temporary
+        spec = load("routed_lvs").DESIGNS[design]
+        reference = root / f"{design}.reference.cdl"
+        load("routed_lvs").materialize_reference(design, root, pdk_root=Path("/opt/pdks"))
+        extracted = root / f"{design}.extracted.cdl"
+        extracted.write_text(".subckt inverter a y VDD VSS VNW VPW\n"
+                             f"X0 VSS y a VDD VNW VPW {spec['child']}\n.ends inverter\n")
+        routed_def = root / f"{design}.def"
+        routed_def.write_text(def_source)
+        strict = {"returncode": 0, "valid": True, "comparison_log_present": True,
+                  "lvs_done": True, "circuits_match_uniquely": True,
+                  "netlists_match_uniquely": True, "pin_mismatch_reported": False,
+                  "missing_pin_reported": False, "not_checked_reported": False}
+        strict.update(overrides)
+        return module.analyze_def_pin_aliases(
+            routed_def, design, spec["child"], reference, extracted,
+            "Circuits match uniquely.\nNetlists match uniquely.\nLVS Done.\n",
+            pdk_root=Path("/opt/pdks"), strict_result=strict,
+            negative_result={"returncode": 0, "valid": False,
+                             "mismatch_valid": True, "not_checked_reported": False},
+            netgen_result=None)
+
+    def test_native_strict_match_with_zero_rows_uses_def_bindings_without_equates(self):
+        child = "gf180mcu_fd_sc_mcu7t5v0__inv_1"
+        result = self.native_zero_mismatch("inverter", self.def_text(
+            "inverter", "u1", child, [("a", "I"), ("y", "ZN")]))
+        self.assertTrue(result["binding_valid"])
+        self.assertTrue(result["valid"])
+        self.assertTrue(result["native_strict_match_used"])
+        self.assertTrue(result["netgen_alias_comparison_valid"])
+        self.assertIsNone(result["netgen_alias_comparison"])
+        self.assertEqual(result["strict_mismatch_rows"], [])
+        self.assertEqual([(row["reference"], row["layout"])
+                          for row in result["alias_bindings"]],
+                         [("a", "I"), ("y", "ZN")])
+
+    def test_native_zero_rows_duplicate_child_binding_stays_red(self):
+        child = "gf180mcu_fd_sc_mcu7t5v0__inv_1"
+        result = self.native_zero_mismatch("inverter", self.def_text(
+            "inverter", "u1", child, [("a", "I"), ("y", "I")]))
+        self.assertFalse(result["binding_valid"])
+        self.assertFalse(result["valid"])
+        self.assertIn("one-to-one", result["failure"])
+
+    def test_native_zero_rows_wrapped_input_swap_stays_red(self):
+        child = "gf180mcu_fd_sc_mcu7t5v0__inv_1"
+        result = self.native_zero_mismatch("inverter", self.def_text(
+            "inverter", "u1", child, [("a", "ZN"), ("y", "I")]))
+        self.assertFalse(result["binding_valid"])
+        self.assertFalse(result["valid"])
+        self.assertIn("logical wrapper mapping", result["failure"])
+
+    def test_native_zero_rows_do_not_excuse_unexplained_mismatch(self):
+        child = "gf180mcu_fd_sc_mcu7t5v0__inv_1"
+        result = self.native_zero_mismatch("inverter", self.def_text(
+            "inverter", "u1", child, [("a", "I"), ("y", "ZN")]),
+            pin_mismatch_reported=True)
+        self.assertFalse(result["valid"])
+        self.assertFalse(result["topology_matched_except_names"])
+        self.assertIn("topology", result["failure"])
+
+    def test_native_zero_rows_missing_negative_control_stays_red(self):
+        child = "gf180mcu_fd_sc_mcu7t5v0__inv_1"
+        source = self.def_text("inverter", "u1", child, [("a", "I"), ("y", "ZN")])
+        module = load("routed_pin_aliases")
+        root = self.temporary
+        spec = load("routed_lvs").DESIGNS["inverter"]
+        load("routed_lvs").materialize_reference("inverter", root, pdk_root=Path("/opt/pdks"))
+        routed_def = root / "inverter.def"
+        routed_def.write_text(source)
+        extracted = root / "inverter.extracted.cdl"
+        extracted.write_text(".subckt inverter a y VDD VSS VNW VPW\n.ends inverter\n")
+        strict = {"returncode": 0, "valid": True, "comparison_log_present": True,
+                  "lvs_done": True, "circuits_match_uniquely": True,
+                  "netlists_match_uniquely": True, "pin_mismatch_reported": False,
+                  "missing_pin_reported": False, "not_checked_reported": False}
+        result = module.analyze_def_pin_aliases(
+            routed_def, "inverter", spec["child"], root / "inverter.reference.cdl",
+            extracted, "", pdk_root=Path("/opt/pdks"), strict_result=strict,
+            negative_result={"returncode": 0, "valid": True, "mismatch_valid": False,
+                             "not_checked_reported": False})
+        self.assertTrue(result["binding_valid"])
+        self.assertFalse(result["top_removed_device_detected"])
+        self.assertFalse(result["valid"])
+        self.assertIn("negative", result["failure"])
 
     def test_nand2_wrong_child_alias_does_not_swap_inputs_to_pass(self):
         child = "gf180mcu_fd_sc_mcu7t5v0__nand2_1"
