@@ -94,6 +94,36 @@ def test_diode_2_cached_magic_exact_count_and_locations():
     assert our_events - magic_events == Counter()
 
 
+def test_deck_carries_source_binding_without_changing_rules():
+    first = deck()
+    second = deck()
+    assert first.resolver_binder is _bind_ndiff_diode_contacts
+    assert second.resolver_binder is _bind_ndiff_diode_contacts
+    assert first.as_dict() == second.as_dict()
+    assert first is not second
+
+
+def test_diode_2_cached_magic_shared_entrypoint_applies_source_binding():
+    """The normal comparator must not bypass the family-local CIF binding."""
+    cached = _cached_diode_magic()
+    compare, _ = _oracle()
+    translated = deck()
+    ours = compare.ours(Path("/opt/pdks"), "sky130", CELL, translated)
+    assert ours["valid"] is True
+    count_ok, count_note = compare.agreement(translated, cached["magic"], ours)
+    exact, location_note = compare.location_agreement(translated, cached["magic"], ours)
+    magic_events, our_events, event_error = compare.location_events(
+        translated, cached["magic"], ours)
+    assert event_error is None
+    assert count_ok is True, count_note
+    assert exact is True, location_note
+    assert ours["by_rule"] == {"nwell.4": 1}
+    assert magic_events == our_events == Counter({
+        ("nwell.4", (-190, 1305, 1110, 2910)): 1})
+    assert magic_events - our_events == Counter()
+    assert our_events - magic_events == Counter()
+
+
 def test_diode_binding_does_not_change_nand2_geometry_or_drc():
     pdk = load("sky130", root="/opt/pdks")
     baseline = _geometry(pdk, NAND2)
