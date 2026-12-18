@@ -1967,3 +1967,30 @@ def test_ihp_mux4_declared_contact_images_match_magic_m1c1():
     assert drc.check(
         deck, geometry.polygons, contact_images=geometry.contact_images
     )["violations"] == []
+
+
+def test_sky130_mux4_directional_contact_consumes_declared_plane_aliases():
+    """Expanded Magic edge masks must not hide the contact's /a image."""
+    from pijl_silicon.pdk import load
+    from pijl_silicon.pdk.gds_adapter import gds_polygons
+    from pijl_silicon.drc.sky130 import deck
+
+    root = Path("/opt/pdks")
+    if not root.exists():
+        pytest.skip("installed sky130 source is required")
+    gds = root / "sky130A/libs.ref/sky130_fd_sc_hd/gds/sky130_fd_sc_hd.gds"
+    pdk = load("sky130", root=root)
+    deck = deck()
+    geometry = gds_polygons(pdk, gds, deck, top="sky130_fd_sc_hd__mux4_1")
+    baseline = drc.check(deck, geometry.polygons)
+    result = drc.check(deck, geometry.polygons,
+                       contact_images=geometry.contact_images)
+    names = {"licon.5c", "licon.5c#2", "licon.8a"}
+    before = [v for v in baseline["violations"] if v["rule"] in names]
+    after = [v for v in result["violations"] if v["rule"] in names]
+    assert len(before) == 6
+    assert after == []
+    assert baseline["violation_count"] == 63
+    assert result["violation_count"] == 55
+    assert [v for v in result["violations"] if v["rule"] not in names | {"li.5#2"}] == [
+        v for v in baseline["violations"] if v["rule"] not in names | {"li.5#2"}]
