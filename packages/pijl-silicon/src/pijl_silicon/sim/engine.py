@@ -182,7 +182,6 @@ class SwitchSimulator:
         self._last: np.ndarray | None = None
         self._stored: np.ndarray | None = None
         self._charge: np.ndarray | None = None
-        self._storage_uncertainty: list[int] | None = None
 
     @property
     def inputs(self) -> tuple[str, ...]:
@@ -196,7 +195,6 @@ class SwitchSimulator:
         self._last = None
         self._stored = None
         self._charge = None
-        self._storage_uncertainty = None
 
     def _on(self, gates: np.ndarray) -> np.ndarray:
         return ((self._is_nmos & (gates == 1)) |
@@ -441,11 +439,8 @@ class SwitchSimulator:
                   if self._stored is None else self._stored)
         supplied = {self._index[name] for name in self._supply} | {
             self._index[name] for name in drive}
-        if self._storage_uncertainty is None:
-            uncertain_storage = [i for i in np.flatnonzero(self._feedback & (stored == 2))
-                                 if i not in supplied and self._is_storage_hypothesis(i)]
-        else:
-            uncertain_storage = self._storage_uncertainty
+        uncertain_storage = [i for i in np.flatnonzero(self._feedback & (stored == 2))
+                             if i not in supplied and self._is_storage_hypothesis(i)]
         if uncertain_storage:
             if len(uncertain_storage) <= _MAX_ENUMERATED_STORAGE_NODES:
                 return self._settle_storage_uncertainty(drive, uncertain_storage)
@@ -529,11 +524,6 @@ class SwitchSimulator:
                                      for name in self._index], dtype=np.int8)
             self._charge = np.array([nodes[name].strength for name in self._index],
                                     dtype=np.float64)
-            self._storage_uncertainty = [
-                node for node in uncertain_storage
-                if self._stored[node] == 2 and self._is_storage_hypothesis(node)]
-            if not self._storage_uncertainty:
-                self._storage_uncertainty = None
         return snapshot
 
     def _settle_switch(self, drive: Mapping[str, bool | int | str]) -> Snapshot:
