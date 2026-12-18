@@ -1,0 +1,147 @@
+{
+  "controls": [
+    {
+      "installed_liberty": {
+        "delay_pair_pct": {
+          "input": 50.0,
+          "output": 50.0
+        },
+        "path": "/opt/pdks/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib",
+        "pdk_ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+        "selection": "installed_liberty_header_exactly_once_no_defaults",
+        "sha256": "8e78e14442062dba34d414fca6490b2f6b96038d4510d1438ca44fee31487135",
+        "slew_pair_pct": {
+          "lower": 20.0,
+          "upper": 80.0
+        },
+        "thresholds": {
+          "input_threshold_pct_fall": 50.0,
+          "input_threshold_pct_rise": 50.0,
+          "output_threshold_pct_fall": 50.0,
+          "output_threshold_pct_rise": 50.0,
+          "slew_derate_from_library": 1.0,
+          "slew_lower_threshold_pct_fall": 20.0,
+          "slew_lower_threshold_pct_rise": 20.0,
+          "slew_upper_threshold_pct_fall": 80.0,
+          "slew_upper_threshold_pct_rise": 80.0
+        }
+      },
+      "name": "installed_and_synthetic_select_50_and_20_80",
+      "pass": true
+    },
+    {
+      "name": "missing_input_threshold_pct_rise",
+      "pass": true,
+      "rejected": "Liberty timing thresholds are missing: input_threshold_pct_rise"
+    },
+    {
+      "name": "missing_input_threshold_pct_fall",
+      "pass": true,
+      "rejected": "Liberty timing thresholds are missing: input_threshold_pct_fall"
+    },
+    {
+      "name": "missing_output_threshold_pct_rise",
+      "pass": true,
+      "rejected": "Liberty timing thresholds are missing: output_threshold_pct_rise"
+    },
+    {
+      "name": "missing_output_threshold_pct_fall",
+      "pass": true,
+      "rejected": "Liberty timing thresholds are missing: output_threshold_pct_fall"
+    },
+    {
+      "name": "missing_slew_lower_threshold_pct_rise",
+      "pass": true,
+      "rejected": "Liberty timing thresholds are missing: slew_lower_threshold_pct_rise"
+    },
+    {
+      "name": "missing_slew_upper_threshold_pct_rise",
+      "pass": true,
+      "rejected": "Liberty timing thresholds are missing: slew_upper_threshold_pct_rise"
+    },
+    {
+      "name": "missing_slew_lower_threshold_pct_fall",
+      "pass": true,
+      "rejected": "Liberty timing thresholds are missing: slew_lower_threshold_pct_fall"
+    },
+    {
+      "name": "missing_slew_upper_threshold_pct_fall",
+      "pass": true,
+      "rejected": "Liberty timing thresholds are missing: slew_upper_threshold_pct_fall"
+    },
+    {
+      "name": "missing_slew_derate_from_library",
+      "pass": true,
+      "rejected": "slew_derate_from_library must be a finite number"
+    },
+    {
+      "name": "inconsistent_lower_edges",
+      "pass": true,
+      "rejected": "inconsistent rise/fall slew_lower thresholds: 20.0, 30.0"
+    },
+    {
+      "name": "inconsistent_upper_edges",
+      "pass": true,
+      "rejected": "inconsistent rise/fall slew_upper thresholds: 80.0, 70.0"
+    },
+    {
+      "name": "reordered_bounds",
+      "pass": true,
+      "rejected": "invalid rise Liberty slew thresholds: 80.0, 20.0"
+    },
+    {
+      "name": "nonfinite_nan",
+      "pass": true,
+      "rejected": "slew_upper_threshold_pct_rise must be a finite number"
+    },
+    {
+      "name": "nonfinite_infinity",
+      "pass": true,
+      "rejected": "slew_upper_threshold_pct_rise must be a finite number"
+    },
+    {
+      "name": "nonnumeric",
+      "pass": true,
+      "rejected": "slew_upper_threshold_pct_rise must be a finite number"
+    },
+    {
+      "name": "zero_lower",
+      "pass": true,
+      "rejected": "invalid rise Liberty slew thresholds: 0.0, 80.0"
+    },
+    {
+      "name": "hundred_upper",
+      "pass": true,
+      "rejected": "invalid rise Liberty slew thresholds: 20.0, 100.0"
+    },
+    {
+      "name": "negative_delay",
+      "pass": true,
+      "rejected": "invalid input rise delay threshold: -50.0"
+    },
+    {
+      "name": "zero_delay",
+      "pass": true,
+      "rejected": "invalid output fall delay threshold: 0.0"
+    },
+    {
+      "name": "duplicate_declaration",
+      "pass": true,
+      "rejected": "slew_lower_threshold_pct_rise must have exactly one declaration; found 2"
+    },
+    {
+      "declared_20_80_slew_s": 6e-12,
+      "historical_30_70_slew_s": 4e-12,
+      "name": "synthetic_ramp_distinguishes_domains",
+      "pass": true
+    },
+    {
+      "name": "missing_output_crossing_rejected",
+      "pass": true,
+      "rejected": "no crossing col=4 level=0.96 window=-1e-12,2e-11"
+    }
+  ],
+  "pass": true,
+  "schema": "pijl-silicon-sta036f-sky130-threshold-controls/3",
+  "source_revision": "be70adc042eaa2c7d9a52f1f52774330764758d3"
+}

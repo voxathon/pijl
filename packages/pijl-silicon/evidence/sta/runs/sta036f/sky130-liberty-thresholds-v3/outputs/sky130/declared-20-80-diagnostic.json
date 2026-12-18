@@ -1,0 +1,148 @@
+{
+  "cell": "sky130_fd_sc_hd__inv_1",
+  "classification": "diagnostic_only_not_acceptance",
+  "design": "inverter",
+  "details": {
+    "fall": {
+      "arc_extrapolated": [],
+      "candidate_measurement_domain": "historical STA 30/70",
+      "candidate_raw": {
+        "cell": "sky130_fd_sc_hd__inv_1",
+        "conditional": false,
+        "delay_s": 2.21898890187116e-11,
+        "extrapolated": [],
+        "from": "inverter/3.A",
+        "input_transition": "fall",
+        "output_slew_s": 1.6837418804009166e-11,
+        "output_transition": "rise",
+        "slew_s": 1.6837418804009166e-11,
+        "timing_type": "combinational",
+        "to": "inverter/3.Y"
+      },
+      "metrics": {
+        "cell_delay_s": {
+          "candidate": 2.21898890187116e-11,
+          "candidate_minus_reference": 1.8306093099465734e-12,
+          "pass": true,
+          "reference": 2.0359279708765028e-11,
+          "tolerance_s": 5e-12
+        },
+        "output_slew_s": {
+          "candidate": 1.6837418804009166e-11,
+          "candidate_minus_reference": 4.2277721653848545e-12,
+          "pass": true,
+          "reference": 1.2609646638624312e-11,
+          "tolerance_s": 5e-12
+        },
+        "path_delay_s": {
+          "candidate": 2.2319266034965813e-11,
+          "candidate_minus_reference": 1.9609537568276475e-12,
+          "pass": true,
+          "reference": 2.0358312278138165e-11,
+          "tolerance_s": 5e-12
+        }
+      },
+      "output_transition": "rise",
+      "reference_measurement_thresholds_pct": {
+        "input_delay": 50.0,
+        "output_delay": 50.0,
+        "output_slew_lower": 20.0,
+        "output_slew_upper": 80.0
+      }
+    },
+    "rise": {
+      "arc_extrapolated": [],
+      "candidate_measurement_domain": "historical STA 30/70",
+      "candidate_raw": {
+        "cell": "sky130_fd_sc_hd__inv_1",
+        "conditional": false,
+        "delay_s": 1.5467503406431642e-11,
+        "extrapolated": [],
+        "from": "inverter/3.A",
+        "input_transition": "rise",
+        "output_slew_s": 9.068741815450952e-12,
+        "output_transition": "fall",
+        "slew_s": 9.068741815450952e-12,
+        "timing_type": "combinational",
+        "to": "inverter/3.Y"
+      },
+      "metrics": {
+        "cell_delay_s": {
+          "candidate": 1.5467503406431642e-11,
+          "candidate_minus_reference": 3.282059100127664e-12,
+          "pass": true,
+          "reference": 1.2185444306303978e-11,
+          "tolerance_s": 5e-12
+        },
+        "output_slew_s": {
+          "candidate": 9.068741815450952e-12,
+          "candidate_minus_reference": 3.4170593970583164e-12,
+          "pass": true,
+          "reference": 5.651682418392635e-12,
+          "tolerance_s": 5e-12
+        },
+        "path_delay_s": {
+          "candidate": 1.5596880422685854e-11,
+          "candidate_minus_reference": 3.4124020382413173e-12,
+          "pass": true,
+          "reference": 1.2184478384444536e-11,
+          "tolerance_s": 5e-12
+        }
+      },
+      "output_transition": "fall",
+      "reference_measurement_thresholds_pct": {
+        "input_delay": 50.0,
+        "output_delay": 50.0,
+        "output_slew_lower": 20.0,
+        "output_slew_upper": 80.0
+      }
+    }
+  },
+  "family": "sky130",
+  "historical_acceptance_agree": false,
+  "historical_acceptance_errors": [
+    "fall.output_slew_s: |9.0687418154509517e-12-3.5697902064358872e-12|>4.9999999999999997e-12",
+    "rise.output_slew_s: |1.6837418804009166e-11-7.7462419185382074e-12|>4.9999999999999997e-12"
+  ],
+  "liberty_measurement": {
+    "delay_pair_pct": {
+      "input": 50.0,
+      "output": 50.0
+    },
+    "path": "/opt/pdks/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib",
+    "pdk_ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+    "selection": "installed_liberty_header_exactly_once_no_defaults",
+    "sha256": "8e78e14442062dba34d414fca6490b2f6b96038d4510d1438ca44fee31487135",
+    "slew_pair_pct": {
+      "lower": 20.0,
+      "upper": 80.0
+    },
+    "thresholds": {
+      "input_threshold_pct_fall": 50.0,
+      "input_threshold_pct_rise": 50.0,
+      "output_threshold_pct_fall": 50.0,
+      "output_threshold_pct_rise": 50.0,
+      "slew_derate_from_library": 1.0,
+      "slew_lower_threshold_pct_fall": 20.0,
+      "slew_lower_threshold_pct_rise": 20.0,
+      "slew_upper_threshold_pct_fall": 80.0,
+      "slew_upper_threshold_pct_rise": 80.0
+    }
+  },
+  "physical_semantics_note": "Same fresh waveform, crossing interpolation and delay windows. The candidate remains the STA 30/70 slew because no product semantics were changed; a 20/80 reference is therefore not an identical-semantics acceptance comparison.",
+  "reference_inputs": {
+    "extracted.spice": "d590351f0bf9a8cc1b6ffe7049763b033b317c7c4710d661f405d2cb6e83fcfd",
+    "rc.json": "6201433817221c14216a773f9266b295350ffb1b9ed40d2d1c0b9bb5ce0e968c",
+    "reference.cir": "750d0ea598fd3347163443ce1f22a320fcbb51e71ac17e83025003f27fe49947",
+    "routed.gds": "a1cc298d27cc28ab880fc19966ab64966b8eb2d0a36cfd2dff1cacad03d3aa05",
+    "wave.dat": "cb1ac3108e1431415c94622b894e02d5ddd9c3380e9368ad92d6c64553f6805e"
+  },
+  "schema": "pijl-silicon-nonforbidden-extracted-sta-ngspice-declared-threshold-diagnostic/3",
+  "source_revision": "be70adc042eaa2c7d9a52f1f52774330764758d3",
+  "tolerance": {
+    "absolute_s": 5e-12,
+    "relative": 0.1
+  },
+  "tolerance_application": "diagnostic residual scale only; no relabeling of historical RED",
+  "version": "v2"
+}

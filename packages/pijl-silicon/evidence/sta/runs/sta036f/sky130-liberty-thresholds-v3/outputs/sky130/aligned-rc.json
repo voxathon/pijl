@@ -1,0 +1,204 @@
+{
+  "coupling_capacitances": [],
+  "coverage": {
+    "coupling_capacitance": false,
+    "coupling_model": "Magic defaultsidewall edge overlap",
+    "geometry": "GDS-verified Manhattan terminal chains",
+    "pdk": "sky130",
+    "vias": true
+  },
+  "format": "pijl-silicon-extracted-rc",
+  "model": "distributed_elmore",
+  "nets": [
+    {
+      "edges": [
+        {
+          "from": "__port/inverter/1/0:p0",
+          "kind": "wire",
+          "resistance_ohm": 0.6785714285714285,
+          "to": "__port/inverter/1/0:p1"
+        },
+        {
+          "from": "__port/inverter/1/0:p2",
+          "kind": "wire",
+          "resistance_ohm": 32.0,
+          "to": "__port/inverter/1/0:p3"
+        },
+        {
+          "from": "__port/inverter/1/0:p3",
+          "kind": "wire",
+          "resistance_ohm": 13.176470588235292,
+          "to": "__port/inverter/1/0:p4"
+        },
+        {
+          "cut_count": 1,
+          "from": "__port/inverter/1/0:p1",
+          "kind": "via",
+          "resistance_ohm": 9.3,
+          "to": "__port/inverter/1/0:p2"
+        }
+      ],
+      "name": "__port/inverter/1/0",
+      "nodes": [
+        {
+          "capacitance_farad": 3.40113788e-17,
+          "id": "__port/inverter/1/0:p0"
+        },
+        {
+          "capacitance_farad": 3.40113788e-17,
+          "id": "__port/inverter/1/0:p1"
+        },
+        {
+          "capacitance_farad": 2.2246234e-17,
+          "id": "__port/inverter/1/0:p2"
+        },
+        {
+          "capacitance_farad": 3.4921348000000004e-17,
+          "id": "__port/inverter/1/0:p3"
+        },
+        {
+          "capacitance_farad": 1.2675114000000002e-17,
+          "id": "__port/inverter/1/0:p4"
+        }
+      ],
+      "root": "__port/inverter/1/0:p0",
+      "terminals": {
+        "a": "__port/inverter/1/0:p0",
+        "inverter/3.A": "__port/inverter/1/0:p4"
+      }
+    },
+    {
+      "edges": [
+        {
+          "from": "__port/inverter/2/0:p0",
+          "kind": "wire",
+          "resistance_ohm": 0.6428571428571428,
+          "to": "__port/inverter/2/0:p1"
+        },
+        {
+          "from": "__port/inverter/2/0:p1",
+          "kind": "wire",
+          "resistance_ohm": 1.9107142857142856,
+          "to": "__port/inverter/2/0:p2"
+        },
+        {
+          "from": "__port/inverter/2/0:p3",
+          "kind": "wire",
+          "resistance_ohm": 32.752941176470586,
+          "to": "__port/inverter/2/0:p4"
+        },
+        {
+          "from": "__port/inverter/2/0:p4",
+          "kind": "wire",
+          "resistance_ohm": 20.705882352941178,
+          "to": "__port/inverter/2/0:p5"
+        },
+        {
+          "cut_count": 1,
+          "from": "__port/inverter/2/0:p2",
+          "kind": "via",
+          "resistance_ohm": 9.3,
+          "to": "__port/inverter/2/0:p3"
+        }
+      ],
+      "name": "__port/inverter/2/0",
+      "nodes": [
+        {
+          "capacitance_farad": 1.5916503400000002e-17,
+          "id": "__port/inverter/2/0:p0"
+        },
+        {
+          "capacitance_farad": 1.024694916e-16,
+          "id": "__port/inverter/2/0:p1"
+        },
+        {
+          "capacitance_farad": 8.65529882e-17,
+          "id": "__port/inverter/2/0:p2"
+        },
+        {
+          "capacitance_farad": 2.2629078800000004e-17,
+          "id": "__port/inverter/2/0:p3"
+        },
+        {
+          "capacitance_farad": 3.9132640800000003e-17,
+          "id": "__port/inverter/2/0:p4"
+        },
+        {
+          "capacitance_farad": 1.6503562000000002e-17,
+          "id": "__port/inverter/2/0:p5"
+        }
+      ],
+      "root": "__port/inverter/2/0:p0",
+      "terminals": {
+        "inverter/3.Y": "__port/inverter/2/0:p5",
+        "y": "__port/inverter/2/0:p0"
+      }
+    }
+  ],
+  "physical_pin_nodes": [
+    {
+      "box_nm": [
+        460,
+        2480,
+        1840,
+        2960
+      ],
+      "capacitance_farad": 0.0,
+      "layer": "met1",
+      "net": "VGND",
+      "node": "inverter/3/VGND:met1:0",
+      "source_attachment": {
+        "kind": "li1+mcon+met1-pin",
+        "li1_box_nm": [
+          460,
+          2635,
+          1840,
+          2805
+        ],
+        "mcon_box_nm": [
+          1065,
+          2635,
+          1235,
+          2805
+        ],
+        "met1_pin_point_nm": [
+          1150,
+          2720
+        ]
+      }
+    },
+    {
+      "box_nm": [
+        460,
+        5200,
+        1840,
+        5680
+      ],
+      "capacitance_farad": 0.0,
+      "layer": "met1",
+      "net": "VPWR",
+      "node": "inverter/3/VPWR:met1:0",
+      "source_attachment": {
+        "kind": "li1+mcon+met1-pin",
+        "li1_box_nm": [
+          460,
+          5355,
+          1840,
+          5525
+        ],
+        "mcon_box_nm": [
+          1065,
+          5355,
+          1235,
+          5525
+        ],
+        "met1_pin_point_nm": [
+          1150,
+          5440
+        ]
+      }
+    }
+  ],
+  "status": "complete",
+  "version": 1
+}
