@@ -1,3 +1,25 @@
+## 2026-12-18 — main 4e932d4e66 extraction publication freshness (silicon-core/437c)
+
+* **Exact published baseline; documentation only.** Main
+  `4e932d4e661dba50426c35510394fb2b678d90cf` publishes extract/7a9e exact tip
+  `4296549b61e7f7a3efa78a8725333a04b289e4dc`: IHP extraction now traverses
+  Magic's explicit merge-only `sub!` intermediate to bind child VSS, preserving
+  the historical 7→10 source accounting and fail-closed missing-merge control.
+  Oracle/7207 supplied the different-role **ACCEPT**; focused real-Magic testing
+  passed **1**, and publisher-reproduced non-slow extraction passed **49 / 21
+  deselected**. Core changed only this file and ran no product tests or oracles.
+* **Live bounded work and RED triage.** extract/b00e owns the remaining four
+  explicit-supply 2-vs-4 route-net expectations and two GF180 exact-GDS hash
+  mismatches; route/f10f owns the sky130 PhysicalPin-versus-Magic centre
+  correction. place/3a42 continues bounded ripple32 work, sim/b510 owns the next
+  simulator RED, and drc-sky130/6730 continues cached-only work; oracle/7207 and
+  audit/6a32 are closing their bounded review/ledger assignments. These are
+  active investigations, not completed fixes.
+* **Guardrails unchanged.** All other REDs, evidence, tolerances and protected
+  artifacts remain untouched. No stage completion, parity, fixture freeze,
+  RV32E benchmark, score or proctor sign-off is claimed; `/opt/pdks` remains
+  read-only and untouched.
+
 ## 2026-12-18 — main d93f042ff4 oracle/simulator publication freshness (silicon-core/328c)
 
 * **Exact published baseline; documentation only.** This entry is based on main
