@@ -142,7 +142,7 @@ def _point(value):
 
 
 def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=None,
-              soft_costs=None, negotiated=False):
+              soft_costs=None, negotiated=False, _cache=None):
     """Find one shortest deterministic path, raising when none exists.
 
     ``access`` contains ``(layer_index, rectangle)`` pairs belonging to the
@@ -188,13 +188,44 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
         blockers = grouped
     access = {(l, tuple(b)) for l, b in access}
     by_name = {x.name.lower(): x.index for x in layers}
-    obstacle_indices = {
-        layer: _ObstacleIndex(list(blockers.get(layer, ())))
-        for layer in coords
-    }
+    # Negotiation supplies a private cache whose blockers are exactly the
+    # immutable LEF pin/OBS geometry.  Routed shapes remain in the ordinary
+    # per-call index: history/present weights and soft conflicts can therefore
+    # never leak through the static cache.  ``net`` is part of the key even
+    # though negotiation's static geometry currently has no owner.
+    if _cache is None:
+        obstacle_indices = {
+            layer: _ObstacleIndex(list(blockers.get(layer, ())))
+            for layer in coords
+        }
+        dynamic_indices = None
+    else:
+        obstacle_indices = _cache.get("indices")
+        if obstacle_indices is None:
+            static = {}
+            for obstacle in _cache["blockers"]:
+                layer = getattr(obstacle, "layer", None)
+                if layer is not None:
+                    static.setdefault(layer, []).append(obstacle)
+            obstacle_indices = {
+                layer: _ObstacleIndex(list(static.get(layer, ())))
+                for layer in coords
+            }
+            _cache["indices"] = obstacle_indices
+        dynamic_indices = {
+            layer: _ObstacleIndex([
+                obstacle for obstacle in blockers.get(layer, ())
+                if getattr(obstacle, "soft", False)
+            ])
+            for layer in coords
+        }
     # Cache only static geometry queries, including terminal exemptions.
     # Path-dependent prior via pads are deliberately checked separately.
-    static_clear_cache = {}
+    static_clear_cache = {} if _cache is None else _cache.setdefault("clear", {})
+    # Within one route_two call the complete blocker list is immutable.  Keep
+    # the combined static+dynamic result locally; only the static half is
+    # eligible for the negotiation-scoped cache above.
+    local_clear_cache = {}
     terminal_access_cache = {}
 
     def via_geometry(a):
@@ -241,11 +272,38 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
                         and raw[1] <= terminal[2] <= raw[3]))
                 terminal_access_cache[terminal] = cached_terminals
             terminal_rects.extend(cached_terminals)
-        key = (layer, tuple(geometry), tuple(sorted(set(terminal_rects))))
-        cached = static_clear_cache.get(key, False)
-        if cached is False:
-            cached = _clear_static(layer, geometry, terminal_rects)
-            static_clear_cache[key] = cached
+        key = (layer, tuple(geometry), tuple(sorted(set(terminal_rects))),
+               net if _cache is not None else None)
+        local_key = key[:-1] if _cache is not None else key
+        if local_key in local_clear_cache:
+            cached = local_clear_cache[local_key]
+            if cached is None:
+                return None
+            own_static, penalty = cached
+            if not prior_vias:
+                return penalty
+            parts = _unexempt_parts(geometry, own_static)
+            clearance = max(0, round(layers[layer].spacing * unit))
+            for prior_layer, raw in prior_vias:
+                if prior_layer != layer:
+                    continue
+                other = (raw[0] - clearance, raw[1] - clearance,
+                         raw[2] + clearance, raw[3] + clearance)
+                if any(raw == own_box and overlap(raw, geometry)
+                       for own_box in own_static):
+                    continue
+                if any(overlap(part, other) for part in parts):
+                    return None
+            return penalty
+        if _cache is not None:
+            cached = _clear_with_shared_static(
+                layer, geometry, terminal_rects, key)
+        else:
+            cached = static_clear_cache.get(key, False)
+            if cached is False:
+                cached = _clear_static(layer, geometry, terminal_rects)
+                static_clear_cache[key] = cached
+        local_clear_cache[local_key] = cached
         if cached is None:
             return None
         own_static, penalty = cached
@@ -289,14 +347,17 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
                     parts.append((x0, y0, x1, y1))
         return parts
 
-    def _clear_static(layer, geometry, terminal_rects):
+    def _clear_static(layer, geometry, terminal_rects, *, indices=None, own=None):
         # Only the part of a wire/via actually inside its terminal is exempt.
-        own = [raw for raw in terminal_rects if overlap(geometry, raw)]
+        if own is None:
+            own = [raw for raw in terminal_rects if overlap(geometry, raw)]
         parts = _unexempt_parts(geometry, own)
         clearance = max(0, round(layers[layer].spacing * unit))
         penalty = 0
+        if indices is None:
+            indices = obstacle_indices
         for part in parts:
-            candidates = obstacle_indices[layer].candidates_2d(
+            candidates = indices[layer].candidates_2d(
                 part[0] - clearance, part[2] + clearance,
                 part[1] - clearance, part[3] + clearance)
             for obstacle in candidates:
@@ -327,6 +388,20 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
                             continue
                     return None
         return tuple(own), penalty
+
+    def _clear_with_shared_static(layer, geometry, terminal_rects, key):
+        cached = static_clear_cache.get(key, False)
+        if cached is False:
+            cached = _clear_static(layer, geometry, terminal_rects)
+            static_clear_cache[key] = cached
+        if cached is None:
+            return None
+        own, penalty = cached
+        dynamic = _clear_static(layer, geometry, terminal_rects,
+                                indices=dynamic_indices, own=own)
+        if dynamic is None:
+            return None
+        return own, penalty + dynamic[1]
 
     def edge_clear(a, b):
         geometry = wire_box(a, b)

@@ -115,6 +115,7 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
         pin_points[("PIN", pin.name)] = [point]
         access.append((point.layer, raw))
         blockers.append(RouteBox(*raw, point.layer))
+    routing_cache = {"blockers": tuple(blockers), "indices": None, "clear": {}}
     order = sorted(doc.nets, key=lambda n: (
         -max(q.y for c in n.connections for q in pin_points[c]),
         min(q.y for c in n.connections for q in pin_points[c]), n.name))
@@ -136,7 +137,8 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
                 path = route_two(start, target, layers, via_defs, unit, die,
                                      blockers + [b for values in occupancy.values()
                                                  for b in values],
-                                     access, net=net.name, negotiated=True)
+                                     access, net=net.name, negotiated=True,
+                                     _cache=routing_cache)
                 points = _merge_path(points, path)
             candidate = RoutedNet(net.name, tuple(net.connections), tuple(points),
                                   tuple(Via(via_defs[tuple(sorted((a.layer, b.layer)))].name,
