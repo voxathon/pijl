@@ -179,7 +179,10 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
         raise RcExtractionError("invalid DEF distance units")
     library = read(source) if not isinstance(source, GDSLibrary) else source
     top_name = top or result.document.design
-    layout = convert_to_dbu(flatten_gds(library, top_name, include_text=False), Fraction(1000))
+    # Supply PIN text is a source-plane witness for sky130's LEF met1 access
+    # abstractions.  It never creates connectivity: the RouteResult physical
+    # pin remains authoritative and the LI/MCON drawing planes must also match.
+    layout = convert_to_dbu(flatten_gds(library, top_name, include_text=True), Fraction(1000))
     from ..route.gds import net_gds_boxes
     # Route owns the sole centreline/via-to-polygon conversion.  Keep each
     # rectangle's logical-net attribution and the producer's exact GDS units.
@@ -394,10 +397,15 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
     # global supplies, well routes, wire resistance, or pin capacitance.
     physical_pin_nodes = []
     physical_identities = set()
-    if family == "gf180mcu" and getattr(result, "physical_pins", ()):
+    if family in {"gf180mcu", "sky130", "ihp-sg13g2"} and getattr(result, "physical_pins", ()):
         from ..route.gds import ALIASES, TEXT_LAYERS
         from .geometry import intersect, rectangle_polygon
         for pin in result.physical_pins:
+            # This correction concerns only sky130's met1 supply access.  Its
+            # well abstractions have different source-plane semantics and are
+            # deliberately not promoted to RC attachment vertices here.
+            if family == "sky130" and pin.layer.lower() != "met1":
+                continue
             identity = (pin.net, pin.vertex)
             if identity in physical_identities:
                 raise RcExtractionError(f"duplicate physical pin RC node {identity!r}")
@@ -426,13 +434,66 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
             polygons = source_shapes.get(gds_identity, ())
             covered = sum(region.area_nm2 for region in intersect(
                 polygons, (rectangle_polygon(box),)))
-            if covered != area:
+            attachment = None
+            if covered != area and family == "sky130" and pin.layer.lower() == "met1":
+                # Installed sky130 cells abstract a real LI/MCON rail as one
+                # LEF met1 PORT rectangle.  Accept only the actual composite:
+                # LI drawing and an MCON cut must cover the exact LEF centre,
+                # and the unmodified cell's top-level met1 PIN text must name
+                # this physical terminal at that same point.  In particular,
+                # do not treat the LEF box as a new met1 drawing polygon.
+                centre_nm = (box[0] + box[2], box[1] + box[3])
+                if centre_nm[0] % 2 or centre_nm[1] % 2:
+                    raise RcExtractionError(
+                        f"physical pin {pin.vertex}: source-box centre is not on nanometre grid")
+                centre_nm = (centre_nm[0] // 2, centre_nm[1] // 2)
+
+                def rectangles(identity, *, text=None):
+                    found = []
+                    for shape in layout.shapes:
+                        if (shape.layer, shape.datatype) != identity:
+                            continue
+                        values = shape.points.tolist()
+                        if text is not None:
+                            if (shape.kind != "text" or shape.text != text
+                                    or shape.path != (layout.top,) or len(values) != 1):
+                                continue
+                            if tuple(values[0]) == centre_nm:
+                                found.append((centre_nm[0], centre_nm[1],
+                                              centre_nm[0], centre_nm[1]))
+                            continue
+                        if shape.kind != "boundary" or len(values) != 5 or values[0] != values[-1]:
+                            continue
+                        xs = [point[0] for point in values[:-1]]
+                        ys = [point[1] for point in values[:-1]]
+                        if len(set(xs)) != 2 or len(set(ys)) != 2:
+                            continue
+                        candidate = (min(xs), min(ys), max(xs), max(ys))
+                        if (candidate[0] <= centre_nm[0] <= candidate[2]
+                                and candidate[1] <= centre_nm[1] <= candidate[3]):
+                            found.append(candidate)
+                    return sorted(set(found))
+
+                li_boxes = rectangles(identities["li1"])
+                mcon_boxes = rectangles(identities["mcon"])
+                pin_boxes = rectangles(TEXT_LAYERS[family]["m1"], text=pin.net)
+                if len(li_boxes) == len(mcon_boxes) == len(pin_boxes) == 1:
+                    attachment = {"kind": "li1+mcon+met1-pin",
+                                  "li1_box_nm": list(li_boxes[0]),
+                                  "mcon_box_nm": list(mcon_boxes[0]),
+                                  "met1_pin_point_nm": list(centre_nm)}
+            if covered != area and attachment is None:
                 raise RcExtractionError(
-                    f"physical pin {pin.vertex}: placed LEF rectangle is not fully present in routed GDS")
-            physical_pin_nodes.append({
+                    f"physical pin {pin.vertex}: placed LEF rectangle is not fully present in routed GDS"
+                    + (" or its exact LI/mcon/met1-PIN source composite"
+                       if family == "sky130" and pin.layer.lower() == "met1" else ""))
+            node = {
                 "net": pin.net, "node": pin.vertex, "layer": pin.layer,
                 "box_nm": list(box), "capacitance_farad": 0.0,
-            })
+            }
+            if attachment is not None:
+                node["source_attachment"] = attachment
+            physical_pin_nodes.append(node)
 
     coupling_records = []
     for left_index, (left_net, left_segment, layer, left_box) in enumerate(wire_rectangles):
