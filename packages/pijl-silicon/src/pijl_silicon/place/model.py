@@ -202,6 +202,10 @@ def validity(placement: Placement, *, pdk=None) -> dict[str, Any]:
             if a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]:
                 report("overlap", a[4], f"overlap: {a[4]} {b[4]}")
     pin_names: set[str] = set()
+    # IHP edge-centred terminals cannot contain a complete M1/M2 via.  Their
+    # access points are one full site inside the left/right core boundary.
+    access_x0 = x0 + placement.site_width if placement.pdk == "ihp-sg13g2" else x0
+    access_x1 = x1 - placement.site_width if placement.pdk == "ihp-sg13g2" else x1
     pin_points: dict[tuple[int, int], str] = {}
     for pin in placement.pins:
         name = pin["name"]
@@ -213,7 +217,7 @@ def validity(placement: Placement, *, pdk=None) -> dict[str, Any]:
             report("off_grid_pin", name, f"non-integer top-level pin: {name}")
         elif not (x0 <= pin["x"] <= x1 and y0 <= pin["y"] <= y1):
             report("outside_die", name, f"top-level pin outside die: {name}")
-        elif not (pin["x"] in {x0, x1} or pin["y"] in {y0, y1}):
+        elif not (pin["x"] in {access_x0, access_x1} or pin["y"] in {y0, y1}):
             report("non_boundary_pin", name, f"top-level pin not on die boundary: {name}")
         if point in pin_points:
             report("pin_overlap", name,
