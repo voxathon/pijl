@@ -1342,6 +1342,7 @@ def test_real_gf180_routed_seed23_nand2_misplaced_port_label_still_fails(tmp_pat
 
 def test_magic_node_mapper_uses_exact_gf180_point_layer_and_preserves_partial_failure(tmp_path):
     import importlib
+    from pijl_silicon.extract.magic_coupling import apply_magic_coupling
     from pijl_silicon.extract.magic_nodes import (
         MagicNodeMapError, magic_node_points, map_magic_nodes_to_routed_rc)
     defio = importlib.import_module("pijl_silicon.io.def")
@@ -1506,6 +1507,7 @@ def test_magic_physical_pin_mapping_is_exact_instance_local_and_fail_closed():
     """Two-instance controls need no frozen fixture or fabricated DEF nets."""
     from dataclasses import replace
     from pijl_silicon.route import PhysicalPin, RouteResult
+    from pijl_silicon.extract.magic_coupling import apply_magic_coupling
     from pijl_silicon.extract.magic_nodes import (
         MagicNodeMapError, map_magic_nodes_to_routed_rc)
     from pijl_silicon.extract.magic_coupling import (
@@ -1774,3 +1776,57 @@ def test_real_ihp_magic_merge_child_endpoint_uses_mapped_top_port(tmp_path):
                            merge.replace(' "a" ', ' "y" ', 1) + "\n")
     with pytest.raises(MagicNodeMapError, match="conflicting Magic merge"):
         map_magic_nodes_to_routed_rc(routed, source, process, conflict)
+
+
+@pytest.mark.slow
+def test_real_sky130_magic_micron_style_scale_and_coupling(tmp_path):
+    """Installed sky130 micron-style .ext coordinates are 5 nm DBU units."""
+    import importlib
+    import subprocess
+    from pijl_silicon.extract.magic_coupling import apply_magic_coupling
+    from pijl_silicon.extract.magic_nodes import (
+        magic_node_points, map_magic_nodes_to_routed_rc, mapping_failures)
+    from pijl_silicon.extract.rc import extract_routed_rc
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text as def_text
+    defio = importlib.import_module("pijl_silicon.io.def")
+    from pijl_silicon.route import route_file
+
+    process = pdk.load("sky130")
+    design = json.loads(Path("designs/inverter/v1/generic.json").read_text())
+    document = defio.parse(def_text(place(process, design, seed=0, iterations=0)))
+    source = tmp_path / "inverter.gds"
+    routed = route_file(document, process, seed=0, gds_output=source)
+    assert routed.metrics["unrouted_nets"] == 0
+    script = (
+        f"gds read {{{source.resolve()}}}\n"
+        "load inverter\nselect top cell\nextract do coupling\nextract all\n"
+        'puts "ORACLE_EXTRACT_END"\nquit -noprompt\n')
+    run = subprocess.run(
+        ["magic", "-dnull", "-noconsole", "-rcfile", str(process.oracle["magic_rc"])],
+        input=script, text=True, capture_output=True, cwd=tmp_path,
+        env={**os.environ, "PDK_ROOT": os.environ.get("PDK_ROOT", "/opt/pdks")},
+        timeout=180)
+    assert run.returncode == 0 and "ORACLE_EXTRACT_END" in run.stdout, run.stdout + run.stderr
+    ext = (tmp_path / "inverter.ext").read_text()
+    assert "scale 1000 1 500000\n" in ext
+    points = magic_node_points(ext)[1]
+    assert points["A"] == (0, 3910, "m1")
+    assert points["Y"] == (3680, 4370, "m1")
+    assert points["VGND"] == (1150, 2720, "m1")
+    rc = extract_routed_rc(routed, source, process)
+    mapped = map_magic_nodes_to_routed_rc(routed, source, process, ext)
+    assert mapped["A"] == mapped["sky130_fd_sc_hd__inv_1_0/A"] == (
+        "__port/inverter/1/0", "__port/inverter/1/0:p0")
+    assert mapped["Y"] == ("__port/inverter/2/0", "__port/inverter/2/0:p0")
+    assert mapped["VGND"] == ("VGND", "inverter/3/VGND:met1:0")
+    assert mapped["VPWR"] == ("VPWR", "inverter/3/VPWR:met1:0")
+    # The well's exact source-plane point has no exact routed RC terminal.
+    # It must remain a partial-map failure, not be coordinate-snapped.
+    assert "VPB" not in mapped
+    failures = mapping_failures(ext, mapped)
+    assert len(failures) == 4 and all("VPB" in failure for failure in failures)
+    # Applying the sky130 factor to unrelated technologies is not allowed.
+    assert magic_node_points(
+        'tech gf180mcuA\nscale 1000 1 500000\nnode a 0 0 1 1 m1\n'
+    )[1]["a"] == (5000000, 5000000, "m1")

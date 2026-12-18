@@ -72,6 +72,17 @@ def _magic_point_scale(text: str) -> tuple[str, Fraction]:
     if scale is None:
         # ext(5) specifies all three defaults as one.
         scale = Fraction(1)
+    if technology == "sky130A":
+        # The installed sky130A ngspice extract style declares ``lambda 1E6``
+        # (micron SPICE dimensions).  Magic consequently writes lscale=500000
+        # while its coordinate unit remains one 5 nm database unit, rather
+        # than GF180/IHP's 10*lscale nanometres.  Magic's own EFread.c first
+        # converts with lscale/exts_unitsPerLambda; these two operations give
+        # the same exact 5 nm factor.  Keep the installed-style identity
+        # explicit instead of treating a large lscale as micrometre geometry.
+        # The caller applies the common 10 nm base unit, hence one half here.
+        if scale == 500000:
+            scale = Fraction(1, 2)
     return technology, scale
 
 
