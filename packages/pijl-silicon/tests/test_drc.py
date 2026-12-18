@@ -1328,12 +1328,13 @@ def test_width_does_not_fragment_wide_cross_at_manhattan_t_join():
     layer = np.array([[0, 0, 1000, 200], [700, -800, 800, 1000]])
     result = drc.check("rule W width m 230\n", {"m": layer})
     assert result["ok"] is False
-    assert len(result["violations"]) == 4
-    assert sorted(v["box"] for v in result["violations"]) == [
-        [0, 0, 700, 200], [700, -800, 800, 0],
-        [700, 200, 800, 1000], [800, 0, 1000, 200],
+    # Three positive-edge deficits survive after subtracting existing paint;
+    # the fourth old material run has no uncovered positive-edge deficit.
+    assert [(v["box"], v["value"]) for v in result["violations"]] == [
+        ([800, -800, 930, 0], 100), ([800, 200, 930, 1000], 100),
+        ([1000, 0, 1030, 200], 200),
     ]
-    assert sorted(v["value"] for v in result["violations"]) == [100, 100, 200, 200]
+    assert sorted(v["value"] for v in result["violations"]) == [100, 100, 200]
 
 def test_width_square_emits_one_diagnostic_per_exact_location():
     # IHP v1/m1 and v4/m4 are raw imported cuts on metal-plane images.  The
@@ -1342,7 +1343,7 @@ def test_width_square_emits_one_diagnostic_per_exact_location():
     result = drc.check("rule V width via/m1 200\n",
                        {"via/m1": [(0, 0, 190, 190), (500, 0, 690, 190)]})
     assert [(v["box"], v["value"]) for v in result["violations"]] == [
-        ([0, 0, 190, 190], 190), ([500, 0, 690, 190], 190),
+        ([0, 190, 190, 200], 190), ([500, 190, 690, 200], 190),
     ]
     assert drc.check("rule V width via/m1 200\n",
                      {"via/m1": [(0, 0, 200, 200)]})["ok"] is True
@@ -1361,11 +1362,11 @@ def test_width_uses_declared_contact_plane_image_and_retains_raw_fallback():
     short = drc.check(deck, layers,
                       contact_images={"via/m1": [(-5, -5, 190, 195)]})
     assert [(v["box"], v["value"]) for v in short["violations"]] == [
-        ([-5, -5, 190, 195], 195),
+        ([190, -5, 195, 195], 195),
     ]
     raw = drc.check(deck, layers)
     assert [(v["box"], v["value"]) for v in raw["violations"]] == [
-        ([0, 0, 190, 190], 190),
+        ([0, 190, 190, 200], 190),
     ]
 
 
@@ -2268,4 +2269,42 @@ def test_contact_area_tiles_do_not_inherit_deficient_neighbor_component():
         ([85, 2095, 375, 2125], 66700),
         ([85, 2125, 145, 2295], 66700),
         ([85, 2295, 375, 2325], 66700),
+    ]
+
+
+def test_magic_width_reports_positive_edge_deficit_not_source_box():
+    # PROCTOR BITE A GF180 M1.1 coordinates, integer nm at a 1 nm GDS DBU.
+    # Magic [2000,600,2130,2600], not source [1900,600,2000,2600].
+    rule = drc.Rule("M1.1", "width", ("*m1,rm1",), 230,
+                    message="Metal1 width < %d (M1.1)")
+    result = drc.check(drc.Deck("gf-width", (rule,)),
+                       {"*m1,rm1": [[1900, 600, 2000, 2600]]})
+    assert [(v["rule"], v["box"], v["value"]) for v in result["violations"]] == [
+        ("M1.1", [2000, 600, 2130, 2600], 100),
+    ]
+
+
+def test_magic_spacing_reports_inside_target_deficit_not_pair_bridge():
+    # PROCTOR BITE A GF180 M1.2a: a 100 nm gap with a 230 nm limit paints
+    # only 130 nm into the target tile, not the complete 700 nm pair bbox.
+    rule = drc.Rule("M1.2a", "spacing", ("allm1,obsm1", "allm1,obsm1"),
+                    230, qualifier="touching_ok",
+                    message="Metal1 spacing < %d (M1.2a)")
+    layer = [[1900, 600, 2200, 2600], [2300, 600, 2600, 2600]]
+    result = drc.check(drc.Deck("gf-spacing", (rule,)), {"allm1,obsm1": layer})
+    assert [(v["rule"], v["box"], v["value"]) for v in result["violations"]] == [
+        ("M1.2a", [2300, 600, 2430, 2600], 100),
+    ]
+
+
+def test_overlapping_selector_lists_keep_both_directional_spacing_tiles():
+    # Different source spellings can resolve to the same physical paint.
+    # Neither self-overlap nor selector-string inequality may erase this pair.
+    rule = drc.Rule("M1.b", "spacing", ("a", "b"), 180, qualifier="touching_ok")
+    layers = {"a": [[1300, 1400, 1600, 1750], [1300, 1850, 1600, 2200]],
+              "b": [[1300, 1400, 1600, 1750], [1300, 1850, 1600, 2200]]}
+    result = drc.check(drc.Deck("shared-paint", (rule,)), layers)
+    assert [(v["box"], v["value"]) for v in result["violations"]] == [
+        ([1300, 1670, 1600, 1750], 100),
+        ([1300, 1850, 1600, 1930], 100),
     ]

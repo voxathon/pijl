@@ -484,73 +484,99 @@ def _layer_rects(layers: Mapping[str, Any], selector: str) -> np.ndarray:
         return np.empty((0, 4), dtype=np.int64)
     return _merge_layer(np.concatenate(chunks, axis=0))
 
-def _coalesce_paint_tiles(rects: np.ndarray) -> np.ndarray:
-    """Coalesce touching rectangles only when their union is still a tile.
+def _width_deficit_tiles(rule: Rule, layer: np.ndarray) -> list[dict[str, Any]]:
+    """Locate Magic width deficits on the established maximal-run scan.
 
-    Magic's width check visits paint tiles, not the horizontal scan stripes
-    used by the boolean/area machinery.  Joining equal-span neighbours keeps
-    a legal wide shape legal without decomposing an L at its concave corner.
-    """
-    tiles = {tuple(map(int, r)) for r in parse_rects(rects)}
-    changed = True
-    while changed:
-        changed = False
-        for a in sorted(tiles):
-            for b in sorted(tiles):
-                if a == b:
-                    continue
-                horizontal = (a[1] == b[1] and a[3] == b[3]
-                              and a[0] <= b[2] and b[0] <= a[2])
-                vertical = (a[0] == b[0] and a[2] == b[2]
-                            and a[1] <= b[3] and b[1] <= a[3])
-                if not (horizontal or vertical):
-                    continue
-                merged = (min(a[0], b[0]), min(a[1], b[1]),
-                          max(a[2], b[2]), max(a[3], b[3]))
-                tiles.remove(a)
-                tiles.remove(b)
-                tiles.add(merged)
-                changed = True
-                break
-            if changed:
-                break
-    return np.asarray(sorted(tiles), dtype=np.int64).reshape(-1, 4)
-
-
-def check_width(rule: Rule, layer: np.ndarray) -> list[dict[str, Any]]:
-    """Check width and return Magic's positive-edge deficit tiles.
-
-    A narrow vertical tile paints a deficit immediately to its right and a
-    narrow horizontal tile paints one immediately above it.  The deficit is
-    ``limit - measured_width`` thick, clipped to the source tile's other two
-    coordinates, and existing paint is subtracted.  Thus an L/T join splits
-    or removes deficits rather than inheriting the whole component bbox.
+    The scan decides *whether* opposing boundaries are too close, including
+    the perpendicular material at an L/T join.  Its old return value was the
+    source run itself; here that location is grown to the rule limit and the
+    existing material is removed, leaving Magic's positive-edge error tile.
     """
     out: list[dict[str, Any]] = []
     lim = rule.value
     seen: set[tuple[tuple[int, ...], int]] = set()
     for comp in _components(layer):
-        material = parse_rects(comp)
-        for tile in _coalesce_paint_tiles(material):
-            x0, y0, x1, y1 = map(int, tile)
-            deficits = []
-            if y1 - y0 < lim:
-                deficits.append(((x0, y1, x1, y1 + lim - (y1 - y0)), y1 - y0))
-            elif x1 - x0 < lim:
-                # Magic's horizontal-edge visit takes precedence for a tile
-                # narrow in both axes: a small square has one error tile.
-                deficits.append(((x1, y0, x1 + lim - (x1 - x0), y1), x1 - x0))
-            for box, value in deficits:
-                # _subtract_layers is an exact Manhattan boolean and retains
-                # disjoint pieces when another tile crosses this deficit.
-                pieces = _subtract_layers(np.asarray([box], dtype=np.int64), material)
-                for piece in pieces:
-                    key = (tuple(map(int, piece)), value)
-                    if key not in seen:
-                        seen.add(key)
-                        out.append(_diag(rule, piece, value))
+        r = parse_rects(comp)
+        if not len(r):
+            continue
+        xs = np.unique(np.concatenate((r[:, 0], r[:, 2])))
+        ys = np.unique(np.concatenate((r[:, 1], r[:, 3])))
+        occupied = np.zeros((len(ys) - 1, len(xs) - 1), dtype=bool)
+        for j in range(len(ys) - 1):
+            for i in range(len(xs) - 1):
+                x = (int(xs[i]) + int(xs[i + 1])) / 2
+                y = (int(ys[j]) + int(ys[j + 1])) / 2
+                occupied[j, i] = bool(np.any(
+                    (r[:, 0] <= x) & (r[:, 2] >= x)
+                    & (r[:, 1] <= y) & (r[:, 3] >= y)))
+        horizontal: dict[tuple[int, int], tuple[int, int]] = {}
+        for j in range(occupied.shape[0]):
+            i = 0
+            while i < occupied.shape[1]:
+                if not occupied[j, i]:
+                    i += 1
+                    continue
+                start = i
+                while i + 1 < occupied.shape[1] and occupied[j, i + 1]:
+                    i += 1
+                stop = i
+                i += 1
+                if int(xs[stop + 1] - xs[start]) < lim:
+                    horizontal[(j, start)] = (stop, int(xs[stop + 1] - xs[start]))
+        vertical: dict[tuple[int, int], tuple[int, int]] = {}
+        for i in range(occupied.shape[1]):
+            j = 0
+            while j < occupied.shape[0]:
+                if not occupied[j, i]:
+                    j += 1
+                    continue
+                start = j
+                while j + 1 < occupied.shape[0] and occupied[j + 1, i]:
+                    j += 1
+                stop = j
+                j += 1
+                if int(ys[stop + 1] - ys[start]) < lim:
+                    vertical[(i, start)] = (stop, int(ys[stop + 1] - ys[start]))
+
+        runs: list[tuple[tuple[int, int, int, int], int, str]] = []
+        for (j, start), (stop, value) in horizontal.items():
+            end = stop
+            j2 = j + 1
+            while (j2, start) in horizontal and horizontal[(j2, start)][0] == stop:
+                end = horizontal.pop((j2, start))[0]
+                j2 += 1
+            runs.append(((int(xs[start]), int(ys[j]),
+                          int(xs[end + 1]), int(ys[j2])), value, "horizontal"))
+        for (i, start), (stop, value) in vertical.items():
+            end = stop
+            i2 = i + 1
+            while (i2, start) in vertical and vertical[(i2, start)][0] == stop:
+                end = vertical.pop((i2, start))[0]
+                i2 += 1
+            run = (int(xs[i]), int(ys[start]), int(xs[i2]), int(ys[end + 1]))
+            if not any(box == run and value == val for box, val, _ in runs):
+                runs.append((run, value, "vertical"))
+
+        for (x0, y0, x1, y1), value, axis in runs:
+            if axis == "horizontal" and x1 - x0 >= y1 - y0:
+                candidate = (x0, y1, x1, y1 + lim - value)
+            else:
+                # A tall narrow run has a right-edge deficit even when the
+                # horizontal scan happened to reach it first.  Square ties
+                # retain Magic's horizontal-edge error tile.
+                candidate = (x1, y0, x1 + lim - value, y1)
+            pieces = _subtract_layers(np.asarray([candidate], dtype=np.int64), r)
+            for piece in pieces:
+                key = (tuple(map(int, piece)), value)
+                if key not in seen:
+                    seen.add(key)
+                    out.append(_diag(rule, piece, value))
     out.sort(key=lambda d: (d["box"], d["value"], d["message"]))
     return out
+
+
+def check_width(rule: Rule, layer: np.ndarray) -> list[dict[str, Any]]:
+    return _width_deficit_tiles(rule, layer)
 
 
 def check_area(rule: Rule, layer: np.ndarray, *,
@@ -645,7 +671,7 @@ def _selector_overlap(a: np.ndarray, b: np.ndarray) -> np.ndarray:
 def check_spacing(rule: Rule, a: np.ndarray, b: np.ndarray,
                   same: bool) -> list[dict[str, Any]]:
     shared = _selector_overlap(a, b) if not same else parse_rects([])
-    cross_distinct = not same and not len(shared)
+    directional = not same and bool(len(shared))
     out: list[dict[str, Any]] = []
     lim = rule.value
     ca = _components(a)
@@ -661,37 +687,12 @@ def check_spacing(rule: Rule, a: np.ndarray, b: np.ndarray,
                     continue
                 out.append(_diag(rule, _overlap_pair(ca[i][0], cb[j][0]), 0))
                 continue
-            if (not same and rule.qualifier == "touching_ok"
-                    and _positive_area_overlap(ca[i], cb[j])):
-                # Exempt this pair only.  In particular, identical residue
-                # copies on both selectors must not erase other M1 pairs.
-                continue
-            if (not same and cross_distinct and rule.qualifier == "touching_ok"
-                    and distance < lim):
-                # Contact residues are separate layers, yet they connect an
-                # enclosed LI to a neighbouring LI.  If the gap between this
-                # A/B pair is bridged by the overlap residue on the two
-                # selector planes, Magic sees one connected component.
-                # Test the un-clipped bridge, including gaps wider than the
-                # spacing limit; this is connectivity, not a diagnostic box.
-                ga0, gb0 = _shape_geometry(ca[i])["bbox"], _shape_geometry(cb[j])["bbox"]
-                bridge = np.asarray([(min(ga0[0], gb0[0]), min(ga0[1], gb0[1]),
-                                      max(ga0[2], gb0[2]), max(ga0[3], gb0[3]))], dtype=np.int64)
-                residue = _selector_overlap(a, _merge_layer(np.concatenate((b, bridge))))
-                if _positive_area_overlap(residue, bridge) and _positive_area_overlap(residue, ca[i]):
-                    continue
             if distance < lim:
                 boxes = _positive_gap_deficits(ca[i], cb[j], lim, distance)
-                selected = boxes[1:2] if (same or cross_distinct) else boxes
+                selected = boxes if directional else boxes[1:2]
                 for box in selected:
                     if box[2] > box[0] and box[3] > box[1]:
                         out.append(_diag(rule, box, int(math.ceil(distance - 1e-12))))
-    # Same physical paint on two different selector lists is scanned once;
-    # genuinely different cross-layer types also retain one diagnostic.
-    if not same:
-        out = [d for d in out if not _positive_area_overlap(
-            np.asarray([d["box"]], dtype=np.int64), shared)]
-    # Different ordered pairs can converge on one error tile after clipping.
     unique = {(tuple(d["box"]), d["value"]): d for d in out}
     return sorted(unique.values(), key=lambda d: (d["box"], d["value"], d["message"]))
 
@@ -1378,16 +1379,13 @@ def check(deck: Deck | str, layers: Mapping[str, Any] | Iterable[tuple[str, Any]
         layers = norm
     assert isinstance(layers, Mapping)
     prepared: dict[str, np.ndarray] = {}
-    width_prepared: dict[str, np.ndarray] = {}
     for key in layers:
         val = layers[key]
         if isinstance(val, np.ndarray) and val.ndim == 2 and val.shape[1] == 2:
             val = rectangles_from_polygons({str(key): val})
         prepared[str(key)] = _merge_layer(parse_rects(val))
-        width_prepared[str(key)] = _coalesce_paint_tiles(parse_rects(val))
 
     prepared = resolve_selectors(prepared, aliases)
-    width_prepared = resolve_selectors(width_prepared, aliases)
     diagnostics: list[dict[str, Any]] = []
     metrics: list[dict[str, Any]] = []
     for rule in deck.rules:
@@ -1399,8 +1397,6 @@ def check(deck: Deck | str, layers: Mapping[str, Any] | Iterable[tuple[str, Any]
             metrics.append({"rule": rule.name, "unsupported": rule.kind})
             continue
         la = _layer_rects(prepared, rule.layers[0]) if rule.layers else np.empty((0, 4), dtype=np.int64)
-        wla = (_layer_rects(width_prepared, rule.layers[0])
-               if rule.layers else np.empty((0, 4), dtype=np.int64))
         lb = (np.empty((0, 4), dtype=np.int64) if len(rule.layers) < 2
               else _layer_rects(prepared, rule.layers[1]))
         if rule.scope[0]:
@@ -1417,11 +1413,9 @@ def check(deck: Deck | str, layers: Mapping[str, Any] | Iterable[tuple[str, Any]
             regions = _layer_rects(prepared, region_selector)
             if rule.scope[0] == "exception":
                 la = _intersect_layers(la, regions)
-                wla = _intersect_layers(wla, regions)
                 lb = _intersect_layers(lb, regions)
             elif rule.scope[0] == "exemption":
                 la = _subtract_layers(la, regions)
-                wla = _subtract_layers(wla, regions)
                 lb = _subtract_layers(lb, regions)
             else:
                 raise ValueError(f"unknown mask-hint scope: {rule.scope[0]}")
@@ -1440,7 +1434,7 @@ def check(deck: Deck | str, layers: Mapping[str, Any] | Iterable[tuple[str, Any]
             # metal1-plane image is therefore at least 200 nm in both axes
             # (the declared extension may enlarge one axis further).  Raw-only
             # callers keep the established raw-selector behavior.
-            width_layer = wla
+            width_layer = la
             if contact_images and rule.layers and rule.layers[0] in contact_images:
                 width_layer = parse_rects(contact_images[rule.layers[0]])
             found = check_width(rule, width_layer)
@@ -1461,6 +1455,13 @@ def check(deck: Deck | str, layers: Mapping[str, Any] | Iterable[tuple[str, Any]
             same = len(rule.layers) < 2 or rule.layers[0].split(",")[0] == rule.layers[1].split(",")[0]
             # same only when exactly one selector on each side is identical
             same = (len(rule.layers) > 1 and rule.layers[0] == rule.layers[1]) or len(rule.layers) < 2
+            overlap = _selector_overlap(la, lb) if not same else parse_rects([])
+            contact_hierarchy = (not same and rule.qualifier == "touching_ok"
+                                 and bool(len(overlap))
+                                 and len(_selector_overlap(la, _subtract_layers(lb, la))) == 0
+                                 and len(_subtract_layers(_merge_layer(lb), _merge_layer(la))) > 0)
+            if contact_hierarchy:
+                la = _outside_cross_layer_paint(la, lb)
             found = check_spacing(rule, la, lb, same)
         elif rule.kind == "surround":
             if rule.qualifier == "directional":
