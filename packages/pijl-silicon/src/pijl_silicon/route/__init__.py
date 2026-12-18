@@ -1038,11 +1038,24 @@ def _route_negotiated(placed, pdk, seed, iterations, reporter):
     doc = placed if isinstance(placed, def_io.DEFDocument) else def_io.read(placed)
     layers = _layer_models(pdk)
     result = negotiate(doc, pdk, seed, layers, _via_models(pdk, layers),
-                       doc.units_per_micron, _die_box(doc),
+                       doc.units_per_micron, tuple(doc.die_area),
                        max_iterations=iterations, reporter=reporter)
-    return _finish(result.document, result.nets, result.layers,
-                   result.total_length, result.total_vias,
-                   negotiation_history=result.history)
+    doc = copy.deepcopy(result.document)
+    via_defs = _via_models(pdk, layers)
+    for net in result.nets:
+        original = next(n for n in doc.nets if n.name == net.name)
+        _replace_net(doc, original, net.points, layers, net.vias)
+    output = RouteResult(doc, pdk.name, seed, tuple(result.nets), layers,
+                         {"wirelength_um": result.total_length / doc.units_per_micron,
+                          "wirelength_dbu": result.total_length,
+                          "via_count": result.total_vias,
+                          "routed_nets": len(result.nets),
+                          "unrouted_nets": 0,
+                          "drc": {"ours": None, "oracle": None, "agree": None},
+                          "lvs": {"pass": None},
+                          "routing_algorithm": "pathfinder-negotiated-v1",
+                          "negotiation_history": result.history})
+    return output
 
 
 def route_file(placed: os.PathLike[str] | str, pdk, *, seed: int = 0,

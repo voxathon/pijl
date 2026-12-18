@@ -99,19 +99,22 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
         raise RouteError("negotiated iterations must be between 1 and 1000")
     macros = _macro_geometry(pdk)
     placed = macro_geometry(doc, macros, {x.name: x.index for x in layers})
-    pin_points = {k: [a.point for a in pin_access(v, layers, unit, Point)]
-                  for k, v in placed.pins.items()}
-    access = [(pin.layer, raw) for pin in placed.pins.values()
-              for l, raw, _ in pin.boxes for layer in layers if layer.index == l]
+    accesses = {key: pin_access(rects, layers, unit, Point)
+                for key, rects in placed.pins.items()}
+    pin_points = {key: [a.point for a in value]
+                  for key, value in accesses.items() if value}
+    blockers = [RouteBox(*raw, layer)
+                for layer, values in placed.blockers.items() for raw in values]
+    access = []
+    for key, rects in placed.pins.items():
+        blockers.extend(RouteBox(*raw, layer) for layer, raw in rects)
+        for item in accesses.get(key, ()):
+            access.append((item.point.layer, item.box))
     for pin in doc.pins:
         point, raw = _top_pin_geometry(pin, layers, unit)
         pin_points[("PIN", pin.name)] = [point]
         access.append((point.layer, raw))
-    blockers = [RouteBox(*raw, l, l) for l, raw in placed.obstacles]
-    for pin in placed.pins.values():
-        blockers.extend(RouteBox(*raw, l, l) for l, raw, _ in pin.boxes)
-    # Own terminal portions are exempt exactly as in the hard router.
-    blockers.extend(RouteBox(*raw, l, l) for l, raw in access)
+        blockers.append(RouteBox(*raw, point.layer))
     order = sorted(doc.nets, key=lambda n: (
         -max(q.y for c in n.connections for q in pin_points[c]),
         min(q.y for c in n.connections for q in pin_points[c]), n.name))
@@ -173,27 +176,12 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
         if not pairs:
             # Validate each candidate against all hard geometry and every
             # other candidate.  This is the same predicate as sequential A*.
-            hard = list(blockers)
-            for index, candidate in enumerate(candidates):
-                own_access = [item for item in access
-                              if any(item[1] == raw for c in candidate.connections
-                                     for pin in [placed.pins.get(c)]
-                                     if pin is not None
-                                     for l, raw, _ in pin.boxes if l == item[0])]
-                # Reuse all hard pins/OBS and terminal access.  route_two's
-                # own-net filters only apply to routed shapes, so remove other
-                # candidate geometry before each path replay in final wrapper.
-                pass
-            history_out = report
-            # Final legality is proved by _route_once in the route wrapper's
-            # caller.  Returning here would bypass that proof; mark converged
-            # and let validate_candidate perform all-pairs hard validation.
             validate_candidates(candidates, layers, via_defs, unit, die,
                                 blockers, access, pin_points)
             total_length = sum(abs(a.x-b.x)+abs(a.y-b.y)
                                for net in candidates for a,b in zip(net.points,net.points[1:]))
             return Result(doc, candidates, layers, total_length,
-                          sum(len(net.vias) for net in candidates), history_out)
+                          sum(len(net.vias) for net in candidates), report)
         history = history_update(history, counts)
     raise RouteError("negotiated congestion did not converge; iterations="
                      + repr(report))
