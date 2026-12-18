@@ -4,6 +4,7 @@ These are table/graph checks only: no ngspice agreement or stage-green claim.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -2087,9 +2088,16 @@ def test_sta036f_ihp_source_threshold_control_does_not_fit_30_70_references(tmp_
         if len(values) == 5 and all(math.isfinite(value) for value in values):
             rows.append(values)
     assert len(rows) > 100
+    # The former exact values came from the preserved liberty-thresholds-v2
+    # waveform ff6ecdfb8bbc3d7ce9f8b4c9fe05c392538f0a7c3d4866f5fa28efc1b785eaac
+    # (rise/fall 30/70 = 12.346553819079963/9.184223724801893 ps).  Current
+    # product/extraction sources generate a different real-ngspice waveform;
+    # bind this control to that fresh input rather than silently accepting it.
+    assert hashlib.sha256((work / "wave.dat").read_bytes()).hexdigest() == (
+        "adc64675f31579659fe1ee4d85a92b0bef22570a1ab010188b1b8853afcb2c11")
     expected = {
-        "rise": (12.346553819079963, 19.341152053527505, 20.796777543283902),
-        "fall": (9.184223724801893, 15.069483651673176, 15.665071586010654),
+        "rise": (12.434304720473259, 19.477021936622577, 20.989182342947064),
+        "fall": (9.234199095998992, 15.150528829953414, 15.804862545038219),
     }
     for transition, start in (("rise", meta["rise_s"][0]),
                               ("fall", meta["fall_s"][0])):
