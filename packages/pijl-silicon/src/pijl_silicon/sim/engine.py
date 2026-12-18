@@ -95,6 +95,21 @@ class SwitchSimulator:
         self._b = np.array([self._index[d.b] for d in graph.devices], dtype=np.intp)
         self._g = np.array([self._index[d.gate] for d in graph.devices], dtype=np.intp)
         self._conductance = np.array([d.conductance for d in graph.devices], dtype=np.float64)
+        self._attenuation = np.minimum(self._conductance, 1.0)
+        # Device incidence is fixed by the flattened transistor graph.  Cache
+        # it once instead of scanning every transistor for every propagated
+        # node value; the active-device subset still depends on current gates.
+        self._node_devices = [
+            np.flatnonzero((self._a == node) | (self._b == node))
+            for node in range(len(names))
+        ]
+        self._node_edges = [
+            tuple((int(device),
+                   int(self._b[device] if self._a[device] == node else self._a[device]),
+                   float(self._attenuation[device]))
+                  for device in devices)
+            for node, devices in enumerate(self._node_devices)
+        ]
         self._diode = np.array([d.gate == d.a or d.gate == d.b for d in graph.devices], dtype=bool)
         self._is_nmos = np.array([d.kind == "NMOS" for d in graph.devices], dtype=bool)
         self._is_pmos = ~self._is_nmos
@@ -207,7 +222,7 @@ class SwitchSimulator:
         uncertain = self._uncertain(gate_levels)
         pending = [(i, INPUT_STRENGTH, int(values[i])) for i in range(len(values))
                    if sources[i] and values[i] in (0, 1)]
-        attenuation = np.minimum(self._conductance, 1.0)
+        attenuation = self._attenuation
         while pending:
             node, drive_strength, value = pending.pop()
             best = low if value == 0 else high
@@ -216,11 +231,10 @@ class SwitchSimulator:
                 continue
             best[node] = drive_strength
             definite[node] = max(definite[node], drive_strength)
-            for device in np.flatnonzero(on & ((self._a == node) | (self._b == node))):
-                other = self._b[device] if self._a[device] == node else self._a[device]
-                if sources[other]:
+            for device, other, device_attenuation in self._node_edges[node]:
+                if not on[device] or sources[other]:
                     continue
-                propagated = drive_strength * attenuation[device]
+                propagated = drive_strength * device_attenuation
                 if propagated > 0:
                     pending.append((int(other), propagated, value))
         # A supply whose rail is also the device gate is a known diode pull,
