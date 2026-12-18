@@ -77,13 +77,14 @@ def test_manifest_binds_each_magic_reason_to_a_pijl_deck_rule() -> None:
         assert f"({row['source_rule']})" in rules[row["rule"]].message
 
 
-def test_committed_magic_evidence_is_fail_closed_and_complete() -> None:
-    report = ROOT / "evidence/drc_negative/gf180mcu-v1.json"
-    if not report.is_file():
-        pytest.skip("Magic evidence is generated explicitly, not by unit tests")
+@pytest.mark.parametrize("family", ("gf180mcu", "sky130", "ihp-sg13g2"))
+def test_committed_magic_evidence_is_fail_closed_and_complete(family: str) -> None:
+    report = ROOT / "evidence" / "drc_negative" / f"{family}-v1.json"
+    assert report.is_file(), f"missing committed fail-closed Magic evidence: {report}"
     data = json.loads(report.read_text(encoding="utf-8"))
     assert data["passed"] is True
-    assert data["fixture_count"] == len(cases("gf180mcu"))
+    assert data["family"] == family
+    assert data["fixture_count"] == len(cases(family))
     for row in data["fixtures"]:
         assert row["passed"] is True
         assert row["pijl"]["valid"] is True
@@ -91,4 +92,5 @@ def test_committed_magic_evidence_is_fail_closed_and_complete() -> None:
         assert row["magic"]["valid"] is True
         assert row["magic_by_rule"] == {row["intended_magic_source_rule"]: 1}
         assert row["magic"]["drc_count"] == 1
-        assert row["magic"]["log_sha256"]
+        log = ROOT / row["magic"]["log"]
+        assert hashlib.sha256(log.read_bytes()).hexdigest() == row["magic"]["log_sha256"]
