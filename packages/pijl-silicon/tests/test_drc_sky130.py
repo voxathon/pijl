@@ -173,6 +173,17 @@ def test_cached_probe_wiring_contact_images_match_magic(cell):
     _assert_exact(cached, ours)
 
 
+def test_cached_xor2_contact_plane_blocker_no_longer_reproduces():
+    """Fresh pijl exactly matches immutable Magic; no owned rule repair is indicated."""
+    cached = _cached_magic("xor2_1")
+    assert cached["magic"]["reason_ids"] == ["LU.2", "LU.3", "nwell.4"]
+    ours = _ours("sky130_fd_sc_hd__xor2_1")
+    _assert_exact(cached, ours)
+    assert ours["by_rule"] == {"LU.2": 6, "LU.3": 7, "nwell.4": 1}
+    assert not any(v["rule"] == "li.5#2" and v["box"] == [635, 415, 805, 585]
+                   for v in ours["violations"])
+
+
 def test_wiring_via_binding_retains_declared_contact_planes():
 
     class Spec:
