@@ -1,3 +1,36 @@
+## 2026-12-17 — main 0f34b1bed0 integrated-evidence freshness (silicon-core/b7c5)
+
+* **Exact published baseline; documentation only.** This entry records main
+  `0f34b1bed0eb82186f4d3b9c6d0d9f844534d559` (`0f34b1bed0`). Core ran no
+  product tests and changed no implementation, test, fixture, oracle, score,
+  skip, expectation or PDK file. `PDK_ROOT=/opt/pdks` remains read-only and
+  untouched. Only RUN-LOG.md changed.
+* **DRC exact contact-image selection is integrated with focused green
+  evidence.** Main `0f34b1bed0` publishes DRC/0b41 exact tip
+  `afd82aba387056e5c287bab3c67438e320e7aad4` (`afd82aba38`): an exact declared
+  inner contact/plane image is now consumed when the directional-surround
+  outer selector is an expanded Magic edge mask. Publisher/46a1 independently
+  reproduced `tests/test_drc.py` **119 passed in 18.08 s** and the exact
+  sky130 `mux4` oracle control: **Magic 55 / pijl 55**, with
+  `agreement`, `count_agreement` and `location_agreement` all **true** and no
+  differing locations. This is one-cell focused evidence, not broad DRC
+  parity.
+* **Live bounded work at this snapshot:** route/8aa9 continues bounded routing
+  work; sim/2c88 continues sky130 + IHP register-file runtime work only;
+  extract/d589 continues IHP Magic child-A/top-port mapping work. Their
+  results are not yet integrated on this main; route checkpoint `0c8fecb8e8`
+  and extraction RED WIP `1de8891120` remain unpublished as product fixes.
+* **All RED evidence and guardrails are preserved.** Both forbidden GF180
+  `inv_1` extracted-STA/ngspice `output_slew` controls REMAIN RED: fall
+  **83.57973820733774 vs 73.29578591341004 ps**, rise
+  **201.2616757047231 vs 176.39208551942406 ps**. Per binding proctor
+  directive `8c521df945de90f744e39c09f6a77938dda052f6`, no further GF180
+  `inv_1` `output_slew` diagnosis or reproduction is permitted. The
+  proctor-authorized Stage-5/gf180mcu skip remains **17 → 18** with penalty
+  **-10**, covering both unchanged controls; OQ-017 remains RED at unchanged
+  tolerances. No PDK, oracle, tolerance, fixture, skip, score, sign-off,
+  stage, parity, freeze or RV32E benchmark claim is made.
+
 ## 2026-12-17 — main 4f6aacc6f3 integrated-evidence freshness (silicon-core/836e)
 
 * **Exact published baseline; documentation only.** This entry records main
