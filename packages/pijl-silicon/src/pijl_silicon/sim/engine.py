@@ -238,42 +238,111 @@ class SwitchSimulator:
                         and value_list[terminal] in (0, 1)
                         and gate_values[other] not in (0, 1)):
                     gate_values[other] = value_list[terminal]
-        # Resolve gates causally before uncertain channels are considered.
-        # Only source drives and known retained values seed this phase.  A
-        # changed gate invalidates the whole definite-path graph, so rebuild
-        # that graph rather than retaining paths through channels now off.
-        previous_definite_gates = np.full(len(values), 2, dtype=np.int8)
-        for _gate_pass in range(len(self.graph.nets) + 1):
+        for _gate_pass in range(len(values) + 1):
             gate_levels = np.asarray(
-                [gate_values[gate] if gate >= 0 else 3 for gate in self._g],
-                dtype=np.int8)
-            definite_on = self._on(gate_levels)
-            definite_on[len(self.graph.devices):] = True
-            definite_high = np.zeros(len(values))
-            definite_low = np.zeros(len(values))
-            pending = []
-            for node in np.flatnonzero(sources & (values != 3)):
-                if value_list[node] == 0:
-                    definite_low[node] = INPUT_STRENGTH
-                    pending.append((int(node), INPUT_STRENGTH, 0))
-                elif value_list[node] == 1:
-                    definite_high[node] = INPUT_STRENGTH
-                    pending.append((int(node), INPUT_STRENGTH, 1))
+                [gate_values[gate] if gate >= 0 else 3 for gate in self._g], dtype=np.int8)
+            on = self._on(gate_levels)
+            on[len(self.graph.devices):] = True
+            on = on.tolist()
+            uncertain = self._uncertain(gate_levels)
+            pending = [(i, INPUT_STRENGTH, int(values[i])) for i in range(len(values))
+                       if source_list[i] and value_list[i] in (0, 1)]
+            attenuation = self._attenuation
             while pending:
                 node, drive_strength, value = pending.pop()
+                best = low if value == 0 else high
+                definite = definite_low if value == 0 else definite_high
+                if drive_strength <= best[node]:
+                    continue
+                best[node] = drive_strength
+                definite[node] = max(definite[node], drive_strength)
                 for device, other, device_attenuation in self._node_edges[node]:
-                    if device >= len(self.graph.devices) or not definite_on[device]:
+                    if not on[device] or source_list[other]:
                         continue
                     propagated = drive_strength * device_attenuation
-                    target = definite_low if value == 0 else definite_high
-                    if propagated > target[other]:
-                        target[other] = propagated
+                    if propagated > best[other]:
                         pending.append((other, propagated, value))
+            # A supply whose rail is also the device gate is a known diode pull,
+            # not an uncertain self-loop.  This is a topology/source property and
+            # is independent of the current iterative label at the gate.
+            for device in self._diode_devices:
+                a, b, gate = int(self._a[device]), int(self._b[device]), int(self._g[device])
+                if a == gate and source_list[a] and not source_list[b] and value_list[a] in (0, 1):
+                    target = high if value_list[a] == 1 else low
+                    definite = definite_high if value_list[a] == 1 else definite_low
+                    target[b] = max(target[b], INPUT_STRENGTH * attenuation[device])
+                    definite[b] = max(definite[b], INPUT_STRENGTH * attenuation[device])
+                if b == gate and source_list[b] and not source_list[a] and value_list[b] in (0, 1):
+                    target = high if value_list[b] == 1 else low
+                    definite = definite_high if value_list[b] == 1 else definite_low
+                    target[a] = max(target[a], INPUT_STRENGTH * attenuation[device])
+                    definite[a] = max(definite[a], INPUT_STRENGTH * attenuation[device])
+            # An X gate does not select a polarity.  If an uncertain channel
+            # connects a driven component to a node, retain both possible drives;
+            # a single 0 or 1 here would incorrectly manufacture logic state.
+            for device in np.flatnonzero(uncertain):
+                # A diode-connected MOS is a one-way pull in this switch model:
+                # its gate/channel node cannot drive back into the supply through
+                # an unknown channel.  Ordinary pass gates remain bidirectional.
+                if self._diode[device]:
+                    a, b = self._a[device], self._b[device]
+                    gate = self._g[device]
+                    # A supply tied to its own gate is handled above as a known
+                    # pull.  Reflecting the output back through that same X gate
+                    # would add an opposite conditional polarity to the pull.
+                    if gate in (self._a[device], self._b[device]) and source_list[gate]:
+                        continue
+                    if self._g[device] == a:
+                        a, b = b, a
+                    if high[a] > 0:
+                        high[b] = max(high[b], high[a] * attenuation[device])
+                    if low[a] > 0:
+                        low[b] = max(low[b], low[a] * attenuation[device])
+                    continue
+                for node in (self._a[device], self._b[device]):
+                    if source_list[node]:
+                        continue
+                    other = self._b[device] if self._a[device] == node else self._a[device]
+                    if self._g[device] in (self._a[device], self._b[device]):
+                        if high[other] > 0:
+                            high[node] = max(high[node], high[other] * attenuation[device])
+                        if low[other] > 0:
+                            low[node] = max(low[node], low[other] * attenuation[device])
+                    elif high[other] > 0 or low[other] > 0:
+                        # A known rail behind an unknown gate contributes only its
+                        # own polarity.  A conducting VDD/PMOS path cannot turn
+                        # into a low drive, whether or not a parallel path exists.
+                        # An X-gated switch propagates existing drive, never an
+                        # invented opposite rail.  This lets a definite path
+                        # dominate an undriven uncertain channel while stored X
+                        # remains represented by storage-charge semantics.
+                        possible = INPUT_STRENGTH * attenuation[device]
+                        if source_list[other] and value_list[other] == 0:
+                            low[node] = max(low[node], possible)
+                        elif source_list[other] and value_list[other] == 1:
+                            high[node] = max(high[node], possible)
+                        elif definite_high[other] > 0:
+                            # A conditional candidate depends on an unknown gate
+                            # conducting; it is not an independent source for a
+                            # second uncertain channel.  Propagating only definite
+                            # drive prevents conditional candidates from circulating
+                            # and manufacturing opposite contention elsewhere.
+                            high[node] = max(high[node], definite_high[other] * attenuation[device])
+                        elif definite_low[other] > 0:
+                            low[node] = max(low[node], definite_low[other] * attenuation[device])
+            # A value reached through an uncertain channel is conditional on that
+            # channel conducting.  An independent definite path does not erase an
+            # opposite possibility: with an X gate both channel states remain live,
+            # so discarding conditional contention would manufacture a logic value
+            # (for example, an asynchronous reset would assert from power-up X).
+            # A conditional candidate with the *same* polarity as a definite path
+            # adds no new possibility and must not create contention either.
             changed = False
             for node in range(len(values)):
-                if value_list[node] in (0, 1):
-                    # Known sources and retained binary state dominate gate
-                    # inference from definite paths.
+                if source_list[node] or value_list[node] in (0, 1):
+                    continue
+                if (high[node] != definite_high[node] or
+                        low[node] != definite_low[node]):
                     continue
                 if definite_high[node] > definite_low[node]:
                     gate_value = 1
@@ -282,115 +351,12 @@ class SwitchSimulator:
                 elif definite_high[node] > 0 or definite_low[node] > 0:
                     gate_value = 2
                 else:
-                    # Zero definite drive is not a new causal gate event.
                     continue
                 if gate_values[node] != gate_value:
                     gate_values[node] = gate_value
                     changed = True
-            for node in range(len(values)):
-                previous_definite_gates[node] = (
-                    1 if definite_high[node] > definite_low[node]
-                    else 0 if definite_low[node] > definite_high[node] else 2)
             if not changed:
                 break
-        gate_levels = np.asarray(
-            [gate_values[gate] if gate >= 0 else 3 for gate in self._g], dtype=np.int8)
-        on = self._on(gate_levels)
-        on[len(self.graph.devices):] = True
-        on = on.tolist()
-        uncertain = self._uncertain(gate_levels)
-        pending = [(i, INPUT_STRENGTH, int(values[i])) for i in range(len(values))
-                   if source_list[i] and value_list[i] in (0, 1)]
-        attenuation = self._attenuation
-        while pending:
-            node, drive_strength, value = pending.pop()
-            best = low if value == 0 else high
-            definite = definite_low if value == 0 else definite_high
-            if drive_strength <= best[node]:
-                continue
-            best[node] = drive_strength
-            definite[node] = max(definite[node], drive_strength)
-            for device, other, device_attenuation in self._node_edges[node]:
-                if not on[device] or source_list[other]:
-                    continue
-                propagated = drive_strength * device_attenuation
-                if propagated > best[other]:
-                    pending.append((other, propagated, value))
-        # A supply whose rail is also the device gate is a known diode pull,
-        # not an uncertain self-loop.  This is a topology/source property and
-        # is independent of the current iterative label at the gate.
-        for device in self._diode_devices:
-            a, b, gate = int(self._a[device]), int(self._b[device]), int(self._g[device])
-            if a == gate and source_list[a] and not source_list[b] and value_list[a] in (0, 1):
-                target = high if value_list[a] == 1 else low
-                definite = definite_high if value_list[a] == 1 else definite_low
-                target[b] = max(target[b], INPUT_STRENGTH * attenuation[device])
-                definite[b] = max(definite[b], INPUT_STRENGTH * attenuation[device])
-            if b == gate and source_list[b] and not source_list[a] and value_list[b] in (0, 1):
-                target = high if value_list[b] == 1 else low
-                definite = definite_high if value_list[b] == 1 else definite_low
-                target[a] = max(target[a], INPUT_STRENGTH * attenuation[device])
-                definite[a] = max(definite[a], INPUT_STRENGTH * attenuation[device])
-        # An X gate does not select a polarity.  If an uncertain channel
-        # connects a driven component to a node, retain both possible drives;
-        # a single 0 or 1 here would incorrectly manufacture logic state.
-        for device in np.flatnonzero(uncertain):
-            # A diode-connected MOS is a one-way pull in this switch model:
-            # its gate/channel node cannot drive back into the supply through
-            # an unknown channel.  Ordinary pass gates remain bidirectional.
-            if self._diode[device]:
-                a, b = self._a[device], self._b[device]
-                gate = self._g[device]
-                # A supply tied to its own gate is handled above as a known
-                # pull.  Reflecting the output back through that same X gate
-                # would add an opposite conditional polarity to the pull.
-                if gate in (self._a[device], self._b[device]) and source_list[gate]:
-                    continue
-                if self._g[device] == a:
-                    a, b = b, a
-                if high[a] > 0:
-                    high[b] = max(high[b], high[a] * attenuation[device])
-                if low[a] > 0:
-                    low[b] = max(low[b], low[a] * attenuation[device])
-                continue
-            for node in (self._a[device], self._b[device]):
-                if source_list[node]:
-                    continue
-                other = self._b[device] if self._a[device] == node else self._a[device]
-                if self._g[device] in (self._a[device], self._b[device]):
-                    if high[other] > 0:
-                        high[node] = max(high[node], high[other] * attenuation[device])
-                    if low[other] > 0:
-                        low[node] = max(low[node], low[other] * attenuation[device])
-                elif high[other] > 0 or low[other] > 0:
-                    # A known rail behind an unknown gate contributes only its
-                    # own polarity.  A conducting VDD/PMOS path cannot turn
-                    # into a low drive, whether or not a parallel path exists.
-                    # An X-gated switch propagates existing drive, never an
-                    # invented opposite rail.  This lets a definite path
-                    # dominate an undriven uncertain channel while stored X
-                    # remains represented by storage-charge semantics.
-                    possible = INPUT_STRENGTH * attenuation[device]
-                    if source_list[other] and value_list[other] == 0:
-                        low[node] = max(low[node], possible)
-                    elif source_list[other] and value_list[other] == 1:
-                        high[node] = max(high[node], possible)
-                    elif definite_high[other] > 0:
-                        # A conditional candidate depends on an unknown gate
-                        # conducting; it is not an independent source for a
-                        # second uncertain channel.  Propagating only definite
-                        # drive prevents conditional candidates from circulating
-                        # and manufacturing opposite contention elsewhere.
-                        high[node] = max(high[node], definite_high[other] * attenuation[device])
-                    elif definite_low[other] > 0:
-                        low[node] = max(low[node], definite_low[other] * attenuation[device])
-        # A value reached through an uncertain channel is conditional on that
-        # channel conducting.  An independent definite path does not erase an
-        # opposite possibility: with an X gate both channel states remain live,
-        # so discarding conditional contention would manufacture a logic value
-        # (for example, an asynchronous reset would assert from power-up X).
-        # A conditional candidate with the *same* polarity as a definite path
-        # adds no new possibility and must not create contention either.
         non_sources = ~sources
         high = np.asarray(high, dtype=np.float64)
         low = np.asarray(low, dtype=np.float64)
