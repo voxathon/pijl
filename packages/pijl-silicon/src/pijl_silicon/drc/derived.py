@@ -17,7 +17,7 @@ from typing import Any, Iterable, Mapping
 
 import numpy as np
 
-from .engine import UnresolvedSelectorError, parse_rects
+from .engine import DrcLayerMapping, UnresolvedSelectorError, parse_rects
 from .magic import magic_aliases
 
 Raw = tuple[int, int]
@@ -84,6 +84,60 @@ def magic_contacts(text: str) -> dict[str, tuple[str, ...]]:
             continue
         contacts[words[0]] = tuple(words[1:])
     return contacts
+
+
+def contact_paint_tiles(
+    direct_paint: Mapping[str, Any],
+    contacts: Mapping[str, tuple[str, ...]],
+    contact_cuts: Mapping[str, Any],
+    definitions: Mapping[str, Any] | None = None,
+) -> dict[str, tuple[tuple[int, int, int, int], ...]]:
+    """Split already-painted direct wiring tiles at later contact cuts.
+
+    ``direct_paint`` contains each CIF declaration's ordinary evaluated paint
+    before contact history is considered.  The caller deliberately excludes
+    Boolean/growth-derived declarations.  Contacts and their cut rectangles
+    likewise come from the ordinary evaluator.  Declaration order is the
+    installed CIF paint order: only residues already present when a contact is
+    painted can acquire its U/L tile boundaries.
+    """
+    split = {name: parse_rects(rects) for name, rects in direct_paint.items()}
+    for destination, members in contacts.items():
+        if destination not in contact_cuts:
+            continue
+        cuts = parse_rects(contact_cuts[destination])
+        if not len(cuts):
+            continue
+        for residue in members:
+            tile_name = (getattr(definitions.get(residue), "name", residue)
+                         if definitions is not None else residue)
+            if tile_name not in split:
+                continue
+            pieces = [tuple(map(int, rect)) for rect in split[tile_name]]
+            for bx0, by0, bx1, by1 in (tuple(map(int, r)) for r in cuts):
+                next_pieces = []
+                for ax0, ay0, ax1, ay1 in pieces:
+                    ix0, iy0 = max(ax0, bx0), max(ay0, by0)
+                    ix1, iy1 = min(ax1, bx1), min(ay1, by1)
+                    if ix0 >= ix1 or iy0 >= iy1:
+                        next_pieces.append((ax0, ay0, ax1, ay1))
+                        continue
+                    if ax0 < ix0:
+                        next_pieces.append((ax0, iy0, ix0, iy1))
+                    if ay0 < iy0:
+                        next_pieces.append((ax0, ay0, ax1, iy0))
+                    if iy1 < ay1:
+                        next_pieces.append((ax0, iy1, ax1, ay1))
+                    # The later m1 declaration repaints the full raw wiring
+                    # rectangle.  Its right-hand contact residue is therefore
+                    # part of that new base tile, not an independent old-tile
+                    # fragment; only the left/top/bottom U boundaries survive.
+                pieces = next_pieces
+            # CIF paint inserts the left residue before the top/bottom/right
+            # fragments of the old tile.  Sorting would lose this observable
+            # per-tile order, so retain the scan insertion order here.
+            split[tile_name] = parse_rects(pieces)
+    return {name: tuple(tuple(map(int, rect)) for rect in split[name]) for name in split}
 
 
 def _parse_magic_type_names(text: str) -> set[str]:
@@ -1406,10 +1460,63 @@ class DerivedLayerResolver:
         for name in names:
             self.geometry[name] = parse_rects(painted[name])
 
-    def resolve_deck(self, deck: Any, *, allow_unused: bool = False) -> dict[str, np.ndarray]:
+    def area_selector(self, selector: str, canonical: np.ndarray) -> np.ndarray:
+        """Resolve the auxiliary contact-paint view of one DRC selector.
+
+        Direct raw declarations are the only base planes with a recoverable
+        paint history.  Their contacts come from the normal CIF evaluator, so
+        grow/shrink contact cuts remain source-faithful.  Magic aliases retain
+        their operand boundaries: direct raw ``m1`` can carry contact splits
+        while generated contacts and unrelated canonical paint still union
+        into the same connected component for the area measurement.
+        """
+        direct: dict[str, np.ndarray] = {}
+        for name, definition in self.definitions.items():
+            if (definition.sources
+                    and all(source in self.raw_identities for source in definition.sources)
+                    and all(operation in {"and-not", "or", "labels"}
+                            for operation, _ in definition.operations)):
+                direct[definition.name] = self.evaluate(definition.name)
+        cuts = {contact: self.evaluate(contact) for contact in self.contacts
+                if contact in self.definitions}
+        tiled = contact_paint_tiles(direct, self.contacts, cuts, self.definitions)
+        pieces = []
+        for part in (item.strip() for item in selector.split(",") if item.strip()):
+            expanded = self.expand(part)
+            if not expanded:
+                continue
+            for name in expanded:
+                tile_name = self.definitions[name].name if name in self.definitions else name
+                if tile_name in tiled:
+                    pieces.append(parse_rects(tiled[tile_name]))
+                elif name in self.contacts:
+                    # Magic's area rule paints the deficient base tile, not
+                    # an independently generated contact tile.  The contact
+                    # still belongs to ordinary allm1 selector geometry.
+                    continue
+                elif name in self.definitions or name in self.magic_type_names:
+                    pieces.append(self.evaluate(name))
+                else:
+                    return canonical
+        if not pieces:
+            return canonical
+        # Do not canonicalize across source paint records.  _shape_geometry
+        # still computes exact connected area/boundaries, but its per-tile
+        # diagnostic rectangles retain the contact-created splits.
+        # Synonyms (metal1/m1/met1) denote the same paint, not separate
+        # tiles.  Dedup only exact rectangles; distinct contact-created U
+        # tiles remain observable.
+        unique = list(dict.fromkeys(tuple(map(int, rect)) for piece in pieces for rect in piece))
+        return parse_rects(unique)
+
+    def resolve_deck(self, deck: Any, *, allow_unused: bool = False) -> DrcLayerMapping:
         self._paint_magic_contacts()
         selectors = sorted({selector for rule in deck.rules for selector in rule.layers})
-        result = {selector: self.selector(selector) for selector in selectors}
+        result = DrcLayerMapping({selector: self.selector(selector) for selector in selectors})
+        for rule in deck.rules:
+            if rule.kind == "area" and rule.layers:
+                selector = rule.layers[0]
+                result.area_tiles[selector] = self.area_selector(selector, result[selector])
         # CIF ``mask-hints NAME`` creates a DRC-visible property plane.  It is
         # not a rule operand, so force evaluation of every CIF declaration.
         # A declared hint must come from its source directive, never from an

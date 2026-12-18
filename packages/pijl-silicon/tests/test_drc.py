@@ -2199,3 +2199,53 @@ def test_overhang_union_includes_other_fet_tiles():
     assert [v["box"] for v in drc.check(deck, short)["violations"]] == [
         [4475, 330, 4475, 750],
     ]
+
+
+def test_sky130_contact_created_area_tiles_match_cached_tapvgnd_cells():
+    """Exact immutable-cache geometry; no Magic execution or fixture edits."""
+    deck = drc.parse_deck("rule met1.6 area allm1,*obsm1 332000\n")
+    for y0 in (2095, 1755):
+        resolver = drc.derived.DerivedLayerResolver(
+            drc.derived.source_spec("sky130", "/opt/pdks"),
+            {
+                "MET1": [(85, y0, 375, y0 + 230)],
+                "MCON": [(145, y0 + 30, 315, y0 + 200)],
+                "MET1TXT": None, "MET1PIN": None,
+                "MET1RES": None, "MET1SHORT": None,
+            },
+        )
+        layers = resolver.resolve_deck(deck, allow_unused=True)
+        assert layers["allm1,*obsm1"].tolist() == [
+            [85, y0, 375, y0 + 230]
+        ], "ordinary selector geometry remains canonical"
+        assert layers.area_tiles["allm1,*obsm1"].tolist() == [
+            [85, y0 + 30, 145, y0 + 200],
+            [85, y0, 375, y0 + 30],
+            [85, y0 + 200, 375, y0 + 230],
+        ]
+        result = drc.check(deck, layers)
+        assert [(v["box"], v["value"]) for v in result["violations"]] == [
+            ([85, y0, 375, y0 + 30], 66700),
+            ([85, y0 + 30, 145, y0 + 200], 66700),
+            ([85, y0 + 200, 375, y0 + 230], 66700),
+        ]
+
+
+def test_contact_free_area_diagnostics_remain_canonical():
+    deck = drc.parse_deck("rule met1.6 area allm1,*obsm1 332000\n")
+    resolver = drc.derived.DerivedLayerResolver(
+        drc.derived.source_spec("sky130", "/opt/pdks"),
+        {
+            "MET1": [(85, 2095, 375, 2325)], "MCON": None,
+            "MET1TXT": None, "MET1PIN": None,
+            "MET1RES": None, "MET1SHORT": None,
+        },
+    )
+    layers = resolver.resolve_deck(deck, allow_unused=True)
+    assert layers.area_tiles["allm1,*obsm1"].tolist() == [
+        [85, 2095, 375, 2325]
+    ]
+    result = drc.check(deck, layers)
+    assert [(v["box"], v["value"]) for v in result["violations"]] == [
+        ([85, 2095, 375, 2325], 66700)
+    ]

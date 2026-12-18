@@ -19,6 +19,7 @@ the deck generator; the checker itself does not read PDK files.
 """
 from __future__ import annotations
 
+from collections import UserDict
 from dataclasses import dataclass, field
 import json
 import math
@@ -26,6 +27,15 @@ import shlex
 from typing import Any, Iterable, Mapping, Sequence
 
 import numpy as np
+
+
+class DrcLayerMapping(UserDict[str, Any]):
+    """Canonical layer mapping plus an auxiliary area-diagnostic tile view."""
+
+    def __init__(self, *args: Any, area_tiles: Mapping[str, Any] | None = None,
+                 **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.area_tiles = dict(area_tiles or {})
 
 
 @dataclass(frozen=True)
@@ -561,17 +571,21 @@ def check_width(rule: Rule, layer: np.ndarray) -> list[dict[str, Any]]:
     return out
 
 
-def check_area(rule: Rule, layer: np.ndarray) -> list[dict[str, Any]]:
+def check_area(rule: Rule, layer: np.ndarray, *,
+               measurement: np.ndarray | None = None) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     lim = rule.value
+    auxiliary_tiles = measurement is not None
+    diagnostic_rects = parse_rects(layer) if auxiliary_tiles else None
+    layer = parse_rects(measurement) if auxiliary_tiles else layer
     for comp in _components(layer):
         geo = _shape_geometry(comp)
         if geo["area"] < lim:
-            # Magic measures the connected component as a whole, then paints
-            # the area error on each of its tiles.  Preserve that component
-            # area on every diagnostic instead of replacing the tile locations
-            # with one bounding box (which can include unpainted concavities).
-            out.extend(_diag(rule, tile, geo["area"]) for tile in geo["rects"])
+            # Measure the connected canonical footprint.  When source paint
+            # history is available, Magic paints each residue tile instead of
+            # replacing those tiles with one bounding box.
+            tiles = diagnostic_rects if auxiliary_tiles else geo["rects"]
+            out.extend(_diag(rule, tile, geo["area"]) for tile in tiles)
     return out
 
 
@@ -1354,7 +1368,16 @@ def check(deck: Deck | str, layers: Mapping[str, Any] | Iterable[tuple[str, Any]
                 width_layer = parse_rects(contact_images[rule.layers[0]])
             found = check_width(rule, width_layer)
         elif rule.kind == "area":
-            found = check_area(rule, la)
+            # Derived area selectors may carry Magic's contact-created tile
+            # history.  Measure the canonical connected footprint, but paint
+            # each source residue tile.  Plain mappings retain canonical area
+            # behavior because no separate measurement is supplied.
+            if (isinstance(layers, DrcLayerMapping)
+                    and rule.layers[0] in layers.area_tiles):
+                tiles = parse_rects(layers.area_tiles[rule.layers[0]])
+                found = check_area(rule, tiles, measurement=la)
+            else:
+                found = check_area(rule, la)
         elif rule.kind == "spacing":
             if len(rule.layers) < 2:
                 lb = la
@@ -1416,7 +1439,7 @@ def check(deck: Deck | str, layers: Mapping[str, Any] | Iterable[tuple[str, Any]
 __all__ = [
     "Rule", "Deck", "parse_rects", "rectangles_from_polygons", "parse_deck",
     "dump_deck", "check", "check_width", "check_spacing", "check_surround",
-    "check_area",
+    "check_area", "DrcLayerMapping",
 ]
 
 
