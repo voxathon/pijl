@@ -69,10 +69,10 @@ def _comparison_summary(result: dict[str, Any]) -> dict[str, Any]:
 def _selected_subckt(source: Path, cell: str, destination: Path) -> None:
     """Copy exactly one installed subckt, preserving every device line."""
     text = source.read_text(encoding="utf-8", errors="strict")
-    match = re.search(r"(?im)^\\s*\\.subckt\\s+" + re.escape(cell) + r"(?:\\s|$)", text)
+    match = re.search(r"(?im)^\s*\.subckt\s+" + re.escape(cell) + r"(?:\s|$)", text)
     if not match:
         raise ValueError(f"installed cell {cell!r} not found in {source}")
-    end = re.search(r"(?im)^\\s*\\.ends(?:\\s+\\S+)?\\s*$", text[match.start():])
+    end = re.search(r"(?im)^\s*\.ends(?:\s+\S+)?\s*$", text[match.start():])
     if not end:
         raise ValueError(f"unterminated installed subckt {cell!r}")
     destination.write_text(text[match.start():match.start() + end.end()] + "\n", encoding="utf-8")

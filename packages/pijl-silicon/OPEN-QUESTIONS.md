@@ -4418,3 +4418,42 @@ owner: upstream GF180 library maintainer/proctor must supply the foundry
 characterization recipe identifying transistor/PEX view, source waveform,
 effective load, and measurement definitions.  Keep all six GF180 sta036f
 metrics RED until then; no further oracle fitting is justified.
+
+## OQ-027 update — non-GF installed-subckt selection repaired; `.cdl` preflight remains RED (oracle/624a)
+
+On current main `6f8762203d9ebcd3c5bc8f51e4c7e5ac4cd67423`, both
+`sky130` and `ihp-sg13g2` inverter-v2/seed-0 runs reproduced the handoff's
+`ValueError: installed cell ... not found` after successful routing and pijl
+extraction. `_selected_subckt` had raw-regex literals `\\s` and `\\.` rather
+than the intended whitespace and literal-dot expressions. The repair changes
+only those two regexes. Focused synthetic controls cover case-insensitive
+SPICE declarations, leading whitespace/tabs, exact cell-name boundaries,
+unterminated and absent subcircuits; direct non-GF tests select the real
+installed `sky130_fd_sc_hd__inv_1` and `sg13g2_inv_1` sources without copied
+or header-rewritten subcircuits.
+
+The unchanged end-to-end commands were rerun from `packages/pijl-silicon` as:
+
+```sh
+PDK_ROOT=/opt/pdks PYTHONPATH=src uv run --no-project --with numpy --with scipy \
+  python oracle/routed_connectivity.py FAMILY \
+  --design designs/inverter/v2/FAMILY.json --seed 0 \
+  --work-dir $XDG_CACHE_HOME/oracle624a/post/FAMILY/connectivity \
+  --json $XDG_CACHE_HOME/oracle624a/post/FAMILY/report.json
+```
+
+Both now pass installed-subckt selection, route with zero unrouted nets and
+extract two devices (sky130 six ports, IHP four), then exit **1** at a separate
+existing netgen input preflight. Debian netgen-lvs 1.5.133 rejects the generated
+`inverter.reference.cdl` suffix with `ReadNetlist: don't know type of file ...`;
+neither positive nor negative comparison produces `comp.out`. Reports therefore
+correctly retain `valid=false`, `positive.valid=false`,
+`negative_control_detected=false`, and `comparison_log_present=false`; removed-
+device preflight remains `valid=true` and `source_unchanged=true`. No LVS match,
+mismatch completion, stage, parity, freeze, score or sign-off is claimed.
+
+The smallest remaining oracle owner action is to use an installed-netgen-
+accepted SPICE suffix for the materialized reference while retaining byte-
+identical selected source and the same strict positive/final-mismatch controls.
+That suffix correction is outside the regex-only repair. No PDK, product,
+tolerance, protected artifact or prior OQ record was changed.

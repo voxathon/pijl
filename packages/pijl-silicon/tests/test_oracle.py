@@ -2965,6 +2965,52 @@ class ExplicitNetgenAliasTests(unittest.TestCase):
 class RoutedPijlNetgenConnectivityTests(unittest.TestCase):
     """Full routed-DEF/GDS -> pijl-SPICE comparison, without Magic extraction."""
 
+    def test_selected_subckt_handles_spice_syntax_without_escaped_regex_literals(self):
+        module = load("routed_connectivity")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source.spice"
+            selected = root / "selected.cdl"
+            source.write_text(
+                ".subckt cell_10 wrong pins\n.ends cell_10\n"
+                " \t.SUBCKT cell_1 A B\n"
+                "X0 A B 0 0 nfet w=1u l=1u\n"
+                " \t.EnDs cell_1 \t\n"
+                ".subckt later C D\n.ends later\n",
+                encoding="utf-8")
+            module._selected_subckt(source, "cell_1", selected)
+            self.assertEqual(
+                selected.read_text(encoding="utf-8"),
+                " \t.SUBCKT cell_1 A B\n"
+                "X0 A B 0 0 nfet w=1u l=1u\n"
+                " \t.EnDs cell_1 \t\n")
+
+            source.write_text(".subckt cell_1 A B\nX0 A B child\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "unterminated"):
+                module._selected_subckt(source, "cell_1", selected)
+            with self.assertRaisesRegex(ValueError, "not found"):
+                module._selected_subckt(source, "absent", selected)
+
+    def test_selected_subckt_reads_real_sky130_and_ihp_installed_sources(self):
+        module = load("routed_connectivity")
+        for family, cell in (
+            ("sky130", "sky130_fd_sc_hd__inv_1"),
+            ("ihp-sg13g2", "sg13g2_inv_1"),
+        ):
+            with self.subTest(family=family), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                source = module.paths(Path("/opt/pdks"), family)["reference"]
+                destination = root / "selected.cdl"
+                module._selected_subckt(source, cell, destination)
+                selected = destination.read_text(encoding="utf-8")
+                declaration = ".subckt " + cell + " "
+                installed = source.read_text(encoding="utf-8")
+                start = installed.index(declaration)
+                expected_declaration = installed[start:].splitlines()[0]
+                self.assertEqual(selected.lstrip().splitlines()[0], expected_declaration)
+                self.assertRegex(selected, r"(?im)^\s*\.ends(?:\s+\S+)?\s*\n$")
+                self.assertNotIn(".subckt", selected.lstrip().split("\n", 1)[1].lower())
+
     def test_missing_pijl_extracted_subcircuit_fails_closed(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
