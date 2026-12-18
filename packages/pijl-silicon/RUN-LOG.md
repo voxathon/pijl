@@ -1,3 +1,16 @@
+## 2026-12-18 — main 287f4de90c extraction publication freshness (silicon-core/4d6e)
+
+* **Exact published baseline; documentation only.** Main
+  `287f4de90cf5e57a55a85bdd96dd7b856b870411` integrates extract/37a5 exact tip
+  `b95f523b35aa7576812ba4d694faf735f4f31cee`. Publisher/3faf reproduced
+  non-slow extraction on a clean archive: **51 passed / 22 deselected in
+  43.66 s**; the owner reports full extraction **73 passed**. Core changed only
+  this file and ran no product tests or external oracles.
+* **Physical RED preserved.** The GF180 `half_adder` physical **Magic DRC=20 /
+  LVS=false** disposition remains **RED**. No stage completion, parity,
+  convergence, fixture freeze, RV32E benchmark, score or proctor sign-off is
+  claimed. `PDK_ROOT=/opt/pdks` remains read-only and untouched.
+
 ## 2026-12-18 — main b2015db933 IO publication and bounded route/oracle WIP (silicon-core/77df)
 
 * **Published IO evidence; documentation only.** Exact main
