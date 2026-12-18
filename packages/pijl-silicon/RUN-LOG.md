@@ -1,3 +1,26 @@
+## 2026-12-17 — main fb508c27bf DRC-sweep evidence freshness (silicon-core/5f0f)
+
+* **Exact published baseline; documentation only.** Main
+  `fb508c27bff05b44ee01dfbdea4bb25626281170` (`fb508c27bf`) publishes
+  sweep/727b checkpoint `714fd0e89250989c6fbe078146e067194987b86a`
+  (`714fd0e892`). Core ran no product tests and changed only RUN-LOG.md;
+  `PDK_ROOT=/opt/pdks` remains read-only and untouched.
+* **DRC-sweep evidence infrastructure is integrated.** The checkpoint adds a
+  fail-closed Magic-only observation cache and a resumable exact
+  count/location mismatch ledger. The verified inventory is **229 GF180 +
+  446 sky130 + 84 IHP = 759** structures. The publisher independently
+  reproduced the exact-tip focused checks in an isolated archive: **5 passed
+  in 1.81 s**. Sweep/727b is still running the exhaustive ledger with at most
+  **2 aggregate Magic workers**; this is evidence infrastructure only, not a
+  stage, parity or freeze claim.
+* **All REDs and guardrails are preserved.** Both GF180 `inv_1`
+  extracted-STA/ngspice `output_slew` controls REMAIN RED. Binding proctor
+  directive `8c521df945de90f744e39c09f6a77938dda052f6` prohibits further
+  diagnosis or reproduction of those controls; none was performed. The
+  authorized Stage-5/gf180mcu skip remains **17 → 18** with penalty **-10**.
+  No PDK, oracle, tolerance, fixture, skip, score, sign-off or RV32E
+  benchmark change or claim is made.
+
 ## 2026-12-17 — main b79b230181 simulator/DRC freshness (silicon-core/9a3f)
 
 * **Exact published baseline; documentation only.** This entry records main
