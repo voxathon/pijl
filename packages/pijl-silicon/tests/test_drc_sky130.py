@@ -308,7 +308,7 @@ def _inv_1_spacing_gds(path, injected):
 def _proctor_spacing_magic():
     """Immutable inv_1 baseline plus verbatim PROCTOR BITE A observations."""
     cached = _cached_magic("inv_1")
-    baseline = cached["magic"]
+    baseline = json.loads(json.dumps(cached["magic"]))
     assert baseline["drc_count"] == 5
     assert Counter(v["reason_id"] for v in baseline["violations"]) == Counter(
         {"LU.2": 2, "LU.3": 2, "nwell.4": 1})
@@ -344,6 +344,7 @@ def test_proctor_bite_inv_1_metal1_spacing_exact_records(tmp_path):
     ours = compare.ours(Path("/opt/pdks"), "sky130",
                         "sky130_fd_sc_hd__inv_1", translated, gds=source)
     magic = _proctor_spacing_magic()
+    # Re-read the immutable cache after any prior test's cached payload use.
     core._validate_magic_payload(magic, "sky130", "sky130_fd_sc_hd__inv_1")
     assert ours["valid"] is True
     assert compare.agreement(translated, magic, ours)[0] is True
