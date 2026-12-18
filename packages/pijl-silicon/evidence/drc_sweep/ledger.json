@@ -54,7 +54,7 @@
     }
   },
   "limits": {
-    "sky130": 256
+    "sky130": 304
   },
   "mismatch_ledger": [
     {
@@ -1941,16 +1941,16 @@
   "per_pdk": {
     "sky130": {
       "agreement_unknown_or_failure": 0,
-      "count_agreement": 248,
-      "exact_count_and_location_agreement": 248,
+      "count_agreement": 296,
+      "exact_count_and_location_agreement": 296,
       "exact_disagreement": 8,
-      "magic_valid": 256,
-      "magic_violations": 6112,
+      "magic_valid": 304,
+      "magic_violations": 7224,
       "pijl_failures": [],
-      "pijl_valid": 256,
-      "pijl_violations": 6288,
-      "reported_cells": 256,
-      "requested_cells": 256
+      "pijl_valid": 304,
+      "pijl_violations": 7400,
+      "reported_cells": 304,
+      "requested_cells": 304
     }
   },
   "ranking": "affected cells desc, exact one-sided locations desc, violations desc, PDK/rule asc",
@@ -1959,5 +1959,5 @@
   ],
   "schema": "pijl-silicon-drc-sweep-ledger/1",
   "status": "evidence-only; not a stage/parity/freeze/sign-off claim",
-  "sweep_wall_s": 931.7030923780112
+  "sweep_wall_s": 1062.1677174460056
 }

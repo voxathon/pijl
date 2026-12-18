@@ -90,3 +90,15 @@ The prior `diode_2` RED is unchanged. New ranked group `diff/tap.4`: seven
 level-shifter cells, Magic 0, pijl 156, with 156 exact pijl-only locations;
 all affected cells and boxes are in the checkpoint ledger. All 256 Magic cache
 rows revalidated and tests remain 5 passed. Evidence only; no diagnosis.
+
+## sky130 resumable checkpoint at 304 cells
+
+`sky130_partial_304.json` covers inventory cells 1..304 through
+`sky130_fd_sc_hd__nor4_4`. Invocation wall was 1062.1677174460056 s; six new
+batches (257..304) total 416.09777473896975 s wall and
+326.34394772896485 s Magic wall. Magic valid 304/304, pijl valid 304/304,
+exact 296, RED 8, unknown/failure 0; Magic 7224 and pijl 7400 violations.
+No new mismatch groups: `diff/tap.4` remains seven cells / 156 pijl-only
+locations and `diode_2` retains `licon.5a` 16 plus `LU.2` 4. All 304 cache
+rows and the deterministic ledger were revalidated; 5 tests pass. Evidence
+only.
