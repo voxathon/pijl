@@ -1633,3 +1633,31 @@ def test_candidate_index_vectorized_xy_matches_bucket_reference():
                     if (box(item)[0] < hi and box(item)[2] > lo
                         and box(item)[1] < yhi and box(item)[3] > ylo)]
         assert vectorized == expected, query
+
+
+def test_shared_occupancy_matches_per_net_cost_snapshots():
+    """Excluding self must equal rebuilding each net's occupancy map."""
+    from collections import defaultdict
+    from pijl_silicon.route.negotiate import TrackCosts
+
+    layer = RoutingLayer("Metal1", 0, "HORIZONTAL", 0.28, 0, 0.14, 0.24)
+    resource = ("wire", 0, 0, 0, 280, 0)
+    routed = {"a": {resource}, "b": {resource}, "c": set()}
+    shared = defaultdict(set)
+    for name, resources in routed.items():
+        for item in resources:
+            shared[item].add(name)
+    for current in routed:
+        copied = defaultdict(set)
+        for name, resources in routed.items():
+            if name != current:
+                for item in resources:
+                    copied[item].add(name)
+        reference = TrackCosts(copied, {resource: 4}, ((), ()), (layer,), 1000,
+                               present_factor=1.4)
+        reference.net = current
+        candidate = TrackCosts(shared, {resource: 4}, ((), ()), (layer,), 1000,
+                               present_factor=1.4)
+        candidate.net = current
+        assert candidate._edge_cost((0, 0, 0), (0, 280, 0)) == \
+               reference._edge_cost((0, 0, 0), (0, 280, 0))
