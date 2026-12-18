@@ -324,8 +324,7 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
                     return None
             return penalty
         if _cache is not None:
-            cached = _clear_with_shared_static(
-                layer, geometry, terminal_rects, key)
+            cached = clear_shared(layer, geometry, terminal_rects, key)
         else:
             cached = static_clear_cache.get(key, False)
             if cached is False:
@@ -424,30 +423,11 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
                     return None
         return tuple(own), penalty
 
-    def _clear_with_shared_static(layer, geometry, terminal_rects, key):
-        cached = static_clear_cache.get(key, False)
-        if cached is False:
-            cached = _clear_static(layer, geometry, terminal_rects)
-            static_clear_cache[key] = cached
-        if cached is None:
-            return None
-        own, penalty = cached
-        dynamic_key = (layer, geometry, own)
-        dynamic = local_dynamic_cache.get(dynamic_key, False)
-        if dynamic is False:
-            dynamic = _clear_static(layer, geometry, terminal_rects,
-                                    indices=dynamic_indices, own=own)
-            local_dynamic_cache[dynamic_key] = dynamic
-        if dynamic is None:
-            return None
-        if negotiated and soft_costs is not None and hasattr(soft_costs, "get"):
-            # Physical history is a property of this complete emitted
-            # rectangle.  Replace the old soft rectangle fallback instead
-            # of adding a second, differently-keyed charge.
-            penalty += (soft_costs.box_cost(layer, tuple(geometry))
-                        if hasattr(soft_costs, "box_cost")
-                        else soft_costs.get((layer, tuple(geometry)), 0))
-        return own, penalty + dynamic[1]
+    def clear_shared(layer, geometry, terminal_rects, key):
+        return _clear_with_shared_static(layer, geometry, terminal_rects, key,
+                                         _cache, layers[layer].width, _clear_static,
+                                         local_dynamic_cache, dynamic_indices,
+                                         negotiated, soft_costs)
 
     def edge_clear(a, b):
         geometry = wire_box(a, b)
@@ -606,3 +586,32 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
                                 for t in targets)
                 heapq.heappush(queue, (new + heuristic, heuristic, serial, q))
     raise ValueError(f"no obstruction-free route from {start} to {end}")
+
+
+def _clear_with_shared_static(layer, geometry, terminal_rects, key, cache, layer_width,
+                              clear_static, local_dynamic_cache, dynamic_indices,
+                              negotiated, soft_costs):
+    cached = cache.setdefault("clear", {}).get(key, False)
+    if cached is False:
+        cached = clear_static(layer, geometry, terminal_rects)
+        cache.setdefault("clear", {})[key] = cached
+    if cached is None:
+        return None
+    own, penalty = cached
+    dynamic_key = (layer, geometry, own)
+    dynamic = local_dynamic_cache.get(dynamic_key, False)
+    if dynamic is False:
+        dynamic = clear_static(layer, geometry, terminal_rects,
+                                indices=dynamic_indices, own=own)
+        local_dynamic_cache[dynamic_key] = dynamic
+    if dynamic is None:
+        return None
+    if negotiated and soft_costs is not None and hasattr(soft_costs, "get"):
+        # Physical history is a property of this complete emitted
+        # rectangle.  Replace the old soft rectangle fallback instead
+        # of adding a second, differently-keyed charge.
+        penalty += (soft_costs.box_cost(layer, tuple(geometry))
+                    if hasattr(soft_costs, "box_cost")
+                    else soft_costs.get((layer, tuple(geometry)), 0))
+    return own, penalty + dynamic[1]
+

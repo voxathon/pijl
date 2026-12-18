@@ -1366,6 +1366,32 @@ def test_grid_2d_candidate_long_edge_matches_segment_tree_with_tuples():
         assert index.candidates_2d(*query) == expected
 
 
+def test_negotiated_shared_static_index_is_reused_across_nets():
+    """Different nets share the immutable LEF index and exact clearance."""
+    from pijl_silicon.route.grid import _ObstacleIndex, _clear_with_shared_static
+
+    static = RouteBox(1000, 400, 1100, 600)
+    shared = _ObstacleIndex((static,))
+    a, b = {}, {}
+    cache = {"static_blockers": {0: (static,)},
+             "terminal_blockers": {"a": {}, "b": {0: ()}},
+             "shared_indices": {0: shared}, "a": a, "b": b}
+    a[0, "net"] = "a"
+    b[0, "net"] = "b"
+    calls = []
+    def clear_static(layer, geometry, terminals, **kwargs):
+        calls.append((layer, geometry, terminals, kwargs))
+        return ((), 0)
+    reference = ((), 0)
+    args = (0, (500, 450, 900, 550), ())
+    assert _clear_with_shared_static(*args, (*args, "a"), cache, 0.2, clear_static, {}, {}, True, None) == reference
+    assert _clear_with_shared_static(*args, (*args, "b"), cache, 0.2, clear_static, {}, {}, True, None) == reference
+    assert cache["shared_indices"][0] is shared
+    assert cache["static_blockers"][0] == (static,)
+    assert len(calls) == 4
+    assert calls[0][2] == calls[1][2] == ()
+
+
 def test_negotiated_shared_static_cache_preserves_dynamic_soft_costs():
     """LEF clearance reuse never reuses routed-net history/present results."""
     layer = RoutingLayer("Metal1", 0, "HORIZONTAL", 0.28, 0, 0.14, 0.24)
