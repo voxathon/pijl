@@ -78,6 +78,10 @@ class RouteBox:
     layer: int | None = None
     # Physical LEF layer name for a cut rectangle, which has no routing index.
     layer_name: str | None = None
+    # Negotiated-only PathFinder weights.  These never weaken hard geometry.
+    history: int = 0
+    present: int = 0
+    soft: bool = False
 
     @property
     def box(self) -> tuple[int, int, int, int]:
@@ -967,7 +971,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     _connectivity(result.nets, pin_points)
     return result
 
-def route(placed, pdk, *, seed: int = 0) -> RouteResult:
+def _route_hard(placed, pdk, *, seed: int = 0) -> RouteResult:
     """Route in DEF order, retrying only a failed single-cell multi-row case.
 
     A successful single-cell route retains its historical geometry and DEF net
@@ -1006,12 +1010,51 @@ def route(placed, pdk, *, seed: int = 0) -> RouteResult:
             ) from retry_error
 
 
+def route(placed, pdk, *, seed: int = 0, negotiated: bool = False,
+          negotiated_force: bool = False, negotiated_iterations: int = 30,
+          negotiation_reporter=None) -> RouteResult:
+    """Route hard-first, with optional bounded PathFinder fallback.
+
+    Route geometry may share only during negotiated A*.  A converged candidate
+    is independently replayed with every geometry check hard before emission.
+    """
+    if negotiated and negotiated_force:
+        return _route_negotiated(placed, pdk, seed, negotiated_iterations,
+                                 negotiation_reporter)
+    try:
+        return _route_hard(placed, pdk, seed=seed)
+    except RouteError as original:
+        if not negotiated:
+            raise
+        try:
+            return _route_negotiated(placed, pdk, seed, negotiated_iterations,
+                                     negotiation_reporter)
+        except RouteError as failure:
+            raise RouteError(f"{original}; negotiated route also failed: {failure}") from failure
+
+
+def _route_negotiated(placed, pdk, seed, iterations, reporter):
+    from .negotiate import negotiate
+    doc = placed if isinstance(placed, def_io.DEFDocument) else def_io.read(placed)
+    layers = _layer_models(pdk)
+    result = negotiate(doc, pdk, seed, layers, _via_models(pdk, layers),
+                       doc.units_per_micron, _die_box(doc),
+                       max_iterations=iterations, reporter=reporter)
+    return _finish(result.document, result.nets, result.layers,
+                   result.total_length, result.total_vias,
+                   negotiation_history=result.history)
+
+
 def route_file(placed: os.PathLike[str] | str, pdk, *, seed: int = 0,
                def_output: os.PathLike[str] | str | None = None,
                json_output: os.PathLike[str] | str | None = None,
-               gds_output: os.PathLike[str] | str | None = None) -> RouteResult:
+               gds_output: os.PathLike[str] | str | None = None,
+               negotiated: bool = False, negotiated_iterations: int = 30,
+               negotiation_reporter=None) -> RouteResult:
     """Convenience file adapter used by the CLI owner and integration tests."""
-    result = route(placed, pdk, seed=seed)
+    result = route(placed, pdk, seed=seed, negotiated=negotiated,
+                   negotiated_iterations=negotiated_iterations,
+                   negotiation_reporter=negotiation_reporter)
     if def_output is not None:
         def_io.write(result.document, def_output)
     if gds_output is not None:

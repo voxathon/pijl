@@ -1144,3 +1144,40 @@ def test_gds_reflected_sref_uses_unsigned_strans_flags():
     reflected = sref("cell", 0, 0, "FN")
     assert reflected.first(io.STRANS).values()[0] == 32768
     assert sref("cell", 0, 0, "N").first(io.STRANS) is None
+
+
+def test_pathfinder_history_present_cost_and_overuse_are_deterministic():
+    from pijl_silicon.route.negotiate import (
+        Shape, history_update, overuse, resource_key,
+    )
+    key_a = resource_key(0, None, (0, 0, 100, 10))
+    key_b = resource_key(0, None, (20, 0, 120, 10))
+    shapes = [Shape(key_b, "b", 0), Shape(key_a, "a", 0)]
+    counts, pairs = overuse(shapes)
+    assert len(pairs) == 1
+    assert counts == {key_a: 1, key_b: 1}
+    assert history_update({}, counts) == {key_a: 1, key_b: 1}
+    assert history_update({key_a: 2}, counts) == {key_a: 3, key_b: 1}
+    # (base + history) * (1 + present), evaluated independently per use.
+    assert (1 + 3) * (1 + 2) == 12
+
+
+def test_pathfinder_prices_only_soft_geometry():
+    hard = RouteBox(2000, 0, 3000, 100, None, 0)
+    soft = RouteBox(2000, 0, 3000, 100, "other", 0,
+                    history=2, present=3, soft=True)
+    args = ((0, 0, 0), (0, 4000, 0),
+            [RoutingLayer("Metal1", 0, "HORIZONTAL", 0.28, 0, 0.14, 0.24)],
+            {}, 1000, (0, -1000, 10000, 1000))
+    hard_path = route_two(*args, [hard], negotiated=True)
+    low = RouteBox(2000, 0, 3000, 100, "other", 0,
+                   history=0, present=0, soft=True)
+    low_path = route_two(*args, [low], negotiated=True)
+    high_path = route_two(*args, [soft], negotiated=True)
+    def crosses(path):
+        return any(a.y == b.y == 0 and min(a.x, b.x) < 3000
+                   and max(a.x, b.x) > 2000
+                   for a, b in zip(path, path[1:]))
+    assert crosses(low_path)
+    assert not crosses(high_path)
+    assert high_path == hard_path
