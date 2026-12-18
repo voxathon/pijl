@@ -1049,14 +1049,12 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 sources_to_try = sorted(tree_sources)
                 targets_to_try = list(pin_points[connection])
                 if negotiation_costs is not None:
-                    # A bounded deterministic access frontier avoids an
-                    # O(tree vertices * every pin track) A* explosion.  Keep
-                    # exact source witnesses and all distinct-layer entries;
-                    # nearby same-layer tracks are represented by the closest
-                    # ones to each current tree vertex.
-                    targets_to_try = sorted(targets_to_try, key=lambda p: (
-                        min(abs(p.x-s.x)+abs(p.y-s.y) for s in sources_to_try),
-                        p.layer, p.x, p.y))[:8]
+                    # Multi-target A* already chooses and returns the cheapest
+                    # exact access rectangle.  Truncating this to eight saved
+                    # searches by removing legitimate track/layer access and
+                    # made later global iterations fail unpredictably.  Pass
+                    # every physical target to the one shared frontier.
+                    targets_to_try = sorted(targets_to_try)
                 if negotiation_costs is not None and sources_to_try and targets_to_try:
                     try:
                         trial, chosen_source, chosen_target = route_access(
