@@ -146,6 +146,12 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
     if not starts or not targets:
         raise ValueError("route access set is empty")
     start, end = starts[0], targets[0]
+    # Internal Steiner/tree vertices are legal zero-cost sources but are not
+    # terminal access coordinates.  Long direct edges are only required for
+    # actual pin rectangles; adjacent preferred-track edges already connect
+    # every internal vertex with identical Manhattan cost.
+    anchor_points = starts if not negotiated else ()
+    terminal_points = targets
     lo_x, lo_y, hi_x, hi_y = die
     if not all(lo_x <= p[1] <= hi_x and lo_y <= p[2] <= hi_y
                for p in (*starts, *targets)):
@@ -541,14 +547,14 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
             # every visited vertex.  Adjacent edges represent exactly the same
             # centreline domain: any long move can be replayed as local moves,
             # with identical Manhattan cost and the same obstacle predicates.
-            moves.extend((layer, q, y) for q in (*adjacent(xs, x), *(p[1] for p in starts), *(p[1] for p in targets)) if q != x)
+            moves.extend((layer, q, y) for q in (*adjacent(xs, x), *(p[1] for p in anchor_points), *(p[1] for p in terminal_points)) if q != x)
             # A pin may be aligned on the non-preferred axis but many tracks
             # away; retain a direct terminal approach candidate.
-            moves.extend((layer, x, q) for q in (*(p[2] for p in starts), *(p[2] for p in targets)) if q != y)
+            moves.extend((layer, x, q) for q in (*(p[2] for p in anchor_points), *(p[2] for p in terminal_points)) if q != y)
         else:
             moves.extend((layer, q, y) for q in adjacent(xs, x))
-            moves.extend((layer, x, q) for q in (*adjacent(ys, y), *(p[2] for p in starts), *(p[2] for p in targets)) if q != y)
-            moves.extend((layer, q, y) for q in (*(p[1] for p in starts), *(p[1] for p in targets)) if q != x)
+            moves.extend((layer, x, q) for q in (*adjacent(ys, y), *(p[2] for p in anchor_points), *(p[2] for p in terminal_points)) if q != y)
+            moves.extend((layer, q, y) for q in (*(p[1] for p in anchor_points), *(p[1] for p in terminal_points)) if q != x)
         moves.extend(((layer - 1, x, y), (layer + 1, x, y)))
         for q in moves:
             if not 0 <= q[0] < len(layers):
