@@ -14,6 +14,7 @@ from pijl_silicon.pdk import load
 from pijl_silicon.sta import (TimingError, align_routed_rc_to_design, analyze, dumps,
                              interpolate, read_timing_library)
 from pijl_silicon.sta.graph import Netlist, _Engine, _parasitics
+from pijl_silicon.sta.model import TimingLibrary
 
 GF = "gf180mcu_fd_sc_mcu7t5v0__clkinv_1"
 DFF = "gf180mcu_fd_sc_mcu7t5v0__dffnq_1"
@@ -1863,3 +1864,41 @@ def test_gf180_output_slew_full_rc_junction_control(tmp_path, gf_library):
     assert gf_library.thresholds["slew_lower_threshold_pct_rise"] == 30.0
     assert gf_library.thresholds["slew_upper_threshold_pct_rise"] == 70.0
     assert float(gf_library.thresholds["slew_derate_from_library"]) == 0.5
+
+
+def test_ihp_output_slew_converts_characterized_20_80_to_report_30_70():
+    """Liberty span and derate are both required for physical output slew."""
+    library = read_timing_library(load("ihp-sg13g2").cell_lib_path)
+    assert library.thresholds["slew_lower_threshold_pct_rise"] == 20.0
+    assert library.thresholds["slew_upper_threshold_pct_rise"] == 80.0
+    assert library.thresholds["slew_lower_threshold_pct_fall"] == 20.0
+    assert library.thresholds["slew_upper_threshold_pct_fall"] == 80.0
+    assert float(library.thresholds["slew_derate_from_library"]) == 1.0
+    for transition in ("rise", "fall"):
+        assert library.output_slew_s(20.112496734590163e-12, transition) == pytest.approx(
+            20.112496734590163e-12 * (70.0 - 30.0) / (80.0 - 20.0), rel=1e-15)
+        assert library.output_slew_s(18.869496463799805e-12, transition) == pytest.approx(
+            18.869496463799805e-12 * 2.0 / 3.0, rel=1e-15)
+
+
+def test_output_slew_span_preserves_gf180_and_rejects_ambiguous_edges(gf_library):
+    value = 123e-12
+    # GF180 characterizes 30--70%, so its derate is the complete conversion.
+    assert gf_library.output_slew_s(value, "rise") == pytest.approx(value * 0.5)
+    assert gf_library.output_slew_s(value, "fall") == pytest.approx(value * 0.5)
+    thresholds = dict(gf_library.thresholds,
+                      slew_lower_threshold_pct_rise=20.0,
+                      slew_upper_threshold_pct_rise=80.0,
+                      slew_derate_from_library=1.0)
+    library = TimingLibrary(gf_library.path, gf_library.name, gf_library.time_unit_s,
+                            gf_library.capacitance_unit_f, gf_library.cells,
+                            gf_library.arcs, dict(thresholds, slew_derate_from_library=1.0,
+                                slew_lower_threshold_pct_fall=20.0,
+                                slew_upper_threshold_pct_fall=80.0))
+    assert library.output_slew_s(value, "rise") == pytest.approx(value * 2.0 / 3.0)
+    assert library.output_slew_s(value, "fall") == pytest.approx(value * 2.0 / 3.0)
+    ambiguous = TimingLibrary(gf_library.path, gf_library.name, gf_library.time_unit_s,
+                              gf_library.capacitance_unit_f, gf_library.cells,
+                              gf_library.arcs, thresholds)
+    with pytest.raises(TimingError, match="edge-specific.*require transition"):
+        ambiguous.output_slew_s(value)

@@ -544,7 +544,7 @@ class _Engine:
                                        "driver_table_slew_s": value.slew if value.table_slew else None,
                                        "driver_slew_s": value.slew,
                                        "rc_slew_s": rc_slew, "slew_s": wire_slew,
-                                       "output_slew_s": (self.library.output_slew_s(wire_slew)
+                                       "output_slew_s": (self.library.output_slew_s(wire_slew, transition)
                                                          if value.table_slew else wire_slew)}
                         if value.predecessor:
                             predecessor["previous"] = value.predecessor
@@ -674,7 +674,7 @@ class _Engine:
         start = arcs[0]["from"] if arcs else endpoint
         return {"startpoint": start, "endpoint": endpoint, "transition": transition,
                 "arrival_s": final.arrival,
-                "slew_s": (self.library.output_slew_s(final.slew)
+                "slew_s": (self.library.output_slew_s(final.slew, transition)
                            if final.table_slew else final.slew),
                 "table_slew_s": final.slew if final.table_slew else None,
                 "contains_cartoon": final.cartoon, "cartoon": final.cartoon, "launch_delay_s": launch_delay, "arcs": arcs}
@@ -685,7 +685,7 @@ class _Engine:
             state = self.states[node]
             pin_report[node] = {transition: (None if state.get(transition) is None else {
                 "arrival_s": state.get(transition).arrival,
-                "slew_s": (self.library.output_slew_s(state.get(transition).slew)
+                "slew_s": (self.library.output_slew_s(state.get(transition).slew, transition)
                            if state.get(transition).table_slew else state.get(transition).slew),
             }) for transition in ("rise", "fall")}
         candidates = []
@@ -880,7 +880,7 @@ class _Engine:
             "arc_delays": [{key: value for key, value in arc.items() if key in {"cell", "from", "to", "input_transition", "output_transition", "delay_s", "timing_type", "extrapolated", "conditional", "constraint",
                              "driver_table_slew_s", "driver_slew_s", "rc_slew_s", "slew_s"}} |
                          {"output_slew_s": (arc["output_slew_s"] if "output_slew_s" in arc else
-                                            self.library.output_slew_s(arc["table_slew_s"])
+                                            self.library.output_slew_s(arc["table_slew_s"], arc["output_transition"])
                                             if arc.get("table_slew_s") is not None else arc["slew_s"])}
              for arc in sorted(unique_arcs.values(), key=lambda item: json.dumps(item, sort_keys=True))],
         }
