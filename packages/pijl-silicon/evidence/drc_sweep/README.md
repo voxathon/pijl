@@ -78,3 +78,15 @@ wall and 427.6820465670171 s Magic wall. There are 208 valid Magic results,
 violations; the only mismatch groups remain pijl-only `licon.5a` (16) and
 `LU.2` (4), both on `diode_2`. All 208 cache payloads and identities were
 revalidated. Tests: 5 passed. This is evidence only.
+
+## sky130 resumable checkpoint at 256 cells
+
+`sky130_partial_256.json` covers inventory cells 1..256 through
+`sky130_fd_sc_hd__maj3_4`. Invocation wall time was 931.7030923780112 s; the
+six new batches (209..256) total 415.3212609290058 s wall and
+313.98733954101044 s Magic wall. Magic valid 256/256, pijl valid 256/256,
+exact 248, RED 8, unknown/failure 0; Magic 6112 and pijl 6288 violations.
+The prior `diode_2` RED is unchanged. New ranked group `diff/tap.4`: seven
+level-shifter cells, Magic 0, pijl 156, with 156 exact pijl-only locations;
+all affected cells and boxes are in the checkpoint ledger. All 256 Magic cache
+rows revalidated and tests remain 5 passed. Evidence only; no diagnosis.
