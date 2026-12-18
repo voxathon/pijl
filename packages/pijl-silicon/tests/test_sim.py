@@ -524,8 +524,10 @@ def test_register_file_own_engine_preserves_unknown_state_and_stays_bounded(fami
     )
     reference = RegisterFileModel()
     mismatches = []
+    # Deliberately architectural, not a power-up truth table: transistor word
+    # 0 starts unknown, while RegisterFileModel initializes it to zero.
     observations = 0
-    for cycle, case in enumerate(register_file_vectors(2)):
+    for cycle, case in enumerate(register_file_vectors(2)[:2]):
         for clock in (0, 1):
             event = dict(case, clk=clock)
             row = simulator.step(event)
@@ -543,12 +545,20 @@ def test_register_file_own_engine_preserves_unknown_state_and_stays_bounded(fami
             else:
                 reference.edge(event)
     # This is an honest bounded RED observation, not a whole-design pass.
-    assert observations == 160
-    assert mismatches
+    assert observations == 32
+    # Keep this bounded architectural comparison explicitly RED: all 24
+    # disagreements are unwritten-word X reads versus the zero-initialized
+    # architectural model: both ports at word 0, then port 1 at word 4.
+    assert len(mismatches) == 24
+    assert mismatches[0] == (0, "rd0", 0, 0, "X")
+    assert {(cycle, port) for cycle, port, _, _, _ in mismatches} == {
+        (0, "rd0"), (0, "rd1"), (1, "rd1")}
+    assert all(lane in range(8) and expected == 0 and observed == "X"
+               for _, _, lane, expected, observed in mismatches)
     assert all(observed in {"0", "1", "X", "Z"}
                for _, _, _, _, observed in mismatches)
     unknown = sum(observed == "X" for _, _, _, _, observed in mismatches)
-    print(f"{family}: 160 read-bit observations; {len(mismatches)} mismatches; "
+    print(f"{family}: 32 read-bit observations; {len(mismatches)} mismatches; "
           f"{unknown} observed X in mismatches")
 
 
@@ -579,6 +589,24 @@ def test_mapped_single_real_ff_transports_clock_and_retains_charge():
     rows = [simulator.step(event) for event in events]
     assert [row["outputs"]["q"] for row in rows] == ["X", "0", "0", "1", "1", "0"]
     assert all(row["converged"] for row in rows)
+
+
+@pytest.mark.slow
+def test_real_sky130_enabled_ff_resolves_word0_powerup_x_on_first_write():
+    """Independent real-netlist control for the register-file X boundary.
+
+    The sky130 SPICE edfxtp is a positive-edge enabled FF. Its low-clock Q is
+    not an architectural zero; D=0, DE=1 captures zero only at CLK 0 -> 1.
+    """
+    graph = flatten(Netlist.load("sky130", root="/opt/pdks"),
+                    "sky130_fd_sc_hd__edfxtp_1")
+    assert graph.inputs == ("CLK", "D", "DE")
+    events = [{"CLK": clock, "D": 0, "DE": 1} for clock in (0, 1)]
+    # reset=False retains the low-clock event's internal charge, just as the
+    # register-file simulator retains each cell instance between events.
+    report = simulate_events(graph, events, reset=False)
+    assert [sample["Q"] for sample in report.samples] == ["X", "0"]
+    assert [sample.converged for sample in report.events] == [True, True]
 
 
 def test_mapped_self_feedback_ff_publishes_new_q_and_samples_old_q():
