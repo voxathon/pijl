@@ -3869,3 +3869,24 @@ The only errors remain fall output slew 83.57973820733774 versus
 73.29578591341004 ps and rise output slew 201.2616757047231 versus
 176.39208551942406 ps.  No oracle source, PDK input, tolerance, threshold,
 load, STA, extraction, or product file was changed.
+
+## OQ-027 update — direct full-routed-GDS pijl/netgen connectivity evidence (oracle/3c50)
+
+On branch `role/silicon-oracle/3c50`, `oracle/routed_connectivity.py` adds an
+executable direct netgen-lvs comparison for the existing GF180 inverter v2
+routed design. It routes real DEF/GDS, runs pijl extraction on the **full routed
+GDS**, and compares that SPICE with the installed transistor child plus an
+independent logical wrapper. Magic is not invoked. See `oracle/OQ-027-RESULT.md`
+for the exact command, strict predicates, negative control and artifact hashes.
+The observed GF180 result is `valid=true`, with `circuits_match_uniquely=true`,
+`netlists_match_uniquely=true`, two routed / zero unrouted nets, and a detected
+removed-device mismatch. Focused tests: 3 passed; full oracle fast suite before
+this update: 101 passed, 26 deselected, 4 subtests passed.
+
+This is one-design connectivity evidence, not stage, full-ladder, parity,
+extraction-accuracy, DRC, freeze, RV32E, score, or sign-off evidence. The older
+GF180 **Magic-extraction** setup syntax error is unchanged and remains RED;
+this direct pijl-SPICE/netgen comparison neither invokes nor bypasses Magic for
+that separate workflow. Smallest owner for that remaining issue:
+silicon-extract. No PDK setup edits, aliases, normalization or substituted
+setup files were used. No sky130/IHP result is claimed in this bounded update.
