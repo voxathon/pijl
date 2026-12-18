@@ -143,7 +143,7 @@ baseline `6fc3095f340f9b8e231dfe5d24c198e96be9d06e`, not current-main
 regression claims. All 400 cache rows and ledger validated; 5 tests pass.
 Evidence only.
 
-## Final deterministic salvage ledger (720/759 comparisons; partial, not parity)
+## Preserved historical salvage ledger (720/759 before suffix completion)
 
 `ledger.json` is the final combined, deterministic ranked ledger from the
 preserved sweep/34e5 salvage. It contains exact per-cell and per-rule integer-nm
@@ -219,3 +219,61 @@ hash, plus comparison/deck identity. Payload digest, cell/tech/status, reasons
 and coordinate conversion fail closed. Cache files are evidence only, never
 frozen oracle fixtures or sign-off. See `ledger.json` for the exact source
 hashes, full timings, failures, incomplete-cell list and ranked locations.
+
+## Complete 759/759 coverage after the exact 39-cell sky130 suffix
+
+`ledger.json` now combines the unchanged first 720 historical comparison rows
+with the exact formerly missing sky130 inventory suffix 408..446. No earlier
+cell result, Magic cache, mismatch location or historical RED was rewritten.
+`sky130_complete_446.json` is the deterministic full-sky130 aggregate produced
+by `build_ledger(..., families=("sky130",))`. The GF180 and IHP aggregate rows
+remain the preserved historical observations. These are not uniform-current-main
+observations and are not a stage, parity, freeze, score or sign-off claim.
+
+| PDK | completed / installed | Magic valid | pijl valid | exact count+location | preserved RED | failures | valid Magic caches | missing |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| gf180mcu | 229 / 229 | 229 | 229 | 228 | 1 | 0 | 229 | [] |
+| sky130 | 446 / 446 | 446 | 446 | 428 | 18 | 0 | 446 | [] |
+| ihp-sg13g2 | 84 / 84 | 84 | 84 | 83 | 1 | 0 | 84 | [] |
+| **total** | **759 / 759** | **759** | **759** | **739** | **20** | **0** | **759** | **[]** |
+
+Raw violation totals are GF180 Magic 0 / pijl 1, sky130 Magic 11543 / pijl
+11812, and IHP Magic 0 / pijl 7. Later product corrections and cached-only
+current-main acceptances are recorded separately and do not erase these raw
+historical or suffix observations.
+
+### Suffix execution and provenance
+
+The suffix was run from base main
+`589a78a523b95dfa81c83d1eee3cae1dd868ca7b`, using one Magic worker and five
+bounded batches of 8, 8, 8, 8 and 7 cells. The 39 fresh pijl comparisons and
+one reused valid `sdfrtn_1` Magic observation plus 38 fresh Magic observations
+completed in 480.5503962320072 s end-to-end wall. The five batch records total
+480.11617722197843 s wall and 266.88774443097645 s Magic wall. Every cell was
+atomically checkpointed before the next batch. `timings.jsonl` identifies these
+as suffix-only records; the all-recorded sky130 timing sums include them.
+No pijl result was cached or reused.
+
+The suffix has 33 exact count+location agreements and six explicit RED cells.
+Four cells add one pijl-only `poly.7` event each at `[4085,330,4085,750]` nm:
+`sky130_fd_sc_hd__sdfrtn_1`, `sdfrtp_1`, `sdfrtp_2` and `sdfrtp_4`. Two cells
+add `met1.6` differences: `sky130_fd_sc_hd__tapvgnd2_1` has Magic-only
+`[85,1755,375,1785]`, `[85,1785,145,1955]`, `[85,1955,375,1985]` and pijl-only
+`[85,1755,375,1985]`; `sky130_fd_sc_hd__tapvgnd_1` has Magic-only
+`[85,2095,375,2125]`, `[85,2125,145,2295]`, `[85,2295,375,2325]` and pijl-only
+`[85,2095,375,2325]`. All other suffix cells agree exactly.
+
+The leading deterministic sky130 follow-up groups are now `diff/tap.4`
+(7 cells / 156 pijl-only locations), `poly.7` (6 cells / 6 pijl-only locations),
+then the two probe-cell groups `met5.3 - via4.4` (26), `met3.4` (20),
+`met4.3 - via3.4` (20), and `via.1a + 2 * via.4a` (16). `met1.6` now affects
+two cells with six Magic-only and two pijl-only locations. Exact per-cell
+boxes and cache keys are in `ledger.json`; the smallest new units are the two
+`met1.6` tap cells and four `poly.7` flip-flop cells.
+
+Current `build_ledger` intentionally fails closed on the preserved GF180
+identity because its translated deck changed after the historical collection.
+That stale-identity rejection is not a coverage gap and was not bypassed by
+rewriting the GF180 rows. No Magic work remains for the 759-cell inventory;
+missing lists for all three PDKs are empty. The prohibited GF180
+`inv_1 output_slew` topic was not touched.
