@@ -336,11 +336,12 @@ def gds_polygons(pdk: "Pdk", source, deck, *, top: str | None = None,
     other geometry kinds unsupported by the DRC engine are errors.
 
     ``resolver_binder`` is an optional family-local source-declaration hook.
-    It receives the unbound ``DerivedLayerResolver`` once, before raw source
-    identities are mapped and before ``with_geometry`` clones it.  The hook
-    mutates declarations in place and its return value is ignored; exceptions
-    propagate.  Omitting it preserves the established geometry, diagnostics,
-    and all PDK-family behavior.
+    When omitted, an optional ``deck.resolver_binder`` supplies the hook; an
+    explicit non-``None`` argument takes precedence. It receives the unbound
+    ``DerivedLayerResolver`` once, before raw source identities are mapped and
+    before ``with_geometry`` clones it.  The hook mutates declarations in place
+    and its return value is ignored; exceptions propagate.  Omitting both hooks
+    preserves the established geometry, diagnostics, and all PDK-family behavior.
     """
     from ..io.gds import GDSLibrary, read
     convert_to_dbu = globals().get("convert_to_dbu")
@@ -351,7 +352,10 @@ def gds_polygons(pdk: "Pdk", source, deck, *, top: str | None = None,
 
     # Parse the installed source declarations before reading geometry. This is
     # deliberately separate from Pdk.deck_layers(), whose raw-only API is used
-    # by callers that must reject derived selectors.
+    # by callers that must reject derived selectors. Decks may carry a family
+    # hook for shared entry points; an explicit argument remains the override.
+    if resolver_binder is None:
+        resolver_binder = getattr(deck, "resolver_binder", None)
     if resolver_binder is None:
         resolver, source_names = _raw_source_identities(pdk)
     else:
