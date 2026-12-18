@@ -1,0 +1,153 @@
+{
+  "binding": {
+    "A": "n0",
+    "B": "n4",
+    "VGND": "vss",
+    "VNB": "vnb",
+    "VPB": "vpb",
+    "VPWR": "vdd",
+    "Y": "n10"
+  },
+  "cell": "sky130_fd_sc_hd__nand2_1",
+  "cell_id": "nand2/4",
+  "derate": 1.0,
+  "design": "nand2",
+  "fall_s": [
+    1e-09,
+    1.025e-09
+  ],
+  "family": "sky130",
+  "input_slew_s": 1.0000000000000001e-11,
+  "inputs": {
+    "aligned-rc.json": "2d100af25635b6d4e615ab5de6b5f283ddde4ec70091cdf41c7241ebaddc4b41",
+    "extracted.spice": "5c738287bb919d5279bd97230262a2b89e41009ceba4988ab45bc58910d5ad94",
+    "rc.json": "bfb8f082a35cfc29e876942c36d91b0b0934422515bb41593f432f3bac61ce79",
+    "routed.gds": "f70cd693ad79df15323fdcb6294fb5cbeffb52dd9c750f59f0d52cd1c6688d88",
+    "sta.json": "73adcf61bdcfcbb3dc5b3a9db1ca7ce622d93d345460c938d79ccd137ee6e086"
+  },
+  "liberty_measurement": {
+    "delay_pair_pct": {
+      "input": 50.0,
+      "output": 50.0
+    },
+    "path": "/opt/pdks/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib",
+    "pdk_ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+    "selection": "installed_liberty_header_exactly_once_no_defaults",
+    "sha256": "8e78e14442062dba34d414fca6490b2f6b96038d4510d1438ca44fee31487135",
+    "slew_pair_pct": {
+      "lower": 20.0,
+      "upper": 80.0
+    },
+    "thresholds": {
+      "input_threshold_pct_fall": 50.0,
+      "input_threshold_pct_rise": 50.0,
+      "output_threshold_pct_fall": 50.0,
+      "output_threshold_pct_rise": 50.0,
+      "slew_derate_from_library": 1.0,
+      "slew_lower_threshold_pct_fall": 20.0,
+      "slew_lower_threshold_pct_rise": 20.0,
+      "slew_upper_threshold_pct_fall": 80.0,
+      "slew_upper_threshold_pct_rise": 80.0
+    }
+  },
+  "native_launcher": {
+    "copied_bins": false,
+    "ng_nomodcheck": false,
+    "ordinary_pfet_source_sha256": "c943246ce012ea3db2777e3f4633ddccdfee7c8f1bf4dca79af9f7ff17b3d51f",
+    "ordinary_pfet_wrapper": "sky130_fd_pr__pfet_01v8",
+    "resolver": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-sta-evidence-71d4/packages/pijl-silicon/evidence/sta/runs/sta036f/sky130-liberty-thresholds-v3/../sky130-model-resolution-v2/probe_model.py",
+    "resolver_sha256": "80d587682d606f1bf700436889183250391927d1b823e72ea8df1baf597b1c87",
+    "schema": "sta036f-native-launcher/4"
+  },
+  "observed_nodes": {
+    "a": "n0",
+    "i": "n3",
+    "y": "n10",
+    "zn": "n14"
+  },
+  "output_load_f": 5e-16,
+  "output_loads_f": {
+    "y": 5e-16
+  },
+  "output_pin": "Y",
+  "pin_map": {
+    "a": "A",
+    "b": "B",
+    "out": "Y"
+  },
+  "ports": [
+    "VGND",
+    "VPWR",
+    "Y",
+    "B",
+    "A",
+    "VNB",
+    "VPB"
+  ],
+  "rise_s": [
+    1e-10,
+    1.25e-10
+  ],
+  "route_metrics": {
+    "drc": {
+      "agree": null,
+      "oracle": null,
+      "ours": null
+    },
+    "gds_output": "routed.gds",
+    "lvs": {
+      "pass": null
+    },
+    "routed_nets": 3,
+    "routing_algorithm": "obstruction-aware-gridded-astar-v2",
+    "unrouted_nets": 0,
+    "via_count": 3,
+    "wirelength_dbu": 10240,
+    "wirelength_um": 5.12
+  },
+  "selected_input": "a",
+  "selected_output": "y",
+  "sky130_model_resolution": {
+    "devices": [
+      "sky130_fd_pr__nfet_01v8",
+      "sky130_fd_pr__pfet_01v8_hvt",
+      "sky130_fd_pr__nfet_01v8",
+      "sky130_fd_pr__pfet_01v8_hvt"
+    ],
+    "method": "installed-native-wrappers; numeric scaled l/w; no copied bins; no ng_nomodcheck",
+    "models": {
+      "sky130_fd_pr__nfet_01v8": {
+        "bin_count": 180,
+        "included_by": "/opt/pdks/sky130A/libs.tech/ngspice/corners/tt.spice",
+        "included_by_sha256": "961b2e4f381bb8a6306a16840afacd8772b400b42cd4dee6c284d58e03983d9d",
+        "model_type": "nmos",
+        "native_wrapper": "sky130_fd_pr__nfet_01v8",
+        "source": "/opt/pdks/sky130A/libs.ref/sky130_fd_pr/spice/sky130_fd_pr__nfet_01v8__tt.pm3.spice",
+        "source_sha256": "459eca963a134574cf7c842ad6d3814e7e0752bfb5de8e581c2f483534b5ad06"
+      },
+      "sky130_fd_pr__pfet_01v8_hvt": {
+        "bin_count": 198,
+        "included_by": "/opt/pdks/sky130A/libs.tech/ngspice/corners/tt.spice",
+        "included_by_sha256": "961b2e4f381bb8a6306a16840afacd8772b400b42cd4dee6c284d58e03983d9d",
+        "model_type": "pmos",
+        "native_wrapper": "sky130_fd_pr__pfet_01v8_hvt",
+        "source": "/opt/pdks/sky130A/libs.ref/sky130_fd_pr/spice/sky130_fd_pr__pfet_01v8_hvt__tt.pm3.spice",
+        "source_sha256": "3a1be2e1c50d710bdb951d414ecca711113a8c3fe8bcc1be65fb16c6fe004e83"
+      }
+    }
+  },
+  "source": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-sta-evidence-71d4/packages/pijl-silicon/designs/nand2/v2/sky130.json",
+  "source_sha256": "6ac8a1fd319a1b861ca90ac19b401b9b4e0cee23185f5529c0ead76d1237620f",
+  "threshold_domains": {
+    "declared_diagnostic": {
+      "selection": "installed Liberty header; no default"
+    },
+    "historical_acceptance": {
+      "slew_lower_pct": 30.0,
+      "slew_upper_pct": 70.0
+    }
+  },
+  "top": "nand2",
+  "vdd": 1.8,
+  "version": "v2"
+}

@@ -1,0 +1,103 @@
+{
+  "classification": "diagnostic_only_not_acceptance",
+  "design": "inverter",
+  "details": {
+    "fall": {
+      "arc_extrapolated": [],
+      "candidate_measurement_domain": "historical STA 30/70",
+      "candidate_raw": {
+        "cell": "sky130_fd_sc_hd__inv_1",
+        "conditional": false,
+        "delay_s": 2.21898890187116e-11,
+        "extrapolated": [],
+        "from": "inverter/3.A",
+        "input_transition": "fall",
+        "output_slew_s": 1.6837418804009166e-11,
+        "output_transition": "rise",
+        "slew_s": 1.6837418804009166e-11,
+        "timing_type": "combinational",
+        "to": "inverter/3.Y"
+      },
+      "metrics": {
+        "cell_delay_s": {
+          "candidate": 2.21898890187116e-11,
+          "candidate_minus_reference": 1.8306093099465734e-12,
+          "pass": true,
+          "reference": 2.0359279708765028e-11,
+          "tolerance_s": 5e-12
+        },
+        "output_slew_s": {
+          "candidate": 1.6837418804009166e-11,
+          "candidate_minus_reference": 4.2277721653848545e-12,
+          "pass": true,
+          "reference": 1.2609646638624312e-11,
+          "tolerance_s": 5e-12
+        },
+        "path_delay_s": {
+          "candidate": 2.2319266034965813e-11,
+          "candidate_minus_reference": 1.9609537568276475e-12,
+          "pass": true,
+          "reference": 2.0358312278138165e-11,
+          "tolerance_s": 5e-12
+        }
+      },
+      "output_transition": "rise",
+      "reference_measurement_thresholds_pct": {
+        "input_delay": 50.0,
+        "output_delay": 50.0,
+        "output_slew_lower": 20.0,
+        "output_slew_upper": 80.0
+      }
+    },
+    "rise": {
+      "arc_extrapolated": [],
+      "candidate_measurement_domain": "historical STA 30/70",
+      "candidate_raw": {
+        "cell": "sky130_fd_sc_hd__inv_1",
+        "conditional": false,
+        "delay_s": 1.5467503406431642e-11,
+        "extrapolated": [],
+        "from": "inverter/3.A",
+        "input_transition": "rise",
+        "output_slew_s": 9.068741815450952e-12,
+        "output_transition": "fall",
+        "slew_s": 9.068741815450952e-12,
+        "timing_type": "combinational",
+        "to": "inverter/3.Y"
+      },
+      "metrics": {
+        "cell_delay_s": {
+          "candidate": 1.5467503406431642e-11,
+          "candidate_minus_reference": 3.282059100127664e-12,
+          "pass": true,
+          "reference": 1.2185444306303978e-11,
+          "tolerance_s": 5e-12
+        },
+        "output_slew_s": {
+          "candidate": 9.068741815450952e-12,
+          "candidate_minus_reference": 3.4170593970583164e-12,
+          "pass": true,
+          "reference": 5.651682418392635e-12,
+          "tolerance_s": 5e-12
+        },
+        "path_delay_s": {
+          "candidate": 1.5596880422685854e-11,
+          "candidate_minus_reference": 3.4124020382413173e-12,
+          "pass": true,
+          "reference": 1.2184478384444536e-11,
+          "tolerance_s": 5e-12
+        }
+      },
+      "output_transition": "fall",
+      "reference_measurement_thresholds_pct": {
+        "input_delay": 50.0,
+        "output_delay": 50.0,
+        "output_slew_lower": 20.0,
+        "output_slew_upper": 80.0
+      }
+    }
+  },
+  "published_companion_sha256": "aad09fe922ad1bd5f08a99249397d95c51afed6021ea99c33d1d7e5ae8003fff",
+  "reason": "Separate inverter companion; nand2 acceptance remains 30/70.",
+  "schema": "sta036f-declared-diagnostic-context/4"
+}
