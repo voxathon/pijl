@@ -3438,3 +3438,73 @@ class GF180LibertyPexControlTests(unittest.TestCase):
             self.assertEqual(report["preserved_magic_pex"]["crossing_status"], "incomplete")
             self.assertNotIn("measurements", report["preserved_magic_pex"])
             self.assertLess(report["preserved_magic_pex"]["output_windows"]["fall"]["minimum_v"], 0)
+
+
+class MagicExtConnectivityTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.module = load("magic_ext_connectivity")
+
+    def test_raw_ext_supply_short_and_historical_red(self):
+        # The default is a byte-exact retained Magic observation, not a
+        # synthesized layout.  An explicit override remains useful for an
+        # independent replay and must reproduce exactly the same assertion.
+        retained = ORACLE / "magic_ext_half_adder_supply_short_v1"
+        physical_inputs = Path(os.environ.get("PIJL_PHYSICAL_INPUTS", retained))
+        # Integrity checking belongs to the retained default.  An override is
+        # fresh evidence under test, and must not be authenticated by the old
+        # observation's hashes (its semantic assertions remain identical).
+        if physical_inputs == retained:
+            provenance = json.loads((retained / "PROVENANCE.json").read_text(
+                encoding="utf-8"))
+            self.assertEqual(provenance["schema"],
+                             "pijl-silicon-magic-ext-observation/1")
+            ext_files = sorted((retained / "raw-ext").glob("*.ext"))
+            self.assertEqual({path.name for path in ext_files},
+                             {Path(relative).name
+                              for relative in provenance["raw_ext"]})
+            for relative, expected in provenance["raw_ext"].items():
+                data = (retained / relative).read_bytes()
+                self.assertEqual(len(data), expected["bytes"], relative)
+                self.assertEqual(hashlib.sha256(data).hexdigest(),
+                                 expected["sha256"], relative)
+        result = self.module.analyze(
+            sorted((physical_inputs / "raw-ext").glob("*.ext")), top="half_adder")
+        shorts = result["power_ground_shorts"]
+        self.assertEqual(len(shorts), 1)
+        self.assertNotIn("VDD", shorts[0]["members"])
+        self.assertIn("VSS", shorts[0]["members"])
+        self.assertIn("gf180mcu_fd_sc_mcu7t5v0__and2_1_0/VDD", shorts[0]["power_nodes"])
+        self.assertIn("gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/VSS", shorts[0]["ground_nodes"])
+        self.assertIn("gf180mcu_fd_sc_mcu7t5v0__and2_1_0/VDD", shorts[0]["members"])
+        self.assertFalse(result["opposite_top_rails_short"])
+
+    def test_no_short_and_unresolved_merge(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "top.ext").write_text(
+                "version 8.3\nuse TOP 1 u0\nmerge u0/VDD VDD 0 1 1 1 1 0\n"
+                "merge u0/UNKNOWN missing 0 1 1 1 1 0\n", encoding="utf-8")
+            (root / "TOP.ext").write_text(
+                "version 8.3\nport VDD 1 nwell 0 0 1 1 metal1\n"
+                "port VSS 2 nwell 0 0 1 1 metal1\n", encoding="utf-8")
+            result = self.module.analyze(sorted(root.glob("*.ext")), top="top")
+            self.assertFalse(result["power_ground_shorts"])
+            self.assertFalse(result["opposite_top_rails_short"])
+            (root / "top.ext").write_text(
+                "version 8.3\nuse TOP 1 u0\nmerge u0/VDD VSS 0 1 1 1 1 0\n", encoding="utf-8")
+            result = self.module.analyze(sorted(root.glob("*.ext")), top="top")
+            self.assertEqual(result["power_ground_shorts"][0]["members"], ["VSS", "u0/VDD"])
+            self.assertFalse(result["opposite_top_rails_short"])
+            (root / "top.ext").write_text(
+                "version 8.3\nuse TOP 1 u0\nmerge u0/VDD VSS 0 1 1 1 1 0\n"
+                "merge u0/VDD VDD 0 1 1 1 1 0\n", encoding="utf-8")
+            result = self.module.analyze(sorted(root.glob("*.ext")), top="top")
+            self.assertTrue(result["opposite_top_rails_short"])
+
+    def test_missing_raw_ext_fails_closed(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            with self.assertRaises(ValueError):
+                self.module.analyze([], top="top")
+            with self.assertRaises(FileNotFoundError):
+                self.module.analyze([Path(temporary) / "missing.ext"], top="top")

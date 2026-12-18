@@ -34,6 +34,7 @@ if str(ROOT) not in sys.path:
 
 from environment import INSTALLED, sha256, variant_root  # noqa: E402
 from layout_verification import compare_netlists, execute_magic, paths  # noqa: E402
+from magic_ext_connectivity import analyze as analyze_supply_connectivity  # noqa: E402
 from netgen_controls import device_edit_preflight, remove_one_device  # noqa: E402
 from netlist_lvs_ladder import flatten_mapped  # noqa: E402
 
@@ -132,6 +133,8 @@ def verify_physical(gds: Path, design: Path, evidence: Path, *,
     report["drc_clean"] = magic_result["drc"]["clean"]
     report["raw_magic_ext"] = retain_ext_observations(
         work, work / "raw-ext", [cell, *(row["cell"] for row in adapter["source_cells"])])
+    report["supply_connectivity"] = analyze_supply_connectivity(
+        sorted((work / "raw-ext").glob("*.ext")), top=cell)
     if not magic_result["extraction"]["valid"]:
         report.update(lvs_match=False, negative_control_detected=None, valid=False,
                       failure="Magic extraction did not complete with a subcircuit")
@@ -173,6 +176,8 @@ def verify_physical(gds: Path, design: Path, evidence: Path, *,
         failures.append(f"Magic DRC is not clean ({magic_result['drc'].get('drc_count')} violations)")
     if not report["lvs_match"]:
         failures.append("native netgen physical comparison did not establish a unique match")
+    if report["supply_connectivity"]["power_ground_shorts"]:
+        failures.append("Magic raw EXT reports a physical power/ground short")
     if not report["negative_control_detected"]:
         failures.append("native netgen removed-device control was not detected")
     report["valid"] = not failures
