@@ -1411,3 +1411,73 @@ def test_explicit_supplies_add_real_ports_and_fail_on_preserved_short():
                    "inputs/half_adder.v2.seed23.placed.def")
     with pytest.raises(RouteError, match=r"physical supply short VSS .* / VDD .*1120, 15080, 10080, 16280"):
         route(defio.read(placed_path), process, seed=23)
+
+
+def test_sky130_composite_supply_uses_exact_source_access_witness():
+    """A sky130 LEF supply centre is not necessarily on its real met1 path."""
+    import json
+    from pijl_silicon.place import place
+    from pijl_silicon.route import Point, _layer_models, _macro_geometry
+    from pijl_silicon.route.geometry import source_access_geometry
+
+    process = pdk.load("sky130")
+    design = json.loads(Path("designs/inverter/v2/sky130.json").read_text())
+    document = place(process, design, seed=0, iterations=0).def_document()
+    layers = _layer_models(process)
+    macros = _macro_geometry(process)
+    witnesses = source_access_geometry(process, document, macros, layers)
+    expected = {
+        ("inverter/3", "VGND", "met1"): ((1380, 5440), (920, 4960, 3680, 5920)),
+        ("inverter/3", "VPWR", "met1"): ((1380, 10880), (920, 10400, 3680, 11360)),
+    }
+    assert witnesses == expected
+
+    result = route(document, process, seed=0)
+    assert {pin.net: pin.point for pin in result.physical_pins
+            if pin.layer == "met1"} == {"VGND": (1380, 5440),
+                                        "VPWR": (1380, 10880)}
+    for name, point in (("VGND", (1380, 5440)), ("VPWR", (1380, 10880))):
+        net = next(net for net in result.nets if net.name == name)
+        assert net.points[-1] == Point(1, *point)
+
+    # Retain the exact LEF access rectangle while changing the witness: only
+    # the abstract centre changes, never a synthetic drawing boundary.
+    assert all(point != ((box[0] + box[2]) // 2, (box[1] + box[3]) // 2)
+               for point, box in witnesses.values())
+
+
+def test_sky130_composite_supply_rejects_missing_or_mislabeled_source(monkeypatch):
+    """No text, wrong text type, or absent LI/MCON must produce no witness."""
+    import json
+    from pijl_silicon.io import gds
+    from pijl_silicon.place import place
+    from pijl_silicon.route import _layer_models, _macro_geometry
+    from pijl_silicon.route.geometry import source_access_geometry
+
+    process = pdk.load("sky130")
+    design = json.loads(Path("designs/inverter/v2/sky130.json").read_text())
+    document = place(process, design, seed=0, iterations=0).def_document()
+    original = gds.flatten_gds(gds.read(process.cell_gds_path),
+                               "sky130_fd_sc_hd__inv_1", include_text=True)
+    for damage in ("text", "texttype", "li1", "mcon", "met1-path"):
+        def damaged(_library, _top, **_kwargs):
+            shapes = []
+            for shape in original.shapes:
+                is_label = shape.kind == "text" and shape.text in {"VGND", "VPWR"}
+                if damage == "text" and is_label:
+                    continue
+                if damage == "li1" and shape.identity == (67, 20):
+                    continue
+                if damage == "mcon" and shape.identity == (67, 44):
+                    continue
+                if damage == "met1-path" and shape.kind == "path" and shape.identity == (68, 20):
+                    continue
+                if damage == "texttype" and is_label:
+                    shape = gds.FlattenedShape(shape.layer, 0, shape.points,
+                        shape.path, shape.properties, shape.kind, shape.width, shape.text)
+                shapes.append(shape)
+            return gds.FlattenedLayout(tuple(shapes), original.units,
+                                       original.dbu_per_um, original.top)
+        monkeypatch.setattr(gds, "flatten_gds", damaged)
+        assert source_access_geometry(process, document, _macro_geometry(process),
+                                      _layer_models(process)) == {}
