@@ -843,7 +843,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     nets: list[RoutedNet] = []
     total_length = 0
     total_vias = 0
-    from .grid import route_two, overlap
+    from .grid import route_two, overlap, owner
 
     # Identity-indexed routed geometry supports genuine rip-up without
     # removing same-net LEF pins or top-level terminal rectangles.
