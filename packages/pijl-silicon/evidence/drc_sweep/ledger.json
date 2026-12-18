@@ -1,13 +1,29 @@
 {
   "cache_provenance": {
-    "cache_only_entries": 1,
-    "completed_comparison_entries": 720,
+    "cache_only_entries": 0,
+    "completed_comparison_entries": 759,
     "invalidation": "fail closed on any identity, payload, coordinate, reason or status mismatch",
     "key": "canonical PDK lock entry hash + exact family/variant/library/cell + GDS SHA256 + Magic version + Magic rc and every installed Magic source SHA256 + comparison/deck identity",
     "kind": "evidence-only Magic-result cache; never a frozen oracle fixture or sign-off",
     "pijl_cached": false,
-    "valid_entries": 721,
-    "validation": "Exact identity, key filename, payload SHA256, cell/tech/status, reasons and internal-to-nm coordinates were revalidated without Magic DRC."
+    "valid_entries": 759,
+    "validation": "All 759 exact identity/key/payload SHA256/cell/tech/status/reason/coordinate cache rows and all 759 cell identities were revalidated; no pijl result was cached."
+  },
+  "completion": {
+    "agreement_unknown_or_failure": 0,
+    "completed_comparisons": 759,
+    "exact_count_and_location_agreement": 739,
+    "historical_and_suffix_red": 20,
+    "installed_inventory": 759,
+    "magic_valid": 759,
+    "missing_lists": {
+      "gf180mcu": [],
+      "ihp-sg13g2": [],
+      "sky130": []
+    },
+    "pijl_valid": 759,
+    "prior_720_row_preservation": "All pre-existing per-cell JSON files and Magic cache files are unchanged; only sky130 aggregate groups were regenerated to include the suffix.",
+    "valid_magic_caches": 759
   },
   "current_main_reference": {
     "integration_note": "This change adds evidence only; it does not alter or recompute the historical rows against this product baseline.",
@@ -19,14 +35,14 @@
     "sky130": 446,
     "total": 759
   },
-  "failure_scope": "No Magic or pijl execution failures in the 720 completed comparisons. Incomplete sky130 cells are coverage gaps, not passes or failures.",
+  "failure_scope": "No Magic or pijl execution failures in the 759 completed comparisons. Coverage gaps: none.",
   "failures": [],
   "historical_collection": {
     "cell_schema": "pijl-silicon-drc-sweep-cell/1",
     "common_product_source_sha256": "afa52adad482ba5d21836a3a201856856850497a8b7b62ac3687bd80f9f302b3",
     "comparison_semantics": "drc(full); exact source reason + exact integer-nm box multisets",
     "gf180mcu_checkpoint_source": "714fd0e89250989c6fbe078146e067194987b86a",
-    "limitation": "Pijl rows predate later product fixes on main. Historical RED rows are preserved and must not be interpreted as current-main results. Magic observations remain immutable cache evidence.",
+    "limitation": "The first 720 comparison rows predate later product fixes on main and remain historical RED evidence. The separately recorded 39-cell sky130 suffix was collected later. Magic observations remain immutable cache evidence.",
     "salvage_commit": "fe316418d870e99ed9254ba7c785021e4c4b3ba8",
     "sky130_and_ihp_collection_baseline": "6fc3095f340f9b8e231dfe5d24c198e96be9d06e"
   },
@@ -178,9 +194,8 @@
       "variant": "sky130A"
     }
   },
-  "limits": {
-    "sky130": 407
-  },
+  "incomplete_cells": [],
+  "limits": {},
   "mismatch_ledger": [
     {
       "affected_cell_count": 7,
@@ -1819,6 +1834,133 @@
       "rule": "diff/tap.4"
     },
     {
+      "affected_cell_count": 6,
+      "affected_cells": [
+        "sky130_fd_sc_hd__sdfrbp_1",
+        "sky130_fd_sc_hd__sdfrbp_2",
+        "sky130_fd_sc_hd__sdfrtn_1",
+        "sky130_fd_sc_hd__sdfrtp_1",
+        "sky130_fd_sc_hd__sdfrtp_2",
+        "sky130_fd_sc_hd__sdfrtp_4"
+      ],
+      "cells": [
+        {
+          "cell": "sky130_fd_sc_hd__sdfrbp_1",
+          "magic_count": 0,
+          "magic_only_locations": [],
+          "pijl_count": 1,
+          "pijl_only_locations": [
+            {
+              "box_nm": [
+                4085,
+                330,
+                4085,
+                750
+              ],
+              "count": 1,
+              "rule": "poly.7"
+            }
+          ]
+        },
+        {
+          "cell": "sky130_fd_sc_hd__sdfrbp_2",
+          "magic_count": 0,
+          "magic_only_locations": [],
+          "pijl_count": 1,
+          "pijl_only_locations": [
+            {
+              "box_nm": [
+                4085,
+                330,
+                4085,
+                750
+              ],
+              "count": 1,
+              "rule": "poly.7"
+            }
+          ]
+        },
+        {
+          "cell": "sky130_fd_sc_hd__sdfrtn_1",
+          "magic_count": 0,
+          "magic_only_locations": [],
+          "pijl_count": 1,
+          "pijl_only_locations": [
+            {
+              "box_nm": [
+                4085,
+                330,
+                4085,
+                750
+              ],
+              "count": 1,
+              "rule": "poly.7"
+            }
+          ]
+        },
+        {
+          "cell": "sky130_fd_sc_hd__sdfrtp_1",
+          "magic_count": 0,
+          "magic_only_locations": [],
+          "pijl_count": 1,
+          "pijl_only_locations": [
+            {
+              "box_nm": [
+                4085,
+                330,
+                4085,
+                750
+              ],
+              "count": 1,
+              "rule": "poly.7"
+            }
+          ]
+        },
+        {
+          "cell": "sky130_fd_sc_hd__sdfrtp_2",
+          "magic_count": 0,
+          "magic_only_locations": [],
+          "pijl_count": 1,
+          "pijl_only_locations": [
+            {
+              "box_nm": [
+                4085,
+                330,
+                4085,
+                750
+              ],
+              "count": 1,
+              "rule": "poly.7"
+            }
+          ]
+        },
+        {
+          "cell": "sky130_fd_sc_hd__sdfrtp_4",
+          "magic_count": 0,
+          "magic_only_locations": [],
+          "pijl_count": 1,
+          "pijl_only_locations": [
+            {
+              "box_nm": [
+                4085,
+                330,
+                4085,
+                750
+              ],
+              "count": 1,
+              "rule": "poly.7"
+            }
+          ]
+        }
+      ],
+      "magic_only_locations": 0,
+      "magic_violations": 0,
+      "pdk": "sky130",
+      "pijl_only_locations": 6,
+      "pijl_violations": 6,
+      "rule": "poly.7"
+    },
+    {
       "affected_cell_count": 2,
       "affected_cells": [
         "sky130_fd_sc_hd__probe_p_8",
@@ -2685,6 +2827,119 @@
     {
       "affected_cell_count": 2,
       "affected_cells": [
+        "sky130_fd_sc_hd__tapvgnd2_1",
+        "sky130_fd_sc_hd__tapvgnd_1"
+      ],
+      "cells": [
+        {
+          "cell": "sky130_fd_sc_hd__tapvgnd2_1",
+          "magic_count": 3,
+          "magic_only_locations": [
+            {
+              "box_nm": [
+                85,
+                1755,
+                375,
+                1785
+              ],
+              "count": 1,
+              "rule": "met1.6"
+            },
+            {
+              "box_nm": [
+                85,
+                1785,
+                145,
+                1955
+              ],
+              "count": 1,
+              "rule": "met1.6"
+            },
+            {
+              "box_nm": [
+                85,
+                1955,
+                375,
+                1985
+              ],
+              "count": 1,
+              "rule": "met1.6"
+            }
+          ],
+          "pijl_count": 1,
+          "pijl_only_locations": [
+            {
+              "box_nm": [
+                85,
+                1755,
+                375,
+                1985
+              ],
+              "count": 1,
+              "rule": "met1.6"
+            }
+          ]
+        },
+        {
+          "cell": "sky130_fd_sc_hd__tapvgnd_1",
+          "magic_count": 3,
+          "magic_only_locations": [
+            {
+              "box_nm": [
+                85,
+                2095,
+                375,
+                2125
+              ],
+              "count": 1,
+              "rule": "met1.6"
+            },
+            {
+              "box_nm": [
+                85,
+                2125,
+                145,
+                2295
+              ],
+              "count": 1,
+              "rule": "met1.6"
+            },
+            {
+              "box_nm": [
+                85,
+                2295,
+                375,
+                2325
+              ],
+              "count": 1,
+              "rule": "met1.6"
+            }
+          ],
+          "pijl_count": 1,
+          "pijl_only_locations": [
+            {
+              "box_nm": [
+                85,
+                2095,
+                375,
+                2325
+              ],
+              "count": 1,
+              "rule": "met1.6"
+            }
+          ]
+        }
+      ],
+      "magic_only_locations": 6,
+      "magic_violations": 6,
+      "pdk": "sky130",
+      "pijl_only_locations": 2,
+      "pijl_violations": 2,
+      "rule": "met1.6"
+    },
+    {
+      "affected_cell_count": 2,
+      "affected_cells": [
         "sky130_fd_sc_hd__probe_p_8",
         "sky130_fd_sc_hd__probec_p_8"
       ],
@@ -2833,57 +3088,6 @@
       "pijl_only_locations": 4,
       "pijl_violations": 4,
       "rule": "via2.4a - via2.4"
-    },
-    {
-      "affected_cell_count": 2,
-      "affected_cells": [
-        "sky130_fd_sc_hd__sdfrbp_1",
-        "sky130_fd_sc_hd__sdfrbp_2"
-      ],
-      "cells": [
-        {
-          "cell": "sky130_fd_sc_hd__sdfrbp_1",
-          "magic_count": 0,
-          "magic_only_locations": [],
-          "pijl_count": 1,
-          "pijl_only_locations": [
-            {
-              "box_nm": [
-                4085,
-                330,
-                4085,
-                750
-              ],
-              "count": 1,
-              "rule": "poly.7"
-            }
-          ]
-        },
-        {
-          "cell": "sky130_fd_sc_hd__sdfrbp_2",
-          "magic_count": 0,
-          "magic_only_locations": [],
-          "pijl_count": 1,
-          "pijl_only_locations": [
-            {
-              "box_nm": [
-                4085,
-                330,
-                4085,
-                750
-              ],
-              "count": 1,
-              "rule": "poly.7"
-            }
-          ]
-        }
-      ],
-      "magic_only_locations": 0,
-      "magic_violations": 0,
-      "pdk": "sky130",
-      "pijl_only_locations": 2,
-      "pijl_violations": 2,
-      "rule": "poly.7"
     },
     {
       "affected_cell_count": 1,
@@ -3246,6 +3450,11 @@
       "rule": "M2.c1 - M2.c"
     }
   ],
+  "missing_cells_by_pdk": {
+    "gf180mcu": [],
+    "ihp-sg13g2": [],
+    "sky130": []
+  },
   "per_pdk": {
     "gf180mcu": {
       "agreement_unknown_or_failure": 0,
@@ -3293,67 +3502,25 @@
     },
     "sky130": {
       "agreement_unknown_or_failure": 0,
-      "cache_only_cells": [
-        "sky130_fd_sc_hd__sdfrtn_1"
-      ],
-      "completed_comparisons": 407,
-      "count_agreement": 395,
-      "exact_count_and_location_agreement": 395,
-      "exact_disagreement": 12,
+      "cache_only_cells": [],
+      "completed_comparisons": 446,
+      "count_agreement": 428,
+      "exact_count_and_location_agreement": 428,
+      "exact_disagreement": 18,
       "failure_count": 0,
       "failures": [],
-      "incomplete_cells": [
-        "sky130_fd_sc_hd__sdfrtn_1",
-        "sky130_fd_sc_hd__sdfrtp_1",
-        "sky130_fd_sc_hd__sdfrtp_2",
-        "sky130_fd_sc_hd__sdfrtp_4",
-        "sky130_fd_sc_hd__sdfsbp_1",
-        "sky130_fd_sc_hd__sdfsbp_2",
-        "sky130_fd_sc_hd__sdfstp_1",
-        "sky130_fd_sc_hd__sdfstp_2",
-        "sky130_fd_sc_hd__sdfstp_4",
-        "sky130_fd_sc_hd__sdfxbp_1",
-        "sky130_fd_sc_hd__sdfxbp_2",
-        "sky130_fd_sc_hd__sdfxtp_1",
-        "sky130_fd_sc_hd__sdfxtp_2",
-        "sky130_fd_sc_hd__sdfxtp_4",
-        "sky130_fd_sc_hd__sdlclkp_1",
-        "sky130_fd_sc_hd__sdlclkp_2",
-        "sky130_fd_sc_hd__sdlclkp_4",
-        "sky130_fd_sc_hd__sedfxbp_1",
-        "sky130_fd_sc_hd__sedfxbp_2",
-        "sky130_fd_sc_hd__sedfxtp_1",
-        "sky130_fd_sc_hd__sedfxtp_2",
-        "sky130_fd_sc_hd__sedfxtp_4",
-        "sky130_fd_sc_hd__tap_1",
-        "sky130_fd_sc_hd__tap_2",
-        "sky130_fd_sc_hd__tapvgnd2_1",
-        "sky130_fd_sc_hd__tapvgnd_1",
-        "sky130_fd_sc_hd__tapvpwrvgnd_1",
-        "sky130_fd_sc_hd__xnor2_1",
-        "sky130_fd_sc_hd__xnor2_2",
-        "sky130_fd_sc_hd__xnor2_4",
-        "sky130_fd_sc_hd__xnor3_1",
-        "sky130_fd_sc_hd__xnor3_2",
-        "sky130_fd_sc_hd__xnor3_4",
-        "sky130_fd_sc_hd__xor2_1",
-        "sky130_fd_sc_hd__xor2_2",
-        "sky130_fd_sc_hd__xor2_4",
-        "sky130_fd_sc_hd__xor3_1",
-        "sky130_fd_sc_hd__xor3_2",
-        "sky130_fd_sc_hd__xor3_4"
-      ],
-      "incomplete_comparisons": 39,
+      "incomplete_cells": [],
+      "incomplete_comparisons": 0,
       "inventory_total_cells": 446,
-      "magic_valid": 407,
-      "magic_violations": 9766,
-      "observation_class": "historical raw collection; not current-main revalidation",
+      "magic_valid": 446,
+      "magic_violations": 11543,
+      "observation_class": "historical raw prefix 1..407 plus separately recorded later suffix 408..446; not a uniform-current-main claim",
       "pijl_failures": [],
-      "pijl_valid": 407,
-      "pijl_violations": 10035,
-      "reported_cells": 407,
-      "requested_cells": 407,
-      "valid_magic_cache_entries": 408
+      "pijl_valid": 446,
+      "pijl_violations": 11812,
+      "reported_cells": 446,
+      "requested_cells": 446,
+      "valid_magic_cache_entries": 446
     }
   },
   "ranking": "affected cells desc, exact one-sided locations desc, violations desc, PDK/rule asc",
@@ -3363,12 +3530,9 @@
     "ihp-sg13g2"
   ],
   "resume": {
-    "batch_size": 8,
-    "behavior": "Reuse only valid Magic entries; recompute pijl on every invocation. Next missing comparison is sky130_fd_sc_hd__sdfrtn_1 (Magic cache already valid), then 38 cells with no observations.",
-    "command": "PDK_ROOT=/opt/pdks PYTHONPATH=src uv run --no-project --with numpy python -m pijl_silicon.drc.sweep.cli run --pdk-root /opt/pdks --output evidence/drc_sweep --family sky130 --jobs 1 --batch-size 8",
-    "magic_workers_max": 2,
-    "recommended_jobs_here": 1,
-    "working_directory": "packages/pijl-silicon"
+    "coverage_complete": true,
+    "missing_cells": [],
+    "note": "No Magic resume work remains for the 759-cell inventory. Full current-source build_ledger rejects historical GF180 identity after later deck changes; this is intentional fail-closed behavior, not a coverage gap."
   },
   "schema": "pijl-silicon-drc-sweep-final-ledger/1",
   "separate_current_baseline_evidence": [
@@ -3388,7 +3552,42 @@
       "source_handoff": "silicon-drc-ihp/8672, #silicon-drc 5c95fba5da"
     }
   ],
-  "status": "EVIDENCE-ONLY PARTIAL: 720/759 comparisons complete; sky130 39/446 comparisons incomplete",
+  "status": "EVIDENCE-ONLY COMPLETE COVERAGE: 759/759 comparisons; historical rows preserved, suffix baseline separately recorded; not a stage/parity/freeze/sign-off claim",
+  "suffix_collection": {
+    "batch_sizes": [
+      8,
+      8,
+      8,
+      8,
+      7
+    ],
+    "cell_count": 39,
+    "checkpoint_commit": "89c3590985",
+    "exact_cells": 33,
+    "family": "sky130",
+    "fresh_pijl_comparisons": 39,
+    "inventory_indices_one_based": [
+      408,
+      446
+    ],
+    "magic_workers": 1,
+    "new_magic_cache_entries": 38,
+    "note": "Suffix rows are current at their recorded source/base only and are not relabeled as observations for the historical prefix.",
+    "observed_base_main": "589a78a523b95dfa81c83d1eee3cae1dd868ca7b",
+    "red_cells": [
+      "sky130_fd_sc_hd__sdfrtn_1",
+      "sky130_fd_sc_hd__sdfrtp_1",
+      "sky130_fd_sc_hd__sdfrtp_2",
+      "sky130_fd_sc_hd__sdfrtp_4",
+      "sky130_fd_sc_hd__tapvgnd2_1",
+      "sky130_fd_sc_hd__tapvgnd_1"
+    ],
+    "reused_valid_magic_cache_entries": 1,
+    "source_sha256": "7f5b82206af3cf22f22093c21628cee31b490d49dbacd263c3121e5fd0b1fb04",
+    "suffix_batch_wall_s_sum": 480.11617722197843,
+    "suffix_magic_wall_s_sum": 266.88774443097645,
+    "suffix_wall_s": 480.5503962320072
+  },
   "wall_clock": {
     "gf180mcu": {
       "all_recorded_batch_cell_slots": 229,
@@ -3411,10 +3610,25 @@
       "note": "all-recorded sums include deliberate pijl recomputation on resumed prefixes; they are not unique-cell CPU or wall times"
     },
     "sky130": {
-      "all_recorded_batch_cell_slots": 2192,
-      "all_recorded_batch_wall_s_sum": 9025.921766089989,
-      "all_recorded_batches": 274,
-      "all_recorded_magic_wall_s_sum": 3759.4862554380015,
+      "all_recorded_batch_cell_slots": 2231,
+      "all_recorded_batch_wall_s_sum": 9506.037943311967,
+      "all_recorded_batches": 279,
+      "all_recorded_magic_wall_s_sum": 4026.373999868978,
+      "completion_suffix": {
+        "batch_sizes": [
+          8,
+          8,
+          8,
+          8,
+          7
+        ],
+        "batch_wall_s_sum": 480.11617722197843,
+        "batches": 5,
+        "cell_count": 39,
+        "end_to_end_wall_s": 480.5503962320072,
+        "magic_wall_s_sum": 266.88774443097645,
+        "note": "One worker; only missing suffix cells; one valid Magic cache reused and 38 fresh Magic observations."
+      },
       "interrupted_invocation_batch_cell_slots": 408,
       "interrupted_invocation_batch_wall_s_sum": 933.7470803790202,
       "interrupted_invocation_end_to_end_wall_s": null,
