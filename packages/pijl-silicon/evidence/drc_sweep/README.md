@@ -102,3 +102,17 @@ No new mismatch groups: `diff/tap.4` remains seven cells / 156 pijl-only
 locations and `diode_2` retains `licon.5a` 16 plus `LU.2` 4. All 304 cache
 rows and the deterministic ledger were revalidated; 5 tests pass. Evidence
 only.
+
+## IHP complete 84-cell inventory (raw evidence on collection baseline)
+
+`ihp_sg13g2_complete_84.json` covers every inventory cell (84/84). The
+pijl observations were computed on product commit
+`6fc3095f340f9b8e231dfe5d24c198e96be9d06e`; later product changes on main
+are not attributed to these raw observations. Invocation wall was
+422.8441294479999 s; its eleven batch records total
+422.02941908298817 s wall and 238.30874500596838 s Magic wall. Magic valid
+84/84, pijl valid 84/84, exact 83, one raw RED, unknown/failure 0; Magic 0
+and pijl 7 violations. The two raw groups affect only `sg13g2_sdfbbp_1`:
+pijl-only `V1.a + 2 * M2.c` (6 locations) and `M2.c1 - M2.c` (1 location).
+All exact boxes are retained. All 84 cache payloads and the ledger were
+revalidated; 5 tests pass. Evidence only, not a rule diagnosis.
