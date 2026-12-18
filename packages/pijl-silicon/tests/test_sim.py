@@ -1577,10 +1577,13 @@ def test_real_sky130_enabled_flipflop_preroll_really_captures_zero():
 
 
 @pytest.mark.slow
-@pytest.mark.xfail(strict=True, reason=(
-    "unresolved real level-shifter RED: declared rails are supplied, but all "
-    "three isowell families still converge to X for both input vectors"))
 def test_real_sky130_declared_level_shifter_supplies_are_not_floating():
+    # The declared-rail check is now a passing regression.  The frozen
+    # oracle-generated sky130 ngspice DC controls for the three cells give
+    # [0.0, 3.3] V, the same digitized levels as this real-cell matrix.  Keep
+    # the check itself unchanged; removing the stale strict XFAIL does not
+    # broaden it into a family-parity claim.  See sim/RESOLVED-lpflow-lsbuf-
+    # lh-isowell-4.md and the sky130 isowell section of OPEN-QUESTIONS.md.
     """Liberty voltage_map declares the nonstandard SPICE supply pin names."""
     for family in ("lpflow_lsbuf_lh_hl_isowell_tap", "lpflow_lsbuf_lh_isowell",
                    "lpflow_lsbuf_lh_isowell_tap"):
