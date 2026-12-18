@@ -6,9 +6,12 @@ not run.  The layout side is the SPICE written by pijl-silicon's own extractor
 from the routed GDS.  The GF180 reference side is the installed standard-cell
 transistor definition plus the logical wrapper already defined independently
 in ``routed_lvs.py``.  Sky130 and IHP references are selected verbatim from
-the installed libraries; their thin wrappers encode only the declared DEF
-port-to-cell-pin order, not an extracted netlist.  Routed DEF and GDS are both generated and hashed; no DEF
-pin alias, case-folding, netlist rewrite, or setup-file modification is used.
+the installed libraries; their thin wrappers bind each installed child pin to
+the design-declared top port through the design's own explicit nets, not an
+extracted netlist.  The ``physical.pin_map`` ``out`` key is only a generic
+cell-port alias: it is not a declared top-level port name and is never used as
+one.  Routed DEF and GDS are both generated and hashed; no DEF pin alias,
+case-folding, netlist rewrite, or setup-file modification is used.
 
 The positive comparison must meet layout_verification's strict native-netgen
 predicate.  A second comparison removes one real transistor from the installed
@@ -78,8 +81,46 @@ def _selected_subckt(source: Path, cell: str, destination: Path) -> None:
     destination.write_text(text[match.start():match.start() + end.end()] + "\n", encoding="utf-8")
 
 
+def _declared_pin_bindings(design_source: dict[str, Any], cell_id: str,
+                           child_pins: Sequence[str], *,
+                           supply_pins: Sequence[str] = ()) -> dict[str, str]:
+    """Bind installed child pins to source-declared top ports, fail closed.
+
+    The binding comes only from the design source's declared ``inputs`` /
+    ``outputs`` and its explicit driver/load nets.  It never reads the pijl
+    extractor's output, never case-folds, and never substitutes the generic
+    ``physical.pin_map`` ``out`` alias for a top-level port name.
+    """
+    ports = [port["name"] for port in
+             list(design_source.get("inputs", [])) + list(design_source.get("outputs", []))]
+    if len(ports) != len(set(ports)) or not ports:
+        raise ValueError("design top-level port declarations are empty or duplicated")
+    binding: dict[str, str] = {}
+    for pin in child_pins:
+        hits: set[str] = set()
+        for net in design_source.get("nets", []):
+            endpoints = list(net.get("drivers", [])) + list(net.get("loads", []))
+            on_cell = any(endpoint.get("cell") == cell_id
+                          and endpoint.get("pin") == pin for endpoint in endpoints)
+            if not on_cell:
+                continue
+            for endpoint in endpoints:
+                if "cell" not in endpoint and endpoint.get("pin") in ports:
+                    hits.add(endpoint["pin"])
+        if not hits and pin in supply_pins:
+            continue
+        if len(hits) != 1:
+            raise ValueError(
+                f"child pin {pin!r} does not have exactly one declared top-port "
+                f"binding in the design source: {sorted(hits)!r}")
+        binding[pin] = next(iter(hits))
+    return binding
+
+
 def materialize_family_reference(design: str, family: str, workspace: Path, *,
-                                 pdk_root: Path) -> tuple[Path, dict[str, Any]]:
+                                 pdk_root: Path,
+                                 design_source: dict[str, Any] | None = None
+                                 ) -> tuple[Path, dict[str, Any]]:
     """Materialize the thin logical wrapper and exact installed child SPICE."""
     if family == "gf180mcu":
         return materialize_reference(design, workspace, pdk_root=pdk_root)
@@ -92,24 +133,66 @@ def materialize_family_reference(design: str, family: str, workspace: Path, *,
     destination = workspace / f"{design}.reference.spc"
     selected = workspace / f"installed-{child}.cdl"
     _selected_subckt(source, child, selected)
-    if family == "sky130":
-        pins = ("a", "VSS", "VSS", "VDD", "VDD", "out")
-    elif family == "ihp-sg13g2":
-        pins = ("out", "a", "VDD", "VSS")
-    else:
-        raise ValueError(f"no independent reference for {family}")
+    if not isinstance(design_source, dict):
+        raise ValueError(
+            "source-declared design is required for independent pin identity")
+    child_id = design_source["cells"][0]["id"]
+    selected_text = selected.read_text(encoding="utf-8")
+    child_decl = next(line for line in selected_text.splitlines()
+                      if re.match(r"(?i)^\s*\.subckt\s", line)).split()
+    child_pins = child_decl[2:]
+    if not child_pins:
+        raise ValueError(f"installed child {child!r} declares no pins")
+    # Independent electrical supply bindings are explicit per family.  Only
+    # signal identity is inferred, and only from the design's declared nets.
+    supplies = {
+        "sky130": {"VGND": "VSS", "VNB": "VSS", "VPB": "VDD", "VPWR": "VDD",
+                   "VDD": "VDD", "VSS": "VSS"},
+        "ihp-sg13g2": {"VDD": "VDD", "VSS": "VSS"},
+    }[family]
+    binding = _declared_pin_bindings(design_source, child_id, child_pins,
+                                     supply_pins=tuple(supplies))
+    # Bind every installed child pin in its own declared order.  Supply pins
+    # use the design's declared supply net names, which are also the routed
+    # DEF power/ground pin names; no positional signal list is hardcoded here.
+    unknown_supplies = set(supplies).intersection(binding)
+    if unknown_supplies:
+        raise ValueError(f"supply pins unexpectedly bound as signals: {sorted(unknown_supplies)!r}")
+    pins = tuple(supplies[pin] if pin in supplies else binding[pin]
+                 for pin in child_pins)
+    logical_ports: list[str] = []
+    for port in list(design_source.get("inputs", [])) + list(design_source.get("outputs", [])):
+        if port["name"] not in logical_ports:
+            logical_ports.append(port["name"])
+    for supply in ("VDD", "VSS"):
+        if supply not in logical_ports:
+            logical_ports.append(supply)
+    if set(pins) != set(logical_ports):
+        raise ValueError(
+            f"wrapper terminals {sorted(set(pins))!r} do not equal declared "
+            f"top ports/supplies {sorted(logical_ports)!r}")
     instance = workspace / f"{design}.instance.cdl"
     instance.write_text("X_i_0 " + " ".join(pins) + " " + child + "\n", encoding="utf-8")
+    wrapper = (f".subckt {design} " + " ".join(logical_ports) + "\n"
+               + instance.read_text(encoding="utf-8")
+               + f".ends {design}\n")
     with destination.open("w", encoding="utf-8") as output:
-        output.write(f".subckt {design} a out VDD VSS\n")
-        output.write(instance.read_text(encoding="utf-8"))
-        output.write(f".ends {design}\n")
+        output.write(wrapper)
         output.write(selected.read_text(encoding="utf-8"))
     provenance = {
         "reference_library": str(source), "reference_sha256": sha256(source),
         "installed_child": child, "instance_child": child,
         "selected_child_sha256": sha256(selected),
         "instance_sha256": sha256(instance), "reference_sha256_materialized": sha256(destination),
+        "wrapper": wrapper,
+        "pin_identity": {
+            "source": "design-declared inputs/outputs and explicit nets",
+            "child_declaration": " ".join(child_decl),
+            "child_pin_to_top_port": binding,
+            "child_supply_to_top_net": supplies,
+            "instance_nets": list(pins),
+            "top_ports": logical_ports,
+        },
     }
     for key in ("ref", "child", "inst"):
         provenance.pop(key, None)
@@ -215,7 +298,8 @@ def generate_and_compare(design_path: Path, family: str, seed: int,
                              spice_output=extracted_spice,
                              json_output=extraction_json)
     reference, provenance = materialize_family_reference(design, family, workspace,
-                                                          pdk_root=pdk_root)
+                                                          pdk_root=pdk_root,
+                                                          design_source=design_source)
     comparison = compare_routed(reference, extracted_spice, design, family,
                                 workspace / "netgen", netgen=netgen,
                                 pdk_root=pdk_root)

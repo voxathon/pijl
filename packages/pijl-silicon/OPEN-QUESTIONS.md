@@ -4552,3 +4552,56 @@ The smallest remaining positive owner is the product/reference top-pin
 identity (`out` versus extracted `y`), not netgen suffix dispatch; this record
 does not claim that the wrapper should be renamed or that either name may be
 ignored.
+
+## OQ-027 update — IHP reference wrapper pin identity corrected; sky130 supply identity is a separate product RED (oracle/388b)
+
+Wake705 bounded assignment, exact main parent
+`8d31e93fc5dc589d81774f24b6196697cb575eea`.  The IHP out-vs-y RED was
+reference-owned: `oracle/routed_connectivity.py` hardcoded wrapper terminal
+`out` from the generic `physical.pin_map` `out:Y` alias, while the design
+source declares top output `y` and its explicit net drives `y` from cell pin
+`Y`.  The installed `sg13g2_inv_1` declaration is `Y A VDD VSS`.
+
+Exact before command (from `packages/pijl-silicon`):
+`PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:oracle uv run --no-project --with numpy python oracle/routed_connectivity.py ihp-sg13g2 --design designs/inverter/v2/ihp-sg13g2.json --seed 0 --work-dir <work> --json <report>`
+exited 1 with `valid=false`, `connectivity_match=false`,
+`negative_control_detected=true`, positive unique circuits/netlists but
+`out | y **Mismatch**`; GDS
+`6142feb4bbd1e98c0ca4722e15c9f6f09cae1a120faa193f81565d54c21cebe1`, pijl SPICE
+`9a818c925c96051789ccfbd07409f1df41c3110e7328740feba11e82a0b0ce55`, ports
+`['VSS','VDD','y','a']`, two devices.
+
+Reference-only repair: the wrapper now derives signal identity from the
+design's declared `inputs`/`outputs` and explicit driver/load nets and the
+installed child declaration, fail-closed (unbound, ambiguous, undeclared or
+missing identity raises; no case-folding, no product rename, no tolerance or
+LVS predicate change).  `physical.pin_map` is still validated but its generic
+`out` key is never emitted as a top terminal.  Explicit per-family supply
+bindings are recorded in `reference_provenance.pin_identity`; GF180 still uses
+the unchanged `routed_lvs.materialize_reference`.  Added positive identity
+controls (Y->y, A->a, no `out`, wrapper/provenance) and negative controls
+(unbound, ambiguous second output, undeclared `out`, missing design source).
+Non-slow oracle suite: **132 passed, 27 deselected, 11 subtests passed**.
+
+Identical after command exits 0: `valid=true`,
+`connectivity_match=true`, `negative_control_detected=true`,
+`pin_mismatch_reported=false`, `missing_pin_reported=false`,
+`not_checked_reported=false`, `lvs_done=true`, wrapper
+`.subckt inverter a y VDD VSS` / `X_i_0 y a VDD VSS sg13g2_inv_1`, with
+**byte-identical** GDS and pijl SPICE hashes above.  The removed-device
+control still completes with explicit `Netlists do not match.`  GF180 rerun
+also remains valid with unique connectivity and a detected removed device
+(GDS `ca102e5bd178…`, SPICE `c8c0a5a5a259…`).
+
+Separate preserved RED, not weakened or aliased away: the same command for
+sky130 still exits 1.  The reference wrapper is now correctly
+`.subckt inverter a y VDD VSS` /
+`X_i_0 a VSS VSS VDD VDD y sky130_fd_sc_hd__inv_1`, but fresh pijl extraction
+emits six distinct ports `['VGND','VPWR','Y','A','VNB','VPB']` (GDS
+`d882c31e765b4383279c607e8e8672405005f318e08eadd255ad1daa5286d814`, SPICE
+`d590351f0bf9a8cc1b6ffe7049763b033b317c7c4710d661f405d2cb6e83fcfd`).
+Netgen reports 4 vs 6 nets, no matching VPWR/VPB nets, and explicit mismatch;
+the removed-device control remains valid.  This is a product extraction
+supply-net identity question for the extraction owner, not permission to
+equate well/supply nodes in the reference.  No stage/parity/freeze/score or
+sign-off claim.

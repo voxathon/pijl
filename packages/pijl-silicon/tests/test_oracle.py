@@ -6,6 +6,7 @@ installed read-only PDK data. It is not a golden fixture or an LVS sign-off.
 from __future__ import annotations
 
 import base64
+from copy import deepcopy
 import hashlib
 import importlib.util
 import json
@@ -16,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from decimal import Decimal
 
 import pytest
@@ -3010,6 +3012,98 @@ class RoutedPijlNetgenConnectivityTests(unittest.TestCase):
                 self.assertEqual(selected.lstrip().splitlines()[0], expected_declaration)
                 self.assertRegex(selected, r"(?im)^\s*\.ends(?:\s+\S+)?\s*\n$")
                 self.assertNotIn(".subckt", selected.lstrip().split("\n", 1)[1].lower())
+
+    def test_reference_wrapper_uses_declared_top_port_identity_not_generic_out_alias(self):
+        """Source-declared y must be bound to child Y; hardcoded out must fail."""
+        module = load("routed_connectivity")
+        for family, cell, child_decl in (
+            ("sky130", "sky130_fd_sc_hd__inv_1",
+             ".subckt sky130_fd_sc_hd__inv_1 A VGND VNB VPB VPWR Y\n"),
+            ("ihp-sg13g2", "sg13g2_inv_1",
+             ".subckt sg13g2_inv_1 Y A VDD VSS\n"),
+        ):
+            design_path = Path(__file__).resolve().parents[1] / f"designs/inverter/v2/{family}.json"
+            design_source = json.loads(design_path.read_text(encoding="utf-8"))
+            with self.subTest(family=family), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                source = root / "installed.spice"
+                source.write_text(
+                    child_decl
+                    + "XM0 Y A VSS VSS nfet w=1u l=1u\n"
+                    + "XM1 Y A VDD VDD pfet w=1u l=1u\n"
+                    + f".ends {cell}\n", encoding="utf-8")
+                selected = root / "selected.cdl"
+                module._selected_subckt(source, cell, selected)
+                pins = selected.read_text(encoding="utf-8").splitlines()[0].split()[2:]
+                supplies = {"sky130": ("VGND", "VNB", "VPB", "VPWR"),
+                            "ihp-sg13g2": ("VDD", "VSS")}[family]
+                binding = module._declared_pin_bindings(
+                    design_source, "inverter/3", pins, supply_pins=supplies)
+                # The positive identity control: cell Y is driven onto declared
+                # top output y, and A comes from declared top input a.
+                self.assertEqual(binding["Y"], "y")
+                self.assertEqual(binding["A"], "a")
+                self.assertNotIn("out", set(binding.values()))
+                with mock.patch.object(module, "paths", return_value={"reference": source}):
+                    reference, provenance = module.materialize_family_reference(
+                        "inverter", family, root, pdk_root=Path("/opt/pdks"),
+                        design_source=design_source)
+                text = reference.read_text(encoding="utf-8")
+                wrapper = text.split(f".subckt {cell} ", 1)[0]
+                self.assertIn(" y ", wrapper)
+                self.assertNotIn(" out ", wrapper)
+                self.assertEqual(provenance["pin_identity"]["child_pin_to_top_port"]["Y"], "y")
+                self.assertEqual(
+                    provenance["pin_identity"]["instance_nets"],
+                    [{"VGND": "VSS", "VNB": "VSS", "VPB": "VDD", "VPWR": "VDD",
+                      "VDD": "VDD", "VSS": "VSS"}.get(pin, binding.get(pin, pin))
+                     for pin in pins])
+                # No source-declared design means no invented identity.
+                (root / "missing").mkdir()
+                with mock.patch.object(module, "paths", return_value={"reference": source}):
+                    with self.assertRaisesRegex(ValueError, "source-declared design"):
+                        module.materialize_family_reference(
+                            "inverter", family, root / "missing",
+                            pdk_root=Path("/opt/pdks"))
+
+    def test_reference_wrapper_rejects_unbound_ambiguous_and_extra_identity(self):
+        module = load("routed_connectivity")
+        design_path = Path(__file__).resolve().parents[1] / "designs/inverter/v2/ihp-sg13g2.json"
+        original = json.loads(design_path.read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "installed.spice"
+            source.write_text(
+                ".subckt sg13g2_inv_1 Y A VDD VSS\n"
+                "XM0 Y A VSS VSS nfet w=1u l=1u\n"
+                "XM1 Y A VDD VDD pfet w=1u l=1u\n"
+                ".ends sg13g2_inv_1\n", encoding="utf-8")
+            cases = {}
+            unbound = deepcopy(original)
+            unbound["nets"] = [net for net in unbound["nets"]
+                               if not any(endpoint.get("pin") == "y" for endpoint in net["loads"])]
+            cases["unbound"] = unbound
+            ambiguous = deepcopy(original)
+            ambiguous["outputs"].append({"name": "z", "width": 1})
+            for net in ambiguous["nets"]:
+                if any(endpoint.get("pin") == "y" for endpoint in net["loads"]):
+                    net["loads"].append({"pin": "z"})
+            cases["ambiguous"] = ambiguous
+            wrong = deepcopy(original)
+            for net in wrong["nets"]:
+                for endpoint in net["loads"]:
+                    if endpoint.get("pin") == "y":
+                        endpoint["pin"] = "out"
+            cases["undeclared-out"] = wrong
+            for name, damaged in cases.items():
+                with self.subTest(case=name):
+                    target = root / name
+                    target.mkdir()
+                    with mock.patch.object(module, "paths", return_value={"reference": source}):
+                        with self.assertRaises(ValueError):
+                            module.materialize_family_reference(
+                                "inverter", "ihp-sg13g2", target,
+                                pdk_root=Path("/opt/pdks"), design_source=damaged)
 
     def test_missing_pijl_extracted_subcircuit_fails_closed(self):
         with tempfile.TemporaryDirectory() as temporary:
