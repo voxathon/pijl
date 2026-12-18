@@ -31,10 +31,10 @@ def build() -> dict:
     # role, tools, families, reproduction, disposition. Commands run in package root.
     specs = {
         "cell_drc_matrix.py": ("executable oracle script", ["Magic"], FAMILIES,
-            c('python3 oracle/cell_drc_matrix.py --pdk-root /opt/pdks --family gf180mcu --work "$(mktemp -d /tmp/oracle-cell-matrix.XXXXXX)"'),
+            c('python3 oracle/cell_drc_matrix.py --pdk-root /opt/pdks gf180mcu --output-dir "$(mktemp -d /tmp/oracle-cell-matrix.XXXXXX)"'),
             "Full-cell comparison; cached observations may be RED. Uses cell_drc_matrix.json and Magic plus pijl DRC."),
         "compare_cell_drc.py": ("executable oracle script", ["Magic"], FAMILIES,
-            c('python3 oracle/compare_cell_drc.py --pdk-root /opt/pdks --family gf180mcu --cell gf180mcu_fd_sc_mcu7t5v0__inv_1 --evidence-dir "$(mktemp -d /tmp/oracle-cell-drc.XXXXXX)" --json /tmp/oracle-cell-drc-summary.json'),
+            c('python3 oracle/compare_cell_drc.py --pdk-root /opt/pdks --output /tmp/oracle-cell-drc-summary.json gf180mcu gf180mcu_fd_sc_mcu7t5v0__inv_1'),
             "Strict two-sided cell DRC comparator; nonzero means disagreement. Current ours() already forwards contact_images through DrcLayerMapping."),
         "environment.py": ("executable oracle support module", [], FAMILIES,
             "python3 -c 'import sys; sys.path.insert(0,\"oracle\"); import environment; print(environment.INSTALLED)'",
@@ -46,7 +46,7 @@ def build() -> dict:
             c('W="$(mktemp -d /tmp/oracle-extract-probe.XXXXXX)" && python3 oracle/extraction_probe.py --pdk-root /opt/pdks --output "$W/report.json"'),
             "Diagnostic device/connectivity comparison; nonzero means disagreement."),
         "extraction_rc_probe.py": ("executable oracle diagnostic script", ["Magic"], ["gf180mcu"],
-            c('W="$(mktemp -d /tmp/oracle-extract-rc.XXXXXX)" && uv run --no-project --with numpy python3 oracle/extraction_rc_probe.py --pdk-root /opt/pdks --work "$W" --json "$W/report.json"'),
+            c('W="$(mktemp -d /tmp/oracle-extract-rc.XXXXXX)" && uv run --no-project --with numpy python3 oracle/extraction_rc_probe.py --pdk-root /opt/pdks --output "$W/report.json"'),
             "DIAGNOSTIC/EXPECTED RED: nonzero denotes an unagreed RC comparison."),
         "gf180_liberty_characterization.py": ("executable oracle diagnostic script", ["ngspice"], ["gf180mcu"],
             c('W="$(mktemp -d /tmp/oracle-lib-char.XXXXXX)" && uv run --no-project --with numpy python3 oracle/gf180_liberty_characterization.py --pdk-root /opt/pdks --work "$W" --json "$W/report.json"'),
@@ -55,10 +55,10 @@ def build() -> dict:
             c('W="$(mktemp -d /tmp/oracle-lib-pex.XXXXXX)" && uv run --no-project --with numpy python3 oracle/gf180_liberty_pex_control.py --pdk-root /opt/pdks --work "$W" --json "$W/report.json"'),
             "DIAGNOSTIC ONLY: preserved historical PEX input; incomplete crossings remain RED/incomplete."),
         "gf180_resolved_controls_v1.py": ("executable golden-fixture companion", ["Magic", "netgen-lvs"], ["gf180mcu"],
-            c('W="$(mktemp -d /tmp/oracle-resolved-controls.XXXXXX)" && python3 oracle/gf180_resolved_controls_v1.py materialize --source designs/inverter/v2/gf180mcu.reference.cdl --output-dir "$W/package" --manifest "$W/provenance.json" && python3 oracle/gf180_resolved_controls_v1.py compare --package-dir "$W/package" --gds /tmp/CALLER_INVERTER_GDS --evidence-dir "$W/evidence"'),
+            c('W="$(mktemp -d /tmp/oracle-resolved-controls.XXXXXX)" && python3 oracle/gf180_resolved_controls_v1.py materialize --source oracle/gf180_inverter_resolved_v1.reference.cdl --output-dir "$W/package" --manifest "$W/provenance.json" && python3 oracle/gf180_resolved_controls_v1.py compare --package-dir "$W/package" --gds /tmp/CALLER_INVERTER_GDS --evidence-dir "$W/evidence"'),
             "Golden package producer plus real Magic/netgen comparison. Caller must supply matching inverter GDS at /tmp/CALLER_INVERTER_GDS; checked-in package has no routed.gds."),
         "gf180_resolved_short_control_v1.py": ("executable golden-fixture companion", ["netgen-lvs"], ["gf180mcu"],
-            c('W="$(mktemp -d /tmp/oracle-resolved-short.XXXXXX)" && python3 oracle/gf180_resolved_short_control_v1.py materialize --source oracle/gf180_inverter_resolved_controls_v1/positive.reference.cdl --output-dir "$W/package" --manifest "$W/provenance.json" && python3 oracle/gf180_resolved_short_control_v1.py compare --package-dir "$W/package" --extracted /tmp/CALLER_MAGIC_EXTRACTION.spice --evidence-dir "$W/evidence"'),
+            c('W="$(mktemp -d /tmp/oracle-resolved-short.XXXXXX)" && python3 oracle/gf180_resolved_short_control_v1.py materialize --source oracle/gf180_inverter_resolved_v1.reference.cdl --output-dir "$W/package" --manifest "$W/provenance.json" && python3 oracle/gf180_resolved_short_control_v1.py compare --package-dir "$W/package" --extracted /tmp/CALLER_MAGIC_EXTRACTION.spice --evidence-dir "$W/evidence"'),
             "Negative control requires caller extraction; expected rc=1 when explicit mismatch is detected. Not a pass fixture."),
         "gf180_resolved_reference_v1.py": ("executable golden-fixture companion", [], ["gf180mcu"],
             c('W="$(mktemp -d /tmp/oracle-resolved-reference.XXXXXX)" && python3 oracle/gf180_resolved_reference_v1.py --reference designs/inverter/v2/gf180mcu.reference.cdl --output "$W/reference.cdl" --manifest "$W/manifest.json"'),
@@ -68,7 +68,7 @@ def build() -> dict:
             "DIAGNOSTIC ONLY: requires caller-supplied matching hierarchical reference and Magic extraction; explicit removed-device negative control; not acceptance."),
         "irsim_probe.py": ("executable oracle diagnostic script", ["IRSIM"], FAMILIES,
             c('W="$(mktemp -d /tmp/oracle-irsim.XXXXXX)" && DISPLAY=:99 python3 oracle/irsim_probe.py --pdk-root /opt/pdks gf180mcu --evidence-dir "$W"'),
-            "DIAGNOSTIC/EXPECTED UNSUPPORTED for gf180mcu and ihp-sg13g2 (OQ-008): no installed IRSIM .prm deck. sky130 uses DISPLAY=:99."),
+            "GF180/IHP EXPECTED UNSUPPORTED (OQ-008, no .prm); sky130 has an installed deck. All rows use DISPLAY=:99."),
         "layout_diagnostics.py": ("executable oracle support module", [], FAMILIES,
             "python3 -c 'import sys; sys.path.insert(0,\"oracle\"); import layout_diagnostics; print(\"parser import complete\")'",
             "Parser support only; no external oracle process."),
@@ -76,11 +76,11 @@ def build() -> dict:
             c('W="$(mktemp -d /tmp/oracle-layout.XXXXXX)" && python3 oracle/layout_verification.py --pdk-root /opt/pdks --family gf180mcu --evidence-dir "$W"'),
             "Real GDS/reference driver; strict positive and removed-device controls, nonzero on DRC/LVS failure."),
         "magic_cell_rc.py": ("executable oracle diagnostic script", ["Magic"], ["gf180mcu"],
-            c('python3 oracle/magic_cell_rc.py --pdk-root /opt/pdks --family gf180mcu --cell gf180mcu_fd_sc_mcu7t5v0__inv_1'),
+            c('python3 oracle/magic_cell_rc.py --pdk-root /opt/pdks --family gf180mcu --cell gf180mcu_fd_sc_mcu7t5v0__inv_1 --evidence-dir "$(mktemp -d /tmp/oracle-cell-rc.XXXXXX)" --output /tmp/oracle-cell-rc.json'),
             "Real-cell RC probe; nonzero denotes mismatch."),
         "magic_drc.py": ("executable oracle diagnostic script", ["Magic"], FAMILIES,
-            c('W="$(mktemp -d /tmp/oracle-magic-drc.XXXXXX)" && python3 oracle/magic_drc.py --pdk-root /opt/pdks --family gf180mcu --gds oracle/wake635_physical_ladder/inputs/half_adder.v2.seed23.gds --cell half_adder --json "$W/report.json"'),
-            "Known-RED replay: retained half_adder has 20 Magic violations; nonzero is expected and is not acceptance."),
+            c('W="$(mktemp -d /tmp/oracle-magic-drc.XXXXXX)" && python3 oracle/magic_drc.py --pdk-root /opt/pdks --pdk gf180mcu --evidence-dir "$W"'),
+            "Bare-cell clean/known-error DRC controls only; this is not the retained 20-violation routed half_adder physical ladder and is not acceptance."),
         "magic_ext_connectivity.py": ("executable oracle diagnostic script", [], ["gf180mcu"],
             c('python3 oracle/magic_ext_connectivity.py oracle/magic_ext_half_adder_supply_short_v1/*.ext --top half_adder --json /tmp/oracle-half-ext-connectivity.json'),
             "DIAGNOSTIC/EXPECTED RED: parses retained Magic .ext files; detects historical supply short. Drives no external process itself."),
@@ -90,11 +90,11 @@ def build() -> dict:
         "magic_probe.py": ("executable oracle diagnostic script", ["Magic"], FAMILIES,
             c('W="$(mktemp -d /tmp/oracle-magic-probe.XXXXXX)" && python3 oracle/magic_probe.py --pdk-root /opt/pdks gf180mcu --evidence-dir "$W"'),
             "Installed PDK compatibility probe, not a golden DRC result."),
-        "mapped_register_file_ngspice.py": ("executable oracle diagnostic script", ["ngspice"], FAMILIES,
-            c('W="$(mktemp -d /tmp/oracle-regfile.XXXXXX)" && python3 oracle/mapped_register_file_ngspice.py --family gf180mcu --work "$W" --json "$W/report.json"'),
-            "DIAGNOSTIC: independent mapped design simulation; disagreement stays RED. IHP additionally requires /opt/ihp-osdi."),
+        "mapped_register_file_ngspice.py": ("executable oracle diagnostic script", ["ngspice"], ["gf180mcu", "sky130"],
+            c('python3 oracle/mapped_register_file_ngspice.py designs/register_file/v3/gf180mcu.json /tmp/CALLER_COMPLETE_EVENTS.json --report "$W/report.json" --evidence "$W/evidence"'),
+            "DIAGNOSTIC: requires caller-supplied integer-valued complete events; disagreement stays RED. IHP uses separate KLU adapter register_file_solver.py."),
         "netgen_controls.py": ("executable oracle diagnostic script", ["netgen-lvs"], ["gf180mcu"],
-            c('W="$(mktemp -d /tmp/oracle-netgen-controls.XXXXXX)" && python3 oracle/netgen_controls.py --work "$W"'),
+            c('W="$(mktemp -d /tmp/oracle-netgen-controls.XXXXXX)" && python3 oracle/netgen_controls.py gf180mcu --evidence-dir "$W"'),
             "Positive plus short/open/removed-device sensitivity controls; expected negative verdicts are not physical LVS passes."),
         "netgen_probe.py": ("executable oracle diagnostic script", ["netgen-lvs"], FAMILIES,
             c('W="$(mktemp -d /tmp/oracle-netgen-probe.XXXXXX)" && python3 oracle/netgen_probe.py --pdk-root /opt/pdks gf180mcu --evidence-dir "$W"'),
@@ -103,13 +103,13 @@ def build() -> dict:
             c('W="$(mktemp -d /tmp/oracle-netlist-ladder.XXXXXX)" && python3 oracle/netlist_lvs_ladder.py --family gf180mcu --design designs/inverter/v2/gf180mcu.json --evidence-dir "$W"'),
             "Mapped-netlist adapter control only; NOT physical/routed LVS."),
         "ngspice_cell_dc.py": ("executable oracle diagnostic script", ["ngspice"], FAMILIES,
-            c('W="$(mktemp -d /tmp/oracle-cell-dc.XXXXXX)" && python3 oracle/ngspice_cell_dc.py --pdk-root /opt/pdks --family gf180mcu --kind inv --evidence-dir "$W"'),
+            c('W="$(mktemp -d /tmp/oracle-cell-dc.XXXXXX)" && python3 oracle/ngspice_cell_dc.py --pdk-root /opt/pdks --family gf180mcu --cell gf180mcu_fd_sc_mcu7t5v0__inv_1 --input I --vector I=0 --vector I=1 --observe ZN --evidence "$W" --report "$W/report.json"'),
             "Independent real-cell DC truth; IHP additionally requires /opt/ihp-osdi."),
         "ngspice_probe.py": ("executable oracle diagnostic script", ["ngspice"], FAMILIES,
             c('W="$(mktemp -d /tmp/oracle-ngspice-probe.XXXXXX)" && python3 oracle/ngspice_probe.py --pdk-root /opt/pdks gf180mcu --evidence-dir "$W"'),
             "Installed-model compatibility probe; IHP additionally requires /opt/ihp-osdi."),
         "ngspice_transient.py": ("executable oracle diagnostic script", ["ngspice"], FAMILIES,
-            c('W="$(mktemp -d /tmp/oracle-transient.XXXXXX)" && python3 oracle/ngspice_transient.py --pdk-root /opt/pdks --family gf180mcu --kind inv --work "$W" --json "$W/report.json"'),
+            c('W="$(mktemp -d /tmp/oracle-transient.XXXXXX)" && python3 oracle/ngspice_transient.py observe --pdk-root /opt/pdks --family gf180mcu --cell gf180mcu_fd_sc_mcu7t5v0__inv_1 --input I --event I=0 --event I=1 --observe ZN --event-period 10e-9 --sample-offset 8e-9 --evidence "$W" --report "$W/report.json"'),
             "Independent transient reference; IHP additionally requires /opt/ihp-osdi."),
         "physical_lvs_ladder.py": ("executable oracle diagnostic script", ["Magic", "netgen-lvs"], ["gf180mcu"],
             c('W="$(mktemp -d /tmp/oracle-physical-ladder.XXXXXX)" && uv run --no-project --with numpy python3 oracle/physical_lvs_ladder.py --gds oracle/wake635_physical_ladder/inputs/half_adder.v2.seed23.gds --design designs/half_adder/v2/gf180mcu.json --routed-def oracle/wake635_physical_ladder/inputs/half_adder.v2.seed23.routed.def --evidence-dir "$W/evidence" --json "$W/report.json"'),
@@ -120,9 +120,9 @@ def build() -> dict:
         "routed_alias_netgen.py": ("executable oracle support module", ["netgen-lvs"], ["gf180mcu"],
             c('W="$(mktemp -d /tmp/oracle-routed-alias.XXXXXX)" && uv run --no-project --with numpy python3 oracle/routed_lvs.py inverter --gds evidence/route/GF180_EXACT_GDS_DISPOSITION_EVIDENCE/run2/inverter/inverter.gds --routed-def evidence/route/GF180_EXACT_GDS_DISPOSITION_EVIDENCE/run2/inverter/routed.def --evidence-dir "$W" --json "$W/report.json"'),
             "Support module, no standalone CLI. Consumer command may be RED: strict LVS is never converted to a pass by explicit aliases."),
-        "routed_connectivity.py": ("executable oracle support module", [], ["gf180mcu"],
-            "python3 -c 'import sys; sys.path.insert(0,\"oracle\"); import routed_connectivity; print(\"parser import complete\")'",
-            "Connectivity parser support only; no standalone CLI or external process."),
+        "routed_connectivity.py": ("executable oracle diagnostic script", ["netgen-lvs"], ["gf180mcu"],
+            c('W="$(mktemp -d /tmp/oracle-routed-connectivity.XXXXXX)" && uv run --no-project --with numpy python3 oracle/routed_connectivity.py gf180mcu --design designs/inverter/v2/gf180mcu.json --seed 0 --work-dir "$W" --json "$W/report.json"'),
+            "Bounded routed connectivity plus pijl-SPICE/netgen observation; not Magic extraction or physical LVS acceptance."),
         "routed_lvs.py": ("executable oracle diagnostic script", ["Magic", "netgen-lvs"], ["gf180mcu"],
             c('W="$(mktemp -d /tmp/oracle-routed-lvs.XXXXXX)" && uv run --no-project --with numpy python3 oracle/routed_lvs.py inverter --gds evidence/route/GF180_EXACT_GDS_DISPOSITION_EVIDENCE/run2/inverter/inverter.gds --routed-def evidence/route/GF180_EXACT_GDS_DISPOSITION_EVIDENCE/run2/inverter/routed.def --evidence-dir "$W" --json "$W/report.json"'),
             "EXPECTED RED where DRC/LVS mismatch remains; explicit aliases never relax strict top-level LVS."),
@@ -142,7 +142,7 @@ def build() -> dict:
             c('W="$(mktemp -d /tmp/oracle-sta.XXXXXX)" && python3 oracle/sta_ngspice.py reference clkinv --evidence-dir "$W"'),
             "Official independent OQ-017 reference mode. Comparison tolerances remain unchanged and existing comparison RED is not closed."),
         "sta_waveform_diagnostic.py": ("executable oracle diagnostic script", ["ngspice"], ["gf180mcu"],
-            c('W="$(mktemp -d /tmp/oracle-sta-wave.XXXXXX)" && python3 oracle/sta_waveform_diagnostic.py --pdk-root /opt/pdks --work "$W" --json "$W/report.json"'),
+            c('W="$(mktemp -d /tmp/oracle-sta-wave.XXXXXX)" && python3 oracle/sta_waveform_diagnostic.py --pdk-root /opt/pdks --evidence-dir "$W" --output "$W/report.json"'),
             "DIAGNOSTIC ONLY/OQ-017: never agreement evidence; do not use to reopen authorized skip or alter tolerances."),
         "transistor_truth_probe.py": ("executable oracle diagnostic script", ["ngspice"], FAMILIES,
             c('W="$(mktemp -d /tmp/oracle-truth.XXXXXX)" && python3 oracle/transistor_truth_probe.py --pdk-root /opt/pdks gf180mcu'),
@@ -165,12 +165,29 @@ def build() -> dict:
         rows.append(row)
 
     for family in FAMILIES:
+        cells = {"gf180mcu": {"inv": "gf180mcu_fd_sc_mcu7t5v0__inv_1", "I": "I", "out": "ZN"},
+                 "sky130": {"inv": "sky130_fd_sc_hd__inv_1", "I": "A", "out": "Y"},
+                 "ihp-sg13g2": {"inv": "sg13g2_inv_1", "I": "A", "out": "Y"}}[family]
         for name in sorted(specs):
             role, tools, families, reproduction, notes = specs[name]
             if family in families:
+                reproduction = reproduction.replace("gf180mcu_fd_sc_mcu7t5v0__inv_1", cells["inv"])
+                if name not in ("gf180_resolved_controls_v1.py", "gf180_resolved_reference_v1.py", "gf180_resolved_short_control_v1.py"):
+                    reproduction = reproduction.replace("gf180mcu.json", family + ".json")
+                reproduction = reproduction.replace("--family gf180mcu", "--family " + family)
+                reproduction = reproduction.replace("--pdk gf180mcu", "--pdk " + family)
+                reproduction = reproduction.replace(" reference gf180mcu ", " reference " + family + " ")
+                if name in ("cell_drc_matrix.py", "compare_cell_drc.py", "magic_lvs_probe.py",
+                            "magic_probe.py", "irsim_probe.py", "netgen_probe.py",
+                            "transistor_truth_probe.py"):
+                    reproduction = reproduction.replace(" gf180mcu", " " + family)
+                if name in ("ngspice_cell_dc.py", "ngspice_transient.py"):
+                    reproduction = reproduction.replace("--input I", "--input " + cells["I"])
+                    reproduction = reproduction.replace("I=0", cells["I"] + "=0").replace("I=1", cells["I"] + "=1")
+                    reproduction = reproduction.replace("--observe ZN", "--observe " + cells["out"])
                 add(ORACLE / name, role, tools, [family], reproduction, notes)
     for path in sorted(ORACLE.rglob("*")):
-        if not path.is_file() or path.parent == ORACLE or "__pycache__" in path.parts:
+        if not path.is_file() or (path.parent == ORACLE and path.suffix == ".py") or "__pycache__" in path.parts:
             continue
         relative = path.relative_to(ORACLE)
         top = relative.parts[0]
@@ -215,8 +232,14 @@ def build() -> dict:
         "OQ-017 official comparison and tolerances are unchanged and RED per the 2026-12-16 proctor directive; diagnostic scripts are not replacements.",
         "GF180 and IHP IRSIM have no installed .prm decks (OQ-008); their probes must report unsupported/failure rather than fabricate a simulation.",
         "The GF180 resolved-controls package has no routed.gds; replay needs a caller-supplied matching GDS and is not represented as a self-contained passing replay.",
+        "Focused 2026-12-18 control on this branch: sky130 xor2 compare_cell_drc exit 0, Magic=14/pijl=14, agreement/count/location all true; existing contact_images adapter required no new source commit.",
         "No claim of current fresh replay for every command is made; exact commands are supplied for proctor execution. Known historical results are identified per row.",
     ]
+    actual_paths = {str(p.relative_to(PACKAGE)) for p in ORACLE.rglob("*")
+                    if p.is_file() and "__pycache__" not in p.parts}
+    inventory_paths = {row["path"] for row in rows}
+    assert inventory_paths == actual_paths, (sorted(actual_paths - inventory_paths),
+                                             sorted(inventory_paths - actual_paths))
     return {
         "schema": "pijl-silicon-oracle-review-manifest/1",
         "generated_from": {"pdk_lock": "pdks.lock", "pdk_lock_sha256": sha(PACKAGE / "pdks.lock")},
