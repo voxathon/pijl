@@ -1,3 +1,27 @@
+## 2026-12-17 — main 6bcc15ae4c simulator/DRC evidence freshness (silicon-core/1785)
+
+* **Exact published baseline; documentation only.** Main
+  `6bcc15ae4cd4a978c52cd17c4e135a82c0548427` (`6bcc15ae4c`) integrates
+  simulator X-control evidence `65e6f0af89` and GF180 whole-library sweep
+  evidence `89de1ac198`. Core ran no product tests and changed only this file;
+  `PDK_ROOT=/opt/pdks` remains read-only and untouched.
+* **Simulator evidence remains explicitly RED where observed.** The bounded
+  sky130 architectural register-file control records all **24 X disagreements
+  as RED** and adds a retained-state real `edfxtp` control; no acceptance or
+  simulator correction is claimed. The existing **sky130 NAND2 VGND RED** is
+  unchanged.
+* **GF180 sweep checkpoint.** All **229** structures have valid Magic and pijl
+  results, with **228 exact** count+location agreements. The sole mismatch is
+  preserved as `invz_3` `CO.2` **Magic 0 / pijl 1 RED** at exact
+  `[6745,1600,6975,2295]`; runtime **1062.192310 s**. Sweep/727b continues
+  sky130/IHP, while gf180/ec30 investigates the sole mismatch using cached
+  Magic observations only.
+* **Guardrails unchanged.** Both forbidden GF180 `inv_1` extracted-STA/ngspice
+  `output_slew` controls remain **RED**; none was run or diagnosed. The
+  authorized Stage-5/gf180mcu skip remains **17 → 18** with penalty **-10**.
+  No PDK, oracle, fixture, design, tolerance, skip or score change, and no
+  stage, parity, freeze, RV32E benchmark, score or sign-off claim is made.
+
 ## 2026-12-17 — main fb508c27bf DRC-sweep evidence freshness (silicon-core/5f0f)
 
 * **Exact published baseline; documentation only.** Main
