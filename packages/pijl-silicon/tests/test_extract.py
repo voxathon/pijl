@@ -1538,6 +1538,24 @@ def test_magic_node_mapper_rejects_ambiguity_non_grid_and_bad_scale():
 
 
 
+def test_magic_physical_pin_distinct_net_same_point_still_fails():
+    from pijl_silicon.route import PhysicalPin, RouteResult
+    from pijl_silicon.extract.magic_nodes import MagicNodeMapError, _routed_vertices
+    process = globals()["pdk"].load("gf180mcu")
+    document = SimpleNamespace(units_per_micron=1000, pins=[], components=[])
+    layers = [SimpleNamespace(name="Metal1")]
+    pin = PhysicalPin(
+        vertex="u0/VDD:Metal1:0", instance="u0", pin="VDD", net="VDD",
+        layer="Metal1", point=(3000, 4000), box=(2750, 3750, 3250, 4250))
+    other = PhysicalPin(
+        vertex="u0/VSS:Metal1:0", instance="u0", pin="VSS", net="VSS",
+        layer="Metal1", point=(3000, 4000), box=(2750, 3750, 3250, 4250))
+    result = RouteResult(document, "gf180mcu", 0, (), layers, {},
+                         physical_pins=(pin, other))
+    with pytest.raises(MagicNodeMapError, match="ambiguous physical vertex"):
+        _routed_vertices(result, process)
+
+
 def test_magic_physical_pin_mapping_is_exact_instance_local_and_fail_closed():
     """Two-instance controls need no frozen fixture or fabricated DEF nets."""
     from dataclasses import replace
