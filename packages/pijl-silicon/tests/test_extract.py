@@ -1862,22 +1862,62 @@ def test_routed_magic_acceptance_evidence_is_explicit_about_pairwise_gaps():
     assert all(case["raw_caps"] >= case["mapping_failed_caps"] for case in report["cases"])
 
 
-def test_magic_cached_gf180_nand2_noncentre_vss_remains_partial():
-    """Replay the committed observation without launching Magic."""
+def test_magic_cached_gf180_nand2_noncentre_supply_source_containment():
+    """A Magic representative is any interior source point, not just a centre."""
     import os, pickle
     from pijl_silicon.extract.magic_nodes import (
-        map_magic_nodes_to_routed_rc, mapping_failures)
+        magic_node_points, map_magic_nodes_to_routed_rc, mapping_failures)
     cache = Path(os.environ["XDG_CACHE_HOME"]) / "extract-ba07/ladder/gf180mcu/nand2"
     if not cache.is_dir():
         pytest.skip("local committed-observation cache unavailable")
     routed = pickle.loads((cache / "routed.pickle").read_bytes())
     ext = (cache / "magic/nand2.ext").read_text()
-    mapped = map_magic_nodes_to_routed_rc(
-        routed, cache / "nand2.gds", pdk.load("gf180mcu"), ext)
-    # Rejected candidate: source-rectangle containment would fabricate a
-    # physical endpoint from a child-cell Magic coordinate.  Preserve the
-    # committed six-case RED, not a no-effect/speculative product correction.
-    assert "VSS" not in mapped
+    process = pdk.load("gf180mcu")
+    mapped = map_magic_nodes_to_routed_rc(routed, cache / "nand2.gds", process, ext)
+    assert mapped["VNW"] == ("VNW", "nand2/4/VNW:Nwell:0")
+    assert mapped["VSS"] == ("VSS", "nand2/4/VSS:Metal1:0")
+    assert mapped["a"][0] == "__port/nand2/1/0"
+    assert mapped["b"][0] == "__port/nand2/2/0"
+    assert mapped["y"][0] == "__port/nand2/3/0"
+    # Magic chose an interior point, not the exact LEF centre or GDS label.
+    assert magic_node_points(ext)[1]["VSS"] == (925, 4470, "m1")
+    vss = next(pin for pin in routed.physical_pins if pin.vertex == mapped["VSS"][1])
+    assert vss.point == (1850, 8945)  # 925,4472.5 nm in the DEF DBU
+    assert vss.box == (1620, 8440, 2080, 9450)
+    # The unrelated internal shared-diffusion node is still not guessed.
     failures = mapping_failures(ext, mapped)
-    assert len(failures) == 6
-    assert any("unmapped Magic coupling node(s) VSS" in item for item in failures)
+    assert len(failures) == 1
+    assert "a_245_68#" in failures[0]
+    # A representative is a geometric identity, never a pin-name alias.
+    renamed = ext.replace('node "VSS" ', 'node "arbitrary_magic_name" ')
+    renamed_map = map_magic_nodes_to_routed_rc(
+        routed, cache / "nand2.gds", process, renamed)
+    assert renamed_map["arbitrary_magic_name"] == mapped["VSS"]
+    assert "VSS" not in renamed_map
+    # Apply the untouched cached values on a focused subset which excludes
+    # only the still-unmapped internal shared-diffusion record.  This is not
+    # a comparison or agreement claim: source_record and Farads must survive.
+    from pijl_silicon.extract.magic_coupling import apply_magic_coupling
+    from pijl_silicon.extract.rc import extract_routed_rc
+    focused_ext = "\n".join(
+        line for line in ext.splitlines()
+        if not line.startswith("cap ") or "a_245_68#" not in line) + "\n"
+    rc = extract_routed_rc(routed, cache / "nand2.gds", process)
+    applied = apply_magic_coupling(rc, focused_ext, mapped)
+    caps = {item["source_record"]: item for item in applied["coupling_capacitances"]}
+    expected = {
+        'cap "VSS" "gf180mcu_fd_sc_mcu7t5v0__nand2_1_0/A1" 1.99068':
+            ("VSS", "nand2/4/VSS:Metal1:0", 1.99068e-18),
+        'cap "VSS" "y" 3.13127':
+            ("VSS", "nand2/4/VSS:Metal1:0", 3.13127e-18),
+        'cap "VNW" "gf180mcu_fd_sc_mcu7t5v0__nand2_1_0/A1" 27.3243':
+            ("VNW", "nand2/4/VNW:Nwell:0", 27.3243e-18),
+        'cap "VNW" "y" 19.7473':
+            ("VNW", "nand2/4/VNW:Nwell:0", 19.7473e-18),
+    }
+    for source_record, (net, node, farad) in expected.items():
+        assert caps[source_record]["from_net"] == net
+        assert caps[source_record]["from_node"] == node
+        assert caps[source_record]["capacitance_farad"] == farad
+    # No zero capacitance is added to the isolated physical-pin attachments.
+    assert all(item["capacitance_farad"] == 0.0 for item in rc["physical_pin_nodes"])
