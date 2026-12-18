@@ -27,7 +27,9 @@ def _parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
     for name in ("drc", "place", "route", "extract", "render", "score"):
         command = sub.add_parser(name)
-        command.add_argument("design")
+        command.add_argument("design", help=(
+            "placed DEF, or cell-netlist JSON to place first" if name == "route"
+            else "input design file"))
         command.add_argument("--pdk", required=True, choices=available())
         command.add_argument("--seed", type=int, default=0)
         if name == "place":
@@ -94,6 +96,20 @@ def _parser() -> argparse.ArgumentParser:
     cells.add_argument("--pdk", required=True, choices=available())
     cells.add_argument("--output", type=Path, help="write JSON here instead of stdout")
     return parser
+
+
+def _route_input(source, pdk, seed):
+    """Return placed DEF, composing the established placer for netlist JSON."""
+    if Path(source).suffix.lower() != ".json":
+        return source
+    data = json.loads(Path(source).read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or data.get("format") != "pijl-silicon-cell-netlist":
+        raise ValueError("route JSON input must have format 'pijl-silicon-cell-netlist'")
+    declared_pdk = data.get("pdk")
+    if declared_pdk is not None and declared_pdk != pdk.name:
+        raise ValueError(f"design PDK {declared_pdk!r} does not match requested PDK {pdk.name!r}")
+    from .place import place
+    return place(pdk, data, seed=seed).def_document()
 
 
 def render_path(source, destination, structure=None, *, pdk) -> None:
@@ -227,7 +243,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "route":
         from .route import route_file
         try:
-            result = route_file(args.design, pdk, seed=args.seed,
+            result = route_file(_route_input(args.design, pdk, args.seed), pdk, seed=args.seed,
                                 def_output=args.def_output,
                                 json_output=args.json_output,
                                 gds_output=args.gds_output)

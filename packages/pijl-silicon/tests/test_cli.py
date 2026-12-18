@@ -422,3 +422,77 @@ def test_extract_cli_forwards_top_and_both_outputs(tmp_path, capsys, monkeypatch
     assert spice.read_text(encoding="utf-8") == "* backend SPICE\n"
     assert json.loads(report.read_text(encoding="utf-8"))["oracle"] == {
         "magic": None, "lvs": None}
+
+
+def test_route_cli_composes_cell_netlist_json_without_def_parser(tmp_path, capsys):
+    """A mapped design reaches route as DEFDocument, not raw JSON bytes."""
+    seen = {}
+
+    class Result:
+        def json(self):
+            return '{"ok":true}\n'
+
+    def fake_route_file(source, silicon_pdk, *, seed, def_output, json_output, gds_output):
+        seen.update(source=source, pdk=silicon_pdk.name, seed=seed)
+        return Result()
+
+    monkeypatch = pytest.MonkeyPatch()
+    monkeypatch.setattr("pijl_silicon.route.route_file", fake_route_file)
+    try:
+        design = Path(__file__).parents[1] / "designs/inverter/v2/gf180mcu.json"
+        assert main(["route", str(design), "--pdk", "gf180mcu", "--seed", "7"]) == 0
+        assert capsys.readouterr().out == '{"ok":true}\n'
+        assert seen["pdk"] == "gf180mcu" and seen["seed"] == 7
+        assert seen["source"].design == "inverter"
+        assert len(seen["source"].components) == 1
+        assert len(seen["source"].nets) == 2
+
+        malformed = tmp_path / "malformed.json"
+        malformed.write_text('{"format":"pijl-silicon-cell-netlist"', encoding="utf-8")
+        assert main(["route", str(malformed), "--pdk", "gf180mcu"]) == 1
+        captured = capsys.readouterr()
+        assert captured.out == "" and captured.err.startswith("pijl silicon: route: ")
+        assert "unterminated statement starting '{'" not in captured.err
+
+        wrong_format = tmp_path / "wrong-format.json"
+        wrong_format.write_text('{"format":"pijl-silicon-placement"}', encoding="utf-8")
+        assert main(["route", str(wrong_format), "--pdk", "gf180mcu"]) == 1
+        captured = capsys.readouterr()
+        assert captured.out == "" and "must have format" in captured.err
+
+        mismatch = tmp_path / "mismatch.json"
+        mismatch.write_text(json.dumps({"format": "pijl-silicon-cell-netlist",
+                                        "pdk": "sky130", "cells": [], "nets": []}),
+                            encoding="utf-8")
+        assert main(["route", str(mismatch), "--pdk", "gf180mcu"]) == 1
+        captured = capsys.readouterr()
+        assert captured.out == "" and "does not match requested PDK" in captured.err
+    finally:
+        monkeypatch.undo()
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("family", ["gf180mcu", "sky130"])
+def test_route_cli_real_inverter_json_and_placed_def_agree(tmp_path, capsys, family):
+    """Public JSON composition is source-faithful to explicit place -> DEF -> route."""
+    design = Path(__file__).parents[1] / f"designs/inverter/v2/{family}.json"
+    json_def = tmp_path / f"{family}-json.def"
+    json_report = tmp_path / f"{family}-json.json"
+    argv = ["route", str(design), "--pdk", family, "--seed", "0",
+            "--def", str(json_def), "--json", str(json_report)]
+    assert main(argv) == 0
+    assert capsys.readouterr().out == ""
+    report = json.loads(json_report.read_text(encoding="utf-8"))
+    assert report["metrics"]["unrouted_nets"] == 0
+    assert report["metrics"]["routed_nets"] == 2
+
+    placed = tmp_path / f"{family}-placed.def"
+    assert main(["place", str(design), "--pdk", family, "--seed", "0",
+                 "--def", str(placed), "--json", str(tmp_path / "place.json")]) == 0
+    capsys.readouterr()
+    def_report = tmp_path / f"{family}-def.json"
+    assert main(["route", str(placed), "--pdk", family, "--seed", "0",
+                 "--def", str(tmp_path / f"{family}-def-routed.def"),
+                 "--json", str(def_report)]) == 0
+    assert capsys.readouterr().out == ""
+    assert def_report.read_bytes() == json_report.read_bytes()
