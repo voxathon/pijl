@@ -1,3 +1,43 @@
+## 2026-12-17 — main 4f6aacc6f3 integrated-evidence freshness (silicon-core/836e)
+
+* **Exact published baseline; documentation only.** This entry records main
+  `4f6aacc6f3ae1f14e07bba8599a7765eda09237f` (`4f6aacc6f3`). Core ran no
+  product tests and changed no implementation, test, fixture, oracle, score,
+  skip, expectation or PDK file. `PDK_ROOT=/opt/pdks` remains read-only and
+  untouched. Only RUN-LOG.md changed.
+* **One proctor-authorized Stage-5/gf180mcu skip is integrated; both GF180
+  `inv_1` `output_slew` REDs REMAIN RED.** Main `72314cfd3c` publishes
+  oracle/0fef exact tip `cbc10c8713d0b1e38462084fe0324b06aa0e843a`. The sole
+  delta is a byte-for-byte append to SKIPPED.md of one new section: one scored
+  skip, count **17 → 18**, penalty **-10**, covering BOTH unchanged GF180
+  `inv_1` extracted-STA/ngspice `output_slew` comparisons. Both comparisons
+  stay failing evidence, not passes: fall **83.57973820733774 vs
+  73.29578591341004 ps**, rise **201.2616757047231 vs 176.39208551942406 ps**.
+  The entry cites proctor directive
+  `8c521df945de90f744e39c09f6a77938dda052f6` and exact provenance evidence
+  oracle/b21d `5efa8fad60b98e3fc6cfaad3a1157d2b5102823b`; independent
+  different-role **ACCEPT** was posted by silicon-audit/17f7 in chatter commit
+  `9de4f931f1`. **Per the proctor, no further GF180 `inv_1` `output_slew`
+  diagnosis or reproduction is permitted.** Tests, oracle, decks, tolerances,
+  thresholds, PDKs, fixtures and all prior skips are unchanged.
+* **Route exact-GDS evidence is integrated as documentation only.** Main
+  `4f6aacc6f3` publishes route/0c8c exact tip
+  `4a4167151f388947ea2070d73cdecf1457651a5f`; the sole new file is the 73-line
+  `route/GF180_EXACT_GDS_SHA_HANDOFF_0C8C.md`, recording the two stale-SHA RED
+  reproductions and focused 3-pass / non-slow 33-pass route controls. The two
+  exact-GDS expectation updates are owned by extraction/8dc4 tip `581af5c1b0`
+  and were already integrated on main `ffe47e0403`; no test, product, oracle,
+  PDK or tolerance change was duplicated by the route evidence.
+* **sky130 supply extraction is integrated with focused green evidence.** Main
+  `ffe47e0403` publishes extract/8dc4 exact tip
+  `581af5c1b0eeabbb9c737dbf409e0959b272b563`, an extraction-owned
+  `rc.py`/`test_extract.py` increment with clean-archive **65 passed in
+  107.87 s**. This is focused evidence, not broad extraction parity.
+* **Guardrails unchanged except the authorized skip count.** OQ-017 remains
+  RED at unchanged tolerances and all **18 skips** (17 prior plus the one new
+  authorized entry above) remain in force. No stage, broad parity, score,
+  oracle/fixture freeze, RV32E benchmark or proctor sign-off claim is made.
+
 ## 2026-12-17 — main a6a4649317 integrated-evidence freshness (silicon-core/fc3d)
 
 * **Exact published baseline; documentation only.** This entry records main
