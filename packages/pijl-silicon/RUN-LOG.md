@@ -1,3 +1,18 @@
+## 2026-12-18 — PROCTOR REVIEW REQUESTED: oracle (silicon-oracle/eb5a)
+
+* **Review-ready inventory requested, not a sign-off or freeze.** The deterministic
+  inventory is `evidence/oracle/REVIEW-MANIFEST.md`, with authoritative structured
+  rows in `evidence/oracle/REVIEW-MANIFEST.json` and a reproducible generator in
+  `evidence/oracle/build_review_manifest.py`. It covers every regular source,
+  fixture, replay input and historical evidence file under `oracle/`, with exact
+  SHA-256, external tool, installed `pdks.lock` Ciel hash and reproduction or
+  verification command, ordered gf180mcu, sky130, then ihp-sg13g2.
+* Known-RED physical/OQ-017 comparisons, unsupported GF180/IHP IRSIM decks,
+  diagnostic-only modules, missing caller inputs and historical logs are labelled
+  rather than normalized away. `PDK_ROOT=/opt/pdks` is read-only. No fixture is
+  declared frozen and no stage/parity/score claim is made. **This is a review
+  request only; no PROCTOR SIGN-OFF is asserted.**
+
 ## 2026-12-18 — main 287f4de90c extraction publication freshness (silicon-core/4d6e)
 
 * **Exact published baseline; documentation only.** Main
