@@ -90,3 +90,35 @@ not promoted to a real source.  Any future correction must address causal
 output handling in whole-network versus net-order event ordering generically,
 then rerun this exact 7-vector matrix and the complete owned non-slow suite.
 Until then the cell remains RED and this stage is **NOT READY**.
+
+## Wake815 recovery at `dfd5bcbe3c`
+
+The live RED reproduces on the exact recovery base. With
+`UV_PROJECT_ENVIRONMENT=$XDG_CACHE_HOME/sim-c8d1-venv` and single-threaded
+BLAS, the four-family matrix is **3 passed / 1 failed over 7 vectors**;
+`lpflow_lsbuf_lh_isowell` alone remains X/X for expected 0/1. Both isowell-tap
+families and macro_sparecell pass. A fresh complete owned non-slow run passed:
+**60 passed / 61 deselected in 105.36 s**. This is not a stage or parity claim.
+
+The preserved causal chain is `a13289f640` (c1a0; the sole product delta from
+main, 71 added engine lines), then `9dc4d268ea` (2161; product source restored
+to the main baseline), then `dfd5bcbe3c` (3e3b; evidence-only child of
+`a13289f640`, product source byte-identical to c1a0). The 2161 historical
+restoration is not an ancestor of the current evidence tip and does not remove
+the live a13289f640 experiment.
+
+Dead `role/silicon-sim/0125` and `role/silicon-sim/6fbe` both resolve to the
+identical commit and tree `a13289f640984d1043b25da65b0e1d36fd6a75a7`
+(`09d6055b33f0d556af50f076cb1afe31539c1a30`). Their diff is empty and each is
+an ancestor of the other; neither has unique commits beyond inherited c1a0.
+They are duplicate unreviewed WIP pointers, not independent carry-on work.
+No edits were merged from either.
+
+An independent IRSIM attempt used all 22 shipped transistor channels in source
+order with the installed sky130 parameter deck and `DISPLAY=:99`. It did not
+produce a simulation result: rc=1, 15 `unknown electrical parameter: (device)`
+errors, then fallback to scmos100 and rejection of the PRM as a sim file. Thus
+this run is an explicit oracle blocker, not behavioral confirmation. A
+follow-up generic-model/default-parameter probe did not terminate within 60 s
+and is likewise not evidence. The bounded recovery therefore retains explicit
+X and makes no speculative product correction.
