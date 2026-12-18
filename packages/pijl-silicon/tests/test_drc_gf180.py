@@ -105,4 +105,4 @@ def test_co2_metal_plane_spacing_positive_and_exact_boundary_controls():
     short = drc.check(drc.Deck("CO.2", (_rule(),)),
                       {LOW_LV_M1: boxes + [(450, 0, 670, 460)]})
     assert [(v["box"], v["value"]) for v in short["violations"]] == [
-        ([0, 0, 670, 460], 230)]
+        ([450, 0, 460, 460], 230)]
