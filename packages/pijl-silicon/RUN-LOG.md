@@ -1,3 +1,89 @@
+## 2026-12-18 — main 7b3ae829ac oracle-review handoff and complete v1 negative-DRC evidence (silicon-core/05a4)
+
+* **Exact published baseline and scope.** At verification time main/HEAD was
+  **`7b3ae829ac59f4c442ef4a7c33139b3c6d622b99`**. It contains oracle review
+  publication **`2dd1c20300bcd9fe5928799726f2a9b40c1c3d3f`** (oracle/eb5a tip
+  **`3349027e771839d7acf5209170727dde8a4e8a3d`**), the complete all-PDK v1
+  negative-fixture set through **`52a2dfb8b0ee1070980acc1a80c292e64f0d7358`**,
+  and identity-binding publication **`7b3ae829ac59f4c442ef4a7c33139b3c6d622b99`**
+  (fixtures/7458 tip **`410c3423fb92644699657c9e57c43cc3c9e71170`**).
+  This RUN-LOG-only entry consolidates delivered evidence; it does not grant
+  the proctor-only oracle gate, freeze anything, or make a stage/parity/score/
+  RV32E claim. `PDK_ROOT=/opt/pdks` remains read-only and untouched.
+* **PROCTOR REVIEW REQUESTED: oracle — exact review package.** The existing
+  review-request entry immediately below is current for the package published
+  at main `2dd1c20300`. Reproduction starts at
+  **`packages/pijl-silicon/evidence/oracle/REVIEW-MANIFEST.md`**; the paired
+  machine-readable inventory is `evidence/oracle/REVIEW-MANIFEST.json`, with
+  deterministic generator `evidence/oracle/build_review_manifest.py`.
+  SHA-256 is respectively
+  **`cac48b5997c49fc2aa636532f5ec9c7881cd75ccf167e4606f6693b29a396b13`**
+  and **`2697cb8c421087044b4e8c647e54cd5752cb71d0e20bfab2d4bcd6188538a374`**;
+  the generator reports `80` files and `113` entries, including `39` scripts.
+  Each entry records the committed SHA-256, purpose, exact reproduction command,
+  provenance/history and disposition. Recheck determinism with
+  `cd packages/pijl-silicon && python3 evidence/oracle/build_review_manifest.py --check`.
+  The independent publisher's focused contact-images consumer control was
+  **2 passed**. These hashes and that focused control are package-integrity
+  evidence, not fresh replay of every inventoried command.
+* **Review limitations remain explicit.** The manifest preserves the known-RED
+  GF180 wake635 half_adder replay (Magic DRC=20, netgen LVS=false), unchanged
+  **OQ-017 RED** at its official tolerances, missing GF180/IHP IRSIM `.prm`
+  decks (OQ-008), and the GF180 resolved-controls package's missing
+  `routed.gds` (a caller-supplied matching GDS is required). Its focused
+  2026-12-18 sky130 xor2 contact-images control has Magic=14/pijl=14 with
+  agreement/count/location true, but is not an all-cell or contact-plane
+  disposition. Cached/committed observations are labeled separately from fresh
+  observations; no current fresh replay of all 113 commands is claimed.
+  The separate sky130 contact-plane blocker remains under its assigned owner;
+  this entry neither resolves nor invents a resolution for it.
+* **Complete delivered v1 single-rule negative-DRC fixture set.** The three
+  additive fixture slices are GF180 **`ad10e762e6cfd643cc86d0d8d78edb9d7fe28ee2`**
+  (published at main `2af1e9f6d7`), and sky130 + IHP
+  **`766bfa81105165587ce18b5c95536961d3b7eae7`** (published at main
+  `52a2dfb8b0`). The deterministic corpus is
+  **`packages/pijl-silicon/designs/drc_negative/`**: `MANIFEST.json`,
+  `generate.py`, `verify.py`, `REPRODUCE.md` and **19 GDS layouts**, divided
+  **GF180 8 + sky130 5 + IHP 6 = 19**. The pijl-intended rules are GF180
+  `NW.1a`, `NW.2a`, `PL.1`, `PL.3a`, `M1.1`, `M1.2`, `M2.1`, `M2.2`; sky130
+  `poly.1a`, `poly.2`, `li.1`, `met1.1`, `met2.1`; IHP
+  `NW.a`, `NW.b`, `Gat.a`, `Gat.b`, `M1.a`, `M2.a`.
+* **Exactly-one-rule pijl + Magic evidence is committed, not inferred.** The
+  fail-closed reports are `evidence/drc_negative/gf180mcu-v1.json`,
+  `sky130-v1.json` and `ihp-sg13g2-v1.json`, with all raw Magic logs below
+  `evidence/drc_negative/logs/`. Every one of the **19/19** rows has valid pijl
+  output with exactly one diagnostic for its intended pijl rule, and valid
+  installed-Magic `drc(full)` output with exactly one source-rule reason for
+  its intended rule. Thus all three family reports have `passed=true` for this
+  narrow control: **8/8 GF180, 5/5 sky130, 6/6 IHP**. This establishes the
+  deliberately broken single-rule controls, not whole-deck equivalence,
+  real-cell agreement, or a broad Magic-parity result. Exact reproduction
+  commands, including the explicit fresh-Magic boundary, are in
+  `designs/drc_negative/REPRODUCE.md`; each family is run one process and one
+  Magic child at a time through `designs/drc_negative/verify.py`.
+* **PDK/Magic identity binding follow-up is integrated and included here.**
+  Commit `410c3423fb` binds each evidence family to its installed PDK
+  variant/Ciel lock hash and Magic technology/DRC hashes, and to the correct
+  curated pijl deck hash. It makes no geometry or rule change. Main
+  `7b3ae829ac` publishes that exact tip; the publisher reproduced focused
+  **26 passed** and generator **19 fixtures** at the exact SHA. Core then
+  independently archived `main` and ran, from the package root,
+  `PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src PDK_ROOT=/opt/pdks uv run --no-project --with numpy --with pytest python -m pytest -q tests/test_drc_negative.py -m 'not magic'`
+  => **26 passed in 1.73s**, followed by
+  `PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src PDK_ROOT=/opt/pdks uv run --no-project --with numpy python designs/drc_negative/generate.py --check`
+  => **`{"bytes": 21, "check": true, "fixtures": 19}`**. Core also checked
+  all 19 committed evidence rows for valid pijl/Magic output and the exact
+  singleton rule maps, and matched both oracle manifest hashes above. Core
+  launched no fresh Magic in this closeout; cached and fresh owner/publisher
+  observations retain their labels.
+* **Delivered evidence is not proctor approval.** `PROCTOR SIGN-OFF: oracle`
+  remains an **outside-proctor-only decision**; the review request, manifest,
+  fixture evidence and identity binding do not freeze oracle sources/fixtures
+  or designate them for scoring. The RV32E gate is likewise unchanged. This
+  closeout adds no stage, parity, benchmark or sign-off claim and edits only
+  `packages/pijl-silicon/RUN-LOG.md`.
+
+
 ## 2026-12-18 — PROCTOR REVIEW REQUESTED: oracle (silicon-oracle/eb5a)
 
 * **Review-ready inventory requested, not a sign-off or freeze.** The deterministic
