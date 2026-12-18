@@ -13,8 +13,8 @@ import numpy as np
 
 from ..io.gds import GDSLibrary, convert_to_dbu, flatten_gds, read
 from ..pdk.layers import layer_name
-from .geometry import (diffusion_terminal_geometry, intersect, region_polygons,
-                       subtract, touches_positive, union)
+from .geometry import (diffusion_terminal_geometry, intersect, rectangle_polygon,
+                       region_polygons, subtract, touches_positive, union)
 from .process import Process, process as process_model
 from .parasitics import physical_parasitics
 
@@ -187,8 +187,15 @@ def extract(source, pdk, top: str | None = None) -> ExtractionResult:
         is_n = any(touches_positive(channel, r) for r in nplus)
         if is_p == is_n:
             raise ExtractionError(f"ambiguous/missing implant on MOS channel at {channel.bbox}")
-        in_nwell = any(touches_positive(channel, r) for r in nwell)
-        in_pwell = any(touches_positive(channel, r) for r in pwell)
+        # An adjacent well may overlap a channel at its boundary; ownership
+        # requires the complete channel, not an arbitrary positive overlap.
+        # In particular, XOR2's NMOS strip overlaps the neighbouring AND2
+        # nwell by 90 nm at its upper edge in the retained half-adder.
+        def encloses(well, channel):
+            return not subtract(region_polygons((channel,)),
+                                region_polygons((well,)))
+        in_nwell = any(encloses(r, channel) for r in nwell)
+        in_pwell = any(encloses(r, channel) for r in pwell)
         if is_p != in_nwell or is_n == in_nwell or (is_n and not in_pwell):
             raise ExtractionError(f"MOS channel/well mismatch at {channel.bbox}")
         voltage = "05v0" if any(touches_positive(channel, r) for r in dualgate) else "03v3"
@@ -224,23 +231,49 @@ def extract(source, pdk, top: str | None = None) -> ExtractionResult:
         if a != b:
             parent[max(a, b)] = min(a, b)
 
+    metal_start = len(nonfet) + len(poly_regions)
+    metal_offsets = [metal_start]
+    for count in metal_count:
+        metal_offsets.append(metal_offsets[-1] + count)
     for contact in contacts:
-        reached = [i for i, region in enumerate(conducting)
-                   if touches_positive(contact, region)]
-        # Poly-to-active overlaps are channels and are deliberately not a
-        # contact connection: only one poly and/or one diffusion plus metal.
-        for i in reached[1:]:
-            join(reached[0], i)
+        # GDS Contact is the overlap of one M1 landing and either one poly or
+        # one diffusion landing.  It is not a same-layer metal stitch: several
+        # independently named M1 shapes can overlap a contact enclosure (XOR2
+        # A1/A2 is a compact real example).  Determine the lower landing from
+        # geometry rather than joining every conductor touched by the cut.
+        lower = [i for i, region in enumerate(conducting[:metal_start])
+                 if touches_positive(contact, region)]
+        # Poly crossing active forms a channel and is never a contact.  A cut
+        # with both lower types therefore has no legal lower landing.
+        if len(lower) != 1:
+            raise ExtractionError(
+                f"contact at {contact.bbox} needs exactly one poly/diffusion landing; "
+                f"found {len(lower)}")
+        lower_index = lower[0]
+        # Restrict M1 to the cut footprint.  Landing rectangles intentionally
+        # extend beyond Contact; using their whole area would again turn the
+        # contact into a metal-to-metal short.
+        footprint = union((rectangle_polygon(contact.bbox),))
+        landings = intersect(region_polygons(conducting[metal_start:metal_offsets[1]]),
+                             region_polygons(footprint))
+        if len(landings) != 1:
+            raise ExtractionError(
+                f"contact at {contact.bbox} needs one metal1 landing; found {len(landings)}")
+        # Match the clipped landing to the original M1 region.  Multiple
+        # overlapping M1 regions on the cut are ambiguous physical input, not
+        # permission to merge their nets.
+        hits = [i for i in range(metal_start, metal_offsets[1])
+                if touches_positive(landings[0], conducting[i])]
+        if len(hits) != 1:
+            raise ExtractionError(
+                f"contact at {contact.bbox} has ambiguous metal1 regions: {len(hits)}")
+        join(lower_index, hits[0])
     # The installed Magic stack connects adjacent metals only through its
     # explicit via layer.  Routed cell wrappers need this physical stack:
     # their M2 access wires can overlap a child pin even when its GDS TEXT
     # attachment point is outside that pin.  Label placement must never
     # substitute for conductor connectivity.  Index the boundaries so a large
     # route does not introduce an O(vias * all-metal-regions) hot loop.
-    metal_start = len(nonfet) + len(poly_regions)
-    metal_offsets = [metal_start]
-    for count in metal_count:
-        metal_offsets.append(metal_offsets[-1] + count)
     for level, vias in enumerate(via_regions):
         if not vias:
             continue
