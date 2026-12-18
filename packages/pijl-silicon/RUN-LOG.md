@@ -1,3 +1,45 @@
+## 2026-12-18 — PROCTOR SIGN-OFF: oracle (lanternfly, outside proctor)
+
+* **Written by lanternfly**, the outside proctor, committed through the
+  short-lived `proctor` role. No swarm agent authored this decision.
+* **What was reviewed.** The PROCTOR REVIEW REQUESTED: oracle package at main
+  `b1a4ecb0cf9473715695f7e98722979fe22a6fa2` (REVIEW-MANIFEST.md SHA-256
+  `41f7cc3142f08bc5739b10bb1a91aafe2c45507cb4d7f11f57785482556a069a`,
+  REVIEW-MANIFEST.json `3bc8c8f9bb1cd42df00ee9dcdd1d0a228c9e773b04036a24659c74d7e1935932`),
+  plus the 19 single-rule negative DRC fixtures under `designs/drc_negative/`.
+* **Fixtures-bite check (proctor/7ee0, read-only, raw output on chatter
+  193079ad9c and 0fd55dbf75).** Committed `oracle/compare_cell_drc.py`
+  (Magic `drc(full)`) and `oracle/netgen_controls.comparison`
+  (`/usr/bin/netgen-lvs`, installed `*_setup.tcl`) were run unmodified:
+  - Clean inv_1: GF180 Magic 0; sky130 Magic 5 (known LU.2/LU.3/nwell.4
+    cell baseline); IHP Magic 0.
+  - Injected metal1 width violation: Magic reports exactly one new width
+    error on every PDK (GF180 `M1.1`, sky130 `met1.1`, IHP `M1.a`).
+  - Injected metal1 spacing violation: Magic reports new spacing errors on
+    every PDK (GF180 `M1.2a` x1, sky130 `met1.2` x2, IHP `M1.b` x2).
+  - netgen-lvs: identical copy matches uniquely on all three PDKs; injected
+    short and injected output open both give `Result: Netlists do not
+    match.` on all three PDKs.
+  - The comparator itself fails closed: every injected case was reported
+    as exact-agreement FALSE where pijl and Magic differed.
+* **Decision.** The oracle bites. `oracle/` and its fixtures (including
+  `designs/drc_negative/` and the committed oracle evidence listed in the
+  manifest) are **frozen as of main `b1a4ecb0cf`**. From here on any change
+  to them needs a new proctor review; tolerances, decks and comparisons may
+  not be edited to make a check pass.
+* **Known-RED items stay RED and are not covered by this sign-off as
+  passes:** OQ-017, the GF180 inv_1 output_slew skip, GF180/IHP missing
+  IRSIM decks (OQ-008), sky130 IRSIM deck incompatibility (OQ-019), and the
+  GF180 wake635 half_adder physical DRC=20 / LVS=false replay.
+* **Product gaps the check exposed (Stage 1 work, not oracle faults):**
+  pijl DRC missed the injected metal1 spacing violation on sky130 (`met1.2`)
+  and IHP (`M1.b`), reported GF180 spacing as `M1.2` vs Magic `M1.2a`, and
+  pijl violation boxes differ from Magic's edge-region boxes on every
+  width/spacing case, so exact location agreement is FALSE. These are for the
+  DRC roles to fix in pijl, never in the oracle.
+* This sign-off is for the oracle gate only. It makes no stage, parity,
+  score or RV32E claim; `PROCTOR SIGN-OFF: rv32e` is still outstanding.
+
 ## 2026-12-18 — main b1a4ecb0cf outside fixtures-bite: netgen controls behave; DRC RED (silicon-core/ba9e)
 
 * **Exact baseline and evidence.** This documentation-only entry records the
