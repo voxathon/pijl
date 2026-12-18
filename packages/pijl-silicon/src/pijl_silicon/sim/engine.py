@@ -238,6 +238,65 @@ class SwitchSimulator:
                         and value_list[terminal] in (0, 1)
                         and gate_values[other] not in (0, 1)):
                     gate_values[other] = value_list[terminal]
+        # Resolve gates causally before uncertain channels are considered.
+        # Only source drives and known retained values seed this phase.  A
+        # changed gate invalidates the whole definite-path graph, so rebuild
+        # that graph rather than retaining paths through channels now off.
+        previous_definite_gates = np.full(len(values), 2, dtype=np.int8)
+        for _gate_pass in range(len(self.graph.nets) + 1):
+            gate_levels = np.asarray(
+                [gate_values[gate] if gate >= 0 else 3 for gate in self._g],
+                dtype=np.int8)
+            definite_on = self._on(gate_levels)
+            definite_on[len(self.graph.devices):] = True
+            definite_high = np.zeros(len(values))
+            definite_low = np.zeros(len(values))
+            pending = []
+            for node in np.flatnonzero(sources):
+                if value_list[node] == 0:
+                    definite_low[node] = INPUT_STRENGTH
+                    pending.append((int(node), INPUT_STRENGTH, 0))
+                elif value_list[node] == 1:
+                    definite_high[node] = INPUT_STRENGTH
+                    pending.append((int(node), INPUT_STRENGTH, 1))
+            while pending:
+                node, drive_strength, value = pending.pop()
+                for device, other, device_attenuation in self._node_edges[node]:
+                    if device >= len(self.graph.devices) or not definite_on[device]:
+                        continue
+                    propagated = drive_strength * device_attenuation
+                    target = definite_low if value == 0 else definite_high
+                    if propagated > target[other]:
+                        target[other] = propagated
+                        pending.append((other, propagated, value))
+            changed = False
+            for node in range(len(values)):
+                if value_list[node] in (0, 1):
+                    # Known sources and retained binary state dominate gate
+                    # inference from definite paths.
+                    continue
+                if definite_high[node] > definite_low[node]:
+                    gate_value = 1
+                elif definite_low[node] > definite_high[node]:
+                    gate_value = 0
+                else:
+                    # An initially undriven X is not a gate event.  A gate
+                    # which was definite in this fixed point and then lost
+                    # its paths must retire to X, however, or stale ON edges
+                    # remain in the final candidate pass.
+                    if previous_definite_gates[node] in (0, 1):
+                        gate_value = 2
+                    else:
+                        continue
+                if gate_values[node] != gate_value:
+                    gate_values[node] = gate_value
+                    changed = True
+            for node in range(len(values)):
+                previous_definite_gates[node] = (
+                    1 if definite_high[node] > definite_low[node]
+                    else 0 if definite_low[node] > definite_high[node] else 2)
+            if not changed:
+                break
         gate_levels = np.asarray(
             [gate_values[gate] if gate >= 0 else 3 for gate in self._g], dtype=np.int8)
         on = self._on(gate_levels)
