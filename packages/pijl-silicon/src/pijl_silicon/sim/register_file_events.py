@@ -25,8 +25,6 @@ def candidate_events(document_path: str | Path, events: Sequence[Mapping[str, An
     path = Path(document_path)
     document = json.loads(path.read_text())
     simulator = MappedDesignSimulator(document, pdk_root=pdk_root)
-    observations = [item for item in simulator.net_values if any(
-        endpoint.get("pin") == item for endpoint in [])] if False else []
     # Output order is the mapped design's scalar output-net order, shared with
     # the independent deck generator through these labels (not through state).
     labels = [raw["pin"] for net in document["nets"] for raw in net.get("loads", ())
@@ -36,7 +34,6 @@ def candidate_events(document_path: str | Path, events: Sequence[Mapping[str, An
         result = simulator.step(event)
         rows.append({"index": index, "inputs": dict(event),
                      "converged": result["converged"],
-                     "iterations": result["iterations"], "error": result["error"],
                      "observed": {label: result["outputs"][label] for label in labels},
                      "sample_time_s": index * event_period_s + sample_offset_s})
     return {"schema": SCHEMA, "family": document["pdk"], "design": document["name"],

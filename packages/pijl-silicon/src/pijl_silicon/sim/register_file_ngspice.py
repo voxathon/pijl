@@ -3,7 +3,7 @@
 This module deliberately imports no pijl simulator code.  It reads the mapped
 connectivity, resolves each standard-cell subcircuit's declared port order from
 the installed SPICE library, and emits a single persistent-history transient
-run.  The pijl candidate is generated separately by ``mapped_events``.
+run.  The pijl candidate is generated separately by ``candidate_events``.
 """
 from __future__ import annotations
 
@@ -201,7 +201,7 @@ def make_deck(document: Mapping[str, Any], events: Sequence[Mapping[str, Any]], 
         "family": family, "design": document["name"],
         "design_sha256": hashlib.sha256(json.dumps(document, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
         "inputs": [dict(row) for row in rows],
-        "observations": [{"label": label, "node": node} for label, node in observations],
+        "observations": [label for label, _ in observations],
         "event_period_s": event_period_s, "sample_offset_s": sample_offset_s,
         "supply_volts": vdd, "cell_count": len(cells),
     }
@@ -227,9 +227,9 @@ def parse_output(text: str, metadata: Mapping[str, Any]) -> dict[str, Any]:
     rows = []
     for event, inputs in enumerate(metadata["inputs"]):
         values = {}
-        for oi, item in enumerate(metadata["observations"]):
+        for oi, label in enumerate(metadata["observations"]):
             if (event, oi) in found:
-                values[item["label"]] = found[(event, oi)]
+                values[label] = found[(event, oi)]
         rows.append({"index": event, "inputs": dict(inputs), "observed_volts": values})
     for line in text.splitlines():
         if re.search(r"\b(?:error|fatal|aborted|singular matrix|iteration limit|non-convergence)\b", line, re.I):

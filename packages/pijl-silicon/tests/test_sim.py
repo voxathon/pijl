@@ -1592,3 +1592,67 @@ def test_real_sky130_fah_matches_all_eight_liberty_vectors():
                if row["inputs"] == {"A": 0, "B": 1, "CI": 0})
     assert row["expected"] == {"COUT": "0", "SUM": "1"}
     assert row["observed"] == {"COUT": "0", "SUM": "1"}
+
+
+def test_mapped_register_file_deck_uses_declared_ports_and_exact_connectivity():
+    from pijl_silicon.sim.register_file_ngspice import make_deck, parse_output
+    document = {
+        "name": "register_file", "pdk": "gf180mcu",
+        "inputs": [{"name": name, "width": 1} for name in ("clk", "D", "SE", "SI")],
+        "cells": [{"id": "ff", "kind": "gf180mcu_fd_sc_mcu7t5v0__sdffq_1",
+                   "pins": {"ins": ["D", "SE", "SI", "CLK"], "outs": ["Q"]}}],
+        "nets": [
+            {"name": "clock", "drivers": [{"pin": "clk"}], "loads": [{"cell": "ff", "pin": "CLK"}]},
+            *[{"name": pin, "drivers": [{"pin": pin}], "loads": [{"cell": "ff", "pin": pin}]} for pin in ("D", "SE", "SI")],
+            {"name": "q", "drivers": [{"cell": "ff", "pin": "Q"}], "loads": [{"pin": "rd0"}]},
+        ],
+    }
+    events = [{"clk": clk, "D": 1, "SE": 0, "SI": 0} for clk in (0, 1)]
+    deck, metadata = make_deck(document, events, root="/opt/pdks")
+    # Declared D SE SI CLK Q VDD VNW VPW VSS order, not mapped pin-list order.
+    assert "XU0 NET1 NET2 NET3 NET0 NET4 VDD VNW VPW VSS gf180mcu_fd_sc_mcu7t5v0__sdffq_1" in deck
+    assert metadata["observations"] == ["rd0"]
+    assert parse_output("m_0_0 = 1.8\nm_1_0 = 0\n", metadata)["valid"]
+    invalid = parse_output("m_0_0 = 1.8\n", metadata)
+    assert not invalid["valid"] and "measurement count" in invalid["errors"][0]
+
+
+def test_mapped_register_file_comparison_preserves_explicit_x_mismatch():
+    from pijl_silicon.sim.register_file_events import SCHEMA, compare_levels
+    candidate = {
+        "schema": SCHEMA, "family": "gf180mcu", "design": "register_file",
+        "observations": ["rd0[0]"], "inputs": [{"clk": 0}],
+        "event_period_s": 10e-9, "sample_offset_s": 5e-9, "ok": True,
+        "measured": [{"index": 0, "inputs": {"clk": 0}, "converged": True,
+                      "observed": {"rd0[0]": "X"}, "sample_time_s": 5e-9}],
+    }
+    reference = {
+        "valid": True, "family": "gf180mcu", "design": "register_file",
+        "observations": ["rd0[0]"], "inputs": [{"clk": 0}],
+        "event_period_s": 10e-9, "sample_offset_s": 5e-9, "supply_volts": 1.8,
+        "measured": [{"index": 0, "inputs": {"clk": 0},
+                      "observed_volts": {"rd0[0]": 1.079166e-08}}],
+    }
+    result = compare_levels(candidate, reference)
+    assert result["sample_count"] == 1 and result["mismatch_count"] == 1
+    assert result["mismatches"][0]["switch"] == "X"
+    assert not result["all_levels_match"]
+
+
+def test_ihp_mapped_deck_preloads_osdi_before_run():
+    from pijl_silicon.sim.register_file_ngspice import make_deck
+    document = {
+        "name": "register_file", "pdk": "ihp-sg13g2",
+        "inputs": [{"name": "clk", "width": 1}],
+        "cells": [{"id": "inv", "kind": "sg13g2_inv_1",
+                   "pins": {"ins": ["A"], "outs": ["Y"]}}],
+        "nets": [
+            {"name": "a", "drivers": [{"pin": "clk"}], "loads": [{"cell": "inv", "pin": "A"}]},
+            {"name": "y", "drivers": [{"cell": "inv", "pin": "Y"}], "loads": [{"pin": "rd0"}]},
+        ],
+    }
+    deck, _ = make_deck(document, [{"clk": 0}, {"clk": 1}], root="/opt/pdks")
+    control = deck.index(".control")
+    run = deck.index("\nrun\n", control)
+    for model in ("psp103", "psp103_nqs", "r3_cmc", "mosvar", "cap_cmomi", "cap_cmomf"):
+        assert control < deck.index(f"pre_osdi /opt/ihp-osdi/{model}.osdi") < run
