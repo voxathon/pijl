@@ -1862,114 +1862,22 @@ def test_routed_magic_acceptance_evidence_is_explicit_about_pairwise_gaps():
     assert all(case["raw_caps"] >= case["mapping_failed_caps"] for case in report["cases"])
 
 
-def test_magic_physical_pin_noncentre_point_needs_exact_label_and_source(tmp_path):
-    """A Magic representative point may be anywhere on its source pin plane."""
-    from dataclasses import replace
-    from pijl_silicon.io.gds import (
-        BGNSTR, ENDSTR, GDSLibrary, GDSRecord, GDSStructure, STRNAME, UNITS,
-        encode_real8)
-    from pijl_silicon.route import PhysicalPin, RouteResult
-    from pijl_silicon.route.gds import boundary, label
-    from pijl_silicon.extract.magic_nodes import map_magic_nodes_to_routed_rc
-
-    process = pdk.load("gf180mcu")
-    # 2000 DEF DBU/um and 1000 GDS DBU/um.  PhysicalPin uses DEF DBU;
-    # _routed_vertices scales its centre to nanometres.  This case also checks
-    # the exact 2:1 GDS-to-DEF rectangle conversion.
-    document = SimpleNamespace(units_per_micron=2000, design="top")
-    physical = PhysicalPin(
-        vertex="u0/VSS:Metal1:0", instance="u0", pin="VSS", net="VSS",
-        layer="Metal1", point=(1000, 1500),
-        box=(750, 1250, 1250, 1750))  # 500 nm square around LEF centre
-    routed = RouteResult(document, "gf180mcu", 0, (), (), {},
-                         physical_pins=(physical,))
-    structure = GDSStructure("top", prefix=[
-        GDSRecord(BGNSTR, 0, b"\0" * 24), GDSRecord(STRNAME, 6, b"top\0")],
-        suffix=[GDSRecord(ENDSTR, 0)])
-    # The representative point is 400,400 nm, strictly inside the pin but
-    # neither its 500,750 nm centre nor a routed endpoint.
-    structure.elements.extend((boundary(34, 0, (375, 625, 625, 875)),
-                               label(34, 10, 200, 200, "VSS")))
-    source = tmp_path / "pin.gds"
-    source.write_bytes(GDSLibrary(
-        prefix=[GDSRecord(UNITS, 5, encode_real8(0.001) + encode_real8(1e-9))],
-        structures=[structure], suffix=[]).to_bytes())
-    ext = ('tech gf180mcuA\nscale 1000 1 0.5\n'
-           'node "VSS" 0 0 40 40 m1\n')
-    assert map_magic_nodes_to_routed_rc(routed, source, process, ext) == {
-        "VSS": ("VSS", "u0/VSS:Metal1:0")}
-
-    # Never infer an identity from a bare polygon or from a moved/wrong label.
-    without_label = GDSStructure("top", prefix=structure.prefix,
-                                 suffix=structure.suffix,
-                                 elements=structure.elements[:1])
-    bare = tmp_path / "bare.gds"
-    bare.write_bytes(GDSLibrary(prefix=[GDSRecord(
-        UNITS, 5, encode_real8(0.001) + encode_real8(1e-9))],
-        structures=[without_label], suffix=[]).to_bytes())
-    assert map_magic_nodes_to_routed_rc(routed, bare, process, ext) == {}
-    moved = GDSStructure("top", prefix=structure.prefix, suffix=structure.suffix,
-                         elements=structure.elements[:1] + [
-                             label(34, 10, 205, 200, "VSS")])
-    moved_path = tmp_path / "moved.gds"
-    moved_path.write_bytes(GDSLibrary(prefix=[GDSRecord(
-        UNITS, 5, encode_real8(0.001) + encode_real8(1e-9))],
-        structures=[moved], suffix=[]).to_bytes())
-    assert map_magic_nodes_to_routed_rc(routed, moved_path, process, ext) == {}
-
-    # Partial coverage is not a contained LEF source rectangle, even if its
-    # label has the right point and spelling.  No tolerance fills the gap.
-    partial = GDSStructure("top", prefix=structure.prefix, suffix=structure.suffix,
-                           elements=[boundary(34, 0, (375, 625, 500, 875)),
-                                     label(34, 10, 200, 200, "VSS")])
-    partial_path = tmp_path / "partial.gds"
-    partial_path.write_bytes(GDSLibrary(prefix=[GDSRecord(
-        UNITS, 5, encode_real8(0.001) + encode_real8(1e-9))],
-        structures=[partial], suffix=[]).to_bytes())
-    assert map_magic_nodes_to_routed_rc(routed, partial_path, process, ext) == {}
-
-
-def test_magic_noncentre_pin_mapping_keeps_well_and_ambiguous_nodes_partial(tmp_path):
-    """Exact label spelling cannot create a well RC vertex or choose a pin."""
-    from dataclasses import replace
-    from pijl_silicon.io.gds import (
-        BGNSTR, ENDSTR, GDSLibrary, GDSRecord, GDSStructure, STRNAME, UNITS,
-        encode_real8)
-    from pijl_silicon.route import PhysicalPin, RouteResult
-    from pijl_silicon.route.gds import boundary, label
-    from pijl_silicon.extract.magic_nodes import map_magic_nodes_to_routed_rc
-
-    process = pdk.load("sky130")
-    document = SimpleNamespace(units_per_micron=2000, design="top")
-    supply = PhysicalPin("u0/VPWR:met1:0", "u0", "VPWR", "VPWR", "met1",
-                         (1000, 1500), (750, 1250, 1250, 1750))
-    well = PhysicalPin("u0/VPB:nwell:0", "u0", "VPB", "VPB", "nwell",
-                       (1000, 3000), (500, 2500, 1500, 3500))
-    routed = RouteResult(document, "sky130", 0, (), (), {},
-                         physical_pins=(supply, well))
-    structure = GDSStructure("top", prefix=[
-        GDSRecord(BGNSTR, 0, b"\0" * 24), GDSRecord(STRNAME, 6, b"top\0")],
-        suffix=[GDSRecord(ENDSTR, 0)], elements=[
-            boundary(68, 20, (375, 625, 625, 875)),
-            label(68, 16, 200, 200, "VPWR"),
-            boundary(64, 0, (250, 1250, 750, 1750)),
-            label(64, 16, 200, 700, "VPB")])
-    source = tmp_path / "sky.gds"
-    source.write_bytes(GDSLibrary(prefix=[GDSRecord(
-        UNITS, 5, encode_real8(0.001) + encode_real8(1e-9))],
-        structures=[structure], suffix=[]).to_bytes())
-    ext = ('tech sky130A\nscale 1000 1 500000\n'
-           'node "VPWR" 0 0 40 40 m1\n'
-           'node "VPB" 0 0 40 140 nwell\n')
-    assert map_magic_nodes_to_routed_rc(routed, source, process, ext) == {
-        "VPWR": ("VPWR", "u0/VPWR:met1:0")}
-
-    collision = replace(supply, vertex="u1/VPWR:met1:0", instance="u1",
-                        point=(supply.point[0] + 2000, supply.point[1]),
-                        box=(supply.box[0] + 2000, supply.box[1],
-                             supply.box[2] + 2000, supply.box[3]))
-    # An adjacent instance repeats the same local label point.
-    ambiguous_ext = ext.replace('node "VPWR" 0 0 40 40 m1',
-                                'node "VPWR" 0 0 240 40 m1')
-    ambiguous = replace(routed, physical_pins=(supply, collision, well))
-    assert map_magic_nodes_to_routed_rc(ambiguous, source, process, ambiguous_ext) == {}
+def test_magic_cached_gf180_nand2_noncentre_vss_remains_partial():
+    """Replay the committed observation without launching Magic."""
+    import os, pickle
+    from pijl_silicon.extract.magic_nodes import (
+        map_magic_nodes_to_routed_rc, mapping_failures)
+    cache = Path(os.environ["XDG_CACHE_HOME"]) / "extract-ba07/ladder/gf180mcu/nand2"
+    if not cache.is_dir():
+        pytest.skip("local committed-observation cache unavailable")
+    routed = pickle.loads((cache / "routed.pickle").read_bytes())
+    ext = (cache / "magic/nand2.ext").read_text()
+    mapped = map_magic_nodes_to_routed_rc(
+        routed, cache / "nand2.gds", pdk.load("gf180mcu"), ext)
+    # Rejected candidate: source-rectangle containment would fabricate a
+    # physical endpoint from a child-cell Magic coordinate.  Preserve the
+    # committed six-case RED, not a no-effect/speculative product correction.
+    assert "VSS" not in mapped
+    failures = mapping_failures(ext, mapped)
+    assert len(failures) == 6
+    assert any("unmapped Magic coupling node(s) VSS" in item for item in failures)

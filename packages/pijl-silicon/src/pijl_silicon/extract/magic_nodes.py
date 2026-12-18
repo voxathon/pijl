@@ -18,8 +18,6 @@ from __future__ import annotations
 
 from fractions import Fraction
 import shlex
-
-import numpy as np
 from typing import Mapping
 
 from ..io import gds
@@ -250,104 +248,15 @@ def _merge_coupling_endpoints(ext_text: str, mapped: dict[str, tuple[str, str]])
                 progress = True
 
 
-def _add_source_containment_vertices(vertices, result, source, pdk,
-                                      requested_points) -> None:
-    """Add source-pin identities at other exact points on their real GDS plane.
-
-    A Magic node coordinate is *a* point in a node, not necessarily a LEF
-    rectangle centre or a routed segment endpoint.  A top-level label on the
-    same exact point/layer identifies the relevant physical terminal.  The
-    corresponding placed LEF rectangle must itself be fully present in the
-    flattened source GDS on that layer.  This adds no vertex: it supplies the
-    other exact representative point for an existing source-backed pin.
-
-    Multiple physical pins at the point/layer, a moved top-level label, or a
-    partially missing source rectangle remain unmapped.  There is deliberately
-    no nearest-point, net-name, child-label or cross-layer fallback.
-    """
-    from .geometry import intersect, rectangle_polygon
-
-    unit = result.document.units_per_micron
-    if not isinstance(unit, int) or unit <= 0:
-        raise MagicNodeMapError("physical-pin mapping needs positive integer DEF units")
-    identities = {item.name: item.key for item in pdk.gds_layers()}
-    for layer, key in TEXT_LAYERS.get(pdk.name, {}).items():
-        identities.setdefault(layer, key)
-    layout = gds.flatten_gds(gds.read(source), result.document.design,
-                             include_text=True)
-    # Convert source GDS integers to DEF DBU only when the transform is exact.
-    # Wrapper routes are normally already on this grid; retaining that common
-    # case avoids converting unrelated child polygons whose finer grid need
-    # not be representable in DEF units.
-    source_to_def = unit / layout.dbu_per_um
-    def exact_def(points):
-        converted = []
-        for x_raw, y_raw in points:
-            pair = []
-            for value in (int(x_raw), int(y_raw)):
-                number = Fraction(value) * source_to_def
-                if number.denominator != 1:
-                    return None
-                pair.append(int(number))
-            converted.append(pair)
-        return converted
-    exact_centres = {(Fraction(x * 1000, unit), Fraction(y * 1000, unit),
-                      _magic_layer(pin.layer, pdk)): (pin.net, pin.vertex)
-                     for pin in result.physical_pins
-                     for x, y in (pin.point,)}
-    for pin in result.physical_pins:
-        layer = _magic_layer(pin.layer, pdk)
-        identity = identities.get(layer)
-        if identity is None:
-            continue
-        polygons = [shape.points for shape in layout.shapes
-                    if shape.kind == "boundary" and (shape.layer, shape.datatype) == identity]
-        polygons = [np.asarray(points, dtype=np.int64)
-                    for raw_points in polygons if (points := exact_def(raw_points)) is not None]
-        box = tuple(int(value) for value in pin.box)
-        covered = sum(region.area_nm2 for region in intersect(
-            polygons, (rectangle_polygon(box),)))
-        if covered != (box[2] - box[0]) * (box[3] - box[1]):
-            # In particular this preserves the fail-closed sky130 abstract
-            # met1/LI/MCON discrepancy in RC extraction; do not weaken it here.
-            continue
-        for shape in layout.shapes:
-            text_identity = TEXT_LAYERS.get(pdk.name, {}).get(layer, identity)
-            if (shape.kind != "text" or shape.path != (layout.top,)
-                    or shape.text != pin.net
-                    or (shape.layer, shape.datatype) != text_identity
-                    or len(shape.points) != 1):
-                continue
-            converted = exact_def(shape.points)
-            if converted is None:
-                continue
-            ((x_dbu, y_dbu),) = converted
-            point = (Fraction(x_dbu * 1000, unit),
-                     Fraction(y_dbu * 1000, unit), layer)
-            if point not in requested_points:
-                continue
-            physical = (pin.net, pin.vertex)
-            if point in exact_centres and exact_centres[point] != physical:
-                continue
-            old = vertices.get(point)
-            if old is not None and old != physical:
-                vertices[point] = None
-            else:
-                vertices[point] = physical
-    # A repeated local GDS label point in another instance is not necessarily
-    # ambiguous here: the placement offset selects the intended top-level pin.
-    # Leave such contested additions out; only an exactly unique identity maps.
-
-
 def map_magic_nodes_to_routed_rc(result, source, pdk, ext_text: str) -> dict[str, tuple[str, str]]:
     """Return only exactly evidenced ``Magic node -> (net, RC vertex)`` pairs.
 
     Unmatched Magic nodes are absent so callers can preserve a partial-map
     error and list every affected raw capacitor.  Duplicate physical vertices,
     moved labels, unknown layers and nodes without a routed or source-backed
-    physical-pin vertex never map.  A top-level GDS port label can witness a
-    second exact point on a fully source-covered physical pin; it cannot move
-    that pin, synthesize a new identity, or choose between two pins.
+    physical-pin vertex never map.
+    A GDS label is checked only as an additional consistency witness when it
+    exists at the Magic point; labels alone never establish a physical vertex.
     """
     technology, magic_points = magic_node_points(ext_text)
     expected_technology = {
@@ -357,9 +266,6 @@ def map_magic_nodes_to_routed_rc(result, source, pdk, ext_text: str) -> dict[str
         raise MagicNodeMapError(
             f"Magic technology {technology!r} does not match PDK {expected_technology!r}")
     vertices = _routed_vertices(result, pdk)
-    if source is not None:
-        _add_source_containment_vertices(vertices, result, source, pdk,
-                                      set(magic_points.values()))
     # Source GDS is an optional consistency witness, never the source of
     # physical-pin identity.  Synthetic/source-only mappings need no GDS read.
     labels = _gds_label_points(result, source, pdk) if source is not None else {}
