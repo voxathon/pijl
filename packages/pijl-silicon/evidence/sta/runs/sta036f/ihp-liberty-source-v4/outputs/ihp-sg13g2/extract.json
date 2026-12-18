@@ -1,0 +1,3322 @@
+{
+  "dbu_per_um": "1000",
+  "design": "nand2",
+  "devices": [
+    {
+      "ad_um2": 0.1406,
+      "as_um2": 0.2516,
+      "length_um": 0.13,
+      "model": "sg13_lv_nmos",
+      "name": "M0",
+      "pd_um": 1.12,
+      "ps_um": 2.16,
+      "terminals": {
+        "bulk": "VSS",
+        "drain": "__net_2",
+        "gate": "b",
+        "source": "VSS"
+      },
+      "width_um": 0.74
+    },
+    {
+      "ad_um2": 0.2128,
+      "as_um2": 0.3808,
+      "length_um": 0.13,
+      "model": "sg13_lv_pmos",
+      "name": "M1",
+      "pd_um": 1.5,
+      "ps_um": 2.92,
+      "terminals": {
+        "bulk": "VDD",
+        "drain": "y",
+        "gate": "b",
+        "source": "VDD"
+      },
+      "width_um": 1.12
+    },
+    {
+      "ad_um2": 0.1406,
+      "as_um2": 0.2516,
+      "length_um": 0.13,
+      "model": "sg13_lv_nmos",
+      "name": "M2",
+      "pd_um": 1.12,
+      "ps_um": 2.16,
+      "terminals": {
+        "bulk": "VSS",
+        "drain": "__net_2",
+        "gate": "a",
+        "source": "y"
+      },
+      "width_um": 0.74
+    },
+    {
+      "ad_um2": 0.2128,
+      "as_um2": 0.3808,
+      "length_um": 0.13,
+      "model": "sg13_lv_pmos",
+      "name": "M3",
+      "pd_um": 1.5,
+      "ps_um": 2.92,
+      "terminals": {
+        "bulk": "VDD",
+        "drain": "y",
+        "gate": "a",
+        "source": "VDD"
+      },
+      "width_um": 1.12
+    }
+  ],
+  "diagnostics": {
+    "bulk_policy": "physical well/tie connectivity; no extra bulk ports",
+    "device_count": 4,
+    "geometry_model": "IHP CONT/Metal1..Metal7/Via1..Via6",
+    "parasitics": {
+      "coupling_capacitances": [
+        {
+          "capacitance_farad": 6.049473684210527e-17,
+          "from_net": "VDD",
+          "gap_nm": 760,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 1480,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "VDD"
+        },
+        {
+          "capacitance_farad": 3.3900842696629216e-17,
+          "from_net": "VDD",
+          "gap_nm": 235,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 210,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 4.987681347150259e-17,
+          "from_net": "VDD",
+          "gap_nm": 250,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 335,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 7.965401554404146e-17,
+          "from_net": "VDD",
+          "gap_nm": 250,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 535,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 3.72951174289246e-18,
+          "from_net": "VDD",
+          "gap_nm": 1675,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 210,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 5.719682115270351e-18,
+          "from_net": "VDD",
+          "gap_nm": 1740,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 335,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 4.987681347150259e-17,
+          "from_net": "VDD",
+          "gap_nm": 250,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 335,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 7.965401554404146e-17,
+          "from_net": "VDD",
+          "gap_nm": 250,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 535,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 3.3900842696629216e-17,
+          "from_net": "VDD",
+          "gap_nm": 235,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 210,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 1.0090886287625419e-17,
+          "from_net": "VDD",
+          "gap_nm": 655,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 210,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 1.451919306184012e-17,
+          "from_net": "VDD",
+          "gap_nm": 720,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 335,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 4.143704936217415e-18,
+          "from_net": "VDD",
+          "gap_nm": 1860,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 260,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "VSS"
+        },
+        {
+          "capacitance_farad": 9.988101604278076e-18,
+          "from_net": "VDD",
+          "gap_nm": 805,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 260,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "VSS"
+        },
+        {
+          "capacitance_farad": 2.627893070699965e-18,
+          "from_net": "VDD",
+          "gap_nm": 2900,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 260,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "a"
+        },
+        {
+          "capacitance_farad": 2.55260152284264e-18,
+          "from_net": "VDD",
+          "gap_nm": 2815,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 245,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "a"
+        },
+        {
+          "capacitance_farad": 6.074065040650408e-17,
+          "from_net": "VDD",
+          "gap_nm": 180,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 260,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "a"
+        },
+        {
+          "capacitance_farad": 1.0925855513307986e-18,
+          "from_net": "VDD",
+          "gap_nm": 320,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 10,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 5.840447154471546e-17,
+          "from_net": "VDD",
+          "gap_nm": 180,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 250,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 9.602956298200514e-18,
+          "from_net": "VDD",
+          "gap_nm": 835,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 260,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 2.8008528784648188e-18,
+          "from_net": "VDD",
+          "gap_nm": 3340,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 320,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "VSS"
+        },
+        {
+          "capacitance_farad": 6.652025586353945e-18,
+          "from_net": "VDD",
+          "gap_nm": 3340,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 760,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "VSS"
+        },
+        {
+          "capacitance_farad": 2.8008528784648188e-18,
+          "from_net": "VDD",
+          "gap_nm": 3340,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 320,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "VSS"
+        },
+        {
+          "capacitance_farad": 2.127041406430719e-18,
+          "from_net": "VDD",
+          "gap_nm": 4380,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 320,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "a"
+        },
+        {
+          "capacitance_farad": 4.752608142493638e-18,
+          "from_net": "VDD",
+          "gap_nm": 4380,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 715,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "a"
+        },
+        {
+          "capacitance_farad": 3.0511444077395e-19,
+          "from_net": "VDD",
+          "gap_nm": 4295,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 45,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "a"
+        },
+        {
+          "capacitance_farad": 1.2548034934497818e-18,
+          "from_net": "VDD",
+          "gap_nm": 1660,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 70,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "a"
+        },
+        {
+          "capacitance_farad": 2.8850401606425703e-18,
+          "from_net": "VDD",
+          "gap_nm": 1800,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 175,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 2.425247380675204e-18,
+          "from_net": "VDD",
+          "gap_nm": 1775,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 145,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 7.170305676855895e-19,
+          "from_net": "VDD",
+          "gap_nm": 1660,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 40,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 3.1814658990256867e-18,
+          "from_net": "VDD",
+          "gap_nm": 2315,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 250,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 4.909168564920274e-19,
+          "from_net": "VDD",
+          "gap_nm": 935,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 15,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 4.909168564920274e-19,
+          "from_net": "VDD",
+          "gap_nm": 935,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 15,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 2.1781632653061225e-17,
+          "from_net": "VDD",
+          "gap_nm": 400,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 260,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 3.871119842829077e-18,
+          "from_net": "VDD",
+          "gap_nm": 3620,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 480,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "VSS"
+        },
+        {
+          "capacitance_farad": 5.150795429083576e-19,
+          "from_net": "VDD",
+          "gap_nm": 4520,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 80,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "a"
+        },
+        {
+          "capacitance_farad": 2.2425053821313242e-18,
+          "from_net": "VDD",
+          "gap_nm": 1915,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 145,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 6.002088772845954e-18,
+          "from_net": "VDD",
+          "gap_nm": 440,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 80,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 3.1233695652173914e-18,
+          "from_net": "VDD",
+          "gap_nm": 655,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 65,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 9.460082304526749e-18,
+          "from_net": "VDD",
+          "gap_nm": 300,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 80,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 4.078111353711791e-18,
+          "from_net": "VDD",
+          "gap_nm": 515,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 65,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 3.2010492227979275e-17,
+          "from_net": "VSS",
+          "gap_nm": 250,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 215,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 1.7984921763869133e-17,
+          "from_net": "VSS",
+          "gap_nm": 760,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 440,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 6.853006445672191e-17,
+          "from_net": "VSS",
+          "gap_nm": 600,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 1295,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "a"
+        },
+        {
+          "capacitance_farad": 1.8194650655021834e-17,
+          "from_net": "VSS",
+          "gap_nm": 515,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 290,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "a"
+        },
+        {
+          "capacitance_farad": 3.3657393850658855e-18,
+          "from_net": "VSS",
+          "gap_nm": 740,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 80,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "a"
+        },
+        {
+          "capacitance_farad": 2.8974791376912383e-18,
+          "from_net": "VSS",
+          "gap_nm": 1495,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 145,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 5.521979341820802e-19,
+          "from_net": "VSS",
+          "gap_nm": 4220,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 80,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 4.2662745545911377e-19,
+          "from_net": "VSS",
+          "gap_nm": 4435,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 65,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 7.948491198658844e-18,
+          "from_net": "VSS",
+          "gap_nm": 1250,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 330,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "a"
+        },
+        {
+          "capacitance_farad": 9.634534786253143e-19,
+          "from_net": "VSS",
+          "gap_nm": 1250,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 40,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 3.2099961479198768e-18,
+          "from_net": "VSS",
+          "gap_nm": 1355,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 145,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 3.800925925925926e-18,
+          "from_net": "VSS",
+          "gap_nm": 1380,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 175,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 5.714143673875218e-19,
+          "from_net": "VSS",
+          "gap_nm": 4080,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 80,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 4.407208588957055e-19,
+          "from_net": "VSS",
+          "gap_nm": 4295,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 65,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 2.1781632653061225e-17,
+          "from_net": "VSS",
+          "gap_nm": 400,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 260,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 1.8716283524904213e-17,
+          "from_net": "VSS",
+          "gap_nm": 840,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 510,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 2.0160196445275962e-19,
+          "from_net": "VSS",
+          "gap_nm": 2195,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 15,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 2.0160196445275962e-19,
+          "from_net": "VSS",
+          "gap_nm": 2195,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 15,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 5.205615942028986e-17,
+          "from_net": "VSS",
+          "gap_nm": 195,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 250,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 1.0722014925373134e-18,
+          "from_net": "VSS",
+          "gap_nm": 325,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 10,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 6.726357677902622e-19,
+          "from_net": "a",
+          "gap_nm": 1125,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 25,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 6.726357677902622e-19,
+          "from_net": "a",
+          "gap_nm": 1125,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 25,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 2.0836509274873524e-17,
+          "from_net": "a",
+          "gap_nm": 650,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 430,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 1.0045569105691057e-16,
+          "from_net": "a",
+          "gap_nm": 180,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 430,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 3.2170846394984326e-19,
+          "from_net": "a",
+          "gap_nm": 2290,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 25,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "a"
+        },
+        {
+          "capacitance_farad": 3.7318181818181815e-18,
+          "from_net": "a",
+          "gap_nm": 2290,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 290,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 2.765344311377246e-18,
+          "from_net": "a",
+          "gap_nm": 2395,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 225,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 2.2496720270842148e-18,
+          "from_net": "a",
+          "gap_nm": 2420,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 185,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 9.080782144973337e-19,
+          "from_net": "a",
+          "gap_nm": 5120,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 160,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 3.5387931034482766e-19,
+          "from_net": "a",
+          "gap_nm": 5335,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 65,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 7.329552934722985e-18,
+          "from_net": "a",
+          "gap_nm": 1880,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 465,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 1.3562775330396477e-19,
+          "from_net": "a",
+          "gap_nm": 3235,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 15,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 1.3562775330396477e-19,
+          "from_net": "a",
+          "gap_nm": 3235,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 15,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 3.8794925512104285e-18,
+          "from_net": "a",
+          "gap_nm": 2205,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 290,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "a"
+        },
+        {
+          "capacitance_farad": 5.423786594761171e-18,
+          "from_net": "a",
+          "gap_nm": 1355,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 245,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 7.440017261219793e-19,
+          "from_net": "a",
+          "gap_nm": 1795,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 45,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 5.644375e-17,
+          "from_net": "a",
+          "gap_nm": 225,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 330,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 5.6123046875000005e-18,
+          "from_net": "b",
+          "gap_nm": 185,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 25,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 5.6123046875000005e-18,
+          "from_net": "b",
+          "gap_nm": 185,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 25,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 1.14390923566879e-18,
+          "from_net": "b",
+          "gap_nm": 685,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 25,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 1.14390923566879e-18,
+          "from_net": "b",
+          "gap_nm": 685,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 25,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 8.075849673202615e-17,
+          "from_net": "b",
+          "gap_nm": 210,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 430,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 1.8704637917005693e-18,
+          "from_net": "b",
+          "gap_nm": 2515,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 160,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 6.987560793116349e-19,
+          "from_net": "b",
+          "gap_nm": 2730,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 65,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 6.987560793116349e-19,
+          "from_net": "b",
+          "gap_nm": 2730,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 65,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 1.2615963341858482e-17,
+          "from_net": "y",
+          "gap_nm": 1230,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 515,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 5.520905763952425e-18,
+          "from_net": "y",
+          "gap_nm": 1150,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 210,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 3.8726415094339627e-19,
+          "from_net": "y",
+          "gap_nm": 1170,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 15,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 6.267701342281879e-18,
+          "from_net": "y",
+          "gap_nm": 355,
+          "kind": "defaultsidewall",
+          "layer": "m1",
+          "overlap_nm": 65,
+          "sidewall_cap_af_um2": 28.735,
+          "sidewall_offset_um": -0.057,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 7.33769024171889e-18,
+          "from_net": "a",
+          "gap_nm": 1150,
+          "kind": "defaultsidewall",
+          "layer": "m2",
+          "overlap_nm": 200,
+          "sidewall_cap_af_um2": 40.981,
+          "sidewall_offset_um": -0.033,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 8.063598600787058e-19,
+          "from_net": "a",
+          "gap_nm": 2320,
+          "kind": "defaultsidewall",
+          "layer": "m2",
+          "overlap_nm": 45,
+          "sidewall_cap_af_um2": 40.981,
+          "sidewall_offset_um": -0.033,
+          "to_net": "a"
+        },
+        {
+          "capacitance_farad": 8.063598600787058e-19,
+          "from_net": "a",
+          "gap_nm": 2320,
+          "kind": "defaultsidewall",
+          "layer": "m2",
+          "overlap_nm": 45,
+          "sidewall_cap_af_um2": 40.981,
+          "sidewall_offset_um": -0.033,
+          "to_net": "a"
+        },
+        {
+          "capacitance_farad": 5.897489606651744e-19,
+          "from_net": "a",
+          "gap_nm": 3160,
+          "kind": "defaultsidewall",
+          "layer": "m2",
+          "overlap_nm": 45,
+          "sidewall_cap_af_um2": 40.981,
+          "sidewall_offset_um": -0.033,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 5.897489606651744e-19,
+          "from_net": "a",
+          "gap_nm": 3160,
+          "kind": "defaultsidewall",
+          "layer": "m2",
+          "overlap_nm": 45,
+          "sidewall_cap_af_um2": 40.981,
+          "sidewall_offset_um": -0.033,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 1.9579060955518947e-17,
+          "from_net": "a",
+          "gap_nm": 640,
+          "kind": "defaultsidewall",
+          "layer": "m2",
+          "overlap_nm": 290,
+          "sidewall_cap_af_um2": 40.981,
+          "sidewall_offset_um": -0.033,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 1.2017888563049856e-17,
+          "from_net": "b",
+          "gap_nm": 715,
+          "kind": "defaultsidewall",
+          "layer": "m2",
+          "overlap_nm": 200,
+          "sidewall_cap_af_um2": 40.981,
+          "sidewall_offset_um": -0.033,
+          "to_net": "y"
+        },
+        {
+          "capacitance_farad": 6.812504617657925e-19,
+          "from_net": "b",
+          "gap_nm": 2740,
+          "kind": "defaultsidewall",
+          "layer": "m2",
+          "overlap_nm": 45,
+          "sidewall_cap_af_um2": 40.981,
+          "sidewall_offset_um": -0.033,
+          "to_net": "b"
+        },
+        {
+          "capacitance_farad": 6.812504617657925e-19,
+          "from_net": "b",
+          "gap_nm": 2740,
+          "kind": "defaultsidewall",
+          "layer": "m2",
+          "overlap_nm": 45,
+          "sidewall_cap_af_um2": 40.981,
+          "sidewall_offset_um": -0.033,
+          "to_net": "b"
+        }
+      ],
+      "coverage": {
+        "connected_conductor_area_capacitance": true,
+        "connected_conductor_perimeter_capacitance": true,
+        "distributed_network": false,
+        "interlayer_overlap_capacitance": false,
+        "interlayer_sideoverlap_capacitance": false,
+        "metal1_rectangular_lumped_resistance": true,
+        "metal1_sidewall_coupling": true,
+        "overlap_capacitance": "grounded substrate defaultoverlap only",
+        "resistance": false,
+        "sideoverlap_capacitance": "grounded substrate defaultsideoverlap only",
+        "sidewall_coupling": false,
+        "sidewall_coupling_layers": [
+          "m1",
+          "m2"
+        ],
+        "sidewall_shielding": false,
+        "well_capacitance": false
+      },
+      "interlayer_overlap_capacitances": [],
+      "magic_agreement": null,
+      "model": "nominal_magic_connected_conductor_subsets",
+      "model_note": "Connected non-channel conductor grounded C and rectangular Metal1 lumped-R geometry subsets only. Nonrectangular/other-layer R and wells remain absent; grounded area/perimeter interactions sideoverlap and shielding are not modeled; explicit projected-area interlayer overlap records are reported separately; same-layer sidewall pairs on supplied routing geometry are reported separately without a shielding model. Lumped R is not Magic node R or a distributed network; Magic agreement has not been established.",
+      "nets": [
+        {
+          "capacitance_farad": 3.5024158850000003e-16,
+          "components": [
+            {
+              "area_cap_af_um2": 35.015,
+              "area_nm2": 1195900,
+              "capacitance_farad": 3.5024158850000003e-16,
+              "kind": "area_perimeter_capacitance",
+              "layer": "m1",
+              "perimeter_cap_af_um": 39.585,
+              "perimeter_nm": 7790,
+              "substrate_interactions": {
+                "defaultoverlap": {
+                  "area_nm2": 1195900,
+                  "capacitance_farad": 4.18744385e-17,
+                  "overlap_cap_af_um2": 35.015,
+                  "reference_net": "substrate",
+                  "to": "substrate"
+                },
+                "defaultsideoverlap": {
+                  "capacitance_farad": 3.0836715e-16,
+                  "perimeter_nm": 7790,
+                  "reference_net": "substrate",
+                  "sideoverlap_cap_af_um": 39.585,
+                  "to": "substrate"
+                }
+              }
+            },
+            {
+              "kind": "rectangular_lumped_resistance",
+              "layer": "m1",
+              "reference_current_direction": "longer_rectangle_axis",
+              "regions": [],
+              "resistance_ohm": null,
+              "sheet_resistance_ohm_per_square": 0.11
+            }
+          ],
+          "net": "VSS",
+          "resistance_ohm": null
+        },
+        {
+          "capacitance_farad": 5.18403368e-16,
+          "components": [
+            {
+              "area_cap_af_um2": 35.015,
+              "area_nm2": 1691200,
+              "capacitance_farad": 5.18403368e-16,
+              "kind": "area_perimeter_capacitance",
+              "layer": "m1",
+              "perimeter_cap_af_um": 39.585,
+              "perimeter_nm": 11600,
+              "substrate_interactions": {
+                "defaultoverlap": {
+                  "area_nm2": 1691200,
+                  "capacitance_farad": 5.921736800000001e-17,
+                  "overlap_cap_af_um2": 35.015,
+                  "reference_net": "substrate",
+                  "to": "substrate"
+                },
+                "defaultsideoverlap": {
+                  "capacitance_farad": 4.59186e-16,
+                  "perimeter_nm": 11600,
+                  "reference_net": "substrate",
+                  "sideoverlap_cap_af_um": 39.585,
+                  "to": "substrate"
+                }
+              }
+            },
+            {
+              "kind": "rectangular_lumped_resistance",
+              "layer": "m1",
+              "reference_current_direction": "longer_rectangle_axis",
+              "regions": [],
+              "resistance_ohm": null,
+              "sheet_resistance_ohm_per_square": 0.11
+            }
+          ],
+          "net": "VDD",
+          "resistance_ohm": null
+        },
+        {
+          "capacitance_farad": 0.0,
+          "components": [],
+          "net": "__net_2",
+          "resistance_ohm": null
+        },
+        {
+          "capacitance_farad": 5.984432292500001e-16,
+          "components": [
+            {
+              "area_cap_af_um2": 35.015,
+              "area_nm2": 1057950,
+              "capacitance_farad": 4.578326692500001e-16,
+              "kind": "area_perimeter_capacitance",
+              "layer": "m1",
+              "perimeter_cap_af_um": 39.585,
+              "perimeter_nm": 10630,
+              "substrate_interactions": {
+                "defaultoverlap": {
+                  "area_nm2": 1057950,
+                  "capacitance_farad": 3.704411925e-17,
+                  "overlap_cap_af_um2": 35.015,
+                  "reference_net": "substrate",
+                  "to": "substrate"
+                },
+                "defaultsideoverlap": {
+                  "capacitance_farad": 4.207885500000001e-16,
+                  "perimeter_nm": 10630,
+                  "reference_net": "substrate",
+                  "sideoverlap_cap_af_um": 39.585,
+                  "to": "substrate"
+                }
+              }
+            },
+            {
+              "kind": "rectangular_lumped_resistance",
+              "layer": "m1",
+              "reference_current_direction": "longer_rectangle_axis",
+              "regions": [],
+              "resistance_ohm": null,
+              "sheet_resistance_ohm_per_square": 0.11
+            },
+            {
+              "area_cap_af_um2": 18.18,
+              "area_nm2": 346000,
+              "capacitance_farad": 1.4061056e-16,
+              "kind": "area_perimeter_capacitance",
+              "layer": "m2",
+              "perimeter_cap_af_um": 34.798,
+              "perimeter_nm": 3860,
+              "substrate_interactions": {
+                "defaultoverlap": {
+                  "area_nm2": 346000,
+                  "capacitance_farad": 6.290279999999999e-18,
+                  "overlap_cap_af_um2": 18.18,
+                  "reference_net": "substrate",
+                  "to": "substrate"
+                },
+                "defaultsideoverlap": {
+                  "capacitance_farad": 1.3432028e-16,
+                  "perimeter_nm": 3860,
+                  "reference_net": "substrate",
+                  "sideoverlap_cap_af_um": 34.798,
+                  "to": "substrate"
+                }
+              }
+            }
+          ],
+          "net": "y",
+          "resistance_ohm": null
+        },
+        {
+          "capacitance_farad": 7.667174820000001e-16,
+          "components": [
+            {
+              "area_cap_af_um2": 35.015,
+              "area_nm2": 310500,
+              "capacitance_farad": 1.6604535750000003e-16,
+              "kind": "area_perimeter_capacitance",
+              "layer": "m1",
+              "perimeter_cap_af_um": 39.585,
+              "perimeter_nm": 3920,
+              "substrate_interactions": {
+                "defaultoverlap": {
+                  "area_nm2": 310500,
+                  "capacitance_farad": 1.0872157500000001e-17,
+                  "overlap_cap_af_um2": 35.015,
+                  "reference_net": "substrate",
+                  "to": "substrate"
+                },
+                "defaultsideoverlap": {
+                  "capacitance_farad": 1.5517320000000003e-16,
+                  "perimeter_nm": 3920,
+                  "reference_net": "substrate",
+                  "sideoverlap_cap_af_um": 39.585,
+                  "to": "substrate"
+                }
+              }
+            },
+            {
+              "kind": "rectangular_lumped_resistance",
+              "layer": "m1",
+              "reference_current_direction": "longer_rectangle_axis",
+              "regions": [],
+              "resistance_ohm": null,
+              "sheet_resistance_ohm_per_square": 0.11
+            },
+            {
+              "area_cap_af_um2": 18.18,
+              "area_nm2": 664000,
+              "capacitance_farad": 2.5704944e-16,
+              "kind": "area_perimeter_capacitance",
+              "layer": "m2",
+              "perimeter_cap_af_um": 34.798,
+              "perimeter_nm": 7040,
+              "substrate_interactions": {
+                "defaultoverlap": {
+                  "area_nm2": 664000,
+                  "capacitance_farad": 1.207152e-17,
+                  "overlap_cap_af_um2": 18.18,
+                  "reference_net": "substrate",
+                  "to": "substrate"
+                },
+                "defaultsideoverlap": {
+                  "capacitance_farad": 2.4497792e-16,
+                  "perimeter_nm": 7040,
+                  "reference_net": "substrate",
+                  "sideoverlap_cap_af_um": 34.798,
+                  "to": "substrate"
+                }
+              }
+            },
+            {
+              "area_cap_af_um2": 87.433,
+              "area_nm2": 476500,
+              "capacitance_farad": 3.4362268450000005e-16,
+              "kind": "area_perimeter_capacitance",
+              "layer": "poly",
+              "perimeter_cap_af_um": 44.537,
+              "perimeter_nm": 6780,
+              "substrate_interactions": {
+                "defaultoverlap": {
+                  "area_nm2": 476500,
+                  "capacitance_farad": 4.16618245e-17,
+                  "overlap_cap_af_um2": 87.433,
+                  "reference_net": "substrate",
+                  "to": "substrate"
+                },
+                "defaultsideoverlap": {
+                  "capacitance_farad": 3.0196086e-16,
+                  "perimeter_nm": 6780,
+                  "reference_net": "substrate",
+                  "sideoverlap_cap_af_um": 44.537,
+                  "to": "substrate"
+                }
+              }
+            }
+          ],
+          "net": "b",
+          "resistance_ohm": null
+        },
+        {
+          "capacitance_farad": 7.929134250000001e-16,
+          "components": [
+            {
+              "area_cap_af_um2": 35.015,
+              "area_nm2": 430500,
+              "capacitance_farad": 2.2645785750000003e-16,
+              "kind": "area_perimeter_capacitance",
+              "layer": "m1",
+              "perimeter_cap_af_um": 39.585,
+              "perimeter_nm": 5340,
+              "substrate_interactions": {
+                "defaultoverlap": {
+                  "area_nm2": 430500,
+                  "capacitance_farad": 1.5073957500000003e-17,
+                  "overlap_cap_af_um2": 35.015,
+                  "reference_net": "substrate",
+                  "to": "substrate"
+                },
+                "defaultsideoverlap": {
+                  "capacitance_farad": 2.1138390000000003e-16,
+                  "perimeter_nm": 5340,
+                  "reference_net": "substrate",
+                  "sideoverlap_cap_af_um": 39.585,
+                  "to": "substrate"
+                }
+              }
+            },
+            {
+              "kind": "rectangular_lumped_resistance",
+              "layer": "m1",
+              "reference_current_direction": "longer_rectangle_axis",
+              "regions": [
+                {
+                  "bbox_nm": [
+                    1750,
+                    5250,
+                    2080,
+                    5680
+                  ],
+                  "resistance_ohm": 0.14333333333333334,
+                  "squares": 1.303030303030303
+                }
+              ],
+              "resistance_ohm": null,
+              "sheet_resistance_ohm_per_square": 0.11
+            },
+            {
+              "area_cap_af_um2": 18.18,
+              "area_nm2": 580000,
+              "capacitance_farad": 2.26292e-16,
+              "kind": "area_perimeter_capacitance",
+              "layer": "m2",
+              "perimeter_cap_af_um": 34.798,
+              "perimeter_nm": 6200,
+              "substrate_interactions": {
+                "defaultoverlap": {
+                  "area_nm2": 580000,
+                  "capacitance_farad": 1.05444e-17,
+                  "overlap_cap_af_um2": 18.18,
+                  "reference_net": "substrate",
+                  "to": "substrate"
+                },
+                "defaultsideoverlap": {
+                  "capacitance_farad": 2.1574760000000002e-16,
+                  "perimeter_nm": 6200,
+                  "reference_net": "substrate",
+                  "sideoverlap_cap_af_um": 34.798,
+                  "to": "substrate"
+                }
+              }
+            },
+            {
+              "area_cap_af_um2": 87.433,
+              "area_nm2": 467500,
+              "capacitance_farad": 3.4016356750000004e-16,
+              "kind": "area_perimeter_capacitance",
+              "layer": "poly",
+              "perimeter_cap_af_um": 44.537,
+              "perimeter_nm": 6720,
+              "substrate_interactions": {
+                "defaultoverlap": {
+                  "area_nm2": 467500,
+                  "capacitance_farad": 4.0874927500000005e-17,
+                  "overlap_cap_af_um2": 87.433,
+                  "reference_net": "substrate",
+                  "to": "substrate"
+                },
+                "defaultsideoverlap": {
+                  "capacitance_farad": 2.9928864000000003e-16,
+                  "perimeter_nm": 6720,
+                  "reference_net": "substrate",
+                  "sideoverlap_cap_af_um": 44.537,
+                  "to": "substrate"
+                }
+              }
+            }
+          ],
+          "net": "a",
+          "resistance_ohm": null
+        }
+      ],
+      "resistance_components": [
+        {
+          "kind": "rectangular_lumped_resistance",
+          "layer": "m1",
+          "net": "VSS",
+          "reference_current_direction": "longer_rectangle_axis",
+          "regions": [],
+          "resistance_ohm": null,
+          "sheet_resistance_ohm_per_square": 0.11
+        },
+        {
+          "kind": "rectangular_lumped_resistance",
+          "layer": "m1",
+          "net": "VDD",
+          "reference_current_direction": "longer_rectangle_axis",
+          "regions": [],
+          "resistance_ohm": null,
+          "sheet_resistance_ohm_per_square": 0.11
+        },
+        {
+          "kind": "rectangular_lumped_resistance",
+          "layer": "m1",
+          "net": "y",
+          "reference_current_direction": "longer_rectangle_axis",
+          "regions": [],
+          "resistance_ohm": null,
+          "sheet_resistance_ohm_per_square": 0.11
+        },
+        {
+          "kind": "rectangular_lumped_resistance",
+          "layer": "m1",
+          "net": "b",
+          "reference_current_direction": "longer_rectangle_axis",
+          "regions": [],
+          "resistance_ohm": null,
+          "sheet_resistance_ohm_per_square": 0.11
+        },
+        {
+          "kind": "rectangular_lumped_resistance",
+          "layer": "m1",
+          "net": "a",
+          "reference_current_direction": "longer_rectangle_axis",
+          "regions": [
+            {
+              "bbox_nm": [
+                1750,
+                5250,
+                2080,
+                5680
+              ],
+              "resistance_ohm": 0.14333333333333334,
+              "squares": 1.303030303030303
+            }
+          ],
+          "resistance_ohm": null,
+          "sheet_resistance_ohm_per_square": 0.11
+        }
+      ],
+      "source": "ihp-sg13g2-extract.tech variants () nominal",
+      "status": "partial",
+      "unmodeled_resistance_regions": [
+        {
+          "bbox_nm": [
+            0,
+            3560,
+            2400,
+            5055
+          ],
+          "layer": "m1",
+          "net": "VSS",
+          "reason": "nonrectangular_current_path"
+        },
+        {
+          "bbox_nm": [
+            0,
+            5860,
+            2400,
+            7780
+          ],
+          "layer": "m1",
+          "net": "VDD",
+          "reason": "nonrectangular_current_path"
+        },
+        {
+          "bbox_nm": [
+            1295,
+            4400,
+            2080,
+            6940
+          ],
+          "layer": "m1",
+          "net": "y",
+          "reason": "nonrectangular_current_path"
+        },
+        {
+          "bbox_nm": [
+            2735,
+            5680,
+            3920,
+            6405
+          ],
+          "layer": "m1",
+          "net": "y",
+          "reason": "nonrectangular_current_path"
+        },
+        {
+          "bbox_nm": [
+            335,
+            5250,
+            1100,
+            5680
+          ],
+          "layer": "m1",
+          "net": "b",
+          "reason": "nonrectangular_current_path"
+        },
+        {
+          "bbox_nm": [
+            335,
+            8080,
+            625,
+            8505
+          ],
+          "layer": "m1",
+          "net": "b",
+          "reason": "nonrectangular_current_path"
+        },
+        {
+          "bbox_nm": [
+            400,
+            2800,
+            2065,
+            3045
+          ],
+          "layer": "m1",
+          "net": "a",
+          "reason": "nonrectangular_current_path"
+        }
+      ]
+    },
+    "wire_rc": "partial_connected_conductor_subsets"
+  },
+  "nets": [
+    {
+      "capacitance_farad": 3.5024158850000003e-16,
+      "labels": [
+        "VSS"
+      ],
+      "name": "VSS",
+      "port": true,
+      "resistance_ohm": null
+    },
+    {
+      "capacitance_farad": 5.18403368e-16,
+      "labels": [
+        "VDD"
+      ],
+      "name": "VDD",
+      "port": true,
+      "resistance_ohm": null
+    },
+    {
+      "capacitance_farad": 0.0,
+      "labels": [],
+      "name": "__net_2",
+      "port": false,
+      "resistance_ohm": null
+    },
+    {
+      "capacitance_farad": 5.984432292500001e-16,
+      "labels": [
+        "Y",
+        "y"
+      ],
+      "name": "y",
+      "port": true,
+      "resistance_ohm": null
+    },
+    {
+      "capacitance_farad": 7.667174820000001e-16,
+      "labels": [
+        "B",
+        "b"
+      ],
+      "name": "b",
+      "port": true,
+      "resistance_ohm": null
+    },
+    {
+      "capacitance_farad": 7.929134250000001e-16,
+      "labels": [
+        "A",
+        "a"
+      ],
+      "name": "a",
+      "port": true,
+      "resistance_ohm": null
+    }
+  ],
+  "oracle": {
+    "lvs": null,
+    "magic": null
+  },
+  "parasitics": {
+    "coupling_capacitances": [
+      {
+        "capacitance_farad": 6.049473684210527e-17,
+        "from_net": "VDD",
+        "gap_nm": 760,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 1480,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "VDD"
+      },
+      {
+        "capacitance_farad": 3.3900842696629216e-17,
+        "from_net": "VDD",
+        "gap_nm": 235,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 210,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 4.987681347150259e-17,
+        "from_net": "VDD",
+        "gap_nm": 250,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 335,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 7.965401554404146e-17,
+        "from_net": "VDD",
+        "gap_nm": 250,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 535,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 3.72951174289246e-18,
+        "from_net": "VDD",
+        "gap_nm": 1675,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 210,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 5.719682115270351e-18,
+        "from_net": "VDD",
+        "gap_nm": 1740,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 335,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 4.987681347150259e-17,
+        "from_net": "VDD",
+        "gap_nm": 250,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 335,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 7.965401554404146e-17,
+        "from_net": "VDD",
+        "gap_nm": 250,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 535,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 3.3900842696629216e-17,
+        "from_net": "VDD",
+        "gap_nm": 235,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 210,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 1.0090886287625419e-17,
+        "from_net": "VDD",
+        "gap_nm": 655,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 210,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 1.451919306184012e-17,
+        "from_net": "VDD",
+        "gap_nm": 720,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 335,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 4.143704936217415e-18,
+        "from_net": "VDD",
+        "gap_nm": 1860,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 260,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "VSS"
+      },
+      {
+        "capacitance_farad": 9.988101604278076e-18,
+        "from_net": "VDD",
+        "gap_nm": 805,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 260,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "VSS"
+      },
+      {
+        "capacitance_farad": 2.627893070699965e-18,
+        "from_net": "VDD",
+        "gap_nm": 2900,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 260,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "a"
+      },
+      {
+        "capacitance_farad": 2.55260152284264e-18,
+        "from_net": "VDD",
+        "gap_nm": 2815,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 245,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "a"
+      },
+      {
+        "capacitance_farad": 6.074065040650408e-17,
+        "from_net": "VDD",
+        "gap_nm": 180,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 260,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "a"
+      },
+      {
+        "capacitance_farad": 1.0925855513307986e-18,
+        "from_net": "VDD",
+        "gap_nm": 320,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 10,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 5.840447154471546e-17,
+        "from_net": "VDD",
+        "gap_nm": 180,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 250,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 9.602956298200514e-18,
+        "from_net": "VDD",
+        "gap_nm": 835,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 260,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 2.8008528784648188e-18,
+        "from_net": "VDD",
+        "gap_nm": 3340,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 320,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "VSS"
+      },
+      {
+        "capacitance_farad": 6.652025586353945e-18,
+        "from_net": "VDD",
+        "gap_nm": 3340,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 760,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "VSS"
+      },
+      {
+        "capacitance_farad": 2.8008528784648188e-18,
+        "from_net": "VDD",
+        "gap_nm": 3340,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 320,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "VSS"
+      },
+      {
+        "capacitance_farad": 2.127041406430719e-18,
+        "from_net": "VDD",
+        "gap_nm": 4380,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 320,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "a"
+      },
+      {
+        "capacitance_farad": 4.752608142493638e-18,
+        "from_net": "VDD",
+        "gap_nm": 4380,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 715,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "a"
+      },
+      {
+        "capacitance_farad": 3.0511444077395e-19,
+        "from_net": "VDD",
+        "gap_nm": 4295,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 45,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "a"
+      },
+      {
+        "capacitance_farad": 1.2548034934497818e-18,
+        "from_net": "VDD",
+        "gap_nm": 1660,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 70,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "a"
+      },
+      {
+        "capacitance_farad": 2.8850401606425703e-18,
+        "from_net": "VDD",
+        "gap_nm": 1800,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 175,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 2.425247380675204e-18,
+        "from_net": "VDD",
+        "gap_nm": 1775,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 145,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 7.170305676855895e-19,
+        "from_net": "VDD",
+        "gap_nm": 1660,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 40,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 3.1814658990256867e-18,
+        "from_net": "VDD",
+        "gap_nm": 2315,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 250,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 4.909168564920274e-19,
+        "from_net": "VDD",
+        "gap_nm": 935,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 15,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 4.909168564920274e-19,
+        "from_net": "VDD",
+        "gap_nm": 935,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 15,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 2.1781632653061225e-17,
+        "from_net": "VDD",
+        "gap_nm": 400,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 260,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 3.871119842829077e-18,
+        "from_net": "VDD",
+        "gap_nm": 3620,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 480,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "VSS"
+      },
+      {
+        "capacitance_farad": 5.150795429083576e-19,
+        "from_net": "VDD",
+        "gap_nm": 4520,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 80,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "a"
+      },
+      {
+        "capacitance_farad": 2.2425053821313242e-18,
+        "from_net": "VDD",
+        "gap_nm": 1915,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 145,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 6.002088772845954e-18,
+        "from_net": "VDD",
+        "gap_nm": 440,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 80,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 3.1233695652173914e-18,
+        "from_net": "VDD",
+        "gap_nm": 655,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 65,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 9.460082304526749e-18,
+        "from_net": "VDD",
+        "gap_nm": 300,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 80,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 4.078111353711791e-18,
+        "from_net": "VDD",
+        "gap_nm": 515,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 65,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 3.2010492227979275e-17,
+        "from_net": "VSS",
+        "gap_nm": 250,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 215,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 1.7984921763869133e-17,
+        "from_net": "VSS",
+        "gap_nm": 760,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 440,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 6.853006445672191e-17,
+        "from_net": "VSS",
+        "gap_nm": 600,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 1295,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "a"
+      },
+      {
+        "capacitance_farad": 1.8194650655021834e-17,
+        "from_net": "VSS",
+        "gap_nm": 515,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 290,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "a"
+      },
+      {
+        "capacitance_farad": 3.3657393850658855e-18,
+        "from_net": "VSS",
+        "gap_nm": 740,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 80,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "a"
+      },
+      {
+        "capacitance_farad": 2.8974791376912383e-18,
+        "from_net": "VSS",
+        "gap_nm": 1495,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 145,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 5.521979341820802e-19,
+        "from_net": "VSS",
+        "gap_nm": 4220,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 80,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 4.2662745545911377e-19,
+        "from_net": "VSS",
+        "gap_nm": 4435,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 65,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 7.948491198658844e-18,
+        "from_net": "VSS",
+        "gap_nm": 1250,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 330,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "a"
+      },
+      {
+        "capacitance_farad": 9.634534786253143e-19,
+        "from_net": "VSS",
+        "gap_nm": 1250,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 40,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 3.2099961479198768e-18,
+        "from_net": "VSS",
+        "gap_nm": 1355,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 145,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 3.800925925925926e-18,
+        "from_net": "VSS",
+        "gap_nm": 1380,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 175,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 5.714143673875218e-19,
+        "from_net": "VSS",
+        "gap_nm": 4080,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 80,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 4.407208588957055e-19,
+        "from_net": "VSS",
+        "gap_nm": 4295,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 65,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 2.1781632653061225e-17,
+        "from_net": "VSS",
+        "gap_nm": 400,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 260,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 1.8716283524904213e-17,
+        "from_net": "VSS",
+        "gap_nm": 840,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 510,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 2.0160196445275962e-19,
+        "from_net": "VSS",
+        "gap_nm": 2195,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 15,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 2.0160196445275962e-19,
+        "from_net": "VSS",
+        "gap_nm": 2195,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 15,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 5.205615942028986e-17,
+        "from_net": "VSS",
+        "gap_nm": 195,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 250,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 1.0722014925373134e-18,
+        "from_net": "VSS",
+        "gap_nm": 325,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 10,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 6.726357677902622e-19,
+        "from_net": "a",
+        "gap_nm": 1125,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 25,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 6.726357677902622e-19,
+        "from_net": "a",
+        "gap_nm": 1125,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 25,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 2.0836509274873524e-17,
+        "from_net": "a",
+        "gap_nm": 650,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 430,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 1.0045569105691057e-16,
+        "from_net": "a",
+        "gap_nm": 180,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 430,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 3.2170846394984326e-19,
+        "from_net": "a",
+        "gap_nm": 2290,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 25,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "a"
+      },
+      {
+        "capacitance_farad": 3.7318181818181815e-18,
+        "from_net": "a",
+        "gap_nm": 2290,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 290,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 2.765344311377246e-18,
+        "from_net": "a",
+        "gap_nm": 2395,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 225,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 2.2496720270842148e-18,
+        "from_net": "a",
+        "gap_nm": 2420,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 185,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 9.080782144973337e-19,
+        "from_net": "a",
+        "gap_nm": 5120,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 160,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 3.5387931034482766e-19,
+        "from_net": "a",
+        "gap_nm": 5335,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 65,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 7.329552934722985e-18,
+        "from_net": "a",
+        "gap_nm": 1880,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 465,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 1.3562775330396477e-19,
+        "from_net": "a",
+        "gap_nm": 3235,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 15,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 1.3562775330396477e-19,
+        "from_net": "a",
+        "gap_nm": 3235,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 15,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 3.8794925512104285e-18,
+        "from_net": "a",
+        "gap_nm": 2205,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 290,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "a"
+      },
+      {
+        "capacitance_farad": 5.423786594761171e-18,
+        "from_net": "a",
+        "gap_nm": 1355,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 245,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 7.440017261219793e-19,
+        "from_net": "a",
+        "gap_nm": 1795,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 45,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 5.644375e-17,
+        "from_net": "a",
+        "gap_nm": 225,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 330,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 5.6123046875000005e-18,
+        "from_net": "b",
+        "gap_nm": 185,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 25,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 5.6123046875000005e-18,
+        "from_net": "b",
+        "gap_nm": 185,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 25,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 1.14390923566879e-18,
+        "from_net": "b",
+        "gap_nm": 685,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 25,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 1.14390923566879e-18,
+        "from_net": "b",
+        "gap_nm": 685,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 25,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 8.075849673202615e-17,
+        "from_net": "b",
+        "gap_nm": 210,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 430,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 1.8704637917005693e-18,
+        "from_net": "b",
+        "gap_nm": 2515,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 160,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 6.987560793116349e-19,
+        "from_net": "b",
+        "gap_nm": 2730,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 65,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 6.987560793116349e-19,
+        "from_net": "b",
+        "gap_nm": 2730,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 65,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 1.2615963341858482e-17,
+        "from_net": "y",
+        "gap_nm": 1230,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 515,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 5.520905763952425e-18,
+        "from_net": "y",
+        "gap_nm": 1150,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 210,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 3.8726415094339627e-19,
+        "from_net": "y",
+        "gap_nm": 1170,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 15,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 6.267701342281879e-18,
+        "from_net": "y",
+        "gap_nm": 355,
+        "kind": "defaultsidewall",
+        "layer": "m1",
+        "overlap_nm": 65,
+        "sidewall_cap_af_um2": 28.735,
+        "sidewall_offset_um": -0.057,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 7.33769024171889e-18,
+        "from_net": "a",
+        "gap_nm": 1150,
+        "kind": "defaultsidewall",
+        "layer": "m2",
+        "overlap_nm": 200,
+        "sidewall_cap_af_um2": 40.981,
+        "sidewall_offset_um": -0.033,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 8.063598600787058e-19,
+        "from_net": "a",
+        "gap_nm": 2320,
+        "kind": "defaultsidewall",
+        "layer": "m2",
+        "overlap_nm": 45,
+        "sidewall_cap_af_um2": 40.981,
+        "sidewall_offset_um": -0.033,
+        "to_net": "a"
+      },
+      {
+        "capacitance_farad": 8.063598600787058e-19,
+        "from_net": "a",
+        "gap_nm": 2320,
+        "kind": "defaultsidewall",
+        "layer": "m2",
+        "overlap_nm": 45,
+        "sidewall_cap_af_um2": 40.981,
+        "sidewall_offset_um": -0.033,
+        "to_net": "a"
+      },
+      {
+        "capacitance_farad": 5.897489606651744e-19,
+        "from_net": "a",
+        "gap_nm": 3160,
+        "kind": "defaultsidewall",
+        "layer": "m2",
+        "overlap_nm": 45,
+        "sidewall_cap_af_um2": 40.981,
+        "sidewall_offset_um": -0.033,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 5.897489606651744e-19,
+        "from_net": "a",
+        "gap_nm": 3160,
+        "kind": "defaultsidewall",
+        "layer": "m2",
+        "overlap_nm": 45,
+        "sidewall_cap_af_um2": 40.981,
+        "sidewall_offset_um": -0.033,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 1.9579060955518947e-17,
+        "from_net": "a",
+        "gap_nm": 640,
+        "kind": "defaultsidewall",
+        "layer": "m2",
+        "overlap_nm": 290,
+        "sidewall_cap_af_um2": 40.981,
+        "sidewall_offset_um": -0.033,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 1.2017888563049856e-17,
+        "from_net": "b",
+        "gap_nm": 715,
+        "kind": "defaultsidewall",
+        "layer": "m2",
+        "overlap_nm": 200,
+        "sidewall_cap_af_um2": 40.981,
+        "sidewall_offset_um": -0.033,
+        "to_net": "y"
+      },
+      {
+        "capacitance_farad": 6.812504617657925e-19,
+        "from_net": "b",
+        "gap_nm": 2740,
+        "kind": "defaultsidewall",
+        "layer": "m2",
+        "overlap_nm": 45,
+        "sidewall_cap_af_um2": 40.981,
+        "sidewall_offset_um": -0.033,
+        "to_net": "b"
+      },
+      {
+        "capacitance_farad": 6.812504617657925e-19,
+        "from_net": "b",
+        "gap_nm": 2740,
+        "kind": "defaultsidewall",
+        "layer": "m2",
+        "overlap_nm": 45,
+        "sidewall_cap_af_um2": 40.981,
+        "sidewall_offset_um": -0.033,
+        "to_net": "b"
+      }
+    ],
+    "coverage": {
+      "connected_conductor_area_capacitance": true,
+      "connected_conductor_perimeter_capacitance": true,
+      "distributed_network": false,
+      "interlayer_overlap_capacitance": false,
+      "interlayer_sideoverlap_capacitance": false,
+      "metal1_rectangular_lumped_resistance": true,
+      "metal1_sidewall_coupling": true,
+      "overlap_capacitance": "grounded substrate defaultoverlap only",
+      "resistance": false,
+      "sideoverlap_capacitance": "grounded substrate defaultsideoverlap only",
+      "sidewall_coupling": false,
+      "sidewall_coupling_layers": [
+        "m1",
+        "m2"
+      ],
+      "sidewall_shielding": false,
+      "well_capacitance": false
+    },
+    "interlayer_overlap_capacitances": [],
+    "magic_agreement": null,
+    "model": "nominal_magic_connected_conductor_subsets",
+    "model_note": "Connected non-channel conductor grounded C and rectangular Metal1 lumped-R geometry subsets only. Nonrectangular/other-layer R and wells remain absent; grounded area/perimeter interactions sideoverlap and shielding are not modeled; explicit projected-area interlayer overlap records are reported separately; same-layer sidewall pairs on supplied routing geometry are reported separately without a shielding model. Lumped R is not Magic node R or a distributed network; Magic agreement has not been established.",
+    "nets": [
+      {
+        "capacitance_farad": 3.5024158850000003e-16,
+        "components": [
+          {
+            "area_cap_af_um2": 35.015,
+            "area_nm2": 1195900,
+            "capacitance_farad": 3.5024158850000003e-16,
+            "kind": "area_perimeter_capacitance",
+            "layer": "m1",
+            "perimeter_cap_af_um": 39.585,
+            "perimeter_nm": 7790,
+            "substrate_interactions": {
+              "defaultoverlap": {
+                "area_nm2": 1195900,
+                "capacitance_farad": 4.18744385e-17,
+                "overlap_cap_af_um2": 35.015,
+                "reference_net": "substrate",
+                "to": "substrate"
+              },
+              "defaultsideoverlap": {
+                "capacitance_farad": 3.0836715e-16,
+                "perimeter_nm": 7790,
+                "reference_net": "substrate",
+                "sideoverlap_cap_af_um": 39.585,
+                "to": "substrate"
+              }
+            }
+          },
+          {
+            "kind": "rectangular_lumped_resistance",
+            "layer": "m1",
+            "reference_current_direction": "longer_rectangle_axis",
+            "regions": [],
+            "resistance_ohm": null,
+            "sheet_resistance_ohm_per_square": 0.11
+          }
+        ],
+        "net": "VSS",
+        "resistance_ohm": null
+      },
+      {
+        "capacitance_farad": 5.18403368e-16,
+        "components": [
+          {
+            "area_cap_af_um2": 35.015,
+            "area_nm2": 1691200,
+            "capacitance_farad": 5.18403368e-16,
+            "kind": "area_perimeter_capacitance",
+            "layer": "m1",
+            "perimeter_cap_af_um": 39.585,
+            "perimeter_nm": 11600,
+            "substrate_interactions": {
+              "defaultoverlap": {
+                "area_nm2": 1691200,
+                "capacitance_farad": 5.921736800000001e-17,
+                "overlap_cap_af_um2": 35.015,
+                "reference_net": "substrate",
+                "to": "substrate"
+              },
+              "defaultsideoverlap": {
+                "capacitance_farad": 4.59186e-16,
+                "perimeter_nm": 11600,
+                "reference_net": "substrate",
+                "sideoverlap_cap_af_um": 39.585,
+                "to": "substrate"
+              }
+            }
+          },
+          {
+            "kind": "rectangular_lumped_resistance",
+            "layer": "m1",
+            "reference_current_direction": "longer_rectangle_axis",
+            "regions": [],
+            "resistance_ohm": null,
+            "sheet_resistance_ohm_per_square": 0.11
+          }
+        ],
+        "net": "VDD",
+        "resistance_ohm": null
+      },
+      {
+        "capacitance_farad": 0.0,
+        "components": [],
+        "net": "__net_2",
+        "resistance_ohm": null
+      },
+      {
+        "capacitance_farad": 5.984432292500001e-16,
+        "components": [
+          {
+            "area_cap_af_um2": 35.015,
+            "area_nm2": 1057950,
+            "capacitance_farad": 4.578326692500001e-16,
+            "kind": "area_perimeter_capacitance",
+            "layer": "m1",
+            "perimeter_cap_af_um": 39.585,
+            "perimeter_nm": 10630,
+            "substrate_interactions": {
+              "defaultoverlap": {
+                "area_nm2": 1057950,
+                "capacitance_farad": 3.704411925e-17,
+                "overlap_cap_af_um2": 35.015,
+                "reference_net": "substrate",
+                "to": "substrate"
+              },
+              "defaultsideoverlap": {
+                "capacitance_farad": 4.207885500000001e-16,
+                "perimeter_nm": 10630,
+                "reference_net": "substrate",
+                "sideoverlap_cap_af_um": 39.585,
+                "to": "substrate"
+              }
+            }
+          },
+          {
+            "kind": "rectangular_lumped_resistance",
+            "layer": "m1",
+            "reference_current_direction": "longer_rectangle_axis",
+            "regions": [],
+            "resistance_ohm": null,
+            "sheet_resistance_ohm_per_square": 0.11
+          },
+          {
+            "area_cap_af_um2": 18.18,
+            "area_nm2": 346000,
+            "capacitance_farad": 1.4061056e-16,
+            "kind": "area_perimeter_capacitance",
+            "layer": "m2",
+            "perimeter_cap_af_um": 34.798,
+            "perimeter_nm": 3860,
+            "substrate_interactions": {
+              "defaultoverlap": {
+                "area_nm2": 346000,
+                "capacitance_farad": 6.290279999999999e-18,
+                "overlap_cap_af_um2": 18.18,
+                "reference_net": "substrate",
+                "to": "substrate"
+              },
+              "defaultsideoverlap": {
+                "capacitance_farad": 1.3432028e-16,
+                "perimeter_nm": 3860,
+                "reference_net": "substrate",
+                "sideoverlap_cap_af_um": 34.798,
+                "to": "substrate"
+              }
+            }
+          }
+        ],
+        "net": "y",
+        "resistance_ohm": null
+      },
+      {
+        "capacitance_farad": 7.667174820000001e-16,
+        "components": [
+          {
+            "area_cap_af_um2": 35.015,
+            "area_nm2": 310500,
+            "capacitance_farad": 1.6604535750000003e-16,
+            "kind": "area_perimeter_capacitance",
+            "layer": "m1",
+            "perimeter_cap_af_um": 39.585,
+            "perimeter_nm": 3920,
+            "substrate_interactions": {
+              "defaultoverlap": {
+                "area_nm2": 310500,
+                "capacitance_farad": 1.0872157500000001e-17,
+                "overlap_cap_af_um2": 35.015,
+                "reference_net": "substrate",
+                "to": "substrate"
+              },
+              "defaultsideoverlap": {
+                "capacitance_farad": 1.5517320000000003e-16,
+                "perimeter_nm": 3920,
+                "reference_net": "substrate",
+                "sideoverlap_cap_af_um": 39.585,
+                "to": "substrate"
+              }
+            }
+          },
+          {
+            "kind": "rectangular_lumped_resistance",
+            "layer": "m1",
+            "reference_current_direction": "longer_rectangle_axis",
+            "regions": [],
+            "resistance_ohm": null,
+            "sheet_resistance_ohm_per_square": 0.11
+          },
+          {
+            "area_cap_af_um2": 18.18,
+            "area_nm2": 664000,
+            "capacitance_farad": 2.5704944e-16,
+            "kind": "area_perimeter_capacitance",
+            "layer": "m2",
+            "perimeter_cap_af_um": 34.798,
+            "perimeter_nm": 7040,
+            "substrate_interactions": {
+              "defaultoverlap": {
+                "area_nm2": 664000,
+                "capacitance_farad": 1.207152e-17,
+                "overlap_cap_af_um2": 18.18,
+                "reference_net": "substrate",
+                "to": "substrate"
+              },
+              "defaultsideoverlap": {
+                "capacitance_farad": 2.4497792e-16,
+                "perimeter_nm": 7040,
+                "reference_net": "substrate",
+                "sideoverlap_cap_af_um": 34.798,
+                "to": "substrate"
+              }
+            }
+          },
+          {
+            "area_cap_af_um2": 87.433,
+            "area_nm2": 476500,
+            "capacitance_farad": 3.4362268450000005e-16,
+            "kind": "area_perimeter_capacitance",
+            "layer": "poly",
+            "perimeter_cap_af_um": 44.537,
+            "perimeter_nm": 6780,
+            "substrate_interactions": {
+              "defaultoverlap": {
+                "area_nm2": 476500,
+                "capacitance_farad": 4.16618245e-17,
+                "overlap_cap_af_um2": 87.433,
+                "reference_net": "substrate",
+                "to": "substrate"
+              },
+              "defaultsideoverlap": {
+                "capacitance_farad": 3.0196086e-16,
+                "perimeter_nm": 6780,
+                "reference_net": "substrate",
+                "sideoverlap_cap_af_um": 44.537,
+                "to": "substrate"
+              }
+            }
+          }
+        ],
+        "net": "b",
+        "resistance_ohm": null
+      },
+      {
+        "capacitance_farad": 7.929134250000001e-16,
+        "components": [
+          {
+            "area_cap_af_um2": 35.015,
+            "area_nm2": 430500,
+            "capacitance_farad": 2.2645785750000003e-16,
+            "kind": "area_perimeter_capacitance",
+            "layer": "m1",
+            "perimeter_cap_af_um": 39.585,
+            "perimeter_nm": 5340,
+            "substrate_interactions": {
+              "defaultoverlap": {
+                "area_nm2": 430500,
+                "capacitance_farad": 1.5073957500000003e-17,
+                "overlap_cap_af_um2": 35.015,
+                "reference_net": "substrate",
+                "to": "substrate"
+              },
+              "defaultsideoverlap": {
+                "capacitance_farad": 2.1138390000000003e-16,
+                "perimeter_nm": 5340,
+                "reference_net": "substrate",
+                "sideoverlap_cap_af_um": 39.585,
+                "to": "substrate"
+              }
+            }
+          },
+          {
+            "kind": "rectangular_lumped_resistance",
+            "layer": "m1",
+            "reference_current_direction": "longer_rectangle_axis",
+            "regions": [
+              {
+                "bbox_nm": [
+                  1750,
+                  5250,
+                  2080,
+                  5680
+                ],
+                "resistance_ohm": 0.14333333333333334,
+                "squares": 1.303030303030303
+              }
+            ],
+            "resistance_ohm": null,
+            "sheet_resistance_ohm_per_square": 0.11
+          },
+          {
+            "area_cap_af_um2": 18.18,
+            "area_nm2": 580000,
+            "capacitance_farad": 2.26292e-16,
+            "kind": "area_perimeter_capacitance",
+            "layer": "m2",
+            "perimeter_cap_af_um": 34.798,
+            "perimeter_nm": 6200,
+            "substrate_interactions": {
+              "defaultoverlap": {
+                "area_nm2": 580000,
+                "capacitance_farad": 1.05444e-17,
+                "overlap_cap_af_um2": 18.18,
+                "reference_net": "substrate",
+                "to": "substrate"
+              },
+              "defaultsideoverlap": {
+                "capacitance_farad": 2.1574760000000002e-16,
+                "perimeter_nm": 6200,
+                "reference_net": "substrate",
+                "sideoverlap_cap_af_um": 34.798,
+                "to": "substrate"
+              }
+            }
+          },
+          {
+            "area_cap_af_um2": 87.433,
+            "area_nm2": 467500,
+            "capacitance_farad": 3.4016356750000004e-16,
+            "kind": "area_perimeter_capacitance",
+            "layer": "poly",
+            "perimeter_cap_af_um": 44.537,
+            "perimeter_nm": 6720,
+            "substrate_interactions": {
+              "defaultoverlap": {
+                "area_nm2": 467500,
+                "capacitance_farad": 4.0874927500000005e-17,
+                "overlap_cap_af_um2": 87.433,
+                "reference_net": "substrate",
+                "to": "substrate"
+              },
+              "defaultsideoverlap": {
+                "capacitance_farad": 2.9928864000000003e-16,
+                "perimeter_nm": 6720,
+                "reference_net": "substrate",
+                "sideoverlap_cap_af_um": 44.537,
+                "to": "substrate"
+              }
+            }
+          }
+        ],
+        "net": "a",
+        "resistance_ohm": null
+      }
+    ],
+    "resistance_components": [
+      {
+        "kind": "rectangular_lumped_resistance",
+        "layer": "m1",
+        "net": "VSS",
+        "reference_current_direction": "longer_rectangle_axis",
+        "regions": [],
+        "resistance_ohm": null,
+        "sheet_resistance_ohm_per_square": 0.11
+      },
+      {
+        "kind": "rectangular_lumped_resistance",
+        "layer": "m1",
+        "net": "VDD",
+        "reference_current_direction": "longer_rectangle_axis",
+        "regions": [],
+        "resistance_ohm": null,
+        "sheet_resistance_ohm_per_square": 0.11
+      },
+      {
+        "kind": "rectangular_lumped_resistance",
+        "layer": "m1",
+        "net": "y",
+        "reference_current_direction": "longer_rectangle_axis",
+        "regions": [],
+        "resistance_ohm": null,
+        "sheet_resistance_ohm_per_square": 0.11
+      },
+      {
+        "kind": "rectangular_lumped_resistance",
+        "layer": "m1",
+        "net": "b",
+        "reference_current_direction": "longer_rectangle_axis",
+        "regions": [],
+        "resistance_ohm": null,
+        "sheet_resistance_ohm_per_square": 0.11
+      },
+      {
+        "kind": "rectangular_lumped_resistance",
+        "layer": "m1",
+        "net": "a",
+        "reference_current_direction": "longer_rectangle_axis",
+        "regions": [
+          {
+            "bbox_nm": [
+              1750,
+              5250,
+              2080,
+              5680
+            ],
+            "resistance_ohm": 0.14333333333333334,
+            "squares": 1.303030303030303
+          }
+        ],
+        "resistance_ohm": null,
+        "sheet_resistance_ohm_per_square": 0.11
+      }
+    ],
+    "source": "ihp-sg13g2-extract.tech variants () nominal",
+    "status": "partial",
+    "unmodeled_resistance_regions": [
+      {
+        "bbox_nm": [
+          0,
+          3560,
+          2400,
+          5055
+        ],
+        "layer": "m1",
+        "net": "VSS",
+        "reason": "nonrectangular_current_path"
+      },
+      {
+        "bbox_nm": [
+          0,
+          5860,
+          2400,
+          7780
+        ],
+        "layer": "m1",
+        "net": "VDD",
+        "reason": "nonrectangular_current_path"
+      },
+      {
+        "bbox_nm": [
+          1295,
+          4400,
+          2080,
+          6940
+        ],
+        "layer": "m1",
+        "net": "y",
+        "reason": "nonrectangular_current_path"
+      },
+      {
+        "bbox_nm": [
+          2735,
+          5680,
+          3920,
+          6405
+        ],
+        "layer": "m1",
+        "net": "y",
+        "reason": "nonrectangular_current_path"
+      },
+      {
+        "bbox_nm": [
+          335,
+          5250,
+          1100,
+          5680
+        ],
+        "layer": "m1",
+        "net": "b",
+        "reason": "nonrectangular_current_path"
+      },
+      {
+        "bbox_nm": [
+          335,
+          8080,
+          625,
+          8505
+        ],
+        "layer": "m1",
+        "net": "b",
+        "reason": "nonrectangular_current_path"
+      },
+      {
+        "bbox_nm": [
+          400,
+          2800,
+          2065,
+          3045
+        ],
+        "layer": "m1",
+        "net": "a",
+        "reason": "nonrectangular_current_path"
+      }
+    ]
+  },
+  "pdk": "ihp-sg13g2",
+  "ports": [
+    "VSS",
+    "VDD",
+    "y",
+    "b",
+    "a"
+  ],
+  "schema": 1
+}

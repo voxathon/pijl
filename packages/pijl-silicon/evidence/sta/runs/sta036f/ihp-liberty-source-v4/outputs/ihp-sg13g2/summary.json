@@ -1,0 +1,57 @@
+{
+  "candidate_valid": true,
+  "family": "ihp-sg13g2",
+  "historical_30_70": {
+    "agree": false,
+    "errors": [
+      "fall.output_slew_s: |2.0319964031981551e-11-1.2434304720473259e-11|>4.9999999999999997e-12",
+      "rise.output_slew_s: |1.9032400996612687e-11-9.2341990959989927e-12|>4.9999999999999997e-12"
+    ]
+  },
+  "historical_red_relabelled": false,
+  "liberty_declared": {
+    "agree": true,
+    "errors": []
+  },
+  "liberty_measurement": {
+    "delay_pair_pct": {
+      "input": 50.0,
+      "output": 50.0
+    },
+    "path": "/opt/pdks/ihp-sg13g2/libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_typ_1p20V_25C.lib",
+    "pdk_ciel_hash": "e73adb4045731ddec21634146d536380057f6a26",
+    "selection": "installed_liberty_header_exactly_once_no_defaults",
+    "sha256": "7677a8918689f452e80405ad16a83e744709342574f2aedcc507c2758986b396",
+    "slew_pair_pct": {
+      "lower": 20.0,
+      "upper": 80.0
+    },
+    "thresholds": {
+      "input_threshold_pct_fall": 50.0,
+      "input_threshold_pct_rise": 50.0,
+      "output_threshold_pct_fall": 50.0,
+      "output_threshold_pct_rise": 50.0,
+      "slew_derate_from_library": 1.0,
+      "slew_lower_threshold_pct_fall": 20.0,
+      "slew_lower_threshold_pct_rise": 20.0,
+      "slew_upper_threshold_pct_fall": 80.0,
+      "slew_upper_threshold_pct_rise": 80.0
+    }
+  },
+  "physical_acceptance_claimed": false,
+  "reference_inputs": {
+    "aligned-rc.json": "3f8439a8f49df0c4c1e4561c44f88503b3d8920a4f2c35dbfe67fd8012fafd0b",
+    "extract.json": "09fde3d6511711b1de9a2abcec3cd8b4228533de6440b0d5c3a38bd67daa5e6f",
+    "meta.json": "6d79623c9ee6e679aaffee2f80cd9bc80f1faeb84448965cf4d1f518c0bbc07b",
+    "reference.cir": "0fcf4b94430cfb5f6b7c927383b10ad21364fc2ac46d124ca4bfd7e22283f09a",
+    "routed.gds": "2a4d7bc76e7bb9e4e8ede05c4b9db64d2ac5ac4f38c470234bd6456da811603b",
+    "wave.dat": "adc64675f31579659fe1ee4d85a92b0bef22570a1ab010188b1b8853afcb2c11"
+  },
+  "reference_valid": true,
+  "schema": "pijl-silicon-sta036f-current-main-evidence-summary/4",
+  "source_revision": "5c7da44c585d3a982812d4c289dc7d974af8e8d3",
+  "tolerance": {
+    "absolute_s": 5e-12,
+    "relative": 0.1
+  }
+}
