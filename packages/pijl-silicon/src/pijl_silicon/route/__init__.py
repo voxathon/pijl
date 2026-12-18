@@ -901,7 +901,6 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         if set(net_order) != set(by_name):
             raise RouteError("explicit routing order does not match DEF nets")
         doc.section("NETS").statements = [by_name[name].statement for name in net_order]
-        doc.nets = [by_name[name] for name in net_order]
 
     # On multi-row designs, route highest terminal access first so a prior
     # input's vertical access cannot wall off a lower fanout terminal on a
