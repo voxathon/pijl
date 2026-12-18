@@ -1199,3 +1199,23 @@ def test_forced_negotiated_real_slice_has_zero_overuse_and_hard_replay():
          "history_resources": 0}
     ]
     assert defio.dumps(defio.parse(defio.dumps(first.document))) == defio.dumps(first.document)
+
+
+def test_grid_exact_spatial_index_preserves_remote_terminal_and_soft_rules():
+    """Caching never extends terminal access or hardens negotiable geometry."""
+    layer = RoutingLayer("Metal1", 0, "HORIZONTAL", 1.0, 0.0, 0.2, 0.2)
+    terminal = (0, 400, 100, 600)
+    foreign = (1000, 400, 1100, 600)
+    with pytest.raises(ValueError, match="no obstruction-free route"):
+        route_two(Point(0, 0, 500), Point(0, 2000, 500), (layer,), {}, 1000,
+                  (0, 400, 2000, 600), {0: [foreign]}, [(0, terminal)])
+    low = RouteBox(2000, 0, 3000, 100, "other", 0,
+                   history=0, present=0, soft=True)
+    high = RouteBox(2000, 0, 3000, 100, "other", 0,
+                    history=2, present=3, soft=True)
+    args = ((0, 0, 0), (0, 4000, 0), (layer,), {}, 1000,
+            (0, -1000, 10000, 1000))
+    low_path = route_two(*args, [low], negotiated=True)
+    high_path = route_two(*args, [high], negotiated=True)
+    assert any(point.y == 0 for point in low_path)
+    assert all(point.y != 0 for point in high_path[1:-1])

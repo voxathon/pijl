@@ -10,6 +10,52 @@ import bisect
 from math import ceil, floor
 
 
+class _ObstacleIndex:
+    """Exact static interval index for the X axis of rectangular blockers.
+
+    A* asks the same blockers about many short candidate edges.  Keeping the
+    rectangles in X order with a max-X1 segment tree avoids scanning every
+    pin, obstruction and routed wire for every edge without changing which
+    rectangles are tested or their spacing/soft-cost semantics.
+    """
+
+    def __init__(self, obstacles):
+        self._items = sorted(enumerate(obstacles),
+                             key=lambda item: (box(item[1])[0], item[0]))
+        self._starts = [box(item[1])[0] for item in self._items]
+        self._size = 1
+        while self._size < len(self._items):
+            self._size *= 2
+        self._max_end = [-(10 ** 30)] * (2 * self._size)
+        for i, (_, obstacle) in enumerate(self._items):
+            self._max_end[self._size + i] = box(obstacle)[2]
+        for i in range(self._size - 1, 0, -1):
+            self._max_end[i] = max(self._max_end[2 * i],
+                                   self._max_end[2 * i + 1])
+
+    def candidates(self, lo, hi):
+        """Return every obstacle with ``x0 < hi`` and ``x1 > lo``."""
+        if not self._items:
+            return ()
+        limit = bisect.bisect_left(self._starts, hi)
+        if limit == 0:
+            return ()
+        out = []
+        stack = [(1, 0, self._size)]
+        while stack:
+            node, left, right = stack.pop()
+            if left >= limit or self._max_end[node] <= lo:
+                continue
+            if right - left == 1:
+                out.append(self._items[left][1])
+                continue
+            middle = (left + right) // 2
+            # Reverse push preserves the original stable X ordering.
+            stack.append((2 * node + 1, middle, right))
+            stack.append((2 * node, left, middle))
+        return out
+
+
 def values(lo, hi, step, base):
     return [base + k * step for k in range(ceil((lo - base) / step),
                                           floor((hi - base) / step) + 1)]
@@ -78,6 +124,14 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
         blockers = grouped
     access = {(l, tuple(b)) for l, b in access}
     by_name = {x.name.lower(): x.index for x in layers}
+    obstacle_indices = {
+        layer: _ObstacleIndex(list(blockers.get(layer, ())))
+        for layer in coords
+    }
+    # Cache only static geometry queries, including terminal exemptions.
+    # Path-dependent prior via pads are deliberately checked separately.
+    static_clear_cache = {}
+    terminal_access_cache = {}
 
     def via_geometry(a):
         model = vias.get(tuple(sorted((a[0], a[0] + 1))))
@@ -111,27 +165,45 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
         return (x0, y0, x1, y1)
 
     def clear_on_layer(layer, geometry, a, b=None, via=False, prior_vias=()):
-        # Only the part of a wire/via actually inside its terminal is exempt.
-        # Exempting the whole candidate whenever one endpoint is on a pin lets
-        # a long access wire cross unrelated OBS/pins without a spacing check.
-        own = [raw for l, raw in prior_vias if l == layer]
-        # Only actual terminal rectangles containing an endpoint are exempt.
-        # Never stretch that exemption to the remote endpoint: doing so would
-        # hide foreign pins/OBS crossed by the middle of a long access wire.
-        for terminal in ((a,) if b is None else (a, b)):
+        terminals = (a,) if b is None else (a, b)
+        terminal_rects = []
+        for terminal in terminals:
             if terminal[0] != layer:
                 continue
-            for l, raw in access:
-                if l != layer:
-                    continue
-                if not (raw[0] <= terminal[1] <= raw[2]
-                        and raw[1] <= terminal[2] <= raw[3]):
-                    continue
-                if overlap(geometry, raw):
-                    own.append(raw)
-        # A small deterministic intersection partition avoids subtracting the
-        # entire terminal (which could exempt geometry elsewhere on a large
-        # power shape).  Each part keeps its actual bounds for spacing tests.
+            cached_terminals = terminal_access_cache.get(terminal)
+            if cached_terminals is None:
+                cached_terminals = tuple(raw for l, raw in access
+                    if (l == layer and raw[0] <= terminal[1] <= raw[2]
+                        and raw[1] <= terminal[2] <= raw[3]))
+                terminal_access_cache[terminal] = cached_terminals
+            terminal_rects.extend(cached_terminals)
+        key = (layer, tuple(geometry), tuple(sorted(set(terminal_rects))))
+        cached = static_clear_cache.get(key, False)
+        if cached is False:
+            cached = _clear_static(layer, geometry, terminal_rects)
+            static_clear_cache[key] = cached
+        if cached is None:
+            return None
+        own_static, penalty = cached
+        # Prior vias are path-dependent and therefore intentionally outside
+        # the memoized static result.  Apply the original spacing predicate
+        # to their pads against the same non-terminal partition.
+        parts = _unexempt_parts(geometry, own_static)
+        clearance = max(0, round(layers[layer].spacing * unit))
+        for prior_layer, raw in prior_vias:
+            if prior_layer != layer:
+                continue
+            other = (raw[0] - clearance, raw[1] - clearance,
+                     raw[2] + clearance, raw[3] + clearance)
+            if any(raw == own_box and overlap(raw, geometry)
+                   for own_box in own_static):
+                continue
+            if any(overlap(part, other) for part in parts):
+                return None
+        return penalty
+
+    def _unexempt_parts(geometry, own):
+        """Split a candidate exactly at its exempt terminal boundaries."""
         xcuts = {geometry[0], geometry[2]}
         ycuts = {geometry[1], geometry[3]}
         for raw in own:
@@ -144,42 +216,31 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
                 mx, my = (x0 + x1) / 2, (y0 + y1) / 2
                 if not any(r[0] < mx < r[2] and r[1] < my < r[3] for r in own):
                     parts.append((x0, y0, x1, y1))
-        # Degenerate wires have zero width in one axis.  Their centre line
-        # still needs checking; the interval partition above intentionally
-        # handles positive-width candidates separately.
         if not parts and not own:
             parts = [geometry]
-        candidates = list(blockers.get(layer, ()))
-        candidates.extend(raw for l, raw in prior_vias if l == layer)
-        if isinstance(candidates, dict):
-            candidates = candidates.values()
+        return parts
+
+    def _clear_static(layer, geometry, terminal_rects):
+        # Only the part of a wire/via actually inside its terminal is exempt.
+        own = [raw for raw in terminal_rects if overlap(geometry, raw)]
+        parts = _unexempt_parts(geometry, own)
         clearance = max(0, round(layers[layer].spacing * unit))
         penalty = 0
         for part in parts:
+            candidates = obstacle_indices[layer].candidates(
+                part[0] - clearance, part[2] + clearance)
             for obstacle in candidates:
-                # Ignore only geometry owned by this net, after the own
-                # terminal intersection partition.  Pre-filtering candidates
-                # changes the partition and can split an otherwise valid
-                # access wire into spurious spacing fragments.  Foreign
-                # geometry is never filtered or exempted.
                 if owner(obstacle) is not None and owner(obstacle) == net:
                     continue
                 raw = box(obstacle)
                 if any(raw == own_box for own_box in own):
-                    # A via pad overlapping its incident wire is connected;
-                    # its already-subtracted intersection needs no recheck.
                     if overlap(raw, geometry):
                         continue
                 other = (raw[0] - clearance, raw[1] - clearance,
                          raw[2] + clearance, raw[3] + clearance)
                 if overlap(part, other):
-                    # Only explicitly marked routed-net geometry may be priced
-                    # during negotiated search.  Pins and OBS remain hard.
                     if getattr(obstacle, "soft", False):
                         if negotiated:
-                            # PathFinder: (base + history) * (1 + present).
-                            # Present is the current number of other-net uses;
-                            # add history independently for each occupied shape.
                             penalty += (round(layers[layer].pitch * unit) *
                                         (1 + obstacle.history) *
                                         (1 + obstacle.present))
@@ -188,7 +249,7 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
                             penalty += soft_costs.get((layer, raw), 0)
                             continue
                     return None
-        return penalty
+        return tuple(own), penalty
 
     def edge_clear(a, b):
         geometry = wire_box(a, b)
