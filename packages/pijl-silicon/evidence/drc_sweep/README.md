@@ -129,3 +129,16 @@ The raw groups remain `diff/tap.4` seven cells / 156 pijl-only locations and
 collection baseline `6fc3095f340f9b8e231dfe5d24c198e96be9d06e`, not a
 current-main regression claim. All 352 cache rows and ledger validated;
 5 tests pass. Evidence only.
+
+## sky130 resumable checkpoint at 400 cells
+
+`sky130_partial_400.json` covers inventory cells 1..400 through
+`sky130_fd_sc_hd__or4bb_4`. Invocation wall was 1243.1157183960022 s; six new
+batches (353..400) total 368.128088885991 s wall and
+280.7020011620043 s Magic wall. Magic valid 400/400, pijl valid 400/400,
+exact 392, RED 8, unknown/failure 0; Magic 9356 and pijl 9532 violations.
+Raw groups remain `diff/tap.4` seven cells / 156 pijl-only locations and
+`diode_2` `licon.5a` 16 plus `LU.2` 4. Raw observations use collection
+baseline `6fc3095f340f9b8e231dfe5d24c198e96be9d06e`, not current-main
+regression claims. All 400 cache rows and ledger validated; 5 tests pass.
+Evidence only.
