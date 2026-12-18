@@ -810,12 +810,16 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         raise RouteError("placed DEF requires distance units and DIEAREA")
     layers = _layer_models(pdk)
     macros = _macro_geometry(pdk)
+    from .supplies import explicit_supply_nets, reject_supply_shorts
     try:
         from .geometry import macro_geometry, pin_access, physical_pin_geometry
         geometry = macro_geometry(doc, macros, {x.name: x.index for x in layers})
         physical_pins = physical_pin_geometry(doc, macros, layers)
     except ValueError as exc:
         raise RouteError(str(exc)) from exc
+    doc = explicit_supply_nets(doc, macros, layers)
+    geometry = macro_geometry(doc, macros, {x.name: x.index for x in layers})
+    reject_supply_shorts(doc, macros, layers)
     pin_rects = geometry.pins
     blockers: dict[int, list] = {i: [RouteBox(*box) for box in v]
                                   for i, v in geometry.blockers.items()}
@@ -826,6 +830,9 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
             if previous is not None and previous != routed_net.name:
                 raise RouteError(f"terminal {terminal} belongs to nets {previous} and {routed_net.name}")
             terminal_nets[terminal] = routed_net.name
+    for net in doc.nets:
+        for terminal in net.connections:
+            terminal_nets[terminal] = net.name
     # Pins of every cell block foreign nets, including pins absent from NETS.
     for key, rects in pin_rects.items():
         for layer, box in rects:
@@ -1037,6 +1044,9 @@ def _route_negotiated(placed, pdk, seed, iterations, reporter):
     from .negotiate import negotiate
     doc = placed if isinstance(placed, def_io.DEFDocument) else def_io.read(placed)
     layers = _layer_models(pdk)
+    from .supplies import explicit_supply_nets, reject_supply_shorts
+    doc = explicit_supply_nets(doc, _macro_geometry(pdk), layers)
+    reject_supply_shorts(doc, _macro_geometry(pdk), layers)
     result = negotiate(doc, pdk, seed, layers, _via_models(pdk, layers),
                        doc.units_per_micron, tuple(doc.die_area),
                        max_iterations=iterations, reporter=reporter)

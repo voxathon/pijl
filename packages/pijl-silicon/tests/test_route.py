@@ -1025,7 +1025,7 @@ def test_gf180_nand2_seeded_path_root_strict_gds_rc():
     write_routed_gds(result, Path("/tmp/pijl-route-root-gf180-nand2.gds"), silicon_pdk)
     report = extract_routed_rc(
         result, Path("/tmp/pijl-route-root-gf180-nand2.gds"), silicon_pdk)
-    assert len(report["nets"]) == 3
+    assert {net["name"] for net in report["nets"]} == {"__port/nand2/1/0", "__port/nand2/2/0", "__port/nand2/3/0", "VDD", "VSS"}
 
 
 
@@ -1375,30 +1375,39 @@ def test_negotiated_shared_static_cache_preserves_dynamic_soft_costs():
 
 
 @slow
-def test_gf180_half_adder_seed23_routes_explicit_hierarchical_supplies():
-    """Every real child supply terminal needs an explicit routed top-level net.
+def test_gf180_explicit_supplies_have_real_paths_and_round_trip():
+    result = route(defio.parse(GF180_PLACED), pdk.load("gf180mcu"), seed=23)
+    assert {net.name for net in result.nets} == {"n1", "VDD", "VSS"}
+    for name, use in (("VDD", "POWER"), ("VSS", "GROUND")):
+        net = next(net for net in result.nets if net.name == name)
+        assert len(net.points) >= 2
+        assert set(net.connections) == {
+            ("PIN", name), ("u1", name), ("u2", name)}
+        document_net = next(net for net in result.document.nets if net.name == name)
+        assert use in defio.DEFDocument._words(document_net.statement)
+        assert document_net.routed_layers == ["Metal1"]
+        pin = next(pin for pin in result.document.pins if pin.name == name)
+        assert pin.value("USE") == use
+        assert pin.value("NET") == name
+    reread = defio.parse(defio.dumps(result.document))
+    assert {net.name for net in reread.nets} == {"n1", "VDD", "VSS"}
 
-    The preserved seed-23 physical oracle found equal child devices but missing
-    AND2 VDD/VSS connectivity.  A logical four-net DEF must not leave those
-    hierarchical LEF terminals electrically implicit.
-    """
+
+@slow
+def test_explicit_supplies_add_real_ports_and_fail_on_preserved_short():
+    from pijl_silicon.route import _macro_geometry, _layer_models
+    from pijl_silicon.route.supplies import explicit_supply_nets
+    process = pdk.load("gf180mcu")
+    placed = defio.parse(GF180_PLACED)
+    layers = _layer_models(process)
+    document = explicit_supply_nets(placed, _macro_geometry(process), layers)
+    nets = {net.name: net for net in document.nets}
+    assert "POWER" in defio.DEFDocument._words(nets["VDD"].statement)
+    assert "GROUND" in defio.DEFDocument._words(nets["VSS"].statement)
+    assert set(nets["VDD"].connections) == {("PIN", "VDD"), ("u1", "VDD"), ("u2", "VDD")}
+    assert set(nets["VSS"].connections) == {("PIN", "VSS"), ("u1", "VSS"), ("u2", "VSS")}
+    assert defio.parse(defio.dumps(document)).nets[-1].name == "VSS"
     placed_path = (Path(__file__).parents[1] / "oracle/wake635_physical_ladder" /
                    "inputs/half_adder.v2.seed23.placed.def")
-    placed = defio.read(placed_path)
-    result = route(placed, pdk.load("gf180mcu"), seed=23)
-    by_name = {net.name: net for net in result.nets}
-    assert {"VDD", "VSS"} <= by_name.keys()
-    for supply, use in (("VDD", "POWER"), ("VSS", "GROUND")):
-        net = by_name[supply]
-        assert set(net.connections) == {
-            ("PIN", supply),
-            ("half_adder/5", supply),
-            ("half_adder/8", supply),
-        }
-        assert net.points
-        document_net = next(net for net in result.document.nets
-                            if net.name == supply)
-        assert document_net.value("USE") == use
-        pin = next(pin for pin in result.document.pins if pin.name == supply)
-        assert pin.value("USE") == use
-        assert pin.value("NET") == supply
+    with pytest.raises(RouteError, match=r"physical supply short VSS .* / VDD .*1120, 15080, 10080, 16280"):
+        route(defio.read(placed_path), process, seed=23)
