@@ -189,6 +189,54 @@ def _gds_label_points(result, source, pdk) -> dict[str, set[tuple[int, int, str]
     return labels
 
 
+def _merge_coupling_endpoints(ext_text: str, mapped: dict[str, tuple[str, str]]) -> None:
+    """Bind child endpoints using Magic's explicit ``merge`` declarations.
+
+    Hierarchical extraction can omit a ``node`` record for a child terminal:
+    its coupling records retain the child name, while ``merge`` identifies the
+    parent representative.  Only an unmapped raw ``cap`` endpoint with a merge
+    to an already exactly mapped node is eligible.  The other direction (a
+    merge with no mapped representative) remains a mapping failure.  Merge
+    records never introduce coordinates, vertices, or connectivity by name.
+    """
+    cap_endpoints = set()
+    merge_records = []
+    for line_number, raw in enumerate(ext_text.splitlines(), 1):
+        try:
+            fields = shlex.split(raw.strip(), posix=True)
+        except ValueError as exc:
+            raise MagicNodeMapError(f".ext line {line_number}: {exc}") from exc
+        if not fields:
+            continue
+        if fields[0] == "cap":
+            if len(fields) == 4:
+                cap_endpoints.update(fields[1:3])
+        elif fields[0] == "merge":
+            if len(fields) < 3:
+                raise MagicNodeMapError(f".ext line {line_number}: short merge record")
+            merge_records.append((fields[1], fields[2]))
+    progress = True
+    while progress:
+        progress = False
+        for name in sorted(cap_endpoints):
+            if name in mapped:
+                continue
+            for left, right in merge_records:
+                if left == name and right in mapped:
+                    parent, child = right, left
+                elif right == name and left in mapped:
+                    parent, child = left, right
+                else:
+                    continue
+                physical = mapped[parent]
+                previous = mapped.get(child)
+                if previous is not None and previous != physical:
+                    raise MagicNodeMapError(
+                        f"conflicting Magic merge representatives for {child!r}")
+                mapped[child] = physical
+                progress = True
+
+
 def map_magic_nodes_to_routed_rc(result, source, pdk, ext_text: str) -> dict[str, tuple[str, str]]:
     """Return only exactly evidenced ``Magic node -> (net, RC vertex)`` pairs.
 
@@ -232,6 +280,7 @@ def map_magic_nodes_to_routed_rc(result, source, pdk, ext_text: str) -> dict[str
                 f"routed RC vertex {physical!r}")
         owners[physical] = magic_name
         mapped[magic_name] = physical
+    _merge_coupling_endpoints(ext_text, mapped)
     return mapped
 
 

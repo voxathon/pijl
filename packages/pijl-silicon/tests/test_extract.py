@@ -1715,3 +1715,62 @@ def test_real_routed_same_drawing_plane_supply_controls_unchanged(tmp_path, fami
     with pytest.raises(RcExtractionError, match="placed LEF rectangle is not fully present"):
         extract_routed_rc(replace(routed, physical_pins=(moved,) + pins[1:]),
                           source, process)
+
+
+@pytest.mark.slow
+def test_real_ihp_magic_merge_child_endpoint_uses_mapped_top_port(tmp_path):
+    """A child named only by Magic cap/merge records inherits its top node."""
+    import importlib
+    import subprocess
+    from pijl_silicon.extract.magic_coupling import apply_magic_coupling
+    from pijl_silicon.extract.magic_nodes import (
+        MagicNodeMapError, map_magic_nodes_to_routed_rc, mapping_failures)
+    from pijl_silicon.extract.rc import extract_routed_rc
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text as def_text
+    defio = importlib.import_module("pijl_silicon.io.def")
+    from pijl_silicon.route import route_file
+
+    process = pdk.load("ihp-sg13g2")
+    design = json.loads(Path("designs/inverter/v1/generic.json").read_text())
+    document = defio.parse(def_text(place(process, design, seed=0, iterations=0)))
+    source = tmp_path / "inverter.gds"
+    routed = route_file(document, process, seed=0, gds_output=source)
+    assert routed.metrics["unrouted_nets"] == 0
+    script = (
+        f"gds read {{{source.resolve()}}}\n"
+        "load inverter\nselect top cell\nextract do coupling\nextract all\n"
+        'puts "ORACLE_EXTRACT_END"\nquit -noprompt\n')
+    run = subprocess.run(
+        ["magic", "-dnull", "-noconsole", "-rcfile", str(process.oracle["magic_rc"])],
+        input=script, text=True, capture_output=True, cwd=tmp_path,
+        env={**os.environ, "PDK_ROOT": os.environ.get("PDK_ROOT", "/opt/pdks")},
+        timeout=180)
+    assert run.returncode == 0 and "ORACLE_EXTRACT_END" in run.stdout, run.stdout + run.stderr
+    ext = (tmp_path / "inverter.ext").read_text()
+    merge = next(line for line in ext.splitlines()
+                 if line.startswith('merge "sg13g2_inv_1_0/A" "a" '))
+    assert 'node "sg13g2_inv_1_0/A"' not in ext
+    rc = extract_routed_rc(routed, source, process)
+    mapped = map_magic_nodes_to_routed_rc(routed, source, process, ext)
+    assert mapped["sg13g2_inv_1_0/A"] == mapped["a"] == (
+        "__port/inverter/1/0", "__port/inverter/1/0:p0")
+    assert mapping_failures(ext, mapped) == []
+    applied = apply_magic_coupling(rc, ext, mapped)
+    assert len(applied["coupling_capacitances"]) == 7
+    child_caps = [item for item in applied["coupling_capacitances"]
+                  if "sg13g2_inv_1_0/A" in item["source_record"]]
+    assert len(child_caps) == 3
+    assert all(item["from_node"] == "__port/inverter/1/0:p0"
+               or item["to_node"] == "__port/inverter/1/0:p0" for item in child_caps)
+    assert child_caps[-1]["capacitance_farad"] == pytest.approx(-5.75504e-18)
+
+    # No coordinate or name heuristic may replace the explicit Magic merge.
+    without_merge = ext.replace(merge + "\n", "")
+    partial = map_magic_nodes_to_routed_rc(routed, source, process, without_merge)
+    assert "sg13g2_inv_1_0/A" not in partial
+    assert len(mapping_failures(without_merge, partial)) == 3
+    conflict = ext.replace(merge + "\n", merge + "\n" +
+                           merge.replace(' "a" ', ' "y" ', 1) + "\n")
+    with pytest.raises(MagicNodeMapError, match="conflicting Magic merge"):
+        map_magic_nodes_to_routed_rc(routed, source, process, conflict)
