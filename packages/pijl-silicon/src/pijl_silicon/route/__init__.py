@@ -850,11 +850,10 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         witnesses = {layer: (point, box) for (instance, pin, layer), (point, box)
                      in source_witnesses.items() if (instance, pin) == key}
         if witnesses:
-            corrected = [PinAccess(Point(layer, *point), box)
-                         for (layer_index, _box), layer_name in layer_names.items()
+            corrected = [PinAccess(Point(layer_index, *point), box)
+                         for layer_index, layer_name in layer_names.items()
                          for name, (point, box) in witnesses.items()
-                         if name == layer_name
-                         for layer in [layer_index]]
+                         if name == layer_name]
             other = [access for access in value
                      if layers[access.point.layer].name not in witnesses]
             accesses[key] = tuple(sorted(other + corrected, key=lambda item: item.point))

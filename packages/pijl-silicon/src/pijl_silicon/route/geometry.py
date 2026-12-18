@@ -8,6 +8,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from math import ceil, floor
 from fractions import Fraction
+
+import numpy as np
 from typing import Iterable, Mapping, Sequence
 
 
@@ -196,23 +198,22 @@ def source_access_geometry(pdk, doc, macros, layers):
         return x + placement.x, y + placement.y
 
     def polygon_contains(points, point):
-        """Closed Manhattan polygon containment, including its boundary."""
+        """Closed Manhattan polygon containment, including collinear edges."""
         x, y = point
-        inside = False
         vertices = [tuple(map(int, value)) for value in points]
         for a, b in zip(vertices, vertices[1:] + vertices[:1]):
             x0, y0 = a
             x1, y1 = b
-            if y0 == y1 and y == y0 and min(x0, x1) <= x <= max(x0, x1):
+            if (x0 == x1 == x and min(y0, y1) <= y <= max(y0, y1)) or (
+                    y0 == y1 == y and min(x0, x1) <= x <= max(x0, x1)):
                 return True
-            if x0 == x1 and x == x0 and min(y0, y1) <= y <= max(y0, y1):
-                return True
-            if (y0 > y) != (y1 > y):
-                # All source polygons here are orthogonal; this exact integer
-                # comparison avoids a floating-point crossing calculation.
-                if (x - x0) * (y1 - y0) < (x1 - x0) * (y - y0):
-                    inside = not inside
-        return inside
+        # For an orthogonal polygon, count only upward crossings strictly to
+        # the right.  Collinear edges were handled above, and half-open
+        # vertical extents prevent a shared vertex from counting twice.
+        return sum(1 for (x0, y0), (x1, y1) in
+                   zip(vertices, vertices[1:] + vertices[:1])
+                   if x0 == x1 and x0 > x and min(y0, y1) <= y < max(y0, y1)
+                   and y1 > y0) % 2 == 1
 
     def path_contains(shape, point):
         points = [tuple(map(int, value)) for value in shape.points]
@@ -302,7 +303,7 @@ def source_access_geometry(pdk, doc, macros, layers):
                                 or width.denominator != 1):
                             continue
                         scaled = type(shape)(shape.layer, shape.datatype,
-                            __import__('numpy').asarray([[int(value) for value in vertex]
+                            np.asarray([[int(value) for value in vertex]
                                                         for vertex in points]),
                             shape.path, shape.properties, shape.kind, int(width), shape.text)
                         if path_contains(scaled, point):
