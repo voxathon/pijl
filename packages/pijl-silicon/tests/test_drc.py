@@ -2100,3 +2100,32 @@ def test_extend_requires_magic_operand_boundary_trigger():
         "diff": [[100, -10, 200, 110]],
     }
     assert drc.check(deck, covered)["violations"] == []
+
+
+def test_overhang_union_includes_other_fet_tiles():
+    """Active and FET tiles form drcOverhang's single material search mask."""
+    deck = drc.Deck("overhang-union", (
+        _rule("overhang", ("active", "fet"), 250),
+    ))
+    # Cached Magic poly.7 geometry: the active extension on the right is
+    # exactly 250, but the opposing FET is only 210 from the boundary.  It is
+    # part of the same search mask and supplies the legal reverse overhang.
+    exact = {
+        "active": [[3585, 330, 4295, 750], [4475, 330, 4755, 750]],
+        "fet": [[3585, 330, 4085, 750], [4295, 330, 4475, 750]],
+    }
+    assert drc.check(deck, exact)["violations"] == []
+
+    # Negative control: a single FET with 250 same-side outer active remains
+    # legal; no second FET is needed to satisfy this boundary.
+    single = {"active": [[3585, 330, 4295, 750], [4475, 330, 4755, 750]],
+              "fet": [[4295, 330, 4475, 750]]}
+    assert drc.check(deck, single)["violations"] == []
+
+    # Moving that outer active 1 nm closer leaves a real missing overhang.
+    short = dict(single, active=[
+        [3585, 330, 4295, 750], [4474, 330, 4645, 750],
+    ])
+    assert [v["box"] for v in drc.check(deck, short)["violations"]] == [
+        [4475, 330, 4475, 750],
+    ]
