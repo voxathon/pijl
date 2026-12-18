@@ -2903,3 +2903,27 @@ As a core-path smoke check (not an oracle parity claim), installed sky130
 `sky130_fd_sc_hd__xor2_1` through `drc_path()` reports **14 violations and no
 `li.5`**. The strict oracle result is owned and reported separately; this core
 entry makes no stage, parity, freeze or proctor sign-off claim.
+
+## 2026-12-17 — score resolves only committed netlist facts (silicon-core/0d47)
+
+Audit `ff0b9573da` found that scoring the mapped GF180 inverter reported its
+filename stem (`gf180mcu`) and left both instance counts null. Commit
+`866dbe4aca` now reads the input cell-netlist JSON, uses its declared design
+name, and reports physical and generic/cartoon instance counts. Generic gates
+are cartoons even when a later placement could map them; mapped exports with
+explicit `physical` annotations are real cells. Missing, malformed,
+unclassifiable and PDK-mismatched inputs fail closed with no JSON success row.
+The RV32E gate is unchanged.
+
+Exact checks from `packages/pijl-silicon` with `PDK_ROOT=/opt/pdks` and
+`PYTHONPATH=src:../../src`: focused score tests **11 passed**, and
+`tests/test_cli.py tests/test_pdk.py` **64 passed**. The original root command
+now reports `design=inverter`, `cells=1`, `cartoon_parts=0`. Every DRC, LVS,
+routing and runtime value remains null because this command did not run those
+stages. No score-history file, oracle agreement, stage/parity/freeze/RV32E or
+proctor sign-off claim was created.
+
+Freshness at implementation start was main `13e89a9466`; main advanced
+independently to `d3fd75c160` (simulator family dispatch and route clearance
+fast paths) while this isolated score delta was tested. The score commit is
+based on the former and touches only `cli.py`, `score.py` and `test_cli.py`.
