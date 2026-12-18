@@ -3,7 +3,6 @@ from collections import Counter
 import json
 from pathlib import Path
 import subprocess
-import sys
 
 from pijl_silicon.drc import check
 from pijl_silicon.drc.sky130 import _bind_ndiff_diode_contacts, deck
@@ -66,21 +65,32 @@ def test_ndcbase_binding_preserves_source_sequence_and_excludes_only_ndicbase():
 
 
 def test_diode_2_cached_magic_exact_count_and_locations():
-    current = compare_cell(Path("/opt/pdks"), "sky130", CELL,
-                           context(Path("/opt/pdks"), "sky130"),
-                           _cached_diode_magic(),
-                           resolver_binder=_bind_ndiff_diode_contacts)
-    assert current["magic_valid"] is True
-    assert current["ours_valid"] is True
-    assert current["agreement"] is True
-    assert current["count_agreement"] is True
-    assert current["ours_reason_counts"] == {"nwell.4": 1}
-    assert current["magic_reason_counts"] == {"nwell.4": 1}
-    assert current["ours_only_locations"] == []
-    assert current["magic_only_locations"] == []
-    assert [(v["reason_id"], v["box_nm"]) for v in current["ours_violations"]] == [
-        ("nwell.4", ["-190", "1305", "1110", "2910"])]
-    assert current["magic_violations"][0]["reason_id"] == "nwell.4"
+    cached = _cached_diode_magic()
+    compare, _ = _oracle()
+    translated = deck()
+    pdk = load("sky130", root="/opt/pdks")
+    geometry = _geometry(pdk, CELL, bind=True)
+    result = check(translated, geometry.polygons, contact_images=geometry.contact_images)
+    ours = {
+        "valid": True,
+        "violations": result["violations"],
+        "by_rule": dict(sorted(Counter(v["rule"] for v in result["violations"]).items())),
+        "executed_rules": [m["rule"] for m in result["metrics"]
+                           if "kind" in m and "unsupported" not in m],
+        "unsupported_rules": [m for m in result["metrics"] if "unsupported" in m],
+    }
+    count_ok, count_note = compare.agreement(translated, cached["magic"], ours)
+    exact, location_note = compare.location_agreement(translated, cached["magic"], ours)
+    magic_events, our_events, event_error = compare.location_events(
+        translated, cached["magic"], ours)
+    assert event_error is None
+    assert count_ok is True, count_note
+    assert exact is True, location_note
+    assert ours["by_rule"] == {"nwell.4": 1}
+    assert magic_events == our_events == Counter({
+        ("nwell.4", (-190, 1305, 1110, 2910)): 1})
+    assert magic_events - our_events == Counter()
+    assert our_events - magic_events == Counter()
 
 
 def test_diode_binding_does_not_change_nand2_geometry_or_drc():
