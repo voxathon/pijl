@@ -10,6 +10,48 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 
+@dataclass(frozen=True, slots=True)
+class _HistoryEntry:
+    key: tuple
+
+    @property
+    def box(self):
+        return self.key[2]
+
+
+class PhysicalHistory:
+    """Immutable, spatially indexed physical history for one iteration."""
+
+    def __init__(self, counts):
+        self.counts = dict(counts)
+        self._indices = None
+
+    def __len__(self):
+        return len(self.counts)
+
+    def cost(self, layer, raw, spacing, pitch):
+        if not self.counts:
+            return 0
+        if self._indices is None:
+            from .grid import _ObstacleIndex
+            grouped = {}
+            for key in self.counts:
+                grouped.setdefault(key[0], []).append(_HistoryEntry(key))
+            self._indices = {index: _ObstacleIndex(entries)
+                             for index, entries in grouped.items()}
+        index = self._indices.get(layer)
+        if index is None:
+            return 0
+        value = 0
+        for entry in index.candidates_2d(raw[0] - spacing, raw[2] + spacing,
+                                         raw[1] - spacing, raw[3] + spacing):
+            other = entry.key[2]
+            if (raw[0] < other[2] + spacing and other[0] < raw[2] + spacing
+                    and raw[1] < other[3] + spacing and other[1] < raw[3] + spacing):
+                value += pitch * self.counts[entry.key]
+        return value
+
+
 def resource_key(layer, layer_name, box):
     return (layer if layer is not None else -1, layer_name or "", tuple(box))
 
@@ -160,13 +202,16 @@ class TrackCosts:
     branching net or a segment split into many rectangles is still one user.
     The unchanged exact rectangle ledger decides convergence separately.
     """
-    def __init__(self, occupancy, history, axes, layers, unit, physical_history=None):
+    def __init__(self, occupancy, history, axes, layers, unit, physical_history=None,
+                 present_factor=1.0):
         self.occupancy = occupancy
         self.history = history
         self.axes = axes
         self.layers = layers
         self.unit = unit
-        self.physical_history = physical_history or {}
+        self.physical_history = (physical_history if physical_history is not None
+                                 else PhysicalHistory({}))
+        self.present_factor = present_factor
         self.cache = {}
         self.net = None
 
@@ -198,7 +243,7 @@ class TrackCosts:
             if present:
                 layer = next(x for x in self.layers if x.index == resource[1])
                 base = max(1, round(layer.pitch * self.unit))
-                value += base * (1 + self.history.get(resource, 0)) * present
+                value += base * (1 + self.history.get(resource, 0)) * self.present_factor * present
         return value
 
     def get(self, key, default=0):
@@ -209,14 +254,8 @@ class TrackCosts:
         model = next(x for x in self.layers if x.index == layer)
         pitch = max(1, round(model.pitch * self.unit))
         value = 0
-        for old_key, amount in self.physical_history.items():
-            if old_key[0] != layer:
-                continue
-            other = old_key[2]
-            spacing = round(model.spacing * self.unit)
-            if (raw[0] < other[2] + spacing and other[0] < raw[2] + spacing
-                    and raw[1] < other[3] + spacing and other[1] < raw[3] + spacing):
-                value += pitch * amount
+        spacing = round(model.spacing * self.unit)
+        value = self.physical_history.cost(layer, raw, spacing, pitch)
         self.cache[key] = value
         return value
 
@@ -240,7 +279,7 @@ def _candidate(net, points, via_defs, layers):
 
 
 def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
-              reporter=None):
+              reporter=None, history_factor=3.0, present_growth=1.4):
     """All-net rip-up/reroute using the complete production terminal model."""
     from . import _route_once, _path_geometry, RouteError
     if max_iterations < 1 or max_iterations > 1000:
@@ -249,7 +288,9 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
     axes = _track_axes(layers, unit, die)
     history = {}
     report = []
-    physical_history = {}
+    physical_history = PhysicalHistory({})
+    physical_counts = {}
+    present_factor = 1.0
     previous = {}
     previous_resources = {}
     # A separate immutable static blocker cache is built by the production
@@ -264,7 +305,8 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
                     continue
                 for resource in values:
                     occupancy[resource].add(name)
-            item = TrackCosts(occupancy, history, axes, layers, unit, physical_history)
+            item = TrackCosts(occupancy, history, axes, layers, unit, physical_history,
+                              present_factor)
             item.net = net.name
             costs[net.name] = item
         # Rebuild all nets in every iteration, including currently overused
@@ -314,7 +356,9 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
                  "conflict_pairs": len(pairs),
                  "resource_overuse": resource_overuse,
                  "history_resources": len(history),
-                 "physical_history_resources": len(physical_history)}
+                 "physical_history_resources": len(physical_history),
+                 "history_factor": history_factor,
+                 "present_factor": present_factor}
         report.append(entry)
         if reporter is not None:
             reporter(dict(entry))
@@ -329,11 +373,13 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
         # prevents a canonical-resource two-cycle from freezing history while
         # the emitted DEF remains overused.
         for key, count in sorted(counts.items()):
-            physical_history[key] = physical_history.get(key, 0) + count
+            physical_counts[key] = physical_counts.get(key, 0) + history_factor * count
+        physical_history = PhysicalHistory(physical_counts)
         for resource, users in sorted(graph_occupancy.items(), key=repr):
             excess = max(0, len(users) - 1)
             if excess:
-                history[resource] = history.get(resource, 0) + excess
+                history[resource] = history.get(resource, 0) + history_factor * excess
+        present_factor *= present_growth
     raise RouteError("negotiated congestion did not converge; iterations="
                      + repr(report))
 
