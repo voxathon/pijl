@@ -1168,6 +1168,19 @@ def test_gds_reflected_sref_uses_unsigned_strans_flags():
     assert sref("cell", 0, 0, "N").first(io.STRANS) is None
 
 
+def test_pathfinder_history_survives_detailed_segment_refragmentation():
+    from pijl_silicon.route.negotiate import inherited_history, resource_key
+
+    layers = (RoutingLayer("Metal1", 0, "HORIZONTAL", 0.28, 0, 0.14, 0.24),)
+    old = resource_key(0, "metal1", (1000, 0, 2000, 140))
+    # The next iteration may merge/split this exact physical wire.  History
+    # must attach to its physical resource, not to the old rectangle identity.
+    merged = RouteBox(0, 0, 3000, 140, "n", 0, "metal1")
+    disjoint = RouteBox(5000, 0, 6000, 140, "n", 0, "metal1")
+    assert inherited_history(merged, layers, 1000, {old: 3}) == 3
+    assert inherited_history(disjoint, layers, 1000, {old: 3}) == 0
+
+
 def test_pathfinder_history_present_cost_and_overuse_are_deterministic():
     from pijl_silicon.route.negotiate import (
         Shape, history_update, overuse, resource_key,

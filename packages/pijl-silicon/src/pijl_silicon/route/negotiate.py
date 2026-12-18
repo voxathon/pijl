@@ -64,6 +64,28 @@ def history_update(history, counts):
     return out
 
 
+def inherited_history(box, layers, unit, history):
+    """Transfer history to rerouted geometry which overlaps old resources.
+
+    Detailed A* may split a long wire at different bends on every iteration.
+    Keying history only by the complete rectangle would therefore erase the
+    pressure at precisely the congested part which needs to persist.  The
+    resource remains the exact physical rectangle and spacing rule; only its
+    representation may be re-fragmented by a subsequent route.
+    """
+    shape = shapes_for(box, layers, unit)
+    total = 0
+    for key, count in history.items():
+        if key[:2] != shape.key[:2]:
+            continue
+        a, b = shape.key[2], key[2]
+        spacing = shape.spacing
+        if (a[0] < b[2] + spacing and b[0] < a[2] + spacing
+                and a[1] < b[3] + spacing and b[1] < a[3] + spacing):
+            total += count
+    return total
+
+
 def present_cost(box, layers, unit, history, present):
     shape = shapes_for(box, layers, unit)
     return (1 + history.get(shape.key, 0)) * (1 + present.get(shape.key, 0))
@@ -93,6 +115,43 @@ class Result:
     total_vias: int
     history: list
 
+
+
+class ResourceCosts:
+    """Indexed PathFinder cost for exact candidate wire/via rectangles."""
+    def __init__(self, resources, layers, unit, history):
+        from .grid import _ObstacleIndex
+        self.layers = layers
+        self.unit = unit
+        self.history = history
+        self.resources = tuple(resources)
+        self.indices = {
+            layer: _ObstacleIndex([r for r in resources if r.layer == layer])
+            for layer in {r.layer for r in resources}
+        }
+        self.cache = {}
+
+    def get(self, key, default=0):
+        cached = self.cache.get(key)
+        if cached is not None:
+            return cached
+        layer, raw = key
+        model = next(x for x in self.layers if x.index == layer)
+        spacing = max(0, round(model.spacing * self.unit))
+        index = self.indices.get(layer)
+        candidates = () if index is None else index.candidates_2d(
+            raw[0] - spacing, raw[2] + spacing,
+            raw[1] - spacing, raw[3] + spacing)
+        pitch = round(model.pitch * self.unit)
+        value = 0
+        for other in candidates:
+            box = other.box
+            if not (raw[0] < box[2] + spacing and box[0] < raw[2] + spacing
+                    and raw[1] < box[3] + spacing and box[1] < raw[3] + spacing):
+                continue
+            value += pitch * (1 + other.history) * (1 + other.present)
+        self.cache[key] = value
+        return value
 
 def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
               reporter=None):
@@ -140,6 +199,9 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
         occupancy = {}
         candidates = []
         for net in order:
+            other = [b for name, values in occupancy.items() if name != net.name
+                     for b in values]
+            costs = ResourceCosts(other, layers, unit, history)
             connections = list(net.connections)
             points = []
             for endpoint in connections[1:]:
@@ -150,10 +212,8 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
                              key=lambda p: (abs(p.x-start.x)+abs(p.y-start.y),
                                             p.layer, p.x, p.y))
                 path = route_two(start, target, layers, via_defs, unit, die,
-                                 blockers + [b for values in occupancy.values()
-                                             for b in values],
-                                 access, net=net.name, negotiated=True,
-                                 _cache=routing_cache)
+                                 blockers, access, net=net.name, negotiated=True,
+                                 soft_costs=costs, _cache=routing_cache)
                 points = _merge_path(points, path)
             candidate = RoutedNet(net.name, tuple(net.connections), tuple(points),
                                   tuple(Via(via_defs[tuple(sorted((a.layer, b.layer)))].name,
