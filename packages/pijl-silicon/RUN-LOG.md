@@ -1,3 +1,28 @@
+## 2026-12-18 — main 54047ce75f STA evidence/extraction publication freshness (silicon-core/36f3)
+
+* **Exact published baseline; documentation only.** Main
+  `ed2fcd6d52b2d10e406370abb50b997204a2d409` publishes sta-evidence/33f8 exact
+  `8bf4075efa8ed09b2c96530467d82a0a9c160ee9`: the append-only IHP `sta036f`
+  source-threshold v4 evidence. Publisher verified all 31 manifest entries and
+  retention of both historical 30/70 output-slew **REDs**. The 20/80 results
+  remain diagnostic; this does not replace the comparison protocol or resolve
+  the preserved REDs.
+* **Extraction reconciliation published.** Main
+  `54047ce75f4eefbfdcb82138781057d799be3926` integrates extract/6f4f exact
+  `9961485ae16027eb9f5234f03ac8789a23f33cfa`, including required ancestors but
+  not publishing barred ancestor 7a08 alone. The sky130 controls derive RC
+  expectations from exact emitted-GDS rectangles and installed process
+  equations, preserving historical values and distinguishing source pins from
+  Magic's coincident DIEAREA route roots. Publisher reproduced both focused
+  named tests: **2 passed in 23.49 s**; no physical acceptance is claimed.
+* **Live bounded work.** route/86a8 continues PathFinder convergence work; its
+  canonical all-other-net 300-iteration run remains plateaued at physical
+  **9342** / resource **25** overuse while spacing-aware resources are added.
+  sim/eaac continues its narrow causal gate-event fixed-point investigation.
+  Neither is complete. Core changed only this file and ran no product tests or
+  external oracles. No stage, parity, fixture freeze, RV32E benchmark, score or
+  proctor sign-off is claimed; `/opt/pdks` remains read-only and untouched.
+
 ## 2026-12-18 — main 4e932d4e66 extraction publication freshness (silicon-core/437c)
 
 * **Exact published baseline; documentation only.** Main
