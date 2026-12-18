@@ -167,6 +167,27 @@ def test_grid_astar_detours_around_obstacle_and_fails_closed():
                   {0: [(1200, -5000, 1800, 5000)]})
 
 
+@pytest.mark.parametrize("direction", ["HORIZONTAL", "VERTICAL"])
+def test_grid_sparse_preferred_axis_graph_retains_connected_detours(direction):
+    """Local preferred-axis edges preserve reachability without all-pairs fanout."""
+    layer = RoutingLayer("m1", 0, direction, 1, 0, 0.2, 0)
+    start, end = Point(0, 0, 0), Point(0, 3000, 0)
+    obstacle = (1200, -100, 1800, 100)
+    if direction == "VERTICAL":
+        start, end = Point(0, 0, 0), Point(0, 0, 3000)
+        obstacle = (-100, 1200, 100, 1800)
+    path = route_two(start, end, (layer,), {}, 1000,
+                     (0, 0, 3000, 3000), {0: [obstacle]})
+    assert path[0] == start and path[-1] == end
+    assert any(p.x != 0 and p.y != 0 for p in path)
+    # Both cases use local moves to leave the obstructed direct terminal
+    # alignment; a direct endpoint projection may finish the clear detour.
+    transverse = [abs(a.y - b.y) for a, b in zip(path, path[1:])]
+    if direction == "VERTICAL":
+        transverse = [abs(a.x - b.x) for a, b in zip(path, path[1:])]
+    assert [step for step in transverse if step] == [1000, 1000]
+
+
 def test_grid_overlap_does_not_collapse_x_interval():
     from pijl_silicon.route.grid import overlap
     assert overlap((1200, -100, 1800, 100), (-100, -100, 100, 1100)) is False

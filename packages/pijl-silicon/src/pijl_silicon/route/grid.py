@@ -509,13 +509,19 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
             return [values[j] for j in (i - 1, i + 1) if 0 <= j < len(values)]
         if layers[layer].direction == "HORIZONTAL":
             moves.extend((layer, x, q) for q in adjacent(ys, y))
-            moves.extend((layer, q, y) for q in xs if q != x)
+            # Keep the preferred-axis graph connected with local track edges,
+            # plus direct terminal projections for the common long approach.
+            # The former all-to-all fanout rechecked every long rectangle at
+            # every visited vertex.  Adjacent edges represent exactly the same
+            # centreline domain: any long move can be replayed as local moves,
+            # with identical Manhattan cost and the same obstacle predicates.
+            moves.extend((layer, q, y) for q in (*adjacent(xs, x), start[1], end[1]) if q != x)
             # A pin may be aligned on the non-preferred axis but many tracks
             # away; retain a direct terminal approach candidate.
             moves.extend((layer, x, q) for q in (start[2], end[2]) if q != y)
         else:
             moves.extend((layer, q, y) for q in adjacent(xs, x))
-            moves.extend((layer, x, q) for q in ys if q != y)
+            moves.extend((layer, x, q) for q in (*adjacent(ys, y), start[2], end[2]) if q != y)
             moves.extend((layer, q, y) for q in (start[1], end[1]) if q != x)
         moves.extend(((layer - 1, x, y), (layer + 1, x, y)))
         for q in moves:
