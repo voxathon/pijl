@@ -24,7 +24,7 @@ from importlib import import_module
 
 def_io = import_module("pijl_silicon.io.def")
 from ..io import lef as lef_io
-from .geometry import PhysicalPin
+from .geometry import PhysicalPin, PinAccess
 
 
 class RouteError(ValueError):
@@ -813,9 +813,11 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     macros = _macro_geometry(pdk)
     from .supplies import explicit_supply_nets, reject_supply_shorts
     try:
-        from .geometry import macro_geometry, pin_access, physical_pin_geometry
+        from .geometry import (macro_geometry, pin_access, physical_pin_geometry,
+                               source_access_geometry)
         geometry = macro_geometry(doc, macros, {x.name: x.index for x in layers})
-        physical_pins = physical_pin_geometry(doc, macros, layers)
+        source_witnesses = source_access_geometry(pdk, doc, macros, layers)
+        physical_pins = physical_pin_geometry(doc, macros, layers, source_witnesses)
     except ValueError as exc:
         raise RouteError(str(exc)) from exc
     doc = explicit_supply_nets(doc, macros, layers)
@@ -840,6 +842,22 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
             blockers.setdefault(layer, []).append(RouteBox(*box, terminal_nets.get(key)))
     accesses = {key: pin_access(rects, layers, unit, Point)
                 for key, rects in pin_rects.items()}
+    # Replace only the abstract off-path met1 access candidates with the
+    # exact same-source path/text witness.  Other layers and ordinary signal
+    # pin access keep their existing track-based behavior.
+    for key, value in tuple(accesses.items()):
+        layer_names = {index: layers[index].name for index, _box in pin_rects.get(key, ())}
+        witnesses = {layer: (point, box) for (instance, pin, layer), (point, box)
+                     in source_witnesses.items() if (instance, pin) == key}
+        if witnesses:
+            corrected = [PinAccess(Point(layer, *point), box)
+                         for (layer_index, _box), layer_name in layer_names.items()
+                         for name, (point, box) in witnesses.items()
+                         if name == layer_name
+                         for layer in [layer_index]]
+            other = [access for access in value
+                     if layers[access.point.layer].name not in witnesses]
+            accesses[key] = tuple(sorted(other + corrected, key=lambda item: item.point))
     pin_points = {key: [a.point for a in value] for key, value in accesses.items() if value}
     top_rects: dict[tuple[str, str], list[tuple[int, tuple[int, int, int, int]]]] = {}
     for pin in doc.pins:
