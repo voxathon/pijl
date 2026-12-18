@@ -4229,3 +4229,90 @@ on the bound main; upstream negotiated routing remains nonconvergent. No GDS
 was manufactured and route nonconvergence was not called a pass. This is a
 new RED physical observation, not a fixture freeze, skip, stage disposition,
 or proctor sign-off.
+
+## Sky130 STA launcher — copied model bin loses native wrapper scope (oracle/9652)
+
+Bound to exact main `0921676cf0bae71292b33f2c4e7d574e29ee86a2`, the fresh
+`evidence/sta/runs/sta036f/probe.py` invocation from sta/4d2a reproduces the
+reported `nand2/v2` launcher failure.  This is an **oracle-deck construction
+defect**, not an installed-model incompatibility.  The original launcher copies
+the selected ordinary-PFET bin out of its installed subcircuit, flattens the
+native `XM` instance to `M`, and thereby evaluates wrapper-local `l`/`w`
+expressions in an invalid scope.  Fresh `reference.cir` line 275 starts that
+copied `sky130_pfet_sta_bin_107` model.  Real ngspice-44.2 returns 1 before any
+transient measurement:
+
+```text
+Error: ... nfactor={...+mc_mm_switch*agauss(0,1.0,1)*...+sqrt(l*w*mult)...}
+Cannot compute substitute
+Error: circuit not parsed.
+```
+
+Exact main reproduction, from `packages/pijl-silicon` with a fresh output
+directory (the historical launcher intentionally returns 0 after recording its
+family error; inspect `sky130-error.json`):
+
+```sh
+PDK_ROOT=/opt/pdks PYTHONPATH=src PYTHONDONTWRITEBYTECODE=1 \
+  uv run --no-project --with numpy --with pytest python \
+  evidence/sta/runs/sta036f/probe.py <fresh-dir> \
+  0921676cf0bae71292b33f2c4e7d574e29ee86a2 all sky130
+```
+
+Fresh main artifacts: `reference.cir`
+`1eb13d394b1bcce9ec0552e2c9f08137bb8cdd6f5cbbd5c1582f3e38c2d7b432`,
+`ngspice.log` `a7f5470f372b0dfe4177acd1c62dfd856a3af458df34422562d4add3f1809cdb`,
+and `sky130-error.json`
+`109c74cac27cdbdf78fe4508e79ceda8ac1f3090cf9fd25d3071f589d67244c6`.
+The historical artifacts and acceptance criteria were not edited.
+
+The already-published append-only native-wrapper resolver provides a direct
+same-design control.  Both its ten fail-closed construction controls and its
+real sky130 run were freshly executed against the same main SHA:
+
+```sh
+PDK_ROOT=/opt/pdks PYTHONPATH=src PYTHONDONTWRITEBYTECODE=1 \
+  uv run --no-project --with numpy --with pytest python \
+  evidence/sta/runs/sta036f/sky130-model-resolution-v2/probe.py <fresh-dir> \
+  0921676cf0bae71292b33f2c4e7d574e29ee86a2 controls sky130
+# exit 0; {"controls": 10, "status": "pass"}
+
+# Same command, ending in: all sky130
+# exit 0; real ngspice rc=0; No. of Data Rows : 40020
+```
+
+The main and native-wrapper runs produced byte-identical routed GDS, routed DEF,
+extracted SPICE, RC, aligned RC and candidate STA JSON.  In particular both
+`extracted.spice` files have SHA256
+`5c738287bb919d5279bd97230262a2b89e41009ceba4988ab45bc58910d5ad94`.
+Only the model binding/deck differs.  The native run writes `reference.cir`
+`6d4b0215d8938258670a8766dff3c972612eac9ac166b474eec23e3d385de8b2`
+(2517 bytes), `ngspice.log`
+`40dd5e527eb1b8b34cda720c6154823ed67aa8a6e51860ebc245df510750f946`,
+and `wave.dat`
+`e0788386928e8db1892ba363ff6ef449533bc83cf99bb174b7f378f4cbc7dc4c`
+(3,241,701 bytes).  It retains the installed native `nfet_01v8` and
+`pfet_01v8_hvt` wrappers, changes only the extracted trailing-`u` geometry
+argument spelling to the wrappers' numeric scaled arguments, and copies no bins.
+The original source has SHA256
+`62a57a4a2d70759586cc3679eacd236b6b562233986f3612d16a3446815af9ea`;
+the successor launcher/resolver have
+`f98d4ea372199825f80d6918a3a7f615257077cf1803e5448938e1a6397919a8` and
+`80d587682d606f1bf700436889183250391927d1b823e72ea8df1baf597b1c87`.
+The installed ordinary-PFET source's `msky130_fd_pr__pfet_01v8` wrapper passes
+`l={l}` and `w={w}` to the model; `sky130_fd_pr__pfet_01v8__tt.pm3.spice` has
+SHA256 `c943246ce012ea3db2777e3f4633ddccdfee7c8f1bf4dca79af9f7ff17b3d51f`.
+
+This unblocks only simulation execution.  It does **not** make physical STA
+agree: the unchanged 30/70 measurement and `max(5 ps, 10%)` criterion give five
+RED metrics and one passing fall cell delay.  Rise path/cell/output-slew
+candidate-minus-reference differences are `+9.77907139926426` ps,
+`+5.197831030404995` ps and `+10.089650207561668` ps; fall path/cell/output-slew
+differences are `+11.196666631300701` ps, `+3.572966883601762` ps and
+`+17.446315722588168` ps.  `agree=false` and every historical RED remain.
+
+Smallest repair: the sta036f evidence-launcher owner should promote the tested
+native-wrapper resolver into the base launcher while retaining all historical
+files byte-for-byte.  Do not set `mc_mm_switch`, remove `agauss`, disable model
+checking, alter tolerances, or modify the PDK.  This entry is execution and
+root-cause evidence only, not a stage, parity, fixture-freeze or sign-off claim.
