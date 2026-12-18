@@ -9,7 +9,7 @@ import sys
 
 from .cellgen import dumps as dump_parts, generate
 from .pdk import available, load
-from .score import DEFAULT_MANIFEST, null_score, score_grid
+from .score import DEFAULT_MANIFEST, score_file, score_grid
 
 
 def _emit(text: str, output: Path | None = None) -> None:
@@ -287,8 +287,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "score":
         try:
-            result = null_score(args.design, pdk.name, args.seed)
-        except ValueError as exc:
+            result = score_file(args.design, pdk.name, args.seed)
+        except (OSError, ValueError, KeyError) as exc:
             print(f"pijl silicon: score: {exc}", file=sys.stderr)
             return 1
         _emit(json.dumps(result, indent=2))
