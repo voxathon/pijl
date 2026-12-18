@@ -1,0 +1,27 @@
+
+Subcircuit summary:
+Circuit 1: half_adder                      |Circuit 2: half_adder                      
+-------------------------------------------|-------------------------------------------
+nfet_05v0 (8)                              |nfet_05v0 (8)                              
+pfet_05v0 (8)                              |pfet_05v0 (8)                              
+Number of devices: 16                      |Number of devices: 16                      
+Number of nets: 14                         |Number of nets: 14                         
+---------------------------------------------------------------------------------------
+Circuits match uniquely.
+Netlists match uniquely.
+
+Subcircuit pins:
+Circuit 1: half_adder                      |Circuit 2: half_adder                      
+-------------------------------------------|-------------------------------------------
+carry                                      |carry                                      
+sum                                        |sum                                        
+VPW                                        |VPW                                        
+VNW                                        |VNW                                        
+b                                          |b                                          
+VSS                                        |VSS                                        
+a                                          |a                                          
+VDD                                        |VDD                                        
+---------------------------------------------------------------------------------------
+Cell pin lists are equivalent.
+Device classes half_adder and half_adder are equivalent.
+Circuits match uniquely.

@@ -1,0 +1,154 @@
+Flattening unmatched subcell gf180mcu_fd_sc_mcu7t5v0__xor2_1 in circuit half_adder (2)(1 instance)
+Flattening unmatched subcell gf180mcu_fd_sc_mcu7t5v0__and2_1 in circuit half_adder (2)(1 instance)
+
+Subcircuit summary:
+Circuit 1: half_adder                      |Circuit 2: half_adder                      
+-------------------------------------------|-------------------------------------------
+nfet_05v0 (8)                              |nfet_05v0 (8)                              
+pfet_05v0 (8)                              |pfet_05v0 (8)                              
+Number of devices: 16                      |Number of devices: 16                      
+Number of nets: 14 **Mismatch**            |Number of nets: 16 **Mismatch**            
+---------------------------------------------------------------------------------------
+NET mismatches: Class fragments follow (with fanout counts):
+Circuit 1: half_adder                      |Circuit 2: half_adder                      
+
+---------------------------------------------------------------------------------------
+Net: b                                     |Net: a                                     
+  nfet_05v0/2 = 3                          |  pfet_05v0/2 = 3                          
+  pfet_05v0/2 = 3                          |  nfet_05v0/2 = 3                          
+                                           |                                           
+Net: VSS                                   |Net: b                                     
+  nfet_05v0/(1|3) = 6                      |  pfet_05v0/2 = 3                          
+                                           |  nfet_05v0/2 = 3                          
+                                           |                                           
+Net: a                                     |Net: VDD                                   
+  nfet_05v0/2 = 3                          |  pfet_05v0/(1|3) = 2                      
+  pfet_05v0/2 = 3                          |                                           
+                                           |                                           
+Net: VNW                                   |Net: gf180mcu_fd_sc_mcu7t5v0__and2_1_0/VSS 
+  pfet_05v0/4 = 8                          |  nfet_05v0/(1|3) = 2                      
+                                           |                                           
+Net: n0_7_net_2                            |Net: carry                                 
+  pfet_05v0/(1|3) = 2                      |  pfet_05v0/(1|3) = 1                      
+                                           |  nfet_05v0/(1|3) = 1                      
+                                           |                                           
+Net: carry                                 |Net: /gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/a_ 
+  nfet_05v0/(1|3) = 1                      |  pfet_05v0/(1|3) = 2                      
+  pfet_05v0/(1|3) = 1                      |                                           
+                                           |                                           
+Net: n0_10_net_1                           |Net: gf180mcu_fd_sc_mcu7t5v0__and2_1_0/VNW 
+  pfet_05v0/(1|3) = 3                      |  pfet_05v0/4 = 3                          
+                                           |                                           
+(no matching net)                          |Net: /gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/a_ 
+                                           |  pfet_05v0/(1|3) = 3                      
+                                           |                                           
+(no matching net)                          |Net: VSS                                   
+                                           |  nfet_05v0/(1|3) = 4                      
+                                           |  pfet_05v0/(1|3) = 3                      
+---------------------------------------------------------------------------------------
+
+---------------------------------------------------------------------------------------
+Net: n1_10_Z_neg                           |Net: /gf180mcu_fd_sc_mcu7t5v0__and2_1_0/a_ 
+  nfet_05v0/(1|3) = 1                      |  pfet_05v0/(1|3) = 2                      
+  nfet_05v0/2 = 1                          |  pfet_05v0/2 = 1                          
+  pfet_05v0/(1|3) = 2                      |  nfet_05v0/2 = 1                          
+  pfet_05v0/2 = 1                          |  nfet_05v0/(1|3) = 1                      
+                                           |                                           
+Net: VDD                                   |Net: /gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/a_ 
+  pfet_05v0/(1|3) = 5                      |  pfet_05v0/2 = 1                          
+                                           |  nfet_05v0/(1|3) = 2                      
+                                           |  nfet_05v0/2 = 1                          
+                                           |  pfet_05v0/(1|3) = 1                      
+                                           |                                           
+Net: n0_8_I                                |Net: VNW                                   
+  nfet_05v0/(1|3) = 2                      |  pfet_05v0/4 = 5                          
+  nfet_05v0/2 = 1                          |                                           
+  pfet_05v0/(1|3) = 1                      |                                           
+  pfet_05v0/2 = 1                          |                                           
+---------------------------------------------------------------------------------------
+DEVICE mismatches: Class fragments follow (with node fanout counts):
+Circuit 1: half_adder                      |Circuit 2: half_adder                      
+
+---------------------------------------------------------------------------------------
+(no matching instance)                     |Instance: gf180mcu_fd_sc_mcu7t5v0__and2_1_ 
+                                           |  (1,3) = (7,2)                            
+                                           |  2 = 5                                    
+                                           |  4 = 3                                    
+                                           |                                           
+                                           |                                           
+(no matching instance)                     |Instance: gf180mcu_fd_sc_mcu7t5v0__xor2_1_ 
+                                           |  (1,3) = (2,2)                            
+                                           |  2 = 6                                    
+                                           |  4 = 5                                    
+                                           |                                           
+                                           |                                           
+(no matching instance)                     |Instance: gf180mcu_fd_sc_mcu7t5v0__xor2_1_ 
+                                           |  (1,3) = (5,2)                            
+                                           |  2 = 6                                    
+                                           |  4 = 5                                    
+                                           |                                           
+                                           |                                           
+(no matching instance)                     |Instance: gf180mcu_fd_sc_mcu7t5v0__xor2_1_ 
+                                           |  (1,3) = (3,2)                            
+                                           |  2 = 5                                    
+                                           |  4 = 5                                    
+                                           |                                           
+---------------------------------------------------------------------------------------
+
+---------------------------------------------------------------------------------------
+Instance: pfet_05v0_i_3_c0                 |(no matching instance)                     
+  (1,3) = (4,3)                            |                                           
+  2 = 6                                    |                                           
+  4 = 8                                    |                                           
+                                           |                                           
+                                           |                                           
+Instance: pfet_05v0_i_4_c0                 |(no matching instance)                     
+  (1,3) = (4,3)                            |                                           
+  2 = 6                                    |                                           
+  4 = 8                                    |                                           
+                                           |                                           
+---------------------------------------------------------------------------------------
+
+---------------------------------------------------------------------------------------
+Instance: pfet_05v0_i_4_c1                 |(no matching instance)                     
+  (1,3) = (5,5)                            |                                           
+  2 = 6                                    |                                           
+  4 = 8                                    |                                           
+                                           |                                           
+                                           |                                           
+Instance: pfet_05v0_i_5_c1                 |(no matching instance)                     
+  (1,3) = (5,5)                            |                                           
+  2 = 6                                    |                                           
+  4 = 8                                    |                                           
+                                           |                                           
+---------------------------------------------------------------------------------------
+
+---------------------------------------------------------------------------------------
+Instance: pfet_05v0_i_5_c0                 |(no matching instance)                     
+  (1,3) = (5,3)                            |                                           
+  2 = 5                                    |                                           
+  4 = 8                                    |                                           
+                                           |                                           
+                                           |                                           
+Instance: pfet_05v0_i_1_c1                 |(no matching instance)                     
+  (1,3) = (5,2)                            |                                           
+  2 = 5                                    |                                           
+  4 = 8                                    |                                           
+                                           |                                           
+---------------------------------------------------------------------------------------
+
+---------------------------------------------------------------------------------------
+(no matching instance)                     |Instance: gf180mcu_fd_sc_mcu7t5v0__xor2_1_ 
+                                           |  (1,3) = (4,3)                            
+                                           |  2 = 6                                    
+                                           |  4 = 5                                    
+                                           |                                           
+                                           |                                           
+(no matching instance)                     |Instance: gf180mcu_fd_sc_mcu7t5v0__xor2_1_ 
+                                           |  (1,3) = (4,3)                            
+                                           |  2 = 6                                    
+                                           |  4 = 5                                    
+                                           |                                           
+---------------------------------------------------------------------------------------
+Netlists do not match.
+Netlists do not match.
