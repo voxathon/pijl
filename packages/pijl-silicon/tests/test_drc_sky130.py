@@ -4,8 +4,10 @@ import json
 from pathlib import Path
 import subprocess
 
+import pytest
+
 from pijl_silicon.drc import check
-from pijl_silicon.drc.sky130 import _bind_ndiff_diode_contacts, deck
+from pijl_silicon.drc.sky130 import _bind_contacts, _bind_ndiff_diode_contacts, deck
 from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
 from pijl_silicon.drc.sweep.core import _oracle
 from pijl_silicon.pdk import load
@@ -15,6 +17,32 @@ ROOT = Path(__file__).resolve().parents[1]
 CELL = "sky130_fd_sc_hd__diode_2"
 NAND2 = "sky130_fd_sc_hd__nand2_1"
 MAGIC_REF = "633cdfe3a9"
+
+
+def _cached_magic(cell):
+    full = f"sky130_fd_sc_hd__{cell}"
+    evidence = ROOT / "evidence/drc_sweep"
+    old = json.loads((evidence / "cells/sky130" / (full + ".json")).read_text())
+    cache = evidence / "magic_cache/sky130" / (old["cache_key"] + ".json")
+    cached = json.loads(cache.read_text())
+    assert cached["key"] == old["cache_key"] and cached["cell"] == full
+    assert cached["magic"]["valid"] is True
+    return cached
+
+
+def _assert_exact(cached, ours):
+    compare, _ = _oracle()
+    translated = deck()
+    assert ours["valid"] is True
+    assert compare.agreement(translated, cached["magic"], ours)[0] is True
+    assert compare.location_agreement(translated, cached["magic"], ours)[0] is True
+    me, oe, error = compare.location_events(translated, cached["magic"], ours)
+    assert error is None and me - oe == Counter() and oe - me == Counter()
+
+
+def _ours(cell):
+    compare, _ = _oracle()
+    return compare.ours(Path("/opt/pdks"), "sky130", cell, deck())
 
 
 def _cached_diode_magic():
@@ -97,8 +125,8 @@ def test_diode_2_cached_magic_exact_count_and_locations():
 def test_deck_carries_source_binding_without_changing_rules():
     first = deck()
     second = deck()
-    assert first.resolver_binder is _bind_ndiff_diode_contacts
-    assert second.resolver_binder is _bind_ndiff_diode_contacts
+    assert first.resolver_binder is _bind_contacts
+    assert second.resolver_binder is _bind_contacts
     assert first.as_dict() == second.as_dict()
     assert first is not second
 
@@ -136,3 +164,35 @@ def test_diode_binding_does_not_change_nand2_geometry_or_drc():
     before = check(translated, baseline.polygons, contact_images=baseline.contact_images)
     after = check(translated, bound.polygons, contact_images=bound.contact_images)
     assert after == before
+
+@pytest.mark.parametrize("cell", ["probe_p_8", "probec_p_8"])
+def test_cached_probe_wiring_contact_images_match_magic(cell):
+    """v1-v4 use installed via1-via4 contact declarations, not raw cuts."""
+    cached = _cached_magic(cell)
+    ours = _ours(f"sky130_fd_sc_hd__{cell}")
+    _assert_exact(cached, ours)
+
+
+def test_wiring_via_binding_retains_declared_contact_planes():
+
+    class Spec:
+        family = "sky130"
+
+    class Definition:
+        pass
+
+    class Resolver:
+        spec = Spec()
+        aliases = {f"v{i}": () for i in range(1, 5)}
+        contacts = {f"via{i}": (f"metal{i}", f"metal{i+1}") for i in range(1, 5)}
+        definition_sequences = {f"via{i}": ("installed", i) for i in range(1, 5)}
+        definitions = {f"via{i}": Definition() for i in range(1, 5)}
+
+    resolver = Resolver()
+    from pijl_silicon.drc.sky130 import _bind_wiring_via_aliases
+    _bind_wiring_via_aliases(resolver)
+    for i in range(1, 5):
+        assert resolver.aliases[f"v{i}"] == (f"via{i}",)
+        assert resolver.contacts[f"v{i}"] == resolver.contacts[f"via{i}"]
+        assert resolver.definition_sequences[f"v{i}"] == ("installed", i)
+        assert resolver.definitions[f"v{i}"] is resolver.definitions[f"via{i}"]

@@ -8,6 +8,33 @@ from .engine import parse_deck, dump_deck
 from .magic import UnsupportedMagicRule
 
 
+def _bind_wiring_via_aliases(resolver) -> None:
+    """Resolve Magic wiring v1-v4 through their installed contact types.
+
+    The wiring section declares v1-v4 separately from the contact tile types
+    via1-via4.  Preserve the latter's installed CIF recipe and contact-plane
+    declaration so directional rules consume contact images instead of raw
+    cuts or merged active planes.
+    """
+    if resolver.spec.family not in {"sky130", "sky130A"}:
+        return
+    for alias, contact in (("v1", "via1"), ("v2", "via2"),
+                           ("v3", "via3"), ("v4", "via4")):
+        if contact not in resolver.contacts:
+            raise ValueError(f"installed sky130 {contact} declaration is missing")
+        if contact not in resolver.definition_sequences:
+            raise ValueError(f"installed sky130 {contact} CIF definition is missing")
+        resolver.aliases[alias] = (contact,)
+        resolver.contacts[alias] = resolver.contacts[contact]
+        resolver.definition_sequences[alias] = resolver.definition_sequences[contact]
+        resolver.definitions[alias] = resolver.definitions[contact]
+
+
+def _bind_contacts(resolver) -> None:
+    _bind_ndiff_diode_contacts(resolver)
+    _bind_wiring_via_aliases(resolver)
+
+
 def _bind_ndiff_diode_contacts(resolver) -> None:
     """Exclude ordinary ndic paint from Magic's separate ndc contact type.
 
@@ -46,7 +73,7 @@ def deck():
     result = parse_deck(dump_deck(_DECK))
     # GDS adapters consume this family-local declaration hook without changing
     # the translated rule deck or overriding an explicitly supplied binder.
-    result.resolver_binder = _bind_ndiff_diode_contacts
+    result.resolver_binder = _bind_contacts
     return result
 
 def unsupported_rules():
