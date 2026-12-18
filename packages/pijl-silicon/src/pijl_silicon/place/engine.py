@@ -575,12 +575,12 @@ def optimize(placement: Placement, *, iterations: int | None = None) -> Placemen
 
     def center(p):
         # Legal rows use only N/FS.  Their transformed lower-left corners are
-        # exactly (x,y) and (x-width,y), respectively.  Keeping this hot path
+        # exactly (x,y) and (x,y-height), respectively.  Keeping this hot path
         # integral is byte-equivalent to the general DEF geometry helper.
         if p.orientation == "N":
             return 2 * p.x + p.cell.width, 2 * p.y + p.cell.height
         if p.orientation == "FS":
-            return 2 * p.x - p.cell.width, 2 * p.y + p.cell.height
+            return 2 * p.x + p.cell.width, 2 * p.y - p.cell.height
         box = corner_for_origin(p.x, p.y, p.cell.width, p.cell.height, p.orientation)
         return box[0] + box[2], box[1] + box[3]
 
@@ -733,7 +733,7 @@ def _repack(rows, cells, sw):
         if p.orientation == "N":
             left, bottom = p.x, p.y
         elif p.orientation == "FS":
-            left, bottom = p.x - p.cell.width, p.y
+            left, bottom = p.x, p.y - p.cell.height
         else:
             box = corner_for_origin(p.x, p.y, p.cell.width, p.cell.height, p.orientation)
             left, bottom = box[0], box[1]
@@ -752,7 +752,7 @@ def _repack(rows, cells, sw):
             if row.orientation == "N":
                 origin = (offset, row.y)
             elif row.orientation == "FS":
-                origin = (offset + p.cell.width, row.y)
+                origin = (offset, row.y + p.cell.height)
             else:
                 origin = origin_for_corner(offset, row.y, p.cell.width,
                                            p.cell.height, row.orientation)

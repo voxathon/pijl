@@ -26,8 +26,8 @@ class Origin:
 def transform(x: float, y: float, orientation: str) -> tuple[float, float]:
     """The DEF placement transform (also used by route.geometry)."""
     return {
-        "N": (x, y), "S": (-x, -y), "E": (-y, x), "W": (y, -x),
-        "FN": (x, -y), "FS": (-x, y), "FE": (y, x), "FW": (-y, -x),
+        "N": (x, y), "S": (-x, -y), "E": (y, -x), "W": (-y, x),
+        "FN": (-x, y), "FS": (x, -y), "FE": (y, x), "FW": (-y, -x),
     }[orientation]
 
 

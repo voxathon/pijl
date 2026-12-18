@@ -604,16 +604,16 @@ def test_gf180_two_inverter_fs_origins_match_real_lef_geometry():
     placed = {p.cell.name: p for p in result.cells}
     flipped = placed["inverter/3"]
     assert flipped.orientation == "FS"
-    assert flipped.x == result.rows[1].x + flipped.cell.width
-    assert flipped.y == result.rows[1].y
+    assert flipped.x == result.rows[1].x
+    assert flipped.y == result.rows[1].y + flipped.cell.height
     document = defio.parse(result.dumps_def())
     component = next(c for c in document.components if c.name == "inverter/3")
     assert (component.placement.x, component.placement.y,
             component.placement.orientation) == (flipped.x, flipped.y, "FS")
     boxes = all_macro_pin_boxes(result, macro_pin_rectangles(load("gf180mcu")))
     by_pin = {(cell, pin): box for cell, pin, box in boxes}
-    assert by_pin[("inverter/3", "I")] == (3530, 18080, 4180, 20080)
-    assert by_pin[("inverter/3", "ZN")] == (2410, 16740, 3070, 22460)
+    assert by_pin[("inverter/3", "I")] == (2540, 19120, 3190, 21120)
+    assert by_pin[("inverter/3", "ZN")] == (3650, 16740, 4310, 22460)
     for cell, pin, box in boxes:
         assert box[0] >= result.die_area[0], (cell, pin, box)
         assert box[2] <= result.die_area[2], (cell, pin, box)
@@ -772,3 +772,47 @@ def test_small_flat_case_bound_report_is_complete_and_reproducible():
     }
     for name, digest in committed["source_sha256"].items():
         assert hashlib.sha256((ROOT / "src/pijl_silicon" / name).read_bytes()).hexdigest() == digest
+
+
+@pytest.mark.parametrize("orientation,expected", [
+    ("N", (2, 3)), ("S", (-2, -3)), ("E", (3, -2)), ("W", (-3, 2)),
+    ("FN", (-2, 3)), ("FS", (2, -3)), ("FE", (3, 2)), ("FW", (-3, -2)),
+])
+def test_lef_def_orientation_transforms_and_origin_round_trip(orientation, expected):
+    from pijl_silicon.place.geometry import corner_for_origin, origin_for_corner, transform
+    assert transform(2, 3, orientation) == expected
+    origin = origin_for_corner(101, 203, 40, 20, orientation)
+    box = corner_for_origin(*origin, 40, 20, orientation)
+    assert (box[0], box[1]) == (101, 203)
+    assert origin_for_corner(box[0], box[1], 40, 20, orientation) == origin
+    base = transform(origin[0], origin[1], orientation)
+    moved = transform(origin[0] + 2, origin[1] + 3, orientation)
+    assert (moved[0] - base[0], moved[1] - base[1]) == expected
+
+
+@pytest.mark.slow
+def test_real_gf180_half_adder_fs_supply_rails_follow_lef_def_mx():
+    from pijl_silicon.place.engine import initial_placement
+    from pijl_silicon.place.geometry import all_macro_pin_boxes, corner_for_origin, macro_pin_rectangles
+    pdk = load("gf180mcu")
+    design = json.loads((ROOT / "designs/half_adder/v2/gf180mcu.json").read_text())
+    result = initial_placement(design, pdk, seed=23)
+    xor2 = next(p for p in result.cells if p.cell.name == "half_adder/5")
+    and2 = next(p for p in result.cells if p.cell.name == "half_adder/8")
+    assert (xor2.x, xor2.y, xor2.orientation) == (1120, 23520, "FS")
+    assert (and2.x, and2.y, and2.orientation) == (1120, 7840, "N")
+    # Correcting the origin convention preserves every macro outline: the old
+    # erroneous FS representation used (14560,15680) for this same rectangle.
+    assert corner_for_origin(xor2.x, xor2.y, xor2.cell.width,
+                             xor2.cell.height, xor2.orientation) == (1120, 15680, 14560, 23520)
+    boxes = all_macro_pin_boxes(result, macro_pin_rectangles(pdk))
+    xor_vdd = [box for cell, pin, box in boxes
+               if cell == "half_adder/5" and pin == "VDD"]
+    xor_vss = [box for cell, pin, box in boxes
+               if cell == "half_adder/5" and pin == "VSS"]
+    and_vdd = [box for cell, pin, box in boxes
+               if cell == "half_adder/8" and pin == "VDD"]
+    assert (1120, 15080, 14560, 16280) in xor_vdd
+    assert (1120, 15080, 10080, 16280) in and_vdd
+    assert (1120, 22920, 14560, 24120) in xor_vss
+    assert all(box != (1120, 15080, 14560, 16280) for box in xor_vss)
