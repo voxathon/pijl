@@ -17,7 +17,7 @@ from typing import Any, Iterable, Mapping
 
 import numpy as np
 
-from .engine import DrcLayerMapping, UnresolvedSelectorError, parse_rects
+from .engine import DrcLayerMapping, UnresolvedSelectorError, _merge_layer, parse_rects
 from .magic import magic_aliases
 
 Raw = tuple[int, int]
@@ -1471,12 +1471,20 @@ class DerivedLayerResolver:
         into the same connected component for the area measurement.
         """
         direct: dict[str, np.ndarray] = {}
+        seen_definitions: set[str] = set()
         for name, definition in self.definitions.items():
+            if definition.name in seen_definitions:
+                continue
+            seen_definitions.add(definition.name)
             if (definition.sources
                     and all(source in self.raw_identities for source in definition.sources)
                     and all(operation in {"and-not", "or", "labels"}
                             for operation, _ in definition.operations)):
-                direct[definition.name] = self.evaluate(definition.name)
+                # Hierarchy may already expose several abutting rectangles
+                # for one paint declaration.  Canonicalize that contribution
+                # once before replaying CIF contact cuts; otherwise an existing
+                # U tile is split a second time into nine diagnostics.
+                direct[definition.name] = _merge_layer(self.evaluate(definition.name))
         cuts = {contact: self.evaluate(contact) for contact in self.contacts
                 if contact in self.definitions}
         tiled = contact_paint_tiles(direct, self.contacts, cuts, self.definitions)

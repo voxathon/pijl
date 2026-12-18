@@ -584,7 +584,19 @@ def check_area(rule: Rule, layer: np.ndarray, *,
             # Measure the connected canonical footprint.  When source paint
             # history is available, Magic paints each residue tile instead of
             # replacing those tiles with one bounding box.
-            tiles = diagnostic_rects if auxiliary_tiles else geo["rects"]
+            if auxiliary_tiles:
+                tiles = []
+                for tile in diagnostic_rects:
+                    # A diagnostic belongs only to the deficient canonical
+                    # component it overlaps; other passing components must
+                    # not inherit this component's area value.
+                    for member in comp:
+                        if (int(tile[0]) < int(member[2]) and int(tile[2]) > int(member[0])
+                                and int(tile[1]) < int(member[3]) and int(tile[3]) > int(member[1])):
+                            tiles.append(tile)
+                            break
+            else:
+                tiles = geo["rects"]
             out.extend(_diag(rule, tile, geo["area"]) for tile in tiles)
     return out
 
