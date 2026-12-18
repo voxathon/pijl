@@ -1339,7 +1339,17 @@ def check(deck: Deck | str, layers: Mapping[str, Any] | Iterable[tuple[str, Any]
             # condition again or approximate it with a drawn-layer width.
             found = [_diag(rule, box) for box in _cif_presence_tiles(la)]
         elif rule.kind == "width":
-            found = check_width(rule, la)
+            # A contact-plane selector names the declared wiring image on that
+            # plane, not a second independent check of the bare imported cut.
+            # IHP, for example, imports a 190 nm VIA1 cut while its wiring
+            # declaration gives v1/m1 a 5 nm metal1 surround: the checked
+            # metal1-plane image is therefore at least 200 nm in both axes
+            # (the declared extension may enlarge one axis further).  Raw-only
+            # callers keep the established raw-selector behavior.
+            width_layer = la
+            if contact_images and rule.layers and rule.layers[0] in contact_images:
+                width_layer = parse_rects(contact_images[rule.layers[0]])
+            found = check_width(rule, width_layer)
         elif rule.kind == "area":
             found = check_area(rule, la)
         elif rule.kind == "spacing":
