@@ -116,3 +116,16 @@ and pijl 7 violations. The two raw groups affect only `sg13g2_sdfbbp_1`:
 pijl-only `V1.a + 2 * M2.c` (6 locations) and `M2.c1 - M2.c` (1 location).
 All exact boxes are retained. All 84 cache payloads and the ledger were
 revalidated; 5 tests pass. Evidence only, not a rule diagnosis.
+
+## sky130 resumable checkpoint at 352 cells
+
+`sky130_partial_352.json` covers inventory cells 1..352 through
+`sky130_fd_sc_hd__o2bb2ai_2`. Invocation wall was 1035.9380490269978 s; six
+new batches (305..352) total 389.16949203998956 s wall and
+305.17316263198154 s Magic wall. Magic valid 352/352, pijl valid 352/352,
+exact 344, RED 8, unknown/failure 0; Magic 8301 and pijl 8477 violations.
+The raw groups remain `diff/tap.4` seven cells / 156 pijl-only locations and
+`diode_2` `licon.5a` 16 plus `LU.2` 4. These raw pijl observations are from
+collection baseline `6fc3095f340f9b8e231dfe5d24c198e96be9d06e`, not a
+current-main regression claim. All 352 cache rows and ledger validated;
+5 tests pass. Evidence only.
