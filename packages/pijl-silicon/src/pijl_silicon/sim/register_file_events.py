@@ -2,7 +2,8 @@
 
 The independent ngspice runner is separate: it never supplies state or expected
 values to :class:`MappedDesignSimulator`.  Power-up X is preserved and compared
-as a real observation; a deterministic analog power-up level is a mismatch.
+as a real observation.  Analog operating-point initialization is separately
+identified as a contract incompatibility; it is never converted to X.
 """
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from .mapped import MappedDesignSimulator
+from .register_file_contract import compare_exact_reads, pre_write_unknown
 
 SCHEMA = "pijl-silicon-mapped-register-file-events/1"
 COMPARISON_SCHEMA = "pijl-silicon-mapped-register-file-ngspice-comparison/1"
@@ -42,6 +44,7 @@ def candidate_events(document_path: str | Path, events: Sequence[Mapping[str, An
             "inputs": [dict(event) for event in events],
             "observations": labels, "event_period_s": event_period_s,
             "sample_offset_s": sample_offset_s, "measured": rows,
+            "power_up": "explicit-X",
             "ok": all(row["converged"] for row in rows)}
 
 
@@ -57,6 +60,8 @@ def compare_levels(candidate: Mapping[str, Any], reference: Mapping[str, Any]) -
     low = 0.2 * reference["supply_volts"]
     high = 0.8 * reference["supply_volts"]
     mismatches = []
+    incompatible = []
+    unresolved = []
     compared = 0
     for index, (switch, analog) in enumerate(zip(candidate["measured"], reference["measured"])):
         if switch["index"] != index or analog["index"] != index or switch["inputs"] != analog["inputs"]:
@@ -69,13 +74,40 @@ def compare_levels(candidate: Mapping[str, Any], reference: Mapping[str, Any]) -
             expected = "0" if voltage < low else "1" if voltage > high else "X"
             compared += 1
             if actual != expected:
-                mismatches.append({"event": index, "pin": label, "switch": actual,
-                                   "reference_volts": voltage, "reference_level": expected})
+                mismatch = {"event": index, "pin": label, "switch": actual,
+                            "reference_volts": voltage, "reference_level": expected}
+                # Classification is independent of the strict raw comparison.
+                # A deterministic binary analog level never becomes expected X.
+                initialization = reference.get("analog_initialization") or {}
+                initialized = (
+                    initialization.get("kind") == "ngspice-transient-operating-point"
+                    and initialization.get("transient_uic") is False
+                    and initialization.get("node_initial_conditions_injected") is False
+                )
+                reason = "analog initialization is not an explicit-X power-up contract"
+                if actual == "X" and initialized and pre_write_unknown(candidate, index, label):
+                    mismatch["classification"] = "contract_incompatibility"
+                    mismatch["reason"] = reason
+                    incompatible.append(mismatch)
+                else:
+                    mismatch["classification"] = "unresolved_mismatch"
+                    mismatch["reason"] = reason if actual == "X" else "switch/analog level mismatch"
+                    unresolved.append(mismatch)
+                mismatches.append(mismatch)
+    all_incompatible = not unresolved
     return {"schema": COMPARISON_SCHEMA,
             "analysis": "settled-levels-only-not-delay-waveform-or-analog-power-up-agreement",
             "thresholds_volts": {"low_below": low, "high_above": high},
             "sample_count": compared, "mismatch_count": len(mismatches),
             "mismatches": mismatches, "all_levels_match": not mismatches,
+            "raw_comparison_preserved": True,
+            "contract_incompatibility_count": len(incompatible),
+            "contract_incompatibilities": incompatible,
+            "unresolved_mismatch_count": len(unresolved),
+            "unresolved_mismatches": unresolved,
+            "all_differences_classified_as_contract_incompatible": all_incompatible,
+            "compatible_settled_levels_match": not unresolved and compared > 0,
+            "analog_power_up_parity_claimed": False,
             "all_candidate_events_converged": candidate["ok"]}
 
 
@@ -91,12 +123,19 @@ def compare_files(design: str | Path, events_path: str | Path, *,
                             root=pdk_root, executable=ngspice,
                             timeout_s=timeout_s, evidence=evidence)
     comparison = compare_levels(candidate, independent) if independent["valid"] else None
+    architectural = compare_exact_reads(candidate)
+    agree = bool(
+        independent["valid"] and architectural["ok"] and comparison
+        and comparison["all_candidate_events_converged"]
+        and comparison["all_differences_classified_as_contract_incompatible"]
+    )
     return {"schema": "pijl-silicon-register-file-independent-envelope/1",
             "family": candidate["family"], "design": candidate["design"],
             "reference_valid": independent["valid"],
-            "agree": bool(comparison and comparison["all_levels_match"]),
+            "agree": agree,
             "candidate": candidate, "reference": independent,
             "comparison": comparison,
+            "architectural_comparison": architectural,
             "comparison_error": None if comparison else "independent reference invalid"}
 
 

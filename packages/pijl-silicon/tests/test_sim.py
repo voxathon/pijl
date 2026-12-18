@@ -1656,3 +1656,153 @@ def test_ihp_mapped_deck_preloads_osdi_before_run():
     run = deck.index("\nrun\n", control)
     for model in ("psp103", "psp103_nqs", "r3_cmc", "mosvar", "cap_cmomi", "cap_cmomf"):
         assert control < deck.index(f"pre_osdi /opt/ihp-osdi/{model}.osdi") < run
+
+
+def _register_contract_events():
+    return [
+        {"we": 0, "wa": 0, "wd": 0, "ra0": 0, "ra1": 0, "clk": 0},
+        {"we": 1, "wa": 0, "wd": 165, "ra0": 0, "ra1": 0, "clk": 1},
+        {"we": 1, "wa": 0, "wd": 165, "ra0": 0, "ra1": 0, "clk": 0},
+    ]
+
+
+def _register_contract_candidate():
+    from pijl_silicon.sim.register_file_contract import expected_reads
+    from pijl_silicon.sim.register_file_events import SCHEMA
+    events = _register_contract_events()
+    expected = expected_reads(events)
+    labels = [f"rd{port}[{lane}]" for port in (0, 1) for lane in range(8)]
+    rows = []
+    for index, event in enumerate(events):
+        rows.append({
+            "index": index, "inputs": event, "converged": True,
+            "observed": {label: expected.get((index, label), "1") for label in labels},
+            "sample_time_s": index * 10e-9 + 5e-9,
+        })
+    return {
+        "schema": SCHEMA, "family": "gf180mcu", "design": "register_file",
+        "power_up": "explicit-X", "observations": labels, "inputs": events,
+        "event_period_s": 10e-9, "sample_offset_s": 5e-9, "ok": True,
+        "measured": rows,
+    }
+
+
+def _register_contract_reference(candidate, event=0, value=1.079166e-8):
+    from pijl_silicon.sim.register_file_contract import expected_reads
+    expected = expected_reads(candidate["inputs"])
+    rows = [{"index": row["index"], "inputs": row["inputs"],
+             "observed_volts": {
+                 label: (1.8 if expected.get((row["index"], label)) == "1"
+                         else 0.0 if expected.get((row["index"], label)) == "0"
+                         else 1.8)
+                 for label in candidate["observations"]}}
+            for row in candidate["measured"]]
+    for label in candidate["observations"]:
+        rows[event]["observed_volts"][label] = value
+    return {
+        "valid": True, "family": candidate["family"], "design": candidate["design"],
+        "observations": candidate["observations"], "inputs": candidate["inputs"],
+        "event_period_s": candidate["event_period_s"],
+        "sample_offset_s": candidate["sample_offset_s"], "supply_volts": 1.8,
+        "measured": rows,
+        "analog_initialization": {
+            "kind": "ngspice-transient-operating-point",
+            "transient_uic": False, "node_initial_conditions_injected": False,
+            "explicit_x_state_available": False,
+        },
+    }
+
+
+def test_register_file_independent_explicit_x_reference_and_exact_controls():
+    from pijl_silicon.sim.register_file_contract import (
+        compare_exact_reads, expected_reads)
+    events = _register_contract_events()
+    expected = expected_reads(events)
+    assert [expected[(0, f"rd0[{lane}]")] for lane in range(8)] == ["X"] * 8
+    assert [expected[(2, f"rd0[{lane}]")] for lane in range(8)] == list("10100101")
+    # Retention and pre-edge read: the low event after the write observes wd,
+    # while the earlier low event remains X even though a write is pending.
+    assert [expected[(2, f"rd1[{lane}]")] for lane in range(8)] == list("10100101")
+    events.insert(1, dict(events[0], we=1, wd=165))
+    expected = expected_reads(events)
+    assert [expected[(1, f"rd0[{lane}]")] for lane in range(8)] == ["X"] * 8
+    candidate = _register_contract_candidate()
+    result = compare_exact_reads(candidate)
+    assert result["ok"]
+    assert result["expected_unknown_count"] == 16
+    assert result["initialized_or_written_read_count"] == 16
+    for actual in ("0", "1"):
+        changed = json.loads(json.dumps(candidate))
+        changed["measured"][0]["observed"]["rd0[0]"] = actual
+        result = compare_exact_reads(changed)
+        assert result["mismatch_count"] == 1
+        assert result["mismatches"][0]["expected"] == "X"
+        assert result["mismatches"][0]["observed"] == actual
+        assert not result["ok"]
+    changed = json.loads(json.dumps(candidate))
+    changed["measured"][2]["observed"]["rd1[7]"] = "0"
+    result = compare_exact_reads(changed)
+    assert result["mismatch_count"] == 1 and result["mismatches"][0]["event"] == 2
+    assert result["mismatches"][0]["expected"] == "1"
+    changed = json.loads(json.dumps(candidate))
+    changed["measured"][2]["observed"]["rd1[7]"] = "X"
+    result = compare_exact_reads(changed)
+    assert result["mismatch_count"] == 1 and result["mismatches"][0]["event"] == 2
+    assert result["mismatches"][0]["expected"] == "1"
+
+
+def test_register_file_analog_initialization_is_explicit_not_wildcard_or_parity():
+    from pijl_silicon.sim.register_file_events import compare_levels
+    candidate = _register_contract_candidate()
+    reference = _register_contract_reference(candidate)
+    result = compare_levels(candidate, reference)
+    # Both eight-bit pre-write ports differ from analog initialization.
+    assert result["sample_count"] == 48
+    assert result["mismatch_count"] == 16
+    assert result["contract_incompatibility_count"] == 16
+    assert result["unresolved_mismatch_count"] == 0
+    assert all(row["classification"] == "contract_incompatibility"
+               for row in result["mismatches"])
+    assert result["all_levels_match"] is False
+    assert result["compatible_settled_levels_match"] is True
+    assert result["analog_power_up_parity_claimed"] is False
+    assert "1.079166" not in str(result["mismatches"][0]["switch"])
+
+
+def test_register_file_initialization_classification_negative_controls():
+    from copy import deepcopy
+    from pijl_silicon.sim.register_file_events import compare_levels
+    candidate = _register_contract_candidate()
+    # Written word X is a real failure, not a power-up contract difference.
+    written = deepcopy(candidate)
+    written["measured"][2]["observed"]["rd0[0]"] = "X"
+    reference = _register_contract_reference(written)
+    reference["measured"][2]["observed_volts"]["rd0[0]"] = 0.0
+    result = compare_levels(written, reference)
+    assert result["unresolved_mismatch_count"] == 1
+    assert result["contract_incompatibility_count"] == 16
+    assert not result["compatible_settled_levels_match"]
+    # Missing initialization evidence must fail closed even for pre-write X.
+    missing = deepcopy(candidate)
+    result = compare_levels(missing, _register_contract_reference(missing) | {
+        "analog_initialization": None})
+    assert result["unresolved_mismatch_count"] == 16
+    assert result["contract_incompatibility_count"] == 0
+    # Explicit UIC or injected .ic also cannot be silently called the same OP.
+    for key, value in (("transient_uic", True),
+                       ("node_initial_conditions_injected", True),
+                       ("kind", "other")):
+        altered = deepcopy(candidate)
+        ref = _register_contract_reference(altered)
+        ref["analog_initialization"][key] = value
+        result = compare_levels(altered, ref)
+        assert result["unresolved_mismatch_count"] == 16
+        assert result["contract_incompatibility_count"] == 0
+    # Invalid controls cannot be used to invent an architectural X read.
+    invalid = deepcopy(candidate)
+    invalid_ref = _register_contract_reference(invalid)
+    invalid["measured"][0]["inputs"]["clk"] = "X"
+    invalid_ref["measured"][0]["inputs"]["clk"] = "X"
+    result = compare_levels(invalid, invalid_ref)
+    assert result["unresolved_mismatch_count"] == 16
+    assert result["contract_incompatibility_count"] == 0
