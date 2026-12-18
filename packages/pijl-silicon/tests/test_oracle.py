@@ -340,6 +340,65 @@ class TransistorTruthTests(unittest.TestCase):
 
 
 
+class NetlistLvsLadderTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "oracle"))
+        import netlist_lvs_ladder
+        from layout_verification import paths
+        cls.module = netlist_lvs_ladder
+        cls.root = Path(__file__).resolve().parents[1]
+        cls.gf = json.loads((cls.root / "designs/inverter/v2/gf180mcu.json").read_text())
+        cls.installed = paths(Path("/opt/pdks"), "gf180mcu")["reference"].read_text()
+
+    def flatten(self, data=None):
+        return self.module.flatten_mapped(data or self.gf, self.installed, "gf180mcu")
+
+    def test_flatten_preserves_body_ports_and_device_parameters(self):
+        text, report = self.flatten()
+        self.assertEqual(report["device_count"], 2)
+        self.assertEqual(report["logical_ports"], ["a", "y"])
+        self.assertEqual(set(report["supply_ports"]), {"VDD", "VSS", "VNW", "VPW"})
+        self.assertIn(".subckt inverter a y VDD VSS VNW VPW", text)
+        self.assertIn(" a y VDD VSS VNW VPW", text.replace("VNW VPW VSS", "VSS VNW VPW"))
+        for token in ("nfet_05v0", "pfet_05v0", "W=8.2e-07", "L=6e-07"):
+            self.assertIn(token, text)
+        edited, removed, _ = self.module.remove_one_device(text, "inverter")
+        self.assertTrue(self.module.device_edit_preflight(text, edited, "inverter")["valid"])
+        self.assertTrue(removed.startswith("X"))
+
+    def test_wrong_pdk_and_missing_logical_terminal_fail_closed(self):
+        wrong = dict(self.gf, pdk="sky130")
+        with self.assertRaisesRegex(ValueError, "design PDK"):
+            self.flatten(wrong)
+        missing = json.loads(json.dumps(self.gf))
+        missing["nets"][0]["loads"] = []
+        with self.assertRaisesRegex(ValueError, "no mapped JSON net"):
+            self.flatten(missing)
+
+    def test_unmapped_supply_port_and_duplicate_connection_fail_closed(self):
+        supply = json.loads(json.dumps(self.gf))
+        supply["cells"][0]["pins"]["ins"].append("VDD")
+        with self.assertRaisesRegex(ValueError, "exactly cover installed non-supply"):
+            self.flatten(supply)
+        duplicate = json.loads(json.dumps(self.gf))
+        duplicate["nets"].append({"name": "short", "drivers": [],
+                                  "loads": [{"cell": "inverter/3", "lane": 0, "pin": "I"}]})
+        # A repeated A endpoint on a different net is a short, not a second terminal.
+        with self.assertRaises(ValueError):
+            self.flatten(duplicate)
+
+    def test_negative_and_optional_route_use_real_adapters(self):
+        self.assertTrue(callable(self.module.compare_netlists))
+        import inspect
+        source = inspect.getsource(self.module)
+        self.assertNotIn('["netgen",', source)
+        self.assertIn("compare_netlists", source)
+        self.assertIn('"--top", cell, "--spice"', source)
+        self.assertNotIn("--no-improve", source)
+
+
 if __name__ == "__main__":
     unittest.main()
 
