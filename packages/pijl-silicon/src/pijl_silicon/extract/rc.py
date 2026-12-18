@@ -442,6 +442,10 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
                 # and the unmodified cell's top-level met1 PIN text must name
                 # this physical terminal at that same point.  In particular,
                 # do not treat the LEF box as a new met1 drawing polygon.
+                # The installed cell keeps its PIN as met1 texttype 5 inside
+                # the referenced cell; route's top-level texttype 16 copy is
+                # optional.  Accept that exact source label/path, never a
+                # synthetic met1 boundary or a different-point text match.
                 centre_nm = (box[0] + box[2], box[1] + box[3])
                 if centre_nm[0] % 2 or centre_nm[1] % 2:
                     raise RcExtractionError(
@@ -468,7 +472,7 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
                     for shape in layout.shapes:
                         if ((shape.layer, shape.datatype) != identity
                                 or shape.kind != "text" or shape.text != text
-                                or shape.path != (layout.top,)):
+                                or not shape.path or shape.path[0] != layout.top):
                             continue
                         values = shape.points.tolist()
                         if len(values) == 1 and tuple(values[0]) == centre_nm:
@@ -477,7 +481,7 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
 
                 li_regions = covering_regions(identities["li1"])
                 mcon_regions = covering_regions(identities["mcon"])
-                pin_points = text_points(TEXT_LAYERS[family]["m1"], pin.net)
+                pin_points = text_points((identities["m1"][0], 5), pin.net)
                 if len(li_regions) == len(mcon_regions) == len(pin_points) == 1:
                     attachment = {"kind": "li1+mcon+met1-pin",
                                   "met1_pin_point_nm": list(centre_nm)}

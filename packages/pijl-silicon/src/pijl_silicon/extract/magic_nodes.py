@@ -143,21 +143,14 @@ def _routed_vertices(result, pdk) -> dict[tuple[Fraction, Fraction, str], tuple[
     vertices: dict[tuple[Fraction, Fraction, str], tuple[str, str] | None] = {}
     unit = result.document.units_per_micron
     physical_points = [
-        *((point.x, point.y, result.layers[point.layer].name,
-           (net.name, f"{net.name}:p{index}"))
-          for net in result.nets for index, point in enumerate(net.points)),
-        # Route's separate source-backed graph carries exact placed LEF
-        # POWER/GROUND rectangles.  Consume it explicitly; a GDS label or a
-        # coincident polygon alone never creates one of these vertices.
-        *((pin.point[0], pin.point[1], pin.layer, (pin.net, pin.vertex))
-          for pin in result.physical_pins),
+        (point.x, point.y, result.layers[point.layer].name,
+         (net.name, f"{net.name}:p{index}"))
+        for net in result.nets for index, point in enumerate(net.points)
     ]
     for x_dbu, y_dbu, layer_name, physical in physical_points:
-        # Compare exact DEF nanometre coordinates to Magic's physical
-        # coordinates; never pass through a float or assume GDS rounding.
         x = Fraction(x_dbu * 1000, unit)
         y = Fraction(y_dbu * 1000, unit)
-        identity = (x, y, _magic_layer(layer_name, pdk))
+        identity = ((x, y), _magic_layer(layer_name, pdk))
         old = vertices.get(identity)
         if old is not None and old != physical:
             vertices[identity] = None
@@ -165,6 +158,58 @@ def _routed_vertices(result, pdk) -> dict[tuple[Fraction, Fraction, str], tuple[
             vertices[identity] = physical
     if any(value is None for value in vertices.values()):
         raise MagicNodeMapError("same point/layer is an ambiguous physical vertex")
+    vertices = {(point[0], point[1], layer): identity
+                for (point, layer), identity in vertices.items()}
+    # A router access vertex and its placed-cell PhysicalPin are two records
+    # for one terminal, not two electrical vertices.  Prove the relationship
+    # from the exact RouteResult connection and access-terminal index.  Two
+    # PhysicalPins, different nets, or unrelated same-net terminals remain
+    # hard errors; names alone never establish identity.
+    from .rc import _terminal_indices
+    routed_terminals = {}
+    for net in result.nets:
+        if not net.points:
+            continue
+        indices = _terminal_indices(result, net, pdk)
+        for (cell, pin), point_index in zip(net.connections, indices):
+            if cell == "PIN":
+                continue
+            terminal = (net.name, cell, pin)
+            if terminal in routed_terminals:
+                raise MagicNodeMapError("ambiguous routed physical terminal")
+            routed_terminals[terminal] = (net.points[point_index], point_index)
+    def exact_point(point):
+        return tuple(Fraction(value * 1000, unit) for value in point)
+
+    physical_identities = set()
+    for pin in result.physical_pins:
+        identity = (pin.net, pin.vertex)
+        if identity in physical_identities:
+            raise MagicNodeMapError("duplicate physical pin terminal")
+        physical_identities.add(identity)
+        prefix = pin.vertex.rsplit(":", 1)[0]
+        cell, separator, terminal = prefix.rpartition("/")
+        routed = routed_terminals.get((pin.net, cell, terminal)) if separator else None
+        point = (exact_point(pin.point), _magic_layer(pin.layer, pdk))
+        if routed is not None:
+            routed_point, index = routed
+            expected = (exact_point((routed_point.x, routed_point.y)),
+                        _magic_layer(pin.layer, pdk))
+            if point != expected or not pin.vertex.endswith(f":{index}"):
+                routed = None
+        if routed is not None:
+            representative = (pin.net, f"{pin.net}:p{routed[1]}")
+            if vertices.get((*point[0], point[1])) == representative:
+                continue
+        elif separator:
+            # An isolated source rectangle may have no routed access vertex
+            # (for example a second placed supply terminal).  It is not an
+            # alias candidate and retains its exact source identity.
+            routed = None
+        old = vertices.get((*point[0], point[1]))
+        if old is not None and old != identity:
+            raise MagicNodeMapError("same point/layer is an ambiguous physical vertex")
+        vertices[(*point[0], point[1])] = identity
     return vertices
 
 
