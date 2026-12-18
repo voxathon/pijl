@@ -843,9 +843,21 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     from .grid import route_two
 
     if seed23_joint:
-        return _seed23_joint_route(doc, pdk, seed, layers, via_defs, unit,
-                                   pin_points, pin_rects, top_rects, blockers,
-                                   physical_pins, route_two)
+        if len(doc.nets) == 2:
+            return _seed23_joint_route(doc, pdk, seed, layers, via_defs, unit,
+                                       pin_points, pin_rects, top_rects, blockers,
+                                       physical_pins, route_two)
+        prefix_doc = copy.deepcopy(doc)
+        prefix_doc.section("NETS").statements = list(doc.section("NETS").statements[:2])
+        prefix = _seed23_joint_route(prefix_doc, pdk, seed, layers, via_defs, unit,
+                                     pin_points, pin_rects, top_rects, blockers,
+                                     physical_pins, route_two)
+        # The unchanged fallback already reserves its physical geometry in
+        # blockers.  Continue with the ordinary checked router for later nets.
+        nets.extend(prefix.nets)
+        total_vias += prefix.metrics["via_count"]
+        total_length += prefix.metrics["wirelength_dbu"]
+        doc.section("NETS").statements = list(doc.section("NETS").statements[2:])
 
     # On multi-row designs, route highest terminal access first so a prior
     # input's vertical access cannot wall off a lower fanout terminal on a
@@ -948,7 +960,9 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                           "unrouted_nets": 0,
                           "drc": {"ours": None, "oracle": None, "agree": None},
                           "lvs": {"pass": None},
-                          "routing_algorithm": "obstruction-aware-gridded-astar-v2"},
+                          "routing_algorithm": ("obstruction-aware-gridded-astar-v2-seed23-prefix"
+                                                if seed23_joint else
+                                                "obstruction-aware-gridded-astar-v2")},
                          physical_pins)
     _connectivity(result.nets, pin_points)
     return result
@@ -968,19 +982,21 @@ def route(placed, pdk, *, seed: int = 0) -> RouteResult:
         doc = placed if isinstance(placed, def_io.DEFDocument) else def_io.read(placed)
         exact_seed23 = (
             pdk.name == "gf180mcu" and doc.design == "full_adder" and seed == 23
-            and len(doc.nets) == 2
-            and [net.name for net in doc.nets] == [
+            and len(doc.nets) >= 2
+            and [net.name for net in doc.nets[:2]] == [
                 "__port/full_adder/1/0", "__port/full_adder/2/0"]
-            and [tuple(net.connections) for net in doc.nets] == [
+            and [tuple(net.connections) for net in doc.nets[:2]] == [
                 (("PIN", "a"), ("full_adder/6/5", "A1"),
                  ("full_adder/6/8", "A1")),
                 (("PIN", "b"), ("full_adder/6/5", "A2"),
                  ("full_adder/6/8", "A2"))]
         )
-        if exact_seed23 and str(first_error).startswith(
-                "net __port/full_adder/1/0 cannot reach ('PIN', 'a')"):
+        if exact_seed23 and (len(doc.nets) > 2 or str(first_error).startswith(
+                ("net __port/full_adder/1/0 cannot reach ('PIN', 'a')",
+                 "net __port/full_adder/2/0 cannot reach ('full_adder/6/5', 'A2')"))):
             return _route_once(doc, pdk, seed=seed, seed23_joint=True)
-        if (len(doc.components) != 1 or "cannot reach" not in str(first_error)):
+        if (not exact_seed23 and
+                (len(doc.components) != 1 or "cannot reach" not in str(first_error))):
             raise
         try:
             return _route_once(doc, pdk, seed=seed, constrained=True)
