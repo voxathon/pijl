@@ -9,32 +9,62 @@ from .magic import UnsupportedMagicRule
 
 
 def _bind_via1_contact(resolver) -> None:
-    """Bind Magic's imported ``v1`` contact to the raw ``VIA1`` stream.
+    """Bind imported IHP via contacts to their raw, drawn cut streams.
 
-    The installed CIF declaration named ``m2c`` is an output recipe: after
-    selecting VIA1 outside EDGESEAL it grows/shrinks the cut.  Magic's types
-    table separately declares ``v1``/``via1``/``m2c`` as the same contact.
-    Imported DRC geometry is the unmodified raw cut, not that output recipe.
-    Keep the EDGESEAL exclusion, but do not execute the output grow/shrink
-    sequence for the DRC alias.
+    CIF declarations such as ``m2c``/``m3c`` are output recipes: after
+    selecting the via outside EDGESEAL (and, for Via5, MIM), they grow and
+    shrink the cut to generate export paint.  Magic's imported DRC contact
+    geometry is the drawn cut, not that output paint.  The shared resolver's
+    short-name alias pass can leave ``via2`` on the preceding ``m2c`` recipe;
+    explicitly use each installed VIA<N> source for every v<N> spelling.
     """
     if resolver.spec.family != "ihp-sg13g2":
         return
-    definition = resolver.definitions.get("m2c")
-    if definition is None or definition.sources != ("VIA1",):
-        raise ValueError("installed IHP m2c CIF definition is missing")
-    expected = (
-        ("and-not", ("EDGESEAL",)), ("grow", 5), ("grow", 105),
-        ("shrink", 105), ("shrink", 95), ("grow", 95),
-    )
-    if definition.operations != expected:
-        raise ValueError("installed IHP m2c CIF output recipe changed")
-    raw = type(definition)(
-        "v1", definition.lineno, definition.sources,
-        (("and-not", ("EDGESEAL",)),), definition.temporary, definition.variant,
-    )
-    resolver.definitions["v1"] = raw
-    resolver.definition_sequences["v1"] = (raw,)
+    output_recipes = {
+        1: ("m2c", (
+            ("and-not", ("EDGESEAL",)), ("grow", 5), ("grow", 105),
+            ("shrink", 105), ("shrink", 95), ("grow", 95),
+        )),
+        2: ("m3c", (
+            ("and-not", ("EDGESEAL",)), ("grow", 5), ("grow", 105),
+            ("shrink", 105), ("shrink", 95), ("grow", 95),
+        )),
+        3: ("via3", (
+            ("and-not", ("EDGESEAL",)), ("grow", 5), ("grow", 105),
+            ("shrink", 105), ("shrink", 95), ("grow", 95),
+        )),
+        4: ("via4", (
+            ("and-not", ("EDGESEAL",)), ("grow", 5), ("grow", 105),
+            ("shrink", 105), ("shrink", 95), ("grow", 95),
+        )),
+        5: ("via5", (
+            ("and-not", ("EDGESEAL",)), ("and-not", ("MIM",)),
+            ("grow", 100), ("grow", 110), ("shrink", 110),
+            ("shrink", 305), ("grow", 305),
+        )),
+        6: ("via6", (
+            ("and-not", ("EDGESEAL",)), ("grow", 500), ("grow", 25),
+            ("shrink", 25), ("shrink", 945), ("grow", 945),
+        )),
+    }
+    for index, (cif_name, expected) in output_recipes.items():
+        definition = resolver.definitions.get(cif_name)
+        if definition is None or definition.sources != (f"VIA{index}",):
+            raise ValueError(f"installed IHP {cif_name} CIF definition is missing")
+        if definition.operations != expected:
+            raise ValueError(f"installed IHP {cif_name} CIF output recipe changed")
+        raw = type(definition)(
+            f"v{index}", definition.lineno, definition.sources,
+            tuple(operation for operation in expected if operation[0] == "and-not"),
+            definition.temporary, definition.variant,
+        )
+        # Keep the installed contact aliases and raw identity.  Only replace
+        # the definitions used to evaluate the contact names in star planes.
+        for alias in (f"v{index}", f"via{index}"):
+            if alias not in resolver.contacts:
+                raise ValueError(f"installed IHP {alias} contact declaration is missing")
+            resolver.definitions[alias] = raw
+            resolver.definition_sequences[alias] = (raw,)
 
 
 
