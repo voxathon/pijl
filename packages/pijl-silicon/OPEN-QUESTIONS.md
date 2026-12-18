@@ -3890,3 +3890,76 @@ this direct pijl-SPICE/netgen comparison neither invokes nor bypasses Magic for
 that separate workflow. Smallest owner for that remaining issue:
 silicon-extract. No PDK setup edits, aliases, normalization or substituted
 setup files were used. No sky130/IHP result is claimed in this bounded update.
+
+## OQ-027 update — current-main Magic setup nonreproduction; alias verdict remains RED (oracle/ea14)
+
+Independent reproduction on exact main
+`82f6e49db1fa8faf318f60ccc8e4b8254c37b875`, with read-only
+`PDK_ROOT=/opt/pdks`, installed Magic 8.3.715 and Debian netgen-lvs 1.5.133.
+The selected pinned GF180 variant was
+`/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA`.
+This is a bounded inverter-v2/seed-0 compatibility result only.
+
+From `packages/pijl-silicon`, with a fresh scratch directory `$W`:
+
+```sh
+PDK_ROOT=/opt/pdks PYTHONPATH=src uv run --no-project --with numpy \
+  python -m pijl_silicon.cli place designs/inverter/v2/gf180mcu.json \
+  --pdk gf180mcu --seed 0 --def $W/inv.def --json $W/inv_place.json
+PDK_ROOT=/opt/pdks PYTHONPATH=src uv run --no-project --with numpy \
+  python -m pijl_silicon.cli route $W/inv.def --pdk gf180mcu --seed 0 \
+  --def $W/inv_r.def --json $W/inv_route.json --gds $W/inv.gds
+PDK_ROOT=/opt/pdks PYTHONPATH=src uv run --no-project --with numpy \
+  python oracle/routed_lvs.py inverter --gds $W/inv.gds \
+  --routed-def $W/inv_r.def --evidence-dir $W/inv_evidence \
+  --json $W/inv_report.json
+PDK_ROOT=/opt/pdks PYTHONPATH=src uv run --no-project --with numpy \
+  python oracle/extraction_probe.py gf180mcu_fd_sc_mcu7t5v0__inv_1 \
+  --output $W/extraction_probe.json
+PDK_ROOT=/opt/pdks PYTHONPATH=src uv run --no-project --with numpy --with pytest \
+  python -m pytest tests/test_extract.py -q --tb=short
+```
+
+Place and route each exited 0. `routed_lvs.py` exited **0** with
+`valid=true`, `drc_clean=true`, `child_lvs_match=true`, `lvs_match=true`,
+`negative_control_detected=true`, and `top_negative_control_detected=true`.
+Magic extraction returned 0 with `explicit_finish=true`, `explicit_write=true`,
+and `extracted_subcircuit=true`. There were **zero** `Syntax error` matches in
+`extract.log`. The separate extraction probe exited 0 with `agree=true`,
+`magic_valid=true`, `ours_valid=true`, and `mismatches=[]`. The focused
+extraction suite was **69 passed in 98.79 s**.
+
+Reproduced artifact SHA-256 values:
+
+- placed DEF `d52c5690d4266513c7d4664aa21c2fe759a4678773fd6cecd7ebbbab09500f87`
+- routed DEF `3f32059f60bdf5e4a204d380cc7dcf11aee83da07f13ce4c332e1ae552918807`
+- routed GDS `f996b402d002ed9dfb5bc38d55a3c4fe2c82319ca576f9851c098727a9c14387`
+- Magic `extract.log` `4e9d7d25b1da266972f31a12cefb6ae95c98be0660e706a818e223b587b1039d`
+- extraction-probe JSON `eb52fe2eedf0d174272b7edd5d1b3772d98e066386e23a13ac98c70b9f35ebc2`
+- routed-LVS JSON `daee615c249383d473ac92d866e845fe5975ba31e310b515703d6e5e86cb3c1e`
+  (this JSON embeds scratch paths, so its digest is run-location dependent).
+
+**Disposition:** the previously recorded Magic setup/extraction
+`Syntax error in file` is stale/nonreproducing for this exact workflow on this
+current main. That supersedes only the earlier statement that this particular
+setup failure remains reproducible; all historical records and logs remain
+unchanged. No source or oracle correction is justified by a nonreproducing
+setup error, and no broader workflow or PDK result is inferred.
+
+The independent explicit DEF/LEF pin-alias verdict is **still live and RED**:
+`logical_connectivity_match=false` and
+`failure="explicit DEF/LEF pin-alias connectivity comparison is RED"`.
+The command's exit 0 does not erase this separately reported failure. In this
+run strict logical-top netgen LVS matched and exposed no pin-mismatch rows,
+while DEF still supplies exact `a/I` and `y/ZN` bindings. The alias validator
+therefore failed closed with `binding_valid=false` and
+`ValueError: DEF bindings [('a', 'I'), ('y', 'ZN')] do not exactly explain
+netgen mismatches []`; positive and negative explicit-alias netgen execution
+were not attempted. This is distinct from the retired/nonreproducing Magic
+setup error and from older runs whose strict pin table was RED. Keep this
+alias failure open and visible; do not reinterpret strict LVS success as an
+alias-check pass or weaken the nonempty-mismatch precondition without separate
+analysis. Smallest next owner for that comparator question is silicon-oracle.
+No PDK, tool, oracle source, fixture, design, score, tolerance, or historical
+evidence was changed. This makes no stage, parity, freeze, RV32E, score, or
+sign-off claim.
