@@ -562,14 +562,47 @@ def test_sky130_routed_inverter_b0f67561_candidate_red_geometry(tmp_path):
     from pijl_silicon.place.defout import text
     from pijl_silicon.route import route_file
 
-    design = json.loads((ROOT / "designs/inverter/v2/sky130.json").read_text())
     process = load("sky130", Path("/opt/pdks"))
-    def_io = importlib.import_module("pijl_silicon.io.def")
-    placed = def_io.parse(text(place(process, design, seed=0)))
     candidate_source = tmp_path / "inverter-b0f67561-candidate.gds"
-    route_file(placed, process, seed=0, gds_output=candidate_source)
-    assert hashlib.sha256(candidate_source.read_bytes()).hexdigest() == (
+    # Keep this historical generation bound to its reviewed route source.
+    # Current main includes the later, reviewed A* layer-cost correction.
+    import os
+    import shutil
+    import sys
+    historical_root = Path(os.environ.get(
+        "XDG_CACHE_HOME", str(tmp_path))) / "sky130-drc-candidate-b0f67561"
+    if not (historical_root / "src").is_dir():
+        if historical_root.exists():
+            shutil.rmtree(historical_root)
+        historical_root.mkdir(parents=True)
+        archive = subprocess.run(
+            ["git", "archive", "b0f67561a215afe3f6ae3a44376106ff3eea445a"],
+            cwd=ROOT, check=True, stdout=subprocess.PIPE).stdout
+        subprocess.run(["tar", "-x", "-C", str(historical_root)],
+                       check=True, input=archive)
+    generation = """import hashlib
+import importlib
+import json
+from pathlib import Path
+from pijl_silicon.pdk import load
+from pijl_silicon.place import place
+from pijl_silicon.place.defout import text
+from pijl_silicon.route import route_file
+process = load('sky130', Path('/opt/pdks'))
+design = json.loads(Path('designs/inverter/v2/sky130.json').read_text())
+def_io = importlib.import_module('pijl_silicon.io.def')
+placed = def_io.parse(text(place(process, design, seed=0)))
+route_file(placed, process, seed=0, gds_output=Path('candidate.gds'))
+print(hashlib.sha256(Path('candidate.gds').read_bytes()).hexdigest())
+"""
+    historical_run = subprocess.run(
+        [sys.executable, "-c", generation], cwd=historical_root,
+        env={**os.environ, "PYTHONPATH": str(historical_root / "src"),
+             "PYTHONDONTWRITEBYTECODE": "1", "PDK_ROOT": "/opt/pdks"},
+        check=True, text=True, stdout=subprocess.PIPE)
+    assert historical_run.stdout.strip() == (
         "e2008dbc69a55e964905cbc7e7600a5c21fa0ae0ca17e103dc5285c41a4e013a")
+    shutil.copyfile(historical_root / "candidate.gds", candidate_source)
 
     translated = deck()
     candidate_geometry = gds_polygons(
@@ -622,3 +655,64 @@ def test_sky130_routed_inverter_b0f67561_candidate_red_geometry(tmp_path):
         ("LU.3", [1210, 4205, 1470, 5205]),
         ("nwell.4", [270, 4025, 2030, 5630]),
     ]
+
+
+def test_sky130_current_routed_inverter_cached_magic_mismatch_is_red():
+    """Preserve the reviewed-A* artifact's exact Magic/pijl disagreement.
+
+    Reviewed 99ab1be8 restored the A* layer-transition lower bound after
+    b0f67561 and legitimately changed seed0 GDS from e2008dbc to 76c3da.
+    The preserved route/0cc5 Magic observation is on that exact current GDS.
+    This cached-only guard does not turn the new artifact into a clean golden:
+    all five route met1.2 and five met1.6 Magic findings remain RED, and the
+    shared spacing/area behavior needs its owning role, not a hash blessing.
+    """
+    import hashlib
+    source = ROOT / "evidence/route/SKY130_INVERTER_0CC5/fresh/routed.gds"
+    magic_path = ROOT / "evidence/route/SKY130_INVERTER_0CC5/fresh/full-drc/result.json"
+    assert hashlib.sha256(source.read_bytes()).hexdigest() == (
+        "76c3da1d0698f8f73c10b43423b108894ee03b89c4118df27b413fe63e18a00b")
+    magic = json.loads(magic_path.read_text())
+    assert magic["valid"] is True and magic["drc_count"] == 15
+    assert Counter(v["reason_id"] for v in magic["violations"]) == Counter({
+        "met1.2": 5, "met1.6": 5, "LU.2": 2, "LU.3": 2, "nwell.4": 1})
+    translated = deck()
+    process = load("sky130", Path("/opt/pdks"))
+    geometry = gds_polygons(process, source, translated, top="inverter")
+    result = check(translated, geometry.polygons,
+                   contact_images=geometry.contact_images)
+    ours = {
+        "valid": True,
+        "violations": result["violations"],
+        "by_rule": dict(Counter(v["rule"] for v in result["violations"])),
+        "executed_rules": [m["rule"] for m in result["metrics"]
+                           if "kind" in m and "unsupported" not in m],
+        "unsupported_rules": [m for m in result["metrics"] if "unsupported" in m],
+    }
+    assert ours["by_rule"] == {
+        "LU.2": 2, "LU.3": 2, "met1.6": 3, "nwell.4": 1}
+    assert len(ours["executed_rules"]) == 193
+    assert ours["unsupported_rules"] == []
+    compare, _ = _oracle()
+    assert compare.agreement(translated, magic, ours)[0] is False
+    assert compare.location_agreement(translated, magic, ours)[0] is False
+    magic_events, our_events, error = compare.location_events(
+        translated, magic, ours)
+    assert error is None
+    assert magic_events - our_events == Counter({
+        ("met1.2", (1680, 4335, 1895, 4440)): 1,
+        ("met1.2", (1755, 4335, 1895, 4440)): 1,
+        ("met1.2", (1680, 4505, 1695, 4580)): 1,
+        ("met1.2", (1695, 4505, 1755, 4580)): 1,
+        ("met1.2", (1680, 4475, 1755, 4505)): 1,
+        ("met1.6", (85, 3995, 375, 4025)): 1,
+        ("met1.6", (85, 3980, 145, 3995)): 1,
+        ("met1.6", (0, 3840, 145, 3980)): 1,
+        ("met1.6", (85, 3825, 145, 3840)): 1,
+        ("met1.6", (85, 3795, 375, 3825)): 1,
+    })
+    assert our_events - magic_events == Counter({
+        ("met1.6", (0, 3840, 375, 3980)): 1,
+        ("met1.6", (85, 3795, 375, 3840)): 1,
+        ("met1.6", (85, 3980, 375, 4025)): 1,
+    })
