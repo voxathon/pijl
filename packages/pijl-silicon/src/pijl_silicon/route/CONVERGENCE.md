@@ -119,3 +119,28 @@ changing exact spacing semantics, and measure a fresh complete series.  Only a
 candidate with **0 physical overuse and 0 resource overuse** may proceed to the
 unchanged strict Magic DRC and netgen-lvs validation.  No sky130 or IHP Stage-3
 claim follows from this GF180 nonconvergence.
+
+## Wake1002 continuation — exact baseline and first runtime checkpoint
+
+The continuation began at exact tip `5f3a44d9df3d38132c79a05de850774b086139f8`.
+On that unchanged source, a fresh real GF180 `ripple_adder_4/v2` seed-23
+placement (20 components, 29 DEF nets before explicit supply expansion) and
+one forced negotiated iteration reproduced **928 physical / 34 resource
+overuse, 464 conflict pairs**.  The unprofiled route portion took **20.426 s**
+(33.073 s including placement/setup).  A cProfile route portion took
+**41.816 s**; its largest internal-time entries were `TrackCosts._edge_cost`
+(4.764 s), `PhysicalPresent.cost` (3.324 s), and `_split_axis` plus its
+coordinate generator (2.984 s combined internal time).
+
+The first bounded change replaces only `_split_axis`'s set/generator/sort with
+binary-search slicing and an immediate one-interval return.  It retains the
+same ascending half-open interior-coordinate semantics for every edge.  A
+fresh cProfile of the same target reproduced **928 / 34, 464 pairs** in
+**32.592 s**, reducing profiled route time by **9.224 s (22.1%)** versus the
+unchanged source.  `_split_axis` plus generator internal time fell to
+**0.915 s**, with `_edge_resources` cumulative time reduced from 4.755 s to
+2.527 s.  Counts and all physical/resource cost semantics are unchanged.
+
+Focused verification after the change: the predecessor's 11-test selection
+reports **11 passed, 69 deselected in 7.51 s**.  This remains a nonconverged
+WIP checkpoint, not a DRC/LVS or readiness claim.

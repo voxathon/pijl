@@ -1698,3 +1698,17 @@ def test_current_physical_occupancy_prices_spacing_beyond_resources():
     present.update({"current": (other,)})
     assert present.cost(0, (0, 140, 1000, 420), 230, 280, "current") == 0
 
+
+
+def test_split_axis_binary_search_matches_sorted_reference():
+    """Long and one-track edges retain exact canonical subintervals."""
+    from pijl_silicon.route.negotiate import _split_axis
+
+    axes = (-700, -280, 0, 140, 420, 700, 1400)
+    queries = ((-280, 420), (-1000, 2000), (0, 140), (140, 0),
+               (-700, -280), (701, 1399), (-1, 1), (5, 5))
+    for lo, hi in queries:
+        low, high = min(lo, hi), max(lo, hi)
+        cuts = sorted({low, high, *(x for x in axes if low < x < high)})
+        expected = tuple(zip(cuts, cuts[1:]))
+        assert _split_axis(low, high, axes) == expected

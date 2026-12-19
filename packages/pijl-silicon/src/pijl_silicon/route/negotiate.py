@@ -228,7 +228,22 @@ def _track_axes(layers, unit, die):
 
 
 def _split_axis(lo, hi, coordinates):
-    cuts = sorted({lo, hi, *(x for x in coordinates if lo < x < hi)})
+    """Split an edge at canonical tracks without re-sorting the whole axis.
+
+    A* edges are overwhelmingly one-track moves.  The former set/generator/
+    sort decomposition rebuilt and allocated the same pair millions of times
+    on the PhysicalPresent hot path.  Preserve the exact half-open coordinate
+    semantics and ascending intervals, but use a binary search for long
+    terminal edges and an immediate pair when no interior track exists.
+    """
+    from bisect import bisect_left, bisect_right
+    if hi == lo:
+        return ()
+    first = bisect_right(coordinates, lo)
+    last = bisect_left(coordinates, hi)
+    if first == last:
+        return ((lo, hi),)
+    cuts = (lo, *coordinates[first:last], hi)
     return tuple(zip(cuts, cuts[1:]))
 
 
