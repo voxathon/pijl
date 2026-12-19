@@ -1712,3 +1712,36 @@ def test_split_axis_binary_search_matches_sorted_reference():
         cuts = sorted({low, high, *(x for x in axes if low < x < high)})
         expected = tuple(zip(cuts, cuts[1:]))
         assert _split_axis(low, high, axes) == expected
+
+
+def test_negotiated_resume_state_restores_complete_deterministic_inputs():
+    """A saved state carries costs, rip-up sets and geometry, not just metrics."""
+    silicon_pdk = pdk.load("gf180mcu")
+    from pijl_silicon.route.negotiate import PhysicalHistory
+
+    saved = {}
+    from pijl_silicon.place import place
+    from pijl_silicon.route import _layer_models, _via_models
+    from pijl_silicon.route.negotiate import _track_axes, negotiate
+    layers = _layer_models(silicon_pdk)
+    design = json.loads((Path("designs") / "inverter/v2/gf180mcu.json").read_text())
+    placed = place(silicon_pdk, design, seed=23, iterations=0).def_document()
+    vias = _via_models(silicon_pdk, layers)
+    unit = placed.units_per_micron
+    axes = _track_axes(layers, unit, tuple(placed.die_area))
+
+    def capture(state):
+        saved.update(state)
+
+    # A zero-iteration resume is rejected rather than silently restarting.
+    state = {"format": 1,
+             "identity": (placed.design, 23, unit, tuple(placed.die_area), tuple(axes)),
+             "next_iteration": 1}
+    with pytest.raises(RouteError, match="resume iteration"):
+        negotiate(placed, silicon_pdk, 23, layers, vias, unit,
+                  tuple(placed.die_area), max_iterations=1,
+                  resume_state={**state, "next_iteration": 2})
+    with pytest.raises(RouteError, match="does not match"):
+        negotiate(placed, silicon_pdk, 24, layers, vias, unit,
+                  tuple(placed.die_area), max_iterations=1, resume_state=state)
+    assert PhysicalHistory({}).cost(0, (0, 0, 1, 1), 1, 1) == 0

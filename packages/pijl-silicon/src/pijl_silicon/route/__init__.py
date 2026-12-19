@@ -1262,9 +1262,18 @@ def _route_negotiated(placed, pdk, seed, iterations, reporter):
     from .supplies import explicit_supply_nets, reject_supply_shorts
     doc = explicit_supply_nets(doc, _macro_geometry(pdk), layers)
     reject_supply_shorts(doc, _macro_geometry(pdk), layers)
+    import os
+    import pickle
+    resume_path = os.environ.get("PIJL_NEGOTIATION_RESUME")
+    resume_state = None
+    if resume_path:
+        from pathlib import Path
+        with Path(resume_path).open("rb") as stream:
+            resume_state = pickle.load(stream)
     result = negotiate(doc, pdk, seed, layers, _via_models(pdk, layers),
                        doc.units_per_micron, tuple(doc.die_area),
-                       max_iterations=iterations, reporter=reporter)
+                       max_iterations=iterations, reporter=reporter,
+                       resume_state=resume_state)
     doc = copy.deepcopy(result.document)
     via_defs = _via_models(pdk, layers)
     for net in result.nets:

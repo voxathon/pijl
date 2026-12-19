@@ -428,12 +428,14 @@ def _candidate(net, points, via_defs, layers):
 
 def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
               reporter=None, history_factor=3.0, present_growth=1.4,
-              physical_history_limit=None):
+              physical_history_limit=None, resume_state=None,
+              state_reporter=None):
     """All-net rip-up/reroute using the complete production terminal model."""
     from . import _route_once, _path_geometry, RouteError
     if max_iterations < 1 or max_iterations > 1000:
         raise RouteError("negotiated iterations must be between 1 and 1000")
     import copy
+    import pickle
     axes = _track_axes(layers, unit, die)
     history = {}
     report = []
@@ -446,10 +448,34 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
     retained_resources = {}
     previous_routes = {}
     congested = set()
+    start_iteration = 0
+    if resume_state is not None:
+        # Resume the algorithm, not merely its reported overuse.  Every input
+        # to the next deterministic rip-up decision and A* cost is restored;
+        # static geometry caches are deliberately rebuilt from this PDK/doc.
+        state = copy.deepcopy(resume_state)
+        if isinstance(state, dict) and "format" not in state:
+            raise RouteError("negotiated resume state does not match this route")
+        identity = (doc.design, seed, unit, tuple(die), tuple(axes))
+        if state.get("format") != 1 or state.get("identity") != identity:
+            raise RouteError("negotiated resume state does not match this route")
+        start_iteration = state["next_iteration"]
+        if not 0 <= start_iteration <= max_iterations:
+            raise RouteError("negotiated resume iteration is outside the requested bound")
+        history = state["history"]
+        report = state["report"]
+        physical_counts = state["physical_counts"]
+        physical_history = PhysicalHistory(physical_counts)
+        present_factor = state["present_factor"]
+        previous = state["previous"]
+        previous_resources = state["previous_resources"]
+        retained_resources = state["retained_resources"]
+        previous_routes = state["previous_routes"]
+        congested = state["congested"]
     # A separate immutable static blocker cache is built by the production
     # path.  The supplied cache is local to this negotiation and deterministic.
     cache = {"blockers": (), "indices": None, "clear": {}}
-    for iteration in range(max_iterations):
+    for iteration in range(start_iteration, max_iterations):
         physical_present.present_factor = present_factor
         physical_present.update(previous)
         costs = {}
@@ -591,6 +617,35 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
             if excess:
                 history[resource] = history.get(resource, 0) + history_factor * excess
         present_factor *= present_growth
+        if state_reporter is not None:
+            resume_payload = copy.deepcopy({
+                "format": 1,
+                "identity": (doc.design, seed, unit, tuple(die), tuple(axes)),
+                "next_iteration": iteration + 1,
+                "history": history,
+                "report": report,
+                "physical_counts": physical_counts,
+                "present_factor": present_factor,
+                "previous": previous,
+                "previous_resources": previous_resources,
+                "retained_resources": retained_resources,
+                "previous_routes": previous_routes,
+                "congested": congested,
+            })
+            state_reporter(resume_payload)
+            # Optional machine-owned durable continuation, used by the real
+            # convergence runner.  Atomic replacement prevents a shell timeout
+            # from leaving a partially serialized resume point.
+            checkpoint = __import__("os").environ.get("PIJL_NEGOTIATION_STATE")
+            if checkpoint:
+                from pathlib import Path
+                destination = Path(checkpoint)
+                temporary = destination.with_name(destination.name + ".tmp")
+                with temporary.open("wb") as stream:
+                    pickle.dump(resume_payload, stream, protocol=5)
+                    stream.flush()
+                    __import__("os").fsync(stream.fileno())
+                __import__("os").replace(temporary, destination)
     raise RouteError("negotiated congestion did not converge; iterations="
                      + repr(report))
 
