@@ -108,14 +108,58 @@ def reset_halt():
     return 'reset, NOP pre/post-edge PC, EBREAK post-edge, no-write-on-halt'
 def directed_words():
     cases=[(g.enc_i(0,0,0,0),{}),(g.enc_u(0x12345000,1,0x37),{}),(g.enc_u(0,1,0x17),{}),(g.enc_j(8,1),{}),(g.enc_i(0,1,0,1,0x67),{1:4}),(g.enc_b(8,1,1,0),{}),(g.enc_b(8,1,1,1),{}),(g.enc_i(1,0,0,1),{}),(g.enc_r(0,1,1,0,1),{1:7}),(0x0000000f,{}),(0x0000100f,{}),
-           (g.enc_i(0,2,2,4),{2:0x80000000}),(g.enc_i(0,3,3,4),{3:0xffffffff})]
+           (g.enc_i(0,2,2,4),{2:0x80000000}),(g.enc_i(0,3,3,4),{3:0xffffffff}),
+           (g.enc_i(-1,5,4,6),{5:0x55}),(g.enc_i(0x0f0,5,6,6),{5:0x55}),
+           (g.enc_i(15,6,7,6),{6:0xffffffff}),
+           (g.enc_i(1,5,1,5),{5:3}),(g.enc_i(31,2,5,7),{2:0x80000000}),
+           (g.enc_i((0x20<<5)|31,3,5,7),{3:0xffffffff}),
+           (g.enc_r(0,6,5,1,5),{5:3,6:1}),(g.enc_r(0,6,2,5,7),{2:0x80000000,6:4}),
+           (g.enc_r(0x20,6,3,5,7),{3:0xffffffff,6:4}),
+           (g.enc_r(0,3,2,0,4),{2:0x80000000,3:0xffffffff}),
+           (g.enc_r(0x20,3,2,0,4),{2:0x80000000,3:0xffffffff}),
+           (g.enc_r(0,3,2,2,4),{2:0x80000000,3:0xffffffff}),
+           (g.enc_r(0,3,2,3,4),{2:0x80000000,3:0xffffffff}),
+           (g.enc_r(0,3,2,4,4),{2:0x55,3:0xff}),
+           (g.enc_r(0,3,2,6,4),{2:0x55,3:0xff}),
+           (g.enc_r(0,3,2,7,4),{2:0x55,3:0xff}),
+           (g.enc_r(0,3,0,0,0),{3:0xffffffff})]
     for ins,regs in cases:
         n,ids=one(ins,regs=regs); rm=ref.Machine(ins.to_bytes(4,'little')+bytes(60),bytes(64),regs=[regs.get(i,0) for i in range(16)]);e=rm.step()
         require(n.read('next_pc')==e.next_pc and n.read('retire_data')==e.rd_data and n.read('retire_we')==int(bool(e.rd)),f'{ins:08x}: {n.outputs()} vs {e}')
+        require(n.read('retire_addr')==e.rd,f'{ins:08x} retire address')
         n.settle(clk=1,rst=0,instruction=ins,dmem_rdata=0);n.rising_edge()
         require(n.state[ids[0]]==rm.pc,f'{ins:08x} post-edge PC')
         for i in range(1,16): require(n.state[ids[i]]==rm.regs[i],f'{ins:08x} post-edge x{i}: got {n.state[ids[i]]:#x} expected {rm.regs[i]:#x}')
-    return f'{len(cases)} directed words with post-edge state'
+    return f'{len(cases)} directed ALU/control words with post-edge PC/state'
+def directed_memory():
+    initial=bytearray(range(32))
+    cases=[]
+    for f3 in (0,1,2,4,5):
+        for offset in (0,2,4,6):
+            if f3 in (1,5) and offset&1: continue
+            if f3==2 and offset&3: continue
+            cases.append((g.enc_i(offset,0,f3,9,0x03),offset,False))
+    for f3 in (0,1,2):
+        for offset in (0,2,4,6):
+            if f3==1 and offset&1: continue
+            if f3==2 and offset&3: continue
+            cases.append((g.enc_s(offset,8,0,f3),offset,True))
+    for ins,offset,is_store in cases:
+        regs={8:0x80ff7f01}; blob=bytes(initial)
+        n,ids=one(ins,regs=regs,data=blob)
+        rm=ref.Machine(ins.to_bytes(4,'little')+bytes(60),blob,regs=[regs.get(i,0) for i in range(16)]);e=rm.step()
+        require(n.read('data_addr')==offset,f'{ins:08x} effective address {n.read("data_addr")} != {offset}')
+        require(n.read('retire_we')==int(bool(e.rd)) and n.read('retire_addr')==e.rd and n.read('retire_data')==e.rd_data,f'{ins:08x} load result {n.read("retire_data"):#x} != {e.rd_data:#x}')
+        require(n.read('data_we')==int(e.mem_data is not None),f'{ins:08x} data_we')
+        if is_store:
+            require(n.read('data_wmask')==((1<<e.mem_size)-1)<<(e.mem_address&3),f'{ins:08x} store mask')
+            for lane in range(4):
+                if n.read('data_wmask')>>lane&1:
+                    got=n.read('data_wdata')>>(8*lane)&255; want=e.mem_data>>(8*(lane-(e.mem_address&3)))&255
+                    require(got==want,f'{ins:08x} store lane {lane}')
+        n.settle(clk=1,rst=0,instruction=ins,dmem_rdata=int.from_bytes(blob[offset&~3:(offset&~3)+4],'little'));n.rising_edge()
+        require(n.state[ids[0]]==rm.pc and all(n.state[ids[i]]==rm.regs[i] for i in range(1,16)),f'{ins:08x} post-edge memory state')
+    return f'{len(cases)} independent aligned load/store cases with address, mask, data and post-edge state'
 def negative_words():
     words=[0,0x0080086f,0x00000817,0x02001093,0x02000033,0x00002067,0x00003003,0x00003023,0x02000033,0x00003063,0x00001073]
     for ins in words:
@@ -134,7 +178,7 @@ def injected_controls():
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--json',type=Path);args=ap.parse_args()
     record('reference','self_check',ref_self);record('reference','data_bytes_cli',data_cli)
-    record('directed','reset_pc4_halt',reset_halt);record('directed','words',directed_words);record('negative','illegal_words',negative_words)
+    record('directed','reset_pc4_halt',reset_halt);record('directed','words',directed_words);record('directed','memory',directed_memory);record('negative','illegal_words',negative_words)
     record('differential','full_program',differential);record('negative','injected_controls',injected_controls)
     summary={s:{'PASS':sum(r['suite']==s and r['status']=='PASS' for r in RESULTS),'FAIL':sum(r['suite']==s and r['status']=='FAIL' for r in RESULTS)} for s in ('reference','differential','directed','negative')}
     out={'schema':'rv32e-source-validation-v1','benchmark_authorized':False,'results':RESULTS,'summary':summary};text=json.dumps(out,indent=2,sort_keys=True)+'\n';print(text,end='')
