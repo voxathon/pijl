@@ -484,8 +484,29 @@ print(hashlib.sha256(source.read_bytes()).hexdigest())
     # from x=85..375 to x=545..835.  Preserve both hashes and both exact RED
     # ledgers.  A future route revision must append another generation; it
     # must not silently re-anchor or delete this historical evidence.
+    current_root = Path(os.environ.get(
+        "XDG_CACHE_HOME", str(tmp_path))) / "sky130-drc-current-d6c90a3193"
+    if not (current_root / "packages/pijl-silicon/src").is_dir():
+        if current_root.exists():
+            shutil.rmtree(current_root)
+        current_root.mkdir(parents=True)
+        archive = subprocess.run(
+            ["git", "archive", "d6c90a3193b6952dcb3f635779ada9d933cc4458",
+             "packages/pijl-silicon"],
+            cwd=ROOT.parent.parent, check=True, stdout=subprocess.PIPE).stdout
+        subprocess.run(["tar", "-x", "-C", str(current_root)],
+                       check=True, input=archive)
+    current_package = current_root / "packages/pijl-silicon"
+    current_run = subprocess.run(
+        [sys.executable, "-c", generation], cwd=current_package,
+        env={**os.environ,
+             "PYTHONPATH": str(current_package / "src"),
+             "PYTHONDONTWRITEBYTECODE": "1", "PDK_ROOT": "/opt/pdks"},
+        check=True, text=True, stdout=subprocess.PIPE)
+    assert current_run.stdout.strip() == (
+        "24ed2b481d0780b0b8e4846e4947949cfc8bccf30090505f8e49450e59576963")
     current_source = tmp_path / "inverter-current.gds"
-    route_file(placed, process, seed=0, gds_output=current_source)
+    shutil.copyfile(current_package / "historical.gds", current_source)
     assert hashlib.sha256(current_source.read_bytes()).hexdigest() == (
         "24ed2b481d0780b0b8e4846e4947949cfc8bccf30090505f8e49450e59576963")
     current_geometry = gds_polygons(
@@ -528,5 +549,76 @@ print(hashlib.sha256(source.read_bytes()).hexdigest())
         ("LU.3", [800, 4205, 1060, 5205]),
         ("LU.3", [1210, 4205, 1470, 5205]),
         ("met1.1", [3680, 4300, 3750, 4520]),
+        ("nwell.4", [270, 4025, 2030, 5630]),
+    ]
+
+
+def test_sky130_routed_inverter_b0f67561_candidate_red_geometry(tmp_path):
+    """Bind route/8ff8 b0f67561 as a new generation, preserving older REDs."""
+    import hashlib
+    import importlib
+    from pijl_silicon.drc.engine import Deck, DrcLayerMapping, check_area
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text
+    from pijl_silicon.route import route_file
+
+    design = json.loads((ROOT / "designs/inverter/v2/sky130.json").read_text())
+    process = load("sky130", Path("/opt/pdks"))
+    def_io = importlib.import_module("pijl_silicon.io.def")
+    placed = def_io.parse(text(place(process, design, seed=0)))
+    candidate_source = tmp_path / "inverter-b0f67561-candidate.gds"
+    route_file(placed, process, seed=0, gds_output=candidate_source)
+    assert hashlib.sha256(candidate_source.read_bytes()).hexdigest() == (
+        "e2008dbc69a55e964905cbc7e7600a5c21fa0ae0ca17e103dc5285c41a4e013a")
+
+    translated = deck()
+    candidate_geometry = gds_polygons(
+        process, candidate_source, translated, top="inverter")
+    candidate_layers = DrcLayerMapping(
+        candidate_geometry.polygons, area_tiles=candidate_geometry.area_tiles)
+    inherited_rules = Deck(translated.name, [rule for rule in translated.rules
+        if rule.name in {"LU.2", "LU.3", "nwell.4"}])
+    candidate_inherited = check(inherited_rules, candidate_layers)["violations"]
+    assert [(v["rule"], v["box"]) for v in candidate_inherited] == [
+        ("LU.2", [800, 2955, 1060, 3605]),
+        ("LU.2", [1210, 2955, 1470, 3605]),
+        ("LU.3", [800, 4205, 1060, 5205]),
+        ("LU.3", [1210, 4205, 1470, 5205]),
+        ("nwell.4", [270, 4025, 2030, 5630]),
+    ]
+
+    # The six-line route/8ff8 grid.py candidate changes only the Y-route met1
+    # bend relative to the separate 24ed2b48 generation above.  In particular,
+    # its new horizontal segment starts at x=1540 instead of leaving the old
+    # isolated [3610,4300,3680,4520] 70 nm pad.  Bind the exact resulting local
+    # geometry without replacing or weakening either earlier generation guard.
+    metal = "allm1,*obsm1,m1fill"
+    assert sorted(candidate_geometry.polygons[metal])[-3:] == [
+        [1465, 4475, 1755, 4705],
+        [1540, 4300, 3680, 4440],
+        [1540, 4440, 1680, 4475],
+    ]
+    width_rule = next(rule for rule in translated.rules if rule.name == "met1.1")
+    assert check(Deck(translated.name, [width_rule]),
+                 candidate_layers)["violations"] == []
+    area_rule = next(rule for rule in translated.rules if rule.name == "met1.6")
+    assert check_area(
+        area_rule, candidate_geometry.area_tiles[area_rule.layers[0]],
+        measurement=candidate_geometry.polygons[area_rule.layers[0]]) == []
+
+    # The complete strict deck is authoritative for absence/presence: the old
+    # met1.1 RED is removed and no new rule or location is hidden by the focused
+    # geometry assertions.  These five inherited REDs remain expected evidence.
+    candidate_result = check(
+        translated, candidate_geometry.polygons,
+        contact_images=candidate_geometry.contact_images)
+    assert len([m for m in candidate_result["metrics"]
+                if "kind" in m and "unsupported" not in m]) == 193
+    assert [m for m in candidate_result["metrics"] if "unsupported" in m] == []
+    assert [(v["rule"], v["box"]) for v in candidate_result["violations"]] == [
+        ("LU.2", [800, 2955, 1060, 3605]),
+        ("LU.2", [1210, 2955, 1470, 3605]),
+        ("LU.3", [800, 4205, 1060, 5205]),
+        ("LU.3", [1210, 4205, 1470, 5205]),
         ("nwell.4", [270, 4025, 2030, 5630]),
     ]
