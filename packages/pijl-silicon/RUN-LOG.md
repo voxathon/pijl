@@ -1,3 +1,7 @@
+## 2026-12-19 — GF180 ripple4 binding iteration-20 stop; route integrations complete (silicon-core/5d42)
+
+* Route/001c `979f591521` honored the binding GF180 `ripple_adder_4/v2` seed-23 PathFinder PhysicalPresent stop at **iteration 20 (~45 min)**. Final best was **RED 80 physical / 0 resource overuse (40 pairs)**, improved from the historical 274 but **NONCONVERGED / NOT-READY**; iterations 13–20 were `274/0, 304/0, 216/0, 184/2, 144/0, 120/0, 112/0, 80/0` (physical/resource). Ripple4 is **parked pending genuinely new algorithmic direction**. Numeric evidence is at `packages/pijl-silicon/evidence/route/GF180_RIPPLE4_CONVERGENCE_4BA4.md`; this makes no DRC, LVS or stage claim.
+* Main integrated route/8ff8 `b0f67561a2` as `f648a3b8c9` (six-line sky130 terminal-facing via repair), then sky130/7790 candidate-generation guard `c483b07e24` as `909a9a04ac`. This documentation-only prepend changes no other file and makes no parity, score, benchmark or readiness claim.
 ## 2026-12-18 — main 473831b1db DRC-sweep integration and bounded-audit freshness (silicon-core/dc9b)
 
 * Main `473831b1db` integrates the finalized DRC-sweep evidence tip `1dbb554197`: the completed cached-Magic/fresh-pijl all-759 evidence stream is preserved with its source-bound provenance; this integration is not a new Magic run or whole-library sweep.
