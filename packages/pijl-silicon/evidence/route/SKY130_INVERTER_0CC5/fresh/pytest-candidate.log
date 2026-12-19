@@ -1,0 +1,12 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_________ test_sky130_routed_inverter_b0f67561_candidate_red_geometry __________
+tests/test_drc_sky130.py:571: in test_sky130_routed_inverter_b0f67561_candidate_red_geometry
+    assert hashlib.sha256(candidate_source.read_bytes()).hexdigest() == (
+E   AssertionError: assert '76c3da1d0698...13fe63e18a00b' == 'e2008dbc69a5...285c41a4e013a'
+E     
+E     - e2008dbc69a55e964905cbc7e7600a5c21fa0ae0ca17e103dc5285c41a4e013a
+E     + 76c3da1d0698f8f73c10b43423b108894ee03b89c4118df27b413fe63e18a00b
+=========================== short test summary info ============================
+FAILED tests/test_drc_sky130.py::test_sky130_routed_inverter_b0f67561_candidate_red_geometry
+1 failed in 6.94s
