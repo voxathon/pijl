@@ -664,8 +664,10 @@ def test_sky130_current_routed_inverter_cached_magic_mismatch_is_red():
     b0f67561 and legitimately changed seed0 GDS from e2008dbc to 76c3da.
     The preserved route/0cc5 Magic observation is on that exact current GDS.
     This cached-only guard does not turn the new artifact into a clean golden:
-    all five route met1.2 and five met1.6 Magic findings remain RED, and the
-    shared spacing/area behavior needs its owning role, not a hash blessing.
+    all five route met1.2 and five met1.6 Magic findings remain RED.  The
+    oracle caller's canonical layer mapping retains the GDS adapter's source
+    paint tiles, which are required for Magic's exact area error locations.
+    Only the remaining shared spacing behavior needs its owning role.
     """
     import hashlib
     source = ROOT / "evidence/route/SKY130_INVERTER_0CC5/fresh/routed.gds"
@@ -679,7 +681,10 @@ def test_sky130_current_routed_inverter_cached_magic_mismatch_is_red():
     translated = deck()
     process = load("sky130", Path("/opt/pdks"))
     geometry = gds_polygons(process, source, translated, top="inverter")
-    result = check(translated, geometry.polygons,
+    from pijl_silicon.drc.engine import DrcLayerMapping
+    layers = DrcLayerMapping(
+        geometry.polygons, area_tiles=geometry.area_tiles)
+    result = check(translated, layers,
                    contact_images=geometry.contact_images)
     ours = {
         "valid": True,
@@ -690,7 +695,7 @@ def test_sky130_current_routed_inverter_cached_magic_mismatch_is_red():
         "unsupported_rules": [m for m in result["metrics"] if "unsupported" in m],
     }
     assert ours["by_rule"] == {
-        "LU.2": 2, "LU.3": 2, "met1.6": 3, "nwell.4": 1}
+        "LU.2": 2, "LU.3": 2, "met1.6": 5, "nwell.4": 1}
     assert len(ours["executed_rules"]) == 193
     assert ours["unsupported_rules"] == []
     compare, _ = _oracle()
@@ -705,14 +710,14 @@ def test_sky130_current_routed_inverter_cached_magic_mismatch_is_red():
         ("met1.2", (1680, 4505, 1695, 4580)): 1,
         ("met1.2", (1695, 4505, 1755, 4580)): 1,
         ("met1.2", (1680, 4475, 1755, 4505)): 1,
+    })
+    assert Counter(
+        (v["rule"], tuple(v["box"])) for v in ours["violations"]
+        if v["rule"] == "met1.6") == Counter({
         ("met1.6", (85, 3995, 375, 4025)): 1,
         ("met1.6", (85, 3980, 145, 3995)): 1,
         ("met1.6", (0, 3840, 145, 3980)): 1,
         ("met1.6", (85, 3825, 145, 3840)): 1,
         ("met1.6", (85, 3795, 375, 3825)): 1,
     })
-    assert our_events - magic_events == Counter({
-        ("met1.6", (0, 3840, 375, 3980)): 1,
-        ("met1.6", (85, 3795, 375, 3840)): 1,
-        ("met1.6", (85, 3980, 375, 4025)): 1,
-    })
+    assert our_events - magic_events == Counter()
