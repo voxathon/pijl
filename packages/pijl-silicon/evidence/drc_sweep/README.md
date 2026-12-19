@@ -388,3 +388,28 @@ to 1741.7313888657955 s and completed chunk wall durations sum to
 ledger was formed for this source, no incomplete family was finalized, and no
 Magic process was launched. These rows remain preserved rather than being
 relabeled or reused under a different source fingerprint.
+
+## Completed cached-only all-759 stream for main 50b1597a65
+
+`main_50b1597a65/` is the complete 759-cell cached-Magic/fresh-pijl stream
+for exact main `50b1597a65ec51dcad08b25724a1f61490a525b2` and 87-file source
+fingerprint `7b519754a9a102881cf29de87946ed3e856d7312db2fa13919f357aeecd01779`.
+It includes shared DRC commit `eaa1cc7268`; no older-source checkpoint was
+reused. Its deterministic ledger SHA256 is
+`56ee2d739f592566e1659710aa985acdeef73924babc3d4472ba74d795128090`.
+GF180 is 229/229 exact with RED/unknown 0/0 and fresh-pijl cell time
+410.4127533970459 s (one 29-chunk invocation, wall 413.3951213939872 s).
+sky130 is 446/446 exact with RED/unknown 0/0 and Magic/pijl violations
+11543/11543; fresh-pijl cell time is 1550.9312744023628 s. The first
+18-chunk invocation covered 144 cells in 383.00374303600984 s wall and
+376.36691529504606 s cell time; the 38-new-chunk resume took
+1195.4893324059958 s wall. IHP is 84/84 exact with RED/unknown 0/0 and
+fresh-pijl cell time 233.8714123449172 s (11 chunks, wall
+237.26037956401706 s). Total fresh-pijl cell time is
+2195.215440144326 s. Every family has zero failures and the ranked mismatch
+ledger is empty. Repeat finalization was byte-identical and 8 focused controls
+passed in 3.44 s. No Magic process was launched.
+
+This completed stream is retained under its exact identity rather than
+relabeled after later main changes. Final current-main binding is refreshed
+separately with fail-closed source validation.
