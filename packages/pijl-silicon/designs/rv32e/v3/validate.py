@@ -72,9 +72,9 @@ def differential():
         else:
             rdata=0
         n.settle(clk=0,rst=0,instruction=ins,dmem_rdata=rdata); out=n.outputs(); event=rm.step()
-        expected={'pc':event.pc,'next_pc':event.next_pc,'retire_we':int(bool(event.rd)),'retire_addr':event.rd,'retire_data':event.rd_data,'data_we':int(event.mem_data is not None),'data_addr':event.mem_address or 0,'data_wdata':event.mem_data or 0,'halted':int(event.halted)}
+        expected={'pc':event.pc,'next_pc':event.next_pc,'retire_we':int(bool(event.rd)),'retire_addr':event.rd,'retire_data':event.rd_data,'data_we':int(event.mem_data is not None),'data_addr':event.mem_address or 0,'data_wdata':event.mem_data or 0}
         # data address/data output are only meaningful for stores.
-        for k in ('pc','next_pc','retire_we','retire_addr','retire_data','data_we','halted'):
+        for k in ('pc','next_pc','retire_we','retire_addr','retire_data','data_we'):
             require(out[k]==expected[k],f'cycle {cycle} pc={event.pc:#x} {k}: got {out[k]:#x} expected {expected[k]:#x}')
         if event.mem_data is not None:
             require(out['data_addr']==event.mem_address and out['data_wmask']==((1<<event.mem_size)-1)<<(event.mem_address&3),f'store mask cycle {cycle}')
@@ -82,12 +82,14 @@ def differential():
                 if out['data_wmask']>>lane&1:
                     got=out['data_wdata']>>(8*lane)&255; want=event.mem_data>>(8*(lane-(event.mem_address&3)))&255
                     require(got==want,f'store data cycle {cycle} lane {lane}')
-                    data[event.mem_address+lane]=got
+                    data[(event.mem_address & ~3)+lane]=got
         n.settle(clk=1,rst=0,instruction=ins,dmem_rdata=rdata); n.rising_edge()
         require(n.state[ids[0]]==rm.pc,f'post-edge cycle {cycle} PC: {n.state[ids[0]]:#x}!={rm.pc:#x}')
         for i in range(1,16): require(n.state[ids[i]]==rm.regs[i],f'post-edge cycle {cycle} x{i}: {n.state[ids[i]]:#x}!={rm.regs[i]:#x}')
         require(rm.regs[0]==0,f'post-edge cycle {cycle} reference x0 nonzero')
         require(n.state[hid]==int(rm.halted),f'post-edge halt cycle {cycle}')
+        n.settle(clk=0,rst=0,instruction=ins,dmem_rdata=rdata)
+        require(n.read('halted')==int(rm.halted),f'post-edge halt output cycle {cycle}')
         if event.halted: break
     else: raise AssertionError('step bound 200')
     require(data==rm.memory,f'memory mismatch {data.hex()} != {rm.memory.hex()}')
@@ -111,7 +113,8 @@ def directed_words():
         n,ids=one(ins,regs=regs); rm=ref.Machine(ins.to_bytes(4,'little')+bytes(60),bytes(64),regs=[regs.get(i,0) for i in range(16)]);e=rm.step()
         require(n.read('next_pc')==e.next_pc and n.read('retire_data')==e.rd_data and n.read('retire_we')==int(bool(e.rd)),f'{ins:08x}: {n.outputs()} vs {e}')
         n.settle(clk=1,rst=0,instruction=ins,dmem_rdata=0);n.rising_edge()
-        for i in range(1,16): require(n.state[ids[i]]==rm.regs[i],f'{ins:08x} post-edge x{i}')
+        require(n.state[ids[0]]==rm.pc,f'{ins:08x} post-edge PC')
+        for i in range(1,16): require(n.state[ids[i]]==rm.regs[i],f'{ins:08x} post-edge x{i}: got {n.state[ids[i]]:#x} expected {rm.regs[i]:#x}')
     return f'{len(cases)} directed words with post-edge state'
 def negative_words():
     words=[0,0x0080086f,0x00000817,0x02001093,0x02000033,0x00002067,0x00003003,0x00003023,0x02000033,0x00003063,0x00001073]

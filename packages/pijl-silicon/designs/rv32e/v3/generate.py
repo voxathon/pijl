@@ -284,7 +284,7 @@ def build():
         [land(b, a[i], imm_i[i]) for i in range(32)],
     ]
     imm_srl_selected = [mux(b, f7twenty, imm_srl[i], imm_sra[i]) for i in range(32)]
-    opimm_choice[4] = imm_srl_selected
+    opimm_choice[5] = imm_srl_selected
     opimm_legal = lor(b, f0, f1 and False if False else f0)  # replaced below; keeps no shared Python state
     opimm_legal = lor(b, f0, f2, f3, f4, f6, f7,
                       land(b, f1, f7zero), land(b, f5, lor(b, f7zero, f7twenty)))
@@ -302,14 +302,14 @@ def build():
     reg_sub, _ = add(b, a, sub_b, one)
     reg_add_sub = [mux(b, f7twenty, sum_r[i], reg_sub[i]) for i in range(32)]
     reg_choice[0] = reg_add_sub
-    reg_choice[4] = [mux(b, f7twenty, reg_srl[i], reg_sra[i]) for i in range(32)]
+    reg_choice[5] = [mux(b, f7twenty, reg_srl[i], reg_sra[i]) for i in range(32)]
     reg_legal = lor(b, *(land(b, f, f7zero) for f in (f1, f2, f3, f4, f6, f7)),
                     land(b, lor(b, f0, f5), lor(b, f7zero, f7twenty)))
 
     # Effective address and load extraction.
     address_s, _ = add(b, a, imm_s)
     address_i, _ = add(b, a, imm_i)
-    address = [mux(b, op["load"], address_i[i], address_s[i]) for i in range(32)]
+    address = [mux(b, op["load"], address_s[i], address_i[i]) for i in range(32)]
     load_data = []
     dmem_bits = b.split(dmem_rdata, 32)
     byte = [[mux(b, address[1] if j >= 2 else address[0], dmem_bits[8 * j + lane], dmem_bits[8 * (j + 1) + lane]) for lane in range(8)] for j in range(3)]
