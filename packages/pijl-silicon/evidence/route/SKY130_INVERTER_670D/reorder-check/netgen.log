@@ -1,0 +1,5 @@
+Netgen 1.5.133 compiled on Thu Dec  1 22:32:11 UTC 2022
+Warning: netgen command 'global' use fully-qualified name '::netgen::global'
+Reading netlist file /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-route-670d/packages/pijl-silicon/evidence/route/SKY130_INVERTER_670D/reorder-check/inverter.reference.spice
+Error in SPICE file read: No file /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-route-670d/packages/pijl-silicon/evidence/route/SKY130_INVERTER_670D/reorder-check/inverter.reference.spice
+*** stack smashing detected ***: terminated
