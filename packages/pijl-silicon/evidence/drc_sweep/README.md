@@ -370,3 +370,21 @@ recomputed for exact main `778c4bd3b45f13911f2245d65b0ef21f703effc5`, whose
 `67a026dec6651a744c4ded3f715601a7e70e03e44ab09f5b4d66e2abccc89813`.
 The preserved fail-closed Magic cache and identities are shared read-only
 inputs; no Magic launch is permitted in this regeneration.
+
+## Preserved main 778c4bd3b4 partial regeneration stream
+
+`main_778c4bd3b4/` preserves the next regeneration attempt byte-for-byte; it
+is not current-main evidence for the later source containing `eaa1cc7268`.
+Its exact source fingerprint is
+`67a026dec6651a744c4ded3f715601a7e70e03e44ab09f5b4d66e2abccc89813`.
+GF180 completed 229/229 cells in 29 chunks with exact count+location agreement
+229, RED 0, unknown 0 and violations 0/0. Its invocation wall was
+420.50593558701803 s and per-cell fresh-pijl durations sum to
+406.80940419997205 s. The bounded sky130 invocation timed out after 1800 s
+with 355/446 source-bound cell checkpoints and 44 complete chunks preserved;
+those cells have RED 0 and unknown 0. Their per-cell fresh-pijl durations sum
+to 1741.7313888657955 s and completed chunk wall durations sum to
+1785.470555812819 s. IHP has 0/84 rows in this attempt. No final all-759
+ledger was formed for this source, no incomplete family was finalized, and no
+Magic process was launched. These rows remain preserved rather than being
+relabeled or reused under a different source fingerprint.
