@@ -63,84 +63,48 @@ class PhysicalHistory:
         return int(pitch * counts[relevant].sum(dtype=np.int64))
 
 
-class PhysicalIntervals:
-    """Canonical physical subresources with overlap-transferred history."""
-    def __init__(self, axes, layers, unit):
-        self.axes = axes
+class PhysicalPresent:
+    """Mutable current-route physical congestion with exact net exclusion.
+
+    Canonical track resources cannot represent via enclosures or off-grid
+    terminal-anchor geometry.  This spatial ledger prices the same foreign
+    emitted rectangles which ``overuse`` checks, and follows each sequential
+    reroute.  A version invalidates per-net A* caches after every update.
+    """
+    def __init__(self, layers, unit):
         self.layers = layers
         self.unit = unit
         self.present_factor = 1.0
         self.version = 0
         self._indices = {}
-        self._history = {}
-
-    def resources(self, shape):
-        shape = shapes_for(shape, self.layers, self.unit)
-        index, name, (x0, y0, x1, y1) = shape.key
-        xs = _split_axis(x0, x1, self.axes[0])
-        ys = _split_axis(y0, y1, self.axes[1])
-        return tuple((index, name, a, c, b, d)
-                     for a, b in xs for c, d in ys)
 
     def update(self, shapes_by_net):
-        occupancy = defaultdict(set)
+        grouped = {}
         for name, shapes in shapes_by_net.items():
             for shape in shapes:
-                for resource in self.resources(shape):
-                    occupancy[resource].add(name)
+                if shape.layer is not None:
+                    grouped.setdefault(shape.layer, []).append((name, shape.box))
         indices = {}
-        grouped = defaultdict(list)
-        for resource, users in occupancy.items():
-            grouped[resource[0]].append((resource, users))
         for layer, entries in grouped.items():
-            entries.sort(key=lambda item: item[0])
-            boxes = np.asarray([r[2:] for r, _ in entries], dtype=np.int64)
-            model = next((x for x in self.layers if x.index == layer), None)
-            spacing = (model.spacing if model is not None else 0)
-            values = transferred_history(boxes, entries, self._history, spacing)
+            boxes = np.asarray([box for _, box in entries], dtype=np.int64)
             indices[layer] = (
                 boxes[:, 0].copy(), boxes[:, 1].copy(),
-                boxes[:, 2].copy(), boxes[:, 3].copy(), values,
-                np.asarray([tuple(sorted(users)) for _, users in entries], dtype=object),
+                boxes[:, 2].copy(), boxes[:, 3].copy(),
+                np.asarray([name for name, _ in entries], dtype=object),
             )
         self._indices = indices
-        self.version += 1
-
-    def update_history(self, history):
-        self._history = history
         self.version += 1
 
     def cost(self, layer, raw, spacing, pitch, net):
         arrays = self._indices.get(layer)
         if arrays is None:
             return 0
-        x0, y0, x1, y1, history, names = arrays
+        x0, y0, x1, y1, names = arrays
         relevant = ((x1 > raw[0] - spacing) & (x0 < raw[2] + spacing)
-                    & (y1 > raw[1] - spacing) & (y0 < raw[3] + spacing))
-        if not relevant.any():
-            return 0
-        foreign = np.asarray([net not in users for users in names], dtype=bool)
-        present = sum(len(users) - (net in users)
-                      for users in names[relevant])
-        historical = int(history[relevant].sum(dtype=np.int64))
-        return int(pitch * (historical + self.present_factor * present))
-
-
-def transferred_history(boxes, entries, history, spacing):
-    """Vectorized exact overlap transfer, equivalent to the reference loop."""
-    old = sorted((key, count) for key, count in history.items()
-                 if key[0] == entries[0][0][0])
-    excess = np.asarray([max(0, len(users) - 1)
-                         for _, users in entries], dtype=np.int64)
-    if not old:
-        return np.zeros(len(entries), dtype=np.int64)
-    old_boxes = np.asarray([key[2] for key, _ in old], dtype=np.int64)
-    old_counts = np.asarray([count for _, count in old], dtype=np.int64)
-    overlap = ((boxes[:, None, 0] < old_boxes[None, :, 2] + spacing)
-               & (old_boxes[None, :, 0] < boxes[:, None, 2] + spacing)
-               & (boxes[:, None, 1] < old_boxes[None, :, 3] + spacing)
-               & (old_boxes[None, :, 1] < boxes[:, None, 3] + spacing))
-    return (overlap @ old_counts) * excess
+                    & (y1 > raw[1] - spacing) & (y0 < raw[3] + spacing)
+                    & (names != net))
+        present = int(relevant.sum())
+        return int(pitch * self.present_factor * present)
 
 
 def resource_key(layer, layer_name, box):
@@ -459,7 +423,7 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
     history = {}
     report = []
     physical_history = PhysicalHistory({})
-    physical_present = PhysicalIntervals(axes, layers, unit)
+    physical_present = PhysicalPresent(layers, unit)
     physical_counts = {}
     present_factor = 1.0
     previous = {}
@@ -602,7 +566,6 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
         for key, count in retained:
             physical_counts[key] = physical_counts.get(key, 0) + history_factor * count
         physical_history = PhysicalHistory(physical_counts)
-        physical_present.update_history(physical_counts)
         for resource, users in sorted(graph_occupancy.items(), key=repr):
             excess = max(0, len(users) - 1)
             if excess:
