@@ -41,6 +41,9 @@ class RoutingLayer:
     offset: float
     width: float
     spacing: float
+    # Optional LEF minimum connected metal area in square micrometres.
+    # A zero default preserves synthetic-layer and legacy-PDK behaviour.
+    minimum_area: float = 0.0
 
 
 @dataclass(frozen=True, slots=True, order=True)
@@ -245,6 +248,7 @@ def _layer_models_cached(tech_lef_path: str) -> tuple[RoutingLayer, ...]:
                 offsets = _technology_values(body, "OFFSET") or ["0"]
                 width = value("WIDTH", value("MINWIDTH"))
                 spacing = value("SPACING")
+                minimum_area = value("AREA", "0")
                 if spacing is None:
                     # Modern sky130/IHP LEF uses a width-dependent table and
                     # comments out the legacy scalar rule.  The router uses a
