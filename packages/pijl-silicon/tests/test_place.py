@@ -243,7 +243,7 @@ def test_duplicate_net_name_is_rejected():
 
 @pytest.mark.slow
 @pytest.mark.parametrize("pdk_name", ["gf180mcu", "sky130", "ihp-sg13g2"])
-@pytest.mark.parametrize("design_name", ["ripple_adder_32", "alu", "register_file"])
+@pytest.mark.parametrize("design_name", ["ripple_adder_32", "mux_tree", "decoder", "alu", "register_file"])
 def test_long_ladder_designs_stay_legal_across_real_pdks(pdk_name, design_name):
     result = place(load(pdk_name), ladder(design_name), seed=23, iterations=5)
     report = validity(result)
@@ -655,7 +655,7 @@ def test_single_cell_core_is_not_inflated_by_boundary_track_count():
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("design_name", ["ripple_adder_32", "alu", "register_file"])
+@pytest.mark.parametrize("design_name", ["ripple_adder_32", "mux_tree", "decoder", "alu", "register_file"])
 @pytest.mark.parametrize("seed", [0, 1, 2])
 def test_ihp_large_generic_ladder_is_legal_and_byte_deterministic(design_name, seed):
     """Close the former IHP 18/33 coverage gap on the generic ladder.
