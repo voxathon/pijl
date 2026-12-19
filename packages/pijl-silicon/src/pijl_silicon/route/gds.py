@@ -208,16 +208,23 @@ def write_routed_gds(result, path, pdk):
     # labels for hierarchical LVS.  Their location comes only from actual
     # placed LEF PORT rectangles, never from a cell-name or coordinate guess.
     # Track declaration order: Magic preserves GDS text order in .subckt.
-    # Physical power precedes body bias supplies in the standard-cell wrapper;
-    # placed DEF signal order is retained ahead of both groups.
-    # GF180 hierarchical wrappers declare VDD,VSS,VNW,VPW.  Magic uses
-    # top-cell text order for the extracted port order; do not separate the
-    # ground rail from the other power rail with body labels.
-    supply_order = ("VDD", "VSS", "VNW", "VPW", "VPWR", "VGND")
+    # For a single-cell physical wrapper, the installed macro interface is the
+    # authoritative order of its child pins (signals and implicit supplies).
+    # This is interface metadata only: label identities, coordinates and routed
+    # geometry remain unchanged.  Multi-cell designs retain placed-DEF order.
+    # GF180 hierarchical wrappers declare VDD,VSS,VNW,VPW; keep its established
+    # logical signal-first order rather than changing an independent interface.
     port_names = physical_port_names(result.document, pdk.name)
     port_order = [port_names.get(pin.name, pin.name)
                   for pin in result.document.pins]
-    port_order.extend(name for name in supply_order if name not in port_order)
+    component_macros = {component.macro for component in result.document.components}
+    if pdk.name == "sky130" and len(result.document.components) == 1 and len(component_macros) == 1:
+        macro_name = next(iter(component_macros))
+        port_order.extend(pin.name for pin in macros[macro_name].pins
+                          if pin.name not in port_order)
+    else:
+        supply_order = ("VDD", "VSS", "VNW", "VPW", "VPWR", "VGND")
+        port_order.extend(name for name in supply_order if name not in port_order)
     supply=[]
     for comp in result.document.components:
         macro=macros[comp.macro]

@@ -704,8 +704,11 @@ def test_sky130_gds_uses_primitive_signal_port_spelling(tmp_path):
                element.first(22).values()[0])
               for element in read(output).structures[-1].elements
               if element.kind == 12]
+    # Magic uses GDS text order for the top-cell .subckt interface.  Match
+    # the single installed child macro's LEF/CDL order, including its final
+    # output pin, so netgen's positional pin table compares like with like.
     assert [name for name, _layer, _texttype in labels] == [
-        "A", "Y", "VPWR", "VGND", "VNB", "VPB"]
+        "A", "VGND", "VNB", "VPB", "VPWR", "Y"]
     assert set(labels) == {("A", 68, 16), ("Y", 68, 16),
                            ("VPWR", 68, 16), ("VGND", 68, 16),
                            ("VNB", 122, 16), ("VPB", 64, 16)}
