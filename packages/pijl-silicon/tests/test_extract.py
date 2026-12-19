@@ -2464,6 +2464,88 @@ END DESIGN""")
     write_routed_gds(routed, tmp_path / "wirepair.gds", process)
     report = compare_routed_magic_rc(
         routed, tmp_path / "wirepair.gds", process, tmp_path)
+    assert report["comparisons_within_contract"] is False
+    assert report["capacitance_contract_status"] == "red_model_difference"
+    assert report["resistance_contract_status"] == "within_existing_contract"
+    assert report["coupling_contract_status"] == "within_existing_contract"
+    assert report["component_counts"] == {
+        "routed_nets": {"pijl": 2, "magic": 2},
+        "wire_resistors": {"pijl": 2, "magic": 2},
+        "grounded_capacitance_sums": {"pijl": 2, "magic": 2},
+        "spice_grounded_capacitors": {"pijl": 4, "magic": 4},
+        "coupling_capacitors": {"pijl": 1, "magic": 1},
+    }
+    assert all(report["component_count_checks"].values())
+    assert report["tolerances"] == {
+        "capacitance_relative": .2, "capacitance_absolute_farad": 1e-21,
+        "resistance_relative": .2, "resistance_absolute_ohm": 1e-6}
+    assert report["artifact"]["routed_gds"] is True
+    assert report["artifact"]["sha256"] == hashlib.sha256(
+        (tmp_path / "wirepair.gds").read_bytes()).hexdigest()
+    assert report["raw_magic"]["ext_sha256"] == hashlib.sha256(
+        (tmp_path / "wirepair.ext").read_bytes()).hexdigest()
+    for name in ("na", "nb"):
+        net = report["nets"][name]
+        assert net["pijl_wire_resistors"] == 1
+        assert net["magic_spice_resistors"] == 1
+        assert net["pijl_grounded_capacitor_vertices"] == 2
+        assert net["magic_spice_grounded_capacitors"] == 2
+        assert net["grounded_capacitance_farad"]["pijl"] == pytest.approx(2.118398616e-16)
+        assert net["grounded_capacitance_farad"]["magic"] == 1.24299e-16
+        assert net["grounded_capacitance_farad"]["relative_difference"] == pytest.approx(.7042764752733329)
+        assert net["grounded_capacitance_farad"]["within_contract"] is False
+        assert net["resistance_ohm"]["pijl"] == pytest.approx(.8726086956521738)
+        assert net["resistance_ohm"]["magic"] == .783109
+        assert net["resistance_ohm"]["relative_difference"] == pytest.approx(.11428766066048755)
+        assert net["spice_pi_grounded_capacitance_farad"]["within_contract"] is False
+    assert len(report["coupling_capacitances"]) == 1
+    coupling = report["coupling_capacitances"][0]
+    assert coupling["pijl"] == 8.99858e-16
+    assert coupling["magic"] == 8.99858e-16
+    assert coupling["relative_difference"] == 0.0
+    assert coupling["within_contract"]
+    first = write_magic_rc_evidence(report, tmp_path / "evidence-a.json")
+    second = write_magic_rc_evidence(report, tmp_path / "evidence-b.json")
+    assert first == second
+    assert (tmp_path / "evidence-a.json").read_bytes() == (tmp_path / "evidence-b.json").read_bytes()
+
+
+@pytest.mark.slow
+def test_real_gf180_magic_same_artifact_routed_wire_rc_corrected_fringe_model(tmp_path):
+    """One real routed GDS, with independent detailed Magic and pijl RC."""
+    import hashlib
+    import importlib
+    import shutil
+    if shutil.which("magic") is None:
+        pytest.skip("Magic is not installed")
+    from pijl_silicon.extract.magic_acceptance import (
+        compare_routed_magic_rc, write_magic_rc_evidence)
+    from pijl_silicon.route import Point, RoutedNet, RouteResult, RoutingLayer
+    from pijl_silicon.route.gds import write_routed_gds
+    defio = importlib.import_module("pijl_silicon.io.def")
+    document = defio.parse("""VERSION 5.8 ;
+DESIGN wirepair ;
+UNITS DISTANCE MICRONS 2000 ;
+DIEAREA ( -2000 -2000 ) ( 6000 3000 ) ;
+PINS 4 ;
+- a0 + NET na + DIRECTION INPUT + USE SIGNAL + LAYER Metal1 + FIXED ( 0 0 ) N ;
+- a1 + NET na + DIRECTION OUTPUT + USE SIGNAL + LAYER Metal1 + FIXED ( 4000 0 ) N ;
+- b0 + NET nb + DIRECTION INPUT + USE SIGNAL + LAYER Metal1 + FIXED ( 0 560 ) N ;
+- b1 + NET nb + DIRECTION OUTPUT + USE SIGNAL + LAYER Metal1 + FIXED ( 4000 560 ) N ;
+END PINS
+END DESIGN""")
+    layers = (RoutingLayer("Metal1", 0, "HORIZONTAL", .56, 0, .23, .23),)
+    nets = (
+        RoutedNet("na", (("PIN", "a0"), ("PIN", "a1")),
+                  (Point(0, 0, 0), Point(0, 4000, 0))),
+        RoutedNet("nb", (("PIN", "b0"), ("PIN", "b1")),
+                  (Point(0, 0, 560), Point(0, 4000, 560))),
+    )
+    routed = RouteResult(document, "gf180mcu", 0, nets, layers, {})
+    process = pdk.load("gf180mcu")
+    write_routed_gds(routed, tmp_path / "wirepair.gds", process)
+    report = compare_routed_magic_rc(
+        routed, tmp_path / "wirepair.gds", process, tmp_path)
     assert report["comparisons_within_contract"] is True
     assert report["capacitance_contract_status"] == "within_existing_contract"
     assert report["resistance_contract_status"] == "within_existing_contract"
