@@ -61,6 +61,13 @@ def _liberty_supplies(library, graph) -> dict[str, int]:
     return supplies
 
 
+
+def _liberty_power_down(library, cell: str) -> dict[str, str]:
+    """Return power-down expressions from the selected cell's own Liberty pins."""
+    source = next(item for item in library.find("cell") if item.name == cell)
+    return {pin.name: expression for pin in source.find("pin")
+            if (expression := pin.get("power_down_function")) is not None}
+
 def check_sequential_cell(
     family: str,
     cell: str,
@@ -133,6 +140,7 @@ def check_sequential_cell(
         offset = 1
     result = simulate_events(
         graph, all_events, supplies=_liberty_supplies(library, graph),
+        power_down=_liberty_power_down(library, cell),
         event_order=sequential_event_order(part))
     errors.extend(result.diagnostics["errors"])
     initialization_rows = []
@@ -236,7 +244,8 @@ def check_cell(family: str, cell: str, *, pdk_root: str | None = None) -> dict[s
     # retained from a preceding vector is sequential stimulus, not a different
     # Liberty function (notably for tri-state outputs released after driving).
     result = simulate_events(
-        graph, events, supplies=_liberty_supplies(library, graph), reset=True)
+        graph, events, supplies=_liberty_supplies(library, graph),
+        power_down=_liberty_power_down(library, cell), reset=True)
     errors = list(result.diagnostics["errors"])
     rows = []
     for event, snapshot in zip(events, result.events):

@@ -1635,6 +1635,43 @@ def test_liberty_supplies_use_only_declared_rails():
         simulate_events(graph, [{"A": 0}], supplies=_liberty_supplies(empty, graph))
 
 
+def test_real_sky130_isowell_power_down_is_explicit_x():
+    """Liberty isolation masks retained switch charge, not ordinary X behavior."""
+    from pijl_silicon.sim.libcheck import _liberty_power_down, _load_part
+
+    cell = "sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_4"
+    graph = flatten(Netlist.load("sky130", root="/opt/pdks"), cell)
+    _, library, _ = _load_part("sky130", cell, "/opt/pdks")
+    power_down = _liberty_power_down(library, cell)
+    assert power_down == {"X": "(!LOWLVPWR+!VPWR+VGND)"}
+    fixed = {"VGND": 0, "VNB": 0, "VPB": 1}
+    nominal = fixed | {"LOWLVPWR": 1, "VPWR": 1}
+    disabled = fixed | {"LOWLVPWR": 0, "VPWR": 1}
+
+    # Positive controls: both binary enabled vectors and unrelated primary-X.
+    enabled = [simulate(graph, {"A": a}, supplies=nominal,
+                        power_down=power_down) for a in (0, 1, "X")]
+    assert all(result.ok for result in enabled)
+    assert [result.samples[0]["X"] for result in enabled] == ["0", "1", "X"]
+
+    # The exact isolation mismatch: the raw graph held A=1 high, but Liberty
+    # requires an explicit unknown for either data value while disabled.
+    isolated = [simulate(graph, {"A": a}, supplies=disabled,
+                         power_down=power_down) for a in (0, 1)]
+    assert all(result.ok for result in isolated)
+    assert [result.samples[0]["X"] for result in isolated] == ["X", "X"]
+    assert [result.events[0].nodes["X"].value for result in isolated] == ["X", "1"]
+
+    # Negative controls: without the independent Liberty mask the old raw
+    # behavior remains visible; disabling VPWR is isolation as well.
+    raw = [simulate(graph, {"A": a}, supplies=disabled) for a in (0, 1)]
+    assert [result.samples[0]["X"] for result in raw] == ["X", "1"]
+    high_rail_off = [simulate(graph, {"A": a},
+                              supplies=fixed | {"LOWLVPWR": 1, "VPWR": 0},
+                              power_down=power_down) for a in (0, 1)]
+    assert [result.samples[0]["X"] for result in high_rail_off] == ["X", "X"]
+
+
 @pytest.mark.slow
 def test_real_sky130_zero_capture_is_an_independent_liberty_property():
     """The capture stimulus follows next_state, not observed engine output."""

@@ -798,8 +798,45 @@ def _result(events: list[Snapshot]) -> SimulationResult:
     return SimulationResult(samples, states, good, diagnostics, events)
 
 
+def _apply_power_down(events: list[Snapshot], supply: Mapping[str, str],
+                        power_down: Mapping[str, str] | None,
+                        names: Mapping[str, str]) -> list[Snapshot]:
+    """Apply Liberty's output power-down semantics without altering raw nodes.
+
+    Charge retained in a disabled transistor graph is not a known logical
+    output.  Liberty's power_down_function explicitly makes that output X.
+    """
+    if not power_down:
+        return events
+    from ..cells.boolean import parse_expression
+
+    conditions = {name: value == "1" for name, value in supply.items()}
+    disabled = set()
+    for output, expression_text in power_down.items():
+        canonical = names.get(output.upper(), output)
+        try:
+            expression = parse_expression(expression_text)
+            missing = sorted(expression.names() - set(conditions))
+            if missing:
+                raise NetlistError(
+                    f"power_down_function for {canonical} has unbound supplies: {missing}")
+            if expression.evaluate(conditions):
+                disabled.add(canonical)
+        except (KeyError, ValueError) as error:
+            raise NetlistError(
+                f"invalid power_down_function for {canonical}: {expression_text!r}: {error}") from error
+    if not disabled:
+        return events
+    return [Snapshot(event.index, event.inputs,
+                     {name: ("X" if name in disabled else value)
+                      for name, value in event.outputs.items()},
+                     event.nodes, event.iterations, event.converged, event.error)
+            for event in events]
+
+
 def simulate(graph: CellGraph, inputs: Mapping[str, bool | int | str], *,
              supplies: Mapping[str, bool | int | str] | None = None,
+             power_down: Mapping[str, str] | None = None,
              max_iterations: int = 1000) -> SimulationResult:
     """Settle one input event, preserving X/Z and convergence diagnostics."""
     supply = dict(supplies or {})
@@ -812,11 +849,13 @@ def simulate(graph: CellGraph, inputs: Mapping[str, bool | int | str], *,
     canonical_supply = {names.get(name.upper(), name): value for name, value in supply.items()}
     engine = SwitchSimulator(graph, power=canonical_supply, max_iterations=max_iterations)
     canonical_drive = {names.get(name.upper(), name): value for name, value in drive.items()}
-    return _result(engine.run([canonical_drive]))
+    return _result(_apply_power_down(
+        engine.run([canonical_drive]), engine._supply, power_down, names))
 
 
 def simulate_events(graph: CellGraph, vectors: Iterable[Mapping[str, bool | int | str]], *,
                     supplies: Mapping[str, bool | int | str] | None = None,
+                    power_down: Mapping[str, str] | None = None,
                     reset: bool = False, max_iterations: int = 1000,
                     event_order: EventOrder | None = None) -> SimulationResult:
     """Run ordered events, retaining charge unless reset is requested."""
@@ -841,4 +880,4 @@ def simulate_events(graph: CellGraph, vectors: Iterable[Mapping[str, bool | int 
     for index, event in enumerate(events):
         events[index] = Snapshot(index, event.inputs, event.outputs, event.nodes,
                                  event.iterations, event.converged, event.error)
-    return _result(events)
+    return _result(_apply_power_down(events, engine._supply, power_down, names))
