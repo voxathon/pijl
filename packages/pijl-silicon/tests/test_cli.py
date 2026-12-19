@@ -57,7 +57,7 @@ def test_routed_oracle_refuses_existing_requested_and_cache_paths(tmp_path, monk
         _oracle_workdir(existing)
 
     requested = tmp_path.joinpath(*(("cache-key-" + "y" * 30,) * 12)) / "work"
-    cache = tmp_path / "short-cache"
+    cache = Path("/tmp")
     monkeypatch.setattr("pijl_silicon.cli.tempfile.gettempdir", lambda: str(cache))
     _, first = _oracle_workdir(requested)
     _, second = _oracle_workdir(requested)
