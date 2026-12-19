@@ -280,7 +280,7 @@ missing lists for all three PDKs are empty. The prohibited GF180
 
 ## Fresh pijl on main cfad87ece1 — cached-only GF180 complete checkpoint
 
-`current_main/gf180mcu_progress.json` is a new, separate evidence stream: it
+`main_cfad87ece1/gf180mcu_progress.json` is a new, separate evidence stream: it
 never launches Magic, reads the existing fail-closed Magic-only cache, and
 recomputes pijl through the unchanged `core.compare_cell` exact comparator.
 The product source is recorded by full file hashes and main
@@ -308,7 +308,7 @@ python -m pijl_silicon.drc.sweep.cached_cli run --pdk-root /opt/pdks \
 
 ## Fresh pijl on main cfad87ece1 — cached-only sky130 complete checkpoint
 
-`current_main/sky130_progress.json` covers all 446/446 installed sky130 cells.
+`main_cfad87ece1/sky130_progress.json` covers all 446/446 installed sky130 cells.
 Magic valid 446, pijl valid 446, exact count+location agreement 446, explicit
 RED 0, unknown/failure 0; Magic violations 11543 and pijl violations 11543.
 There are no ranked mismatch groups. The single completing invocation used 56
@@ -321,7 +321,7 @@ remains at this checkpoint.
 
 ## Complete 759-cell cached-only current-main evidence
 
-`current_main/ledger.json` is the deterministic final aggregate for exact main
+`main_cfad87ece1/ledger.json` is the deterministic final aggregate for exact main
 `cfad87ece1991e78b2c1eda28f5651f0822ac0c3`. It binds all 86 non-sweep product
 and comparator Python files (aggregate SHA256
 `4ecd46f9273fb4b759404d50cf8f901516d10ac316e83c138f1c0b66bc5ac3a0`), the
@@ -357,3 +357,16 @@ python -m pijl_silicon.drc.sweep.cached_cli finalize --pdk-root /opt/pdks \
 This is a bounded evidence recomputation, not a stage, parity, score, frozen
 fixture or PROCTOR SIGN-OFF claim. The GF180 `inv_1 output_slew` prohibition
 was not touched, and no product DRC or frozen artifact was changed.
+
+## Evidence-stream archive before main 778c4bd3b4 regeneration
+
+The complete prior cached-only stream formerly at `current_main/` is preserved
+byte-for-byte at `main_cfad87ece1/`; its ledger and every checkpoint continue
+to identify main `cfad87ece1991e78b2c1eda28f5651f0822ac0c3` and source
+`4ecd46f9273fb4b759404d50cf8f901516d10ac316e83c138f1c0b66bc5ac3a0`.
+It is not relabeled as current. A separate new `current_main/` stream will be
+recomputed for exact main `778c4bd3b45f13911f2245d65b0ef21f703effc5`, whose
+86-file product/comparator fingerprint is
+`67a026dec6651a744c4ded3f715601a7e70e03e44ab09f5b4d66e2abccc89813`.
+The preserved fail-closed Magic cache and identities are shared read-only
+inputs; no Magic launch is permitted in this regeneration.
