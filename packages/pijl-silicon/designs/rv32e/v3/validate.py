@@ -59,42 +59,67 @@ def one(ins,pc=0,regs=None,data=None):
     n.settle(clk=0,rst=0,instruction=ins,dmem_rdata=int.from_bytes(blob[address:address+4],'little'))
     return n,ids
 
+def check_store(out,event,where):
+    require(out['data_addr']==event.mem_address,f'{where} data_addr: got {out["data_addr"]:#x} expected {event.mem_address:#x}')
+    require(out['data_wmask']==((1<<event.mem_size)-1)<<(event.mem_address&3),f'{where} data_wmask')
+    for lane in range(4):
+        if out['data_wmask']>>lane&1:
+            got=out['data_wdata']>>(8*lane)&255; want=event.mem_data>>(8*(lane-(event.mem_address&3)))&255
+            require(got==want,f'{where} store data lane {lane}: got {got:#x} expected {want:#x}')
+
+def check_preedge(out,event,where):
+    expected={'pc':event.pc,'next_pc':event.next_pc,'retire_we':int(bool(event.rd)),'retire_addr':event.rd,'retire_data':event.rd_data,'data_we':int(event.mem_data is not None)}
+    for k,want in expected.items():
+        require(out[k]==want,f'{where} {k}: got {out[k]:#x} expected {want:#x}')
+    if event.mem_data is not None: check_store(out,event,where)
+
+def apply_store(out,event,data,where):
+    check_store(out,event,where)
+    base=event.mem_address&~3
+    require(base+4<=len(data),f'{where} out-of-image store word {base:#x}')
+    for lane in range(4):
+        if out['data_wmask']>>lane&1:
+            data[base+lane]=out['data_wdata']>>(8*lane)&255
+
+def check_memory(data,rm,where):
+    require(data==rm.memory,f'{where} memory mismatch {data.hex()} != {rm.memory.hex()}')
+
+def check_postedge(n,rm,ids,hid,where):
+    require(n.state[ids[0]]==rm.pc,f'{where} PC: {n.state[ids[0]]:#x}!={rm.pc:#x}')
+    for i in range(1,16): require(n.state[ids[i]]==rm.regs[i],f'{where} x{i}: {n.state[ids[i]]:#x}!={rm.regs[i]:#x}')
+    require(rm.regs[0]==0,f'{where} reference x0 nonzero')
+    require(n.state[hid]==int(rm.halted),f'{where} halt state')
+
+def check_halt_output(value,rm,where):
+    require(value==int(rm.halted),f'{where} halt output: got {value} expected {int(rm.halted)}')
+
 def differential():
     d=g.images(); program=d['program.json']['words']; initial=bytes(d['memory.json']['bytes']); rm=ref.Machine(b''.join(w.to_bytes(4,'little') for w in program),initial); n=fresh(); data=bytearray(initial); ids=state_ids(); hid=next(c['id'] for c in doc()['cells'] if c['kind']=='REG' and c['width']==1)
     for cycle in range(200):
+        where=f'cycle {cycle} pc={rm.pc:#x}'
         ins=program[rm.pc//4] if rm.pc//4<len(program) else 0
         is_load=ins&0x7f==0x03; is_store=ins&0x7f==0x23
         n.settle(clk=0,rst=0,instruction=ins,dmem_rdata=0); a=n.read('data_addr')&~3
         # The data address is meaningful only for an actual memory operation.
         if is_load or is_store:
-            require(a+4<=len(data),f'out of image data address {a} at cycle {cycle} pc={rm.pc:#x}')
+            require(a+4<=len(data),f'out of image data address {a} at {where}')
             rdata=int.from_bytes(data[a:a+4],'little')
         else:
             rdata=0
         n.settle(clk=0,rst=0,instruction=ins,dmem_rdata=rdata); out=n.outputs(); event=rm.step()
-        expected={'pc':event.pc,'next_pc':event.next_pc,'retire_we':int(bool(event.rd)),'retire_addr':event.rd,'retire_data':event.rd_data,'data_we':int(event.mem_data is not None),'data_addr':event.mem_address or 0,'data_wdata':event.mem_data or 0}
-        # data address/data output are only meaningful for stores.
-        for k in ('pc','next_pc','retire_we','retire_addr','retire_data','data_we'):
-            require(out[k]==expected[k],f'cycle {cycle} pc={event.pc:#x} {k}: got {out[k]:#x} expected {expected[k]:#x}')
+        check_preedge(out,event,where)
         if event.mem_data is not None:
-            require(out['data_addr']==event.mem_address and out['data_wmask']==((1<<event.mem_size)-1)<<(event.mem_address&3),f'store mask cycle {cycle}')
-            for lane in range(4):
-                if out['data_wmask']>>lane&1:
-                    got=out['data_wdata']>>(8*lane)&255; want=event.mem_data>>(8*(lane-(event.mem_address&3)))&255
-                    require(got==want,f'store data cycle {cycle} lane {lane}')
-                    data[(event.mem_address & ~3)+lane]=got
+            apply_store(out,event,data,where)
+            check_memory(data,rm,where+' after store')
         n.settle(clk=1,rst=0,instruction=ins,dmem_rdata=rdata); n.rising_edge()
-        require(n.state[ids[0]]==rm.pc,f'post-edge cycle {cycle} PC: {n.state[ids[0]]:#x}!={rm.pc:#x}')
-        for i in range(1,16): require(n.state[ids[i]]==rm.regs[i],f'post-edge cycle {cycle} x{i}: {n.state[ids[i]]:#x}!={rm.regs[i]:#x}')
-        require(rm.regs[0]==0,f'post-edge cycle {cycle} reference x0 nonzero')
-        require(n.state[hid]==int(rm.halted),f'post-edge halt cycle {cycle}')
+        check_postedge(n,rm,ids,hid,'post-edge '+where)
         n.settle(clk=0,rst=0,instruction=ins,dmem_rdata=rdata)
-        require(n.read('halted')==int(rm.halted),f'post-edge halt output cycle {cycle}')
+        check_halt_output(n.read('halted'),rm,'post-edge '+where)
         if event.halted: break
     else: raise AssertionError('step bound 200')
-    require(data==rm.memory,f'memory mismatch {data.hex()} != {rm.memory.hex()}')
+    check_memory(data,rm,'final')
     require(rm.reason=='ebreak' and rm.retired==87,f'events/reason {rm.retired} {rm.reason}')
-    return f'{cycle+1} events, {len(ids)+1} REG states/event, full 32-byte memory'
+    return f'{cycle+1} events, {len(ids)+1} REG states/event, full 32-byte memory after every store'
 def reset_halt():
     n=fresh(); n.settle(clk=0,rst=1,instruction=0,dmem_rdata=0);n.rising_edge()
     n.settle(clk=0,rst=0,instruction=0x13,dmem_rdata=0)
@@ -123,6 +148,9 @@ def directed_words():
            (g.enc_r(0,3,2,6,4),{2:0x55,3:0xff}),
            (g.enc_r(0,3,2,7,4),{2:0x55,3:0xff}),
            (g.enc_r(0,3,0,0,0),{3:0xffffffff})]
+    for f3,left,right in ((1,1,2),(4,0xffffffff,1),(5,1,0xffffffff),(6,1,0xffffffff),(7,0xffffffff,1)):
+        cases.append((g.enc_b(8,2,1,f3),{1:left,2:right}))
+        cases.append((g.enc_b(8,2,1,f3),{1:right,2:left}))
     for ins,regs in cases:
         n,ids=one(ins,regs=regs); rm=ref.Machine(ins.to_bytes(4,'little')+bytes(60),bytes(64),regs=[regs.get(i,0) for i in range(16)]);e=rm.step()
         require(n.read('next_pc')==e.next_pc and n.read('retire_data')==e.rd_data and n.read('retire_we')==int(bool(e.rd)),f'{ins:08x}: {n.outputs()} vs {e}')
@@ -151,30 +179,54 @@ def directed_memory():
         require(n.read('data_addr')==offset,f'{ins:08x} effective address {n.read("data_addr")} != {offset}')
         require(n.read('retire_we')==int(bool(e.rd)) and n.read('retire_addr')==e.rd and n.read('retire_data')==e.rd_data,f'{ins:08x} load result {n.read("retire_data"):#x} != {e.rd_data:#x}')
         require(n.read('data_we')==int(e.mem_data is not None),f'{ins:08x} data_we')
-        if is_store:
-            require(n.read('data_wmask')==((1<<e.mem_size)-1)<<(e.mem_address&3),f'{ins:08x} store mask')
-            for lane in range(4):
-                if n.read('data_wmask')>>lane&1:
-                    got=n.read('data_wdata')>>(8*lane)&255; want=e.mem_data>>(8*(lane-(e.mem_address&3)))&255
-                    require(got==want,f'{ins:08x} store lane {lane}')
+        actual=bytearray(blob)
+        if is_store: apply_store(n.outputs(),e,actual,f'{ins:08x} directed store')
+        check_memory(actual,rm,f'{ins:08x} directed memory/sentinels')
         n.settle(clk=1,rst=0,instruction=ins,dmem_rdata=int.from_bytes(blob[offset&~3:(offset&~3)+4],'little'));n.rising_edge()
         require(n.state[ids[0]]==rm.pc and all(n.state[ids[i]]==rm.regs[i] for i in range(1,16)),f'{ins:08x} post-edge memory state')
     return f'{len(cases)} independent aligned load/store cases with address, mask, data and post-edge state'
 def negative_words():
-    words=[0,0x0080086f,0x00000817,0x02001093,0x02000033,0x00002067,0x00003003,0x00003023,0x02000033,0x00003063,0x00001073]
+    words=[0,0x0080086f,0x00000817,0x02001093,0x02000033,0x00002067,0x00003003,0x00003023,0x00003063,0x00001073,
+           g.enc_i(1,0,1,1,0x03),g.enc_i(2,0,2,1,0x03),
+           g.enc_s(1,0,0,1),g.enc_s(2,0,0,2),
+           g.enc_b(2,0,0,0),g.enc_j(2,1),g.enc_i(2,0,0,1,0x67)]
     for ins in words:
-        n,_=one(ins); rm=ref.Machine(ins.to_bytes(4,'little')+bytes(60),bytes(64));e=rm.step();require(e.halted,f'reference accepted {ins:08x}')
-        require(not n.read('retire_we') and not n.read('data_we'),f'illegal pre-edge write {ins:08x}')
+        n,ids=one(ins); rm=ref.Machine(ins.to_bytes(4,'little')+bytes(60),bytes(64));e=rm.step();require(e.halted,f'reference accepted {ins:08x}')
+        require(not n.read('retire_we') and not n.read('data_we'),f'illegal/misaligned pre-edge write {ins:08x}')
         n.settle(clk=1,rst=0,instruction=ins,dmem_rdata=0);n.rising_edge();n.settle(clk=0,rst=0,instruction=ins,dmem_rdata=0)
         require(n.read('halted') and not n.read('retire_we') and not n.read('data_we'),f'netlist accepted {ins:08x}')
-    return f'{len(words)} illegal/misaligned controls'
+        require(n.read('pc')==0 and all(n.state[ids[i]]==0 for i in range(1,16)),f'trap changed architectural state {ins:08x}')
+    return f'{len(words)} illegal/misaligned controls (including LH/LW/SH/SW and taken branch/JAL/JALR targets)'
 def injected_controls():
-    # Independent checker mutations: each intentionally disagrees with a known-good event.
-    base={'pc':0,'next_pc':4,'retire_we':1,'retire_addr':2,'retire_data':0x80000000,'data_we':0,'data_addr':0,'data_wdata':0,'data_wmask':0,'halted':0}
-    for key in ('next_pc','retire_data','data_we','data_wmask','halted'):
-        bad=base.copy();bad[key]^=1;require(any(bad[k]!=base[k] for k in base),f'mutation {key} escaped')
-    bad=base.copy();bad['next_pc']+=4;require(bad['next_pc']!=base['next_pc'],'branch mutation escaped')
-    sig=0xc0de0001;require((sig^1)!=sig,'signature mutation escaped');return '7 deterministic checker mutations'
+    def must_reject(label,fn):
+        try: fn()
+        except AssertionError: return
+        raise AssertionError(f'{label} escaped the real differential checker')
+    initial=bytearray(range(32)); ins=g.enc_s(0,8,0,2); regs={8:0x80ff7f01}
+    n,ids=one(ins,regs=regs,data=bytes(initial)); out=n.outputs()
+    rm=ref.Machine(ins.to_bytes(4,'little')+bytes(60),bytes(initial),regs=[regs.get(i,0) for i in range(16)]); event=rm.step()
+    check_preedge(out,event,'mutation known-good')
+    for key in ('pc','next_pc','retire_we','retire_addr','retire_data','data_we','data_addr','data_wdata','data_wmask'):
+        bad=out.copy();bad[key]^=1
+        must_reject('output '+key,lambda bad=bad:check_preedge(bad,event,'injected output'))
+    data=bytearray(initial);apply_store(out,event,data,'mutation known-good store')
+    check_memory(data,rm,'mutation known-good memory')
+    require(data[4:]==initial[4:],'known-good store changed unmodified-memory sentinel')
+    n.settle(clk=1,rst=0,instruction=ins,dmem_rdata=int.from_bytes(initial[:4],'little'));n.rising_edge()
+    ids=state_ids();hid=next(c['id'] for c in doc()['cells'] if c['kind']=='REG' and c['width']==1)
+    check_postedge(n,rm,ids,hid,'mutation known-good state')
+    n.settle(clk=0,rst=0,instruction=ins,dmem_rdata=0);check_halt_output(n.read('halted'),rm,'mutation known-good halt output')
+    must_reject('halted output',lambda:check_halt_output(n.read('halted')^1,rm,'injected halt output'))
+    for label,cid in (('PC state',ids[0]),('x1 state',ids[1]),('halt state',hid)):
+        old=n.state[cid];n.state[cid]=old^1
+        must_reject(label,lambda:check_postedge(n,rm,ids,hid,'injected state'))
+        n.state[cid]=old
+    for index in (0,31):
+        old=data[index];data[index]=old^1
+        must_reject(f'memory byte {index}',lambda:check_memory(data,rm,'injected memory'))
+        data[index]=old
+    check_memory(data,rm,'restored mutation memory')
+    return '15 injected output/state/memory faults through real differential comparisons; known-good and untouched sentinels retained'
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--json',type=Path);args=ap.parse_args()
     record('reference','self_check',ref_self);record('reference','data_bytes_cli',data_cli)
