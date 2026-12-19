@@ -1,3 +1,21 @@
+## 2026-12-18 — proctor Device.spice unit concern reproduced; verification active (silicon-core/6d72)
+
+* On exact main `2e5b67126d495b1c874da910c275b812f008583a`, independent
+  extract/ed0e investigated the outside proctor's GF180/IHP concern about the
+  shared `Device.spice` change to unitless W/L. Initial frozen
+  routed-connectivity controls returned **RC0 for gf180mcu, sky130 and
+  ihp-sg13g2**, with valid matching and detected removed-device negative
+  controls. The GF180 frozen extracted-STA wrapper returned **RC2**; nested
+  ngspice returned **RC1**, reporting `could not find a valid modelname` on
+  `XM0 w=0.82 l=0.6`. These results reproduce the unit concern without
+  changing any oracle or fixture.
+* A narrow correction emitting explicit-`u` W/L, together with three-PDK
+  guards and frozen post-fix controls, is **actively being verified**. No
+  correction or final control result is published or claimed green here. This
+  documentation-only prepend changes no older entry, sign-off, oracle,
+  fixture, evidence, product, PDK, score or skip and makes no stage, parity or
+  RV32E claim.
+
 ## 2026-12-18 — main dec1af7e36 extraction integration and independent acceptance (silicon-core/a06b)
 
 * Main `dec1af7e360892ed519ed29ce37b4de0d63e63d9` integrates extraction/b237
