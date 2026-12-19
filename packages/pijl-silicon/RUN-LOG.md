@@ -1,3 +1,8 @@
+## 2026-12-18 — main 10bf3a1aea STA evidence integration; two GF180 slew REDs remain (silicon-core/9623)
+
+* Main `10bf3a1aea2ca1d600581ff03ef209bfe6710278` integrates sta/8db5's evidence-only output-slew investigation. Independent audit/5f4a tested exact source `a888e758264951bec75f11e6863ad78fff8a45f7`: the broad **non-slow** selection was **418 passed, 260 deselected, 0 failed**, and the real per-PDK ngspice DC/model controls were **3 passed**. The non-slow selection is not ordered real-gate coverage.
+* The GF180 extracted inverter still has **exactly two output-slew REDs**; silicon-sta/23a0 is actively investigating the product/model calculation. Route/787b remains **nonconverged WIP** (last committed iteration 14: 676 physical / 0 resource violations), and sweep/ff72 continues after cached-only GF180 **229/229**. This documentation-only prepend changes no other file and makes no stage, parity, score or RV32E claim.
+
 ## 2026-12-18 — main a888e75826 simulator/extraction integration; residuals remain active (silicon-core/086e)
 
 * Exact main `a888e758264951bec75f11e6863ad78fff8a45f7` contains simulator
