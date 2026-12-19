@@ -207,10 +207,50 @@ def test_actual_place_output_keeps_pin_geometry_through_route(tmp_path):
     routed_def = tmp_path / "routed.def"
     report = route_file(placed_path, silicon_pdk, seed=0,
                         def_output=routed_def)
-    assert report.metrics["routed_nets"] == len(placed.nets)
+    # The router must make real physical LEF POWER/GROUND terminals explicit.
+    # gf180mcu's inverter has VDD and VSS on routed Metal1, so the routed DEF
+    # contains the two original signal nets plus two real supply nets.  Never
+    # hide those unions behind the pre-route signal-only ``placed.nets`` view.
+    signal_nets = {net["name"] for net in placed.nets}
+    supply_nets = {"VDD", "VSS"}
+    assert signal_nets.isdisjoint(supply_nets)
+    assert len(signal_nets) == 2
+    assert report.metrics["routed_nets"] == len(signal_nets) + len(supply_nets)
     assert report.metrics["unrouted_nets"] == 0
     routed = defio.read(routed_def)
-    assert len(routed.pins) == len(placed.pins)
+    assert {net.name for net in routed.nets} == signal_nets | supply_nets
+    net_by_name = {net.name: net for net in routed.nets}
+    for supply in sorted(supply_nets):
+        words = defio.DEFDocument._words(net_by_name[supply].statement)
+        assert ("PIN", supply) in net_by_name[supply].connections
+        assert ("inverter/3", supply) in net_by_name[supply].connections
+        use = words.index("USE")
+        expected_use = "POWER" if supply == "VDD" else "GROUND"
+        assert words[use + 1] == expected_use
+        assert "ROUTED" in words
+
+    # Original top pins keep their placed geometry and placement.  The router
+    # additionally emits one DIEAREA-edge external port per real supply net;
+    # these preserve the physical return/supply path instead of dropping it.
+    placed_by_name = {pin["name"]: pin for pin in placed.pins}
+    routed_by_name = {pin.name: pin for pin in routed.pins}
+    assert set(routed_by_name) == set(placed_by_name) | supply_nets
+    for name, pin in placed_by_name.items():
+        assert routed_by_name[name].name == pin["name"]
+        assert routed_by_name[name].direction == pin["direction"]
+    die_x0, die_y0, _die_x1, die_y1 = placed.die_area
+    for supply in sorted(supply_nets):
+        pin = routed_by_name[supply]
+        assert pin.net == supply
+        assert pin.direction == "INOUT"
+        expected_use = "POWER" if supply == "VDD" else "GROUND"
+        assert pin.value("USE") == expected_use
+        assert pin.value("LAYER") == "Metal1"
+        words = defio.DEFDocument._words(pin.statement)
+        placed_at = words.index("PLACED")
+        x, y = int(words[placed_at + 2]), int(words[placed_at + 3])
+        assert x == die_x0
+        assert die_y0 <= y <= die_y1
     assert all("PLACED" in defio.DEFDocument._words(p.statement)
                for p in routed.pins)
     assert defio.dumps(defio.parse(defio.dumps(routed))) == defio.dumps(routed)
