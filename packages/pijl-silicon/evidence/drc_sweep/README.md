@@ -318,3 +318,42 @@ Use the GF180 command above with `--family sky130` to validate/resume this exact
 source checkpoint. Historical mismatch rows remain preserved separately and
 are not rewritten. Evidence only, not a stage/parity/sign-off claim. IHP 0/84
 remains at this checkpoint.
+
+## Complete 759-cell cached-only current-main evidence
+
+`current_main/ledger.json` is the deterministic final aggregate for exact main
+`cfad87ece1991e78b2c1eda28f5651f0822ac0c3`. It binds all 86 non-sweep product
+and comparator Python files (aggregate SHA256
+`4ecd46f9273fb4b759404d50cf8f901516d10ac316e83c138f1c0b66bc5ac3a0`), the
+unchanged exact comparator path and all three preserved Magic cache identities.
+Its own SHA256 is `ad061808143493fdec21bd87b8e30ee8a1cc2c63e97fa8facb35387007b7ebf9`;
+a second `finalize` produced the identical file. No Magic process was launched.
+
+| PDK | complete | Magic valid | pijl valid | exact count+location | RED | unknown/failure | Magic / pijl violations |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| gf180mcu | 229/229 | 229 | 229 | 229 | 0 | 0 | 0 / 0 |
+| sky130 | 446/446 | 446 | 446 | 446 | 0 | 0 | 11543 / 11543 |
+| ihp-sg13g2 | 84/84 | 84 | 84 | 84 | 0 | 0 | 0 / 0 |
+| **total** | **759/759** | **759** | **759** | **759** | **0** | **0** | **11543 / 11543** |
+
+The ranked current-main mismatch ledger is empty; all historical rows and REDs
+remain preserved separately. IHP's 11-chunk invocation took
+217.89316349301953 s; fresh-pijl cell durations sum to 215.37933173190686 s.
+Across the three PDKs fresh-pijl durations sum to 1938.8041577158729 s. These
+are not unique end-to-end wall times because the GF180 first/resume invocations
+overlap in their accounting. There are 759 source-bound cell checkpoints and
+96 chunk checkpoints. Stale product source, cache identity, result digest or
+chunk contents fail closed. Final focused controls: 8 passed in 0.87 s.
+
+Finalize exactly from `packages/pijl-silicon`:
+
+```sh
+PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:oracle \
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 uv run --no-project --with numpy \
+python -m pijl_silicon.drc.sweep.cached_cli finalize --pdk-root /opt/pdks \
+--evidence evidence/drc_sweep --main-sha cfad87ece1991e78b2c1eda28f5651f0822ac0c3
+```
+
+This is a bounded evidence recomputation, not a stage, parity, score, frozen
+fixture or PROCTOR SIGN-OFF claim. The GF180 `inv_1 output_slew` prohibition
+was not touched, and no product DRC or frozen artifact was changed.
