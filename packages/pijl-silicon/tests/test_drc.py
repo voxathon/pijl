@@ -1321,6 +1321,37 @@ def test_copyup_cycle_without_accumulated_paint_still_fails_closed():
     assert resolver.partial_geometry == {}
 
 
+def test_width_run_merging_does_not_mutate_live_dictionary_iteration():
+    # A sky130 routed inverter exposed three aligned, narrow maximal runs:
+    # merging the later runs popped them while items() was still iterating.
+    # Exercise the primitive directly so its scan grid retains all three runs.
+    rule = drc.Rule("W", "width", ("m",), 150, message="width")
+    vertical = np.array([
+        [0, 0, 100, 100], [0, 100, 100, 200], [0, 200, 100, 300],
+    ], dtype=np.int64)
+    assert [(v["box"], v["value"]) for v in
+            drc.engine._width_deficit_tiles(rule, vertical)] == [
+        ([100, 0, 150, 300], 100),
+    ]
+    horizontal = np.array([
+        [0, 0, 100, 100], [100, 0, 200, 100], [200, 0, 300, 100],
+    ], dtype=np.int64)
+    assert [(v["box"], v["value"]) for v in
+            drc.engine._width_deficit_tiles(rule, horizontal)] == [
+        ([300, 0, 350, 100], 100),
+    ]
+
+    # The snapshot changes no width decision: an unmerged narrow control still
+    # fails at the same positive-edge deficit, and exact minimum width passes.
+    single = np.array([[0, 0, 100, 300]], dtype=np.int64)
+    assert [(v["box"], v["value"]) for v in
+            drc.engine._width_deficit_tiles(rule, single)] == [
+        ([100, 0, 150, 300], 100),
+    ]
+    passing = np.array([[0, 0, 150, 300]], dtype=np.int64)
+    assert drc.engine._width_deficit_tiles(rule, passing) == []
+
+
 def test_width_does_not_fragment_wide_cross_at_manhattan_t_join():
     # Every short 200-high strip outside the stem is a violation, while the
     # full-width material spanning the stem is retained.  The old per-strip

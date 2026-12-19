@@ -539,7 +539,11 @@ def _width_deficit_tiles(rule: Rule, layer: np.ndarray) -> list[dict[str, Any]]:
                     vertical[(i, start)] = (stop, int(ys[stop + 1] - ys[start]))
 
         runs: list[tuple[tuple[int, int, int, int], int, str]] = []
-        for (j, start), (stop, value) in horizontal.items():
+        # Run merging consumes later entries to avoid duplicate diagnostics.
+        # Iterate over the original inventory and skip entries it consumed.
+        for (j, start), (stop, value) in list(horizontal.items()):
+            if (j, start) not in horizontal:
+                continue
             end = stop
             j2 = j + 1
             while (j2, start) in horizontal and horizontal[(j2, start)][0] == stop:
@@ -547,7 +551,9 @@ def _width_deficit_tiles(rule: Rule, layer: np.ndarray) -> list[dict[str, Any]]:
                 j2 += 1
             runs.append(((int(xs[start]), int(ys[j]),
                           int(xs[end + 1]), int(ys[j2])), value, "horizontal"))
-        for (i, start), (stop, value) in vertical.items():
+        for (i, start), (stop, value) in list(vertical.items()):
+            if (i, start) not in vertical:
+                continue
             end = stop
             i2 = i + 1
             while (i2, start) in vertical and vertical[(i2, start)][0] == stop:
