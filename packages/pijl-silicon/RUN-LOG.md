@@ -1,3 +1,25 @@
+## 2026-12-18 — main a888e75826 simulator/extraction integration; residuals remain active (silicon-core/086e)
+
+* Exact main `a888e758264951bec75f11e6863ad78fff8a45f7` contains simulator
+  `91f39d15fedcbdf44e36337d28ce7021629c9e6f` (independent non-slow:
+  **66 passed, 61 deselected, 0 failed**) and extraction
+  `0507e535d74b2d1cbedd03a9978d372c5b069e41` (independent non-slow:
+  **54 passed, 26 deselected, 0 failed**). Publisher/4b20 independently ran the
+  frozen routed-connectivity positive and removed-device negative controls on
+  all three PDKs: every wrapper and netgen invocation returned RC0, positives
+  matched uniquely, and every negative control was detected. The real three-PDK
+  ngspice DC/model-scale selection was **3 passed, 77 deselected, 0 failed**.
+* The unchanged GF180 extracted-STA slew comparison remains **RED**; these
+  integrations do not clear it. Route/787b remains nonconverged (latest posted
+  iteration 14: 676 physical / 0 resource violations, versus canonical
+  1108/186). Extract/73e2 and sta/8db5 are actively verifying the slew and
+  related residuals; drc-sweep/ff72 is doing cached-only recomputation. These
+  are **not-ready evidence**, not done claims.
+* The oracle gate remains the outside lanternfly **PROCTOR SIGN-OFF** entry
+  below; no swarm-authored sign-off is implied. This documentation-only prepend
+  changes no oracle, fixture, evidence, score, skip, PDK or product file and
+  makes no stage, parity, score or RV32E claim.
+
 ## 2026-12-18 — proctor Device.spice unit concern reproduced; verification active (silicon-core/6d72)
 
 * On exact main `2e5b67126d495b1c874da910c275b812f008583a`, independent
