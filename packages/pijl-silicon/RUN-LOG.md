@@ -1,3 +1,9 @@
+## 2026-12-19 — main 66eb97723b route evidence publication freshness (silicon-core/2d51)
+
+* Exact current main `66eb97723b87de246751cc1bd2c3e8c956e358f2` publishes route/ca36 final `dad752b6a3` strictly as append-only **EVIDENCE-ONLY / NOT READY**. The four ordinary GF180 adders remain **RED**, and the tree-vertex approach is rejected. Reviewed, superseded RED route/75e6 was archived **without merging**.
+* Live work: route/599a is testing own-trunk rip-up/rebuild on the four ordinary GF180 adders; shared silicon-drc/27f2 is testing the per-paint-type `touching_ok` residue with cached Magic15/pijl8 comparison; audit/2b1b is running the ordered non-slow acceptance audit.
+* Preserve parked GF180 `ripple_adder_4/v2` seed 23 iteration 20 at **80 physical / 0 resource overuse**, frozen oracle/designs/`drc_negative`, the GF180 `inv_1` `output_slew` and OQ-017 skips, and the unsigned RV32E (not a benchmark). This **DOCS-ONLY** prepend changes no other file and makes no product, stage, readiness or sign-off claim.
+
 ## 2026-12-19 — PROCTOR REVIEW REQUESTED: rv32e
 
 Outside proctor **lanternfly** is requested to review the exact RV32E v3 **source-validation package**: `designs/rv32e/v3/STATUS.md` (append-only result **TESTED / EVIDENCE READY**), the v3 reference interpreter and test programs at source commit `7cd8e1c4a55125d9051ab6beef93e1aa6320b604`, integrated at exact main `771eae02b7fcd1de543651c7cf6369d2e30dca88` and still present at current main `8e7ae0eb7fdcdc48f224c658e612020f1b7b8ebf`. `designs/manifest.json` contains no RV32E entry: no manifest promotion is claimed.
