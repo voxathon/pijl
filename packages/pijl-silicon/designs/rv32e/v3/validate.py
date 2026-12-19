@@ -20,8 +20,10 @@ def ref_self():
     j=[x for x in e if x.instruction&0x7f==0x67]; require(len(j)==1 and j[0].next_pc==d['program.json']['labels']['after_jalr'] and j[0].rd_data==j[0].pc+4,f"JALR {j}")
     return f"{len(e)} events, pc={m.pc}, x1=0, signature=0xc0de0001, JALR={j[0].next_pc}"
 def data_cli():
-    with tempfile.TemporaryDirectory() as t:
-        p=Path(t)/'trace.json'; cp=subprocess.run([sys.executable,str(HERE/'reference.py'),str(HERE/'program.json'),'--data',str(HERE/'memory.json'),'--trace',str(p)],capture_output=True,text=True)
+    with tempfile.TemporaryDirectory(prefix='rv32e-v3-cli-') as t:
+        out=Path(t)/'images'; cp=subprocess.run([sys.executable,str(HERE/'generate.py'),'--write','--output',str(out)],capture_output=True,text=True)
+        require(cp.returncode==0,cp.stderr or cp.stdout)
+        p=Path(t)/'trace.json'; cp=subprocess.run([sys.executable,str(HERE/'reference.py'),str(out/'program.json'),'--data',str(out/'memory.json'),'--trace',str(p)],capture_output=True,text=True)
         require(cp.returncode==0,cp.stderr or cp.stdout); d=json.loads(p.read_text()); require(d['reason']=='ebreak','CLI not EBREAK'); return cp.stdout.strip()
 def build_doc():
     with tempfile.TemporaryDirectory(prefix='rv32e-v3-validate-') as t:
@@ -112,7 +114,7 @@ def directed_words():
         for i in range(1,16): require(n.state[ids[i]]==rm.regs[i],f'{ins:08x} post-edge x{i}')
     return f'{len(cases)} directed words with post-edge state'
 def negative_words():
-    words=[0,0x0080086f,0x00000817,0x02001093,0x02000033,0x00002067,0x00003003,0x00003023,0x02000033,0x00003063,0x0000100f]
+    words=[0,0x0080086f,0x00000817,0x02001093,0x02000033,0x00002067,0x00003003,0x00003023,0x02000033,0x00003063,0x00001073]
     for ins in words:
         n,_=one(ins); rm=ref.Machine(ins.to_bytes(4,'little')+bytes(60),bytes(64));e=rm.step();require(e.halted,f'reference accepted {ins:08x}')
         require(not n.read('retire_we') and not n.read('data_we'),f'illegal pre-edge write {ins:08x}')
