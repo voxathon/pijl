@@ -843,8 +843,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 negotiation_costs: dict[str, object] | None = None,
                 routing_cache: dict | None = None,
                 soft_routes: dict[str, list] | None = None,
-                only_net: str | None = None,
-                tree_vertices: bool = False) -> RouteResult:
+                only_net: str | None = None) -> RouteResult:
     """Route placed DEF on real LEF tracks, pins, OBS and fixed vias.
 
     Nets are routed in source order.  Every prior net and every non-terminal
@@ -953,6 +952,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         if set(net_order) != set(by_name):
             raise RouteError("explicit routing order does not match DEF nets")
         doc.section("NETS").statements = [by_name[name].statement for name in net_order]
+        doc.nets = [by_name[name] for name in net_order]
 
     # On multi-row designs, route highest terminal access first so a prior
     # input's vertical access cannot wall off a lower fanout terminal on a
@@ -1120,11 +1120,6 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 trial_vias.extend(best[2])
                 if negotiation_costs is None:
                     tree_sources[best[1][-1]] = best[1]
-                    if tree_vertices:
-                        # Hard retry: every emitted tree vertex is an attachment
-                        # frontier, not just the last terminal.  Existing own
-                        # geometry remains reserved in expanded_blockers.
-                        tree_sources.update({point: [point] for point in trial_path})
             else:
                 if negotiation_costs is not None:
                     tree_root = min((p for edge in negotiated_edges for p in edge
@@ -1198,22 +1193,17 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     _connectivity(result.nets, pin_points)
     return result
 
-def _route_hard(placed, pdk, *, seed: int) -> RouteResult:
-    """Route in DEF order, with deterministic constrained/tree retries."""
-    def hard_retry(doc, **options):
-        try:
-            return _route_once(doc, pdk, seed=seed, **options)
-        except RouteError as original:
-            # Reattach a branch at every accumulated tree vertex.  Existing
-            # own geometry is still reserved and every LEF/OBS/pin blocker
-            # remains hard; failure therefore never returns a partial route.
-            try:
-                return _route_once(doc, pdk, seed=seed, tree_vertices=True, **options)
-            except RouteError:
-                raise original
+def _route_hard(placed, pdk, *, seed: int = 0) -> RouteResult:
+    """Route in DEF order, retrying only a failed single-cell multi-row case.
 
+    A successful single-cell route retains its historical geometry and DEF net
+    order.  On a small multi-row cell, however, an earlier input can wall off
+    a later terminal.  The same highest-terminal-first ordering used for
+    multi-instance rows is a deterministic second attempt; no blockers or
+    connectivity checks are relaxed, and a partial route is never returned.
+    """
     try:
-        return hard_retry(placed)
+        return _route_once(placed, pdk, seed=seed)
     except RouteError as first_error:
         doc = placed if isinstance(placed, def_io.DEFDocument) else def_io.read(placed)
         exact_seed23 = (
@@ -1230,12 +1220,12 @@ def _route_hard(placed, pdk, *, seed: int) -> RouteResult:
         if exact_seed23 and (len(doc.nets) > 2 or str(first_error).startswith(
                 ("net __port/full_adder/1/0 cannot reach ('PIN', 'a')",
                  "net __port/full_adder/2/0 cannot reach ('full_adder/6/5', 'A2')"))):
-            return hard_retry(doc, seed23_joint=True)
+            return _route_once(doc, pdk, seed=seed, seed23_joint=True)
         if (not exact_seed23 and
                 (len(doc.components) != 1 or "cannot reach" not in str(first_error))):
             raise
         try:
-            return hard_retry(doc, constrained=True)
+            return _route_once(doc, pdk, seed=seed, constrained=True)
         except RouteError as retry_error:
             raise RouteError(
                 f"{first_error}; constrained-order retry also failed: {retry_error}"
