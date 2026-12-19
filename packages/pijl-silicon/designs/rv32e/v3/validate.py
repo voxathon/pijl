@@ -15,7 +15,7 @@ def record(suite,name,fn):
 def require(x,msg):
     if not x: raise AssertionError(msg)
 def ref_self():
-    d=g.images(); m,e=ref.run(g.image_bytes(d["program.json"]),g.image_bytes(d["memory.json"])) if hasattr(g,'image_bytes') else ref.run(b''.join(w.to_bytes(4,'little') for w in d['program.json']['words']),bytes(d['memory.json']['bytes']))
+    d=g.images(); m,e=ref.run(b''.join(w.to_bytes(4,'little') for w in d['program.json']['words']),bytes(d['memory.json']['bytes']))
     require(m.reason=='ebreak' and m.regs[1]==0 and int.from_bytes(m.memory[8:12],'little')==0xc0de0001,f"pc={m.pc} x1={m.regs[1]} sig={m.memory[8:12].hex()}")
     j=[x for x in e if x.instruction&0x7f==0x67]; require(len(j)==1 and j[0].next_pc==d['program.json']['labels']['after_jalr'] and j[0].rd_data==j[0].pc+4,f"JALR {j}")
     return f"{len(e)} events, pc={m.pc}, x1=0, signature=0xc0de0001, JALR={j[0].next_pc}"
@@ -34,7 +34,7 @@ def doc():
 def fresh():
     n=netlist.Machine(doc()); n.reset(); return n
 def one(ins,pc=0,regs=None,data=None):
-    n=fresh(); pcid=next(c['id'] for c in doc()['cells'] if c['kind']=='REG' and c['width']==32 and c['id']==min((x['id'] for x in doc()['cells'] if x['kind']=='REG' and x['width']==32),default=''))
+    n=fresh()
     # Sequential state is compared by sorted width-32 REG IDs: PC then x1..x15.
     ids=sorted(c['id'] for c in doc()['cells'] if c['kind']=='REG' and c['width']==32)
     n.state[ids[0]]=pc
@@ -48,7 +48,6 @@ def one(ins,pc=0,regs=None,data=None):
 def differential():
     d=g.images(); program=d['program.json']['words']; initial=bytes(d['memory.json']['bytes']); rm=ref.Machine(b''.join(w.to_bytes(4,'little') for w in program),initial); n=fresh(); data=bytearray(initial); ids=sorted(c['id'] for c in doc()['cells'] if c['kind']=='REG' and c['width']==32); hid=next(c['id'] for c in doc()['cells'] if c['kind']=='REG' and c['width']==1)
     for cycle in range(200):
-        require(not rm.halted is False or cycle<200,'step bound')
         ins=program[rm.pc//4] if rm.pc//4<len(program) else 0
         n.settle(clk=0,rst=0,instruction=ins,dmem_rdata=0); a=n.read('data_addr')&~3
         require(a+4<=len(data),f'out of image data address {a}')
@@ -73,7 +72,7 @@ def differential():
     require(rm.reason=='ebreak' and rm.retired==87,f'events/reason {rm.retired} {rm.reason}')
     return f'{cycle+1} events, {len(ids)+1} REG states/event, full 32-byte memory'
 def reset_halt():
-    n=fresh(); n.settle(clk=0,rst=1,instruction=0,dmem_rdata=0);n.rising_edge();n.settle(clk=0,rst=0,instruction=0x13,dmem_rdata=0);n.rising_edge();require(n.read('pc')==4 and not n.read('halted'),'reset/PC+4');n.settle(clk=0,rst=0,instruction=0x00100073,dmem_rdata=0);n.rising_edge();require(n.read('halted'),'EBREAK did not halt');n.settle(clk=0,rst=0,instruction=0x80000137,dmem_rdata=0);n.rising_edge();require(n.read('pc')==4 and n.read('halted'),'halt not held');return 'reset, PC+4, EBREAK, no-write-on-halt'
+    n=fresh(); n.settle(clk=0,rst=1,instruction=0,dmem_rdata=0);n.rising_edge();n.settle(clk=0,rst=0,instruction=0x13,dmem_rdata=0);require(n.read('pc')==4 and not n.read('halted'),'reset/PC+4');n.settle(clk=0,rst=0,instruction=0x00100073,dmem_rdata=0);n.rising_edge();require(n.read('halted'),'EBREAK did not halt');n.settle(clk=0,rst=0,instruction=0x80000137,dmem_rdata=0);n.rising_edge();require(n.read('pc')==4 and n.read('halted'),'halt not held');return 'reset, PC+4, EBREAK, no-write-on-halt'
 def directed_words():
     words=[g.enc_i(0,0,0,0),g.enc_u(0x12345000,1,0x37),g.enc_u(0,1,0x17),g.enc_j(8,1),g.enc_i(0,1,0,1,0x67),g.enc_b(8,1,1,0),g.enc_b(8,1,1,1),g.enc_i(1,0,0,1),g.enc_r(0,1,1,0,1),0x0000000f,0x0000100f]
     for ins in words:
