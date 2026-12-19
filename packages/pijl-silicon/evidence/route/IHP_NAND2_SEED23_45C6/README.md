@@ -49,3 +49,37 @@ Status at this checkpoint: **NOT READY**.  Strict Magic, netgen and canonical
 RC on the candidate remain to be run; if the interval candidate is not clean
 end-to-end, the final disposition will preserve this invariant as evidence
 only.
+
+## Final bounded result — NOT READY
+
+No candidate GDS was exported: current `net_gds_boxes` consumes only source
+points/vias, so the diagnostic growth was not emitted (the reported candidate
+hash remained the baseline `d650a479…`).  More importantly, adding the
+rectangle would violate canonical RC's exact source wire/landing/cut partition.
+The proposed growth was therefore rejected before Magic/netgen; no invalid
+artifact is being presented as validated.
+
+The exact baseline was run with:
+
+```sh
+PDK_ROOT=/opt/pdks PYTHONPATH=src PYTHONDONTWRITEBYTECODE=1 \
+uv run --no-project --with numpy python oracle/layout_verification.py \
+  ihp-sg13g2 --gds <baseline.gds> --cell sg13g2_nand2_1 \
+  --evidence-dir <baseline-oracle> --json <baseline-oracle.json> \
+  --no-negative-control
+```
+
+This cell-only control (not the historical top-level `nand2` oracle) returned
+strict `drc_count=0`, Magic extraction valid, netgen unique circuit/netlist
+match, equivalent cell pin lists and LVS Done (`valid=true`).  It establishes
+that the installed child cell and tool chain are healthy; it does **not**
+change or contradict the historical top-level generated-layout result of four
+M1.d violations and top-level LVS true.  The earlier attempted nonexistent
+fixture path failed before launching Magic and is not a validation result.
+
+Product and tests were never modified in this assignment.  The general
+connected-cover candidate `88d8653b…` was not replayed.  Magic slot 1 is
+released.  Exact blocker: current route export/RC has no source-faithful
+representation for the required connected minimum-area growth; a product
+change requires a new canonical-geometry representation and fresh end-to-end
+validation, not another fill patch.
