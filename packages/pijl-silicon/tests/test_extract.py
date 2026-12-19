@@ -2464,8 +2464,8 @@ END DESIGN""")
     write_routed_gds(routed, tmp_path / "wirepair.gds", process)
     report = compare_routed_magic_rc(
         routed, tmp_path / "wirepair.gds", process, tmp_path)
-    assert report["comparisons_within_contract"] is False
-    assert report["capacitance_contract_status"] == "red_model_difference"
+    assert report["comparisons_within_contract"] is True
+    assert report["capacitance_contract_status"] == "within_existing_contract"
     assert report["resistance_contract_status"] == "within_existing_contract"
     assert report["coupling_contract_status"] == "within_existing_contract"
     assert report["component_counts"] == {
@@ -2490,14 +2490,14 @@ END DESIGN""")
         assert net["magic_spice_resistors"] == 1
         assert net["pijl_grounded_capacitor_vertices"] == 2
         assert net["magic_spice_grounded_capacitors"] == 2
-        assert net["grounded_capacitance_farad"]["pijl"] == pytest.approx(2.118398616e-16)
+        assert net["grounded_capacitance_farad"]["pijl"] == pytest.approx(1.259057e-16)
         assert net["grounded_capacitance_farad"]["magic"] == 1.24299e-16
-        assert net["grounded_capacitance_farad"]["relative_difference"] == pytest.approx(.7042764752733329)
-        assert net["grounded_capacitance_farad"]["within_contract"] is False
+        assert net["grounded_capacitance_farad"]["relative_difference"] == pytest.approx(.012926981389176037)
+        assert net["grounded_capacitance_farad"]["within_contract"] is True
         assert net["resistance_ohm"]["pijl"] == pytest.approx(.8726086956521738)
         assert net["resistance_ohm"]["magic"] == .783109
         assert net["resistance_ohm"]["relative_difference"] == pytest.approx(.11428766066048755)
-        assert net["spice_pi_grounded_capacitance_farad"]["within_contract"] is False
+        assert net["spice_pi_grounded_capacitance_farad"]["within_contract"] is True
     assert len(report["coupling_capacitances"]) == 1
     coupling = report["coupling_capacitances"][0]
     assert coupling["pijl"] == 8.99858e-16
@@ -2508,3 +2508,47 @@ END DESIGN""")
     second = write_magic_rc_evidence(report, tmp_path / "evidence-b.json")
     assert first == second
     assert (tmp_path / "evidence-a.json").read_bytes() == (tmp_path / "evidence-b.json").read_bytes()
+
+
+def test_magic_fringe_shielding_source_equation_and_geometry_controls():
+    """Independent analytic controls for Magic extRemoveSubcap bookkeeping."""
+    from math import atan
+    from pijl_silicon.extract.rc import sidewall_ground_shielding
+    perimeter = {"m1": 40.002}
+    left = ("a", 0, "m1", (0, 0, 1000, 4000))
+    right = ("b", 0, "m1", (2000, 1000, 3000, 3000))
+    result = sidewall_ground_shielding([left, right], perimeter)
+    # Each conductor has one facing edge; 2 um overlap and 1 um separation.
+    expected = 40.002 * 2.0 * (1.0 - 0.6366 * atan(0.02 * 1.0)) * 1e-18
+    assert result == [("a", 0, pytest.approx(expected)),
+                      ("b", 0, pytest.approx(expected))]
+    assert sidewall_ground_shielding([left], perimeter) == []
+    # Reversing input and translating both shapes cannot alter the result.
+    translated = [(net, index, layer, (x0 + 7000, y0 - 500, x1 + 7000, y1 - 500))
+                  for net, index, layer, (x0, y0, x1, y1) in (left, right)]
+    assert sidewall_ground_shielding(list(reversed(translated)), perimeter) == result
+    # Coplanar touching rectangles are not a positive-separated facing pair.
+    touching = ("b", 0, "m1", (1000, 0, 2000, 4000))
+    assert sidewall_ground_shielding([left, touching], perimeter) == []
+    # The nearest shape alone clips the substrate-fringe halo; the farther
+    # rectangle does not produce an additional subtraction.
+    near = ("b", 0, "m1", (1500, 0, 2000, 4000))
+    far = ("c", 0, "m1", (2500, 0, 3000, 4000))
+    one = sidewall_ground_shielding([left, near], perimeter)
+    both = sidewall_ground_shielding([left, near, far], perimeter)
+    assert {(row[0], row[1]): row[2] for row in both}["a", 0] == pytest.approx(one[0][2])
+
+
+def test_magic_fringe_shielding_all_orientations_and_nearest_intervals():
+    from math import atan
+    from pijl_silicon.extract.rc import sidewall_ground_shielding
+    perimeter = {"m1": 10.0}
+    base = ("a", 0, "m1", (0, 0, 1000, 1000))
+    expected = 10.0 * 1.0 * (1.0 - 0.6366 * atan(0.02 * 0.5)) * 1e-18
+    others = [("b", 0, "m1", (1500, 0, 2000, 1000)),
+              ("b", 0, "m1", (-1000, 0, -500, 1000)),
+              ("b", 0, "m1", (0, 1500, 1000, 2000)),
+              ("b", 0, "m1", (0, -1000, 1000, -500))]
+    for other in others:
+        result = sidewall_ground_shielding([base, other], perimeter)
+        assert [row[2] for row in result] == [pytest.approx(expected), pytest.approx(expected)]
