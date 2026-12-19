@@ -1,8 +1,8 @@
 # Wake1202–1209 sky130 inverter/v2 seed0 L1M1_PR_C final disposition
 
-**EVIDENCE-ONLY NOT READY.** Exact starting main:
+**EVIDENCE-ONLY NOT READY.** Exact tested starting main:
 `25f18a96608e918368e22b3729c998e36dc8c81a`. Baseline checkpoint:
-`67d7ce04bf` (`67d7ce04bf…` in the branch log; see commit for full SHA).
+`67d7ce04bf22ae805af8194c2e8326a1c4f9c110fbfe`.
 No product, test, oracle, design, fixture, score, SKIPPED, RUN-LOG or PDK file
 is changed by the final disposition. All historical evidence remains unchanged.
 No Magic or netgen process was launched. No stage, physical acceptance, parity
@@ -79,18 +79,22 @@ LU.3    [1210,4205,1470,5205]
 nwell.4 [270,4025,2030,5630]
 ```
 
-Candidate route construction took **1.204789909s** in the probe process.
+Candidate construction took **1.204789909s** in the probe process.
 This candidate pijl result is **not** a Magic result. There is no cached Magic
 observation keyed to candidate GDS `02a9ff7d…b7cb84`, so candidate met1.6
 5→0 and met1.2 5→5 under Magic are **unverified**. The assignment explicitly
-forbade launching Magic; therefore the candidate fails the binding
-cached-Magic gate and cannot be claimed READY or integrated.
+forbade launching Magic; therefore the candidate has no binding
+cached-Magic after-ledger and cannot be claimed READY or integrated. The gate
+is therefore unproven, not a measured Magic failure of this candidate.
 
 ## Final restoration and verification
 
 After the probe, `route/__init__.py` and `tests/test_route.py` were restored
 from exact main. `git diff --stat main --` over every owned product/test path
-was empty and `git status --short` showed no product/test changes. The sole
+was empty and `git status --short` showed no product/test changes. Concurrent
+main `bc43f3bd3273275db706df868505f625deb7260e` later added placement
+changes from another role; those are outside this route branch and were not
+tested or claimed by this disposition. The sole
 final branch delta beyond the baseline evidence commit is this new evidence
 file. The earlier candidate and rejected support implementation were not
 committed as product changes.
