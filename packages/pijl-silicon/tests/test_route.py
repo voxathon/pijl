@@ -1168,6 +1168,19 @@ def test_gds_reflected_sref_uses_unsigned_strans_flags():
     assert sref("cell", 0, 0, "N").first(io.STRANS) is None
 
 
+def test_pathfinder_history_survives_detailed_segment_refragmentation():
+    from pijl_silicon.route.negotiate import inherited_history, resource_key
+
+    layers = (RoutingLayer("Metal1", 0, "HORIZONTAL", 0.28, 0, 0.14, 0.24),)
+    old = resource_key(0, "metal1", (1000, 0, 2000, 140))
+    # The next iteration may merge/split this exact physical wire.  History
+    # must attach to its physical resource, not to the old rectangle identity.
+    merged = RouteBox(0, 0, 3000, 140, "n", 0, "metal1")
+    disjoint = RouteBox(5000, 0, 6000, 140, "n", 0, "metal1")
+    assert inherited_history(merged, layers, 1000, {old: 3}) == 3
+    assert inherited_history(disjoint, layers, 1000, {old: 3}) == 0
+
+
 def test_pathfinder_history_present_cost_and_overuse_are_deterministic():
     from pijl_silicon.route.negotiate import (
         Shape, history_update, overuse, resource_key,
@@ -1213,12 +1226,17 @@ def test_forced_negotiated_real_slice_has_zero_overuse_and_hard_replay():
     second = route(placed, pdk.load("gf180mcu"), negotiated=True,
                    negotiated_force=True, negotiated_iterations=2)
     assert first.json() == second.json()
-    assert first.metrics["routed_nets"] == 1
+    # Physical hierarchical VDD/VSS ports became explicit nets in 8c980894;
+    # retain the original signal-net assertion alongside the real supplies.
+    assert first.metrics["routed_nets"] == 3
     assert first.metrics["unrouted_nets"] == 0
+    assert {net.name for net in first.nets} == {"n1", "VDD", "VSS"}
     assert first.metrics["routing_algorithm"] == "pathfinder-negotiated-v1"
     assert first.metrics["negotiation_history"] == [
         {"iteration": 1, "overuse": 0, "conflict_pairs": 0,
-         "history_resources": 0}
+         "resource_overuse": 0, "history_resources": 0,
+         "physical_history_resources": 0, "history_factor": 3.0,
+         "present_factor": 1.0}
     ]
     assert defio.dumps(defio.parse(defio.dumps(first.document))) == defio.dumps(first.document)
 
@@ -1348,6 +1366,32 @@ def test_grid_2d_candidate_long_edge_matches_segment_tree_with_tuples():
         assert index.candidates_2d(*query) == expected
 
 
+def test_negotiated_shared_static_index_is_reused_across_nets():
+    """Different nets share the immutable LEF index and exact clearance."""
+    from pijl_silicon.route.grid import _ObstacleIndex, _clear_with_shared_static
+
+    static = RouteBox(1000, 400, 1100, 600)
+    shared = _ObstacleIndex((static,))
+    a, b = {}, {}
+    cache = {"static_blockers": {0: (static,)},
+             "terminal_blockers": {"a": {}, "b": {0: ()}},
+             "shared_indices": {0: shared}, "a": a, "b": b}
+    a[0, "net"] = "a"
+    b[0, "net"] = "b"
+    calls = []
+    def clear_static(layer, geometry, terminals, **kwargs):
+        calls.append((layer, geometry, terminals, kwargs))
+        return ((), 0)
+    reference = ((), 0)
+    args = (0, (500, 450, 900, 550), ())
+    assert _clear_with_shared_static(*args, (*args, "a"), cache, 0.2, clear_static, {}, {}, True, None) == reference
+    assert _clear_with_shared_static(*args, (*args, "b"), cache, 0.2, clear_static, {}, {}, True, None) == reference
+    assert cache["shared_indices"][0] is shared
+    assert cache["static_blockers"][0] == (static,)
+    assert len(calls) == 3
+    assert calls[0][2] == calls[1][2] == ()
+
+
 def test_negotiated_shared_static_cache_preserves_dynamic_soft_costs():
     """LEF clearance reuse never reuses routed-net history/present results."""
     layer = RoutingLayer("Metal1", 0, "HORIZONTAL", 0.28, 0, 0.14, 0.24)
@@ -1360,6 +1404,9 @@ def test_negotiated_shared_static_cache_preserves_dynamic_soft_costs():
             (0, -1000, 12000, 5000))
     cache = {"blockers": (hard,), "indices": None, "clear": {}}
     low_cached = route_two(*args, [hard, low], negotiated=True, _cache=cache)
+    # Production resets the combined work predicates at each net boundary;
+    # static ownerless clearance remains shared for the whole iteration.
+    cache["work"] = {}
     high_cached = route_two(*args, [hard, high], negotiated=True, _cache=cache)
     assert low_cached == route_two(*args, [hard, low], negotiated=True)
     assert high_cached == route_two(*args, [hard, high], negotiated=True)
@@ -1483,6 +1530,66 @@ def test_sky130_composite_supply_rejects_missing_or_mislabeled_source(monkeypatc
                                       _layer_models(process)) == {}
 
 
+def test_supply_access_physical_history_prices_the_complete_direct_edge():
+    """A supply A* target must see the whole wire's physical-history cost.
+
+    This is a 20,000 x 6,000 dbu one-layer VDD access reproduction.  The
+    direct 10,000 dbu edge intersects one 200 dbu history rectangle with
+    count 1000; its exact physical-history contribution is 280,000 dbu-cost
+    units.  The two-track-detoured rectangle has zero contribution.  The
+    bounded access search must therefore not return the direct crossing.
+    """
+    from pijl_silicon.route.grid import route_access
+    from pijl_silicon.route.negotiate import PhysicalHistory, TrackCosts
+
+    layer = RoutingLayer("Metal1", 0, "HORIZONTAL", 0.28, 0, 0.14, 0.24)
+    layers = (layer,)
+    raw = (6000, -70, 6200, 70)
+    history = {(0, "", raw): 1000}
+    costs = TrackCosts({}, history, (), layers, 1000,
+                       PhysicalHistory(history))
+    costs.net = "VDD"
+    assert costs.box_cost(0, (0, -70, 10000, 70)) == 280000
+    assert costs.box_cost(0, (0, 490, 10000, 630)) == 0
+    path, _, _ = route_access(((0, 0, 0),), ((0, 10000, 0),), layers, {}, 1000,
+                              (0, -1000, 20000, 5000),
+                              [RouteBox(*raw, "other", 0, soft=True)],
+                              net="VDD", negotiated=True, soft_costs=costs)
+    assert not any(a.y == b.y == 0 and min(a.x, b.x) < 6200
+                   and max(a.x, b.x) > 6000
+                   for a, b in zip(path, path[1:])), path
+
+
+def test_physical_history_vectorized_cost_matches_exact_reference():
+    """Every spacing boundary and count is preserved by array accounting."""
+    from pijl_silicon.route.negotiate import PhysicalHistory
+
+    boxes = (
+        (0, 0, 100, 10), (20, -30, 40, 100),
+        (-500, 400, 10000, 420), (1000, 1000, 1010, 1020),
+    )
+    counts = {(0, "Metal1", raw): i + 1 for i, raw in enumerate(boxes)}
+    history = PhysicalHistory(counts)
+    queries = (
+        (0, -10, 200, 20), (-501, 390, 0, 430),
+        (-1, -1, 0, 0), (99, 9, 101, 11),
+        (2000, 2000, 2010, 2020),
+    )
+    for spacing in (0, 7, 100):
+        for raw in queries:
+            for pitch in (1, 280):
+                expected = sum(
+                    pitch * counts[key] for key in sorted(counts)
+                    for other in (key[2],)
+                    if (raw[0] < other[2] + spacing
+                        and other[0] < raw[2] + spacing
+                        and raw[1] < other[3] + spacing
+                        and other[1] < raw[3] + spacing)
+                )
+                assert history.cost(0, raw, spacing, pitch) == expected
+    assert history.cost(1, queries[0], 100, 280) == 0
+
+
 def test_connectivity_rejects_discontinuous_layer_transition():
     """A via may not bridge two different XY coordinates or fake continuity."""
     from pijl_silicon.route import RoutedNet, Via, _connectivity
@@ -1506,3 +1613,88 @@ def test_connectivity_rejects_discontinuous_layer_transition():
                       (start, Point(1, 0, 1000), Point(1, 0, 3000), remote),
                       net.vias)
     _connectivity([valid], pins)
+
+
+def test_candidate_index_vectorized_xy_matches_bucket_reference():
+    """The exact numpy mask must preserve bucket candidates and X order."""
+    import numpy as np
+    from pijl_silicon.route.grid import _ObstacleIndex, box
+
+    rng = np.random.default_rng(1907)
+    obstacles = [(int(x), int(y), int(x + rng.integers(1, 100)),
+                  int(y + rng.integers(1, 100)), i)
+                 for i, (x, y) in enumerate(rng.integers(-1000, 1000, (400, 2)))]
+    index = _ObstacleIndex(obstacles)
+    for query in [(-1000, -999, -1000, -999), (-1000, 1000, -1000, 1000),
+                  (-50, 50, -50, 50), (100, 200, -500, 500)]:
+        lo, hi, ylo, yhi = query
+        vectorized = index.candidates_2d(lo, hi, ylo, yhi)
+        expected = [item for x, item in index._items
+                    if (box(item)[0] < hi and box(item)[2] > lo
+                        and box(item)[1] < yhi and box(item)[3] > ylo)]
+        assert vectorized == expected, query
+
+
+def test_shared_occupancy_matches_per_net_cost_snapshots():
+    """Excluding self must equal rebuilding each net's occupancy map."""
+    from collections import defaultdict
+    from pijl_silicon.route.negotiate import TrackCosts
+
+    layer = RoutingLayer("Metal1", 0, "HORIZONTAL", 0.28, 0, 0.14, 0.24)
+    resource = ("wire", 0, 0, 0, 280, 0)
+    routed = {"a": {resource}, "b": {resource}, "c": set()}
+    shared = defaultdict(set)
+    for name, resources in routed.items():
+        for item in resources:
+            shared[item].add(name)
+    for current in routed:
+        copied = defaultdict(set)
+        for name, resources in routed.items():
+            if name != current:
+                for item in resources:
+                    copied[item].add(name)
+        reference = TrackCosts(copied, {resource: 4}, ((), ()), (layer,), 1000,
+                               present_factor=1.4)
+        reference.net = current
+        candidate = TrackCosts(shared, {resource: 4}, ((), ()), (layer,), 1000,
+                               present_factor=1.4)
+        candidate.net = current
+        assert candidate._edge_cost((0, 0, 0), (0, 280, 0)) == \
+               reference._edge_cost((0, 0, 0), (0, 280, 0))
+
+
+def test_track_cost_long_terminal_edge_uses_canonical_subresources():
+    """A long access edge must see occupancy on each interval it traverses."""
+    from pijl_silicon.route.negotiate import TrackCosts, path_resources
+
+    layer = RoutingLayer("Metal1", 0, "HORIZONTAL", 0.28, 0, 0.14, 0.23)
+    occupied = ("wire", 0, 280, 0, 560, 0)
+    costs = TrackCosts({occupied: {"other"}}, {occupied: 2},
+                       ((0, 280, 560, 840), (0,)), (layer,), 1000,
+                       present_factor=1.4)
+    costs.net = "current"
+    # 280 * (1 + 2) * 1.4 on the occupied interval; the first interval is free.
+    assert costs.path_cost((0, 0, 0), (0, 840, 0)) == 1176
+    assert path_resources([Point(0, 0, 0), Point(0, 840, 0)],
+                          costs.axes) == {
+        ("wire", 0, 0, 0, 280, 0), occupied,
+        ("wire", 0, 560, 0, 840, 0),
+    }
+
+
+def test_current_physical_occupancy_prices_spacing_beyond_resources():
+    """Adjacent nonidentical resources can still be a physical conflict."""
+    from pijl_silicon.route.negotiate import PhysicalPresent
+
+    layer = RoutingLayer("Metal1", 0, "HORIZONTAL", 0.28, 0, 0.14, 0.23)
+    other = RouteBox(0, 0, 1000, 140, "other", 0)
+    present = PhysicalPresent((layer,), 1000)
+    present.present_factor = 1.4
+    present.update({"other": (other,), "current": ()})
+    # The next track is a distinct canonical resource, but only 280 DBU
+    # centreline separation gives a 0 DBU gap for 140 DBU wires.
+    assert present.cost(0, (0, 140, 1000, 420), 230, 280, "current") == 392
+    assert present.cost(0, (0, 140, 1000, 420), 230, 280, "other") == 0
+    present.update({"current": (other,)})
+    assert present.cost(0, (0, 140, 1000, 420), 230, 280, "current") == 0
+
