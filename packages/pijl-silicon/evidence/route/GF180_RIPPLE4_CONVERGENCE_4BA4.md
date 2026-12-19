@@ -119,3 +119,130 @@ changing exact spacing semantics, and measure a fresh complete series.  Only a
 candidate with **0 physical overuse and 0 resource overuse** may proceed to the
 unchanged strict Magic DRC and netgen-lvs validation.  No sky130 or IHP Stage-3
 claim follows from this GF180 nonconvergence.
+
+## Wake1002 continuation — exact baseline and first runtime checkpoint
+
+The continuation began at exact tip `5f3a44d9df3d38132c79a05de850774b086139f8`.
+On that unchanged source, a fresh real GF180 `ripple_adder_4/v2` seed-23
+placement (20 components, 29 DEF nets before explicit supply expansion) and
+one forced negotiated iteration reproduced **928 physical / 34 resource
+overuse, 464 conflict pairs**.  The unprofiled route portion took **20.426 s**
+(33.073 s including placement/setup).  A cProfile route portion took
+**41.816 s**; its largest internal-time entries were `TrackCosts._edge_cost`
+(4.764 s), `PhysicalPresent.cost` (3.324 s), and `_split_axis` plus its
+coordinate generator (2.984 s combined internal time).
+
+The first bounded change replaces only `_split_axis`'s set/generator/sort with
+binary-search slicing and an immediate one-interval return.  It retains the
+same ascending half-open interior-coordinate semantics for every edge.  A
+fresh cProfile of the same target reproduced **928 / 34, 464 pairs** in
+**32.592 s**, reducing profiled route time by **9.224 s (22.1%)** versus the
+unchanged source.  `_split_axis` plus generator internal time fell to
+**0.915 s**, with `_edge_resources` cumulative time reduced from 4.755 s to
+2.527 s.  Counts and all physical/resource cost semantics are unchanged.
+
+Focused verification after the change: the predecessor's 11-test selection
+reports **11 passed, 69 deselected in 7.51 s**.  This remains a nonconverged
+WIP checkpoint, not a DRC/LVS or readiness claim.
+
+### Complete continuation ledger — exact dynamic-clear cache candidate
+
+A per-net, exact-key dynamic geometry/cost cache (bounded at 200,000 entries,
+reset at every net boundary) was added after the profiled iteration-1 replay.
+The candidate's complete unprofiled route replay reproduced all historical
+counts exactly through iteration 6.  Times below are route-portion seconds,
+excluding the common placement/setup; `delta_s` is per iteration and
+`cumulative_s` is cumulative route time.
+
+| iteration | physical | resource | pairs | hfac / pfac | history res / physical res | delta_s | cumulative_s |
+|---:|---:|---:|---:|---|---|---:|---:|
+| 1 | 928 | 34 | 464 | 3.0 / 1.0 | 0 / 0 | 36.079 | 36.079 |
+| 2 | 1690 | 36 | 845 | 3.0 / 1.4 | 34 / 103 | 303.441 | 339.520 |
+| 3 | 1576 | 60 | 788 | 3.0 / 1.96 | 66 / 300 | 359.704 | 699.225 |
+| 4 | 1376 | 48 | 688 | 3.0 / 2.744 | 121 / 503 | 325.940 | 1025.164 |
+| 5 | 936 | 73 | 468 | 3.0 / 3.8416 | 169 / 708 | 232.977 | 1258.141 |
+| 6 | 746 | 22 | 373 | 3.0 / 5.37824 | 231 / 831 | 212.569 | 1470.710 |
+
+Total including placement/setup was 1473.207 s.  Iteration 6 is nonzero and
+there is no convergence, strict-check, or readiness claim.  Focused route
+controls after the cache change: 6 passed, 75 deselected in 19.70 s.
+The complete non-slow `tests/test_route.py` replay at this candidate reports
+**54 passed, 25 deselected, 2 failed**: the pre-existing endpoint tie-break
+and same-net path-via tests.  The candidate does not touch their non-cached
+A* branch; the focused negotiated controls above pass.  These failures remain
+RED and are not waived or relabelled by this WIP checkpoint.
+
+### Durable eight-iteration replay — iter7/8 complete
+
+The first 14-iteration invocation reached the shell's 1800-s bound before its
+streamed rows could be returned; no row from that invocation is claimed.  A
+new bounded eight-iteration replay wrote each completed row to JSONL with a
+flush before continuing.  It completed normally in **1245.299 s** including
+placement/setup and exactly reproduced iterations 1–6 above (with run-to-run
+timing variation).  New rows:
+
+| iteration | physical | resource | pairs | hfac / pfac | history res / physical res | delta_s | cumulative_s |
+|---:|---:|---:|---:|---|---|---:|---:|
+| 7 | 752 | 18 | 376 | 3.0 / 7.529536 | 253 / 923 | 163.310 | 1094.802 |
+| 8 | 440 | 5 | 220 | 3.0 / 10.5413504 | 269 / 997 | 149.118 | 1243.920 |
+
+Full timing context for this replay, iterations 1–8: deltas **10.870,
+146.108, 208.675, 217.272, 185.093, 163.473, 163.310, 149.118 s** and
+cumulative **10.870, 156.978, 365.653, 582.926, 768.019, 931.492, 1094.802,
+1243.920 s**.  Counts remain exactly **928/34, 1690/36, 1576/60, 1376/48,
+936/73, 746/22, 752/18, 440/5**.  Iteration 8 is still nonzero; no strict
+check or convergence claim is made.
+
+### Atomic-resume replay — iterations 9–12 complete
+
+With the exact atomic checkpoint enabled, a 12-iteration replay reproduced
+all prior counts and completed these new rows (route-portion seconds):
+
+| iteration | physical | resource | pairs | hfac / pfac | history res / physical res | delta_s | cumulative_s |
+|---:|---:|---:|---:|---|---|---:|---:|
+| 9 | 392 | 3 | 196 | 3.0 / 14.75789056 | 274 / 1047 | 162.981 | 1365.934 |
+| 10 | 352 | 2 | 176 | 3.0 / 20.661046784 | 275 / 1084 | 117.751 | 1483.686 |
+| 11 | 288 | 1 | 144 | 3.0 / 28.9254654976 | 277 / 1114 | 117.582 | 1601.267 |
+| 12 | 362 | 2 | 181 | 3.0 / 40.49565169664 | 277 / 1132 | 131.922 | 1733.189 |
+
+Replay iterations 1–8 deltas were **10.029, 150.196, 175.639, 185.710,
+175.407, 176.013, 173.543, 156.417 s**, with identical counts. Total
+including placement/setup was 1734.622 s.  The pickle intended for direct
+iteration-13 resume did not survive the command environment; this is a
+checkpoint durability failure, not a claimed resumed numeric run.  The
+surviving JSONL verifies the completed rows above.
+
+Proctor directive `8fa2424651` (2026-12-18 22:56 PST) limits this
+PhysicalPresent series to iteration 20 or approximately 45 minutes.  At that
+bound, if best physical overuse is not below the historical 274 with a
+credible trend to zero, stop the series and change approach; do not launch an
+equivalent replay.  Main `139de91a0f` relocates this ledger to
+`evidence/route/GF180_RIPPLE4_CONVERGENCE_4BA4.md`.  This branch's commit
+scope rejects evidence-path writes, so numeric rows are preserved here for a
+publisher to carry forward at the relocated path without restoring both.
+
+Checkpoint-wiring diagnosis: the first implementation serialized only inside
+`if state_reporter is not None`, while production supplied only the file
+environment hook.  Consequently no state was written in the 12-iteration run.
+A real one-iteration GF180 ripple4 check now produces a readable pickle with
+`next_iteration=1`, 31 previous nets and 103 physical-history resources.
+The fix computes/writes the payload when either the Python reporter or file
+hook is present.  The prior numeric rows are unaffected; their missing state
+is recorded above, not silently relabelled as a successful resume.
+
+## Final Wake1002 iteration-20 numeric disposition
+
+The proctor binding iteration-20 stop was reached with a direct durable
+resume (`RESUME_NEXT=12`). Iterations 13..20 physical/resource/pairs/delta_s:
+274/0/137/100.214, 304/0/152/110.215, 216/0/108/86.985,
+184/2/92/87.013, 144/0/72/83.219, 120/0/60/74.617,
+112/0/56/75.578, 80/0/40/74.454. Resumed cumulative seconds: 100.214,
+210.429, 297.415, 384.428, 467.647, 542.264, 617.842, 692.296.
+Best observed physical overuse is 80 at iteration 20, not converged. No
+strict DRC/LVS or READY claim. No further same-series replay is started.
+The raw resumed JSONL is committed beside this ledger as
+GF180_RIPPLE4_ITER13_20.jsonl; focused negotiated/resume controls are
+8 passed, 75 deselected. Two noncached A* REDs remain preserved.
+Main has moved this ledger to evidence/route; commit guard currently rejects
+that path, so this owned-path record is the final recoverable handoff and
+must be mechanically appended there by an authorized integrator.
