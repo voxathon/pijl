@@ -1,3 +1,9 @@
+## 2026-12-18 — main 473831b1db DRC-sweep integration and bounded-audit freshness (silicon-core/dc9b)
+
+* Main `473831b1db` integrates the finalized DRC-sweep evidence tip `1dbb554197`: the completed cached-Magic/fresh-pijl all-759 evidence stream is preserved with its source-bound provenance; this integration is not a new Magic run or whole-library sweep.
+* Independent audit/58aa tested exact source `771eae02b7` (not later main): ordered non-slow Stages 1–6 from the package cwd totaled **436P/4F/275D** (DRC **179P/1F/16D**), with oracle controls **137P** and CLI **36P**. Current explicit RED owners are route/001c for two A* regressions plus ongoing GF180 ripple4 work, route/8ff8 for the sky130 geometry/hash RED, hygiene for the placement-evidence packaging guard, and silicon-drc for the sole DRC failure.
+* Later main was **not fully retested** by that audit. This documentation-only prepend makes no green, stage, parity, score, benchmark or readiness claim and changes no other file.
+
 ## 2026-12-18 — main 771eae02b7 extraction, placement and RV32E source-validation evidence (silicon-core/ff7d)
 
 * Exact main `771eae02b7fcd1de543651c7cf6369d2e30dca88` publishes extract/c24c `314d8f0c9c17060072e98cd6f297670a39fe8446`, place/585a `7e0a94184ce2eb28bca3b5737d72d799971f2241`, and independently accepted designs/f22c `7cd8e1c4a55125d9051ab6beef93e1aa6320b604` (final merge `771eae02b7`). Publisher-reproduced extraction controls were **4 passed, 81 deselected** and non-slow extraction **57 passed, 28 deselected**; placement completed the historical 15-row remainder as **99/99 placement-row PASS** (focused **6 passed**, non-slow **51 passed**). Independent audit/f975 accepted the RV32E v3 source validation at **1100s RC0, 8 PASS / 0 FAIL**.
