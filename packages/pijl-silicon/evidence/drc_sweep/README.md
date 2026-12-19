@@ -305,3 +305,16 @@ python -m pijl_silicon.drc.sweep.cached_cli run --pdk-root /opt/pdks \
 --evidence evidence/drc_sweep --main-sha cfad87ece1991e78b2c1eda28f5651f0822ac0c3 \
 --family gf180mcu --chunk-size 8
 ```
+
+## Fresh pijl on main cfad87ece1 — cached-only sky130 complete checkpoint
+
+`current_main/sky130_progress.json` covers all 446/446 installed sky130 cells.
+Magic valid 446, pijl valid 446, exact count+location agreement 446, explicit
+RED 0, unknown/failure 0; Magic violations 11543 and pijl violations 11543.
+There are no ranked mismatch groups. The single completing invocation used 56
+chunks (55 of eight, final six), one pijl worker and zero Magic workers, and
+took 1413.8446179249731 s; per-cell pijl durations sum to 1396.2173980382213 s.
+Use the GF180 command above with `--family sky130` to validate/resume this exact
+source checkpoint. Historical mismatch rows remain preserved separately and
+are not rewritten. Evidence only, not a stage/parity/sign-off claim. IHP 0/84
+remains at this checkpoint.
