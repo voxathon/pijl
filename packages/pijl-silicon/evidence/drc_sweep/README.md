@@ -280,7 +280,7 @@ missing lists for all three PDKs are empty. The prohibited GF180
 
 ## Fresh pijl on main cfad87ece1 — cached-only GF180 complete checkpoint
 
-`current_main/gf180mcu_progress.json` is a new, separate evidence stream: it
+`main_cfad87ece1/gf180mcu_progress.json` is a new, separate evidence stream: it
 never launches Magic, reads the existing fail-closed Magic-only cache, and
 recomputes pijl through the unchanged `core.compare_cell` exact comparator.
 The product source is recorded by full file hashes and main
@@ -308,7 +308,7 @@ python -m pijl_silicon.drc.sweep.cached_cli run --pdk-root /opt/pdks \
 
 ## Fresh pijl on main cfad87ece1 — cached-only sky130 complete checkpoint
 
-`current_main/sky130_progress.json` covers all 446/446 installed sky130 cells.
+`main_cfad87ece1/sky130_progress.json` covers all 446/446 installed sky130 cells.
 Magic valid 446, pijl valid 446, exact count+location agreement 446, explicit
 RED 0, unknown/failure 0; Magic violations 11543 and pijl violations 11543.
 There are no ranked mismatch groups. The single completing invocation used 56
@@ -321,7 +321,7 @@ remains at this checkpoint.
 
 ## Complete 759-cell cached-only current-main evidence
 
-`current_main/ledger.json` is the deterministic final aggregate for exact main
+`main_cfad87ece1/ledger.json` is the deterministic final aggregate for exact main
 `cfad87ece1991e78b2c1eda28f5651f0822ac0c3`. It binds all 86 non-sweep product
 and comparator Python files (aggregate SHA256
 `4ecd46f9273fb4b759404d50cf8f901516d10ac316e83c138f1c0b66bc5ac3a0`), the
@@ -357,3 +357,101 @@ python -m pijl_silicon.drc.sweep.cached_cli finalize --pdk-root /opt/pdks \
 This is a bounded evidence recomputation, not a stage, parity, score, frozen
 fixture or PROCTOR SIGN-OFF claim. The GF180 `inv_1 output_slew` prohibition
 was not touched, and no product DRC or frozen artifact was changed.
+
+## Evidence-stream archive before main 778c4bd3b4 regeneration
+
+The complete prior cached-only stream formerly at `current_main/` is preserved
+byte-for-byte at `main_cfad87ece1/`; its ledger and every checkpoint continue
+to identify main `cfad87ece1991e78b2c1eda28f5651f0822ac0c3` and source
+`4ecd46f9273fb4b759404d50cf8f901516d10ac316e83c138f1c0b66bc5ac3a0`.
+It is not relabeled as current. A separate new `current_main/` stream will be
+recomputed for exact main `778c4bd3b45f13911f2245d65b0ef21f703effc5`, whose
+86-file product/comparator fingerprint is
+`67a026dec6651a744c4ded3f715601a7e70e03e44ab09f5b4d66e2abccc89813`.
+The preserved fail-closed Magic cache and identities are shared read-only
+inputs; no Magic launch is permitted in this regeneration.
+
+## Preserved main 778c4bd3b4 partial regeneration stream
+
+`main_778c4bd3b4/` preserves the next regeneration attempt byte-for-byte; it
+is not current-main evidence for the later source containing `eaa1cc7268`.
+Its exact source fingerprint is
+`67a026dec6651a744c4ded3f715601a7e70e03e44ab09f5b4d66e2abccc89813`.
+GF180 completed 229/229 cells in 29 chunks with exact count+location agreement
+229, RED 0, unknown 0 and violations 0/0. Its invocation wall was
+420.50593558701803 s and per-cell fresh-pijl durations sum to
+406.80940419997205 s. The bounded sky130 invocation timed out after 1800 s
+with 355/446 source-bound cell checkpoints and 44 complete chunks preserved;
+those cells have RED 0 and unknown 0. Their per-cell fresh-pijl durations sum
+to 1741.7313888657955 s and completed chunk wall durations sum to
+1785.470555812819 s. IHP has 0/84 rows in this attempt. No final all-759
+ledger was formed for this source, no incomplete family was finalized, and no
+Magic process was launched. These rows remain preserved rather than being
+relabeled or reused under a different source fingerprint.
+
+## Completed cached-only all-759 stream for main 50b1597a65
+
+`main_50b1597a65/` is the complete 759-cell cached-Magic/fresh-pijl stream
+for exact main `50b1597a65ec51dcad08b25724a1f61490a525b2` and 87-file source
+fingerprint `7b519754a9a102881cf29de87946ed3e856d7312db2fa13919f357aeecd01779`.
+It includes shared DRC commit `eaa1cc7268`; no older-source checkpoint was
+reused. Its deterministic ledger SHA256 is
+`56ee2d739f592566e1659710aa985acdeef73924babc3d4472ba74d795128090`.
+GF180 is 229/229 exact with RED/unknown 0/0 and fresh-pijl cell time
+410.4127533970459 s (one 29-chunk invocation, wall 413.3951213939872 s).
+sky130 is 446/446 exact with RED/unknown 0/0 and Magic/pijl violations
+11543/11543; fresh-pijl cell time is 1550.9312744023628 s. The first
+18-chunk invocation covered 144 cells in 383.00374303600984 s wall and
+376.36691529504606 s cell time; the 38-new-chunk resume took
+1195.4893324059958 s wall. IHP is 84/84 exact with RED/unknown 0/0 and
+fresh-pijl cell time 233.8714123449172 s (11 chunks, wall
+237.26037956401706 s). Total fresh-pijl cell time is
+2195.215440144326 s. Every family has zero failures and the ranked mismatch
+ledger is empty. Repeat finalization was byte-identical and 8 focused controls
+passed in 3.44 s. No Magic process was launched.
+
+This completed stream is retained under its exact identity rather than
+relabeled after later main changes. Final current-main binding is refreshed
+separately with fail-closed source validation.
+
+### Publisher reproduction for the completed main 50b1597a65 handoff
+
+`current_main/` is a byte-identical materialization of
+`main_50b1597a65/`, not a relabeled newer-main observation. From a clean
+archive of exact main `50b1597a65ec51dcad08b25724a1f61490a525b2`, populate
+`identities/` and `magic_cache/` from this evidence and keep those inputs
+read-only. The source fingerprint is
+`7b519754a9a102881cf29de87946ed3e856d7312db2fa13919f357aeecd01779`.
+For each `FAMILY` in `gf180mcu`, `sky130`, `ihp-sg13g2`, run:
+
+```sh
+PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:oracle \
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 uv run --no-project --with numpy \
+python -m pijl_silicon.drc.sweep.cached_cli run --pdk-root /opt/pdks \
+--evidence "$EVIDENCE" --main-sha 50b1597a65ec51dcad08b25724a1f61490a525b2 \
+--family "$FAMILY" --chunk-size 8
+```
+
+Then finalize and verify the exact digest:
+
+```sh
+PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:oracle \
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 uv run --no-project --with numpy \
+python -m pijl_silicon.drc.sweep.cached_cli finalize --pdk-root /opt/pdks \
+--evidence "$EVIDENCE" --main-sha 50b1597a65ec51dcad08b25724a1f61490a525b2
+sha256sum "$EVIDENCE/current_main/ledger.json"
+# 56ee2d739f592566e1659710aa985acdeef73924babc3d4472ba74d795128090
+
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:oracle PDK_ROOT=/opt/pdks \
+uv run --no-project --with numpy --with pytest python -m pytest -q \
+tests/test_drc_sweep.py --tb=short -p no:cacheprovider
+# 8 passed
+```
+
+The ledger has 759 valid Magic and 759 valid fresh-pijl rows, exact
+count/location agreement 759, RED 0, unknown/failure 0, and no ranked mismatch
+groups. The three family invocation walls are 413.3951213939872 s (GF180),
+383.00374303600984 + 1195.4893324059958 s (sky130 first/resume), and
+237.26037956401706 s (IHP). Fresh-pijl per-cell time sums to
+2195.215440144326 s. This is cached-Magic evidence only, not a stage, parity,
+score, frozen-fixture or PROCTOR SIGN-OFF claim.
