@@ -49,9 +49,15 @@ def differential():
     d=g.images(); program=d['program.json']['words']; initial=bytes(d['memory.json']['bytes']); rm=ref.Machine(b''.join(w.to_bytes(4,'little') for w in program),initial); n=fresh(); data=bytearray(initial); ids=sorted(c['id'] for c in doc()['cells'] if c['kind']=='REG' and c['width']==32); hid=next(c['id'] for c in doc()['cells'] if c['kind']=='REG' and c['width']==1)
     for cycle in range(200):
         ins=program[rm.pc//4] if rm.pc//4<len(program) else 0
+        is_load=ins&0x7f==0x03; is_store=ins&0x7f==0x23
         n.settle(clk=0,rst=0,instruction=ins,dmem_rdata=0); a=n.read('data_addr')&~3
-        require(a+4<=len(data),f'out of image data address {a}')
-        n.settle(clk=0,rst=0,instruction=ins,dmem_rdata=int.from_bytes(data[a:a+4],'little')); out=n.outputs(); event=rm.step()
+        # The data address is meaningful only for an actual memory operation.
+        if is_load or is_store:
+            require(a+4<=len(data),f'out of image data address {a} at cycle {cycle} pc={rm.pc:#x}')
+            rdata=int.from_bytes(data[a:a+4],'little')
+        else:
+            rdata=0
+        n.settle(clk=0,rst=0,instruction=ins,dmem_rdata=rdata); out=n.outputs(); event=rm.step()
         expected={'pc':event.pc,'next_pc':event.next_pc,'retire_we':int(bool(event.rd)),'retire_addr':event.rd,'retire_data':event.rd_data,'data_we':int(event.mem_data is not None),'data_addr':event.mem_address or 0,'data_wdata':event.mem_data or 0,'halted':int(event.halted)}
         # data address/data output are only meaningful for stores.
         for k in ('pc','next_pc','retire_we','retire_addr','retire_data','data_we','halted'):
@@ -63,7 +69,7 @@ def differential():
                     got=out['data_wdata']>>(8*lane)&255; want=event.mem_data>>(8*(lane-(event.mem_address&3)))&255
                     require(got==want,f'store data cycle {cycle} lane {lane}')
                     data[event.mem_address+lane]=got
-        n.settle(clk=1,rst=0,instruction=ins,dmem_rdata=int.from_bytes(data[a:a+4],'little')); n.rising_edge()
+        n.settle(clk=1,rst=0,instruction=ins,dmem_rdata=rdata); n.rising_edge()
         for i in range(16): require(n.state[ids[i]]==rm.regs[i],f'post-edge cycle {cycle} state {i}: {n.state[ids[i]]:#x}!={rm.regs[i]:#x}')
         require(n.state[hid]==int(rm.halted),f'post-edge halt cycle {cycle}')
         if event.halted: break
@@ -72,7 +78,16 @@ def differential():
     require(rm.reason=='ebreak' and rm.retired==87,f'events/reason {rm.retired} {rm.reason}')
     return f'{cycle+1} events, {len(ids)+1} REG states/event, full 32-byte memory'
 def reset_halt():
-    n=fresh(); n.settle(clk=0,rst=1,instruction=0,dmem_rdata=0);n.rising_edge();n.settle(clk=0,rst=0,instruction=0x13,dmem_rdata=0);require(n.read('pc')==4 and not n.read('halted'),'reset/PC+4');n.settle(clk=0,rst=0,instruction=0x00100073,dmem_rdata=0);n.rising_edge();require(n.read('halted'),'EBREAK did not halt');n.settle(clk=0,rst=0,instruction=0x80000137,dmem_rdata=0);n.rising_edge();require(n.read('pc')==4 and n.read('halted'),'halt not held');return 'reset, PC+4, EBREAK, no-write-on-halt'
+    n=fresh(); n.settle(clk=0,rst=1,instruction=0,dmem_rdata=0);n.rising_edge()
+    n.settle(clk=0,rst=0,instruction=0x13,dmem_rdata=0)
+    require(n.read('pc')==0 and n.read('next_pc')==4 and not n.read('halted'),'reset/NOP pre-edge')
+    n.rising_edge();n.settle(clk=0,rst=0,instruction=0x13,dmem_rdata=0)
+    require(n.read('pc')==4 and not n.read('halted'),'reset/PC+4 post-edge')
+    n.settle(clk=0,rst=0,instruction=0x00100073,dmem_rdata=0);n.rising_edge();n.settle(clk=0,rst=0,instruction=0x00100073,dmem_rdata=0)
+    require(n.read('halted'),'EBREAK did not halt after edge/settle')
+    n.settle(clk=0,rst=0,instruction=0x80000137,dmem_rdata=0);n.rising_edge();n.settle(clk=0,rst=0,instruction=0x80000137,dmem_rdata=0)
+    require(n.read('pc')==4 and n.read('halted'),'halt not held')
+    return 'reset, NOP pre/post-edge PC, EBREAK post-edge, no-write-on-halt'
 def directed_words():
     words=[g.enc_i(0,0,0,0),g.enc_u(0x12345000,1,0x37),g.enc_u(0,1,0x17),g.enc_j(8,1),g.enc_i(0,1,0,1,0x67),g.enc_b(8,1,1,0),g.enc_b(8,1,1,1),g.enc_i(1,0,0,1),g.enc_r(0,1,1,0,1),0x0000000f,0x0000100f]
     for ins in words:
@@ -81,7 +96,10 @@ def directed_words():
 def negative_words():
     words=[0,0x0080086f,0x00000817,0x00008093,0x0000c033,0x00002067,0x00001003,0x00001023,0x00003013,0x00003033,0x00000067|2]
     for ins in words:
-        n,_=one(ins); rm=ref.Machine(ins.to_bytes(4,'little')+bytes(60),bytes(64));e=rm.step();require(e.halted,f'reference accepted {ins:08x}');n.settle(clk=1,rst=0,instruction=ins,dmem_rdata=0);n.rising_edge();require(n.read('halted') and not n.read('retire_we') and not n.read('data_we'),f'netlist accepted {ins:08x}')
+        n,_=one(ins); rm=ref.Machine(ins.to_bytes(4,'little')+bytes(60),bytes(64));e=rm.step();require(e.halted,f'reference accepted {ins:08x}')
+        require(not n.read('retire_we') and not n.read('data_we'),f'illegal pre-edge write {ins:08x}')
+        n.settle(clk=1,rst=0,instruction=ins,dmem_rdata=0);n.rising_edge();n.settle(clk=0,rst=0,instruction=ins,dmem_rdata=0)
+        require(n.read('halted') and not n.read('retire_we') and not n.read('data_we'),f'netlist accepted {ins:08x}')
     return f'{len(words)} illegal/misaligned controls'
 def injected_controls():
     # Independent checker mutations: each intentionally disagrees with a known-good event.
