@@ -171,3 +171,24 @@ The complete non-slow `tests/test_route.py` replay at this candidate reports
 and same-net path-via tests.  The candidate does not touch their non-cached
 A* branch; the focused negotiated controls above pass.  These failures remain
 RED and are not waived or relabelled by this WIP checkpoint.
+
+### Durable eight-iteration replay — iter7/8 complete
+
+The first 14-iteration invocation reached the shell's 1800-s bound before its
+streamed rows could be returned; no row from that invocation is claimed.  A
+new bounded eight-iteration replay wrote each completed row to JSONL with a
+flush before continuing.  It completed normally in **1245.299 s** including
+placement/setup and exactly reproduced iterations 1–6 above (with run-to-run
+timing variation).  New rows:
+
+| iteration | physical | resource | pairs | hfac / pfac | history res / physical res | delta_s | cumulative_s |
+|---:|---:|---:|---:|---|---|---:|---:|
+| 7 | 752 | 18 | 376 | 3.0 / 7.529536 | 253 / 923 | 163.310 | 1094.802 |
+| 8 | 440 | 5 | 220 | 3.0 / 10.5413504 | 269 / 997 | 149.118 | 1243.920 |
+
+Full timing context for this replay, iterations 1–8: deltas **10.870,
+146.108, 208.675, 217.272, 185.093, 163.473, 163.310, 149.118 s** and
+cumulative **10.870, 156.978, 365.653, 582.926, 768.019, 931.492, 1094.802,
+1243.920 s**.  Counts remain exactly **928/34, 1690/36, 1576/60, 1376/48,
+936/73, 746/22, 752/18, 440/5**.  Iteration 8 is still nonzero; no strict
+check or convergence claim is made.
