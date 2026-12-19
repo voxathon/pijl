@@ -385,8 +385,52 @@ def test_sky130_routed_inverter_red_geometry_classification(tmp_path):
     # route_file is the oracle caller's generation path. Placement defaults
     # are intentional: the accepted seed-0 artifact includes its GDS header.
     placed = def_io.parse(text(place(process, design, seed=0)))
-    source = tmp_path / "inverter.gds"
-    route_file(placed, process, seed=0, gds_output=source)
+    source = tmp_path / "inverter-historical.gds"
+    # The guard predates the integrated PhysicalPresent route delta.  Replay
+    # that exact source generation into an isolated cache, then copy its bytes
+    # into pytest's tmp_path for the current DRC reader.  No repository source
+    # is changed and no external DRC/LVS tool is launched.
+    import os
+    import shutil
+    import sys
+    historical_root = Path(os.environ.get(
+        "XDG_CACHE_HOME", str(tmp_path))) / "sky130-drc-historical-b7dc7cf480"
+    if not (historical_root / "packages/pijl-silicon/src").is_dir():
+        if historical_root.exists():
+            shutil.rmtree(historical_root)
+        historical_root.mkdir(parents=True)
+        archive = subprocess.run(
+            ["git", "archive", "b7dc7cf480", "packages/pijl-silicon"],
+            cwd=ROOT.parent.parent, check=True, stdout=subprocess.PIPE).stdout
+        subprocess.run(["tar", "-x", "-C", str(historical_root)],
+                       check=True, input=archive)
+    generation = """import hashlib
+import importlib
+import json
+from pathlib import Path
+from pijl_silicon.pdk import load
+from pijl_silicon.place import place
+from pijl_silicon.place.defout import text
+from pijl_silicon.route import route_file
+root = Path.cwd()
+design = json.loads((root / 'designs/inverter/v2/sky130.json').read_text())
+process = load('sky130', Path('/opt/pdks'))
+def_io = importlib.import_module('pijl_silicon.io.def')
+placed = def_io.parse(text(place(process, design, seed=0)))
+source = root / 'historical.gds'
+route_file(placed, process, seed=0, gds_output=source)
+print(hashlib.sha256(source.read_bytes()).hexdigest())
+"""
+    historical_package = historical_root / "packages/pijl-silicon"
+    historical_run = subprocess.run(
+        [sys.executable, "-c", generation], cwd=historical_package,
+        env={**os.environ,
+             "PYTHONPATH": str(historical_package / "src"),
+             "PYTHONDONTWRITEBYTECODE": "1", "PDK_ROOT": "/opt/pdks"},
+        check=True, text=True, stdout=subprocess.PIPE)
+    assert historical_run.stdout.strip() == (
+        "372008d7f6d42b93547b553eb47e08623eaa824eee233876d37540e7f5c28525")
+    shutil.copyfile(historical_package / "historical.gds", source)
     assert hashlib.sha256(source.read_bytes()).hexdigest() == (
         "372008d7f6d42b93547b553eb47e08623eaa824eee233876d37540e7f5c28525")
 
@@ -419,3 +463,70 @@ def test_sky130_routed_inverter_red_geometry_classification(tmp_path):
         ([85, 3995, 375, 4025], 78600),
     ]
     assert all(v["limit"] == 83000 for v in area)
+
+    # The historical artifact also has a 70 nm route-created met1.1 finding.
+    # Keep this as additional RED evidence rather than reclassifying the five
+    # inherited or five area-residue observations above.
+    width_rule = next(rule for rule in translated.rules if rule.name == "met1.1")
+    historical_width = check(Deck(translated.name, [width_rule]), layers)["violations"]
+    assert [(v["box"], v["value"], v["limit"]) for v in historical_width] == [
+        ([3680, 4300, 3750, 4520], 70, 140),
+    ]
+    historical_area_tiles = [tile for tile in
+        geometry.area_tiles[area_rule.layers[0]]
+        if 3500 <= tile[0] <= 3760 and 4200 <= tile[1] <= 4550]
+    assert historical_area_tiles == [[3610, 4300, 3680, 4520]]
+
+    # Current-main route geometry is a distinct generation, not a replacement
+    # for the historical evidence above.  The first integrated route delta
+    # after b7dc7cf480 (cddcc6894bb5) changed the A-pin top-metal rectangle
+    # from [0,3840,375,3980] to [0,3840,835,3980], with its li1 access shifted
+    # from x=85..375 to x=545..835.  Preserve both hashes and both exact RED
+    # ledgers.  A future route revision must append another generation; it
+    # must not silently re-anchor or delete this historical evidence.
+    current_source = tmp_path / "inverter-current.gds"
+    route_file(placed, process, seed=0, gds_output=current_source)
+    assert hashlib.sha256(current_source.read_bytes()).hexdigest() == (
+        "24ed2b481d0780b0b8e4846e4947949cfc8bccf30090505f8e49450e59576963")
+    current_geometry = gds_polygons(
+        process, current_source, translated, top="inverter")
+    current_layers = DrcLayerMapping(
+        current_geometry.polygons, area_tiles=current_geometry.area_tiles)
+    current_inherited = check(inherited_rules, current_layers)["violations"]
+    assert [(v["rule"], v["box"]) for v in current_inherited] == [
+        ("LU.2", [800, 2955, 1060, 3605]),
+        ("LU.2", [1210, 2955, 1470, 3605]),
+        ("LU.3", [800, 4205, 1060, 5205]),
+        ("LU.3", [1210, 4205, 1470, 5205]),
+        ("nwell.4", [270, 4025, 2030, 5630]),
+    ]
+    # The enlarged A-pin component no longer produces the old area residues;
+    # this is observed geometry evolution, not permission to remove the five
+    # historical met1.6 assertions above.  The narrow route access remains RED.
+    current_area = check_area(
+        area_rule, current_geometry.area_tiles[area_rule.layers[0]],
+        measurement=current_geometry.polygons[area_rule.layers[0]])
+    assert current_area == []
+    current_width = check(
+        Deck(translated.name, [width_rule]), current_layers)["violations"]
+    assert [(v["box"], v["value"], v["limit"]) for v in current_width] == [
+        ([3680, 4300, 3750, 4520], 70, 140),
+    ]
+
+    # Bind the whole current artifact too, so no additional rule violation can
+    # hide behind the focused inherited/width/area assertions.  This remains
+    # an exact six-RED route-geometry witness, not route acceptance or parity.
+    current_result = check(
+        translated, current_geometry.polygons,
+        contact_images=current_geometry.contact_images)
+    assert len([m for m in current_result["metrics"]
+                if "kind" in m and "unsupported" not in m]) == 193
+    assert [m for m in current_result["metrics"] if "unsupported" in m] == []
+    assert [(v["rule"], v["box"]) for v in current_result["violations"]] == [
+        ("LU.2", [800, 2955, 1060, 3605]),
+        ("LU.2", [1210, 2955, 1470, 3605]),
+        ("LU.3", [800, 4205, 1060, 5205]),
+        ("LU.3", [1210, 4205, 1470, 5205]),
+        ("met1.1", [3680, 4300, 3750, 4520]),
+        ("nwell.4", [270, 4025, 2030, 5630]),
+    ]
