@@ -379,8 +379,12 @@ def test_drc_cli_forwards_contact_images_and_preserves_raw_polygons(tmp_path, ca
     seen = {}
 
     def fake_check(deck, polygons, *, contact_images):
+        from pijl_silicon.drc.engine import DrcLayerMapping
+
         seen.update(polygons=polygons, contact_images=contact_images)
-        assert polygons is raw_polygons
+        assert isinstance(polygons, DrcLayerMapping)
+        assert polygons.data == raw_polygons
+        assert polygons.area_tiles == {}
         assert contact_images is geometry.contact_images
         return {"ok": True, "violations": []}
 
@@ -391,6 +395,59 @@ def test_drc_cli_forwards_contact_images_and_preserves_raw_polygons(tmp_path, ca
     assert geometry.polygons is raw_polygons
     assert geometry.polygons == raw_polygons
     assert result["geometry"]["contact_image_counts"] == {"ndc/li": 1}
+
+
+def test_drc_cli_preserves_source_area_tiles_without_merging_unrelated_metal(
+        tmp_path, capsys, monkeypatch):
+    from pijl_silicon.drc.engine import DrcLayerMapping, check as real_engine_check
+    from pijl_silicon.pdk.gds_adapter import GDSGeometry
+
+    selector = "allm1,*obsm1"
+    # The U is canonically connected but deficient.  Contact creation leaves
+    # three source residue tiles; unrelated sufficient metal must not alter it.
+    canonical_u = (85, 2095, 375, 2325)
+    unrelated_metal = (500, 2095, 840, 2325)
+    raw_polygons = {selector: (canonical_u, unrelated_metal)}
+    area_tiles = {
+        selector: (
+            (85, 2095, 375, 2125),
+            (85, 2125, 145, 2295),
+            (85, 2295, 375, 2325),
+        )
+    }
+    geometry = GDSGeometry(
+        "chosen", 1000, raw_polygons, {selector: 2}, (), 0,
+        contact_images={"m1/mcon": ((145, 2125, 315, 2295),)},
+        area_tiles=area_tiles,
+    )
+    seen = {}
+
+    def real_check(deck, layers, *, contact_images):
+        seen["layers"] = layers
+        seen["contact_images"] = contact_images
+        area_only = type(deck)(deck.name, tuple(
+            rule for rule in deck.rules if rule.name == "met1.6"))
+        return real_engine_check(area_only, layers, contact_images=contact_images)
+
+    monkeypatch.setattr("pijl_silicon.pdk.gds_adapter.gds_polygons",
+                        lambda *args, **kwargs: geometry)
+    monkeypatch.setattr("pijl_silicon.drc.engine.check", real_check)
+    assert main(["drc", str(tmp_path / "cell.gds"), "--pdk", "sky130"]) == 0
+    result = json.loads(capsys.readouterr().out)
+
+    assert isinstance(seen["layers"], DrcLayerMapping)
+    assert seen["layers"] == raw_polygons
+    assert seen["layers"].area_tiles == area_tiles
+    assert seen["contact_images"] is geometry.contact_images
+    assert raw_polygons == {selector: (canonical_u, unrelated_metal)}
+    assert result["violation_count"] == 3
+    assert [violation["rule"] for violation in result["violations"]] == ["met1.6"] * 3
+    assert [violation["box"] for violation in result["violations"]] == [
+        [85, 2095, 375, 2125],
+        [85, 2125, 145, 2295],
+        [85, 2295, 375, 2325],
+    ]
+    assert [violation["value"] for violation in result["violations"]] == [66700] * 3
 
 
 def test_drc_output_is_deterministic_and_suppresses_stdout(tmp_path, capsys, monkeypatch):
