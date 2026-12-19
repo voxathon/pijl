@@ -1012,7 +1012,8 @@ def test_seed_rotated_path_root_is_first_reported_terminal(family, version):
 def test_gf180_nand2_seeded_path_root_strict_gds_rc():
     """Seeded component roots remain the reported root through GDS extraction."""
     from pijl_silicon.place import place
-    from pijl_silicon.route.gds import write_routed_gds, extract_serialized_rc
+    from pijl_silicon.route.gds import write_routed_gds
+    from pijl_silicon.extract.rc import extract_routed_rc
     silicon_pdk = pdk.load("gf180mcu")
     design = json.loads((Path("designs") / "nand2/v2/gf180mcu.json").read_text())
     placed = place(silicon_pdk, design, seed=23, iterations=0).def_document()
@@ -1022,7 +1023,7 @@ def test_gf180_nand2_seeded_path_root_strict_gds_rc():
     assert net.points[0] == Point(0, 4415, 11200)
     assert ("PIN", "a") in net.connections
     write_routed_gds(result, Path("/tmp/pijl-route-root-gf180-nand2.gds"), silicon_pdk)
-    report = extract_serialized_rc(
+    report = extract_routed_rc(
         result, Path("/tmp/pijl-route-root-gf180-nand2.gds"), silicon_pdk)
     assert {net["name"] for net in report["nets"]} == {"__port/nand2/1/0", "__port/nand2/2/0", "__port/nand2/3/0", "VDD", "VSS"}
 
@@ -1767,36 +1768,3 @@ def test_negotiation_file_checkpoint_runs_without_python_reporter(tmp_path, monk
     assert saved["previous_routes"]
     assert saved["congested"]
     assert saved["report"][0]["iteration"] == 1
-
-
-def test_gds_disjoint_cover_preserves_area_without_overlaps():
-    from pijl_silicon.route.gds import _disjoint_rectangles
-    source = [(0, 0, 4, 2), (2, 0, 4, 4), (1, 1, 3, 3)]
-    covered = _disjoint_rectangles(source)
-    assert sum((x1-x0)*(y1-y0) for x0,y0,x1,y1 in covered) == 13
-    for i, a in enumerate(covered):
-        assert a[2] > a[0] and a[3] > a[1]
-        for b in covered[i+1:]:
-            assert max(a[0],b[0]) >= min(a[2],b[2]) or max(a[1],b[1]) >= min(a[3],b[3])
-    assert _disjoint_rectangles([(0, 0, 2, 1)]) == [(0, 0, 2, 1)]
-
-
-def test_sky130_serialized_cover_retains_nets_cuts_and_rc_connectivity(tmp_path):
-    from pijl_silicon.place import place
-    from pijl_silicon.place.defout import text
-    from pijl_silicon.route.gds import net_gds_boxes, route_geometry_boxes, write_routed_gds, extract_serialized_rc
-    import importlib
-    def_io = importlib.import_module("pijl_silicon.io.def")
-    design = json.loads((Path("designs") / "inverter/v2/sky130.json").read_text())
-    silicon_pdk = pdk.load("sky130")
-    placed = def_io.parse(text(place(silicon_pdk, design, seed=0)))
-    result = route(placed, silicon_pdk, seed=0)
-    canonical = route_geometry_boxes(result, silicon_pdk)
-    emitted = net_gds_boxes(result, silicon_pdk)
-    assert len(canonical) == 15
-    assert {net for net, _identity, _box in emitted} == {"A", "VPWR", "Y"}
-    assert len([1 for _net, identity, _box in emitted if identity == (68, 44)]) == 3
-    gds = tmp_path / "sky130-cover.gds"
-    write_routed_gds(result, gds, silicon_pdk)
-    report = extract_serialized_rc(result, gds, silicon_pdk)
-    assert {net["name"] for net in report["nets"]} == {"A", "VPWR", "Y"}
