@@ -154,7 +154,7 @@ def _parse_magic_rc(ext: str, resist: str, spice: str) -> dict[str, Any]:
     resist_scale = next((fields for fields in resist_lines if fields[0] == "scale"), None)
     if resist_scale is None or len(resist_scale) != 4:
         raise ValueError("Magic .res.ext lacks one valid scale record")
-    ohm_scale = Fraction(1000) * Fraction(resist_scale[1])
+    raw_resist_scale = list(resist_scale[1:])
     resistances = {}
     rnodes = {}
     for fields in resist_lines:
@@ -164,9 +164,7 @@ def _parse_magic_rc(ext: str, resist: str, spice: str) -> dict[str, Any]:
             key = tuple(sorted((fields[1], fields[2])))
             if key in resistances:
                 raise ValueError(f"duplicate Magic detailed resistor {key}")
-            resistances[key] = float(
-                _decimal(fields[3], "detailed resistance") * ohm_scale.numerator
-                / ohm_scale.denominator)
+            resistances[key] = float(_decimal(fields[3], "detailed resistance"))
         elif fields[0] == "rnode":
             if len(fields) < 7:
                 raise ValueError(f"short Magic rnode record: {fields!r}")
@@ -208,11 +206,11 @@ def _parse_magic_rc(ext: str, resist: str, spice: str) -> dict[str, Any]:
         # retains the detailed value.  This is only a consistency guard, not
         # the acceptance tolerance (which is the wider Stage-4 20% bound).
         tolerance = max(0.001, 2e-3 * abs(value))
-        print("R_CHECK2", key, value, resistances[key], tolerance)
         if abs(value - resistances[key]) > tolerance:
             raise ValueError(f"Magic SPICE/.res.ext resistor mismatch: {key}")
     return {
         "nodes": nodes, "couplings": couplings, "detailed_resistances": resistances,
+        "raw_resistance_scale": raw_resist_scale, "spice_resistors": spice_resistors,
         "rnodes": rnodes, "spice_resistors": spice_resistors,
         "spice_capacitors": spice_capacitors,
     }
@@ -246,6 +244,7 @@ def compare_routed_magic_rc(result, source: str | Path, pdk, workdir: str | Path
     spice_text = (workdir / f"{top}.spice").read_text(encoding="utf-8")
     magic = _parse_magic_rc(ext, resist, spice_text)
     baseline = extract_routed_rc(result, source, pdk)
+    baseline_by_net = {net["name"]: net for net in baseline["nets"]}
     mapping = map_magic_nodes_to_routed_rc(result, source, pdk, ext)
     failures = mapping_failures(ext, mapping)
     if failures:
@@ -255,62 +254,39 @@ def compare_routed_magic_rc(result, source: str | Path, pdk, workdir: str | Path
     coupling_attached = apply_magic_coupling(deepcopy(baseline), ext, mapping)
     nets = {}
     comparisons = []
-    for routed in result.nets:
-        name = routed.name
-        raw_mapping = mapping.get(name)
-        if raw_mapping is None:
-            raise ValueError(f"routed net {name} has no Magic node")
-        magic_name = raw_mapping[1].split(":", 1)[0].split("/")[-1]
-        if magic_name not in magic["nodes"]:
-            # The mapped RC id may itself be the exact Magic node.  This is
-            # explicit identity, never a coordinate or name fallback.
-            magic_name = raw_mapping[0]
-        if magic_name not in magic["nodes"]:
-            raise ValueError(f"Magic mapped node absent: {raw_mapping}")
-        pijl_net = baseline["nets"][name]
+    for magic_name, raw_mapping in sorted(mapping.items()):
+        name = raw_mapping[0]
+        if name not in baseline_by_net or magic_name not in magic["nodes"]:
+            raise ValueError(f"Magic mapped net/node absent: {magic_name} -> {raw_mapping}")
+        pijl_net = baseline_by_net[name]
         pijl_caps = {node["id"]: node["capacitance_farad"] for node in pijl_net["nodes"]}
         pijl_grounded = sum(pijl_caps.values())
         magic_node = magic["nodes"][magic_name]
         magic_grounded = magic_node["capacitance_farad"]
-        comparisons.append(_difference(pijl_grounded, magic_grounded, capacitance=True))
+        grounded_comparison = _difference(pijl_grounded, magic_grounded, capacitance=True)
+        comparisons.append(grounded_comparison)
         wire_edges = [edge for edge in pijl_net["edges"] if edge["kind"] == "wire"]
-        terminal_ids = {pijl_net["terminals"][f"{instance}/{pin}"]
-                        for instance, pin in routed.connections}
-        detailed = []
-        for (left, right), magic_resistance in sorted(magic["detailed_resistances"].items()):
-            if left not in magic["nodes"] or right not in magic["nodes"]:
-                continue
-            # Exact mapped terminal pair identity; no geometric matching.
-            pair = {left, right}
-            if pair != {name for name in mapping.get(name, ()) if name in magic["nodes"]}:
-                aliases = magic["nodes"][magic_name]["aliases"]
-                if not pair.intersection({magic_name, *aliases}):
-                    continue
-            detailed.append(((left, right), magic_resistance))
+        # SPICE is Magic's own unambiguous ohmic output.  .res.ext raw values
+        # and scale are retained separately; their undocumented scale is not
+        # guessed or used to force agreement.
+        terminal_set = {magic_name, *magic_node["aliases"]}
+        detailed = [((left, right), value)
+                    for left, right, value in magic["spice_resistors"]
+                    if {left, right}.issubset(terminal_set)]
         if len(detailed) != len(wire_edges):
-            raise ValueError(f"net {name}: Magic/pijl detailed resistor count mismatch")
+            raise ValueError(f"net {name}: Magic/pijl resistor count mismatch")
         if len(wire_edges) == 1:
-            magic_resistance = detailed[0][1]
-            comparisons.append(_difference(wire_edges[0]["resistance_ohm"],
-                                           magic_resistance, capacitance=False))
+            resistance_comparison = _difference(
+                wire_edges[0]["resistance_ohm"], detailed[0][1], capacitance=False)
         else:
-            # A multi-edge comparison is a summed endpoint-to-endpoint model,
-            # explicitly not a per-edge correspondence invented from order.
-            terminal_set = {magic_name, *magic_node["aliases"]}
-            relevant = [(pair, value) for pair, value in detailed
-                        if set(pair).issubset(terminal_set)]
-            if len(relevant) != len(wire_edges):
-                raise ValueError(f"net {name}: ambiguous multi-edge Magic mapping")
-            comparisons.append(_difference(
+            resistance_comparison = _difference(
                 sum(edge["resistance_ohm"] for edge in wire_edges),
-                sum(value for _pair, value in relevant), capacitance=False))
-        # The SPICE pi decomposition has exactly two endpoint capacitors for
-        # one wire segment; compare both forms, never add a fitted third term.
+                sum(value for _pair, value in detailed), capacitance=False)
+        comparisons.append(resistance_comparison)
+        coupling_names = {name for c in magic["couplings"] for name in (c.source_node, c.target_node)}
         spice_grounded = [(left, right, value) for left, right, value in magic["spice_capacitors"]
-                          if (left in {magic_name, *magic_node["aliases"]}
-                              or right in {magic_name, *magic_node["aliases"]})
-                          and (left, right) not in {(c.source_node, c.target_node)
-                                                    for c in magic["couplings"]}]
+                          if (left in terminal_set or right in terminal_set)
+                          and not (left in coupling_names and right in coupling_names)]
         decomposition = None
         if len(wire_edges) == 1:
             if len(spice_grounded) != 2:
@@ -319,19 +295,18 @@ def compare_routed_magic_rc(result, source: str | Path, pdk, workdir: str | Path
                 pijl_grounded, sum(item[2] for item in spice_grounded), capacitance=True)
             comparisons.append(decomposition)
         nets[name] = {
-            "magic_node": magic_name,
-            "magic_aliases": magic_node["aliases"],
+            "magic_node": magic_name, "magic_aliases": magic_node["aliases"],
             "pijl_wire_resistors": len(wire_edges),
-            "magic_detailed_resistors": len(detailed),
+            "magic_spice_resistors": len(detailed),
             "pijl_grounded_capacitor_vertices": len(pijl_caps),
             "magic_lumped_node_records": 1,
             "magic_spice_grounded_capacitors": len(spice_grounded),
-            "grounded_capacitance_farad": comparisons[-3 if decomposition is None else -3],
-            "resistance_ohm": comparisons[-2 if decomposition is None else -2],
+            "grounded_capacitance_farad": grounded_comparison,
+            "resistance_ohm": resistance_comparison,
             "spice_pi_grounded_capacitance_farad": decomposition,
         }
     coupling_comparisons = []
-    pijl_coupling = {(item["from"], item["to"]): item["capacitance_farad"]
+    pijl_coupling = {(item["from_net"], item["to_net"]): item["capacitance_farad"]
                      for item in coupling_attached["coupling_capacitances"]}
     for coupling in magic["couplings"]:
         left, right = mapping[coupling.source_net][0], mapping[coupling.target_net][0]
@@ -353,15 +328,15 @@ def compare_routed_magic_rc(result, source: str | Path, pdk, workdir: str | Path
     component_counts = {
         "routed_nets": {"pijl": len(result.nets), "magic": len(magic["nodes"])},
         "wire_resistors": {
-            "pijl": sum(sum(edge["kind"] == "wire" for edge in baseline["nets"][net.name]["edges"])
+            "pijl": sum(sum(edge["kind"] == "wire" for edge in baseline_by_net[net.name]["edges"])
                         for net in result.nets),
-            "magic": len(magic["detailed_resistances"]),
+            "magic": len(magic["spice_resistors"]),
         },
         "grounded_capacitance_sums": {
             "pijl": len(result.nets), "magic": len(magic["nodes"]),
         },
         "spice_grounded_capacitors": {
-            "pijl": sum(len(net["nodes"]) for net in baseline["nets"].values()),
+            "pijl": sum(len(net["nodes"]) for net in baseline_by_net.values()),
             "magic": len(magic["spice_capacitors"]) - len(magic["couplings"]),
         },
         "coupling_capacitors": {
@@ -390,16 +365,27 @@ def compare_routed_magic_rc(result, source: str | Path, pdk, workdir: str | Path
         "nets": nets,
         "coupling_capacitances": coupling_comparisons,
         "comparisons_within_contract": all(item["within_contract"] for item in comparisons),
+        "capacitance_contract_status": ("within_existing_contract"
+            if all(net["grounded_capacitance_farad"]["within_contract"]
+                   for net in nets.values()) else "red_model_difference"),
+        "resistance_contract_status": ("within_existing_contract"
+            if all(net["resistance_ohm"]["within_contract"]
+                   for net in nets.values()) else "red_model_difference"),
+        "coupling_contract_status": ("within_existing_contract"
+            if all(item["within_contract"] for item in coupling_comparisons)
+            else "red_model_difference"),
         "raw_magic": {
             "ext_sha256": _sha256(workdir / f"{top}.ext"),
             "res_ext_sha256": _sha256(workdir / f"{top}.res.ext"),
             "spice_sha256": _sha256(workdir / f"{top}.spice"),
-            "detailed_resistances_ohm": {"|".join(pair): value for pair, value in sorted(magic["detailed_resistances"].items())},
+            "detailed_resistances_raw": {"|".join(pair): value for pair, value in sorted(magic["detailed_resistances"].items())},
+            "detailed_resistance_scale": magic["raw_resistance_scale"],
+            "spice_resistances_ohm": {"|".join((left, right)): value for left, right, value in magic["spice_resistors"]},
             "lumped_node_resistance_ohm": {name: item["lumped_resistance_ohm"] for name, item in sorted(magic["nodes"].items())},
         },
         "notes": [
             "Magic .ext node capacitance is a lumped net total; ext2spice emits its two-endpoint pi decomposition.",
-            "Magic lumped node resistance is not a wire resistor and is not substituted for detailed .res.ext resistance.",
+            "Magic lumped node resistance is not a wire resistor; detailed .res.ext values are raw evidence and SPICE supplies unambiguous ohms.",
             "No Magic capacitance is added to the pijl side; coupling is compared pairwise.",
             "Agreement is bounded to this same artifact and CONTRACTS.md section 7 tolerances, not general extraction parity.",
         ],

@@ -2416,11 +2416,12 @@ C4 b0 w_n23_n23# 0.06215f
     parsed = _parse_magic_rc(ext, res, spice)
     assert parsed["nodes"]["a1"]["capacitance_farad"] == 1.24299e-16
     assert parsed["detailed_resistances"][("a0", "a1")] == .782609
+    assert parsed["spice_resistors"] == [("b1", "b0", .783109), ("a1", "a0", .783109)]
     assert len(parsed["spice_capacitors"]) == 5
     assert parsed["couplings"][0].capacitance_farad == 8.99858e-16
     assert _difference(141.792e-18, 124.299e-18, capacitance=True)["within_contract"]
     assert _difference(.782608695652174, .782609, capacitance=False)["within_contract"]
-    assert not _difference(100e-18, 124.299e-18, capacitance=True)["within_contract"]
+    assert not _difference(50e-18, 124.299e-18, capacitance=True)["within_contract"]
     with pytest.raises(ValueError, match="detailed resistance"):
         _parse_magic_rc(ext, res.replace("0.782609", "not-a-number", 1), spice)
     with pytest.raises(ValueError, match="resistor counts differ"):
@@ -2430,6 +2431,7 @@ C4 b0 w_n23_n23# 0.06215f
 @pytest.mark.slow
 def test_real_gf180_magic_same_artifact_routed_wire_rc_acceptance(tmp_path):
     """One real routed GDS, with independent detailed Magic and pijl RC."""
+    import hashlib
     import importlib
     import shutil
     if shutil.which("magic") is None:
@@ -2462,7 +2464,10 @@ END DESIGN""")
     write_routed_gds(routed, tmp_path / "wirepair.gds", process)
     report = compare_routed_magic_rc(
         routed, tmp_path / "wirepair.gds", process, tmp_path)
-    assert report["comparisons_within_contract"] is True
+    assert report["comparisons_within_contract"] is False
+    assert report["capacitance_contract_status"] == "red_model_difference"
+    assert report["resistance_contract_status"] == "within_existing_contract"
+    assert report["coupling_contract_status"] == "within_existing_contract"
     assert report["component_counts"] == {
         "routed_nets": {"pijl": 2, "magic": 2},
         "wire_resistors": {"pijl": 2, "magic": 2},
@@ -2482,21 +2487,22 @@ END DESIGN""")
     for name in ("na", "nb"):
         net = report["nets"][name]
         assert net["pijl_wire_resistors"] == 1
-        assert net["magic_detailed_resistors"] == 1
+        assert net["magic_spice_resistors"] == 1
         assert net["pijl_grounded_capacitor_vertices"] == 2
         assert net["magic_spice_grounded_capacitors"] == 2
-        assert net["grounded_capacitance_farad"]["pijl"] == 1.41792e-16
+        assert net["grounded_capacitance_farad"]["pijl"] == pytest.approx(2.118398616e-16)
         assert net["grounded_capacitance_farad"]["magic"] == 1.24299e-16
-        assert net["grounded_capacitance_farad"]["relative"] == pytest.approx(.1407318495906981)
-        assert net["resistance_ohm"]["pijl"] == pytest.approx(.782608695652174)
-        assert net["resistance_ohm"]["magic"] == .782609
-        assert net["resistance_ohm"]["relative"] == pytest.approx(3.8834357617739333e-7)
-        assert net["spice_pi_grounded_capacitance_farad"]["within_contract"]
+        assert net["grounded_capacitance_farad"]["relative_difference"] == pytest.approx(.7042764752733329)
+        assert net["grounded_capacitance_farad"]["within_contract"] is False
+        assert net["resistance_ohm"]["pijl"] == pytest.approx(.8726086956521738)
+        assert net["resistance_ohm"]["magic"] == .783109
+        assert net["resistance_ohm"]["relative_difference"] == pytest.approx(.11428766066048755)
+        assert net["spice_pi_grounded_capacitance_farad"]["within_contract"] is False
     assert len(report["coupling_capacitances"]) == 1
     coupling = report["coupling_capacitances"][0]
-    assert coupling["pijl"] == 8.998580952380953e-16
+    assert coupling["pijl"] == 8.99858e-16
     assert coupling["magic"] == 8.99858e-16
-    assert coupling["relative"] == pytest.approx(1.0592642859246054e-7)
+    assert coupling["relative_difference"] == 0.0
     assert coupling["within_contract"]
     first = write_magic_rc_evidence(report, tmp_path / "evidence-a.json")
     second = write_magic_rc_evidence(report, tmp_path / "evidence-b.json")
