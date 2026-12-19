@@ -1,0 +1,1311 @@
+{
+  "cell": "nand2",
+  "controls": {
+    "self_match": {
+      "circuits_match_uniquely": false,
+      "command": [
+        "netgen-lvs",
+        "-batch",
+        "lvs",
+        "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/route00fe-baseline/evidence/work/installed_reference.spice nand2",
+        "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/route00fe-baseline/evidence/work/top_magic_extract.spice nand2",
+        "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/netgen/ihp-sg13g2_setup.tcl",
+        "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/route00fe-baseline/evidence/self_match/comp.out"
+      ],
+      "comparison_log_present": false,
+      "comparison_log_tail": "",
+      "explicit_mismatch": false,
+      "invocation_inputs": null,
+      "log": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/route00fe-baseline/evidence/self_match/comp.out",
+      "log_explicit_mismatch": false,
+      "log_sha256": null,
+      "log_tail": "Netgen 1.5.133 compiled on Thu Dec  1 22:32:11 UTC 2022\nWarning: netgen command 'global' use fully-qualified name '::netgen::global'\nReading netlist file /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/route00fe-baseline/evidence/work/installed_reference.spice\nCall to undefined subcircuit sg13_lv_nmos\nCreating placeholder cell definition.\nCall to undefined subcircuit sg13_lv_pmos\nCreating placeholder cell definition.\nCall to undefined subcircuit dantenna\nCreating placeholder cell definition.\nCall to undefined subcircuit dpantenna\nCreating placeholder cell definition.\nReading netlist file /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/route00fe-baseline/evidence/work/top_magic_extract.spice\nCall to undefined subcircuit sg13_lv_nmos\nCreating placeholder cell definition.\nCall to undefined subcircuit sg13_lv_pmos\nCreating placeholder cell definition.\nCannot find cell nand2 in file /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/route00fe-baseline/evidence/work/installed_reference.spice\n",
+      "lvs_done": false,
+      "mismatch_valid": false,
+      "missing_pin_reported": false,
+      "netgen_stdout": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/route00fe-baseline/evidence/self_match/netgen.log",
+      "netlists_match_uniquely": false,
+      "not_checked_reported": false,
+      "pin_lists_equivalent_reported": false,
+      "pin_mismatch_reported": false,
+      "returncode": 0,
+      "setup": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/netgen/ihp-sg13g2_setup.tcl",
+      "valid": false
+    }
+  },
+  "drc": {
+    "cif_scale_um_per_internal_unit": "0.004999999888241291",
+    "clean": false,
+    "command": [
+      "/usr/local/bin/magic",
+      "-dnull",
+      "-noconsole",
+      "-rcfile",
+      "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/magic/ihp-sg13g2.magicrc"
+    ],
+    "control": "real_cell",
+    "drc_count": 4,
+    "drc_style": "drc(fast)",
+    "expected_clean": true,
+    "extent_internal": [
+      0,
+      560,
+      797,
+      1701
+    ],
+    "family": "ihp-sg13g2",
+    "gds": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/route00fe-baseline/nand2.gds",
+    "loaded_marker": "nand2",
+    "magicrc": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/magic/ihp-sg13g2.magicrc",
+    "passed": false,
+    "returncode": 0,
+    "technology": "ihp-sg13g2",
+    "top": "nand2",
+    "violations": [
+      {
+        "box_nm": [
+          "334.999992512166497000",
+          "3039.999932050704928000",
+          "624.999986030161375000",
+          "3044.999931938946219000"
+        ],
+        "internal_box": [
+          67,
+          608,
+          125,
+          609
+        ],
+        "message": "Metal1 minimum area < 0.09um^2 (M1.d)"
+      },
+      {
+        "box_nm": [
+          "334.999992512166497000",
+          "2839.999936521053288000",
+          "379.999991506338116000",
+          "3039.999932050704928000"
+        ],
+        "internal_box": [
+          67,
+          568,
+          76,
+          608
+        ],
+        "message": "Metal1 minimum area < 0.09um^2 (M1.d)"
+      },
+      {
+        "box_nm": [
+          "334.999992512166497000",
+          "2834.999936632811997000",
+          "624.999986030161375000",
+          "2839.999936521053288000"
+        ],
+        "internal_box": [
+          67,
+          567,
+          125,
+          568
+        ],
+        "message": "Metal1 minimum area < 0.09um^2 (M1.d)"
+      },
+      {
+        "box_nm": [
+          "399.999991059303280000",
+          "2799.999937415122960000",
+          "559.999987483024592000",
+          "2834.999936632811997000"
+        ],
+        "internal_box": [
+          80,
+          560,
+          112,
+          567
+        ],
+        "message": "Metal1 minimum area < 0.09um^2 (M1.d)"
+      }
+    ]
+  },
+  "drc_clean": false,
+  "extraction": {
+    "command": [
+      "/usr/local/bin/magic",
+      "-dnull",
+      "-noconsole",
+      "-rcfile",
+      "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/magic/ihp-sg13g2.magicrc"
+    ],
+    "explicit_finish": true,
+    "explicit_write": true,
+    "extracted_subcircuit": true,
+    "log": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/route00fe-baseline/evidence/work/extract.log",
+    "log_sha256": "2ea667c688beda2eda1f0fe25231949be62f02e74a54d764083b1fa0261d275c",
+    "log_tail": "\nMagic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.\nStarting magic under Tcl interpreter\nUsing the terminal as the console.\nUsing NULL graphics device.\nProcessing system .magicrc file\nSwitching to WIRING tool.\nSwitching to NETLIST tool.\nSwitching to PICK tool.\nSwitching to BOX tool.\nSourcing design .magicrc for technology ihp-sg13g2 ...\n2 Magic internal units = 1 Lambda\nInput style sg13g2(): scaleFactor=2, multiplier=2\nThe following types are not handled by extraction and will be treated as non-electrical types:\n    pblock sealcont difffill nemitter hvnemitter hvisodiffres sealvia1 sealvia2 sealvia3 sealvia4 sealvia5 sealvia6 pillar solder seal glass thruvia inductor \nScaled tech values by 2 / 1 to match internal grid scaling\nLoading ihp-sg13g2 Device Generator Menu ...\nUsing technology \"ihp-sg13g2\", version 1.0.1\nWarning: Calma reading is not undoable!  I hope that's OK.\nLibrary written using GDS-II Release 5.0\nLibrary name: sg13g2_stdcell\nReading \"sg13g2_a21o_1\".\nReading \"sg13g2_a21o_2\".\nReading \"sg13g2_a21oi_1\".\nCIF file read warning: CIF style sg13g2(): units rescaled by factor of 5 / 1\nReading \"sg13g2_a21oi_2\".\nReading \"sg13g2_a221oi_1\".\nReading \"sg13g2_a22oi_1\".\nReading \"sg13g2_and2_1\".\nReading \"sg13g2_and2_2\".\nReading \"sg13g2_and3_1\".\nReading \"sg13g2_and3_2\".\nReading \"sg13g2_and4_1\".\nReading \"sg13g2_and4_2\".\nReading \"sg13g2_antennanp\".\nReading \"sg13g2_buf_1\".\nReading \"sg13g2_buf_16\".\nReading \"sg13g2_buf_2\".\nReading \"sg13g2_buf_4\".\nReading \"sg13g2_buf_8\".\nReading \"sg13g2_decap_4\".\nReading \"sg13g2_decap_8\".\nReading \"sg13g2_dfrbp_1\".\nReading \"sg13g2_dfrbp_2\".\nReading \"sg13g2_dfrbpq_1\".\nReading \"sg13g2_dfrbpq_2\".\nReading \"sg13g2_dlhq_1\".\nReading \"sg13g2_dlhr_1\".\nReading \"sg13g2_dlhrq_1\".\nReading \"sg13g2_dllr_1\".\nReading \"sg13g2_dllrq_1\".\nReading \"sg13g2_dlygate4sd1_1\".\nReading \"sg13g2_dlygate4sd2_1\".\nReading \"sg13g2_dlygate4sd3_1\".\nReading \"sg13g2_ebufn_2\".\nReading \"sg13g2_ebufn_4\".\nReading \"sg13g2_ebufn_8\".\nReading \"sg13g2_einvn_2\".\nReading \"sg13g2_einvn_4\".\nReading \"sg13g2_einvn_8\".\nReading \"sg13g2_fill_1\".\nReading \"sg13g2_fill_2\".\nReading \"sg13g2_fill_4\".\nReading \"sg13g2_fill_8\".\nReading \"sg13g2_inv_1\".\nReading \"sg13g2_inv_16\".\nReading \"sg13g2_inv_2\".\nReading \"sg13g2_inv_4\".\nReading \"sg13g2_inv_8\".\nReading \"sg13g2_lgcp_1\".\nReading \"sg13g2_mux2_1\".\nReading \"sg13g2_mux2_2\".\nReading \"sg13g2_mux4_1\".\nReading \"sg13g2_nand2_1\".\nReading \"sg13g2_nand2_2\".\nReading \"sg13g2_nand2b_1\".\nReading \"sg13g2_nand2b_2\".\nReading \"sg13g2_nand3_1\".\nReading \"sg13g2_nand3b_1\".\nReading \"sg13g2_nand4_1\".\nReading \"sg13g2_nor2_1\".\nReading \"sg13g2_nor2_2\".\nReading \"sg13g2_nor2b_1\".\nReading \"sg13g2_nor2b_2\".\nReading \"sg13g2_nor3_1\".\nReading \"sg13g2_nor3_2\".\nReading \"sg13g2_nor4_1\".\nReading \"sg13g2_nor4_2\".\nReading \"sg13g2_o21ai_1\".\nReading \"sg13g2_or2_1\".\nReading \"sg13g2_or2_2\".\nReading \"sg13g2_or3_1\".\nReading \"sg13g2_or3_2\".\nReading \"sg13g2_or4_1\".\nReading \"sg13g2_or4_2\".\nReading \"sg13g2_sdfbbp_1\".\nReading \"sg13g2_sdfrbp_1\".\nReading \"sg13g2_sdfrbp_2\".\nReading \"sg13g2_sdfrbpq_1\".\nReading \"sg13g2_sdfrbpq_2\".\nReading \"sg13g2_sighold\".\nReading \"sg13g2_slgcp_1\".\nReading \"sg13g2_tiehi\".\nReading \"sg13g2_tielo\".\nReading \"sg13g2_xnor2_1\".\nReading \"sg13g2_xor2_1\".\nError while reading cell \"sg13g2_xor2_1\" (byte position 625590): Unknown timestamp format;  setting timestamp to zero.\nReading \"nand2\".\nExtracting sg13g2_nand2_1 into sg13g2_nand2_1.ext:\nProcessing sg13g2_nand2_1\nExtracting nand2 into nand2.ext:\nProcessing nand2\nexttospice finished.\nORACLE_EXTRACT_END\n",
+    "netlist": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/route00fe-baseline/evidence/work/top_magic_extract.spice",
+    "netlist_sha256": "3a128fdd10988224589fd4d35206bbcaae44edb2990f39e8cbec4dfbd765150b",
+    "returncode": 0,
+    "valid": true
+  },
+  "failure": "Magic DRC is not clean (4 violations); netgen positive LVS did not establish a unique match",
+  "family": "ihp-sg13g2",
+  "gds": {
+    "path": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/route00fe-baseline/nand2.gds",
+    "sha256": "d650a4794aaaa93082a35890d57de486592b49c23c61ff936849969117d6c897"
+  },
+  "layout_text_diagnostic": {
+    "accepted_port_text_layers": {
+      "m1": [
+        8,
+        2
+      ],
+      "m2": [
+        10,
+        2
+      ],
+      "m3": [
+        30,
+        2
+      ],
+      "m4": [
+        50,
+        2
+      ],
+      "m5": [
+        67,
+        2
+      ]
+    },
+    "boundaries": [
+      {
+        "datatype": 0,
+        "layer": 8,
+        "structure": "nand2",
+        "xy_dbu": [
+          [
+            400,
+            5380
+          ],
+          [
+            1035,
+            5380
+          ],
+          [
+            1035,
+            5540
+          ],
+          [
+            400,
+            5540
+          ],
+          [
+            400,
+            5380
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 10,
+        "structure": "nand2",
+        "xy_dbu": [
+          [
+            380,
+            5360
+          ],
+          [
+            580,
+            5360
+          ],
+          [
+            580,
+            8500
+          ],
+          [
+            380,
+            8500
+          ],
+          [
+            380,
+            5360
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 8,
+        "structure": "nand2",
+        "xy_dbu": [
+          [
+            400,
+            8080
+          ],
+          [
+            560,
+            8080
+          ],
+          [
+            560,
+            8480
+          ],
+          [
+            400,
+            8480
+          ],
+          [
+            400,
+            8080
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 8,
+        "structure": "nand2",
+        "xy_dbu": [
+          [
+            335,
+            5355
+          ],
+          [
+            625,
+            5355
+          ],
+          [
+            625,
+            5565
+          ],
+          [
+            335,
+            5565
+          ],
+          [
+            335,
+            5355
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 19,
+        "structure": "nand2",
+        "xy_dbu": [
+          [
+            385,
+            5365
+          ],
+          [
+            575,
+            5365
+          ],
+          [
+            575,
+            5555
+          ],
+          [
+            385,
+            5555
+          ],
+          [
+            385,
+            5365
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 10,
+        "structure": "nand2",
+        "xy_dbu": [
+          [
+            335,
+            5360
+          ],
+          [
+            625,
+            5360
+          ],
+          [
+            625,
+            5560
+          ],
+          [
+            335,
+            5560
+          ],
+          [
+            335,
+            5360
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 8,
+        "structure": "nand2",
+        "xy_dbu": [
+          [
+            335,
+            8295
+          ],
+          [
+            625,
+            8295
+          ],
+          [
+            625,
+            8505
+          ],
+          [
+            335,
+            8505
+          ],
+          [
+            335,
+            8295
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 19,
+        "structure": "nand2",
+        "xy_dbu": [
+          [
+            385,
+            8305
+          ],
+          [
+            575,
+            8305
+          ],
+          [
+            575,
+            8495
+          ],
+          [
+            385,
+            8495
+          ],
+          [
+            385,
+            8305
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 10,
+        "structure": "nand2",
+        "xy_dbu": [
+          [
+            335,
+            8300
+          ],
+          [
+            625,
+            8300
+          ],
+          [
+            625,
+            8500
+          ],
+          [
+            335,
+            8500
+          ],
+          [
+            335,
+            8300
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 8,
+        "structure": "nand2",
+        "xy_dbu": [
+          [
+            0,
+            7480
+          ],
+          [
+            1010,
+            7480
+          ],
+          [
+            1010,
+            7640
+          ],
+          [
+            0,
+            7640
+          ],
+          [
+            0,
+            7480
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 10,
+        "structure": "nand2",
+        "xy_dbu": [
+          [
+            1340,
+            6200
+          ],
+          [
+            3940,
+            6200
+          ],
+          [
+            3940,
+            6400
+          ],
+          [
+            1340,
+            6400
+          ],
+          [
+            1340,
+            6200
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 8,
+        "structure": "nand2",
+        "xy_dbu": [
+          [
+            3760,
+            5680
+          ],
+          [
+            3920,
+            5680
+          ],
+          [
+            3920,
+            6380
+          ],
+          [
+            3760,
+            6380
+          ],
+          [
+            3760,
+            5680
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 8,
+        "structure": "nand2",
+        "xy_dbu": [
+          [
+            1295,
+            6195
+          ],
+          [
+            1585,
+            6195
+          ],
+          [
+            1585,
+            6405
+          ],
+          [
+            1295,
+            6405
+          ],
+          [
+            1295,
+            6195
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 19,
+        "structure": "nand2",
+        "xy_dbu": [
+          [
+            1345,
+            6205
+          ],
+          [
+            1535,
+            6205
+          ],
+          [
+            1535,
+            6395
+          ],
+          [
+            1345,
+            6395
+          ],
+          [
+            1345,
+            6205
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 10,
+        "structure": "nand2",
+        "xy_dbu": [
+          [
+            1295,
+            6200
+          ],
+          [
+            1585,
+            6200
+          ],
+          [
+            1585,
+            6400
+          ],
+          [
+            1295,
+            6400
+          ],
+          [
+            1295,
+            6200
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 8,
+        "structure": "nand2",
+        "xy_dbu": [
+          [
+            3695,
+            6195
+          ],
+          [
+            3985,
+            6195
+          ],
+          [
+            3985,
+            6405
+          ],
+          [
+            3695,
+            6405
+          ],
+          [
+            3695,
+            6195
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 19,
+        "structure": "nand2",
+        "xy_dbu": [
+          [
+            3745,
+            6205
+          ],
+          [
+            3935,
+            6205
+          ],
+          [
+            3935,
+            6395
+          ],
+          [
+            3745,
+            6395
+          ],
+          [
+            3745,
+            6205
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 10,
+        "structure": "nand2",
+        "xy_dbu": [
+          [
+            3695,
+            6200
+          ],
+          [
+            3985,
+            6200
+          ],
+          [
+            3985,
+            6400
+          ],
+          [
+            3695,
+            6400
+          ],
+          [
+            3695,
+            6200
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 8,
+        "structure": "nand2",
+        "xy_dbu": [
+          [
+            1835,
+            5380
+          ],
+          [
+            2000,
+            5380
+          ],
+          [
+            2000,
+            5540
+          ],
+          [
+            1835,
+            5540
+          ],
+          [
+            1835,
+            5380
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 10,
+        "structure": "nand2",
+        "xy_dbu": [
+          [
+            1820,
+            4940
+          ],
+          [
+            2020,
+            4940
+          ],
+          [
+            2020,
+            5560
+          ],
+          [
+            1820,
+            5560
+          ],
+          [
+            1820,
+            4940
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 10,
+        "structure": "nand2",
+        "xy_dbu": [
+          [
+            380,
+            4940
+          ],
+          [
+            2020,
+            4940
+          ],
+          [
+            2020,
+            5140
+          ],
+          [
+            380,
+            5140
+          ],
+          [
+            380,
+            4940
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 10,
+        "structure": "nand2",
+        "xy_dbu": [
+          [
+            380,
+            2840
+          ],
+          [
+            580,
+            2840
+          ],
+          [
+            580,
+            5140
+          ],
+          [
+            380,
+            5140
+          ],
+          [
+            380,
+            2840
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 8,
+        "structure": "nand2",
+        "xy_dbu": [
+          [
+            400,
+            2800
+          ],
+          [
+            560,
+            2800
+          ],
+          [
+            560,
+            3020
+          ],
+          [
+            400,
+            3020
+          ],
+          [
+            400,
+            2800
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 8,
+        "structure": "nand2",
+        "xy_dbu": [
+          [
+            335,
+            2835
+          ],
+          [
+            625,
+            2835
+          ],
+          [
+            625,
+            3045
+          ],
+          [
+            335,
+            3045
+          ],
+          [
+            335,
+            2835
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 19,
+        "structure": "nand2",
+        "xy_dbu": [
+          [
+            385,
+            2845
+          ],
+          [
+            575,
+            2845
+          ],
+          [
+            575,
+            3035
+          ],
+          [
+            385,
+            3035
+          ],
+          [
+            385,
+            2845
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 10,
+        "structure": "nand2",
+        "xy_dbu": [
+          [
+            335,
+            2840
+          ],
+          [
+            625,
+            2840
+          ],
+          [
+            625,
+            3040
+          ],
+          [
+            335,
+            3040
+          ],
+          [
+            335,
+            2840
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 8,
+        "structure": "nand2",
+        "xy_dbu": [
+          [
+            1775,
+            5355
+          ],
+          [
+            2065,
+            5355
+          ],
+          [
+            2065,
+            5565
+          ],
+          [
+            1775,
+            5565
+          ],
+          [
+            1775,
+            5355
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 19,
+        "structure": "nand2",
+        "xy_dbu": [
+          [
+            1825,
+            5365
+          ],
+          [
+            2015,
+            5365
+          ],
+          [
+            2015,
+            5555
+          ],
+          [
+            1825,
+            5555
+          ],
+          [
+            1825,
+            5365
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 10,
+        "structure": "nand2",
+        "xy_dbu": [
+          [
+            1775,
+            5360
+          ],
+          [
+            2065,
+            5360
+          ],
+          [
+            2065,
+            5560
+          ],
+          [
+            1775,
+            5560
+          ],
+          [
+            1775,
+            5360
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 8,
+        "structure": "nand2",
+        "xy_dbu": [
+          [
+            0,
+            3700
+          ],
+          [
+            1010,
+            3700
+          ],
+          [
+            1010,
+            3860
+          ],
+          [
+            0,
+            3860
+          ],
+          [
+            0,
+            3700
+          ]
+        ]
+      }
+    ],
+    "cell": "nand2",
+    "duplicate_importable_ports": [],
+    "family": "ihp-sg13g2",
+    "importable_top_texts": [
+      {
+        "accepted_layer_name": "m1",
+        "layer": 8,
+        "structure": "nand2",
+        "text": "a",
+        "texttype": 2,
+        "xy_dbu": [
+          480,
+          2880
+        ]
+      },
+      {
+        "accepted_layer_name": "m1",
+        "layer": 8,
+        "structure": "nand2",
+        "text": "b",
+        "texttype": 2,
+        "xy_dbu": [
+          480,
+          8160
+        ]
+      },
+      {
+        "accepted_layer_name": "m1",
+        "layer": 8,
+        "structure": "nand2",
+        "text": "y",
+        "texttype": 2,
+        "xy_dbu": [
+          3840,
+          5760
+        ]
+      },
+      {
+        "accepted_layer_name": "m1",
+        "layer": 8,
+        "structure": "nand2",
+        "text": "VDD",
+        "texttype": 2,
+        "xy_dbu": [
+          0,
+          7560
+        ]
+      },
+      {
+        "accepted_layer_name": "m1",
+        "layer": 8,
+        "structure": "nand2",
+        "text": "VSS",
+        "texttype": 2,
+        "xy_dbu": [
+          0,
+          3780
+        ]
+      }
+    ],
+    "missing_ports": [],
+    "non_importable_top_texts": [],
+    "path": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/route00fe-baseline/nand2.gds",
+    "port_contract_met": true,
+    "references": [
+      {
+        "reference": "sg13g2_nand2_1",
+        "structure": "nand2"
+      }
+    ],
+    "required_ports": [],
+    "structures": [
+      "nand2",
+      "sg13g2_a21o_1",
+      "sg13g2_a21o_2",
+      "sg13g2_a21oi_1",
+      "sg13g2_a21oi_2",
+      "sg13g2_a221oi_1",
+      "sg13g2_a22oi_1",
+      "sg13g2_and2_1",
+      "sg13g2_and2_2",
+      "sg13g2_and3_1",
+      "sg13g2_and3_2",
+      "sg13g2_and4_1",
+      "sg13g2_and4_2",
+      "sg13g2_antennanp",
+      "sg13g2_buf_1",
+      "sg13g2_buf_16",
+      "sg13g2_buf_2",
+      "sg13g2_buf_4",
+      "sg13g2_buf_8",
+      "sg13g2_decap_4",
+      "sg13g2_decap_8",
+      "sg13g2_dfrbp_1",
+      "sg13g2_dfrbp_2",
+      "sg13g2_dfrbpq_1",
+      "sg13g2_dfrbpq_2",
+      "sg13g2_dlhq_1",
+      "sg13g2_dlhr_1",
+      "sg13g2_dlhrq_1",
+      "sg13g2_dllr_1",
+      "sg13g2_dllrq_1",
+      "sg13g2_dlygate4sd1_1",
+      "sg13g2_dlygate4sd2_1",
+      "sg13g2_dlygate4sd3_1",
+      "sg13g2_ebufn_2",
+      "sg13g2_ebufn_4",
+      "sg13g2_ebufn_8",
+      "sg13g2_einvn_2",
+      "sg13g2_einvn_4",
+      "sg13g2_einvn_8",
+      "sg13g2_fill_1",
+      "sg13g2_fill_2",
+      "sg13g2_fill_4",
+      "sg13g2_fill_8",
+      "sg13g2_inv_1",
+      "sg13g2_inv_16",
+      "sg13g2_inv_2",
+      "sg13g2_inv_4",
+      "sg13g2_inv_8",
+      "sg13g2_lgcp_1",
+      "sg13g2_mux2_1",
+      "sg13g2_mux2_2",
+      "sg13g2_mux4_1",
+      "sg13g2_nand2_1",
+      "sg13g2_nand2_2",
+      "sg13g2_nand2b_1",
+      "sg13g2_nand2b_2",
+      "sg13g2_nand3_1",
+      "sg13g2_nand3b_1",
+      "sg13g2_nand4_1",
+      "sg13g2_nor2_1",
+      "sg13g2_nor2_2",
+      "sg13g2_nor2b_1",
+      "sg13g2_nor2b_2",
+      "sg13g2_nor3_1",
+      "sg13g2_nor3_2",
+      "sg13g2_nor4_1",
+      "sg13g2_nor4_2",
+      "sg13g2_o21ai_1",
+      "sg13g2_or2_1",
+      "sg13g2_or2_2",
+      "sg13g2_or3_1",
+      "sg13g2_or3_2",
+      "sg13g2_or4_1",
+      "sg13g2_or4_2",
+      "sg13g2_sdfbbp_1",
+      "sg13g2_sdfrbp_1",
+      "sg13g2_sdfrbp_2",
+      "sg13g2_sdfrbpq_1",
+      "sg13g2_sdfrbpq_2",
+      "sg13g2_sighold",
+      "sg13g2_slgcp_1",
+      "sg13g2_tiehi",
+      "sg13g2_tielo",
+      "sg13g2_xnor2_1",
+      "sg13g2_xor2_1"
+    ],
+    "texts": [
+      {
+        "layer": 8,
+        "structure": "nand2",
+        "text": "a",
+        "texttype": 2,
+        "xy_dbu": [
+          480,
+          2880
+        ]
+      },
+      {
+        "layer": 8,
+        "structure": "nand2",
+        "text": "b",
+        "texttype": 2,
+        "xy_dbu": [
+          480,
+          8160
+        ]
+      },
+      {
+        "layer": 8,
+        "structure": "nand2",
+        "text": "y",
+        "texttype": 2,
+        "xy_dbu": [
+          3840,
+          5760
+        ]
+      },
+      {
+        "layer": 8,
+        "structure": "nand2",
+        "text": "VDD",
+        "texttype": 2,
+        "xy_dbu": [
+          0,
+          7560
+        ]
+      },
+      {
+        "layer": 8,
+        "structure": "nand2",
+        "text": "VSS",
+        "texttype": 2,
+        "xy_dbu": [
+          0,
+          3780
+        ]
+      }
+    ],
+    "top_element_counts": {
+      "nand2:08": 30,
+      "nand2:0a": 1,
+      "nand2:0c": 5
+    },
+    "top_text_count": 5
+  },
+  "lvs_match": false,
+  "negative_control_detected": null,
+  "reference": {
+    "path": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/route00fe-baseline/evidence/work/installed_reference.spice",
+    "sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac"
+  },
+  "reference_topology_diagnostic": {
+    "instance_nets_not_top_ports": [],
+    "instances": [],
+    "missing_ports": [],
+    "path": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/route00fe-baseline/evidence/work/installed_reference.spice",
+    "ports": [],
+    "required_ports": [],
+    "subcircuit_names": [
+      "sg13g2_a21o_1",
+      "sg13g2_a21o_2",
+      "sg13g2_a21oi_1",
+      "sg13g2_a21oi_2",
+      "sg13g2_a221oi_1",
+      "sg13g2_a22oi_1",
+      "sg13g2_and2_1",
+      "sg13g2_and2_2",
+      "sg13g2_and3_1",
+      "sg13g2_and3_2",
+      "sg13g2_and4_1",
+      "sg13g2_and4_2",
+      "sg13g2_antennanp",
+      "sg13g2_buf_1",
+      "sg13g2_buf_16",
+      "sg13g2_buf_2",
+      "sg13g2_buf_4",
+      "sg13g2_buf_8",
+      "sg13g2_decap_4",
+      "sg13g2_decap_8",
+      "sg13g2_dfrbp_1",
+      "sg13g2_dfrbp_2",
+      "sg13g2_dfrbpq_1",
+      "sg13g2_dfrbpq_2",
+      "sg13g2_dlhq_1",
+      "sg13g2_dlhr_1",
+      "sg13g2_dlhrq_1",
+      "sg13g2_dllr_1",
+      "sg13g2_dllrq_1",
+      "sg13g2_dlygate4sd1_1",
+      "sg13g2_dlygate4sd2_1",
+      "sg13g2_dlygate4sd3_1",
+      "sg13g2_ebufn_2",
+      "sg13g2_ebufn_4",
+      "sg13g2_ebufn_8",
+      "sg13g2_einvn_2",
+      "sg13g2_einvn_4",
+      "sg13g2_einvn_8",
+      "sg13g2_fill_1",
+      "sg13g2_fill_2",
+      "sg13g2_fill_4",
+      "sg13g2_fill_8",
+      "sg13g2_inv_1",
+      "sg13g2_inv_16",
+      "sg13g2_inv_2",
+      "sg13g2_inv_4",
+      "sg13g2_inv_8",
+      "sg13g2_lgcp_1",
+      "sg13g2_mux2_1",
+      "sg13g2_mux2_2",
+      "sg13g2_mux4_1",
+      "sg13g2_nand2_1",
+      "sg13g2_nand2_2",
+      "sg13g2_nand2b_1",
+      "sg13g2_nand2b_2",
+      "sg13g2_nand3_1",
+      "sg13g2_nand3b_1",
+      "sg13g2_nand4_1",
+      "sg13g2_nor2_1",
+      "sg13g2_nor2_2",
+      "sg13g2_nor2b_1",
+      "sg13g2_nor2b_2",
+      "sg13g2_nor3_1",
+      "sg13g2_nor3_2",
+      "sg13g2_nor4_1",
+      "sg13g2_nor4_2",
+      "sg13g2_o21ai_1",
+      "sg13g2_or2_1",
+      "sg13g2_or2_2",
+      "sg13g2_or3_1",
+      "sg13g2_or3_2",
+      "sg13g2_or4_1",
+      "sg13g2_or4_2",
+      "sg13g2_sdfbbp_1",
+      "sg13g2_sdfrbp_1",
+      "sg13g2_sdfrbp_2",
+      "sg13g2_sdfrbpq_1",
+      "sg13g2_sdfrbpq_2",
+      "sg13g2_sighold",
+      "sg13g2_slgcp_1",
+      "sg13g2_tiehi",
+      "sg13g2_tielo",
+      "sg13g2_xnor2_1",
+      "sg13g2_xor2_1"
+    ],
+    "top": "nand2",
+    "top_found": false,
+    "unresolved_instance_subcircuits": []
+  },
+  "schema": "pijl-silicon-layout-oracle/1",
+  "status": "compatibility-and-comparison-not-fixture",
+  "valid": false
+}

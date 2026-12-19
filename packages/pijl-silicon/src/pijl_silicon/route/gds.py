@@ -183,66 +183,6 @@ def net_gds_boxes(result, pdk, *, gds_db_unit: float | None = None):
     return tuple(out)
 
 
-def net_gds_area_covers(result, pdk, *, source_route_boxes,
-                        gds_db_unit: float | None = None):
-    """Emit connected minimum-area additions without changing RC sources.
-
-    ``source_route_boxes`` are the exact DEF-DBU centreline/via rectangles
-    already used for label validation and ``net_gds_boxes``.  They are never
-    expanded or removed here.  Source LEF pins and OBS, plus all other routed
-    nets, are foreign-metal obstacles even when a DEF net name matches.
-    """
-    from . import _macro_geometry
-    from .area import minimum_areas, connected_area_covers
-    from .geometry import macro_geometry
-    unit = result.document.units_per_micron
-    targets = minimum_areas(str(pdk.tech_lef_path), unit)
-    if not targets:
-        return ()
-    layer_names = {layer.name: layer.index for layer in result.layers}
-    geometry = macro_geometry(result.document, _macro_geometry(pdk), layer_names)
-    obstacles = {index: set() for index in layer_names.values()}
-    net_terminals = {}
-    for net in result.nets:
-        for connection in net.connections:
-            if connection[0] == "PIN":
-                continue
-            for layer_index, box in geometry.pins.get(connection, ()):
-                obstacles[layer_index].add(box)
-                net_terminals.setdefault(net.name, set()).add((layer_index, box))
-    for index, boxes in geometry.blockers.items():
-        obstacles[index].update(boxes)
-    for net_name, boxes in source_route_boxes.items():
-        for layer_name, box in boxes:
-            if layer_name in layer_names:
-                obstacles[layer_names[layer_name]].add(box)
-    additions = []
-    for net in result.nets:
-        for layer_index in sorted(layer_names.values()):
-            layer = next(layer for layer in result.layers if layer.index == layer_index)
-            target = targets.get(layer.name, 0)
-            if target <= 0:
-                continue
-            own = [box for layer_name, box in source_route_boxes[net.name]
-                   if layer_name == layer.name]
-            foreign = set(obstacles[layer_index])
-            foreign.difference_update(own)
-            # Same logical DEF nets may join their real source pin rectangles;
-            # all other instance pins/OBS remain obstacles.
-            foreign.difference_update(net_terminals.get(net.name, set()))
-            covers = connected_area_covers(
-                own,target,foreign,spacing=round(layer.spacing * unit),
-                die=result.document.die_area,width=round(layer.width * unit))
-            for box in covers:
-                additions.append((net.name,layer.name,box))
-    if gds_db_unit is None:
-        return tuple(additions)
-    resolve = mappings(pdk)
-    return tuple((net_name,resolve(layer_name),
-                  tuple(def_dbu_to_gds(value,unit,gds_db_unit) for value in box))
-                 for net_name,layer_name,box in additions)
-
-
 def write_routed_gds(result, path, pdk):
     resolve=mappings(pdk)
     # Validate all mappings before creating an output file.
@@ -367,13 +307,7 @@ def write_routed_gds(result, path, pdk):
             pdk_layer=layer_ids[resolve(layer_name)]
         lid,dt=text_layers[pdk_layer]
         elements.append(label(lid,dt,coord(x),coord(y),name))
-    # RC continues to consume exactly the canonical centreline/via source
-    # rectangles above.  Minimum-area cover is additive GDS-only geometry,
-    # never a rewriting of those rectangles or of routed DEF connectivity.
     for net_name,(lid,dt),box in net_gds_boxes(result,pdk,gds_db_unit=db):
-        elements.append(boundary(lid,dt,box))
-    for net_name,(lid,dt),box in net_gds_area_covers(
-            result,pdk,source_route_boxes=route_boxes,gds_db_unit=db):
         elements.append(boundary(lid,dt,box))
     top=io.GDSStructure(result.document.design,prefix=[rec(io.BGNSTR),rec(io.STRNAME,6,text(result.document.design))],elements=elements,suffix=[rec(io.ENDSTR)])
     out=io.GDSLibrary(prefix=source.prefix,structures=source.structures+[top],suffix=source.suffix)
