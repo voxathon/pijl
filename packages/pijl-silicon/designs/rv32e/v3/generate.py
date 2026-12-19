@@ -551,7 +551,7 @@ def self_check_program():
     label("jump_target")
     emit(enc_u(0, 14, 0x17), "auipc x14,0")
     # Resolve against the AUIPC instruction PC, not its link value PC+4.
-    fixups.append((len(w), "after_jalr", lambda imm: enc_i(imm, 14, 0, 14), -4))
+    fixups.append((len(w), "after_jalr", lambda imm: enc_i(imm, 14, 0, 14, 0x67), -4))
     emit(0, "jalr x14,x14,after_jalr")
     emit(enc_i(17, 1, 0, 1), "addi x1,x1,17 # skipped")
     label("after_jalr")
