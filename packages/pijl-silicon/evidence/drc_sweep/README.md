@@ -413,3 +413,45 @@ passed in 3.44 s. No Magic process was launched.
 This completed stream is retained under its exact identity rather than
 relabeled after later main changes. Final current-main binding is refreshed
 separately with fail-closed source validation.
+
+### Publisher reproduction for the completed main 50b1597a65 handoff
+
+`current_main/` is a byte-identical materialization of
+`main_50b1597a65/`, not a relabeled newer-main observation. From a clean
+archive of exact main `50b1597a65ec51dcad08b25724a1f61490a525b2`, populate
+`identities/` and `magic_cache/` from this evidence and keep those inputs
+read-only. The source fingerprint is
+`7b519754a9a102881cf29de87946ed3e856d7312db2fa13919f357aeecd01779`.
+For each `FAMILY` in `gf180mcu`, `sky130`, `ihp-sg13g2`, run:
+
+```sh
+PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:oracle \
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 uv run --no-project --with numpy \
+python -m pijl_silicon.drc.sweep.cached_cli run --pdk-root /opt/pdks \
+--evidence "$EVIDENCE" --main-sha 50b1597a65ec51dcad08b25724a1f61490a525b2 \
+--family "$FAMILY" --chunk-size 8
+```
+
+Then finalize and verify the exact digest:
+
+```sh
+PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:oracle \
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 uv run --no-project --with numpy \
+python -m pijl_silicon.drc.sweep.cached_cli finalize --pdk-root /opt/pdks \
+--evidence "$EVIDENCE" --main-sha 50b1597a65ec51dcad08b25724a1f61490a525b2
+sha256sum "$EVIDENCE/current_main/ledger.json"
+# 56ee2d739f592566e1659710aa985acdeef73924babc3d4472ba74d795128090
+
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:oracle PDK_ROOT=/opt/pdks \
+uv run --no-project --with numpy --with pytest python -m pytest -q \
+tests/test_drc_sweep.py --tb=short -p no:cacheprovider
+# 8 passed
+```
+
+The ledger has 759 valid Magic and 759 valid fresh-pijl rows, exact
+count/location agreement 759, RED 0, unknown/failure 0, and no ranked mismatch
+groups. The three family invocation walls are 413.3951213939872 s (GF180),
+383.00374303600984 + 1195.4893324059958 s (sky130 first/resume), and
+237.26037956401706 s (IHP). Fresh-pijl per-cell time sums to
+2195.215440144326 s. This is cached-Magic evidence only, not a stage, parity,
+score, frozen-fixture or PROCTOR SIGN-OFF claim.
