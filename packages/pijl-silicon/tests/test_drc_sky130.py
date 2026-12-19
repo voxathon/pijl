@@ -1,8 +1,9 @@
 """sky130 diode-contact binding against immutable cached Magic evidence."""
 from collections import Counter
+import hashlib
 import json
 from pathlib import Path
-import subprocess
+import struct
 
 import pytest
 
@@ -327,6 +328,63 @@ def _proctor_spacing_magic():
     return result
 
 
+def _historical_route_gds(destination, generation):
+    """Reconstruct a reviewed route GDS from immutable checked-in bytes.
+
+    The historical route sources need not be executable (or even present in a
+    clean source archive).  Only the explicitly reviewed GDS records below
+    changed between these deterministic seed-0 generations.  Bind both ends
+    of each transformation by full-file SHA256 before any DRC check runs.
+    """
+    source = ROOT / "evidence/route/SKY130_INVERTER_0CC5/fresh/routed.gds"
+    stream = bytearray(source.read_bytes())
+    assert hashlib.sha256(stream).hexdigest() == (
+        "76c3da1d0698f8f73c10b43423b108894ee03b89c4118df27b413fe63e18a00b")
+
+    def xy_record(points):
+        return struct.pack(">HBB", 4 + 8 * len(points), 0x10, 3) + struct.pack(
+            ">" + "i" * (2 * len(points)), *(v for point in points for v in point))
+
+    def rect(x0, y0, x1, y1):
+        return xy_record([(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)])
+
+    def typed_rect(datatype, x0, y0, x1, y1):
+        return (struct.pack(">HBBh", 6, 0x0E, 2, datatype)
+                + rect(x0, y0, x1, y1))
+
+    # b7dc7cf480 differs only in the Y-route bend (two met2 rectangles).
+    # d6c90a3193 additionally has the old A-pin access geometry.  b0f67561
+    # combines that old access with the later Y-route bend.  Every rectangle
+    # is the exact producer GDS XY payload; all unrelated records are retained.
+    old_bend = [
+        (rect(1540, 4300, 3680, 4440), rect(3610, 4300, 3680, 4660)),
+        (rect(1540, 4300, 1680, 4660), rect(1540, 4520, 3680, 4660)),
+    ]
+    old_access = [
+        (rect(0, 3840, 300, 3980), rect(0, 3840, 760, 3980)),
+        (rect(145, 3825, 1030, 3995), rect(605, 3825, 1030, 3995)),
+        (typed_rect(44, 145, 3825, 315, 3995),
+         typed_rect(44, 605, 3825, 775, 3995)),
+        (typed_rect(20, 145, 3825, 315, 3995),
+         typed_rect(20, 605, 3825, 775, 3995)),
+        (rect(85, 3795, 375, 4025), rect(545, 3795, 835, 4025)),
+    ]
+    replacements = {
+        "b7dc7cf480": (old_bend,
+            "372008d7f6d42b93547b553eb47e08623eaa824eee233876d37540e7f5c28525"),
+        "d6c90a3193": (old_bend + old_access,
+            "24ed2b481d0780b0b8e4846e4947949cfc8bccf30090505f8e49450e59576963"),
+        "b0f67561": (old_access,
+            "e2008dbc69a55e964905cbc7e7600a5c21fa0ae0ca17e103dc5285c41a4e013a"),
+    }
+    edits, expected = replacements[generation]
+    for old, new in edits:
+        assert stream.count(old) == 1
+        offset = stream.index(old)
+        stream[offset:offset + len(old)] = new
+    assert hashlib.sha256(stream).hexdigest() == expected
+    destination.write_bytes(stream)
+
 def test_proctor_bite_inv_1_metal1_spacing_exact_records(tmp_path):
     """Two legal 300 nm wires with a 100 nm gap yield both Magic met1.2 boxes.
 
@@ -365,12 +423,7 @@ def test_proctor_bite_inv_1_metal1_spacing_exact_records(tmp_path):
 
 def test_sky130_routed_inverter_red_geometry_classification(tmp_path):
     """Bind the audited wrapper's ten REDs without launching external tools."""
-    import hashlib
-    import importlib
     from pijl_silicon.drc.engine import Deck, DrcLayerMapping, check_area
-    from pijl_silicon.place import place
-    from pijl_silicon.place.defout import text
-    from pijl_silicon.route import route_file
 
     cell = "sky130_fd_sc_hd__inv_1"
     cached = json.loads((ROOT / "evidence/drc_sweep/cells/sky130" /
@@ -379,60 +432,11 @@ def test_sky130_routed_inverter_red_geometry_classification(tmp_path):
     assert cached["magic_reason_counts"] == {
         "LU.2": 2, "LU.3": 2, "nwell.4": 1,
     }
-    design = json.loads((ROOT / "designs/inverter/v2/sky130.json").read_text())
     process = load("sky130", Path("/opt/pdks"))
-    def_io = importlib.import_module("pijl_silicon.io.def")
-    # route_file is the oracle caller's generation path. Placement defaults
-    # are intentional: the accepted seed-0 artifact includes its GDS header.
-    placed = def_io.parse(text(place(process, design, seed=0)))
+    # The guard predates the integrated PhysicalPresent route delta.  Rebuild
+    # its exact bytes without executing git history or historical source.
     source = tmp_path / "inverter-historical.gds"
-    # The guard predates the integrated PhysicalPresent route delta.  Replay
-    # that exact source generation into an isolated cache, then copy its bytes
-    # into pytest's tmp_path for the current DRC reader.  No repository source
-    # is changed and no external DRC/LVS tool is launched.
-    import os
-    import shutil
-    import sys
-    historical_root = Path(os.environ.get(
-        "XDG_CACHE_HOME", str(tmp_path))) / "sky130-drc-historical-b7dc7cf480"
-    if not (historical_root / "packages/pijl-silicon/src").is_dir():
-        if historical_root.exists():
-            shutil.rmtree(historical_root)
-        historical_root.mkdir(parents=True)
-        archive = subprocess.run(
-            ["git", "archive", "b7dc7cf480", "packages/pijl-silicon"],
-            cwd=ROOT.parent.parent, check=True, stdout=subprocess.PIPE).stdout
-        subprocess.run(["tar", "-x", "-C", str(historical_root)],
-                       check=True, input=archive)
-    generation = """import hashlib
-import importlib
-import json
-from pathlib import Path
-from pijl_silicon.pdk import load
-from pijl_silicon.place import place
-from pijl_silicon.place.defout import text
-from pijl_silicon.route import route_file
-root = Path.cwd()
-design = json.loads((root / 'designs/inverter/v2/sky130.json').read_text())
-process = load('sky130', Path('/opt/pdks'))
-def_io = importlib.import_module('pijl_silicon.io.def')
-placed = def_io.parse(text(place(process, design, seed=0)))
-source = root / 'historical.gds'
-route_file(placed, process, seed=0, gds_output=source)
-print(hashlib.sha256(source.read_bytes()).hexdigest())
-"""
-    historical_package = historical_root / "packages/pijl-silicon"
-    historical_run = subprocess.run(
-        [sys.executable, "-c", generation], cwd=historical_package,
-        env={**os.environ,
-             "PYTHONPATH": str(historical_package / "src"),
-             "PYTHONDONTWRITEBYTECODE": "1", "PDK_ROOT": "/opt/pdks"},
-        check=True, text=True, stdout=subprocess.PIPE)
-    assert historical_run.stdout.strip() == (
-        "372008d7f6d42b93547b553eb47e08623eaa824eee233876d37540e7f5c28525")
-    shutil.copyfile(historical_package / "historical.gds", source)
-    assert hashlib.sha256(source.read_bytes()).hexdigest() == (
-        "372008d7f6d42b93547b553eb47e08623eaa824eee233876d37540e7f5c28525")
+    _historical_route_gds(source, "b7dc7cf480")
 
     translated = deck()
     geometry = gds_polygons(process, source, translated, top="inverter")
@@ -484,31 +488,8 @@ print(hashlib.sha256(source.read_bytes()).hexdigest())
     # from x=85..375 to x=545..835.  Preserve both hashes and both exact RED
     # ledgers.  A future route revision must append another generation; it
     # must not silently re-anchor or delete this historical evidence.
-    current_root = Path(os.environ.get(
-        "XDG_CACHE_HOME", str(tmp_path))) / "sky130-drc-current-d6c90a3193"
-    if not (current_root / "packages/pijl-silicon/src").is_dir():
-        if current_root.exists():
-            shutil.rmtree(current_root)
-        current_root.mkdir(parents=True)
-        archive = subprocess.run(
-            ["git", "archive", "d6c90a3193b6952dcb3f635779ada9d933cc4458",
-             "packages/pijl-silicon"],
-            cwd=ROOT.parent.parent, check=True, stdout=subprocess.PIPE).stdout
-        subprocess.run(["tar", "-x", "-C", str(current_root)],
-                       check=True, input=archive)
-    current_package = current_root / "packages/pijl-silicon"
-    current_run = subprocess.run(
-        [sys.executable, "-c", generation], cwd=current_package,
-        env={**os.environ,
-             "PYTHONPATH": str(current_package / "src"),
-             "PYTHONDONTWRITEBYTECODE": "1", "PDK_ROOT": "/opt/pdks"},
-        check=True, text=True, stdout=subprocess.PIPE)
-    assert current_run.stdout.strip() == (
-        "24ed2b481d0780b0b8e4846e4947949cfc8bccf30090505f8e49450e59576963")
     current_source = tmp_path / "inverter-current.gds"
-    shutil.copyfile(current_package / "historical.gds", current_source)
-    assert hashlib.sha256(current_source.read_bytes()).hexdigest() == (
-        "24ed2b481d0780b0b8e4846e4947949cfc8bccf30090505f8e49450e59576963")
+    _historical_route_gds(current_source, "d6c90a3193")
     current_geometry = gds_polygons(
         process, current_source, translated, top="inverter")
     current_layers = DrcLayerMapping(
@@ -555,54 +536,11 @@ print(hashlib.sha256(source.read_bytes()).hexdigest())
 
 def test_sky130_routed_inverter_b0f67561_candidate_red_geometry(tmp_path):
     """Bind route/8ff8 b0f67561 as a new generation, preserving older REDs."""
-    import hashlib
-    import importlib
     from pijl_silicon.drc.engine import Deck, DrcLayerMapping, check_area
-    from pijl_silicon.place import place
-    from pijl_silicon.place.defout import text
-    from pijl_silicon.route import route_file
 
     process = load("sky130", Path("/opt/pdks"))
     candidate_source = tmp_path / "inverter-b0f67561-candidate.gds"
-    # Keep this historical generation bound to its reviewed route source.
-    # Current main includes the later, reviewed A* layer-cost correction.
-    import os
-    import shutil
-    import sys
-    historical_root = Path(os.environ.get(
-        "XDG_CACHE_HOME", str(tmp_path))) / "sky130-drc-candidate-b0f67561"
-    if not (historical_root / "src").is_dir():
-        if historical_root.exists():
-            shutil.rmtree(historical_root)
-        historical_root.mkdir(parents=True)
-        archive = subprocess.run(
-            ["git", "archive", "b0f67561a215afe3f6ae3a44376106ff3eea445a"],
-            cwd=ROOT, check=True, stdout=subprocess.PIPE).stdout
-        subprocess.run(["tar", "-x", "-C", str(historical_root)],
-                       check=True, input=archive)
-    generation = """import hashlib
-import importlib
-import json
-from pathlib import Path
-from pijl_silicon.pdk import load
-from pijl_silicon.place import place
-from pijl_silicon.place.defout import text
-from pijl_silicon.route import route_file
-process = load('sky130', Path('/opt/pdks'))
-design = json.loads(Path('designs/inverter/v2/sky130.json').read_text())
-def_io = importlib.import_module('pijl_silicon.io.def')
-placed = def_io.parse(text(place(process, design, seed=0)))
-route_file(placed, process, seed=0, gds_output=Path('candidate.gds'))
-print(hashlib.sha256(Path('candidate.gds').read_bytes()).hexdigest())
-"""
-    historical_run = subprocess.run(
-        [sys.executable, "-c", generation], cwd=historical_root,
-        env={**os.environ, "PYTHONPATH": str(historical_root / "src"),
-             "PYTHONDONTWRITEBYTECODE": "1", "PDK_ROOT": "/opt/pdks"},
-        check=True, text=True, stdout=subprocess.PIPE)
-    assert historical_run.stdout.strip() == (
-        "e2008dbc69a55e964905cbc7e7600a5c21fa0ae0ca17e103dc5285c41a4e013a")
-    shutil.copyfile(historical_root / "candidate.gds", candidate_source)
+    _historical_route_gds(candidate_source, "b0f67561")
 
     translated = deck()
     candidate_geometry = gds_polygons(
