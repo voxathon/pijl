@@ -150,8 +150,8 @@ def def_dbu_to_gds(value: int, units_per_micron: int, gds_db_unit: float) -> int
     return rounded if value >= 0 else -rounded
 
 
-def net_gds_boxes(result, pdk, *, gds_db_unit: float | None = None):
-    """Exact emitted GDS-unit rectangles attributed to each logical net.
+def route_geometry_boxes(result, pdk, *, gds_db_unit: float | None = None):
+    """Canonical centreline/via GDS-unit rectangles for routing and RC.
 
     Returns ``(net_name, (gds_layer, datatype), (x0,y0,x1,y1))``.  This is
     the sole centreline/via-to-polygon conversion used by the writer and
@@ -181,6 +181,150 @@ def net_gds_boxes(result, pdk, *, gds_db_unit: float | None = None):
             out.append((net.name,resolve(layer_name),
                         (coord(box.x0),coord(box.y0),coord(box.x1),coord(box.y1))))
     return tuple(out)
+
+
+def _disjoint_rectangles(boxes):
+    """Exact cover of same-net rectangles with no positive-area overlaps.
+
+    Splitting on existing integer rectangle edges removes artificial internal
+    GDS seams.  It never enlarges, rounds, or moves occupied geometry.
+    """
+    boxes = tuple(dict.fromkeys(tuple(map(int, box)) for box in boxes))
+    if not boxes:
+        return []
+    if any(x1 <= x0 or y1 <= y0 for x0, y0, x1, y1 in boxes):
+        raise ValueError("route GDS cover requires positive-area rectangles")
+    xs = sorted({x for box in boxes for x in (box[0], box[2])})
+    ys = sorted({y for box in boxes for y in (box[1], box[3])})
+    xi, yi = {x: i for i, x in enumerate(xs)}, {y: i for i, y in enumerate(ys)}
+    occupied = set()
+    for x0, y0, x1, y1 in boxes:
+        for ix in range(xi[x0], xi[x1]):
+            for iy in range(yi[y0], yi[y1]):
+                occupied.add((ix, iy))
+    rows = []
+    for iy in range(len(ys) - 1):
+        ix = 0
+        while ix < len(xs) - 1:
+            if (ix, iy) not in occupied:
+                ix += 1
+                continue
+            start = ix
+            while ix + 1 < len(xs) - 1 and (ix + 1, iy) in occupied:
+                ix += 1
+            rows.append((xs[start], ys[iy], xs[ix + 1], ys[iy + 1]))
+            ix += 1
+    # Merge equal-width vertically adjacent rows, preserving disjointness.
+    pending = set(rows)
+    out = []
+    while pending:
+        x0, y0, x1, y1 = min(pending)
+        pending.remove((x0, y0, x1, y1))
+        changed = True
+        while changed:
+            changed = False
+            for box in sorted(pending):
+                if box[:3] == (x0, y1, x1):
+                    pending.remove(box)
+                    y1 = box[3]
+                    changed = True
+                    break
+        out.append((x0, y0, x1, y1))
+    expected = sum((xs[ix + 1] - xs[ix]) * (ys[iy + 1] - ys[iy])
+                   for ix, iy in occupied)
+    actual = sum((x1 - x0) * (y1 - y0) for x0, y0, x1, y1 in out)
+    if actual != expected:
+        raise ValueError("route GDS cover changed occupied area")
+    return sorted(out)
+
+
+def net_gds_boxes(result, pdk, *, gds_db_unit: float | None = None):
+    """Exact non-overlapping rectangles emitted by ``write_routed_gds``.
+
+    Via cuts stay individual.  Different nets/layers and disconnected
+    components are never combined.  ``route_geometry_boxes`` remains the
+    original centreline/via model for connectivity and RC extraction.
+    """
+    source = route_geometry_boxes(result, pdk, gds_db_unit=gds_db_unit)
+    resolve = mappings(pdk)
+    cut_ids = {resolve(via.cut) for net in result.nets for via in net.vias}
+    groups = {}
+    order = []
+    for net, identity, box in source:
+        key = ("cut", len(order)) if identity in cut_ids else (net, identity)
+        if key not in groups:
+            groups[key] = []
+            order.append(key)
+        groups[key].append((net, identity, box))
+    out = []
+    for key in order:
+        items = groups[key]
+        if key[0] == "cut":
+            out.extend(items)
+            continue
+        pending = list(items)
+        while pending:
+            component = [pending.pop(0)]
+            changed = True
+            while changed:
+                changed = False
+                for item in list(pending):
+                    box = item[2]
+                    if any(box[0] <= other[2][2] and other[2][0] <= box[2]
+                           and box[1] <= other[2][3] and other[2][1] <= box[3]
+                           for other in component):
+                        pending.remove(item)
+                        component.append(item)
+                        changed = True
+            net, identity = component[0][:2]
+            out.extend((net, identity, box)
+                       for box in _disjoint_rectangles([item[2] for item in component]))
+    return tuple(out)
+
+
+def extract_serialized_rc(result, source, pdk, top: str | None = None):
+    """Verify the exact serialized cover, then extract canonical route RC.
+
+    The temporary in-memory library contains the original route rectangles,
+    not modified physics or inferred connectivity.  The public extractor's
+    complete top-level GDS equality check runs on this source model; via
+    association and all electrical computations remain unchanged.  Actual
+    output bytes are produced separately by ``write_routed_gds`` and checked
+    by the same net-attributed cover function.
+    """
+    from ..extract.rc import extract_routed_rc
+    from ..io.gds import GDSLibrary, read
+    from . import RouteResult
+    # The public extractor consumes a GDSLibrary, so use the installed cells
+    # and labels but substitute only the top-level route boundary rectangles.
+    library = read(source) if not isinstance(source, GDSLibrary) else source
+    # Avoid copying/mutating caller objects.  ``copy.deepcopy`` is exact for
+    # the small in-memory record graph and preserves every non-route record.
+    import copy
+    checked = copy.deepcopy(library)
+    resolve = mappings(pdk)
+    route_ids = {identity for _net, identity, _box in
+                 route_geometry_boxes(result, pdk)}
+    # Retain cuts as well as metal: all canonical route shapes are rebuilt.
+    top_name = top or result.document.design
+    cell = next((cell for cell in checked.structures if cell.name == top_name), None)
+    if cell is None:
+        raise ValueError(f"missing top cell {top_name}")
+    kept = []
+    for element in cell.elements:
+        if element.kind != io.BOUNDARY:
+            kept.append(element)
+            continue
+        identity = (element.layer, element.datatype)
+        if identity not in route_ids:
+            kept.append(element)
+    # Reinsert canonical boundaries in deterministic route/net order.  Labels,
+    # SREFs and all child cells are byte-for-byte the original parsed records.
+    user_unit, db = checked.units
+    for net, (layer, datatype), box in route_geometry_boxes(result, pdk, gds_db_unit=db):
+        kept.append(boundary(layer, datatype, box))
+    cell.elements = kept
+    return extract_routed_rc(result, checked, pdk, top)
 
 
 def write_routed_gds(result, path, pdk):
