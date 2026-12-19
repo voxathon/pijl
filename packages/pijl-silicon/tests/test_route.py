@@ -1684,11 +1684,11 @@ def test_track_cost_long_terminal_edge_uses_canonical_subresources():
 
 def test_current_physical_occupancy_prices_spacing_beyond_resources():
     """Adjacent nonidentical resources can still be a physical conflict."""
-    from pijl_silicon.route.negotiate import PhysicalPresent
+    from pijl_silicon.route.negotiate import PhysicalIntervals
 
     layer = RoutingLayer("Metal1", 0, "HORIZONTAL", 0.28, 0, 0.14, 0.23)
     other = RouteBox(0, 0, 1000, 140, "other", 0)
-    present = PhysicalPresent((layer,), 1000)
+    present = PhysicalIntervals(((0, 1000), (0, 140, 280, 420)), (layer,), 1000)
     present.present_factor = 1.4
     present.update({"other": (other,), "current": ()})
     # The next track is a distinct canonical resource, but only 280 DBU
