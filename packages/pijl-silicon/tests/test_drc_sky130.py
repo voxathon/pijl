@@ -236,6 +236,74 @@ def test_cached_tap_contact_created_metal1_area_exact(cell, cache_key, boxes):
     assert magic_events == our_events == Counter({("met1.6", box): 1 for box in boxes})
 
 
+
+
+def test_current_cached_inverter_met1_2_requires_distinct_paint_type_residues():
+    """NOT READY: no operand expression may silently collapse both met1.2 sets.
+
+    Installed sky130A.tech aliases ``metal1`` to m1/met1 and rmetal1/rm1,
+    with via1/m2contact/m2cut/m2c/via/v/v1 on the same paint declaration;
+    ``allm1`` is only ``*m1,rm1``.  Magic DRCtech.c drcExpandList creates
+    per-type spacing sets for touching_ok.  The shared resolver currently
+    unions every alternative into one residue, so both met1.2 operands are
+    exactly equal and the check can only compare a component with itself.
+    This is distinct from arbitrary same-net spacing: the five missing edges
+    involve different Magic paint types, not ordinary m1/m1 abutment.
+    """
+    from dataclasses import replace
+    from pijl_silicon.drc.engine import Deck
+
+    source = ROOT / "evidence/route/SKY130_INVERTER_0CC5/fresh/routed.gds"
+    assert hashlib.sha256(source.read_bytes()).hexdigest() == (
+        "76c3da1d0698f8f73c10b43423b108894ee03b89c4118df27b413fe63e18a00b")
+    translated = deck()
+    original = next(rule for rule in translated.rules if rule.name == "met1.2")
+    assert original.layers == (
+        "allm1,m1fill", "allm1,*obsm1,m1fill")
+    expected = [
+        [1680, 4335, 1895, 4440], [1755, 4335, 1895, 4440],
+        [1680, 4505, 1695, 4580], [1695, 4505, 1755, 4580],
+        [1680, 4475, 1755, 4505],
+    ]
+    cached = json.loads((ROOT / "evidence/route/SKY130_INVERTER_0CC5/fresh/full-drc/result.json").read_text())
+    cached_boxes = [list(map(int, v["box_nm"])) for v in cached["violations"] if v["reason_id"] == "met1.2"]
+    assert cached["drc_count"] == 15
+    assert Counter(v["reason_id"] for v in cached["violations"]) == Counter({
+        "met1.2": 5, "met1.6": 5, "LU.2": 2, "LU.3": 2, "nwell.4": 1})
+    assert sorted(cached_boxes) == sorted(expected)
+    for alternative in (original,
+            replace(original, layers=("via1,allm1,m1fill", "via1,allm1,*obsm1,m1fill")),
+            replace(original, layers=("m2c,m1,m1fill", "m2c,m1,*obsm1,m1fill"))):
+        layers = gds_polygons(
+            load("sky130", root="/opt/pdks"), source,
+            Deck("met1.2 residue probe", [alternative]), top="inverter")
+        first = alternative.layers[0]
+        second = alternative.layers[1]
+        assert layers.polygons[first] == layers.polygons[second]
+        violations = check(Deck("met1.2 residue probe", [alternative]), layers.polygons)["violations"]
+        assert violations == []
+    # Direct production deck: 13/15 and five one-sided met1.2 locations.
+    geometry = gds_polygons(
+        load("sky130", root="/opt/pdks"), source, translated, top="inverter")
+    from pijl_silicon.drc.engine import DrcLayerMapping
+    layers = DrcLayerMapping(geometry.polygons, area_tiles=geometry.area_tiles)
+    ours = check(translated, layers, contact_images=geometry.contact_images)
+    assert Counter(v["rule"] for v in ours["violations"]) == Counter({
+        "LU.2": 2, "LU.3": 2, "met1.6": 5, "nwell.4": 1})
+    # Oracle comparison normalizes the two inherited LU pairs: 8/15 retained.
+    compare, _ = _oracle()
+    magic_events, our_events, error = compare.location_events(
+        translated, cached, {"valid": True, "violations": ours["violations"]})
+    assert error is None
+    assert magic_events - our_events == Counter(
+        ("met1.2", tuple(box)) for box in expected)
+    assert our_events - magic_events == Counter()
+    assert sorted(v["box"] for v in ours["violations"] if v["rule"] == "met1.6") == [
+        [0, 3840, 145, 3980], [85, 3795, 375, 3825],
+        [85, 3825, 145, 3840], [85, 3980, 145, 3995],
+        [85, 3995, 375, 4025],
+    ]
+
 def test_complete_446_immutable_magic_cache_inventory_for_fresh_recompute():
     """Cache gate for the af8d15c6 full fresh-pijl acceptance disposition.
 
