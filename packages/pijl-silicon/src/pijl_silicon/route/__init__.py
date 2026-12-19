@@ -872,10 +872,6 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         physical_pins = physical_pin_geometry(doc, macros, layers, source_witnesses)
     except ValueError as exc:
         raise RouteError(str(exc)) from exc
-    # Preserve the source-net reporting contract when physical supply nets
-    # are synthesized for routing.  They remain fully routed in the DEF and
-    # connectivity-checked below, but are not newly invented score nets.
-    reported_net_names = {net.name for net in doc.nets}
     doc = explicit_supply_nets(doc, macros, layers)
     geometry = macro_geometry(doc, macros, {x.name: x.index for x in layers})
     reject_supply_shorts(doc, macros, layers)
@@ -943,13 +939,6 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         total_vias += prefix.metrics["via_count"]
         total_length += prefix.metrics["wirelength_dbu"]
         doc.section("NETS").statements = list(doc.section("NETS").statements[2:])
-
-    # A constrained first signal branch can be blocked by the one emitted
-    # foreign supply trunk which it must cross.  Reserve that legal branch,
-    # then rebuild only the implicated foreign pair with the unchanged hard
-    # two-pin router.  The reservation remains in the blocker set for the
-    # repair and for all later nets; this is not an own-net tree rebuild.
-    reservations: list[tuple[str, str, str, list[Point]]] = []
 
     if only_net is not None:
         by_name = {net.name: net for net in doc.nets}
@@ -1022,7 +1011,6 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                   if constrained or len(doc.components) > 1 else [(0, ordered[1:])]))
         for root_index, remaining in roots:
             root = ordered[root_index]
-            reservation_pending = True
             if root[0] == "PIN" and len(ordered) > 2:
                 continue
             trial_path: list[Point] = []
@@ -1117,103 +1105,6 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                             if best is None or score < best[0]:
                                 best = (score, trial, tv)
                 if best is None:
-                    # Make exactly one bounded reservation/repair attempt for
-                    # the first branch of a root.  Only prior routed geometry
-                    # is eligible; LEF pins/OBS and all access rules remain.
-                    if (reservation_pending and negotiation_costs is None
-                            and not seed23_joint and only_net is None):
-                        reservation_pending = False
-                        sources = sorted(tree_sources)
-                        targets = list(pin_points[connection])
-                        static_blockers = {
-                            layer: [box for box in values
-                                    if not any(box.net == prior.name for prior in nets)]
-                            for layer, values in net_blockers.items()}
-                        reserved = None
-                        for source in sources:
-                            for candidate in targets:
-                                try:
-                                    branch = list(route_two(
-                                        source, candidate, layers, via_defs, unit,
-                                        doc.die_area, static_blockers, access,
-                                        net=net.name, negotiated=False,
-                                        _cache=routing_cache))
-                                except ValueError:
-                                    continue
-                                if branch[0] != source:
-                                    continue
-                                score = (sum(abs(b.x-a.x) + abs(b.y-a.y)
-                                             for a, b in zip(branch, branch[1:])),
-                                         candidate.layer, candidate.x, candidate.y,
-                                         source.layer, source.x, source.y,
-                                         tuple(branch))
-                                if reserved is None or score < reserved[0]:
-                                    reserved = (score, source, candidate, branch)
-                        if reserved is not None:
-                            _score, source, candidate, branch = reserved
-                            reserve_boxes = {layer: list(values)
-                                             for layer, values in static_blockers.items()}
-                            for a, b in zip(branch, branch[1:]):
-                                if a.layer == b.layer and a != b:
-                                    half = max(1, round(layers[a.layer].width * unit)) / 2
-                                    reserve_boxes.setdefault(a.layer, []).append(RouteBox(
-                                        int(round(min(a.x,b.x)-half)),
-                                        int(round(min(a.y,b.y)-half)),
-                                        int(round(max(a.x,b.x)+half)),
-                                        int(round(max(a.y,b.y)+half)), net.name))
-                            for a, b in zip(branch, branch[1:]):
-                                if a.layer == b.layer:
-                                    continue
-                                via_def = via_defs.get((min(a.layer,b.layer),
-                                                        max(a.layer,b.layer)))
-                                if via_def is None:
-                                    continue
-                                by_name = {layer.name.lower(): layer.index
-                                           for layer in layers}
-                                for name, rect in via_def.rectangles:
-                                    if name.lower() not in by_name:
-                                        continue
-                                    x0,y0,x1,y1 = rect
-                                    reserve_boxes[by_name[name.lower()]].append(RouteBox(
-                                        a.x+round(x0*unit), a.y+round(y0*unit),
-                                        a.x+round(x1*unit), a.y+round(y1*unit),
-                                        net.name))
-                            repaired = None
-                            for prior in nets:
-                                # Reconnect each terminal of the prior net to
-                                # its first terminal, preserving its complete
-                                # original connectivity and deterministic order.
-                                old = {p.layer: p for p in prior.points}
-                                old_root = next((p for p in prior.points
-                                                 if p in pin_points.get(prior.connections[0], ())), None)
-                                if old_root is None:
-                                    continue
-                                for terminal in prior.connections[1:]:
-                                    target = next((p for p in prior.points
-                                                   if p in pin_points.get(terminal, ())), None)
-                                    if target is None or target == old_root:
-                                        continue
-                                    try:
-                                        route_two(old_root, target, layers, via_defs,
-                                                  unit, doc.die_area, reserve_boxes,
-                                                  access, net=prior.name,
-                                                  negotiated=False, _cache=routing_cache)
-                                    except ValueError:
-                                        continue
-                                    repaired = (prior, old_root, target)
-                                    break
-                                if repaired is not None:
-                                    break
-                            if repaired is not None:
-                                prior, old_root, target = repaired
-                                trial_path = _merge_path(trial_path, branch)
-                                trial_vias.extend(Point(max(a.layer,b.layer), a.x, a.y)
-                                                  for a,b in zip(branch,branch[1:])
-                                                  if a.layer != b.layer)
-                                tree_sources[branch[-1]] = branch
-                                reservations.append((net.name, prior.name,
-                                                     repr((old_root,target)), branch))
-                                continue
                     break
                 if negotiation_costs is not None:
                     if not negotiated_edges:
@@ -1260,10 +1151,9 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         # the same cyclic terminal set in that source-first order so downstream
         # RC extraction can verify the root without guessing by DEF order.
         routed = RoutedNet(net.name, tuple(ordered), tuple(path), tuple(via_models))
-        if net.name in reported_net_names:
-            total_vias += len(via_models)
-            total_length += sum(abs(b.x - a.x) + abs(b.y - a.y)
-                                for a, b in zip(path, path[1:]) if a.layer == b.layer)
+        total_vias += len(via_models)
+        total_length += sum(abs(b.x - a.x) + abs(b.y - a.y)
+                            for a, b in zip(path, path[1:]) if a.layer == b.layer)
         for shape in _path_geometry(routed, layers, via_defs, unit, doc.die_area):
             layer_indices = {p.layer for p in path}
             # Find the exact layer from the via/wire rectangle by regenerating
@@ -1288,13 +1178,11 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                     via.x + round(x1 * unit), via.y + round(y1 * unit), net.name))
         nets.append(routed)
         _replace_net(doc, net, path, layers, via_models)
-    _connectivity(tuple(nets), pin_points)
-    reported_nets = tuple(net for net in nets if net.name in reported_net_names)
-    result = RouteResult(doc, pdk.name, seed, reported_nets, layers,
+    result = RouteResult(doc, pdk.name, seed, tuple(nets), layers,
                          {"wirelength_um": total_length / unit,
                           "wirelength_dbu": total_length,
                           "via_count": total_vias,
-                          "routed_nets": len(reported_nets),
+                          "routed_nets": len(nets),
                           "unrouted_nets": 0,
                           "drc": {"ours": None, "oracle": None, "agree": None},
                           "lvs": {"pass": None},
@@ -1302,6 +1190,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                                                 if seed23_joint else
                                                 "obstruction-aware-gridded-astar-v2")},
                          physical_pins)
+    _connectivity(result.nets, pin_points)
     return result
 
 def _route_hard(placed, pdk, *, seed: int = 0) -> RouteResult:
