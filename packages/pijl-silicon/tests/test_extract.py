@@ -2462,10 +2462,25 @@ END DESIGN""")
     routed = RouteResult(document, "gf180mcu", 0, nets, layers, {})
     process = pdk.load("gf180mcu")
     write_routed_gds(routed, tmp_path / "wirepair.gds", process)
+    from math import atan
+    from pijl_silicon.extract.rc import sidewall_ground_shielding
+    left = ("na", 0, "m1", (-115, -115, 2115, 115))
+    right = ("nb", 0, "m1", (-115, 165, 2115, 395))
+    shielding = sidewall_ground_shielding([left, right], {"m1": 40.002})
+    expected = 40.002 * 2.23 * (1.0 - 0.6366 * atan(0.02 * 0.05)) * 1e-18
+    assert shielding == [("na", 0, pytest.approx(expected)),
+                         ("nb", 0, pytest.approx(expected))]
+    assert expected * 1e18 == pytest.approx(89.1476724596932)
     report = compare_routed_magic_rc(
         routed, tmp_path / "wirepair.gds", process, tmp_path)
-    assert report["comparisons_within_contract"] is False
-    assert report["capacitance_contract_status"] == "red_model_difference"
+    # Historical pre-shielding baseline retained: 15.0300216 aF area +
+    # 196.80984 aF perimeter = 211.8398616 aF/net (70.43% above Magic).
+    # The same emitted GDS rectangles are 2.23 x 0.23 um (2.0 um centreline plus end caps); each net
+    # has one 2.23 um facing edge; the installed offsets shift the 0.33 um
+    # drawn gap to 0.05 um for the shielding halo.  Magic extRemoveSubcap removes
+    # 89.1476724596932 aF of substrate fringe, not the pairwise coupling.
+    assert report["comparisons_within_contract"] is True
+    assert report["capacitance_contract_status"] == "within_existing_contract"
     assert report["resistance_contract_status"] == "within_existing_contract"
     assert report["coupling_contract_status"] == "within_existing_contract"
     assert report["component_counts"] == {
@@ -2490,14 +2505,17 @@ END DESIGN""")
         assert net["magic_spice_resistors"] == 1
         assert net["pijl_grounded_capacitor_vertices"] == 2
         assert net["magic_spice_grounded_capacitors"] == 2
-        assert net["grounded_capacitance_farad"]["pijl"] == pytest.approx(2.118398616e-16)
+        assert net["grounded_capacitance_farad"]["pijl"] == pytest.approx(1.226921891403068e-16)
         assert net["grounded_capacitance_farad"]["magic"] == 1.24299e-16
-        assert net["grounded_capacitance_farad"]["relative_difference"] == pytest.approx(.7042764752733329)
-        assert net["grounded_capacitance_farad"]["within_contract"] is False
+        assert net["grounded_capacitance_farad"]["relative_difference"] == pytest.approx(.012926981389176037)
+        assert net["grounded_capacitance_farad"]["within_contract"] is True
         assert net["resistance_ohm"]["pijl"] == pytest.approx(.8726086956521738)
         assert net["resistance_ohm"]["magic"] == .783109
         assert net["resistance_ohm"]["relative_difference"] == pytest.approx(.11428766066048755)
-        assert net["spice_pi_grounded_capacitance_farad"]["within_contract"] is False
+        assert net["spice_pi_grounded_capacitance_farad"]["within_contract"] is True
+        assert net["spice_pi_grounded_capacitance_farad"]["pijl"] == pytest.approx(1.226921891403068e-16)
+        assert net["spice_pi_grounded_capacitance_farad"]["magic"] == pytest.approx(1.259057e-16)
+        assert net["spice_pi_grounded_capacitance_farad"]["relative_difference"] == pytest.approx(.012934922443227553)
     assert len(report["coupling_capacitances"]) == 1
     coupling = report["coupling_capacitances"][0]
     assert coupling["pijl"] == 8.99858e-16
