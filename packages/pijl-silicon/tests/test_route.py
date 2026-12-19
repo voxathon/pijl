@@ -1745,3 +1745,26 @@ def test_negotiated_resume_state_restores_complete_deterministic_inputs():
         negotiate(placed, silicon_pdk, 24, layers, vias, unit,
                   tuple(placed.die_area), max_iterations=1, resume_state=state)
     assert PhysicalHistory({}).cost(0, (0, 0, 1, 1), 1, 1) == 0
+
+
+def test_negotiation_file_checkpoint_runs_without_python_reporter(tmp_path, monkeypatch):
+    """The production environment hook writes a complete state on its own."""
+    import pickle
+    from pijl_silicon.place import place
+    from pijl_silicon.route import route
+
+    silicon_pdk = pdk.load("gf180mcu")
+    design = json.loads((Path("designs") / "half_adder/v2/gf180mcu.json").read_text())
+    placed = place(silicon_pdk, design, seed=23, iterations=0).def_document()
+    state = tmp_path / "negotiated.pkl"
+    monkeypatch.setenv("PIJL_NEGOTIATION_STATE", str(state))
+    with pytest.raises(RouteError, match="did not converge"):
+        route(placed, silicon_pdk, seed=23, negotiated=True,
+              negotiated_force=True, negotiated_iterations=1)
+    with state.open("rb") as stream:
+        saved = pickle.load(stream)
+    assert saved["format"] == 1
+    assert saved["next_iteration"] == 1
+    assert saved["previous_routes"]
+    assert saved["congested"]
+    assert saved["report"][0]["iteration"] == 1

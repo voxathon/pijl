@@ -220,3 +220,12 @@ equivalent replay.  Main `139de91a0f` relocates this ledger to
 `evidence/route/GF180_RIPPLE4_CONVERGENCE_4BA4.md`.  This branch's commit
 scope rejects evidence-path writes, so numeric rows are preserved here for a
 publisher to carry forward at the relocated path without restoring both.
+
+Checkpoint-wiring diagnosis: the first implementation serialized only inside
+`if state_reporter is not None`, while production supplied only the file
+environment hook.  Consequently no state was written in the 12-iteration run.
+A real one-iteration GF180 ripple4 check now produces a readable pickle with
+`next_iteration=1`, 31 previous nets and 103 physical-history resources.
+The fix computes/writes the payload when either the Python reporter or file
+hook is present.  The prior numeric rows are unaffected; their missing state
+is recorded above, not silently relabelled as a successful resume.

@@ -617,7 +617,8 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
             if excess:
                 history[resource] = history.get(resource, 0) + history_factor * excess
         present_factor *= present_growth
-        if state_reporter is not None:
+        checkpoint = __import__("os").environ.get("PIJL_NEGOTIATION_STATE")
+        if state_reporter is not None or checkpoint:
             resume_payload = copy.deepcopy({
                 "format": 1,
                 "identity": (doc.design, seed, unit, tuple(die), tuple(axes)),
@@ -632,11 +633,11 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
                 "previous_routes": previous_routes,
                 "congested": congested,
             })
-            state_reporter(resume_payload)
+            if state_reporter is not None:
+                state_reporter(resume_payload)
             # Optional machine-owned durable continuation, used by the real
             # convergence runner.  Atomic replacement prevents a shell timeout
             # from leaving a partially serialized resume point.
-            checkpoint = __import__("os").environ.get("PIJL_NEGOTIATION_STATE")
             if checkpoint:
                 from pathlib import Path
                 destination = Path(checkpoint)
