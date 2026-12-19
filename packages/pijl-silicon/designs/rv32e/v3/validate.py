@@ -103,12 +103,16 @@ def reset_halt():
     require(n.read('pc')==4 and n.read('halted'),'halt not held')
     return 'reset, NOP pre/post-edge PC, EBREAK post-edge, no-write-on-halt'
 def directed_words():
-    words=[g.enc_i(0,0,0,0),g.enc_u(0x12345000,1,0x37),g.enc_u(0,1,0x17),g.enc_j(8,1),g.enc_i(0,1,0,1,0x67),g.enc_b(8,1,1,0),g.enc_b(8,1,1,1),g.enc_i(1,0,0,1),g.enc_r(0,1,1,0,1),0x0000000f,0x0000100f]
-    for ins in words:
-        n,_=one(ins); rm=ref.Machine(ins.to_bytes(4,'little')+bytes(60),bytes(64));e=rm.step();require(n.read('next_pc')==e.next_pc and n.read('retire_data')==e.rd_data and n.read('retire_we')==int(bool(e.rd)),f'{ins:08x}: {n.outputs()} vs {e}')
-    return f'{len(words)} directed words'
+    cases=[(g.enc_i(0,0,0,0),{}),(g.enc_u(0x12345000,1,0x37),{}),(g.enc_u(0,1,0x17),{}),(g.enc_j(8,1),{}),(g.enc_i(0,1,0,1,0x67),{1:4}),(g.enc_b(8,1,1,0),{}),(g.enc_b(8,1,1,1),{}),(g.enc_i(1,0,0,1),{}),(g.enc_r(0,1,1,0,1),{1:7}),(0x0000000f,{}),(0x0000100f,{}),
+           (g.enc_i(0,2,2,4),{2:0x80000000}),(g.enc_i(0,3,3,4),{3:0xffffffff})]
+    for ins,regs in cases:
+        n,ids=one(ins,regs=regs); rm=ref.Machine(ins.to_bytes(4,'little')+bytes(60),bytes(64),regs=[regs.get(i,0) for i in range(16)]);e=rm.step()
+        require(n.read('next_pc')==e.next_pc and n.read('retire_data')==e.rd_data and n.read('retire_we')==int(bool(e.rd)),f'{ins:08x}: {n.outputs()} vs {e}')
+        n.settle(clk=1,rst=0,instruction=ins,dmem_rdata=0);n.rising_edge()
+        for i in range(1,16): require(n.state[ids[i]]==rm.regs[i],f'{ins:08x} post-edge x{i}')
+    return f'{len(cases)} directed words with post-edge state'
 def negative_words():
-    words=[0,0x0080086f,0x00000817,0x02001093,0x02000033,0x00002067,0x00001003,0x00001023,0x00003013,0x00003033,0x00000067|2]
+    words=[0,0x0080086f,0x00000817,0x02001093,0x02000033,0x00002067,0x00003003,0x00003023,0x02000033,0x00003063,0x0000100f]
     for ins in words:
         n,_=one(ins); rm=ref.Machine(ins.to_bytes(4,'little')+bytes(60),bytes(64));e=rm.step();require(e.halted,f'reference accepted {ins:08x}')
         require(not n.read('retire_we') and not n.read('data_we'),f'illegal pre-edge write {ins:08x}')

@@ -234,6 +234,12 @@ def build():
         return level
 
     sum_i, _ = add(b, a, imm_i)
+    imm_sub_b = [b.gate("XOR", bit, one) for bit in imm_i]
+    imm_difference, imm_sub_carry = add(b, a, imm_sub_b, one)
+    imm_unsigned_less = inv(b, imm_sub_carry)
+    imm_overflow = land(b, b.gate("XOR", a[31], imm_i[31]),
+                        b.gate("XOR", imm_difference[31], a[31]))
+    imm_signed_less = b.gate("XOR", imm_difference[31], imm_overflow)
     sum_r, _ = add(b, a, c)
     srl = right_shift(c, False)
     sra = right_shift(c, True)
@@ -269,13 +275,13 @@ def build():
     f7zero, f7twenty = eq(b, funct7, 0), eq(b, funct7, 0x20)
     opimm_choice = [
         sum_i,
-        [signed_less] * 32,
-        [unsigned_less] * 32,
+        imm_sll,
+        [imm_signed_less] + zero32[1:],
+        [imm_unsigned_less] + zero32[1:],
         [b.gate("XOR", a[i], imm_i[i]) for i in range(32)],
         imm_srl,
         [b.gate("OR", a[i], imm_i[i]) for i in range(32)],
         [land(b, a[i], imm_i[i]) for i in range(32)],
-        imm_sll,
     ]
     imm_srl_selected = [mux(b, f7twenty, imm_srl[i], imm_sra[i]) for i in range(32)]
     opimm_choice[4] = imm_srl_selected
@@ -286,8 +292,8 @@ def build():
     reg_choice = [
         sum_r,
         reg_sll,
-        [signed_less] * 32,
-        [unsigned_less] * 32,
+        [signed_less] + zero32[1:],
+        [unsigned_less] + zero32[1:],
         [b.gate("XOR", a[i], c[i]) for i in range(32)],
         reg_srl,
         [b.gate("OR", a[i], c[i]) for i in range(32)],
@@ -303,21 +309,14 @@ def build():
     # Effective address and load extraction.
     address_s, _ = add(b, a, imm_s)
     address_i, _ = add(b, a, imm_i)
-    address = [mux(b, op["load"], address_s[i], address_i[i]) for i in range(32)]
+    address = [mux(b, op["load"], address_i[i], address_s[i]) for i in range(32)]
     load_data = []
     dmem_bits = b.split(dmem_rdata, 32)
     byte = [[mux(b, address[1] if j >= 2 else address[0], dmem_bits[8 * j + lane], dmem_bits[8 * (j + 1) + lane]) for lane in range(8)] for j in range(3)]
-    # Explicit byte selection is clearer and avoids arithmetic on lane indices.
-    bytes_at = []
-    for offset in range(4):
-        selected = dmem_bits[8 * offset:8 * offset + 8]
-        # address low bits choose one of four bytes
-        level = [[mux(b, address[0], selected0, selected1) for selected0, selected1 in zip(dmem_bits[0:8], dmem_bits[8:16])]]
-        level.append([mux(b, address[0], x, y) for x, y in zip(dmem_bits[16:24], dmem_bits[24:32])])
-        picked = [mux(b, address[1], level[0][lane], level[1][lane]) for lane in range(8)]
-        bytes_at.append(picked)
-        break
-    selected_byte = bytes_at[0]
+    # Four-way byte selection: low address bits select 0,1,2,3 respectively.
+    byte01 = [mux(b, address[0], dmem_bits[lane], dmem_bits[8 + lane]) for lane in range(8)]
+    byte23 = [mux(b, address[0], dmem_bits[16 + lane], dmem_bits[24 + lane]) for lane in range(8)]
+    selected_byte = [mux(b, address[1], byte01[lane], byte23[lane]) for lane in range(8)]
     half_lo = dmem_bits[0:16]
     half_hi = dmem_bits[16:32]
     selected_half = [mux(b, address[1], half_lo[i], half_hi[i]) for i in range(16)]
@@ -452,7 +451,7 @@ def build():
     b.output("pc", pc_bus, 32)
     b.output("next_pc", b.merge(architectural_target), 32)
     b.output("retire_we", reg_write)
-    b.output("retire_addr", b.merge(rd[:4]), 4)
+    b.output("retire_addr", b.merge([land(b, reg_write, bit) for bit in rd[:4]]), 4)
     b.output("retire_data", b.merge(result), 32)
     b.output("data_addr", b.merge(address), 32)
     b.output("data_wdata", b.merge(store_data), 32)
