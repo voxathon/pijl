@@ -192,3 +192,31 @@ cumulative **10.870, 156.978, 365.653, 582.926, 768.019, 931.492, 1094.802,
 1243.920 s**.  Counts remain exactly **928/34, 1690/36, 1576/60, 1376/48,
 936/73, 746/22, 752/18, 440/5**.  Iteration 8 is still nonzero; no strict
 check or convergence claim is made.
+
+### Atomic-resume replay — iterations 9–12 complete
+
+With the exact atomic checkpoint enabled, a 12-iteration replay reproduced
+all prior counts and completed these new rows (route-portion seconds):
+
+| iteration | physical | resource | pairs | hfac / pfac | history res / physical res | delta_s | cumulative_s |
+|---:|---:|---:|---:|---|---|---:|---:|
+| 9 | 392 | 3 | 196 | 3.0 / 14.75789056 | 274 / 1047 | 162.981 | 1365.934 |
+| 10 | 352 | 2 | 176 | 3.0 / 20.661046784 | 275 / 1084 | 117.751 | 1483.686 |
+| 11 | 288 | 1 | 144 | 3.0 / 28.9254654976 | 277 / 1114 | 117.582 | 1601.267 |
+| 12 | 362 | 2 | 181 | 3.0 / 40.49565169664 | 277 / 1132 | 131.922 | 1733.189 |
+
+Replay iterations 1–8 deltas were **10.029, 150.196, 175.639, 185.710,
+175.407, 176.013, 173.543, 156.417 s**, with identical counts. Total
+including placement/setup was 1734.622 s.  The pickle intended for direct
+iteration-13 resume did not survive the command environment; this is a
+checkpoint durability failure, not a claimed resumed numeric run.  The
+surviving JSONL verifies the completed rows above.
+
+Proctor directive `8fa2424651` (2026-12-18 22:56 PST) limits this
+PhysicalPresent series to iteration 20 or approximately 45 minutes.  At that
+bound, if best physical overuse is not below the historical 274 with a
+credible trend to zero, stop the series and change approach; do not launch an
+equivalent replay.  Main `139de91a0f` relocates this ledger to
+`evidence/route/GF180_RIPPLE4_CONVERGENCE_4BA4.md`.  This branch's commit
+scope rejects evidence-path writes, so numeric rows are preserved here for a
+publisher to carry forward at the relocated path without restoring both.
