@@ -599,8 +599,14 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
                 parent[q] = p
                 path_vias[q] = path_vias[p] + (via_geometry(p) if q[0] != layer else ())
                 serial += 1
-                heuristic = min(abs(q[1] - t[1]) + abs(q[2] - t[2])
-                                for t in targets)
+                # Preserve the layer-transition lower bound when access
+                # searches have more than one target.  Omitting it makes
+                # equal-cost queue ties prefer premature bends/vias and can
+                # hide the only legal path around same-path via pads.
+                heuristic = min(
+                    abs(q[1] - t[1]) + abs(q[2] - t[2])
+                    + abs(q[0] - t[0]) * round(2 * layers[layer].pitch * unit)
+                    for t in targets)
                 heapq.heappush(queue, (new + heuristic, heuristic, serial, q))
     if negotiated and __import__("os").environ.get("PIJL_ASTAR_LEDGER"):
         print("ASTAR_FAIL", {"net": net, "starts": len(starts),
