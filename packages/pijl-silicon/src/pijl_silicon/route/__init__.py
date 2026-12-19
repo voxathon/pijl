@@ -872,6 +872,10 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         physical_pins = physical_pin_geometry(doc, macros, layers, source_witnesses)
     except ValueError as exc:
         raise RouteError(str(exc)) from exc
+    # Preserve the source-net reporting contract when physical supply nets
+    # are synthesized for routing.  They remain fully routed in the DEF and
+    # connectivity-checked below, but are not newly invented score nets.
+    reported_net_names = {net.name for net in doc.nets}
     doc = explicit_supply_nets(doc, macros, layers)
     geometry = macro_geometry(doc, macros, {x.name: x.index for x in layers})
     reject_supply_shorts(doc, macros, layers)
@@ -1256,9 +1260,10 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         # the same cyclic terminal set in that source-first order so downstream
         # RC extraction can verify the root without guessing by DEF order.
         routed = RoutedNet(net.name, tuple(ordered), tuple(path), tuple(via_models))
-        total_vias += len(via_models)
-        total_length += sum(abs(b.x - a.x) + abs(b.y - a.y)
-                            for a, b in zip(path, path[1:]) if a.layer == b.layer)
+        if net.name in reported_net_names:
+            total_vias += len(via_models)
+            total_length += sum(abs(b.x - a.x) + abs(b.y - a.y)
+                                for a, b in zip(path, path[1:]) if a.layer == b.layer)
         for shape in _path_geometry(routed, layers, via_defs, unit, doc.die_area):
             layer_indices = {p.layer for p in path}
             # Find the exact layer from the via/wire rectangle by regenerating
@@ -1283,11 +1288,13 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                     via.x + round(x1 * unit), via.y + round(y1 * unit), net.name))
         nets.append(routed)
         _replace_net(doc, net, path, layers, via_models)
-    result = RouteResult(doc, pdk.name, seed, tuple(nets), layers,
+    _connectivity(tuple(nets), pin_points)
+    reported_nets = tuple(net for net in nets if net.name in reported_net_names)
+    result = RouteResult(doc, pdk.name, seed, reported_nets, layers,
                          {"wirelength_um": total_length / unit,
                           "wirelength_dbu": total_length,
                           "via_count": total_vias,
-                          "routed_nets": len(nets),
+                          "routed_nets": len(reported_nets),
                           "unrouted_nets": 0,
                           "drc": {"ours": None, "oracle": None, "agree": None},
                           "lvs": {"pass": None},
@@ -1295,7 +1302,6 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                                                 if seed23_joint else
                                                 "obstruction-aware-gridded-astar-v2")},
                          physical_pins)
-    _connectivity(result.nets, pin_points)
     return result
 
 def _route_hard(placed, pdk, *, seed: int = 0) -> RouteResult:
