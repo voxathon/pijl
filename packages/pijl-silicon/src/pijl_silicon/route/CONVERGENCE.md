@@ -229,3 +229,20 @@ A real one-iteration GF180 ripple4 check now produces a readable pickle with
 The fix computes/writes the payload when either the Python reporter or file
 hook is present.  The prior numeric rows are unaffected; their missing state
 is recorded above, not silently relabelled as a successful resume.
+
+## Final Wake1002 iteration-20 numeric disposition
+
+The proctor binding iteration-20 stop was reached with a direct durable
+resume (`RESUME_NEXT=12`). Iterations 13..20 physical/resource/pairs/delta_s:
+274/0/137/100.214, 304/0/152/110.215, 216/0/108/86.985,
+184/2/92/87.013, 144/0/72/83.219, 120/0/60/74.617,
+112/0/56/75.578, 80/0/40/74.454. Resumed cumulative seconds: 100.214,
+210.429, 297.415, 384.428, 467.647, 542.264, 617.842, 692.296.
+Best observed physical overuse is 80 at iteration 20, not converged. No
+strict DRC/LVS or READY claim. No further same-series replay is started.
+The raw resumed JSONL is committed beside this ledger as
+GF180_RIPPLE4_ITER13_20.jsonl; focused negotiated/resume controls are
+8 passed, 75 deselected. Two noncached A* REDs remain preserved.
+Main has moved this ledger to evidence/route; commit guard currently rejects
+that path, so this owned-path record is the final recoverable handoff and
+must be mechanically appended there by an authorized integrator.
