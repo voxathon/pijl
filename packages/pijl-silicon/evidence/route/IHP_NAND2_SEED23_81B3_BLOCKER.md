@@ -54,3 +54,12 @@ not a passing regression claim. The correct next direction is to grow only the
 actual final connected component with four-direction candidate search and to
 validate both GDS connectivity and RC attribution; do not resurrect detached
 fill merely because Magic area DRC becomes zero.
+
+## Final branch disposition
+
+The experimental product and new tests were removed after commit
+`a543aa1d05b1c4b62da8c34698c80a04ee6dc335` so the handoff tip does not leave a
+broken route implementation. Only this evidence file remains relative to
+published main `99ab1be886017b8eef234a8e68e8efa432dd7cc5`. The non-slow route
+selection on that restored tip is **58 passed, 25 deselected in 23.02 s**.
+This is a clean evidence-only handoff, not a product increment and not READY.
