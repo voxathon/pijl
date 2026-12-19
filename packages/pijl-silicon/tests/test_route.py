@@ -1697,3 +1697,35 @@ def test_current_physical_occupancy_prices_spacing_beyond_resources():
     assert present.cost(0, (0, 140, 1000, 420), 230, 280, "other") == 0
     present.update({"current": (other,)})
     assert present.cost(0, (0, 140, 1000, 420), 230, 280, "current") == 0
+
+
+def test_physical_interval_history_transfer_matches_reference_loop():
+    from pijl_silicon.route.negotiate import transferred_history
+    import numpy as np
+    import random
+
+    rng = random.Random(19)
+    history = {}
+    for _ in range(17):
+        x0, y0 = rng.randrange(0, 12), rng.randrange(0, 12)
+        box = (x0, y0, x0 + rng.randrange(1, 5), y0 + rng.randrange(1, 5))
+        history[(0, "Metal1", box)] = rng.randrange(1, 9)
+    entries = []
+    for i in range(19):
+        x0, y0 = rng.randrange(0, 12), rng.randrange(0, 12)
+        resource = (0, "Metal1", x0, y0,
+                    x0 + rng.randrange(1, 5), y0 + rng.randrange(1, 5))
+        entries.append((resource, {f"n{i}", "other"} if i % 3 else {f"n{i}"}))
+    boxes = np.asarray([r[2:] for r, _ in entries], dtype=np.int64)
+    actual = transferred_history(boxes, entries, history, 2)
+    expected = []
+    for resource, users in entries:
+        raw = resource[2:]
+        total = 0
+        for key, count in history.items():
+            box = key[2]
+            if (raw[0] < box[2] + 2 and box[0] < raw[2] + 2
+                    and raw[1] < box[3] + 2 and box[1] < raw[3] + 2):
+                total += count * max(0, len(users) - 1)
+        expected.append(total)
+    assert actual.tolist() == expected

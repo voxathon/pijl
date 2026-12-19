@@ -95,18 +95,9 @@ class PhysicalIntervals:
         for layer, entries in grouped.items():
             entries.sort(key=lambda item: item[0])
             boxes = np.asarray([r[2:] for r, _ in entries], dtype=np.int64)
-            values = np.zeros(len(entries), dtype=np.int64)
             model = next((x for x in self.layers if x.index == layer), None)
             spacing = (model.spacing if model is not None else 0)
-            for i, (resource, users) in enumerate(entries):
-                raw = resource[2:]
-                for old, count in self._history.items():
-                    if old[0] != layer:
-                        continue
-                    box = old[2]
-                    if (raw[0] < box[2] + spacing and box[0] < raw[2] + spacing
-                            and raw[1] < box[3] + spacing and box[1] < raw[3] + spacing):
-                        values[i] += count * max(0, len(users) - 1)
+            values = transferred_history(boxes, entries, self._history, spacing)
             indices[layer] = (
                 boxes[:, 0].copy(), boxes[:, 1].copy(),
                 boxes[:, 2].copy(), boxes[:, 3].copy(), values,
@@ -133,6 +124,23 @@ class PhysicalIntervals:
                       for users in names[relevant])
         historical = int(history[relevant].sum(dtype=np.int64))
         return int(pitch * (historical + self.present_factor * present))
+
+
+def transferred_history(boxes, entries, history, spacing):
+    """Vectorized exact overlap transfer, equivalent to the reference loop."""
+    old = sorted((key, count) for key, count in history.items()
+                 if key[0] == entries[0][0][0])
+    excess = np.asarray([max(0, len(users) - 1)
+                         for _, users in entries], dtype=np.int64)
+    if not old:
+        return np.zeros(len(entries), dtype=np.int64)
+    old_boxes = np.asarray([key[2] for key, _ in old], dtype=np.int64)
+    old_counts = np.asarray([count for _, count in old], dtype=np.int64)
+    overlap = ((boxes[:, None, 0] < old_boxes[None, :, 2] + spacing)
+               & (old_boxes[None, :, 0] < boxes[:, None, 2] + spacing)
+               & (boxes[:, None, 1] < old_boxes[None, :, 3] + spacing)
+               & (old_boxes[None, :, 1] < boxes[:, None, 3] + spacing))
+    return (overlap @ old_counts) * excess
 
 
 def resource_key(layer, layer_name, box):
