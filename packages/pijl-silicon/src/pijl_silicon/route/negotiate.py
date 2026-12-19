@@ -485,7 +485,12 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
             # All target-access searches for this net see the same soft shapes
             # and access exemptions.  Never carry combined predicates across
             # a net/iteration boundary.
+            # Dynamic predicates are valid only for this net against this
+            # exact occupancy snapshot.  Shared static indices/clears survive;
+            # the bounded dynamic cache does not cross a net boundary.
             cache["work"] = {}
+            cache["dynamic_complete"] = {}
+            cache["dynamic_complete_limit"] = 200000
             other_shapes = {name: shapes for name, shapes in previous.items()
                             if name != net.name}
             result = _route_once(doc, pdk, seed=seed,

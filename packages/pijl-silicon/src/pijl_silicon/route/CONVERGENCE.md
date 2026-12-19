@@ -144,3 +144,30 @@ unchanged source.  `_split_axis` plus generator internal time fell to
 Focused verification after the change: the predecessor's 11-test selection
 reports **11 passed, 69 deselected in 7.51 s**.  This remains a nonconverged
 WIP checkpoint, not a DRC/LVS or readiness claim.
+
+### Complete continuation ledger — exact dynamic-clear cache candidate
+
+A per-net, exact-key dynamic geometry/cost cache (bounded at 200,000 entries,
+reset at every net boundary) was added after the profiled iteration-1 replay.
+The candidate's complete unprofiled route replay reproduced all historical
+counts exactly through iteration 6.  Times below are route-portion seconds,
+excluding the common placement/setup; `delta_s` is per iteration and
+`cumulative_s` is cumulative route time.
+
+| iteration | physical | resource | pairs | hfac / pfac | history res / physical res | delta_s | cumulative_s |
+|---:|---:|---:|---:|---|---|---:|---:|
+| 1 | 928 | 34 | 464 | 3.0 / 1.0 | 0 / 0 | 36.079 | 36.079 |
+| 2 | 1690 | 36 | 845 | 3.0 / 1.4 | 34 / 103 | 303.441 | 339.520 |
+| 3 | 1576 | 60 | 788 | 3.0 / 1.96 | 66 / 300 | 359.704 | 699.225 |
+| 4 | 1376 | 48 | 688 | 3.0 / 2.744 | 121 / 503 | 325.940 | 1025.164 |
+| 5 | 936 | 73 | 468 | 3.0 / 3.8416 | 169 / 708 | 232.977 | 1258.141 |
+| 6 | 746 | 22 | 373 | 3.0 / 5.37824 | 231 / 831 | 212.569 | 1470.710 |
+
+Total including placement/setup was 1473.207 s.  Iteration 6 is nonzero and
+there is no convergence, strict-check, or readiness claim.  Focused route
+controls after the cache change: 6 passed, 75 deselected in 19.70 s.
+The complete non-slow `tests/test_route.py` replay at this candidate reports
+**54 passed, 25 deselected, 2 failed**: the pre-existing endpoint tie-break
+and same-net path-via tests.  The candidate does not touch their non-cached
+A* branch; the focused negotiated controls above pass.  These failures remain
+RED and are not waived or relabelled by this WIP checkpoint.

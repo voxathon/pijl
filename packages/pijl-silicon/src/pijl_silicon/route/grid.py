@@ -235,6 +235,8 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
     local_clear_cache = work.setdefault("clear", {})
     local_geometry_cache = work.setdefault("geometry", {})
     local_dynamic_cache = work.setdefault("dynamic", {})
+    local_complete_cache = _cache.get("dynamic_complete") if _cache is not None else None
+    complete_limit = _cache.get("dynamic_complete_limit", 0) if _cache is not None else 0
     terminal_access_cache = work.setdefault("terminals", {})
 
     def via_geometry(a):
@@ -315,7 +317,15 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
                     return None
             return penalty
         if _cache is not None:
+            if local_complete_cache is not None:
+                complete_key = (layer, geometry, tuple(terminal_rects), via)
+                cached = local_complete_cache.get(complete_key, False)
+                if cached is not False:
+                    return cached
             cached = clear_shared(layer, geometry, terminal_rects, key)
+            if (local_complete_cache is not None and not prior_vias
+                    and len(local_complete_cache) < complete_limit):
+                local_complete_cache[complete_key] = cached
         else:
             cached = static_clear_cache.get(key, False)
             if cached is False:
