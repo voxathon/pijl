@@ -1,0 +1,45 @@
+timestamp 0
+version 8.3
+tech ihp-sg13g2
+style ngspice()
+scale 1000 1 0.5
+resistclasses 3000000 67000 110 88 88 88 88 18 11 7000 260000 1360000
+use sg13g2_nand2_1 sg13g2_nand2_1_0 1 0 96 0 1 756
+port "VSS" 5 0 756 0 756 m1
+port "a" 1 96 576 96 576 m1
+port "y" 3 768 1152 768 1152 m1
+port "VDD" 4 0 1512 0 1512 m1
+port "b" 2 96 1632 96 1632 m1
+node "VSS" 1 73.8883 0 756 m1 0 0 0 0 6464 468 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "a" 3 358.071 96 576 m1 0 0 0 0 5096 414 34720 1816 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "y" 2 301.639 768 1152 m1 0 0 0 0 8168 606 21520 1156 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "VDD" 1 75.4102 0 1512 m1 0 0 0 0 6464 468 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "b" 3 326.705 96 1632 m1 0 0 0 0 8872 650 26560 1408 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+substrate "sub!" 0 0 -1073741817 -1073741817 space 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+cap "VSS" "VDD" 2.70172
+cap "VSS" "a" 29.9149
+cap "VSS" "b" 13.4123
+cap "VDD" "a" 0.225643
+cap "VDD" "b" 43.1836
+cap "a" "b" 78.6623
+cap "a" "y" 40.0249
+cap "b" "y" 12.8932
+cap "sg13g2_nand2_1_0/VDD" "sg13g2_nand2_1_0/VSS" -5.42712
+cap "sg13g2_nand2_1_0/VDD" "sg13g2_nand2_1_0/B" 82.3455
+cap "sg13g2_nand2_1_0/VDD" "sg13g2_nand2_1_0/a_154_118#" -0.042119
+cap "sg13g2_nand2_1_0/VDD" "sg13g2_nand2_1_0/Y" 66.5596
+cap "sg13g2_nand2_1_0/VDD" "sg13g2_nand2_1_0/A" 13.9438
+cap "sg13g2_nand2_1_0/VSS" "sg13g2_nand2_1_0/B" -2.04011
+cap "sg13g2_nand2_1_0/VSS" "sg13g2_nand2_1_0/Y" 0.867344
+cap "sg13g2_nand2_1_0/VSS" "sg13g2_nand2_1_0/A" 52.0733
+cap "sg13g2_nand2_1_0/B" "sg13g2_nand2_1_0/Y" 7.83196
+cap "sg13g2_nand2_1_0/B" "sg13g2_nand2_1_0/A" 4.59967
+cap "sg13g2_nand2_1_0/a_154_118#" "sg13g2_nand2_1_0/Y" 0.113738
+cap "sg13g2_nand2_1_0/a_154_118#" "sg13g2_nand2_1_0/A" 4.01343
+cap "sg13g2_nand2_1_0/Y" "sg13g2_nand2_1_0/A" 38.5327
+merge "sg13g2_nand2_1_0/VSS" "sub!" -49.0673 0 0 0 0 -3392 -276 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+merge "sub!" "VSS"
+merge "sg13g2_nand2_1_0/VDD" "VDD" -68.7531 0 0 0 0 -3392 -276 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+merge "sg13g2_nand2_1_0/Y" "y" -85.7564 0 0 0 0 -2184 -188 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+merge "sg13g2_nand2_1_0/A" "a" -82.9402 0 0 0 0 -2436 -200 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+merge "sg13g2_nand2_1_0/B" "b" -82.9065 0 0 0 0 -1440 -154 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
