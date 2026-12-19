@@ -1,0 +1,121 @@
+# GF180 ripple4 negotiated-routing convergence ledger
+
+Status: **NOT READY — evidence only**.  This is not a Stage-3 result and makes no
+DRC, LVS, score, or PROCTOR SIGN-OFF claim.  The measured candidate never reached
+zero physical overuse, so no converged routed DEF/GDS was submitted to the strict
+Magic DRC or netgen-lvs checks.  Those checks and the existing route regressions
+are unchanged.
+
+## Reproduction and units
+
+Target: `gf180mcu`, `ripple_adder_4/v2`, seed 23, placed DEF input.  Model at
+`3afd1c70d7e0d3fbc7123892065f21343decd192`, restored byte-for-byte in
+`4ba464f0741f559ba68314e039cf21a01354df26`: integer canonical track present and
+history costs plus `PhysicalHistory` and sequential, net-excluding
+`PhysicalPresent` costs.  Defaults are history growth 3.0 and present growth
+1.4; every net participating in either an overused resource or a physical
+conflict is ripped up and rerouted.  Counts below are **physical overuse /
+canonical resource overuse**.  Physical overuse is the sum of per-rectangle
+foreign-net conflict counts, so it is exactly twice the number of conflict
+pairs.  Seconds are cumulative wall time; delta seconds are the difference
+between successive complete cumulative reports.
+
+| iter | physical | resource | pairs | cumulative s | delta s | present factor | history factor | status |
+|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 1 | 928 | 34 | 464 | 9.881 | 9.881 | 1 | 3 | complete |
+| 2 | 1690 | 36 | 845 | 144.037 | 134.156 | 1.4 | 4.2 | complete |
+| 3 | 1576 | 60 | 788 | 301.765 | 157.728 | 1.96 | 5.88 | complete |
+| 4 | 1376 | 48 | 688 | 467.301 | 165.536 | 2.744 | 8.232 | complete |
+| 5 | 936 | 73 | 468 | 734.668 | 267.367 | 3.8416 | 11.5248 | complete |
+| 6 | 746 | 22 | 373 | 882.059 | 147.391 | 5.37824 | 16.13472 | complete |
+| 7 | 752 | 18 | 376 | 1033.355 | 151.296 | 7.529536 | 22.588608 | complete |
+| 8 | 440 | 5 | 220 | 1170.418 | 137.063 | 10.5413504 | 31.6240512 | complete |
+| 9 | 392 | 3 | 196 | 1296.597 | 126.179 | 14.75789056 | 44.27367168 | complete |
+| 10 | 352 | 2 | 176 | 1403.989 | 107.392 | 20.661046784 | 61.983140352 | complete |
+| 11 | 288 | 1 | 144 | 1421.109 | 17.120 | 28.9254654976 | 86.7763964928 | complete |
+| 12 | 362 | 2 | 181 | 1540.509 | 119.400 | 40.4956516966 | 121.48695509 | complete |
+| 13 | 274 | 0 | 137 | 1634.815 | 94.306 | 56.6939123753 | 170.081737126 | complete, minimum physical |
+| 14 | 304 | 0 | 152 | 1737.769 | 102.954 | 79.3714773254 | 238.114431976 | complete |
+
+An independent shorter run of the same model reported iterations 1–5 as
+928/34@9.786, 1690/36@145.614, 1576/60@305.451, 1376/48@473.284, and
+936/73@626.608 cumulative seconds.  Counts are identical; timings are a
+separate run and must not be spliced into the complete 14-iteration series.
+That run's iteration 6 was incomplete at its 1650 s cumulative bound.
+
+### Bound after restoring the model
+
+`4ba464f0741f559ba68314e039cf21a01354df26` was committed at 20:48:48-08:00.
+The next continuation was still uncommitted and had produced no complete new
+iteration report when the predecessor was killed at 21:04:51-08:00.  The only
+defensible elapsed bound from public timestamps is **at least 963 s without a
+new complete iteration ledger** (16 min 3 s), not an iteration-15 count or a
+precise timeout measurement.  The orchestrator had separately imposed an
+approximately 600 s next-iteration stop bound.  There is therefore no numeric
+iteration-15 result and none is invented here.
+
+At iteration 14 the best-so-far physical overuse is still 274 (137 pairs), not
+zero.  The latest complete value increased to 304.  Resource overuse being zero
+at iterations 13–14 is insufficient: exact emitted-rectangle spacing conflicts
+remain.  A converged-and-strictly-checked result cannot be obtained by continuing
+this restored model within the bounded successor allowance; continuing would be
+another multi-hundred-second uncheckpointed run with no measured convergence.
+
+## Rejected finer physical-resource experiment
+
+The subsequent canonical physical subresource/overlap-history model at
+`1506560fbc86ac8f904acb78bcbc8f4f15f1d7fa` used the same target and metrics:
+
+| iter | physical | resource | cumulative s | delta s | status |
+|---:|---:|---:|---:|---:|---|
+| 1 | 680 | 0 | 165.021 | 165.021 | complete |
+| 2 | 1028 | 21 | 837.736 | 672.715 | complete |
+| 3 | 654 | 15 | 1395.687 | 557.951 | complete |
+| 4 | — | — | >=1650 | — | incomplete/bounded |
+
+Two exact repeats of that model measured:
+
+| iter | physical | resource | cumulative s (repeat A) | cumulative s (repeat B, vectorized transfer) |
+|---:|---:|---:|---:|---:|
+| 1 | 680 | 0 | 178.287 | 186.193 |
+| 2 | 1028 | 21 | 913.130 | 912.442 |
+| 3 | 654 | 15 | 1542.973 | 1523.024 |
+| 4 | — | — | incomplete at 1650–1750 | bounded |
+
+Repeat B is `9b231bb265fe2f3814646ef506a4e428a114df93`; counts are unchanged and
+there is no meaningful runtime improvement.  A wire-only physical-interval
+experiment was also rejected: iterations 1–3 were 1480/45@14.113,
+1720/7@558.908, and 2980/223@1440.378 cumulative seconds, with iteration 4
+bounded.  These experiments improve neither the best converged result nor the
+runtime enough to justify replacing the restored `PhysicalPresent` model.
+
+## Focused verification on this handoff
+
+Command (from `packages/pijl-silicon`):
+
+```sh
+UV_PROJECT_ENVIRONMENT=/tmp/pijl-route-ecb9-venv uv run --with pytest \
+  python -m pytest -q tests/test_route.py -k \
+  'pathfinder_history or forced_negotiated_real_slice or negotiated_shared_static_cache_preserves_dynamic_soft_costs or supply_access_physical_history or physical_history_vectorized_cost or connectivity_rejects_discontinuous_layer_transition or candidate_index_vectorized_xy or shared_occupancy_matches_per_net_cost_snapshots or track_cost_long_terminal_edge or current_physical_occupancy_prices_spacing_beyond_resources'
+```
+
+Result: **11 passed, 69 deselected in 7.17 s** (12 s shell elapsed including
+fresh temporary environment setup).  The selection includes the real-slice
+zero-overuse/hard-replay regression, exact history and spacing references,
+shared occupancy, long-access costs, discontinuous-transition fail-closed guard,
+and current physical occupancy.  No test, fixture, oracle, threshold, or
+acceptance condition was changed for this ledger.
+
+## Remaining blocker and next admissible work
+
+The blocker is algorithmic convergence plus per-iteration runtime, not missing
+acceptance checks.  The restored model has monotone history growth and
+multiplicative present-cost growth, yet physical overuse is nonzero and
+non-monotone after 1737.769 s; the finer exact resource model costs over 1500 s
+by iteration 3 and does not complete iteration 4 within its bound.  A successor
+must first checkpoint/replay a complete route state so an individual iteration
+can be resumed, then reduce the dominant A*/physical-history cost without
+changing exact spacing semantics, and measure a fresh complete series.  Only a
+candidate with **0 physical overuse and 0 resource overuse** may proceed to the
+unchanged strict Magic DRC and netgen-lvs validation.  No sky130 or IHP Stage-3
+claim follows from this GF180 nonconvergence.

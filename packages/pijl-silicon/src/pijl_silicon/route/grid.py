@@ -8,6 +8,7 @@ from __future__ import annotations
 import heapq
 import bisect
 from math import ceil, floor
+import numpy as np
 
 
 class _ObstacleIndex:
@@ -38,6 +39,10 @@ class _ObstacleIndex:
             self._max_end[i] = max(self._max_end[2 * i],
                                    self._max_end[2 * i + 1])
         self._buckets = {}
+        # Immutable exact boxes for vectorized 2D relevance queries.  The
+        # object list remains authoritative: numpy only selects positions, so
+        # arbitrary box-like objects and stable X ordering are preserved.
+        self._arrays = None
         if self._items:
             widths = sorted(box(o)[2] - box(o)[0] for _, o in self._items)
             heights = sorted(box(o)[3] - box(o)[1] for _, o in self._items)
@@ -77,47 +82,22 @@ class _ObstacleIndex:
         return out
 
     def candidates_2d(self, lo, hi, ylo, yhi):
-        """Return obstacles overlapping the X range and Y range (strict).
+        """Return every strict X/Y-overlapping obstacle in stable X order.
 
-        An obstacle is returned only when ``x0 < hi and x1 > lo`` and
-        ``y0 < yhi and y1 > ylo``.  This is the exact relevance window the
-        caller's spacing predicate needs; results use the same stable X
-        ordering as ``candidates``.
+        The previous bucket/segment-tree hybrid still scanned long X prefixes
+        for supply searches.  Four contiguous integer comparisons implement
+        precisely the same relevance window without changing which objects
+        are returned or their order.
         """
         if not self._items:
             return ()
-        limit = bisect.bisect_left(self._starts, hi)
-        if limit == 0:
-            return ()
-        cx0 = int(lo // self._cell)
-        cx1 = int(hi // self._cell)
-        cy0 = int(ylo // self._cell)
-        cy1 = int(yhi // self._cell)
-        # A long preferred-direction edge can cover many more buckets than
-        # the short, already X-sorted candidate prefix.  In that case use
-        # the exact segment-tree result and apply the same strict-Y filter;
-        # this avoids both bucket-order restoration and a quadratic number
-        # of empty dictionary lookups on long edges.  Small local queries
-        # retain bucket traversal.  Neither path changes result ordering.
-        if (cx1 - cx0 + 1) * (cy1 - cy0 + 1) > limit:
-            out = []
-            for obstacle in self.candidates(lo, hi):
-                r = box(obstacle)
-                if r[1] < yhi and r[3] > ylo:
-                    out.append(obstacle)
-            return out
-        seen = set()
-        for cx in range(cx0, cx1 + 1):
-            for cy in range(cy0, cy1 + 1):
-                for pos in self._buckets.get((cx, cy), ()):
-                    seen.add(pos)
-        out = []
-        for pos in sorted(seen):
-            obstacle = self._items[pos][1]
-            r = box(obstacle)
-            if r[0] < hi and r[2] > lo and r[1] < yhi and r[3] > ylo:
-                out.append(obstacle)
-        return out
+        if self._arrays is None:
+            boxes = np.asarray([box(obstacle) for _, obstacle in self._items],
+                               dtype=np.int64)
+            self._arrays = tuple(boxes[:, i].copy() for i in range(4))
+        x0, y0, x1, y1 = self._arrays
+        relevant = ((x0 < hi) & (x1 > lo) & (y0 < yhi) & (y1 > ylo))
+        return [self._items[int(i)][1] for i in np.flatnonzero(relevant)]
 
 
 def values(lo, hi, step, base):
@@ -143,16 +123,38 @@ def _point(value):
 
 def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=None,
               soft_costs=None, negotiated=False, _cache=None):
-    """Find one shortest deterministic path, raising when none exists.
+    """Find one shortest deterministic path, raising when none exists."""
+    path, _, _ = route_access((start,), (end,), layers, vias, unit, die,
+                                   blockers, access, net=net,
+                                   soft_costs=soft_costs, negotiated=negotiated,
+                                   _cache=_cache)
+    return path
 
-    ``access`` contains ``(layer_index, rectangle)`` pairs belonging to the
-    two terminals.  All other overlapping geometry is blocking.  A path is
-    never returned with an off-grid via or an unmodelled layer transition.
+
+def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), *,
+                 net=None, soft_costs=None, negotiated=False, _cache=None):
+    """One shared deterministic A* from every source to every target access.
+
+    All sources begin with exact zero cost, and the first popped target gives
+    the global deterministic optimum over source/target combinations.  The
+    two-pin helper above is the one-to-one compatibility wrapper.
     """
     from . import Point
-    start, end = _point(start), _point(end)
+    starts = tuple(sorted(set(map(_point, starts))))
+    targets = tuple(sorted(set(map(_point, targets))))
+    targets_set = set(targets)
+    if not starts or not targets:
+        raise ValueError("route access set is empty")
+    start, end = starts[0], targets[0]
+    # Internal Steiner/tree vertices are legal zero-cost sources but are not
+    # terminal access coordinates.  Long direct edges are only required for
+    # actual pin rectangles; adjacent preferred-track edges already connect
+    # every internal vertex with identical Manhattan cost.
+    anchor_points = starts if not negotiated else ()
+    terminal_points = targets
     lo_x, lo_y, hi_x, hi_y = die
-    if not all(lo_x <= p[1] <= hi_x and lo_y <= p[2] <= hi_y for p in (start, end)):
+    if not all(lo_x <= p[1] <= hi_x and lo_y <= p[2] <= hi_y
+               for p in (*starts, *targets)):
         raise ValueError("route endpoint lies outside DIEAREA")
     # Detailed-route vertices are intersections of the real preferred tracks.
     # Horizontal routing may change X at any vertical-layer track, and vertical
@@ -160,8 +162,8 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
     # edges on the non-preferred axis makes ordinary two-bend detours
     # impossible.  Terminal coordinates are additionally retained as access
     # alignments; via_clear below still rejects off-grid via coordinates.
-    grid_x = {start[1], end[1]}
-    grid_y = {start[2], end[2]}
+    grid_x = {p[1] for p in (*starts, *targets)}
+    grid_y = {p[2] for p in (*starts, *targets)}
     for layer in layers:
         step = round(layer.pitch * unit)
         base = round(layer.offset * unit)
@@ -225,8 +227,15 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
     # Within one route_two call the complete blocker list is immutable.  Keep
     # the combined static+dynamic result locally; only the static half is
     # eligible for the negotiation-scoped cache above.
-    local_clear_cache = {}
-    terminal_access_cache = {}
+    # All targets of one net see the same static and soft blockers and access
+    # exemptions.  Reuse exact combined predicates across route_access calls;
+    # negotiate resets this work dictionary per net so results cannot leak to
+    # a subsequent rip-up iteration.  Without a cache these stay call-local.
+    work = {} if _cache is None else _cache.setdefault("work", {})
+    local_clear_cache = work.setdefault("clear", {})
+    local_geometry_cache = work.setdefault("geometry", {})
+    local_dynamic_cache = work.setdefault("dynamic", {})
+    terminal_access_cache = work.setdefault("terminals", {})
 
     def via_geometry(a):
         model = vias.get(tuple(sorted((a[0], a[0] + 1))))
@@ -260,6 +269,16 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
         return (x0, y0, x1, y1)
 
     def clear_on_layer(layer, geometry, a, b=None, via=False, prior_vias=()):
+        geometry = tuple(geometry)
+        full_key = (layer, geometry, a, b, tuple(sorted(prior_vias)))
+        cached = local_geometry_cache.get(full_key, False)
+        if cached is not False:
+            return cached
+        result = clear_on_layer_uncached(layer, geometry, a, b, via, prior_vias)
+        local_geometry_cache[full_key] = result
+        return result
+
+    def clear_on_layer_uncached(layer, geometry, a, b=None, via=False, prior_vias=()):
         terminals = (a,) if b is None else (a, b)
         terminal_rects = []
         for terminal in terminals:
@@ -296,12 +315,18 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
                     return None
             return penalty
         if _cache is not None:
-            cached = _clear_with_shared_static(
-                layer, geometry, terminal_rects, key)
+            cached = clear_shared(layer, geometry, terminal_rects, key)
         else:
             cached = static_clear_cache.get(key, False)
             if cached is False:
                 cached = _clear_static(layer, geometry, terminal_rects)
+                if (cached is not None and negotiated
+                        and soft_costs is not None and hasattr(soft_costs, "get")):
+                    own, penalty = cached
+                    penalty += (soft_costs.box_cost(layer, tuple(geometry))
+                                if hasattr(soft_costs, "box_cost")
+                                else soft_costs.get((layer, tuple(geometry)), 0))
+                    cached = own, penalty
                 static_clear_cache[key] = cached
         local_clear_cache[local_key] = cached
         if cached is None:
@@ -389,19 +414,11 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
                     return None
         return tuple(own), penalty
 
-    def _clear_with_shared_static(layer, geometry, terminal_rects, key):
-        cached = static_clear_cache.get(key, False)
-        if cached is False:
-            cached = _clear_static(layer, geometry, terminal_rects)
-            static_clear_cache[key] = cached
-        if cached is None:
-            return None
-        own, penalty = cached
-        dynamic = _clear_static(layer, geometry, terminal_rects,
-                                indices=dynamic_indices, own=own)
-        if dynamic is None:
-            return None
-        return own, penalty + dynamic[1]
+    def clear_shared(layer, geometry, terminal_rects, key):
+        return _clear_with_shared_static(layer, geometry, terminal_rects, key,
+                                         _cache, layers[layer].width, _clear_static,
+                                         local_dynamic_cache, dynamic_indices,
+                                         negotiated, soft_costs)
 
     def edge_clear(a, b):
         geometry = wire_box(a, b)
@@ -434,18 +451,30 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
             penalty += shape_penalty
         return penalty
 
+    def lower_bound(p):
+        return min(abs(p[1] - q[1]) + abs(p[2] - q[2]) for q in targets) * min(
+            model.width for model in layers)
     serial = 0
-    cost = {start: 0}
-    parent = {start: None}
-    path_vias = {start: ()}
-    queue = [(0, 0, 0, start)]
+    cost = {source: 0 for source in starts}
+    parent = {source: None for source in starts}
+    path_vias = {source: () for source in starts}
+    queue = [(0, 0, 0, source) for source in starts]
+    heapq.heapify(queue)
     seen = set()
+    expansions = 0
     while queue:
         _, _, _, p = heapq.heappop(queue)
         if p in seen:
             continue
         seen.add(p)
-        if p == end:
+        expansions += 1
+        if negotiated and expansions % 25000 == 0 and __import__("os").environ.get("PIJL_ASTAR_LEDGER"):
+            print("ASTAR_PROGRESS", {"net": net, "starts": len(starts),
+                  "targets": len(targets), "expansions": expansions,
+                  "queue": len(queue), "elapsed": __import__("time").monotonic()}, flush=True)
+        if p in targets_set:
+            end = p
+            goal = p
             out = []
             while p is not None:
                 out.append(p)
@@ -497,7 +526,11 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
                         and all(edge_clear(a, b) is not None for a, b in zip(result[i + 3:], result[i + 4:]) if a[0] == b[0])):
                     result[i + 1] = alternative
                 break
-            return [Point(*v) for v in result]
+            if negotiated and __import__("os").environ.get("PIJL_ASTAR_LEDGER"):
+                print("ASTAR_SUCCESS", {"net": net, "starts": len(starts),
+                      "targets": len(targets), "expansions": expansions,
+                      "elapsed": __import__("time").monotonic()}, flush=True)
+            return [Point(*v) for v in result], Point(*start), Point(*goal)
         layer, x, y = p
         xs, ys, xi, yi = coords[layer]
         moves = []
@@ -515,14 +548,14 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
             # every visited vertex.  Adjacent edges represent exactly the same
             # centreline domain: any long move can be replayed as local moves,
             # with identical Manhattan cost and the same obstacle predicates.
-            moves.extend((layer, q, y) for q in (*adjacent(xs, x), start[1], end[1]) if q != x)
+            moves.extend((layer, q, y) for q in (*adjacent(xs, x), *(p[1] for p in anchor_points), *(p[1] for p in terminal_points)) if q != x)
             # A pin may be aligned on the non-preferred axis but many tracks
             # away; retain a direct terminal approach candidate.
-            moves.extend((layer, x, q) for q in (start[2], end[2]) if q != y)
+            moves.extend((layer, x, q) for q in (*(p[2] for p in anchor_points), *(p[2] for p in terminal_points)) if q != y)
         else:
             moves.extend((layer, q, y) for q in adjacent(xs, x))
-            moves.extend((layer, x, q) for q in (*adjacent(ys, y), start[2], end[2]) if q != y)
-            moves.extend((layer, q, y) for q in (start[1], end[1]) if q != x)
+            moves.extend((layer, x, q) for q in (*adjacent(ys, y), *(p[2] for p in anchor_points), *(p[2] for p in terminal_points)) if q != y)
+            moves.extend((layer, q, y) for q in (*(p[1] for p in anchor_points), *(p[1] for p in terminal_points)) if q != x)
         moves.extend(((layer - 1, x, y), (layer + 1, x, y)))
         for q in moves:
             if not 0 <= q[0] < len(layers):
@@ -535,18 +568,56 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
                 if edge_penalty is None:
                     continue
                 extra = abs(q[1] - x) + abs(q[2] - y) + edge_penalty
+                if negotiated and hasattr(soft_costs, "path_cost"):
+                    extra += soft_costs.path_cost(p, q)
             else:
                 via_penalty = via_clear(p, q, path_vias[p])
                 if via_penalty is None:
                     continue
                 extra = round(2 * layers[layer].pitch * unit) + via_penalty
+                if negotiated and hasattr(soft_costs, "via_cost"):
+                    extra += soft_costs.via_cost(p, q)
             new = cost[p] + extra
             if new < cost.get(q, 10**30):
                 cost[q] = new
                 parent[q] = p
                 path_vias[q] = path_vias[p] + (via_geometry(p) if q[0] != layer else ())
                 serial += 1
-                heuristic = (abs(q[1] - end[1]) + abs(q[2] - end[2])
-                             + abs(q[0] - end[0]) * round(2 * layers[layer].pitch * unit))
+                heuristic = min(abs(q[1] - t[1]) + abs(q[2] - t[2])
+                                for t in targets)
                 heapq.heappush(queue, (new + heuristic, heuristic, serial, q))
+    if negotiated and __import__("os").environ.get("PIJL_ASTAR_LEDGER"):
+        print("ASTAR_FAIL", {"net": net, "starts": len(starts),
+              "targets": len(targets), "expansions": expansions,
+                      "elapsed": __import__("time").monotonic()}, flush=True)
     raise ValueError(f"no obstruction-free route from {start} to {end}")
+
+
+def _clear_with_shared_static(layer, geometry, terminal_rects, key, cache, layer_width,
+                              clear_static, local_dynamic_cache, dynamic_indices,
+                              negotiated, soft_costs):
+    static_key = key[:-1]  # shared LEF geometry is ownerless; net is irrelevant
+    cached = cache.setdefault("clear", {}).get(static_key, False)
+    if cached is False:
+        cached = clear_static(layer, geometry, terminal_rects)
+        cache.setdefault("clear", {})[static_key] = cached
+    if cached is None:
+        return None
+    own, penalty = cached
+    dynamic_key = (layer, geometry, own)
+    dynamic = local_dynamic_cache.get(dynamic_key, False)
+    if dynamic is False:
+        dynamic = clear_static(layer, geometry, terminal_rects,
+                                indices=dynamic_indices, own=own)
+        local_dynamic_cache[dynamic_key] = dynamic
+    if dynamic is None:
+        return None
+    if negotiated and soft_costs is not None and hasattr(soft_costs, "get"):
+        # Physical history is a property of this complete emitted
+        # rectangle.  Replace the old soft rectangle fallback instead
+        # of adding a second, differently-keyed charge.
+        penalty += (soft_costs.box_cost(layer, tuple(geometry))
+                    if hasattr(soft_costs, "box_cost")
+                    else soft_costs.get((layer, tuple(geometry)), 0))
+    return own, penalty + dynamic[1]
+
