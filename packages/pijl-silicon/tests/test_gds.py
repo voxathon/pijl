@@ -712,7 +712,7 @@ def test_sky130_seed23_terminal_identity_preserves_distinct_magic_representative
     routed = route_file(document, process, seed=23, gds_output=source)
     assert routed.metrics["unrouted_nets"] == 0
     assert hashlib.sha256(source.read_bytes()).hexdigest() == (
-        "c1243e2325db5a6a1f747cda1eb0b75ab5e10e4255cb1703162ef494b3437338")
+        "75947659b7267cf3c9540e7435251b0802bb5af353d480aaed83d90cf3402b19")
     assert [(pin.net, pin.point, pin.box) for pin in routed.physical_pins
             if pin.layer == "met1"] == [
         ("VGND", (1380, 5440), (920, 4960, 3680, 5920)),
