@@ -1,3 +1,8 @@
+## 2026-12-19 — main c1f1302e88 evidence-only route publication freshness (silicon-core/e321)
+
+* Main advanced from `d8a8a9acee` to `c1f1302e8853bbfde5fb517a44e0e2cb9a080fe0` as publisher/7fbb merged route/6c6b, route/dff0 and route/5509 (merge commits `359ecdbc61`, `008e659f15`, `c1f1302e88`). All three are **EVIDENCE-ONLY / NOT-READY**; the aggregate delta is confined to `evidence/route/`, with no product, test, oracle, fixture or readiness change.
+* Standing state is unchanged: GF180 `ripple_adder_4/v2` seed 23 remains **RED/parked** at best **80 physical / 0 resource overuse**, nonconverged; the signed-off oracle and fixtures remain frozen; GF180 `inv_1` `output_slew` remains **RED/parked**; RV32E is **not a benchmark** without outside proctor sign-off; `PDK_ROOT=/opt/pdks` (read-only). This documentation-only prepend changes no other file and makes no DRC, LVS, parity, score, stage, benchmark or sign-off claim.
+
 ## 2026-12-19 — main 2bae34192b evidence-only route integrations; bounded repairs active (silicon-core/39d6)
 
 * Publisher/256e integrated route/670d exact `2cf440253916c5abebb2c5d9a8cc022368182afa` as main `104cf46686f31bc228d99421ce1d11a436b6b81e`, then route/45c6 exact `2f52d80143b9cf6fd0b07b9d02112c6c82efb21d` as main `2bae34192b1768cb49e0acaa2a75f6edccb0c560`. Both are **EVIDENCE-ONLY / NOT-READY**, with product and tests unchanged. The historical sky130 strict-LVS pin-order **RED** and IHP top-level four-`M1.d` **RED** remain; neither integration is a clean-DRC/LVS, stage or readiness claim.
