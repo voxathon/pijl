@@ -843,7 +843,8 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 negotiation_costs: dict[str, object] | None = None,
                 routing_cache: dict | None = None,
                 soft_routes: dict[str, list] | None = None,
-                only_net: str | None = None) -> RouteResult:
+                only_net: str | None = None,
+                tree_vertices: bool = False) -> RouteResult:
     """Route placed DEF on real LEF tracks, pins, OBS and fixed vias.
 
     Nets are routed in source order.  Every prior net and every non-terminal
@@ -1120,6 +1121,11 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 trial_vias.extend(best[2])
                 if negotiation_costs is None:
                     tree_sources[best[1][-1]] = best[1]
+                    if tree_vertices:
+                        # Hard retry: every emitted tree vertex is an attachment
+                        # frontier, not just the last terminal.  Existing own
+                        # geometry remains reserved in expanded_blockers.
+                        tree_sources.update({point: [point] for point in trial_path})
             else:
                 if negotiation_costs is not None:
                     tree_root = min((p for edge in negotiated_edges for p in edge
