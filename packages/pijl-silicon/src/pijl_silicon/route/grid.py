@@ -523,6 +523,12 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
                 if (alternative != q and alternative != via
                         and edge_clear(*first) is not None and edge_clear(*second) is not None
                         and via_clear(via, result[i + 3], path_vias[bend]) is not None
+                        # At a source terminal, check both vias introduced
+                        # by this bend exchange.  Pure wire bends retain
+                        # the original construction and its legal controls.
+                        and (not any(getattr(ob, "net", None) == net
+                                     for shapes in blockers.values() for ob in shapes)
+                             or via_clear(alternative, via, path_vias[bend]) is not None)
                         and all(edge_clear(a, b) is not None for a, b in zip(result[i + 3:], result[i + 4:]) if a[0] == b[0])):
                     result[i + 1] = alternative
                 break
