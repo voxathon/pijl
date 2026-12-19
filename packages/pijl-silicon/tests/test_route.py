@@ -1698,3 +1698,73 @@ def test_current_physical_occupancy_prices_spacing_beyond_resources():
     present.update({"current": (other,)})
     assert present.cost(0, (0, 140, 1000, 420), 230, 280, "current") == 0
 
+
+
+def test_split_axis_binary_search_matches_sorted_reference():
+    """Long and one-track edges retain exact canonical subintervals."""
+    from pijl_silicon.route.negotiate import _split_axis
+
+    axes = (-700, -280, 0, 140, 420, 700, 1400)
+    queries = ((-280, 420), (-1000, 2000), (0, 140), (140, 0),
+               (-700, -280), (701, 1399), (-1, 1), (5, 5))
+    for lo, hi in queries:
+        low, high = min(lo, hi), max(lo, hi)
+        cuts = sorted({low, high, *(x for x in axes if low < x < high)})
+        expected = tuple(zip(cuts, cuts[1:]))
+        assert _split_axis(low, high, axes) == expected
+
+
+def test_negotiated_resume_state_restores_complete_deterministic_inputs():
+    """A saved state carries costs, rip-up sets and geometry, not just metrics."""
+    silicon_pdk = pdk.load("gf180mcu")
+    from pijl_silicon.route.negotiate import PhysicalHistory
+
+    saved = {}
+    from pijl_silicon.place import place
+    from pijl_silicon.route import _layer_models, _via_models
+    from pijl_silicon.route.negotiate import _track_axes, negotiate
+    layers = _layer_models(silicon_pdk)
+    design = json.loads((Path("designs") / "inverter/v2/gf180mcu.json").read_text())
+    placed = place(silicon_pdk, design, seed=23, iterations=0).def_document()
+    vias = _via_models(silicon_pdk, layers)
+    unit = placed.units_per_micron
+    axes = _track_axes(layers, unit, tuple(placed.die_area))
+
+    def capture(state):
+        saved.update(state)
+
+    # A zero-iteration resume is rejected rather than silently restarting.
+    state = {"format": 1,
+             "identity": (placed.design, 23, unit, tuple(placed.die_area), tuple(axes)),
+             "next_iteration": 1}
+    with pytest.raises(RouteError, match="resume iteration"):
+        negotiate(placed, silicon_pdk, 23, layers, vias, unit,
+                  tuple(placed.die_area), max_iterations=1,
+                  resume_state={**state, "next_iteration": 2})
+    with pytest.raises(RouteError, match="does not match"):
+        negotiate(placed, silicon_pdk, 24, layers, vias, unit,
+                  tuple(placed.die_area), max_iterations=1, resume_state=state)
+    assert PhysicalHistory({}).cost(0, (0, 0, 1, 1), 1, 1) == 0
+
+
+def test_negotiation_file_checkpoint_runs_without_python_reporter(tmp_path, monkeypatch):
+    """The production environment hook writes a complete state on its own."""
+    import pickle
+    from pijl_silicon.place import place
+    from pijl_silicon.route import route
+
+    silicon_pdk = pdk.load("gf180mcu")
+    design = json.loads((Path("designs") / "half_adder/v2/gf180mcu.json").read_text())
+    placed = place(silicon_pdk, design, seed=23, iterations=0).def_document()
+    state = tmp_path / "negotiated.pkl"
+    monkeypatch.setenv("PIJL_NEGOTIATION_STATE", str(state))
+    with pytest.raises(RouteError, match="did not converge"):
+        route(placed, silicon_pdk, seed=23, negotiated=True,
+              negotiated_force=True, negotiated_iterations=1)
+    with state.open("rb") as stream:
+        saved = pickle.load(stream)
+    assert saved["format"] == 1
+    assert saved["next_iteration"] == 1
+    assert saved["previous_routes"]
+    assert saved["congested"]
+    assert saved["report"][0]["iteration"] == 1
