@@ -137,6 +137,44 @@ def test_enabled_registers_use_real_cells_and_explicit_feedback():
 
 
 @pytest.mark.slow
+def test_gf180_reset_registers_use_real_active_low_reset_cells():
+    design = {
+        "name": "reset_register_test", "pdk": "generic",
+        "inputs": [{"name": name, "width": width} for name, width in
+                   (("clk", 1), ("rst", 1), ("en", 1), ("d", 2))],
+        "outputs": [{"name": "q", "width": 2}],
+        "cells": [
+            {"id": "reset_inverter", "kind": "NOT", "pins": {"ins": ["a"], "outs": ["out"]}},
+            {"id": "state", "kind": "REG", "width": 2,
+             "pins": {"ins": ["d", "en", "rst", "clk"], "outs": ["q"]}},
+        ],
+        "nets": [
+            {"name": "clk", "drivers": [{"port": "clk", "lane": 0, "pin": "clk", "name": "clk"}],
+             "loads": [{"cell": "state", "pin": "clk", "lane": 0}]},
+            {"name": "rst", "drivers": [{"port": "rst", "lane": 0, "pin": "rst", "name": "rst"}],
+             "loads": [{"cell": "reset_inverter", "pin": "a", "lane": 0}]},
+            {"name": "rst_n", "drivers": [{"cell": "reset_inverter", "pin": "out", "lane": 0}],
+             "loads": [{"cell": "state", "pin": "rst", "lane": 0}]},
+            {"name": "en", "drivers": [{"port": "en", "lane": 0, "pin": "en", "name": "en"}],
+             "loads": [{"cell": "state", "pin": "en", "lane": 0}]},
+            *({"name": f"d{i}", "drivers": [{"port": "d", "lane": i, "pin": f"d[{i}]", "name": f"d{i}"}],
+               "loads": [{"cell": "state", "pin": "d", "lane": i}]} for i in range(2)),
+            *({"name": f"q{i}", "drivers": [{"cell": "state", "pin": "q", "lane": i}],
+               "loads": [{"port": "q", "lane": i, "pin": f"q[{i}]", "name": f"q{i}"}]} for i in range(2)),
+        ],
+    }
+    result = place(load("gf180mcu"), design, seed=23, iterations=0)
+    regs = [cell for cell in result.cells if cell.cell.kind == "REG"]
+    assert len(regs) == 2
+    assert all(cell.cell.macro == "gf180mcu_fd_sc_mcu7t5v0__sdffrnq_1" for cell in regs)
+    assert all(cell.cell.pin_map["rst"] == "RN" for cell in regs)
+    reset = next(net for net in result.nets if net["name"] == "rst_n")
+    assert reset["connections"] == [
+        ("reset_inverter", "ZN"), ("state[0]", "RN"), ("state[1]", "RN")]
+    assert validity(result)["valid"]
+
+
+@pytest.mark.slow
 def test_validity_diagnostics_are_structured_and_counted():
     result = place(load("gf180mcu"), ladder("full_adder"), iterations=0)
     mutable = list(result.cells)

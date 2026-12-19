@@ -376,6 +376,9 @@ def _expand_registers(pdk, netlist: dict) -> dict:
     expanded_cells = []
     identities = {}
     feedback_nets = []
+    reset_registers = {end.get("cell") for net in netlist.get("nets", ())
+                       for end in net.get("loads", ())
+                       if end.get("pin") == "rst" and end.get("cell") in registers}
     for raw in netlist.get("cells", ()):
         if raw.get("kind") != "REG":
             expanded_cells.append(raw)
@@ -384,6 +387,14 @@ def _expand_registers(pdk, netlist: dict) -> dict:
         if width < 1:
             raise ValueError(f"REG {raw['id']} has invalid width {width}")
         family, mapping = GENERIC_CELLS[pdk.name]["REG"]
+        mapping = dict(mapping)
+        if raw["id"] in reset_registers:
+            # pijl rst is active high; GF180's real RN input is active low.
+            # The existing source NOT gate on the reset net supplies !rst.
+            if pdk.name != "gf180mcu":
+                raise ValueError(f"REG {raw['id']}: reset mapping is not defined for {pdk.name}")
+            family = "sdffrnq"
+            mapping["rst"] = "RN"
         scan_mux = pdk.name in {"gf180mcu", "ihp-sg13g2"}
         for lane in range(width):
             name = raw["id"] if width == 1 else f"{raw['id']}[{lane}]"
@@ -415,7 +426,7 @@ def _expand_registers(pdk, netlist: dict) -> dict:
                         new_end["cell"] = identities[(cell, lane)]
                         new_end["lane"] = 0
                         ends.append(new_end)
-                    elif end.get("pin") in {"en", "clk"}:
+                    elif end.get("pin") in {"en", "clk", "rst"}:
                         for lane in range(width):
                             new_end = dict(end)
                             new_end["cell"] = identities[(cell, lane)]
