@@ -1,0 +1,23 @@
+VERSION 5.8 ;
+DIVIDERCHAR "/" ;
+BUSBITCHARS "[]" ;
+DESIGN inverter ;
+UNITS DISTANCE MICRONS 2000 ;
+DIEAREA ( 0 0 ) ( 7360 16320 ) ;
+ROW ROW_0 unithd 920 5440 N DO 6 BY 1 STEP 920 0 ;
+COMPONENTS 1
+- inverter/3 sky130_fd_sc_hd__inv_1 + PLACED ( 920 5440 ) N ;
+END COMPONENTS
+PINS 4
+- a + NET __port/inverter/1/0 + DIRECTION INPUT + USE SIGNAL + LAYER met1 ( 0 0 ) ( 1 1 ) + PLACED ( 0 7820 ) N ;
+- y + NET __port/inverter/2/0 + DIRECTION OUTPUT + USE SIGNAL + LAYER met1 ( 0 0 ) ( 1 1 ) + PLACED ( 7360 8740 ) N ;
+- VGND + NET VGND + DIRECTION INOUT + USE GROUND + LAYER met1 WIDTH 0.14 + PLACED ( 0 5440 ) N ;
+- VPWR + NET VPWR + DIRECTION INOUT + USE POWER + LAYER met1 WIDTH 0.14 + PLACED ( 0 10880 ) N ;
+END PINS
+NETS 4
+- __port/inverter/1/0 ( PIN a ) ( inverter/3 A ) + ROUTED met1 ( * * ) ( 460 * ) L1M1_PR + NEW li1 ( * * ) ( 1890 * ) ( * 7830 ) ;
+- __port/inverter/2/0 ( PIN y ) ( inverter/3 Y ) + ROUTED met1 ( * * ) ( 3220 * ) ( * 9180 ) L1M1_PR + NEW li1 ( * * ) ( 2690 * ) ( * 9390 ) ;
+- VGND ( PIN VGND ) + USE GROUND ( inverter/3 VGND ) + ROUTED met1 ( * * ) ( 1380 * ) ;
+- VPWR ( PIN VPWR ) + USE POWER ( inverter/3 VPWR ) + ROUTED met1 ( * * ) ( 1380 * ) ;
+END NETS
+END DESIGN

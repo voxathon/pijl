@@ -1,0 +1,11 @@
+.................................F........................               [100%]
+=================================== FAILURES ===================================
+_______________ test_gf180_nand2_seeded_path_root_strict_gds_rc ________________
+tests/test_route.py:1026: in test_gf180_nand2_seeded_path_root_strict_gds_rc
+    report = extract_routed_rc(
+src/pijl_silicon/extract/rc.py:385: in extract_routed_rc
+    raise RcExtractionError(f"net {routed.name}: via landing identity mismatch")
+E   pijl_silicon.extract.rc.RcExtractionError: net __port/nand2/1/0: via landing identity mismatch
+=========================== short test summary info ============================
+FAILED tests/test_route.py::test_gf180_nand2_seeded_path_root_strict_gds_rc
+1 failed, 57 passed, 25 deselected in 21.79s

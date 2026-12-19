@@ -1,0 +1,1315 @@
+{
+  "deck": "",
+  "format": "pijl-silicon-drc",
+  "geometry": {
+    "area_tile_counts": {
+      "*nsd,*mvnsd": 0,
+      "*psd,*mvpsd": 0,
+      "allli,*obsli": 35,
+      "allli,*obsli,coreli": 35,
+      "allm1,*obsm1": 20,
+      "allm2,obsm2": 0,
+      "allm3,obsm3": 0,
+      "allm4,obsm4": 0,
+      "allm5,obsm5": 0,
+      "xpc/li": 0
+    },
+    "contact_image_counts": {
+      "mcon/li": 8,
+      "mcon/li1": 8,
+      "mcon/locali": 8,
+      "mcon/m1": 8,
+      "mcon/metal1": 8,
+      "ndc/a": 4,
+      "ndc/active": 4,
+      "ndc/li": 4,
+      "ndc/li1": 4,
+      "ndc/locali": 4,
+      "pc/a": 1,
+      "pc/active": 1,
+      "pc/li": 1,
+      "pc/li1": 1,
+      "pc/locali": 1,
+      "pdc/a": 6,
+      "pdc/active": 6,
+      "pdc/li": 6,
+      "pdc/li1": 6,
+      "pdc/locali": 6
+    },
+    "dbu_per_um": "1000",
+    "grid": "integer nanometres",
+    "ignored_identities": [],
+    "ignored_shapes": 0,
+    "label_counts": {
+      "LI1TXT": 3,
+      "LITXT": 3,
+      "LVSTEXT": 1,
+      "MET1PIN": 4,
+      "MET1TXT": 2,
+      "SUBPIN": 1,
+      "SUBTXT": 1,
+      "WELLPIN": 1,
+      "WELLTXT": 1
+    },
+    "layer_counts": {
+      "*li": 16,
+      "*li,coreli": 16,
+      "*li,rli,coreli": 16,
+      "*locali,rli": 16,
+      "*locali,rli,*obsli": 16,
+      "*m1,rm1": 12,
+      "*m2,rm2": 0,
+      "*m3,rm3": 0,
+      "*m4": 0,
+      "*m4,rm4": 0,
+      "*m5": 0,
+      "*m5,rm5": 0,
+      "*met1": 12,
+      "*metal3/m3": 0,
+      "*metal4/m4": 0,
+      "*mim2cc": 0,
+      "*mimcap": 0,
+      "*mimcap2": 0,
+      "*mimcc": 0,
+      "*mvndi": 0,
+      "*mvndiff": 0,
+      "*mvndiff,*mvndiode,mvnfet,mvnnfet,nnfet": 0,
+      "*mvndiff,mvnfet,mvnfetesd,mvnnfet,nnfet,*mvndiode,*nndiode,mvndiffres,*mvpdiff,mvpfet,mvpfetesd,*mvpdiode,mvpdiffres": 0,
+      "*mvndiff,mvnfet,mvnfetesd,mvnnfet,nnfet,*mvndiode,*nndiode,mvndiffres,mvvar": 0,
+      "*mvndiff,mvnfet,mvnfetesd,mvrnd": 0,
+      "*mvndiff,mvrndiff": 0,
+      "*mvndiode": 0,
+      "*mvnsd": 0,
+      "*mvnsd,*mvpdiff,mvpfet,mvpfetesd,mvvar,*mvpdiode": 0,
+      "*mvnsd,*mvpsd": 0,
+      "*mvpdi": 0,
+      "*mvpdiff": 0,
+      "*mvpdiff,*mvpdiode,mvpfet,mvpfetesd": 0,
+      "*mvpdiff,mvpfet,mvpfetesd,mvrpd": 0,
+      "*mvpdiff,mvrpdiff": 0,
+      "*mvpsd": 0,
+      "*mvpsd,*psd": 0,
+      "*ndi": 0,
+      "*ndiff": 2,
+      "*ndiff,*ndiode,nfet": 2,
+      "*ndiff,nfet,scnfet,scnfetlvt,npd,npass,*nsd,*ndiode,ndiffres,*pdiff,pfet,scpfet,scpfethvt,ppu,*psd,*pdiode,pdiffres,fomfill": 2,
+      "*ndiff,nfet,scnfet,scnfetlvt,npd,npass,nfetlvt,rnd": 1,
+      "*ndiff,rndiff": 2,
+      "*nsd": 0,
+      "*nsd,*mvnsd": 0,
+      "*nsd,pdiff,corenvar": 2,
+      "*pdi": 0,
+      "*pdiff": 2,
+      "*pdiff,*pdiode,pfet,scpfet,ppu": 2,
+      "*pdiff,pfet,scpfet,scpfethvt,ppu,pfethvt,pfetmvt,pfetlvt,rpd": 1,
+      "*pdiff,rpdiff": 2,
+      "*poly": 5,
+      "*poly,allfets,mrp1,rmp": 3,
+      "*poly,mrp1,xhrpoly,uhrpoly": 5,
+      "*psd": 0,
+      "*psd,*mvpsd": 0,
+      "*psd,ndiff,corepvar": 2,
+      "alldiff": 2,
+      "alldifflv,var,varhvt": 2,
+      "alldifflv,var,varhvt,corenvar,corepvar,fomfill": 2,
+      "alldiffmv": 0,
+      "alldiffmv,mvvar": 0,
+      "alldiffmvnontap,mvvar": 0,
+      "allfets": 2,
+      "allfetscore": 0,
+      "allfetsnolvt": 2,
+      "allfetsstd,allfetsspecial": 2,
+      "allli,*obsli": 16,
+      "allli,*obsli,coreli": 16,
+      "allm1,*obsm1": 12,
+      "allm1,*obsm1,m1fill": 12,
+      "allm1,m1fill": 12,
+      "allm2": 0,
+      "allm2,m2fill": 0,
+      "allm2,obsm2": 0,
+      "allm2,obsm2,m2fill": 0,
+      "allm3": 0,
+      "allm3,m3fill": 0,
+      "allm3,obsm3": 0,
+      "allm3,obsm3,m3fill": 0,
+      "allm4": 0,
+      "allm4,m4fill": 0,
+      "allm4,obsm4": 0,
+      "allm4,obsm4,m4fill": 0,
+      "allm5": 0,
+      "allm5,m5fill": 0,
+      "allm5,obsm5": 0,
+      "allm5,obsm5,m5fill": 0,
+      "allnactivenonfet": 2,
+      "allnactivenontap": 1,
+      "allndiffcont": 4,
+      "allndifflv,allndiffmv": 1,
+      "allndiffmvnontap": 0,
+      "allnfets": 1,
+      "allnwell": 1,
+      "allpactivenonfet": 2,
+      "allpactivenontap": 1,
+      "allpdiffcont": 6,
+      "allpdifflv,allpdiffmv": 1,
+      "allpdiffmvnontap": 0,
+      "allpfets": 1,
+      "allpoly,polyfill": 3,
+      "allpolynonfet,polyfill": 5,
+      "coreli,pc,ndc,nsc,pdc,psc,allli,*obsli": 16,
+      "coreli,pc,ndc,nsc,pdc,psc,mcon": 19,
+      "dnwell": 0,
+      "dptap_missing": 0,
+      "mcon/m1": 8,
+      "mcon/m1,obsmcon/m1": 8,
+      "metrdl": 0,
+      "mim2cc": 0,
+      "mim2cc/c2": 0,
+      "mim2cc/m5": 0,
+      "mimcc": 0,
+      "mimcc/c1": 0,
+      "mimcc/m4": 0,
+      "mrp1": 0,
+      "mrp1,xhrpoly,uhrpoly,xpc": 0,
+      "mvndc,mvpdc": 0,
+      "mvndc/a": 0,
+      "mvndc/li": 0,
+      "mvndic/a": 0,
+      "mvndic/li": 0,
+      "mvnfet,mvnfetesd,mvnnfet,nnfet,mvpfet,mvpfetesd": 0,
+      "mvnfet,mvnfetesd,mvvaractor,*mvndiff": 0,
+      "mvnfet,mvnnfet,nnfet": 0,
+      "mvnsc": 0,
+      "mvnsc/a": 0,
+      "mvnsc/li": 0,
+      "mvpdc/a": 0,
+      "mvpdc/li": 0,
+      "mvpdic/a": 0,
+      "mvpdic/li": 0,
+      "mvpdiffres": 0,
+      "mvpfet,mvpfetesd": 0,
+      "mvpfet,mvpfetesd,*mvpdiff": 0,
+      "mvpsc/a": 0,
+      "mvpsc/li": 0,
+      "mvvar": 0,
+      "ndc,pdc": 10,
+      "ndc/a": 4,
+      "ndc/li": 4,
+      "ndc/li,nsc/li,pdc/li,psc/li,ndic/li,pdic/li,mvndc/li,mvnsc/li,mvpdc/li,mvpsc/li,mvndic/li,mvpdic/li": 10,
+      "ndic/a": 0,
+      "ndic/li": 0,
+      "nfet,nfetlvt,pfet,pfethvt,pfetlvt,pfetmvt": 0,
+      "nfet,scnfet,scnfetlvt,npd,npass,nfetlvt,varactor,varhvt,*ndiff": 1,
+      "nfet,scnfet,scnfetlvt,npd,npass,nsonos": 1,
+      "npd,npass,ppu": 0,
+      "npres": 0,
+      "nsc": 0,
+      "nsc/a": 0,
+      "nsc/li": 0,
+      "nsonos": 0,
+      "ntap_missing": 2,
+      "nwell_missing_tap": 1,
+      "pc": 1,
+      "pc/a": 1,
+      "pc/li": 1,
+      "pdc/a": 6,
+      "pdc/li": 6,
+      "pdic/a": 0,
+      "pdic/li": 0,
+      "pfet,ppu,scpfet,mvpfet,mvpfetesd,pfetlvt,pfetmvt": 0,
+      "pfet,scpfet,ppu": 0,
+      "pfet,scpfet,scpfethvt,ppu,pfetlvt,pfetmvt,pfethvt,*pdiff": 1,
+      "pfethvt,pdiodehvt,varactorhvt": 0,
+      "pfetlvt": 0,
+      "pfetlvt,nfetlvt,pdiodelvt,ndiodelvt": 0,
+      "photo": 0,
+      "psc/a": 0,
+      "psc/li": 0,
+      "ptap_missing": 2,
+      "rli": 0,
+      "scnfet,scpfet,scnfetlvt,scpfethvt": 2,
+      "scpfethvt,pfethvt,pdiodehvt,varactorhvt": 1,
+      "uhrpoly": 0,
+      "v1": 0,
+      "v1/m1": 0,
+      "v1/m2": 0,
+      "v2": 0,
+      "v2/m2": 0,
+      "v2/m3": 0,
+      "v3": 0,
+      "v3/m3": 0,
+      "v3/m4": 0,
+      "v4": 0,
+      "v4/m4": 0,
+      "v4/m5": 0,
+      "var,varhvt": 0,
+      "var,varhvt,mvvar": 0,
+      "varactor": 0,
+      "varactor,varhvt": 0,
+      "via2": 0,
+      "via3": 0,
+      "via3/m3": 0,
+      "via4/m4": 0,
+      "xhrpoly": 0,
+      "xhrpoly,uhrpoly": 0,
+      "xhrpoly,uhrpoly,xpc": 0,
+      "xpc/a": 0,
+      "xpc/li": 0
+    },
+    "top": "inverter"
+  },
+  "input": "evidence/route/SKY130_INVERTER_A83C/candidate/routed.gds",
+  "metrics": [
+    {
+      "kind": "width",
+      "rule": "dnwell.2",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "dnwell.3",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "photo.2",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "photo.3",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "photo.4",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "nwell.1",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "nwell.2a",
+      "violations": 0
+    },
+    {
+      "kind": "presence",
+      "rule": "nwell.4",
+      "violations": 1
+    },
+    {
+      "kind": "width",
+      "rule": "diff/tap.1",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "diff/tap.14",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "diff/tap.1#2",
+      "violations": 0
+    },
+    {
+      "kind": "extend",
+      "rule": "diff/tap.16",
+      "violations": 0
+    },
+    {
+      "kind": "extend",
+      "rule": "diff/tap.16#2",
+      "violations": 0
+    },
+    {
+      "kind": "extend",
+      "rule": "diff/tap.4",
+      "violations": 0
+    },
+    {
+      "kind": "extend",
+      "rule": "diff/tap.4#2",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "diff/tap.14a",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "diff/tap.3",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "diff/tap.3#2",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "diff/tap.15a",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "diff/tap.3#3",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "diff/tap.15b",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.85",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "diff/tap.9",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "diff/tap.24",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "diff/tap.11",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "diff/tap.11#2",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "diff/tap.10",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "diff/tap.19",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "diff/tap.8",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "diff/tap.17",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "magic.104",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.106",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "diff/tap.3#4",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "diff/tap.3#5",
+      "violations": 0
+    },
+    {
+      "kind": "area",
+      "rule": "nsd.10b",
+      "violations": 0
+    },
+    {
+      "kind": "area",
+      "rule": "psd.10b",
+      "violations": 0
+    },
+    {
+      "kind": "presence",
+      "rule": "LU.2",
+      "violations": 2
+    },
+    {
+      "kind": "presence",
+      "rule": "LU.2.1",
+      "violations": 0
+    },
+    {
+      "kind": "presence",
+      "rule": "LU.3",
+      "violations": 2
+    },
+    {
+      "kind": "width",
+      "rule": "poly.1a",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "poly.2",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "poly.9",
+      "violations": 0
+    },
+    {
+      "kind": "overhang",
+      "rule": "poly.7",
+      "violations": 0
+    },
+    {
+      "kind": "overhang",
+      "rule": "poly.7#2",
+      "violations": 0
+    },
+    {
+      "kind": "overhang",
+      "rule": "poly.7#3",
+      "violations": 0
+    },
+    {
+      "kind": "overhang",
+      "rule": "poly.7#4",
+      "violations": 0
+    },
+    {
+      "kind": "overhang",
+      "rule": "poly.8",
+      "violations": 0
+    },
+    {
+      "kind": "overhang",
+      "rule": "poly.8#2",
+      "violations": 0
+    },
+    {
+      "kind": "extend",
+      "rule": "magic.196",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "poly.2#2",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.200",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.205",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.207",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.209",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "hvtp.4",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.236",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "lvtn.3a",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "lvtn.9",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "licon.1",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "licon.1#2",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "licon.1#3",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "licon.1#4",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "licon.1#5",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "licon.1#6",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "licon.1#7",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "magic.296",
+      "violations": 0
+    },
+    {
+      "kind": "area",
+      "rule": "licon.1c",
+      "violations": 0
+    },
+    {
+      "kind": "area",
+      "rule": "li.6",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "licon.1#8",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "licon.1#9",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "licon.1#10",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "licon.1#11",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "licon.1#12",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "licon.1#13",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "licon.2",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "licon.2#2",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "licon.2#3",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "licon.2#4",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "licon.14",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.317",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "licon.11",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "licon.11#2",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "licon.11#3",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "licon.11#4",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "licon.11#5",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "licon.10",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "licon.10#2",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.5a",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.5a#2",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.5a#3",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.5a#4",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "licon.5b",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "licon.5b#2",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.5c",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.5c#2",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.5c#3",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.5c#4",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.7",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.7#2",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.5a#5",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.5a#6",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.5a#7",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.5a#8",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "licon.5b#3",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "licon.5b#4",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.5c#5",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.5c#6",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.5c#7",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.5c#8",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.7#3",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.7#4",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.8",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.8a",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "li.1",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "li.7",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "li.3",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "li.c1",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "li.c2",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "li.5",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "li.5#2",
+      "violations": 0
+    },
+    {
+      "kind": "area",
+      "rule": "li.6#2",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "mcon.1",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "mcon.2",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "met1.1",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "met1.2",
+      "violations": 0
+    },
+    {
+      "kind": "area",
+      "rule": "met1.6",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "met1.4",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "met1.5",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "magic.476",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.477",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "magic.478",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "magic.480",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "met2.1",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "met2.2",
+      "violations": 0
+    },
+    {
+      "kind": "area",
+      "rule": "met2.6",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "magic.514",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.516",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "magic.518",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "met3.4",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "met3.1",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "met3.2",
+      "violations": 0
+    },
+    {
+      "kind": "area",
+      "rule": "met3.6",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "magic.549",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.550",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "magic.551",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "magic.553",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "met4.1",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "met4.2",
+      "violations": 0
+    },
+    {
+      "kind": "area",
+      "rule": "met4.4a",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "magic.584",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.585",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "magic.586",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "met5.1",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "met5.2",
+      "violations": 0
+    },
+    {
+      "kind": "area",
+      "rule": "met5.4",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "rdl.1",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "rdl.2",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "poly.1b",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "poly.5",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.648",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.651",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.655",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.658",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "poly.3",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "magic.685",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "magic.686",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "poly.9#2",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "poly.9#3",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "poly.9#4",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "poly.9#5",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "poly.9#6",
+      "violations": 0
+    },
+    {
+      "kind": "overhang",
+      "rule": "var.4",
+      "violations": 0
+    },
+    {
+      "kind": "overhang",
+      "rule": "var.4#2",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "var.1",
+      "violations": 0
+    },
+    {
+      "kind": "extend",
+      "rule": "var.2",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "capm.1",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "capm.2a",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.739",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "magic.741",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "capm.3",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.747",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "magic.754",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.755",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "magic.756",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "cap2m.1",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "cap2m.2a",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.762",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "magic.764",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "cap2m.3",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.770",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "magic.782",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.783",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "magic.785",
+      "violations": 0
+    }
+  ],
+  "ok": false,
+  "pdk": "sky130",
+  "top": "inverter",
+  "version": 1,
+  "violation_count": 5,
+  "violations": [
+    {
+      "box": [
+        800,
+        2955,
+        1060,
+        3605
+      ],
+      "kind": "presence",
+      "layers": [
+        "ptap_missing"
+      ],
+      "limit": 0,
+      "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+      "rule": "LU.2",
+      "value": 0
+    },
+    {
+      "box": [
+        1210,
+        2955,
+        1470,
+        3605
+      ],
+      "kind": "presence",
+      "layers": [
+        "ptap_missing"
+      ],
+      "limit": 0,
+      "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+      "rule": "LU.2",
+      "value": 0
+    },
+    {
+      "box": [
+        800,
+        4205,
+        1060,
+        5205
+      ],
+      "kind": "presence",
+      "layers": [
+        "ntap_missing"
+      ],
+      "limit": 0,
+      "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+      "rule": "LU.3",
+      "value": 0
+    },
+    {
+      "box": [
+        1210,
+        4205,
+        1470,
+        5205
+      ],
+      "kind": "presence",
+      "layers": [
+        "ntap_missing"
+      ],
+      "limit": 0,
+      "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+      "rule": "LU.3",
+      "value": 0
+    },
+    {
+      "box": [
+        270,
+        4025,
+        2030,
+        5630
+      ],
+      "kind": "presence",
+      "layers": [
+        "nwell_missing_tap"
+      ],
+      "limit": 0,
+      "message": "All nwells must contain metal-connected N+ taps (nwell.4)",
+      "rule": "nwell.4",
+      "value": 0
+    }
+  ]
+}
