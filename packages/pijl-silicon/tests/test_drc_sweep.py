@@ -54,3 +54,52 @@ def test_stale_checkpoint_identity_is_fatal():
 def test_cli_rejects_more_than_two_workers():
     with pytest.raises(ValueError, match="aggregate Magic concurrency cap"):
         core.run_sweep(Path("/opt/pdks"), Path("/tmp/unused"), jobs=3)
+
+
+def test_cached_magic_absence_is_fatal_and_never_calls_magic(tmp_path, monkeypatch):
+    from pijl_silicon.drc.sweep import cached
+    identity = {"schema": core.CACHE_SCHEMA, "family": "gf180mcu",
+                "variant": "gf180mcuA", "library": "x", "pdk_lock_hash": "lock",
+                "gds_sha256": "gds", "magicrc_sha256": "rc",
+                "magic_sources_sha256": {"deck": "deck"}, "magic_version": "v",
+                "comparison_semantics": {
+                    "sweep_core_sha256": core.sha256_file(Path(core.__file__).resolve())}}
+    core.atomic_json(tmp_path / "identities/gf180mcu.json", identity)
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Magic fallback is forbidden")
+    compare, _ = core._oracle()
+    monkeypatch.setattr(compare, "magic", forbidden)
+    with pytest.raises(FileNotFoundError):
+        cached.load_magic(tmp_path, "gf180mcu", "missing", identity)
+
+
+def test_current_checkpoint_binds_exact_product_cache_and_result(tmp_path):
+    from pijl_silicon.drc.sweep import cached
+    identity = {"family": "gf180mcu", "identity": 1}
+    # Use a complete identity for the real key derivation.
+    identity = {"schema": core.CACHE_SCHEMA, "family": "gf180mcu",
+                "variant": "gf180mcuA", "library": "x", "pdk_lock_hash": "lock",
+                "gds_sha256": "gds", "magicrc_sha256": "rc",
+                "magic_sources_sha256": {"deck": "deck"}, "magic_version": "v",
+                "comparison_semantics": {"sweep_core_sha256": "core"}}
+    source = {"main_sha256": "a" * 40, "sha256": "b" * 64}
+    result = {"schema": core.CELL_SCHEMA, "family": "gf180mcu", "cell": "a",
+              "cache_key": core.cell_key(identity, "a"), "magic_valid": True,
+              "ours_valid": True, "agreement": True}
+    row = cached.write_cell(tmp_path, "gf180mcu", "a", source, identity, result)
+    cached.validate_checkpoint(row, "gf180mcu", "a", source, identity)
+    with pytest.raises(ValueError, match="stale or invalid"):
+        cached.validate_checkpoint(row, "gf180mcu", "a", dict(source, sha256="c" * 64), identity)
+    bad = json.loads(json.dumps(row)); bad["result"]["agreement"] = False
+    with pytest.raises(ValueError, match="result digest"):
+        cached.validate_checkpoint(bad, "gf180mcu", "a", source, identity)
+
+
+def test_product_fingerprint_covers_all_non_sweep_sources():
+    from pijl_silicon.drc.sweep import cached
+    value = cached.product_fingerprint(ROOT)
+    assert value["file_count"] == len(value["files_sha256"])
+    assert "oracle/compare_cell_drc.py" in value["files_sha256"]
+    assert "src/pijl_silicon/drc/engine.py" in value["files_sha256"]
+    assert all("/drc/sweep/" not in name for name in value["files_sha256"])
+    assert len(value["sha256"]) == 64

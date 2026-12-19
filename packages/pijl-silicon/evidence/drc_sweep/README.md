@@ -277,3 +277,83 @@ That stale-identity rejection is not a coverage gap and was not bypassed by
 rewriting the GF180 rows. No Magic work remains for the 759-cell inventory;
 missing lists for all three PDKs are empty. The prohibited GF180
 `inv_1 output_slew` topic was not touched.
+
+## Fresh pijl on main cfad87ece1 — cached-only GF180 complete checkpoint
+
+`current_main/gf180mcu_progress.json` is a new, separate evidence stream: it
+never launches Magic, reads the existing fail-closed Magic-only cache, and
+recomputes pijl through the unchanged `core.compare_cell` exact comparator.
+The product source is recorded by full file hashes and main
+`cfad87ece1991e78b2c1eda28f5651f0822ac0c3`. All 229/229 GF180 cells completed:
+Magic valid 229, pijl valid 229, exact count+location agreement 229, explicit
+RED 0, unknown/failure 0; Magic violations 0 and pijl violations 0. There are
+no mismatch groups. The one-cell first invocation plus the 28-new-chunk resume
+used 29 chunks of eight cells (last chunk five), one sequential pijl worker,
+and zero Magic workers. The completing invocation took 324.2442905580101 s;
+the first took 9.99724868699559 s. Per-cell fresh-pijl durations sum to
+327.2074279457447 s (different invocation wall intervals, not a unique total).
+This is evidence only, not a stage/parity/sign-off claim. sky130 0/446 and IHP
+0/84 remain at this checkpoint.
+
+Reproduce/resume from `packages/pijl-silicon` (exact source fingerprint must
+match; stale rows fail closed):
+
+```sh
+PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:oracle \
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 uv run --no-project --with numpy \
+python -m pijl_silicon.drc.sweep.cached_cli run --pdk-root /opt/pdks \
+--evidence evidence/drc_sweep --main-sha cfad87ece1991e78b2c1eda28f5651f0822ac0c3 \
+--family gf180mcu --chunk-size 8
+```
+
+## Fresh pijl on main cfad87ece1 — cached-only sky130 complete checkpoint
+
+`current_main/sky130_progress.json` covers all 446/446 installed sky130 cells.
+Magic valid 446, pijl valid 446, exact count+location agreement 446, explicit
+RED 0, unknown/failure 0; Magic violations 11543 and pijl violations 11543.
+There are no ranked mismatch groups. The single completing invocation used 56
+chunks (55 of eight, final six), one pijl worker and zero Magic workers, and
+took 1413.8446179249731 s; per-cell pijl durations sum to 1396.2173980382213 s.
+Use the GF180 command above with `--family sky130` to validate/resume this exact
+source checkpoint. Historical mismatch rows remain preserved separately and
+are not rewritten. Evidence only, not a stage/parity/sign-off claim. IHP 0/84
+remains at this checkpoint.
+
+## Complete 759-cell cached-only current-main evidence
+
+`current_main/ledger.json` is the deterministic final aggregate for exact main
+`cfad87ece1991e78b2c1eda28f5651f0822ac0c3`. It binds all 86 non-sweep product
+and comparator Python files (aggregate SHA256
+`4ecd46f9273fb4b759404d50cf8f901516d10ac316e83c138f1c0b66bc5ac3a0`), the
+unchanged exact comparator path and all three preserved Magic cache identities.
+Its own SHA256 is `ad061808143493fdec21bd87b8e30ee8a1cc2c63e97fa8facb35387007b7ebf9`;
+a second `finalize` produced the identical file. No Magic process was launched.
+
+| PDK | complete | Magic valid | pijl valid | exact count+location | RED | unknown/failure | Magic / pijl violations |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| gf180mcu | 229/229 | 229 | 229 | 229 | 0 | 0 | 0 / 0 |
+| sky130 | 446/446 | 446 | 446 | 446 | 0 | 0 | 11543 / 11543 |
+| ihp-sg13g2 | 84/84 | 84 | 84 | 84 | 0 | 0 | 0 / 0 |
+| **total** | **759/759** | **759** | **759** | **759** | **0** | **0** | **11543 / 11543** |
+
+The ranked current-main mismatch ledger is empty; all historical rows and REDs
+remain preserved separately. IHP's 11-chunk invocation took
+217.89316349301953 s; fresh-pijl cell durations sum to 215.37933173190686 s.
+Across the three PDKs fresh-pijl durations sum to 1938.8041577158729 s. These
+are not unique end-to-end wall times because the GF180 first/resume invocations
+overlap in their accounting. There are 759 source-bound cell checkpoints and
+96 chunk checkpoints. Stale product source, cache identity, result digest or
+chunk contents fail closed. Final focused controls: 8 passed in 0.87 s.
+
+Finalize exactly from `packages/pijl-silicon`:
+
+```sh
+PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:oracle \
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 uv run --no-project --with numpy \
+python -m pijl_silicon.drc.sweep.cached_cli finalize --pdk-root /opt/pdks \
+--evidence evidence/drc_sweep --main-sha cfad87ece1991e78b2c1eda28f5651f0822ac0c3
+```
+
+This is a bounded evidence recomputation, not a stage, parity, score, frozen
+fixture or PROCTOR SIGN-OFF claim. The GF180 `inv_1 output_slew` prohibition
+was not touched, and no product DRC or frozen artifact was changed.
