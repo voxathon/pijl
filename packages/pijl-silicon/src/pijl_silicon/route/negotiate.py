@@ -380,9 +380,11 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
     cache = {"blockers": (), "indices": None, "clear": {}}
     for iteration in range(max_iterations):
         costs = {}
-        # One immutable occupancy snapshot is shared by every net in this
-        # iteration.  Cost methods exclude the current net, exactly as the
-        # old O(nets^2) per-net copied mappings did.
+        # Start from the previous complete route.  After each deterministic
+        # rip-up/reroute below, update this shared map to the current route:
+        # later nets must negotiate against the new geometry, not against a
+        # stale iteration-start snapshot.  Cost methods exclude the current
+        # net, so this is also exact before the first reroute.
         occupancy = defaultdict(set)
         for name, values in previous_resources.items():
             for resource in values:
@@ -432,7 +434,11 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
             # complete iteration.  Subsequent nets see the updated candidate.
             chosen = next(x for x in result.nets if x.name == net.name)
             candidates = [x for x in candidates if x.name != net.name] + [chosen]
+            old_resources = resources.get(net.name, ())
             resources[net.name] = path_resources(chosen.points, axes)
+            if iteration:
+                for resource in old_resources:
+                    occupancy[resource].discard(net.name)
             for aa,bb in zip(chosen.points,chosen.points[1:]):
                 if aa.layer == bb.layer and aa.x != bb.x and aa.y != bb.y:
                     print('BADPOINTS', net.name, aa, bb, 'N',len(chosen.points), flush=True)
@@ -445,6 +451,12 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
             previous[net.name] = shapes_by_net[net.name]
             previous_resources = dict(resources)
             previous_routes[net.name] = chosen
+            # Present occupancy follows each accepted reroute immediately.
+            # Rebuild only this net's two resource sets; all other users stay
+            # shared and every TrackCosts instance observes the same update.
+            if iteration:
+                for resource in resources[net.name]:
+                    occupancy[resource].add(net.name)
         candidates.sort(key=lambda n: next(i for i,x in enumerate(doc.nets)
                                            if x.name == n.name))
         # Retained nets do not rebuild previous_resources above; snapshot the
