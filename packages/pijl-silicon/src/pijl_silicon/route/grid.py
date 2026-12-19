@@ -435,19 +435,6 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
             coordinate = a[1] if layer.direction == "VERTICAL" else a[2]
             if (coordinate - base) % step:
                 return None
-        # A via at a source LEF terminal must land in that terminal's
-        # access rectangle.  Same-net blocker exemption permits the source
-        # contact itself, but must not permit a separate pad outside it.
-        # Boundary-pin access rectangles are not instance-terminal blockers
-        # and retain their normal via freedom.
-        if a[0] == min(p[0] for p in (a, b)):
-            layer_access = [raw for l, raw in access
-                if l == a[0] and any((ob.x0,ob.y0,ob.x1,ob.y1) == raw
-                    for ob in blockers.get(a[0], ())
-                    if getattr(ob, "net", None) == net)]
-            if layer_access and not any(raw[0] <= a[1] <= raw[2]
-                    and raw[1] <= a[2] <= raw[3] for raw in layer_access):
-                return None
         for name, rect in model.rectangles:
             if name.lower() not in by_name:
                 continue  # cut layers are validated against cuts separately
@@ -536,8 +523,12 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
                 if (alternative != q and alternative != via
                         and edge_clear(*first) is not None and edge_clear(*second) is not None
                         and via_clear(via, result[i + 3], path_vias[bend]) is not None
-                        and via_clear(result[i + 1], via,
-                                      path_vias[bend] + (via_geometry(via),)) is not None
+                        # At a source terminal, check both vias introduced
+                        # by this bend exchange.  Pure wire bends retain
+                        # the original construction and its legal controls.
+                        and (not any(getattr(ob, "net", None) == net
+                                     for shapes in blockers.values() for ob in shapes)
+                             or via_clear(alternative, via, path_vias[bend]) is not None)
                         and all(edge_clear(a, b) is not None for a, b in zip(result[i + 3:], result[i + 4:]) if a[0] == b[0])):
                     result[i + 1] = alternative
                 break

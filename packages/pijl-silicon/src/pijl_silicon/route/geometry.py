@@ -159,35 +159,6 @@ def pin_access(rects: Sequence[tuple[int, tuple[int, int, int, int]]],
                 point = point_type(layer_index, (box[0] + box[2]) // 2,
                                    (box[1] + box[3]) // 2)
             out.append(PinAccess(point, box))
-            # A preferred-direction track is absent in this rectangle, but
-            # the perpendicular layer may have tracks through it.  Retain
-            # their exact intersections as access candidates.  The ordinary
-            # via predicate still requires both layers to be on-grid and
-            # checks every enclosure against the real obstructions; these
-            # candidates therefore do not manufacture a via or bypass DRC.
-            # They merely prevent an off-grid terminal centre from forcing
-            # the contact onto a nearby track outside the terminal's actual
-            # source-metal access site.
-            other = 1 - axis
-            olo, ohi = box[other], box[other + 2]
-            for neighbour in layers:
-                if neighbour.index == layer_index:
-                    continue
-                nstep = neighbour.pitch * unit
-                nbase = neighbour.offset * unit
-                if nstep <= 0:
-                    continue
-                nfirst = ceil((olo - nbase) / nstep)
-                nlast = floor((ohi - nbase) / nstep)
-                for track in range(nfirst, nlast + 1):
-                    value = int(round(nbase + track * nstep))
-                    if axis == 0:
-                        candidate = point_type(layer_index, (box[0] + box[2]) // 2,
-                                               value)
-                    else:
-                        candidate = point_type(layer_index, value,
-                                               (box[1] + box[3]) // 2)
-                    out.append(PinAccess(candidate, box))
     return tuple(sorted(out, key=lambda a: a.point))
 
 
