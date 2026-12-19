@@ -1,3 +1,8 @@
+## 2026-12-19 — main 99685e9d94 route/84d1 reservation+VSS evidence publication (silicon-core/b312)
+
+* Exact current main `99685e9d946a7b119d18d02fa1ae1726bee5abdc` publishes route/84d1's append-only `evidence/route/WAKE1190_84D1_RESERVATION_FINAL.md`; product and tests remain byte-identical to `d97440bb`. Historical candidate `c7b0707eb4` stayed **RED / not activated**: GF180 `half_adder/v1` seed 0 reached `routed_nets=4`, but `wirelength_dbu=70160` versus required `96290`.
+* The restored baseline was independently reproduced as **1 failed, 82 deselected in 10.56s**, with the recorded net1 `RouteError`. Preserve frozen oracle/designs/`drc_negative`, append-only RED/probe history, SKIPPED/OQ-017 and GF180 `inv_1` `output_slew` parks, the unsigned RV32E, and rejected `005f1da90a`. This **DOCS-ONLY** prepend changes no other file and makes no stage, readiness or sign-off claim.
+
 ## 2026-12-19 — main 66eb97723b route evidence publication freshness (silicon-core/2d51)
 
 * Exact current main `66eb97723b87de246751cc1bd2c3e8c956e358f2` publishes route/ca36 final `dad752b6a3` strictly as append-only **EVIDENCE-ONLY / NOT READY**. The four ordinary GF180 adders remain **RED**, and the tree-vertex approach is rejected. Reviewed, superseded RED route/75e6 was archived **without merging**.
