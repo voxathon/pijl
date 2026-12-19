@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from fractions import Fraction
 from functools import lru_cache
-from math import isfinite
+from math import atan, isfinite
 import json
 from pathlib import Path
 
@@ -176,6 +176,66 @@ def sidewall_coupling(left: tuple[int, int, int, int],
         raise RcExtractionError("zero sidewall separation denominator")
     denominator = gap_nm / 1000.0 + offset_um
     return capacitance_af_um2 * (overlap_nm / 1000.0) / denominator
+
+
+def sidewall_ground_shielding(rectangles, perimeter_cap_af_um):
+    """Return Magic ``extRemoveSubcap`` reductions per routed segment.
+
+    Each facing edge is independently visited by Magic.  Its clipped search
+    area ends at the nearest same-plane neighbor, so ``dnear`` is the positive
+    edge separation.  With Magic's ``exts_overlapMult=0.02`` and 1000 internal
+    units/um, the blocked substrate-fringe fraction is
+    ``1 - 0.6366*atan(0.02*d)``.  The reduction changes grounded C only; the
+    pairwise sidewall capacitor is calculated separately below.
+    """
+    records = sorted(rectangles, key=lambda item: (item[0], item[1], item[2], item[3]))
+    candidates = []
+    for net, index, layer, box in records:
+        if layer not in perimeter_cap_af_um:
+            raise ValueError(f"missing sidewall shielding perimeter model for {layer}")
+        x0, y0, x1, y1 = box
+        for axis, normal, lo, hi, outward in (
+                (0, x0, y0, y1, -1), (0, x1, y0, y1, 1),
+                (1, y0, x0, x1, -1), (1, y1, x0, x1, 1)):
+            nearest = None
+            overlaps = []
+            for other_net, other_index, other_layer, other in records:
+                if other_layer != layer or (other_net == net and other_index == index):
+                    continue
+                ox0, oy0, ox1, oy1 = other
+                if axis == 0:
+                    start, end = max(lo, oy0), min(hi, oy1)
+                    separation = (ox0 - normal) if outward > 0 else (normal - ox1)
+                else:
+                    start, end = max(lo, ox0), min(hi, ox1)
+                    separation = (oy0 - normal) if outward > 0 else (normal - oy1)
+                if end <= start or separation <= 0:
+                    continue
+                if nearest is None or separation < nearest:
+                    nearest, overlaps = separation, []
+                if separation == nearest:
+                    overlaps.append((start, end))
+            if nearest is None:
+                continue
+            # Disjoint intervals make multiple adjacent tiles additive without
+            # counting their overlapping projections twice.
+            intervals = sorted(overlaps)
+            merged = []
+            for start, end in intervals:
+                if merged and start <= merged[-1][1]:
+                    merged[-1] = (merged[-1][0], max(end, merged[-1][1]))
+                else:
+                    merged.append((start, end))
+            length_nm = sum(end - start for start, end in merged)
+            separation_um = nearest / 1000.0
+            blocked = 1.0 - 0.6366 * atan(0.02 * separation_um)
+            capacitance = (perimeter_cap_af_um[layer] * length_nm / 1000.0
+                           * blocked * 1e-18)
+            candidates.append((net, index, capacitance))
+    totals = {}
+    for net, index, capacitance in candidates:
+        totals[(net, index)] = totals.get((net, index), 0.0) + capacitance
+    return [(net, index, totals[(net, index)]) for net, index in sorted(totals)]
 
 
 def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
@@ -413,6 +473,16 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
                      for (instance, pin), index in zip(routed.connections, terminal_indices)}
         records.append({"name": routed.name, "root": ids[0], "nodes": nodes,
                         "edges": edges, "terminals": terminals})
+
+    # Magic's fringe halo removes the substrate-fringe portion obscured by
+    # each nearest facing conductor edge.  Apply after collecting all nets so
+    # both directions of a pair see exactly the same source geometry.
+    for net_name, index, shielded in sidewall_ground_shielding(
+            wire_rectangles, process.perimeter_cap_af_um):
+        record = next(record for record in records if record["name"] == net_name)
+        for endpoint in (index, index + 1):
+            record["nodes"][endpoint]["capacitance_farad"] = _number(
+                record["nodes"][endpoint]["capacitance_farad"] - shielded / 2.0)
 
     # Physical POWER/GROUND/well rectangles are source attachment sites, not
     # routed nets.  Expose one isolated vertex per exact LEF rectangle so
