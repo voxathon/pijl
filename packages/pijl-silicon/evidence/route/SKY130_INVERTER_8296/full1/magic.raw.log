@@ -1,0 +1,32 @@
+
+Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.
+Starting magic under Tcl interpreter
+Using the terminal as the console.
+Using NULL graphics device.
+Processing system .magicrc file
+Switching to WIRING tool.
+Switching to NETLIST tool.
+Switching to PICK tool.
+Switching to BOX tool.
+Sourcing design .magicrc for technology sky130A ...
+2 Magic internal units = 1 Lambda
+Input style sky130(): scaleFactor=2, multiplier=2
+The following types are not handled by extraction and will be treated as non-electrical types:
+    ubm 
+Scaled tech values by 2 / 1 to match internal grid scaling
+Loading sky130A Device Generator Menu ...
+Using technology "sky130A", version 1.0.588-177-g354ca96
+ORACLE_TECH sky130A
+ORACLE_CIF_SCALE 0.004999999888241291
+Creating new cell
+ORACLE_CELL inverter
+DRC style is now "drc(full)"
+Loading DRC CIF style.
+ORACLE_REASON_TOTAL 0
+ORACLE_BEGIN
+No errors found.
+ORACLE_RECTANGLE_TOTAL 0
+ORACLE_END
+Cannot open evidence/route/SKY130_INVERTER_8296/inverter.current.gds.gds, evidence/route/SKY130_INVERTER_8296/inverter.current.gds.strm or evidence/route/SKY130_INVERTER_8296/inverter.current.gds to read GDS-II stream input.
+Cell inverter couldn't be read
+No such file or directory

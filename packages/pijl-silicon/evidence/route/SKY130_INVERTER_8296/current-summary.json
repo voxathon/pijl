@@ -1,0 +1,408 @@
+{
+  "base": "1453862c6318ca5705ddcf0172c9e7c2116588e3",
+  "gds_sha256": "76c3da1d0698f8f73c10b43423b108894ee03b89c4118df27b413fe63e18a00b",
+  "gds_bytes": 4195806,
+  "top_structure_present": true,
+  "structure_count": 447,
+  "inverter_structure": {
+    "name": "inverter",
+    "elements": 22,
+    "references": 1
+  },
+  "nets": [
+    {
+      "name": "__port/inverter/1/0",
+      "points": [
+        {
+          "layer": 1,
+          "x": 0,
+          "y": 7820
+        },
+        {
+          "layer": 1,
+          "x": 460,
+          "y": 7820
+        },
+        {
+          "layer": 0,
+          "x": 460,
+          "y": 7820
+        },
+        {
+          "layer": 0,
+          "x": 1890,
+          "y": 7820
+        },
+        {
+          "layer": 0,
+          "x": 1890,
+          "y": 7830
+        }
+      ],
+      "vias": [
+        {
+          "name": "L1M1_PR",
+          "lower": "li1",
+          "upper": "met1",
+          "cut": "mcon",
+          "x": 460,
+          "y": 7820
+        }
+      ]
+    },
+    {
+      "name": "__port/inverter/2/0",
+      "points": [
+        {
+          "layer": 1,
+          "x": 7360,
+          "y": 8740
+        },
+        {
+          "layer": 1,
+          "x": 3220,
+          "y": 8740
+        },
+        {
+          "layer": 1,
+          "x": 3220,
+          "y": 9180
+        },
+        {
+          "layer": 0,
+          "x": 3220,
+          "y": 9180
+        },
+        {
+          "layer": 0,
+          "x": 2690,
+          "y": 9180
+        },
+        {
+          "layer": 0,
+          "x": 2690,
+          "y": 9390
+        }
+      ],
+      "vias": [
+        {
+          "name": "L1M1_PR",
+          "lower": "li1",
+          "upper": "met1",
+          "cut": "mcon",
+          "x": 3220,
+          "y": 9180
+        }
+      ]
+    },
+    {
+      "name": "VGND",
+      "points": [
+        {
+          "layer": 1,
+          "x": 0,
+          "y": 5440
+        },
+        {
+          "layer": 1,
+          "x": 1380,
+          "y": 5440
+        }
+      ],
+      "vias": []
+    },
+    {
+      "name": "VPWR",
+      "points": [
+        {
+          "layer": 1,
+          "x": 0,
+          "y": 10880
+        },
+        {
+          "layer": 1,
+          "x": 1380,
+          "y": 10880
+        }
+      ],
+      "vias": []
+    }
+  ],
+  "metrics": {
+    "wirelength_um": 4.99,
+    "wirelength_dbu": 9980,
+    "via_count": 2,
+    "routed_nets": 4,
+    "unrouted_nets": 0,
+    "drc": {
+      "ours": null,
+      "oracle": null,
+      "agree": null
+    },
+    "lvs": {
+      "pass": null
+    },
+    "routing_algorithm": "obstruction-aware-gridded-astar-v2"
+  },
+  "full1": {
+    "valid": true,
+    "returncode": 0,
+    "tech": "sky130A",
+    "loaded_cell": "inverter",
+    "reasons": [],
+    "reason_ids": [],
+    "drc_count": 0,
+    "magic_reason_total": 0,
+    "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+    "internal_nm_per_unit": 5,
+    "violations": [],
+    "record_error": null,
+    "output_tail": null
+  },
+  "full2": {
+    "valid": true,
+    "returncode": 0,
+    "tech": "sky130A",
+    "loaded_cell": "inverter",
+    "reasons": [],
+    "reason_ids": [],
+    "drc_count": 0,
+    "magic_reason_total": 0,
+    "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+    "internal_nm_per_unit": 5,
+    "violations": [],
+    "record_error": null,
+    "output_tail": null
+  },
+  "fast_drc": {
+    "family": "sky130",
+    "top": "inverter",
+    "control": "real_cell",
+    "command": [
+      "/usr/local/bin/magic",
+      "-dnull",
+      "-noconsole",
+      "-rcfile",
+      "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/magic/sky130A.magicrc"
+    ],
+    "returncode": 0,
+    "technology": "sky130A",
+    "drc_style": "drc(fast)",
+    "gds": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-route-8296/packages/pijl-silicon/evidence/route/SKY130_INVERTER_8296/inverter.current.gds",
+    "magicrc": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/magic/sky130A.magicrc",
+    "cif_scale_um_per_internal_unit": "0.004999999888241291",
+    "drc_count": 10,
+    "clean": false,
+    "expected_clean": true,
+    "passed": false,
+    "loaded_marker": "inverter",
+    "extent_internal": [
+      0,
+      496,
+      736,
+      1136
+    ],
+    "violations": [
+      {
+        "message": "Metal1 minimum area < 0.083um^2 (met1.6)",
+        "internal_box": [
+          17,
+          799,
+          75,
+          805
+        ],
+        "box_nm": [
+          "84.999998100101947000",
+          "3994.999910704791509000",
+          "374.999991618096825000",
+          "4024.999910034239255000"
+        ]
+      },
+      {
+        "message": "Metal1 minimum area < 0.083um^2 (met1.6)",
+        "internal_box": [
+          17,
+          796,
+          29,
+          799
+        ],
+        "box_nm": [
+          "84.999998100101947000",
+          "3979.999911040067636000",
+          "144.999996758997439000",
+          "3994.999910704791509000"
+        ]
+      },
+      {
+        "message": "Metal1 minimum area < 0.083um^2 (met1.6)",
+        "internal_box": [
+          0,
+          768,
+          29,
+          796
+        ],
+        "box_nm": [
+          "0E-18",
+          "3839.999914169311488000",
+          "144.999996758997439000",
+          "3979.999911040067636000"
+        ]
+      },
+      {
+        "message": "Metal1 minimum area < 0.083um^2 (met1.6)",
+        "internal_box": [
+          17,
+          765,
+          29,
+          768
+        ],
+        "box_nm": [
+          "84.999998100101947000",
+          "3824.999914504587615000",
+          "144.999996758997439000",
+          "3839.999914169311488000"
+        ]
+      },
+      {
+        "message": "Metal1 minimum area < 0.083um^2 (met1.6)",
+        "internal_box": [
+          17,
+          759,
+          75,
+          765
+        ],
+        "box_nm": [
+          "84.999998100101947000",
+          "3794.999915175139869000",
+          "374.999991618096825000",
+          "3824.999914504587615000"
+        ]
+      },
+      {
+        "message": "Metal1 spacing < 0.14um (met1.2)",
+        "internal_box": [
+          336,
+          867,
+          379,
+          888
+        ],
+        "box_nm": [
+          "1679.999962449073776000",
+          "4334.999903105199297000",
+          "1894.999957643449289000",
+          "4439.999900758266408000"
+        ]
+      },
+      {
+        "message": "Metal1 spacing < 0.14um (met1.2)",
+        "internal_box": [
+          351,
+          867,
+          379,
+          888
+        ],
+        "box_nm": [
+          "1754.999960772693141000",
+          "4334.999903105199297000",
+          "1894.999957643449289000",
+          "4439.999900758266408000"
+        ]
+      },
+      {
+        "message": "Metal1 spacing < 0.14um (met1.2)",
+        "internal_box": [
+          336,
+          901,
+          339,
+          916
+        ],
+        "box_nm": [
+          "1679.999962449073776000",
+          "4504.999899305403191000",
+          "1694.999962113797649000",
+          "4579.999897629022556000"
+        ]
+      },
+      {
+        "message": "Metal1 spacing < 0.14um (met1.2)",
+        "internal_box": [
+          339,
+          901,
+          351,
+          916
+        ],
+        "box_nm": [
+          "1694.999962113797649000",
+          "4504.999899305403191000",
+          "1754.999960772693141000",
+          "4579.999897629022556000"
+        ]
+      },
+      {
+        "message": "Metal1 spacing < 0.14um (met1.2)",
+        "internal_box": [
+          336,
+          895,
+          351,
+          901
+        ],
+        "box_nm": [
+          "1679.999962449073776000",
+          "4474.999899975955445000",
+          "1754.999960772693141000",
+          "4504.999899305403191000"
+        ]
+      }
+    ]
+  },
+  "extraction": {
+    "command": [
+      "/usr/local/bin/magic",
+      "-dnull",
+      "-noconsole",
+      "-rcfile",
+      "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/magic/sky130A.magicrc"
+    ],
+    "returncode": 0,
+    "log": "/tmp/route8296-final-lvs/extract.log",
+    "log_sha256": "96c207a563911b82278f6219b193a329f83f75aad5b9ce1ca3637fc00f107b63",
+    "log_tail": "sc_hd__o32a_2\".\nReading \"sky130_fd_sc_hd__o32a_4\".\nReading \"sky130_fd_sc_hd__o32ai_1\".\nReading \"sky130_fd_sc_hd__o32ai_2\".\nReading \"sky130_fd_sc_hd__o32ai_4\".\nReading \"sky130_fd_sc_hd__o41a_1\".\nReading \"sky130_fd_sc_hd__lpflow_isobufsrc_16\".\nReading \"sky130_fd_sc_hd__lpflow_isobufsrckapwr_16\".\nReading \"sky130_fd_sc_hd__lpflow_lsbuf_lh_hl_isowell_tap_1\".\nCIF file read warning: CIF style sky130(): units rescaled by factor of 5 / 1\nReading \"sky130_fd_sc_hd__lpflow_lsbuf_lh_hl_isowell_tap_2\".\nReading \"sky130_fd_sc_hd__lpflow_lsbuf_lh_hl_isowell_tap_4\".\nReading \"sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_4\".\nReading \"sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_tap_1\".\nReading \"sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_tap_2\".\nReading \"sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_tap_4\".\nReading \"sky130_fd_sc_hd__nor2_2\".\nReading \"sky130_fd_sc_hd__nand2_2\".\nReading \"sky130_fd_sc_hd__inv_2\".\nReading \"sky130_fd_sc_hd__conb_1\".\nReading \"sky130_fd_sc_hd__macro_sparecell\".\nReading \"sky130_fd_sc_hd__maj3_1\".\nReading \"sky130_fd_sc_hd__maj3_2\".\nReading \"sky130_fd_sc_hd__maj3_4\".\nReading \"sky130_fd_sc_hd__mux2_1\".\nReading \"sky130_fd_sc_hd__mux2_2\".\nReading \"sky130_fd_sc_hd__mux2_4\".\nReading \"sky130_fd_sc_hd__mux2i_1\".\nReading \"sky130_fd_sc_hd__mux2i_2\".\nReading \"sky130_fd_sc_hd__mux2_8\".\nReading \"sky130_fd_sc_hd__mux2i_4\".\nReading \"sky130_fd_sc_hd__mux4_1\".\nReading \"sky130_fd_sc_hd__mux4_2\".\nReading \"sky130_fd_sc_hd__mux4_4\".\nReading \"sky130_fd_sc_hd__nand2_1\".\nReading \"sky130_fd_sc_hd__nand2_4\".\nReading \"sky130_fd_sc_hd__nand2_8\".\nReading \"sky130_fd_sc_hd__nand2b_1\".\nReading \"sky130_fd_sc_hd__nand2b_2\".\nReading \"sky130_fd_sc_hd__nand2b_4\".\nReading \"sky130_fd_sc_hd__nand3_1\".\nReading \"sky130_fd_sc_hd__nand3_2\".\nReading \"sky130_fd_sc_hd__nand3_4\".\nReading \"sky130_fd_sc_hd__nand3b_1\".\nReading \"sky130_fd_sc_hd__nand3b_2\".\nReading \"sky130_fd_sc_hd__nand3b_4\".\nReading \"sky130_fd_sc_hd__nand4_1\".\nReading \"sky130_fd_sc_hd__nand4_2\".\nReading \"sky130_fd_sc_hd__nand4_4\".\nReading \"sky130_fd_sc_hd__nand4b_1\".\nReading \"sky130_fd_sc_hd__nand4b_2\".\nReading \"sky130_fd_sc_hd__nand4bb_1\".\nReading \"sky130_fd_sc_hd__nand4bb_2\".\nReading \"sky130_fd_sc_hd__nor2_1\".\nReading \"sky130_fd_sc_hd__nor2_4\".\nReading \"sky130_fd_sc_hd__nor2_8\".\nReading \"sky130_fd_sc_hd__nor2b_1\".\nReading \"sky130_fd_sc_hd__nor2b_2\".\nReading \"sky130_fd_sc_hd__nor2b_4\".\nReading \"sky130_fd_sc_hd__nand4b_4\".\nReading \"sky130_fd_sc_hd__nand4bb_4\".\nReading \"sky130_fd_sc_hd__nor3_1\".\nReading \"sky130_fd_sc_hd__nor3_2\".\nReading \"sky130_fd_sc_hd__einvn_2\".\nReading \"sky130_fd_sc_hd__einvn_4\".\nReading \"sky130_fd_sc_hd__einvn_8\".\nReading \"sky130_fd_sc_hd__einvp_1\".\nReading \"sky130_fd_sc_hd__einvp_2\".\nReading \"sky130_fd_sc_hd__einvp_4\".\nReading \"sky130_fd_sc_hd__einvp_8\".\nReading \"sky130_fd_sc_hd__fa_1\".\nReading \"sky130_fd_sc_hd__fa_2\".\nReading \"sky130_fd_sc_hd__fa_4\".\nReading \"sky130_fd_sc_hd__fah_1\".\nReading \"sky130_fd_sc_hd__fahcin_1\".\nReading \"sky130_fd_sc_hd__fahcon_1\".\nReading \"sky130_fd_sc_hd__fill_1\".\nReading \"sky130_fd_sc_hd__fill_2\".\nReading \"sky130_fd_sc_hd__fill_4\".\nReading \"sky130_fd_sc_hd__inv_16\".\nReading \"sky130_fd_sc_hd__inv_12\".\nReading \"sky130_fd_sc_hd__inv_8\".\nReading \"sky130_fd_sc_hd__inv_6\".\nReading \"sky130_fd_sc_hd__inv_4\".\nReading \"sky130_fd_sc_hd__inv_1\".\nReading \"sky130_fd_sc_hd__ha_4\".\nReading \"sky130_fd_sc_hd__ha_2\".\nReading \"sky130_fd_sc_hd__ha_1\".\nReading \"sky130_fd_sc_hd__fill_8\".\nReading \"sky130_fd_sc_hd__lpflow_bleeder_1\".\nReading \"sky130_fd_sc_hd__lpflow_clkbufkapwr_1\".\nReading \"sky130_fd_sc_hd__lpflow_clkbufkapwr_2\".\nReading \"sky130_fd_sc_hd__lpflow_clkbufkapwr_4\".\nReading \"sky130_fd_sc_hd__lpflow_clkbufkapwr_8\".\nReading \"sky130_fd_sc_hd__lpflow_clkbufkapwr_16\".\nReading \"sky130_fd_sc_hd__lpflow_clkinvkapwr_1\".\nReading \"sky130_fd_sc_hd__lpflow_clkinvkapwr_2\".\nReading \"sky130_fd_sc_hd__lpflow_clkinvkapwr_4\".\nReading \"sky130_fd_sc_hd__lpflow_inputiso1n_1\".\nReading \"sky130_fd_sc_hd__lpflow_inputiso0p_1\".\nReading \"sky130_fd_sc_hd__lpflow_inputiso0n_1\".\nReading \"sky130_fd_sc_hd__lpflow_decapkapwr_12\".\nReading \"sky130_fd_sc_hd__lpflow_decapkapwr_8\".\nReading \"sky130_fd_sc_hd__lpflow_decapkapwr_6\".\nReading \"sky130_fd_sc_hd__lpflow_decapkapwr_4\".\nReading \"sky130_fd_sc_hd__lpflow_decapkapwr_3\".\nReading \"sky130_fd_sc_hd__lpflow_clkinvkapwr_16\".\nReading \"sky130_fd_sc_hd__lpflow_clkinvkapwr_8\".\nReading \"sky130_fd_sc_hd__lpflow_inputiso1p_1\".\nReading \"sky130_fd_sc_hd__lpflow_inputisolatch_1\".\nReading \"sky130_fd_sc_hd__lpflow_isobufsrc_1\".\nReading \"sky130_fd_sc_hd__lpflow_isobufsrc_2\".\nReading \"sky130_fd_sc_hd__lpflow_isobufsrc_4\".\nReading \"sky130_fd_sc_hd__lpflow_isobufsrc_8\".\nReading \"sky130_fd_sc_hd__dfrbp_2\".\nReading \"sky130_fd_sc_hd__dfrtn_1\".\nReading \"sky130_fd_sc_hd__dfrtp_1\".\nReading \"sky130_fd_sc_hd__dfrtp_2\".\nReading \"sky130_fd_sc_hd__dfrtp_4\".\nReading \"sky130_fd_sc_hd__dfsbp_1\".\nReading \"sky130_fd_sc_hd__dfsbp_2\".\nReading \"sky130_fd_sc_hd__dfstp_1\".\nReading \"sky130_fd_sc_hd__dfstp_2\".\nReading \"sky130_fd_sc_hd__dfstp_4\".\nReading \"sky130_fd_sc_hd__dfxtp_1\".\nReading \"sky130_fd_sc_hd__dfxtp_2\".\nReading \"sky130_fd_sc_hd__diode_2\".\nReading \"sky130_fd_sc_hd__dlclkp_1\".\nReading \"sky130_fd_sc_hd__dlclkp_2\".\nReading \"sky130_fd_sc_hd__dlclkp_4\".\nReading \"sky130_fd_sc_hd__dlrbn_1\".\nReading \"sky130_fd_sc_hd__dfxbp_1\".\nReading \"sky130_fd_sc_hd__dfxbp_2\".\nReading \"sky130_fd_sc_hd__dfxtp_4\".\nReading \"sky130_fd_sc_hd__dlrbn_2\".\nReading \"sky130_fd_sc_hd__dlrbp_1\".\nReading \"sky130_fd_sc_hd__dlrbp_2\".\nReading \"sky130_fd_sc_hd__dlrtn_1\".\nReading \"sky130_fd_sc_hd__dlrtn_2\".\nReading \"sky130_fd_sc_hd__dlrtn_4\".\nReading \"sky130_fd_sc_hd__dlrtp_1\".\nReading \"sky130_fd_sc_hd__dlrtp_2\".\nReading \"sky130_fd_sc_hd__dlrtp_4\".\nReading \"sky130_fd_sc_hd__dlxbn_1\".\nReading \"sky130_fd_sc_hd__dlxbn_2\".\nReading \"sky130_fd_sc_hd__dlxbp_1\".\nReading \"sky130_fd_sc_hd__dlxtn_1\".\nReading \"sky130_fd_sc_hd__dlxtn_2\".\nReading \"sky130_fd_sc_hd__dlxtn_4\".\nReading \"sky130_fd_sc_hd__dlxtp_1\".\nReading \"sky130_fd_sc_hd__dlygate4sd1_1\".\nReading \"sky130_fd_sc_hd__dlygate4sd2_1\".\nReading \"sky130_fd_sc_hd__dlygate4sd3_1\".\nReading \"sky130_fd_sc_hd__dlymetal6s2s_1\".\nReading \"sky130_fd_sc_hd__dlymetal6s4s_1\".\nReading \"sky130_fd_sc_hd__dlymetal6s6s_1\".\nReading \"sky130_fd_sc_hd__ebufn_1\".\nReading \"sky130_fd_sc_hd__ebufn_2\".\nReading \"sky130_fd_sc_hd__ebufn_4\".\nReading \"sky130_fd_sc_hd__ebufn_8\".\nReading \"sky130_fd_sc_hd__edfxbp_1\".\nReading \"sky130_fd_sc_hd__edfxtp_1\".\nReading \"sky130_fd_sc_hd__einvn_0\".\nReading \"sky130_fd_sc_hd__einvn_1\".\nReading \"sky130_fd_sc_hd__and3b_2\".\nReading \"sky130_fd_sc_hd__and3b_4\".\nReading \"sky130_fd_sc_hd__and4_1\".\nReading \"sky130_fd_sc_hd__and4_2\".\nReading \"sky130_fd_sc_hd__and4_4\".\nReading \"sky130_fd_sc_hd__and4b_1\".\nReading \"sky130_fd_sc_hd__and4b_2\".\nReading \"sky130_fd_sc_hd__and4b_4\".\nReading \"sky130_fd_sc_hd__and4bb_1\".\nReading \"sky130_fd_sc_hd__and4bb_2\".\nReading \"sky130_fd_sc_hd__and4bb_4\".\nReading \"sky130_fd_sc_hd__buf_1\".\nReading \"sky130_fd_sc_hd__buf_2\".\nReading \"sky130_fd_sc_hd__buf_4\".\nReading \"sky130_fd_sc_hd__buf_6\".\nReading \"sky130_fd_sc_hd__buf_8\".\nReading \"sky130_fd_sc_hd__buf_12\".\nReading \"sky130_fd_sc_hd__bufbuf_8\".\nReading \"sky130_fd_sc_hd__bufinv_8\".\nReading \"sky130_fd_sc_hd__clkbuf_1\".\nReading \"sky130_fd_sc_hd__clkbuf_2\".\nReading \"sky130_fd_sc_hd__buf_16\".\nReading \"sky130_fd_sc_hd__bufbuf_16\".\nReading \"sky130_fd_sc_hd__bufinv_16\".\nReading \"sky130_fd_sc_hd__clkbuf_4\".\nReading \"sky130_fd_sc_hd__clkbuf_8\".\nReading \"sky130_fd_sc_hd__clkbuf_16\".\nReading \"sky130_fd_sc_hd__clkdlybuf4s15_1\".\nReading \"sky130_fd_sc_hd__clkdlybuf4s15_2\".\nReading \"sky130_fd_sc_hd__clkdlybuf4s18_1\".\nReading \"sky130_fd_sc_hd__clkdlybuf4s18_2\".\nReading \"sky130_fd_sc_hd__clkdlybuf4s25_1\".\nReading \"sky130_fd_sc_hd__clkdlybuf4s25_2\".\nReading \"sky130_fd_sc_hd__decap_3\".\nReading \"sky130_fd_sc_hd__clkinvlp_4\".\nReading \"sky130_fd_sc_hd__clkinvlp_2\".\nReading \"sky130_fd_sc_hd__clkinv_16\".\nReading \"sky130_fd_sc_hd__clkinv_8\".\nReading \"sky130_fd_sc_hd__clkinv_4\".\nReading \"sky130_fd_sc_hd__clkinv_2\".\nReading \"sky130_fd_sc_hd__clkinv_1\".\nReading \"sky130_fd_sc_hd__clkdlybuf4s50_2\".\nReading \"sky130_fd_sc_hd__clkdlybuf4s50_1\".\nReading \"sky130_fd_sc_hd__decap_4\".\nReading \"sky130_fd_sc_hd__decap_6\".\nReading \"sky130_fd_sc_hd__decap_8\".\nReading \"sky130_fd_sc_hd__decap_12\".\nReading \"sky130_fd_sc_hd__dfbbn_1\".\nReading \"sky130_fd_sc_hd__dfbbn_2\".\nReading \"sky130_fd_sc_hd__dfbbp_1\".\nReading \"sky130_fd_sc_hd__dfrbp_1\".\nReading \"sky130_fd_sc_hd__a31oi_2\".\nReading \"sky130_fd_sc_hd__a31oi_4\".\nReading \"sky130_fd_sc_hd__a32o_1\".\nReading \"sky130_fd_sc_hd__a32o_2\".\nReading \"sky130_fd_sc_hd__a32o_4\".\nReading \"sky130_fd_sc_hd__a32oi_1\".\nReading \"sky130_fd_sc_hd__a32oi_2\".\nReading \"sky130_fd_sc_hd__a32oi_4\".\nReading \"sky130_fd_sc_hd__a41o_1\".\nReading \"sky130_fd_sc_hd__a211oi_2\".\nReading \"sky130_fd_sc_hd__a211oi_1\".\nReading \"sky130_fd_sc_hd__a211o_4\".\nReading \"sky130_fd_sc_hd__a211o_2\".\nReading \"sky130_fd_sc_hd__a211o_1\".\nReading \"sky130_fd_sc_hd__a41oi_4\".\nReading \"sky130_fd_sc_hd__a41oi_2\".\nReading \"sky130_fd_sc_hd__a41oi_1\".\nReading \"sky130_fd_sc_hd__a41o_4\".\nReading \"sky130_fd_sc_hd__a41o_2\".\nReading \"sky130_fd_sc_hd__a211oi_4\".\nReading \"sky130_fd_sc_hd__a221o_1\".\nReading \"sky130_fd_sc_hd__a221o_2\".\nReading \"sky130_fd_sc_hd__a221o_4\".\nReading \"sky130_fd_sc_hd__a221oi_1\".\nReading \"sky130_fd_sc_hd__a221oi_2\".\nReading \"sky130_fd_sc_hd__a221oi_4\".\nReading \"sky130_fd_sc_hd__a222oi_1\".\nReading \"sky130_fd_sc_hd__a311o_1\".\nReading \"sky130_fd_sc_hd__a311o_2\".\nReading \"sky130_fd_sc_hd__a311o_4\".\nReading \"sky130_fd_sc_hd__a311oi_1\".\nReading \"sky130_fd_sc_hd__a311oi_2\".\nReading \"sky130_fd_sc_hd__a311oi_4\".\nReading \"sky130_fd_sc_hd__a2111o_1\".\nReading \"sky130_fd_sc_hd__a2111o_2\".\nReading \"sky130_fd_sc_hd__a2111o_4\".\nReading \"sky130_fd_sc_hd__a2111oi_0\".\nReading \"sky130_fd_sc_hd__a2111oi_1\".\nCIF file read warning: Input off lambda grid by 2/5; snapped to grid.\nReading \"sky130_fd_sc_hd__a2111oi_2\".\nReading \"sky130_fd_sc_hd__and2_0\".\nReading \"sky130_fd_sc_hd__and2_1\".\nReading \"sky130_fd_sc_hd__and2_2\".\nReading \"sky130_fd_sc_hd__and2_4\".\nReading \"sky130_fd_sc_hd__and2b_1\".\nReading \"sky130_fd_sc_hd__and2b_2\".\nReading \"sky130_fd_sc_hd__and2b_4\".\nReading \"sky130_fd_sc_hd__a2111oi_4\".\nReading \"sky130_fd_sc_hd__and3_1\".\nReading \"sky130_fd_sc_hd__and3_2\".\nReading \"sky130_fd_sc_hd__and3_4\".\nReading \"sky130_fd_sc_hd__and3b_1\".\nReading \"sky130_ef_sc_hd__fill_4\".\nReading \"sky130_ef_sc_hd__fill_2\".\nReading \"sky130_ef_sc_hd__decap_80_12\".\nReading \"sky130_fd_sc_hd__a2bb2o_1\".\nReading \"sky130_ef_sc_hd__fill_12\".\nReading \"sky130_ef_sc_hd__fill_8\".\nReading \"sky130_ef_sc_hd__decap_60_12\".\nReading \"sky130_ef_sc_hd__decap_40_12\".\nReading \"sky130_ef_sc_hd__decap_20_12\".\nReading \"sky130_ef_sc_hd__decap_12\".\nReading \"sky130_fd_sc_hd__a2bb2o_2\".\nReading \"sky130_fd_sc_hd__a2bb2o_4\".\nReading \"sky130_fd_sc_hd__a2bb2oi_1\".\nReading \"sky130_fd_sc_hd__a2bb2oi_2\".\nReading \"sky130_fd_sc_hd__a2bb2oi_4\".\nReading \"sky130_fd_sc_hd__a21bo_1\".\nReading \"sky130_fd_sc_hd__a21bo_2\".\nReading \"sky130_fd_sc_hd__a21bo_4\".\nReading \"sky130_fd_sc_hd__a21boi_0\".\nReading \"sky130_fd_sc_hd__a21o_1\".\nReading \"sky130_fd_sc_hd__a21boi_4\".\nReading \"sky130_fd_sc_hd__a21oi_2\".\nReading \"sky130_fd_sc_hd__a21oi_1\".\nReading \"sky130_fd_sc_hd__a21o_4\".\nReading \"sky130_fd_sc_hd__a21o_2\".\nReading \"sky130_fd_sc_hd__a22o_1\".\nReading \"sky130_fd_sc_hd__a21oi_4\".\nReading \"sky130_fd_sc_hd__a21boi_2\".\nReading \"sky130_fd_sc_hd__a21boi_1\".\nReading \"sky130_fd_sc_hd__a22o_2\".\nReading \"sky130_fd_sc_hd__a22o_4\".\nReading \"sky130_fd_sc_hd__a22oi_1\".\nReading \"sky130_fd_sc_hd__a22oi_2\".\nReading \"sky130_fd_sc_hd__a22oi_4\".\nReading \"sky130_fd_sc_hd__a31o_1\".\nReading \"sky130_fd_sc_hd__a31o_2\".\nReading \"sky130_fd_sc_hd__a31o_4\".\nReading \"sky130_fd_sc_hd__a31oi_1\".\nError while reading cell \"sky130_fd_sc_hd__a31oi_1\" (byte position 4194544): Unknown timestamp format;  setting timestamp to zero.\nReading \"inverter\".\nExtracting sky130_fd_sc_hd__inv_1 into sky130_fd_sc_hd__inv_1.ext:\nProcessing sky130_fd_sc_hd__inv_1\nExtracting inverter into inverter.ext:\nProcessing inverter\nexttospice finished.\nORACLE_EXTRACT_END\n",
+    "explicit_finish": true,
+    "explicit_write": true,
+    "netlist": "/tmp/route8296-final-lvs/top_magic_extract.spice",
+    "netlist_sha256": "ae514cd719f696b38b56bbf110cf87ef870e3cc866390c7215a43f546780ca0c",
+    "extracted_subcircuit": true,
+    "valid": true
+  },
+  "lvs": {
+    "command": [
+      "netgen-lvs",
+      "-batch",
+      "lvs",
+      "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-route-8296/packages/pijl-silicon/evidence/route/SKY130_INVERTER_CD26/after/lvs_corrected/inverter.reference.spice inverter",
+      "/tmp/route8296-final-lvs/top_magic_extract.spice inverter",
+      "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/netgen/sky130A_setup.tcl",
+      "/tmp/route8296-final-lvs/comp.out"
+    ],
+    "returncode": 0,
+    "setup": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/netgen/sky130A_setup.tcl",
+    "invocation_inputs": null,
+    "log": "/tmp/route8296-final-lvs/comp.out",
+    "netgen_stdout": "/tmp/route8296-final-lvs/netgen.log",
+    "log_sha256": "5563b8ee059701a610cad10a95309da5c809ada5814695888d5f6ce4ba86c6da",
+    "log_tail": "Netgen 1.5.133 compiled on Thu Dec  1 22:32:11 UTC 2022\nWarning: netgen command 'global' use fully-qualified name '::netgen::global'\nReading netlist file /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-route-8296/packages/pijl-silicon/evidence/route/SKY130_INVERTER_CD26/after/lvs_corrected/inverter.reference.spice\nCall to undefined subcircuit sky130_fd_pr__nfet_01v8\nCreating placeholder cell definition.\nCall to undefined subcircuit sky130_fd_pr__pfet_01v8_hvt\nCreating placeholder cell definition.\nReading netlist file /tmp/route8296-final-lvs/top_magic_extract.spice\nCall to undefined subcircuit sky130_fd_pr__nfet_01v8\nCreating placeholder cell definition.\nCall to undefined subcircuit sky130_fd_pr__pfet_01v8_hvt\nCreating placeholder cell definition.\nReading setup file /opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/netgen/sky130A_setup.tcl\nModel sky130_fd_pr__nfet_01v8 pin 1 == 3\nNo property as found for device sky130_fd_pr__nfet_01v8\nNo property ad found for device sky130_fd_pr__nfet_01v8\nNo property ps found for device sky130_fd_pr__nfet_01v8\nNo property pd found for device sky130_fd_pr__nfet_01v8\nNo property mult found for device sky130_fd_pr__nfet_01v8\nNo property sa found for device sky130_fd_pr__nfet_01v8\nNo property sb found for device sky130_fd_pr__nfet_01v8\nNo property sd found for device sky130_fd_pr__nfet_01v8\nNo property nf found for device sky130_fd_pr__nfet_01v8\nNo property nrd found for device sky130_fd_pr__nfet_01v8\nNo property nrs found for device sky130_fd_pr__nfet_01v8\nNo property area found for device sky130_fd_pr__nfet_01v8\nNo property perim found for device sky130_fd_pr__nfet_01v8\nNo property topography found for device sky130_fd_pr__nfet_01v8\nModel sky130_fd_pr__nfet_01v8 pin 1 == 3\nNo property mult found for device sky130_fd_pr__nfet_01v8\nNo property sa found for device sky130_fd_pr__nfet_01v8\nNo property sb found for device sky130_fd_pr__nfet_01v8\nNo property sd found for device sky130_fd_pr__nfet_01v8\nNo property nf found for device sky130_fd_pr__nfet_01v8\nNo property nrd found for device sky130_fd_pr__nfet_01v8\nNo property nrs found for device sky130_fd_pr__nfet_01v8\nNo property area found for device sky130_fd_pr__nfet_01v8\nNo property perim found for device sky130_fd_pr__nfet_01v8\nNo property topography found for device sky130_fd_pr__nfet_01v8\nModel sky130_fd_pr__pfet_01v8_hvt pin 1 == 3\nNo property as found for device sky130_fd_pr__pfet_01v8_hvt\nNo property ad found for device sky130_fd_pr__pfet_01v8_hvt\nNo property ps found for device sky130_fd_pr__pfet_01v8_hvt\nNo property pd found for device sky130_fd_pr__pfet_01v8_hvt\nNo property mult found for device sky130_fd_pr__pfet_01v8_hvt\nNo property sa found for device sky130_fd_pr__pfet_01v8_hvt\nNo property sb found for device sky130_fd_pr__pfet_01v8_hvt\nNo property sd found for device sky130_fd_pr__pfet_01v8_hvt\nNo property nf found for device sky130_fd_pr__pfet_01v8_hvt\nNo property nrd found for device sky130_fd_pr__pfet_01v8_hvt\nNo property nrs found for device sky130_fd_pr__pfet_01v8_hvt\nNo property area found for device sky130_fd_pr__pfet_01v8_hvt\nNo property perim found for device sky130_fd_pr__pfet_01v8_hvt\nNo property topography found for device sky130_fd_pr__pfet_01v8_hvt\nModel sky130_fd_pr__pfet_01v8_hvt pin 1 == 3\nNo property mult found for device sky130_fd_pr__pfet_01v8_hvt\nNo property sa found for device sky130_fd_pr__pfet_01v8_hvt\nNo property sb found for device sky130_fd_pr__pfet_01v8_hvt\nNo property sd found for device sky130_fd_pr__pfet_01v8_hvt\nNo property nf found for device sky130_fd_pr__pfet_01v8_hvt\nNo property nrd found for device sky130_fd_pr__pfet_01v8_hvt\nNo property nrs found for device sky130_fd_pr__pfet_01v8_hvt\nNo property area found for device sky130_fd_pr__pfet_01v8_hvt\nNo property perim found for device sky130_fd_pr__pfet_01v8_hvt\nNo property topography found for device sky130_fd_pr__pfet_01v8_hvt\nComparison output logged to file /tmp/route8296-final-lvs/comp.out\nLogging to file \"/tmp/route8296-final-lvs/comp.out\" enabled\nContents of circuit 1:  Circuit: 'sky130_fd_sc_hd__inv_1'\nCircuit sky130_fd_sc_hd__inv_1 contains 2 device instances.\n  Class: sky130_fd_pr__nfet_01v8 instances:   1\n  Class: sky130_fd_pr__pfet_01v8_hvt instances:   1\nCircuit contains 6 nets.\nContents of circuit 2:  Circuit: 'sky130_fd_sc_hd__inv_1'\nCircuit sky130_fd_sc_hd__inv_1 contains 2 device instances.\n  Class: sky130_fd_pr__nfet_01v8 instances:   1\n  Class: sky130_fd_pr__pfet_01v8_hvt instances:   1\nCircuit contains 6 nets.\n\nCircuit 1 contains 2 devices, Circuit 2 contains 2 devices.\nCircuit 1 contains 6 nets,    Circuit 2 contains 6 nets.\n\nNetlists match uniquely.\nContents of circuit 1:  Circuit: 'inverter'\nCircuit inverter contains 1 device instances.\n  Class: sky130_fd_sc_hd__inv_1 instances:   1\nCircuit contains 6 nets.\nContents of circuit 2:  Circuit: 'inverter'\nCircuit inverter contains 1 device instances.\n  Class: sky130_fd_sc_hd__inv_1 instances:   1\nCircuit contains 6 nets.\n\nCircuit 1 contains 1 devices, Circuit 2 contains 1 devices.\nCircuit 1 contains 6 nets,    Circuit 2 contains 6 nets.\n\nNetlists match uniquely.\nResult: Circuits match uniquely.\nLogging to file \"/tmp/route8296-final-lvs/comp.out\" disabled\nLVS Done.\n",
+    "comparison_log_tail": "\nSubcircuit summary:\nCircuit 1: sky130_fd_sc_hd__inv_1          |Circuit 2: sky130_fd_sc_hd__inv_1          \n-------------------------------------------|-------------------------------------------\nsky130_fd_pr__nfet_01v8 (1)                |sky130_fd_pr__nfet_01v8 (1)                \nsky130_fd_pr__pfet_01v8_hvt (1)            |sky130_fd_pr__pfet_01v8_hvt (1)            \nNumber of devices: 2                       |Number of devices: 2                       \nNumber of nets: 6                          |Number of nets: 6                          \n---------------------------------------------------------------------------------------\nCircuits match uniquely.\nNetlists match uniquely.\n\nSubcircuit pins:\nCircuit 1: sky130_fd_sc_hd__inv_1          |Circuit 2: sky130_fd_sc_hd__inv_1          \n-------------------------------------------|-------------------------------------------\nY                                          |Y                                          \nA                                          |A                                          \nVGND                                       |VGND                                       \nVNB                                        |VNB                                        \nVPWR                                       |VPWR                                       \nVPB                                        |VPB                                        \n---------------------------------------------------------------------------------------\nCell pin lists are equivalent.\nDevice classes sky130_fd_sc_hd__inv_1 and sky130_fd_sc_hd__inv_1 are equivalent.\n\nSubcircuit summary:\nCircuit 1: inverter                        |Circuit 2: inverter                        \n-------------------------------------------|-------------------------------------------\nsky130_fd_sc_hd__inv_1 (1)                 |sky130_fd_sc_hd__inv_1 (1)                 \nNumber of devices: 1                       |Number of devices: 1                       \nNumber of nets: 6                          |Number of nets: 6                          \n---------------------------------------------------------------------------------------\nCircuits match uniquely.\nNetlists match uniquely.\n\nSubcircuit pins:\nCircuit 1: inverter                        |Circuit 2: inverter                        \n-------------------------------------------|-------------------------------------------\nVNB                                        |VPB **Mismatch**                           \nVGND                                       |VNB **Mismatch**                           \nY                                          |VGND **Mismatch**                          \nVPB                                        |VPWR **Mismatch**                          \nA                                          |A                                          \nVPWR                                       |Y **Mismatch**                             \n---------------------------------------------------------------------------------------\nCell pin lists are equivalent.\nDevice classes inverter and inverter are equivalent.\nCircuits match uniquely.\n",
+    "circuits_match_uniquely": true,
+    "netlists_match_uniquely": true,
+    "pin_lists_equivalent_reported": false,
+    "pin_mismatch_reported": true,
+    "missing_pin_reported": false,
+    "not_checked_reported": false,
+    "explicit_mismatch": false,
+    "log_explicit_mismatch": false,
+    "lvs_done": true,
+    "comparison_log_present": true,
+    "valid": false,
+    "mismatch_valid": false
+  }
+}
