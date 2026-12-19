@@ -27,17 +27,29 @@ def build_doc():
     with tempfile.TemporaryDirectory(prefix='rv32e-v3-validate-') as t:
         p=g.make_project(Path(t)); return g.export_netlist(p/'macros/rv32e.json',p,'rv32e')
 DOC=None
+STATE_IDS=None
 def doc():
     global DOC
     if DOC is None: DOC=build_doc()
     return DOC
+def state_ids():
+    # PC is the REG driving the primary pc output; architectural x1..x15 are
+    # the remaining width-32 REGs in allocation order. Do not lexically sort
+    # IDs: the PC happens to have a late numeric ID in the exported netlist.
+    global STATE_IDS
+    if STATE_IDS is None:
+        regs=[c['id'] for c in doc()['cells'] if c['kind']=='REG' and c['width']==32]
+        pc_net=doc()['nets'][next(i for i,n in enumerate(doc()['nets']) if any('cell' not in d and d['pin']=='pc[0]' for d in n['loads']))]['name']
+        # Resolve through the output net driver, which is the PC REG itself.
+        pc_id=next(d['cell'] for net in doc()['nets'] if net['name']==pc_net for d in net['drivers'] if d.get('cell') in regs)
+        def uid(cid): return int(cid.rsplit('/',1)[1])
+        STATE_IDS=[pc_id]+sorted((cid for cid in regs if cid!=pc_id),key=uid)
+        assert len(STATE_IDS)==16
+    return STATE_IDS
 def fresh():
     n=netlist.Machine(doc()); n.reset(); return n
 def one(ins,pc=0,regs=None,data=None):
-    n=fresh()
-    # Sequential state is compared by sorted width-32 REG IDs: PC then x1..x15.
-    ids=sorted(c['id'] for c in doc()['cells'] if c['kind']=='REG' and c['width']==32)
-    n.state[ids[0]]=pc
+    n=fresh(); ids=state_ids(); n.state[ids[0]]=pc
     for i,v in (regs or {}).items():
         if i: n.state[ids[i]]=v&ref.MASK
     blob=bytearray(data or bytes(64)); address=0
@@ -46,7 +58,7 @@ def one(ins,pc=0,regs=None,data=None):
     return n,ids
 
 def differential():
-    d=g.images(); program=d['program.json']['words']; initial=bytes(d['memory.json']['bytes']); rm=ref.Machine(b''.join(w.to_bytes(4,'little') for w in program),initial); n=fresh(); data=bytearray(initial); ids=sorted(c['id'] for c in doc()['cells'] if c['kind']=='REG' and c['width']==32); hid=next(c['id'] for c in doc()['cells'] if c['kind']=='REG' and c['width']==1)
+    d=g.images(); program=d['program.json']['words']; initial=bytes(d['memory.json']['bytes']); rm=ref.Machine(b''.join(w.to_bytes(4,'little') for w in program),initial); n=fresh(); data=bytearray(initial); ids=state_ids(); hid=next(c['id'] for c in doc()['cells'] if c['kind']=='REG' and c['width']==1)
     for cycle in range(200):
         ins=program[rm.pc//4] if rm.pc//4<len(program) else 0
         is_load=ins&0x7f==0x03; is_store=ins&0x7f==0x23
@@ -70,7 +82,9 @@ def differential():
                     require(got==want,f'store data cycle {cycle} lane {lane}')
                     data[event.mem_address+lane]=got
         n.settle(clk=1,rst=0,instruction=ins,dmem_rdata=rdata); n.rising_edge()
-        for i in range(16): require(n.state[ids[i]]==rm.regs[i],f'post-edge cycle {cycle} state {i}: {n.state[ids[i]]:#x}!={rm.regs[i]:#x}')
+        require(n.state[ids[0]]==rm.pc,f'post-edge cycle {cycle} PC: {n.state[ids[0]]:#x}!={rm.pc:#x}')
+        for i in range(1,16): require(n.state[ids[i]]==rm.regs[i],f'post-edge cycle {cycle} x{i}: {n.state[ids[i]]:#x}!={rm.regs[i]:#x}')
+        require(rm.regs[0]==0,f'post-edge cycle {cycle} reference x0 nonzero')
         require(n.state[hid]==int(rm.halted),f'post-edge halt cycle {cycle}')
         if event.halted: break
     else: raise AssertionError('step bound 200')
@@ -94,7 +108,7 @@ def directed_words():
         n,_=one(ins); rm=ref.Machine(ins.to_bytes(4,'little')+bytes(60),bytes(64));e=rm.step();require(n.read('next_pc')==e.next_pc and n.read('retire_data')==e.rd_data and n.read('retire_we')==int(bool(e.rd)),f'{ins:08x}: {n.outputs()} vs {e}')
     return f'{len(words)} directed words'
 def negative_words():
-    words=[0,0x0080086f,0x00000817,0x00008093,0x0000c033,0x00002067,0x00001003,0x00001023,0x00003013,0x00003033,0x00000067|2]
+    words=[0,0x0080086f,0x00000817,0x02001093,0x02000033,0x00002067,0x00001003,0x00001023,0x00003013,0x00003033,0x00000067|2]
     for ins in words:
         n,_=one(ins); rm=ref.Machine(ins.to_bytes(4,'little')+bytes(60),bytes(64));e=rm.step();require(e.halted,f'reference accepted {ins:08x}')
         require(not n.read('retire_we') and not n.read('data_we'),f'illegal pre-edge write {ins:08x}')
