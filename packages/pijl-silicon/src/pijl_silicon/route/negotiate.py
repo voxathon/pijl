@@ -63,6 +63,50 @@ class PhysicalHistory:
         return int(pitch * counts[relevant].sum(dtype=np.int64))
 
 
+class PhysicalPresent:
+    """Mutable current-route physical congestion with exact net exclusion.
+
+    Canonical track resources cannot represent via enclosures or off-grid
+    terminal-anchor geometry.  This spatial ledger prices the same foreign
+    emitted rectangles which ``overuse`` checks, and follows each sequential
+    reroute.  A version invalidates per-net A* caches after every update.
+    """
+    def __init__(self, layers, unit):
+        self.layers = layers
+        self.unit = unit
+        self.present_factor = 1.0
+        self.version = 0
+        self._indices = {}
+
+    def update(self, shapes_by_net):
+        grouped = {}
+        for name, shapes in shapes_by_net.items():
+            for shape in shapes:
+                if shape.layer is not None:
+                    grouped.setdefault(shape.layer, []).append((name, shape.box))
+        indices = {}
+        for layer, entries in grouped.items():
+            boxes = np.asarray([box for _, box in entries], dtype=np.int64)
+            indices[layer] = (
+                boxes[:, 0].copy(), boxes[:, 1].copy(),
+                boxes[:, 2].copy(), boxes[:, 3].copy(),
+                np.asarray([name for name, _ in entries], dtype=object),
+            )
+        self._indices = indices
+        self.version += 1
+
+    def cost(self, layer, raw, spacing, pitch, net):
+        arrays = self._indices.get(layer)
+        if arrays is None:
+            return 0
+        x0, y0, x1, y1, names = arrays
+        relevant = ((x1 > raw[0] - spacing) & (x0 < raw[2] + spacing)
+                    & (y1 > raw[1] - spacing) & (y0 < raw[3] + spacing)
+                    & (names != net))
+        present = int(relevant.sum())
+        return int(pitch * self.present_factor * present)
+
+
 def resource_key(layer, layer_name, box):
     return (layer if layer is not None else -1, layer_name or "", tuple(box))
 
@@ -214,7 +258,7 @@ class TrackCosts:
     The unchanged exact rectangle ledger decides convergence separately.
     """
     def __init__(self, occupancy, history, axes, layers, unit, physical_history=None,
-                 present_factor=1.0):
+                 present_factor=1.0, physical_present=None):
         self.occupancy = occupancy
         self.history = history
         self.axes = axes
@@ -223,6 +267,7 @@ class TrackCosts:
         self.physical_history = (physical_history if physical_history is not None
                                  else PhysicalHistory({}))
         self.present_factor = present_factor
+        self.physical_present = physical_present
         self.cache = {}
         self.net = None
         self.models = {model.index: model for model in layers}
@@ -317,27 +362,37 @@ class TrackCosts:
         return value
 
     def get(self, key, default=0):
+        version = self.physical_present.version if self.physical_present else 0
         cached = self.cache.get(key)
-        if cached is not None:
-            return cached
+        if cached is not None and cached[0] == version:
+            return cached[1]
         layer, raw = key
         model = next(x for x in self.layers if x.index == layer)
         pitch = max(1, round(model.pitch * self.unit))
         value = 0
         spacing = round(model.spacing * self.unit)
         value = self.physical_history.cost(layer, raw, spacing, pitch)
-        self.cache[key] = value
+        if self.physical_present is not None:
+            value += self.physical_present.cost(
+                layer, raw, spacing, pitch, self.net)
+        self.cache[key] = (version, value)
         return value
 
     def box_cost(self, layer, raw):
         key = (layer, raw)
+        version = self.physical_present.version if self.physical_present else 0
         cached = self.cache.get(key)
-        if cached is None:
+        if cached is None or cached[0] != version:
             model = self.models[layer]
-            cached = self.physical_history.cost(
+            value = self.physical_history.cost(
                 layer, raw, round(model.spacing * self.unit), self.pitches[layer])
+            if self.physical_present is not None:
+                value += self.physical_present.cost(
+                    layer, raw, round(model.spacing * self.unit),
+                    self.pitches[layer], self.net)
+            cached = (version, value)
             self.cache[key] = cached
-        return cached
+        return cached[1]
 
     def path_cost(self, a, b):
         return self._edge_cost(a, b)
@@ -368,6 +423,7 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
     history = {}
     report = []
     physical_history = PhysicalHistory({})
+    physical_present = PhysicalPresent(layers, unit)
     physical_counts = {}
     present_factor = 1.0
     previous = {}
@@ -379,6 +435,8 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
     # path.  The supplied cache is local to this negotiation and deterministic.
     cache = {"blockers": (), "indices": None, "clear": {}}
     for iteration in range(max_iterations):
+        physical_present.present_factor = present_factor
+        physical_present.update(previous)
         costs = {}
         # Start from the previous complete route.  After each deterministic
         # rip-up/reroute below, update this shared map to the current route:
@@ -391,7 +449,7 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
                 occupancy[resource].add(name)
         for net in doc.nets:
             item = TrackCosts(occupancy, history, axes, layers, unit, physical_history,
-                              present_factor)
+                              present_factor, physical_present)
             item.net = net.name
             costs[net.name] = item
         # PathFinder rip-up: every net participating in a resource or physical
@@ -449,6 +507,7 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
             previous = {name: shapes for name, shapes in previous.items()
                         if name != net.name}
             previous[net.name] = shapes_by_net[net.name]
+            physical_present.update(previous)
             previous_resources = dict(resources)
             previous_routes[net.name] = chosen
             # Present occupancy follows each accepted reroute immediately.
