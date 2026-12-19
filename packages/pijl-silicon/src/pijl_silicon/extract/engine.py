@@ -40,15 +40,21 @@ class Device:
         """
         if family not in (None, "gf180mcu", "sky130", "ihp-sg13g2"):
             raise ExtractionError(f"unsupported SPICE device unit family: {family!r}")
-        # No extraction deck declares a global scale.  Keep this physical
-        # representation explicit for every family rather than relying on a
-        # simulator-specific implicit micrometre convention.
-        suffix = "u"
         d, g, s, b = self.terminals
+        if family == "sky130":
+            # Its model decks use .option scale=1u and bin subcircuit literals
+            # before applying that scale.  A literal 0.65u therefore misses
+            # the 0.65 um model bin.  The evaluated ratio is dimensionless,
+            # retains the explicit physical unit, and becomes 0.65 for the
+            # deck's documented micrometre scale (ngspice 44.2 verified).
+            dimensions = (f"w={{ {_float(self.width_um)}u/1u }} "
+                          f"l={{ {_float(self.length_um)}u/1u }}")
+        else:
+            dimensions = f"w={_float(self.width_um)}u l={_float(self.length_um)}u"
         return (f"X{self.name} {d} {g} {s} {b} {self.model} "
                 f"ad={_float(self.ad_um2)}p pd={_float(self.pd_um)}u "
                 f"as={_float(self.as_um2)}p ps={_float(self.ps_um)}u "
-                f"w={_float(self.width_um)}{suffix} l={_float(self.length_um)}{suffix}")
+                + dimensions + "")
 
     def as_dict(self):
         return {"name": self.name, "model": self.model,

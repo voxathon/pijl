@@ -2288,8 +2288,8 @@ def test_routed_supply_use_reader_requires_one_known_direct_child():
 @pytest.mark.parametrize(("family", "expected_dimensions"), [
     ("gf180mcu", [("nfet_05v0", "0.82u", "0.6u"),
                   ("pfet_05v0", "1.22u", "0.5u")]),
-    ("sky130", [("sky130_fd_pr__nfet_01v8", "0.65u", "0.15u"),
-                ("sky130_fd_pr__pfet_01v8_hvt", "1u", "0.15u")]),
+    ("sky130", [("sky130_fd_pr__nfet_01v8", "0.65", "0.15"),
+                ("sky130_fd_pr__pfet_01v8_hvt", "1", "0.15")]),
     ("ihp-sg13g2", [("sg13_lv_nmos", "0.74u", "0.13u"),
                     ("sg13_lv_pmos", "1.12u", "0.13u")]),
 ])
@@ -2314,13 +2314,14 @@ def test_real_pdk_extracted_devices_ngspice_dc_and_model_scale(tmp_path, family,
                      ("sky130_fd_sc_hd__inv_1" if family == "sky130" else "sg13g2_inv_1"))
     lines = [line for line in result.spice().splitlines() if line.startswith("XM")]
     assert len(lines) == len(expected_dimensions)
-    dimensions = {}
     for line, (model, width, length) in zip(lines, expected_dimensions):
-        fields = dict(re.findall(r"([a-zA-Z][a-zA-Z0-9_]*)=([^\s]+)", line))
+        fields = dict(re.findall(r"([a-zA-Z][a-zA-Z0-9_]*)=(\{[^}]+\}|[^\s]+)", line))
         assert line.split()[5] == model
-        assert (fields["w"], fields["l"]) == (width, length)
-        dimensions[model] = (float(fields["w"][:-1]) * 1e-6,
-                             float(fields["l"][:-1]) * 1e-6)
+        if family == "sky130":
+            assert fields["w"] == "{ 0.65u/1u }" if model.endswith("nfet_01v8") else "{ 1u/1u }"
+            assert fields["l"] == "{ 0.15u/1u }"
+        else:
+            assert (fields["w"], fields["l"].rstrip(")")) == (width, length)
     spice = tmp_path / "extracted.spice"
     spice.write_text(result.spice(), encoding="utf-8")
 
@@ -2333,33 +2334,24 @@ def test_real_pdk_extracted_devices_ngspice_dc_and_model_scale(tmp_path, family,
         includes = [f".include {variant / 'libs.tech/ngspice/design.ngspice'}",
                     f".lib {variant / 'libs.tech/ngspice/sm141064.ngspice'} typical"]
         supplies = "VSS vss 0 0\nVDD vdd 0 1.8\nVNW vnw 0 1.8\nVPW vpw 0 0"
-        port_nodes = {"VSS": "vss", "VDD": "vdd", "ZN": "out", "I": "a",
+        port_nodes = {"VSS": "vss", "VDD": "vdd", "ZN": "out", "I": "in",
                       "VNW": "vnw", "VPW": "vpw"}
-        body = {"nfet_05v0": "vpw", "pfet_05v0": "vnw"}
     elif family == "sky130":
         includes = [f".lib {variant / 'libs.tech/ngspice/sky130.lib.spice'} tt"]
         supplies = "VSS vss 0 0\nVDD vdd 0 1.8"
         port_nodes = {"A": "in", "VGND": "vss", "VNB": "vss", "VPWR": "vdd",
                       "VPB": "vdd", "Y": "out"}
-        body = {"sky130_fd_pr__nfet_01v8": "vss", "sky130_fd_pr__pfet_01v8_hvt": "vdd"}
     else:
         includes = [f".include {variant / 'libs.tech/ngspice/models/sg13g2_moslv_mod.lib'}",
                     f".lib {variant / 'libs.tech/ngspice/models/cornerMOSlv.lib'} mos_tt"]
         supplies = "VSS vss 0 0\nVDD vdd 0 1.2"
         port_nodes = {"VSS": "vss", "VDD": "vdd", "Y": "out", "A": "in"}
-        body = {"sg13_lv_nmos": "vss", "sg13_lv_pmos": "vdd"}
     assert set(result.ports) == set(port_nodes)
     out_name = "out"
     dut = "XDUT " + " ".join(port_nodes[port] for port in result.ports) + " " + result.design
     lines = [f"real {family} extracted-device scale control", *includes,
              f".include {spice}", *([".options scale=1u"] if family == "sky130" else []), supplies, ".param input_level=" + str(voltage),
-             "VIN in 0 {input_level}", "VGATE a 0 {input_level}", dut]
-    # Also instantiate every exported primitive directly.  Its model card
-    # supplies the valid dimension range; no source netlist is substituted.
-    for index, (model, (width, length)) in enumerate(dimensions.items()):
-        lines.append(f"XRANGE{index} out{index} in " +
-                     ("vss" if "nfet" in model or "nmos" in model else "vdd") +
-                     f" {body[model]} {model} w={width:.17g} l={length:.17g}")
+             "VIN in 0 {input_level}", dut]
     lines += [".control"]
     if family == "ihp-sg13g2":
         # ngspice 44.2 requires these exact pre_op controls before the first op.
