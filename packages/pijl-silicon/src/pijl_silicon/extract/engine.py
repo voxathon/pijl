@@ -30,12 +30,25 @@ class Device:
     pd_um: float
     ps_um: float
 
-    def spice(self) -> str:
+    def spice(self, family: str | None = None) -> str:
+        """Serialize physical dimensions without a deck-global unit assumption.
+
+        GF180 and IHP model subcircuits consume SI lengths.  Explicit ``u``
+        suffixes are therefore required; a unitless ``0.82`` means 0.82 m.
+        The optional family argument retains the low-level caller while
+        ``ExtractionResult.spice()`` always supplies the PDK family.
+        """
+        if family not in (None, "gf180mcu", "sky130", "ihp-sg13g2"):
+            raise ExtractionError(f"unsupported SPICE device unit family: {family!r}")
+        # No extraction deck declares a global scale.  Keep this physical
+        # representation explicit for every family rather than relying on a
+        # simulator-specific implicit micrometre convention.
+        suffix = "u"
         d, g, s, b = self.terminals
         return (f"X{self.name} {d} {g} {s} {b} {self.model} "
                 f"ad={_float(self.ad_um2)}p pd={_float(self.pd_um)}u "
                 f"as={_float(self.as_um2)}p ps={_float(self.ps_um)}u "
-                f"w={_float(self.width_um)} l={_float(self.length_um)}")
+                f"w={_float(self.width_um)}{suffix} l={_float(self.length_um)}{suffix}")
 
     def as_dict(self):
         return {"name": self.name, "model": self.model,
@@ -82,7 +95,7 @@ class ExtractionResult:
         lines = [f"* pijl-silicon deterministic GDS extraction: {self.design}",
                  f"* PDK: {self.pdk}; coordinates: integer nm",
                  f".subckt {self.design} {' '.join(self.ports)}"]
-        lines.extend(device.spice() for device in self.devices)
+        lines.extend(device.spice(self.pdk) for device in self.devices)
         # This initial engine extracts devices/connectivity.  Wire parasitics
         # are not invented or silently omitted from the JSON status.
         lines.extend((".ends", ""))

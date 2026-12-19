@@ -2282,3 +2282,110 @@ def test_routed_supply_use_reader_requires_one_known_direct_child():
     physical = read_gds(process.cell_gds_path)
     assert _routed_supply_uses(physical, "sky130_fd_sc_hd__inv_1", process) is None
     assert _routed_supply_uses(physical, "not-a-structure", process) is None
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(("family", "expected_dimensions"), [
+    ("gf180mcu", [("nfet_05v0", "0.82u", "0.6u"),
+                  ("pfet_05v0", "1.22u", "0.5u")]),
+    ("sky130", [("sky130_fd_pr__nfet_01v8", "0.65u", "0.15u"),
+                ("sky130_fd_pr__pfet_01v8_hvt", "1u", "0.15u")]),
+    ("ihp-sg13g2", [("sg13_lv_nmos", "0.74u", "0.13u"),
+                    ("sg13_lv_pmos", "1.12u", "0.13u")]),
+])
+def test_real_pdk_extracted_devices_ngspice_dc_and_model_scale(tmp_path, family, expected_dimensions):
+    """Real GDS devices must simulate without changing their physical units.
+
+    Netgen connectivity does not validate W/L units.  These installed-cell
+    controls use the actual exported subcircuit at both input polarities and
+    independently require every model's valid W/L range.  In particular, a
+    unitless GF180/IHP dimension is a metre-scale device, not micrometres.
+    """
+    import math
+    import re
+    import shutil
+    import subprocess
+
+    ngspice = shutil.which("ngspice")
+    if ngspice is None:
+        pytest.fail("ngspice is required for the real extracted-device control")
+    process = pdk.load(family)
+    result = extract(process.cell_gds_path, process, top=INV if family == "gf180mcu" else
+                     ("sky130_fd_sc_hd__inv_1" if family == "sky130" else "sg13g2_inv_1"))
+    lines = [line for line in result.spice().splitlines() if line.startswith("XM")]
+    assert len(lines) == len(expected_dimensions)
+    dimensions = {}
+    for line, (model, width, length) in zip(lines, expected_dimensions):
+        fields = dict(re.findall(r"([a-zA-Z][a-zA-Z0-9_]*)=([^\s]+)", line))
+        assert line.split()[5] == model
+        assert (fields["w"], fields["l"]) == (width, length)
+        dimensions[model] = (float(fields["w"][:-1]) * 1e-6,
+                             float(fields["l"][:-1]) * 1e-6)
+    spice = tmp_path / "extracted.spice"
+    spice.write_text(result.spice(), encoding="utf-8")
+
+    variants = {"gf180mcu": "gf180mcuA", "sky130": "sky130A",
+                "ihp-sg13g2": "ihp-sg13g2"}
+    variant = Path("/opt/pdks") / variants[family]
+    voltage = 1.2 if family == "ihp-sg13g2" else 1.8
+    port_nodes = {}
+    if family == "gf180mcu":
+        includes = [f".include {variant / 'libs.tech/ngspice/design.ngspice'}",
+                    f".lib {variant / 'libs.tech/ngspice/sm141064.ngspice'} typical"]
+        supplies = "VSS vss 0 0\nVDD vdd 0 1.8\nVNW vnw 0 1.8\nVPW vpw 0 0"
+        port_nodes = {"VSS": "vss", "VDD": "vdd", "ZN": "out", "I": "a",
+                      "VNW": "vnw", "VPW": "vpw"}
+        body = {"nfet_05v0": "vpw", "pfet_05v0": "vnw"}
+    elif family == "sky130":
+        includes = [f".lib {variant / 'libs.tech/ngspice/sky130.lib.spice'} tt"]
+        supplies = "VSS vss 0 0\nVDD vdd 0 1.8"
+        port_nodes = {"A": "in", "VGND": "vss", "VNB": "vss", "VPWR": "vdd",
+                      "VPB": "vdd", "Y": "out"}
+        body = {"sky130_fd_pr__nfet_01v8": "vss", "sky130_fd_pr__pfet_01v8_hvt": "vdd"}
+    else:
+        includes = [f".include {variant / 'libs.tech/ngspice/models/sg13g2_moslv_mod.lib'}",
+                    f".lib {variant / 'libs.tech/ngspice/models/cornerMOSlv.lib'} mos_tt"]
+        supplies = "VSS vss 0 0\nVDD vdd 0 1.2"
+        port_nodes = {"VSS": "vss", "VDD": "vdd", "Y": "out", "A": "in"}
+        body = {"sg13_lv_nmos": "vss", "sg13_lv_pmos": "vdd"}
+    assert set(result.ports) == set(port_nodes)
+    out_name = "out"
+    dut = "XDUT " + " ".join(port_nodes[port] for port in result.ports) + " " + result.design
+    lines = [f"real {family} extracted-device scale control", *includes,
+             f".include {spice}", *([".options scale=1u"] if family == "sky130" else []), supplies, ".param input_level=" + str(voltage),
+             "VIN in 0 {input_level}", "VGATE a 0 {input_level}", dut]
+    # Also instantiate every exported primitive directly.  Its model card
+    # supplies the valid dimension range; no source netlist is substituted.
+    for index, (model, (width, length)) in enumerate(dimensions.items()):
+        lines.append(f"XRANGE{index} out{index} in " +
+                     ("vss" if "nfet" in model or "nmos" in model else "vdd") +
+                     f" {body[model]} {model} w={width:.17g} l={length:.17g}")
+    lines += [".control"]
+    if family == "ihp-sg13g2":
+        # ngspice 44.2 requires these exact pre_op controls before the first op.
+        lines += [f"pre_osdi /opt/ihp-osdi/{name}.osdi" for name in
+                  ("psp103", "psp103_nqs", "r3_cmc", "mosvar", "cap_cmomi", "cap_cmomf")]
+    lines += ["op", "echo EXTRACT_HIGH_BEGIN", f"print v(in) v({out_name})",
+              "echo EXTRACT_HIGH_END", "alterparam input_level = 0", "reset", "op",
+              "echo EXTRACT_LOW_BEGIN", f"print v(in) v({out_name})", "echo EXTRACT_LOW_END",
+              ".endc", ".end", ""]
+    deck = tmp_path / "control.cir"
+    deck.write_text("\n".join(lines), encoding="utf-8")
+    cwd = variant / "libs.tech/ngspice" if family == "gf180mcu" else tmp_path
+    run = subprocess.run([ngspice, "-b", str(deck)], cwd=cwd, text=True,
+                         capture_output=True, timeout=240, check=False)
+    (tmp_path / "ngspice.log").write_text(run.stdout + run.stderr, encoding="utf-8")
+    assert run.returncode == 0, run.stdout + run.stderr
+    output = run.stdout + run.stderr
+    assert not re.search(r"(could not find a valid modelname|model name is not found|Error on line|Simulation interrupted)", output, re.I), output
+    number = r"([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)"
+    values = {}
+    for state in ("HIGH", "LOW"):
+        block = re.search(rf"EXTRACT_{state}_BEGIN(.*?)EXTRACT_{state}_END", output, re.S)
+        assert block, output
+        out = re.search(rf"v\({out_name}\)\s*=\s*{number}", block.group(1), re.I)
+        assert out, block.group(1)
+        values[state] = float(out.group(1))
+        assert math.isfinite(values[state])
+    assert values["HIGH"] < 0.1 * voltage, values
+    assert values["LOW"] > 0.9 * voltage, values
