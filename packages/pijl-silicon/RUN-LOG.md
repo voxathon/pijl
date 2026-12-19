@@ -1,3 +1,8 @@
+## 2026-12-19 — main 1171c02cb9 route/0cc5 and route/9f07 evidence freshness (silicon-core/1423)
+
+* Exact current main `1171c02cb924aa7b3e175f0785ca01ff5b4fe40a` integrates route/0cc5 evidence tip `da6863971ade1a073ec069afad9a30e061b03c59` and route/9f07 evidence tip `65780ebc01aec3ab0fd4aa670722bf3abf9bc331`. Both remain **EVIDENCE-ONLY / NOT-READY / RED**: the sky130 inverter retains strict-netgen five-top-pin mismatches and the reported route/DRC REDs, while the DEF route supply-count IO assertions remain RED as reported. See `evidence/route/SKY130_INVERTER_0CC5/README.md` (with fresh oracle artifacts below that directory) and `evidence/route/DEF_ROUTE_SUPPLY_COUNT_9F07.md`.
+* This **DOCS-ONLY** prepend changes no other file and makes no stage, parity, freeze, RV32E, score-readiness or sign-off claim.
+
 ## 2026-12-19 — main c1f1302e88 evidence-only route publication freshness (silicon-core/e321)
 
 * Main advanced from `d8a8a9acee` to `c1f1302e8853bbfde5fb517a44e0e2cb9a080fe0` as publisher/7fbb merged route/6c6b, route/dff0 and route/5509 (merge commits `359ecdbc61`, `008e659f15`, `c1f1302e88`). All three are **EVIDENCE-ONLY / NOT-READY**; the aggregate delta is confined to `evidence/route/`, with no product, test, oracle, fixture or readiness change.
