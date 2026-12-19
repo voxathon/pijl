@@ -237,7 +237,7 @@ def drc_path(source, *, pdk, structure=None):
     geometry and turn it into an empty violation set.  A successful return is
     our DRC result only; it is not a Magic agreement or stage-1 claim.
     """
-    from .drc.engine import check
+    from .drc.engine import DrcLayerMapping, check
     from .drc.gf180mcu import deck as gf180mcu_deck
     from .drc.ihp_sg13g2 import deck as ihp_sg13g2_deck
     from .drc.sky130 import deck as sky130_deck
@@ -247,7 +247,8 @@ def drc_path(source, *, pdk, structure=None):
              "ihp-sg13g2": ihp_sg13g2_deck}
     deck = decks[pdk.name]()
     geometry = gds_polygons(pdk, source, deck, top=structure)
-    result = check(deck, geometry.polygons, contact_images=geometry.contact_images)
+    layers = DrcLayerMapping(geometry.polygons, area_tiles=geometry.area_tiles)
+    result = check(deck, layers, contact_images=geometry.contact_images)
     return {"input": str(source), "pdk": pdk.name, "top": geometry.top,
             "geometry": geometry.as_dict(), **result}
 
