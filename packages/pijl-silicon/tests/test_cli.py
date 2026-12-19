@@ -1,5 +1,7 @@
 import json
 from pathlib import Path
+import subprocess
+import sys
 
 import pytest
 
@@ -15,6 +17,94 @@ def test_top_level_help_lists_real_subcommands(capsys):
     assert "silicon_args ..." not in captured.out
     for command in ("drc", "place", "route", "extract", "sta", "sim", "score"):
         assert command in captured.out
+
+
+def test_routed_oracle_long_workdir_uses_short_deterministic_cache(
+        tmp_path, monkeypatch, capsys):
+    requested = tmp_path.joinpath(*(("long-requested-path-" + "x" * 24,) * 12)) / "work"
+    assert len(str(requested)) > 400
+    design = Path(__file__).parents[1] / "designs/inverter/v2/ihp-sg13g2.json"
+    report = tmp_path / "user-report.json"
+    seen = {}
+
+    def fake_run(command, **kwargs):
+        seen["command"] = command
+        seen["kwargs"] = kwargs
+        actual = Path(command[command.index("--work-dir") + 1])
+        assert len(str(actual)) <= 120
+        assert actual != requested.resolve()
+        actual.mkdir(parents=True)
+        report.write_text('{"valid": true}\n', encoding="utf-8")
+        return subprocess.CompletedProcess(command, 0, '{"valid": true}\n', "")
+
+    monkeypatch.setattr("pijl_silicon.cli.subprocess.run", fake_run)
+    argv = ["oracle-routed-connectivity", "ihp-sg13g2", "--design", str(design),
+            "--work-dir", str(requested), "--json", str(report)]
+    assert main(argv) == 0
+    assert capsys.readouterr().out == '{"valid": true}\n'
+    command = seen["command"]
+    assert command[1].endswith("oracle/routed_connectivity.py")
+    assert Path(command[command.index("--json") + 1]) == report.resolve()
+    assert seen["kwargs"]["check"] is False
+
+
+def test_routed_oracle_refuses_existing_requested_and_cache_paths(tmp_path, monkeypatch):
+    from pijl_silicon.cli import _oracle_workdir
+
+    existing = tmp_path / "existing"
+    existing.mkdir()
+    with pytest.raises(FileExistsError, match="already exists"):
+        _oracle_workdir(existing)
+
+    requested = tmp_path.joinpath(*(("cache-key-" + "y" * 30,) * 12)) / "work"
+    cache = tmp_path / "short-cache"
+    monkeypatch.setattr("pijl_silicon.cli.tempfile.gettempdir", lambda: str(cache))
+    _, first = _oracle_workdir(requested)
+    _, second = _oracle_workdir(requested)
+    assert first == second
+    first.mkdir(parents=True)
+    with pytest.raises(FileExistsError, match="cache workdir already exists"):
+        _oracle_workdir(requested)
+
+
+def test_routed_oracle_propagates_frozen_failure(tmp_path, monkeypatch, capsys):
+    design = Path(__file__).parents[1] / "designs/inverter/v2/ihp-sg13g2.json"
+    monkeypatch.setattr("pijl_silicon.cli.subprocess.run",
+                        lambda command, **kwargs: subprocess.CompletedProcess(
+                            command, 1, '{"valid": false}\n', "netgen failed\n"))
+    assert main(["oracle-routed-connectivity", "ihp-sg13g2", "--design", str(design),
+                 "--work-dir", str(tmp_path / "new-work")]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == '{"valid": false}\n'
+    assert captured.err == "netgen failed\n"
+
+
+@pytest.mark.slow
+def test_real_ihp_routed_oracle_long_requested_workdir(tmp_path):
+    """The frozen positive and removed-device controls must both remain valid."""
+    requested = tmp_path.joinpath(*(("ihp-long-workdir-" + "z" * 24,) * 12)) / "work"
+    assert len(str(requested)) > 400
+    package_root = Path(__file__).parents[1]
+    design = package_root / "designs/inverter/v2/ihp-sg13g2.json"
+    report = tmp_path / "ihp-long-workdir-report.json"
+    command = [sys.executable, "-m", "pijl_silicon.cli",
+               "oracle-routed-connectivity", "ihp-sg13g2",
+               "--design", str(design), "--seed", "0",
+               "--work-dir", str(requested), "--json", str(report),
+               "--pdk-root", "/opt/pdks", "--netgen", "netgen-lvs"]
+    completed = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               text=True, check=False, timeout=900)
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    result = json.loads(report.read_text(encoding="utf-8"))
+    assert result["valid"] is True
+    assert result["connectivity_match"] is True
+    assert result["negative_control_detected"] is True
+    assert result["comparison"]["positive"]["valid"] is True
+    assert result["comparison"]["removed_device"]["mismatch_valid"] is True
+    actual = Path(result["artifacts"]["routed_gds"]["path"]).parent
+    assert actual != requested.resolve()
+    assert len(str(actual)) <= 120
+    assert actual.is_dir()
 
 
 def test_root_adapter_delegates_top_level_help(capsys):

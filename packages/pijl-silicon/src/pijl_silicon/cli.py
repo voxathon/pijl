@@ -3,13 +3,21 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
+import subprocess
 import sys
+import tempfile
 
 from .cellgen import dumps as dump_parts, generate
 from .pdk import available, load
 from .score import DEFAULT_MANIFEST, score_file, score_grid
+
+# Frozen netgen 1.5.133 cannot safely consume input/cell words over 202
+# characters. Keep generated oracle paths comfortably below that tool limit;
+# the user's requested path remains the deterministic cache key.
+_ORACLE_WORKDIR_LIMIT = 120
 
 
 def _emit(text: str, output: Path | None = None) -> None:
@@ -95,7 +103,66 @@ def _parser() -> argparse.ArgumentParser:
     )
     cells.add_argument("--pdk", required=True, choices=available())
     cells.add_argument("--output", type=Path, help="write JSON here instead of stdout")
+
+    routed_oracle = sub.add_parser(
+        "oracle-routed-connectivity",
+        help="invoke the frozen routed-connectivity oracle with a tool-safe workdir",
+    )
+    routed_oracle.add_argument("family", choices=("gf180mcu", "sky130", "ihp-sg13g2"))
+    routed_oracle.add_argument("--design", required=True, type=Path)
+    routed_oracle.add_argument("--seed", type=int, default=0)
+    routed_oracle.add_argument("--work-dir", required=True, type=Path)
+    routed_oracle.add_argument("--json", dest="json_output", type=Path)
+    routed_oracle.add_argument("--pdk-root", type=Path)
+    routed_oracle.add_argument("--netgen")
     return parser
+
+
+def _oracle_workdir(requested: Path) -> tuple[Path, Path]:
+    """Return (requested, actual), using a deterministic short cache if needed."""
+    requested = requested.expanduser().resolve(strict=False)
+    if requested.exists():
+        raise FileExistsError(f"oracle workdir already exists: {requested}")
+    actual = requested
+    if len(str(requested)) > _ORACLE_WORKDIR_LIMIT:
+        digest = hashlib.sha256(str(requested).encode("utf-8")).hexdigest()
+        actual = Path(tempfile.gettempdir()) / "pijl-silicon-oracle" / digest
+        actual = actual.resolve(strict=False)
+        if len(str(actual)) > _ORACLE_WORKDIR_LIMIT:
+            raise ValueError("temporary directory is too long for the frozen netgen oracle")
+        if actual.exists():
+            raise FileExistsError(f"oracle cache workdir already exists: {actual}")
+    return requested, actual
+
+
+def _routed_connectivity_oracle(args: argparse.Namespace) -> int:
+    """Invoke the frozen script unchanged; only its caller-side workdir moves."""
+    package_root = Path(__file__).resolve().parents[2]
+    script = package_root / "oracle" / "routed_connectivity.py"
+    if not script.is_file():
+        print(f"pijl silicon: oracle-routed-connectivity: missing frozen script: {script}",
+              file=sys.stderr)
+        return 2
+    try:
+        _, workdir = _oracle_workdir(args.work_dir)
+        command = [sys.executable, str(script), args.family,
+                   "--design", str(args.design.expanduser().resolve(strict=True)),
+                   "--seed", str(args.seed), "--work-dir", str(workdir)]
+        if args.json_output is not None:
+            command.extend(("--json", str(args.json_output.expanduser().resolve(strict=False))))
+        if args.pdk_root is not None:
+            command.extend(("--pdk-root", str(args.pdk_root.expanduser().resolve(strict=True))))
+        if args.netgen is not None:
+            command.extend(("--netgen", args.netgen))
+        completed = subprocess.run(command, stdin=subprocess.DEVNULL,
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                   text=True, check=False)
+    except (OSError, ValueError) as exc:
+        print(f"pijl silicon: oracle-routed-connectivity: {exc}", file=sys.stderr)
+        return 2
+    sys.stdout.write(completed.stdout)
+    sys.stderr.write(completed.stderr)
+    return completed.returncode
 
 
 def _route_input(source, pdk, seed):
@@ -200,6 +267,8 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         _emit(json.dumps(result, indent=2), args.output)
         return 0
+    if args.command == "oracle-routed-connectivity":
+        return _routed_connectivity_oracle(args)
     try:
         pdk = load(args.pdk)
         pdk.require()
