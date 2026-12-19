@@ -86,7 +86,7 @@ def run_row(design: str, seed: int, output: Path, base: str) -> dict:
                        and first["recomputed"]["hpwl_2x_dbu"] == first["final"]["hpwl_2x_dbu"]
                        and again["recomputed"]["hpwl_2x_dbu"] == again["final"]["hpwl_2x_dbu"])
     except Exception as exc:  # retain the exact failing row and exception
-        row.update(**{"pass": False, "error":f"{type(exc).__name__}: {exc}"})
+        row.update(**{"pass": False, "error": f"{type(exc).__name__}: {exc}"})
     return row
 
 
