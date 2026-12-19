@@ -379,6 +379,32 @@ def _expand_registers(pdk, netlist: dict) -> dict:
     reset_registers = {end.get("cell") for net in netlist.get("nets", ())
                        for end in net.get("loads", ())
                        if end.get("pin") == "rst" and end.get("cell") in registers}
+    # One source reset net gets one physical inverter, shared by every REG
+    # load on that net.  Do not rely on an upstream inverter: signed RV32E v3
+    # connects its active-high top-level rst directly to every REG.rst.
+    cells_by_id = {raw["id"]: raw for raw in netlist.get("cells", ())}
+    reset_sources = {}
+    for net in netlist.get("nets", ()):
+        loads = [end for end in net.get("loads", ())
+                 if end.get("pin") == "rst" and end.get("cell") in registers]
+        if not loads:
+            continue
+        if pdk.name != "gf180mcu":
+            raise ValueError(f"REG reset mapping is not defined for {pdk.name}")
+        drivers = [(end.get("cell"), end.get("pin")) for end in net.get("drivers", ())]
+        if len(drivers) != 1:
+            raise ValueError(f"reset net {net['name']!r}: expected one driver, got {drivers!r}")
+        if cells_by_id[drivers[0][0]].get("kind") == "NOT":
+            # An actual source NOT already supplies !rst; a second inversion
+            # would restore the wrong polarity.
+            continue
+        inverter = f"__place_reset_inv/{net['name']}"
+        reset_sources[net["name"]] = inverter
+        expanded_cells.append({
+            "id": inverter, "kind": "NOT",
+            "physical": {"family": "inv", "pin_map": {"a": "I", "out": "ZN"}},
+            "pins": {"ins": ["a"], "outs": ["out"]},
+        })
     for raw in netlist.get("cells", ()):
         if raw.get("kind") != "REG":
             expanded_cells.append(raw)
@@ -390,9 +416,7 @@ def _expand_registers(pdk, netlist: dict) -> dict:
         mapping = dict(mapping)
         if raw["id"] in reset_registers:
             # pijl rst is active high; GF180's real RN input is active low.
-            # The existing source NOT gate on the reset net supplies !rst.
-            if pdk.name != "gf180mcu":
-                raise ValueError(f"REG {raw['id']}: reset mapping is not defined for {pdk.name}")
+            # _expand_registers inserts the required physical inverter below.
             family = "sdffrnq"
             mapping["rst"] = "RN"
         scan_mux = pdk.name in {"gf180mcu", "ihp-sg13g2"}
@@ -442,7 +466,19 @@ def _expand_registers(pdk, netlist: dict) -> dict:
                 else:
                     ends.append(end)
             copy[key] = ends
-        expanded_nets.append(copy)
+        if net["name"] in reset_sources:
+            inverter = reset_sources[net["name"]]
+            reset_loads = [end for end in copy["loads"] if end.get("pin") == "rst"]
+            other_loads = [end for end in copy["loads"] if end.get("pin") != "rst"]
+            copy["loads"] = other_loads + [{"cell": inverter, "pin": "a", "lane": 0}]
+            expanded_nets.append(copy)
+            expanded_nets.append({
+                "name": f"__place_reset_n/{net['name']}",
+                "drivers": [{"cell": inverter, "pin": "out", "lane": 0}],
+                "loads": reset_loads,
+            })
+        else:
+            expanded_nets.append(copy)
     result = dict(netlist)
     result["cells"] = expanded_cells
     result["nets"] = expanded_nets + feedback_nets
