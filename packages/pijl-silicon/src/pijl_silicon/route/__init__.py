@@ -41,6 +41,9 @@ class RoutingLayer:
     offset: float
     width: float
     spacing: float
+    # Optional LEF AREA rule (um^2).  Zero keeps legacy synthetic layers
+    # and PDKs without an explicit rule unchanged.
+    minimum_area: float = 0.0
 
 
 @dataclass(frozen=True, slots=True, order=True)
@@ -66,6 +69,12 @@ class RoutedNet:
     connections: tuple[tuple[str, str], ...]
     points: tuple[Point, ...] = ()
     vias: tuple[Via, ...] = ()
+    # Additional same-net polygons required by physical manufacturing rules.
+    # They are part of _path_geometry and therefore shared by DEF blockers,
+    # GDS output and later-net clearance, never invisible padding.  Current
+    # RC extraction requires centreline/via rectangles only; area growth is
+    # therefore folded into the original wire rectangle where possible.
+    extra_geometry: tuple[RouteBox, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -245,6 +254,7 @@ def _layer_models_cached(tech_lef_path: str) -> tuple[RoutingLayer, ...]:
                 offsets = _technology_values(body, "OFFSET") or ["0"]
                 width = value("WIDTH", value("MINWIDTH"))
                 spacing = value("SPACING")
+                minimum_area = value("AREA", "0")
                 if spacing is None:
                     # Modern sky130/IHP LEF uses a width-dependent table and
                     # comments out the legacy scalar rule.  The router uses a
@@ -274,7 +284,7 @@ def _layer_models_cached(tech_lef_path: str) -> tuple[RoutingLayer, ...]:
                 offset = offsets[min(axis, len(offsets) - 1)]
                 models.append(RoutingLayer(name, len(models), direction,
                                            float(pitch), float(offset), float(width),
-                                           float(spacing)))
+                                           float(spacing), float(minimum_area)))
             i = j
         i += 1
     if len(models) < 2:
@@ -690,6 +700,107 @@ def _top_pin_geometry(pin, layers: Sequence[RoutingLayer], unit: int):
     return Point(layer.index, x, y), rect
 
 
+def _rect_union_area(rectangles):
+    """Exact DBU^2 union area for a small orthogonal rectangle set."""
+    xs = sorted({r[i] for r in rectangles for i in (0, 2)})
+    total = 0
+    for x0, x1 in zip(xs, xs[1:]):
+        intervals = sorted((r[1], r[3]) for r in rectangles
+                           if r[0] < x1 and r[2] > x0)
+        covered = 0
+        if intervals:
+            lo, hi = intervals[0]
+            for y0, y1 in intervals[1:]:
+                if y0 > hi:
+                    covered += hi - lo
+                    lo, hi = y0, y1
+                else:
+                    hi = max(hi, y1)
+            covered += hi - lo
+        total += (x1 - x0) * covered
+    return total
+
+
+def _touching(left, right):
+    """Rectangles touch or overlap (edge-only contact is real metal)."""
+    return not (left[2] < right[0] or right[2] < left[0]
+                or left[3] < right[1] or right[3] < left[1])
+
+
+def _minimum_area_patches(net, layers, via_defs, unit, die, blockers):
+    """Grow final connected route components to satisfy the LEF AREA rule.
+
+    Components are computed only after bend enclosures, via landings and wires
+    are all present.  A single grown bounding rectangle replaces each small
+    component, so no detached manufacturing fill can be emitted.  The centre
+    lines, terminals and via list remain unchanged.
+    """
+    if not any(layer.minimum_area > 0 for layer in layers):
+        return ()
+    by_layer = {}
+    for shape in _path_geometry(net, layers, via_defs, unit, die):
+        if shape.layer is not None:
+            by_layer.setdefault(shape.layer, []).append(shape.box)
+    additions = []
+    for layer_index, original in by_layer.items():
+        layer = next(layer for layer in layers if layer.index == layer_index)
+        target = int(layer.minimum_area * unit * unit + 0.999999)
+        if target <= 0:
+            continue
+        unseen = set(original)
+        while unseen:
+            component = [unseen.pop()]
+            changed = True
+            while changed:
+                changed = False
+                for rect in tuple(unseen):
+                    if any(_touching(rect, other) for other in component):
+                        unseen.remove(rect)
+                        component.append(rect)
+                        changed = True
+            if _rect_union_area(component) >= target:
+                continue
+            box = (min(r[0] for r in component), min(r[1] for r in component),
+                   max(r[2] for r in component), max(r[3] for r in component))
+            candidates = []
+            for left in range(0, target // max(1, box[3] - box[1]) + 2):
+                # Extend horizontally only. This preserves all y clearances
+                # and chooses the smallest total width on the DBU grid.
+                width = box[2] - box[0] + left
+                height = box[3] - box[1]
+                if width * height < target:
+                    continue
+                for shift in range(left + 1):
+                    grown = (box[0] - shift, box[1], box[0] - shift + width, box[3])
+                    if not (die[0] <= grown[0] and grown[2] <= die[2]):
+                        continue
+                    legal = True
+                    spacing = round(layer.spacing * unit)
+                    for obstacle in blockers.get(layer_index, ()):
+                        if obstacle.net == net.name:
+                            continue
+                        q = obstacle.box
+                        if (grown[0] < q[2] + spacing and q[0] < grown[2] + spacing
+                                and grown[1] < q[3] + spacing and q[1] < grown[3] + spacing):
+                            legal = False
+                            break
+                    if legal:
+                        candidates.append((left, shift, grown))
+                        break
+                if candidates:
+                    break
+            if not candidates:
+                raise RouteError(
+                    f"net {net.name} has a sub-area {layer.name} component "
+                    f"with no clearance-legal minimum-area growth")
+            grown = min(candidates)[2]
+            # Return the entire component as one polygon.  Suppression below
+            # is generic identity-based deduplication of absorbed rectangles,
+            # not geometry-specific DRC filtering.
+            additions.append(RouteBox(*grown, net.name, layer_index, layer.name))
+    return tuple(additions)
+
+
 def _path_geometry(net: RoutedNet, layers: Sequence[RoutingLayer],
                    via_defs: Mapping[tuple[int, int], ViaGeometry],
                    unit: int, die: tuple[int, int, int, int] | None = None) -> list[RouteBox]:
@@ -715,6 +826,12 @@ def _path_geometry(net: RoutedNet, layers: Sequence[RoutingLayer],
                 if terminal.y == die[3]: y1 = min(y1, die[3])
         out.append(RouteBox(int(round(x0)), int(round(y0)),
                             int(round(x1)), int(round(y1)), net.name, a.layer))
+    for extra in net.extra_geometry:
+        out = [shape for shape in out
+               if not (shape.layer == extra.layer and shape.box != extra.box
+                       and extra.x0 <= shape.x0 and shape.x1 <= extra.x1
+                       and extra.y0 <= shape.y0 and shape.y1 <= extra.y1)]
+        out.append(extra)
     for via in net.vias:
         model = next((m for m in via_defs.values() if m.name == via.name), None)
         if model is None:
@@ -1151,6 +1268,8 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         # the same cyclic terminal set in that source-first order so downstream
         # RC extraction can verify the root without guessing by DEF order.
         routed = RoutedNet(net.name, tuple(ordered), tuple(path), tuple(via_models))
+        routed.extra_geometry = _minimum_area_patches(
+            routed, layers, via_defs, unit, doc.die_area, blockers)
         total_vias += len(via_models)
         total_length += sum(abs(b.x - a.x) + abs(b.y - a.y)
                             for a, b in zip(path, path[1:]) if a.layer == b.layer)

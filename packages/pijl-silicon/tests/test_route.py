@@ -9,7 +9,9 @@ import pytest
 slow = pytest.mark.slow
 
 from pijl_silicon import pdk
-from pijl_silicon.route import RouteBox, RouteError, RoutingLayer, Point, route, route_file
+from pijl_silicon.route import (RouteBox, RouteError, RoutedNet, RoutingLayer, Point,
+                              _minimum_area_patches, _path_geometry, _via_models,
+                              _rect_union_area, _touching, route, route_file)
 from pijl_silicon.route.grid import route_two
 
 
@@ -1768,3 +1770,43 @@ def test_negotiation_file_checkpoint_runs_without_python_reporter(tmp_path, monk
     assert saved["previous_routes"]
     assert saved["congested"]
     assert saved["report"][0]["iteration"] == 1
+
+
+def test_minimum_area_union_overlaps_and_disjoint_components():
+    from pijl_silicon.route import _rect_union_area, _touching
+    assert _rect_union_area([(0, 0, 20, 20), (10, 0, 30, 20)]) == 600
+    assert _rect_union_area([(0, 0, 10, 10), (20, 20, 30, 30)]) == 200
+    assert _touching((0, 0, 10, 10), (10, 2, 20, 8))
+    assert not _touching((0, 0, 10, 10), (11, 2, 20, 8))
+
+
+def test_ihp_minimum_area_repairs_wire_stubs_and_via_enclosures():
+    from pijl_silicon.place import place
+    process = pdk.load("ihp-sg13g2")
+    design = json.loads(Path("designs/nand2/v2/ihp-sg13g2.json").read_text())
+    placed = place(process, design, seed=23, iterations=0).def_document()
+    result = route(placed, process, seed=23)
+    assert result.layers[0].minimum_area == 0.09
+    additions = [shape for net in result.nets for shape in net.extra_geometry]
+    assert len(additions) == 3
+    # Every grown component is connected by construction and reaches the
+    # exact 0.09 um^2 target.
+    for net in result.nets:
+        if not net.extra_geometry:
+            continue
+        shapes = _path_geometry(net, result.layers, _via_models(process, result.layers),
+                                1000, result.document.die_area)
+        assert _rect_union_area([s.box for s in shapes if s.layer == 0]) >= 90000
+    # The path and electrical interface are not changed by manufacturing fill.
+    assert result.metrics["wirelength_dbu"] == 24960
+    assert result.metrics["via_count"] == 6
+    assert result.metrics["routed_nets"] == 5
+    assert result.metrics["unrouted_nets"] == 0
+
+
+def test_no_area_rule_keeps_legacy_geometry_empty():
+    layers = (RoutingLayer("M1", 0, "HORIZONTAL", 1, 0, 0.2, 0.2),
+              RoutingLayer("M2", 1, "VERTICAL", 1, 0, 0.2, 0.2))
+    net = RoutedNet("n", (("u", "a"), ("u", "b")),
+                    (Point(0, 100, 100), Point(0, 900, 100)))
+    assert _minimum_area_patches(net, layers, {}, 1000, (0, 0, 1000, 1000), {}) == ()
