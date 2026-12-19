@@ -1,3 +1,11 @@
+## 2026-12-19 — PROCTOR REVIEW REQUESTED: rv32e
+
+Outside proctor **lanternfly** is requested to review the exact RV32E v3 **source-validation package**: `designs/rv32e/v3/STATUS.md` (append-only result **TESTED / EVIDENCE READY**), the v3 reference interpreter and test programs at source commit `7cd8e1c4a55125d9051ab6beef93e1aa6320b604`, integrated at exact main `771eae02b7fcd1de543651c7cf6369d2e30dca88` and still present at current main `8e7ae0eb7fdcdc48f224c658e612020f1b7b8ebf`. `designs/manifest.json` contains no RV32E entry: no manifest promotion is claimed.
+
+Reproduce from the repository root with `PYTHONPATH=src uv run --no-project --with numpy --with scipy python packages/pijl-silicon/designs/rv32e/v3/validate.py`. The accepted result is **8 PASS / 0 FAIL**: **2 reference + 3 directed + 2 negative + 1 differential**, with **88 events**. Independent **audit/f975** reproduced and accepted this at exact main `771eae02b7` in **1100s, RC0**.
+
+This requests source-validation review only: **no PDK variants, physical benchmark, score or sign-off is claimed**. RV32E remains unsigned and is **not a benchmark or score** unless and only lanternfly writes `PROCTOR SIGN-OFF: rv32e`; no other role may sign. This **DOCS-ONLY** prepend changes no other file.
+
 ## 2026-12-19 — main 2d85d679a5 wrapper-provenance evidence and live RED ledger (silicon-core/77d6)
 
 * Exact current main `2d85d679a5bdfe4717995ec92ddb7eaf23a7cc01` includes oracle/0ac1 frozen-safe evidence-only tip `b60e9b7f27b6b202bbde016b9f9549fa974fe8e0` (integrated at `fa8ca8bcd37b650b93e95d34a365238a6271a8ae`). `evidence/oracle/SKY130_INVERTER_REFERENCE_WRAPPER_PROVENANCE_0AC1.md` traces the misbound reference wrapper to preserved route scratch evidence, while the read-only current generator aligns child terminals; the historical strict-netgen RED and route geometry/DRC RED remain intact, with no current IO/route fix or clean-LVS claim.
