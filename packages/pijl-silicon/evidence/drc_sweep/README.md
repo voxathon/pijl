@@ -277,3 +277,31 @@ That stale-identity rejection is not a coverage gap and was not bypassed by
 rewriting the GF180 rows. No Magic work remains for the 759-cell inventory;
 missing lists for all three PDKs are empty. The prohibited GF180
 `inv_1 output_slew` topic was not touched.
+
+## Fresh pijl on main cfad87ece1 — cached-only GF180 complete checkpoint
+
+`current_main/gf180mcu_progress.json` is a new, separate evidence stream: it
+never launches Magic, reads the existing fail-closed Magic-only cache, and
+recomputes pijl through the unchanged `core.compare_cell` exact comparator.
+The product source is recorded by full file hashes and main
+`cfad87ece1991e78b2c1eda28f5651f0822ac0c3`. All 229/229 GF180 cells completed:
+Magic valid 229, pijl valid 229, exact count+location agreement 229, explicit
+RED 0, unknown/failure 0; Magic violations 0 and pijl violations 0. There are
+no mismatch groups. The one-cell first invocation plus the 28-new-chunk resume
+used 29 chunks of eight cells (last chunk five), one sequential pijl worker,
+and zero Magic workers. The completing invocation took 324.2442905580101 s;
+the first took 9.99724868699559 s. Per-cell fresh-pijl durations sum to
+327.2074279457447 s (different invocation wall intervals, not a unique total).
+This is evidence only, not a stage/parity/sign-off claim. sky130 0/446 and IHP
+0/84 remain at this checkpoint.
+
+Reproduce/resume from `packages/pijl-silicon` (exact source fingerprint must
+match; stale rows fail closed):
+
+```sh
+PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:oracle \
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 uv run --no-project --with numpy \
+python -m pijl_silicon.drc.sweep.cached_cli run --pdk-root /opt/pdks \
+--evidence evidence/drc_sweep --main-sha cfad87ece1991e78b2c1eda28f5651f0822ac0c3 \
+--family gf180mcu --chunk-size 8
+```
