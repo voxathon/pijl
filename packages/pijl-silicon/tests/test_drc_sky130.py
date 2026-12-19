@@ -361,3 +361,61 @@ def test_proctor_bite_inv_1_metal1_spacing_exact_records(tmp_path):
         ("met1.2", (560, 600, 600, 2100)): 1,
         ("met1.2", (700, 600, 740, 2100)): 1,
     })
+
+
+def test_sky130_routed_inverter_red_geometry_classification(tmp_path):
+    """Bind the audited wrapper's ten REDs without launching external tools."""
+    import hashlib
+    import importlib
+    from pijl_silicon.drc.engine import Deck, DrcLayerMapping, check_area
+    from pijl_silicon.place import place
+    from pijl_silicon.place.defout import text
+    from pijl_silicon.route import route_file
+
+    cell = "sky130_fd_sc_hd__inv_1"
+    cached = json.loads((ROOT / "evidence/drc_sweep/cells/sky130" /
+                         f"{cell}.json").read_text())
+    assert cached["agreement"] is True
+    assert cached["magic_reason_counts"] == {
+        "LU.2": 2, "LU.3": 2, "nwell.4": 1,
+    }
+    design = json.loads((ROOT / "designs/inverter/v2/sky130.json").read_text())
+    process = load("sky130", Path("/opt/pdks"))
+    def_io = importlib.import_module("pijl_silicon.io.def")
+    # route_file is the oracle caller's generation path. Placement defaults
+    # are intentional: the accepted seed-0 artifact includes its GDS header.
+    placed = def_io.parse(text(place(process, design, seed=0)))
+    source = tmp_path / "inverter.gds"
+    route_file(placed, process, seed=0, gds_output=source)
+    assert hashlib.sha256(source.read_bytes()).hexdigest() == (
+        "372008d7f6d42b93547b553eb47e08623eaa824eee233876d37540e7f5c28525")
+
+    translated = deck()
+    geometry = gds_polygons(process, source, translated, top="inverter")
+    layers = DrcLayerMapping(geometry.polygons, area_tiles=geometry.area_tiles)
+    inherited_rules = Deck(translated.name, [rule for rule in translated.rules
+        if rule.name in {"LU.2", "LU.3", "nwell.4"}])
+    inherited = check(inherited_rules, layers)["violations"]
+    # These are the base-cell cache observations after its (2300,13600) nm
+    # instance translation, not route-rule mismatches. Keep every finding.
+    assert [(v["rule"], v["box"]) for v in inherited] == [
+        ("LU.2", [800, 2955, 1060, 3605]),
+        ("LU.2", [1210, 2955, 1470, 3605]),
+        ("LU.3", [800, 4205, 1060, 5205]),
+        ("LU.3", [1210, 4205, 1470, 5205]),
+        ("nwell.4", [270, 4025, 2030, 5630]),
+    ]
+    # Magic's five met1.6 records are residue-tile diagnostics for one
+    # connected A-pin component, not five disjoint polygons. Its measured
+    # area is below the source 83,000 nm^2 minimum and must remain RED.
+    area_rule = next(rule for rule in translated.rules if rule.name == "met1.6")
+    area = check_area(area_rule, geometry.area_tiles[area_rule.layers[0]],
+                      measurement=geometry.polygons[area_rule.layers[0]])
+    assert [(v["box"], v["value"]) for v in area] == [
+        ([0, 3840, 145, 3980], 78600),
+        ([85, 3825, 145, 3840], 78600),
+        ([85, 3795, 375, 3825], 78600),
+        ([85, 3980, 145, 3995], 78600),
+        ([85, 3995, 375, 4025], 78600),
+    ]
+    assert all(v["limit"] == 83000 for v in area)
