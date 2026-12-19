@@ -193,7 +193,7 @@ def build():
     # State Q is connected after next-PC logic is formed.
     pc_bus = (pc_next_reg, 0)
     pc = b.split(pc_bus, 32)
-    pc4, _ = add(b, pc, [one if i == 0 else b.const(0, 1) for i in range(32)])
+    pc4, _ = add(b, pc, [one if i == 2 else b.const(0, 1) for i in range(32)])
 
     # Register read muxes. Selection is one-hot at each tree level.
     def read_port(address):
@@ -370,14 +370,16 @@ def build():
         land(b, op["branch"], branch_legal), land(b, op["load"], load_legal),
         land(b, op["store"], store_legal), land(b, op["opimm"], opimm_legal),
         land(b, op["reg"], reg_legal), fence, ecall, ebreak))
+    target_check = lor(b, op["jal"], op["jalr"], land(b, op["branch"], branch_taken))
     halt_request = lor(b, inv(b, legal), ebreak,
                        land(b, lor(b, op["load"], op["store"]), inv(b, aligned)),
-                       land(b, legal, inv(b, target_aligned)))
+                       land(b, legal, target_check, inv(b, target_aligned)))
     halt_code = []
     # 0=running, 1=ECALL/EBREAK, 2=illegal, 3=misaligned/trap target.
     halt_code.append(lor(b, land(b, legal, inv(b, ebreak)), inv(b, legal)))
-    halt_code.append(lor(b, inv(b, legal), land(b, legal, inv(b, ebreak),
-                                               inv(b, aligned), inv(b, target_aligned))))
+    halt_code.append(lor(b, inv(b, legal), land(b, legal, inv(b, ebreak), lor(b,
+                         land(b, lor(b, op["load"], op["store"]), inv(b, aligned)),
+                         land(b, target_check, inv(b, target_aligned))))))
     halt_state = b.part("REG", width=1, en=True, rst=True)
     halted = (halt_state, 0)
     active = land(b, inv(b, halted), inv(b, halt_request))
@@ -548,14 +550,13 @@ def self_check_program():
     emit(enc_i(16, 1, 0, 1), "addi x1,x1,16 # skipped")
     label("jump_target")
     emit(enc_u(0, 14, 0x17), "auipc x14,0")
-    # AUIPC is at 304; the desired post-fallthrough target is 320.
-    # AUIPC supplies this instruction PC, not the link value PC+4.
+    # Resolve against the AUIPC instruction PC, not its link value PC+4.
     fixups.append((len(w), "after_jalr", lambda imm: enc_i(imm, 14, 0, 14), 4))
     emit(0, "jalr x14,x14,after_jalr")
     emit(enc_i(17, 1, 0, 1), "addi x1,x1,17 # skipped")
     label("after_jalr")
     emit(enc_i(0, 0, 0, 5), "addi x5,x0,0")
-    emit(enc_b(8, 0, 5, 0), "beq x5,x0,+8")
+    emit(enc_b(8, 5, 0, 0), "beq x5,x0,+8")
     emit(enc_i(18, 1, 0, 1), "addi x1,x1,18 # skipped")
     emit(enc_b(8, 5, 0, 1), "bne x5,x0,+8 # not taken")
     emit(enc_r(0, 3, 2, 2, 4), "slt x4,x2,x3"); check(4, 1, 19)
@@ -624,35 +625,39 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--output", type=Path, default=HERE,
+                        help="write generated files here; use a clean temp directory for new candidates")
     args = parser.parse_args()
     if args.write == args.check:
         parser.error("choose exactly one of --write/--check")
-    macro = HERE / "macro.json"
-    generic = HERE / "generic.json"
-    if args.write and (macro.exists() or generic.exists()):
-        raise SystemExit("append-only: refusing to replace RV32E v3 artifacts")
     image_docs = images()
-    for name, content in image_docs.items():
-        path = HERE / name
-        text = content if name.endswith(".hex") else json.dumps(content, indent=2, sort_keys=True) + "\n"
-        if args.write:
-            if path.exists():
-                raise SystemExit(f"append-only: refusing to replace {path}")
-            path.write_text(text)
-        elif path.read_text() != text:
-            raise SystemExit(f"stale image: {path}")
     with tempfile.TemporaryDirectory(prefix="rv32e-candidate-") as tmp:
         project = make_project(Path(tmp))
-        if args.write:
-            macro.write_bytes((project / "macros/rv32e.json").read_bytes())
-        doc = export_netlist(macro, project, "rv32e")
-        text = json.dumps(doc, indent=2, sort_keys=True) + "\n"
-        if args.write:
-            generic.write_text(text)
-        else:
-            assert generic.read_text() == text, "stale RV32E generic export"
-        print(json.dumps({"cells": len(doc["cells"]), "nets": len(doc["nets"]),
-                          "mode": "write" if args.write else "check", "status": "ok"}, sort_keys=True))
+        macro_bytes = (project / "macros/rv32e.json").read_bytes()
+        doc = export_netlist(project / "macros/rv32e.json", project, "rv32e")
+    outputs = {"macro.json": macro_bytes,
+               "generic.json": (json.dumps(doc, indent=2, sort_keys=True) + "\n").encode()}
+    for name, content in image_docs.items():
+        outputs[name] = (content if name.endswith(".hex") else
+                         json.dumps(content, indent=2, sort_keys=True) + "\n").encode()
+    if args.check:
+        if args.output != HERE:
+            raise SystemExit("--check verifies files beside this source; omit --output")
+        mismatches = [str(HERE / name) for name, content in outputs.items()
+                      if not (HERE / name).is_file() or (HERE / name).read_bytes() != content]
+        if mismatches:
+            raise SystemExit("stale or missing generated files: " + ", ".join(mismatches))
+    else:
+        args.output.mkdir(parents=True, exist_ok=True)
+        conflicts = [str(args.output / name) for name in outputs if (args.output / name).exists()]
+        if conflicts:
+            raise SystemExit("append-only: refusing to replace " + ", ".join(conflicts))
+        for name, content in outputs.items():
+            with (args.output / name).open("xb") as stream:
+                stream.write(content)
+    print(json.dumps({"cells": len(doc["cells"]), "nets": len(doc["nets"]),
+                      "mode": "check" if args.check else "write", "output": str(args.output),
+                      "status": "ok"}, sort_keys=True))
 
 
 if __name__ == "__main__":
