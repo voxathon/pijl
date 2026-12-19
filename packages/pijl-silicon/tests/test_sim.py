@@ -1810,6 +1810,56 @@ def test_real_sky130_fah_matches_all_eight_liberty_vectors():
     assert row["observed"] == {"COUT": "0", "SUM": "1"}
 
 
+@pytest.mark.slow
+def test_real_sky130_fah_independent_ngspice_dc_and_mutations(tmp_path):
+    """The formerly all-X real cell agrees at every independent DC point.
+
+    This is bounded DC agreement only, not an IRSIM or analog power-up claim.
+    The raw independent evidence and both polarity reversals are exercised;
+    neither mutation is normalized into a passing result.
+    """
+    ngspice_cell_dc = pytest.importorskip("ngspice_cell_dc")
+    from copy import deepcopy
+    from pijl_silicon.sim.libcheck import check_cell
+    cell = "sky130_fd_sc_hd__fah_1"
+    pins = ("A", "B", "CI")
+    vectors = [dict(zip(pins, bits)) for bits in product((0, 1), repeat=3)]
+    liberty = check_cell("sky130", cell, pdk_root="/opt/pdks")
+    candidate = real_cell_dc_report("sky130", cell, vectors,
+                                    {"COUT": "COUT", "SUM": "SUM"},
+                                    root=Path("/opt/pdks"))
+    analog = ngspice_cell_dc.reference(
+        Path("/opt/pdks"), "sky130", cell, pins, vectors,
+        (("COUT", "COUT"), ("SUM", "SUM")), evidence=tmp_path)
+    assert liberty["ok"] and liberty["errors"] == []
+    assert analog["valid"], analog["errors"]
+    comparison = compare_independent_dc(candidate, analog)
+    assert comparison["mismatch_count"] == 0
+    assert comparison["all_levels_match"]
+    assert len(comparison["measured"]) == 8
+    assert all(len(row["observations"]) == 2 for row in comparison["measured"])
+    assert (tmp_path / "reference.cir").is_file()
+    assert (tmp_path / "ngspice.stdout.txt").is_file()
+    for pin in ("COUT", "SUM"):
+        changed = deepcopy(candidate)
+        for row in changed["measured"]:
+            state = row["observed"][pin]
+            state["value"] = "0" if state["value"] == "1" else "1"
+        negative = compare_independent_dc(changed, analog)
+        assert negative["mismatch_count"] == 8
+        assert not negative["all_levels_match"]
+        assert [row["observations"][pin]["matches"]
+                for row in negative["measured"]] == [False] * 8
+    # The original two-X symptom is not accepted as agreement with either rail.
+    all_x = deepcopy(candidate)
+    for row in all_x["measured"]:
+        for state in row["observed"].values():
+            state["value"] = "X"
+    negative = compare_independent_dc(all_x, analog)
+    assert negative["mismatch_count"] == 16
+    assert not negative["all_levels_match"]
+
+
 def test_mapped_register_file_deck_uses_declared_ports_and_exact_connectivity():
     from pijl_silicon.sim.register_file_ngspice import make_deck, parse_output
     document = {
