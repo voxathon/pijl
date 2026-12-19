@@ -2381,3 +2381,124 @@ def test_real_pdk_extracted_devices_ngspice_dc_and_model_scale(tmp_path, family,
         assert math.isfinite(values[state])
     assert values["HIGH"] < 0.1 * voltage, values
     assert values["LOW"] > 0.9 * voltage, values
+
+
+def test_magic_acceptance_parser_preserves_raw_rc_and_rejects_bad_resistance():
+    from pijl_silicon.extract.magic_acceptance import _parse_magic_rc, _difference
+    ext = """version 8.3
+tech gf180mcuA
+scale 1000 1 0.5
+node "a1" 1 124.299 400 0 m1
+equiv "a1" "a0"
+node "b1" 1 124.299 400 56 m1
+equiv "b1" "b0"
+cap "a1" "b1" 899.858
+"""
+    res = """scale 1000 1 0.5
+rnode "a0" 0 62.1495 0 0 0
+rnode "a1" 0 -62.1495 400 0 0
+resist "a1" "a0" 0.782609
+rnode "b0" 0 62.1495 0 56 0
+rnode "b1" 0 -62.1495 400 56 0
+resist "b1" "b0" 0.782609
+"""
+    spice = """* raw ext2spice output
+.subckt wirepair a0 a1 b0 b1
+R0 b1 b0 0.783109
+R1 a1 a0 0.783109
+C0 b1 a1 0.89986f
+C1 a1 w_n23_n23# 0.06215f
+C2 a0 w_n23_n23# 0.06215f
+C3 b1 w_n23_n23# 0.06215f
+C4 b0 w_n23_n23# 0.06215f
+.ends
+"""
+    parsed = _parse_magic_rc(ext, res, spice)
+    assert parsed["nodes"]["a1"]["capacitance_farad"] == 1.24299e-16
+    assert parsed["detailed_resistances"][("a0", "a1")] == .782609
+    assert len(parsed["spice_capacitors"]) == 5
+    assert parsed["couplings"][0].capacitance_farad == 8.99858e-16
+    assert _difference(141.792e-18, 124.299e-18, capacitance=True)["within_contract"]
+    assert _difference(.782608695652174, .782609, capacitance=False)["within_contract"]
+    assert not _difference(100e-18, 124.299e-18, capacitance=True)["within_contract"]
+    with pytest.raises(ValueError, match="detailed resistance"):
+        _parse_magic_rc(ext, res.replace("0.782609", "not-a-number", 1), spice)
+    with pytest.raises(ValueError, match="resistor counts differ"):
+        _parse_magic_rc(ext, res, spice.replace("R0 b1 b0 0.783109\n", ""))
+
+
+@pytest.mark.slow
+def test_real_gf180_magic_same_artifact_routed_wire_rc_acceptance(tmp_path):
+    """One real routed GDS, with independent detailed Magic and pijl RC."""
+    import importlib
+    import shutil
+    if shutil.which("magic") is None:
+        pytest.skip("Magic is not installed")
+    from pijl_silicon.extract.magic_acceptance import (
+        compare_routed_magic_rc, write_magic_rc_evidence)
+    from pijl_silicon.route import Point, RoutedNet, RouteResult, RoutingLayer
+    from pijl_silicon.route.gds import write_routed_gds
+    defio = importlib.import_module("pijl_silicon.io.def")
+    document = defio.parse("""VERSION 5.8 ;
+DESIGN wirepair ;
+UNITS DISTANCE MICRONS 2000 ;
+DIEAREA ( -2000 -2000 ) ( 6000 3000 ) ;
+PINS 4 ;
+- a0 + NET na + DIRECTION INPUT + USE SIGNAL + LAYER Metal1 + FIXED ( 0 0 ) N ;
+- a1 + NET na + DIRECTION OUTPUT + USE SIGNAL + LAYER Metal1 + FIXED ( 4000 0 ) N ;
+- b0 + NET nb + DIRECTION INPUT + USE SIGNAL + LAYER Metal1 + FIXED ( 0 560 ) N ;
+- b1 + NET nb + DIRECTION OUTPUT + USE SIGNAL + LAYER Metal1 + FIXED ( 4000 560 ) N ;
+END PINS
+END DESIGN""")
+    layers = (RoutingLayer("Metal1", 0, "HORIZONTAL", .56, 0, .23, .23),)
+    nets = (
+        RoutedNet("na", (("PIN", "a0"), ("PIN", "a1")),
+                  (Point(0, 0, 0), Point(0, 4000, 0))),
+        RoutedNet("nb", (("PIN", "b0"), ("PIN", "b1")),
+                  (Point(0, 0, 560), Point(0, 4000, 560))),
+    )
+    routed = RouteResult(document, "gf180mcu", 0, nets, layers, {})
+    process = pdk.load("gf180mcu")
+    write_routed_gds(routed, tmp_path / "wirepair.gds", process)
+    report = compare_routed_magic_rc(
+        routed, tmp_path / "wirepair.gds", process, tmp_path)
+    assert report["comparisons_within_contract"] is True
+    assert report["component_counts"] == {
+        "routed_nets": {"pijl": 2, "magic": 2},
+        "wire_resistors": {"pijl": 2, "magic": 2},
+        "grounded_capacitance_sums": {"pijl": 2, "magic": 2},
+        "spice_grounded_capacitors": {"pijl": 4, "magic": 4},
+        "coupling_capacitors": {"pijl": 1, "magic": 1},
+    }
+    assert all(report["component_count_checks"].values())
+    assert report["tolerances"] == {
+        "capacitance_relative": .2, "capacitance_absolute_farad": 1e-21,
+        "resistance_relative": .2, "resistance_absolute_ohm": 1e-6}
+    assert report["artifact"]["routed_gds"] is True
+    assert report["artifact"]["sha256"] == hashlib.sha256(
+        (tmp_path / "wirepair.gds").read_bytes()).hexdigest()
+    assert report["raw_magic"]["ext_sha256"] == hashlib.sha256(
+        (tmp_path / "wirepair.ext").read_bytes()).hexdigest()
+    for name in ("na", "nb"):
+        net = report["nets"][name]
+        assert net["pijl_wire_resistors"] == 1
+        assert net["magic_detailed_resistors"] == 1
+        assert net["pijl_grounded_capacitor_vertices"] == 2
+        assert net["magic_spice_grounded_capacitors"] == 2
+        assert net["grounded_capacitance_farad"]["pijl"] == 1.41792e-16
+        assert net["grounded_capacitance_farad"]["magic"] == 1.24299e-16
+        assert net["grounded_capacitance_farad"]["relative"] == pytest.approx(.1407318495906981)
+        assert net["resistance_ohm"]["pijl"] == pytest.approx(.782608695652174)
+        assert net["resistance_ohm"]["magic"] == .782609
+        assert net["resistance_ohm"]["relative"] == pytest.approx(3.8834357617739333e-7)
+        assert net["spice_pi_grounded_capacitance_farad"]["within_contract"]
+    assert len(report["coupling_capacitances"]) == 1
+    coupling = report["coupling_capacitances"][0]
+    assert coupling["pijl"] == 8.998580952380953e-16
+    assert coupling["magic"] == 8.99858e-16
+    assert coupling["relative"] == pytest.approx(1.0592642859246054e-7)
+    assert coupling["within_contract"]
+    first = write_magic_rc_evidence(report, tmp_path / "evidence-a.json")
+    second = write_magic_rc_evidence(report, tmp_path / "evidence-b.json")
+    assert first == second
+    assert (tmp_path / "evidence-a.json").read_bytes() == (tmp_path / "evidence-b.json").read_bytes()
