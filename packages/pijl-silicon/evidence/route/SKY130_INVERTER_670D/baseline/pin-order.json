@@ -1,0 +1,99 @@
+{
+  "gds_text_order": [
+    "A",
+    "Y",
+    "VGND",
+    "VPWR",
+    "VNB",
+    "VPB"
+  ],
+  "gds_labels": [
+    {
+      "name": "A",
+      "layer": 68,
+      "texttype": 16,
+      "xy": [
+        0,
+        3910
+      ]
+    },
+    {
+      "name": "Y",
+      "layer": 68,
+      "texttype": 16,
+      "xy": [
+        3680,
+        4370
+      ]
+    },
+    {
+      "name": "VGND",
+      "layer": 68,
+      "texttype": 16,
+      "xy": [
+        0,
+        2720
+      ]
+    },
+    {
+      "name": "VPWR",
+      "layer": 68,
+      "texttype": 16,
+      "xy": [
+        0,
+        5440
+      ]
+    },
+    {
+      "name": "VNB",
+      "layer": 122,
+      "texttype": 16,
+      "xy": [
+        1135,
+        3280
+      ]
+    },
+    {
+      "name": "VPB",
+      "layer": 64,
+      "texttype": 16,
+      "xy": [
+        1150,
+        4828
+      ]
+    }
+  ],
+  "installed_macro": "sky130_fd_sc_hd__inv_1",
+  "installed_lef_order": [
+    "A",
+    "VGND",
+    "VNB",
+    "VPB",
+    "VPWR",
+    "Y"
+  ],
+  "reference_subckt_order": [
+    "A",
+    "VGND",
+    "VNB",
+    "VPB",
+    "VPWR",
+    "Y"
+  ],
+  "historical_magic_subckt_order": [
+    "A",
+    "Y",
+    "VGND",
+    "VPWR",
+    "VNB",
+    "VPB"
+  ],
+  "pin_table_mismatch_rows": [
+    "VGND / Y",
+    "VPWR / VGND",
+    "VNB / VPWR",
+    "VPB / VNB",
+    "Y / VPB"
+  ],
+  "gds_sha256": "76c3da1d0698f8f73c10b43423b108894ee03b89c4118df27b413fe63e18a00b"
+}

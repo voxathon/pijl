@@ -1,0 +1,31 @@
+{
+  "circuits_match_uniquely": false,
+  "command": [
+    "/usr/bin/netgen-lvs",
+    "-batch",
+    "lvs",
+    "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-route-670d/packages/pijl-silicon/evidence/route/SKY130_INVERTER_670D/reorder-check/inverter.reference.spice inverter",
+    "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-route-670d/packages/pijl-silicon/evidence/route/SKY130_INVERTER_670D/reorder-check/extracted-reordered.spice inverter",
+    "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/netgen/sky130A_setup.tcl",
+    "evidence/route/SKY130_INVERTER_670D/reorder-check/comp.out"
+  ],
+  "comparison_log_present": false,
+  "comparison_log_tail": "",
+  "explicit_mismatch": false,
+  "invocation_inputs": null,
+  "log": "evidence/route/SKY130_INVERTER_670D/reorder-check/comp.out",
+  "log_explicit_mismatch": false,
+  "log_sha256": null,
+  "log_tail": "Netgen 1.5.133 compiled on Thu Dec  1 22:32:11 UTC 2022\nWarning: netgen command 'global' use fully-qualified name '::netgen::global'\nReading netlist file /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-route-670d/packages/pijl-silicon/evidence/route/SKY130_INVERTER_670D/reorder-check/inverter.reference.spice\nError in SPICE file read: No file /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-route-670d/packages/pijl-silicon/evidence/route/SKY130_INVERTER_670D/reorder-check/inverter.reference.spice\n*** stack smashing detected ***: terminated\n",
+  "lvs_done": false,
+  "mismatch_valid": false,
+  "missing_pin_reported": false,
+  "netgen_stdout": "evidence/route/SKY130_INVERTER_670D/reorder-check/netgen.log",
+  "netlists_match_uniquely": false,
+  "not_checked_reported": false,
+  "pin_lists_equivalent_reported": false,
+  "pin_mismatch_reported": false,
+  "returncode": -6,
+  "setup": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/netgen/sky130A_setup.tcl",
+  "valid": false
+}
