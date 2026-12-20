@@ -1,0 +1,11 @@
+{"event": "before", "pair_count": 4, "unique_pairs": [["__port/half_adder/1/0", [1, "", [0, 6320, 140, 10720]], "VPWR", [1, "", [0, 10740, 1520, 11020]]]]}
+{"box": [0, 10740, 1520, 11020], "event": "hard", "index": 0, "net": "VPWR"}
+{"box": [0, 10740, 1520, 11020], "event": "hard", "index": 1, "net": "VPWR"}
+{"box": [0, 10740, 1520, 11020], "event": "hard", "index": 2, "net": "VPWR"}
+{"box": [0, 10740, 1520, 11020], "event": "hard", "index": 3, "net": "VPWR"}
+{"connections": [["half_adder/8", "VPWR"], ["half_adder/5", "VPWR"], ["PIN", "VPWR"]], "event": "rerouted", "net": "VPWR", "points": [[1, 3220, 10540], [1, 1380, 10540], [1, 1380, 10880], [1, 0, 10880], [1, 1380, 10880], [1, 1380, 10540], [1, 3220, 10540]], "vias": []}
+{"boxes": [[1240, 10400, 3360, 10680], [1240, 10400, 1520, 11020], [0, 10740, 1520, 11020], [0, 10740, 1520, 11020], [1240, 10400, 1520, 11020], [1240, 10400, 3360, 10680]], "event": "new_geometry", "net": "VPWR"}
+{"event": "after_vpwr", "pair_count": 4, "unique": [["__port/half_adder/1/0", [1, "", [0, 6320, 140, 10720]], "VPWR", [1, "", [0, 10740, 1520, 11020]]]]}
+{"event": "net1_after_vpwr", "ok": true, "points": [[0, 3220, 7790], [0, 3220, 7820], [0, 460, 7820], [1, 460, 7820], [1, 460, 10580], [1, 0, 10580], [1, 460, 10580], [1, 1380, 10580], [1, 1380, 11220], [0, 1380, 11220], [0, 1380, 13180], [0, 1380, 11220], [1, 1380, 11220], [1, 1380, 10580], [1, 460, 10580], [1, 460, 7820], [0, 460, 7820], [0, 3220, 7820], [0, 3220, 7790]], "vias": [["L1M1_PR", 460, 7820], ["L1M1_PR", 1380, 11220]]}
+{"error": "negotiated final emitted-geometry check failed on __port/half_adder/1/0: (320, 7680, 600, 10720) conflicts with VPWR (0, 10740, 1520, 11020); layers=1/1 spacing=280 unit=2000 model=RoutingLayer(name='met1', index=1, direction='HORIZONTAL', pitch=0.34, offset=0.17, width=0.14, spacing=0.14)", "event": "exact_final_gate", "ok": false}
+{"elapsed_s": 9.752786949044093, "event": "done"}
