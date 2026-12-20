@@ -665,14 +665,16 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
                      + repr(report))
 
 def validate_candidates(candidates, layers, via_defs, unit, die, blockers,
-                        access, pin_points):
-    """Validate the exact emitted geometry with every foreign net hard.
+                        access_by_net, pin_points):
+    """Validate the exact complete candidate set with every foreign net hard.
 
     Calling ``route_two(a, b)`` alone is not a gate: it could find a detour
     while the stored straight segment is illegal.  Here every candidate shape
     is itself checked against all static and other-net rectangles using the
-    same spacing predicate as detailed routing.  Terminal-contained portions
-    retain only the ordinary source access exemption.
+    same spacing predicate as detailed routing.  Only terminal access is
+    net-specific: ``access_by_net`` supplies each candidate's own rectangles,
+    never an exemption for an unrelated net's terminals.  Passing a subset of
+    candidates would remove foreign routed geometry and is not a valid gate.
     """
     from . import _path_geometry, RouteError, _connectivity
     all_geometry = {net.name: _path_geometry(net, layers, via_defs, unit, die)
@@ -711,7 +713,7 @@ def validate_candidates(candidates, layers, via_defs, unit, die, blockers,
                 continue
             try:
                 route_two(a, b, layers, via_defs, unit, die,
-                          blockers + other, access, net=net.name)
+                          blockers + other, access_by_net[net.name], net=net.name)
             except ValueError as exc:
                 raise RouteError(
                     f"negotiated final hard replay failed on {net.name}: {a} -> {b}: {exc}"

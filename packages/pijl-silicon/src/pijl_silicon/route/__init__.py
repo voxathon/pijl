@@ -892,7 +892,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     # Pins of every cell block foreign nets, including pins absent from NETS.
     for key, rects in pin_rects.items():
         for layer, box in rects:
-            blockers.setdefault(layer, []).append(RouteBox(*box, terminal_nets.get(key)))
+            blockers.setdefault(layer, []).append(RouteBox(*box, terminal_nets.get(key), layer))
     accesses = {key: pin_access(rects, layers, unit, Point)
                 for key, rects in pin_rects.items()}
     # Replace only the abstract off-path met1 access candidates with the
@@ -917,7 +917,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         key = ("PIN", pin.name)
         pin_points[key] = [point]
         top_rects[key] = [(point.layer, rect)]
-        blockers.setdefault(point.layer, []).append(RouteBox(*rect, terminal_nets.get(key)))
+        blockers.setdefault(point.layer, []).append(RouteBox(*rect, terminal_nets.get(key), point.layer))
     via_defs = _via_models(pdk, layers)
     nets: list[RoutedNet] = []
     total_length = 0
@@ -936,17 +936,20 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         if {net.name for net in candidates} != {net.name for net in doc.nets}:
             raise RouteError("final negotiated candidates do not match DEF nets")
         static = [shape for values in blockers.values() for shape in values]
-        access = [(layer, rect) for net in doc.nets
-                  for connection in net.connections
-                  for layer, rect in pin_rects.get(connection,
-                                                   top_rects.get(connection, ()))]
+        # Only terminal-access exemptions are net-specific.  Keep the exact
+        # complete candidate set in the validator so both emitted-geometry
+        # checks and hard replay retain every other routed net as a blocker.
+        access_by_net = {net.name: [(layer, rect) for connection in net.connections
+                                    for layer, rect in pin_rects.get(
+                                        connection, top_rects.get(connection, ()))]
+                         for net in doc.nets}
         # Preserve the production same-net ownership model.  A supply pin is
         # static LEF geometry, but its VDD/VSS owner must not become a
         # foreign short against the explicitly routed supply net itself.
         # Foreign-net filtering inside the validator still applies to every
         # emitted wire and fixed-via enclosure rectangle.
         validate_candidates(candidates, layers, via_defs, unit, doc.die_area,
-                            static, access, pin_points)
+                            static, access_by_net, pin_points)
         for net in doc.nets:
             chosen = next(item for item in candidates if item.name == net.name)
             nets.append(chosen)
