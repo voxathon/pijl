@@ -77,8 +77,34 @@ def _cell_library(path):
     return import_module("pijl_silicon.io.lef").read(path)
 
 
+def _expand_constants(netlist: dict) -> dict:
+    """Preserve each scalar CONST as an explicit real tie-cell request.
+
+    Expansion deliberately happens before PDK cell selection so each installed
+    library resolves its own tie-high/tie-low variant.  Endpoints, including
+    lanes, remain untouched; only the real output pin is renamed in ``cells_for``.
+    """
+    result = dict(netlist)
+    cells = []
+    for raw in netlist.get("cells", ()):
+        if raw.get("kind") != "CONST":
+            cells.append(raw)
+            continue
+        value = raw.get("value", 0)
+        if isinstance(value, bool):
+            value = int(value)
+        if value not in (0, 1):
+            raise ValueError(f"{raw['id']}: CONST value must be 0 or 1, got {value!r}")
+        family, output = ("tiel", "ZN") if value == 0 else ("tieh", "Z")
+        replacement = dict(raw, physical={"family": family, "pin_map": {"out": output}})
+        cells.append(replacement)
+    result["cells"] = cells
+    return result
+
+
 def cells_for(pdk, netlist: dict) -> tuple[Cell, ...]:
     """Resolve every logical cell to an actual LEF macro, never a placeholder."""
+    netlist = _expand_constants(netlist)
     units = 2000
     library = _cell_library(str(pdk.cell_lef_path))
     parts = _parts(pdk)

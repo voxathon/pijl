@@ -103,6 +103,61 @@ def test_validity_uses_actual_row_y_not_a_global_modulo():
 
 
 @pytest.mark.slow
+def test_scalar_constants_resolve_to_real_tie_cells_on_all_pdks():
+    """CONST endpoints keep their identity/lane; only its real macro pin changes."""
+    design = {
+        "schema": "pijl-silicon-cell-netlist", "version": 1, "name": "constants",
+        "pdk": None, "pins": [],
+        "cells": [
+            {"id": "lo", "kind": "CONST", "value": 0, "pins": {"ins": [], "outs": ["out"]}},
+            {"id": "hi", "kind": "CONST", "value": 1, "pins": {"ins": [], "outs": ["out"]}},
+        ],
+        "nets": [
+            {"name": "zero", "drivers": [{"cell": "lo", "pin": "out", "lane": 0}], "loads": []},
+            {"name": "one", "drivers": [{"cell": "hi", "pin": "out", "lane": 0}], "loads": []},
+        ],
+    }
+    expected = {"gf180mcu": {"tiel": "ZN", "tieh": "Z"},
+                "sky130": {"conb": {"LO": "LO", "HI": "HI"}},
+                "ihp-sg13g2": {"logic0": "A", "logic1": "A"}}
+    for pdk_name in expected:
+        result = place(load(pdk_name), design, seed=23, iterations=0)
+        assert len(result.cells) == 2
+        assert validity(result)["valid"]
+        from pijl_silicon.place.engine import _parts
+        for value, placed in enumerate(sorted(result.cells, key=lambda p: p.cell.name)):
+            assert placed.cell.name == ("lo" if value == 0 else "hi")
+            assert placed.cell.pin_map == {"out": placed.cell.pin_map["out"]}
+            function = next(pin.function for part in _parts(load(pdk_name)).values()
+                            for variant in part["variants"] if variant["cell"] == placed.cell.macro
+                            for pin in part["pins"] if pin.name == placed.cell.pin_map["out"])
+            assert function == str(value)
+
+
+@pytest.mark.slow
+def test_signed_rv32e_constants_preserve_all_source_endpoints(tmp_path):
+    """The complete signed scalar export maps every CONST to a real GF180 cell."""
+    import importlib.util
+    from pijl_silicon.place.engine import _expand_constants, cells_for
+    source = ROOT / "designs/rv32e/v3/generate.py"
+    spec = importlib.util.spec_from_file_location("rv32e_v3_place_const_test", source)
+    generator = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(generator)
+    project = generator.make_project(tmp_path)
+    design = generator.export_netlist(project / "macros/rv32e.json", project, "rv32e")
+    constants = [cell for cell in design["cells"] if cell["kind"] == "CONST"]
+    assert len(constants) == 231
+    assert {cell["value"] for cell in constants} == {0, 1}
+    expanded = _expand_constants(design)
+    assert expanded["nets"] == design["nets"]
+    cells = {cell.name: cell for cell in cells_for(load("gf180mcu"), design)}
+    for constant in constants:
+        cell = cells[constant["id"]]
+        assert cell.pin_map == {"out": "ZN" if constant["value"] == 0 else "Z"}
+        assert cell.macro.endswith("__tiel" if constant["value"] == 0 else "__tieh")
+
+
+@pytest.mark.slow
 def test_unknown_kind_is_an_error_not_a_placeholder():
     design = ladder()
     design["cells"][0]["kind"] = "NOT_A_REAL_CELL"
