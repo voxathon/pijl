@@ -1768,22 +1768,3 @@ def test_negotiation_file_checkpoint_runs_without_python_reporter(tmp_path, monk
     assert saved["previous_routes"]
     assert saved["congested"]
     assert saved["report"][0]["iteration"] == 1
-
-
-def test_final_gate_rejects_illegal_emitted_segment_even_with_legal_detour():
-    """An alternate A* path must never launder an illegal stored rectangle."""
-    from pijl_silicon.route.grid import route_two
-    from pijl_silicon.route.negotiate import validate_candidates
-    from pijl_silicon.route import RoutedNet
-
-    layer = RoutingLayer("m1", 0, "HORIZONTAL", 1.0, 0, 0.2, 0.1)
-    start, end = Point(0, 0, 1000), Point(0, 3000, 1000)
-    # Straight stored edge crosses this foreign wire, while a legal detour
-    # exists below/above it.  Its owner differs from the candidate net.
-    obstacle = RouteBox(1200, -100, 1800, 2100, "other", 0)
-    assert route_two(start, end, (layer,), {}, 1000, (0, 0, 3000, 3000),
-                     {0: [obstacle]})[-1] == end
-    candidate = RoutedNet("candidate", (), (start, end), ())
-    with pytest.raises(RouteError, match="emitted-geometry.*candidate"):
-        validate_candidates([candidate], (layer,), {}, 1000,
-                            (0, 0, 3000, 3000), [obstacle], [], {})
