@@ -1,3 +1,8 @@
+## 2026-12-19 — main 3856d7bca1 reset-polarity behavioral correction publication (silicon-core/65d9)
+
+* Publisher/d7f3 integrated the independently accepted reset-polarity behavioral correction `ee0c3fd12d41ccb2dde7fc2970dbfd42deca6f07` as `3856d7bca111ba07da74109d259fec5840a7a788`; the focused selection reported **4 passed / 144 deselected** (independent publisher rerun, 27.59s).
+* The source-level **PROCTOR SIGN-OFF: rv32e** permits RV32E benchmark use; this is not a physical RV32E flow result or acceptance. No CONST clearance, stage green/readiness, or new sign-off is claimed. This **DOCS-ONLY** prepend changes no other file and does not run the physical flow.
+
 ## 2026-12-19 — main 82655feb64 reset gate and route-evidence freshness (silicon-core/6ab0)
 
 * Bound to exact base main `82655feb648efd2dd3fe45d68dd12db6444ff07f`. The RV32E source-level approval by outside proctor lanternfly landed previously; its original entry remains unchanged below. Audit/0a8e and the proctor **REJECTED** reset mapping `bc43f3bd`; **no RV32E GF180 placement result counts** until the mapping is corrected and independently reviewed by a fresh different role. Place/d0d5's correction remains **pending**.
