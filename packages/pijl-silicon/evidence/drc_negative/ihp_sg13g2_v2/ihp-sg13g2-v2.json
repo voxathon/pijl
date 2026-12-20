@@ -1,0 +1,960 @@
+{
+  "batch": "ihp-sg13g2-v2",
+  "deck": {
+    "ihp-sg13g2.py_sha256": "29767410ff286e9f0782144d5b01469e8cc1ec4fdac1b891c57dc3fead31e3f2",
+    "name": "ihp-sg13g2.magic.core"
+  },
+  "evidence_only": true,
+  "family": "ihp-sg13g2",
+  "fixture_count": 13,
+  "fixtures": [
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_NBL_A_WIDTH_V2",
+      "gds": "ihp_nbl_a_width_v2.gds",
+      "gds_sha256": "8811190284b49235b5058132ed3981bef0cfd49f7847fd1552fd51cf30785d8c",
+      "intended_magic_source_rule": "NBL.a",
+      "intended_pijl_rule": "NBL.a",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "-124 -124 284 524",
+        "gds_sha256": "8811190284b49235b5058132ed3981bef0cfd49f7847fd1552fd51cf30785d8c",
+        "loaded_cell": "ihp_nbl_a_width_v2",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/logs/ihp_nbl_a_width_v2.magic.log",
+        "log_sha256": "4a65b337358f60410bd6d5c8910f64992d3c212222546becfae023e9f53d9fe7",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20124 -20124 20284 20524",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "800",
+              "0",
+              "1000",
+              "2000"
+            ],
+            "internal_box": [
+              160,
+              0,
+              200,
+              400
+            ],
+            "message": "Deep N-well width < 200 (NBL.a)",
+            "reason_id": "NBL.a"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "NBL.a": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "NBL.a": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              800,
+              0,
+              1000,
+              2000
+            ],
+            "kind": "width",
+            "layers": [
+              "dnwell"
+            ],
+            "limit": 1000,
+            "message": "Deep N-well width < %d (NBL.a)",
+            "rule": "NBL.a",
+            "value": 800
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_GAT_E_AREA_V2",
+      "gds": "ihp_gat_e_area_v2.gds",
+      "gds_sha256": "6651097f36472ac20e1ccdf4d1e3d5a69b9130b86be07e3916d1f25b0814687f",
+      "intended_magic_source_rule": "Gat.e",
+      "intended_pijl_rule": "Gat.e",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 40 60",
+        "gds_sha256": "6651097f36472ac20e1ccdf4d1e3d5a69b9130b86be07e3916d1f25b0814687f",
+        "loaded_cell": "ihp_gat_e_area_v2",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/logs/ihp_gat_e_area_v2.magic.log",
+        "log_sha256": "d98035c7f934d9a91ad2116ccaeadbcb83b60d5b6ea6da5f3bcfc16f3aaae7b1",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20040 20060",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "0",
+              "0",
+              "200",
+              "300"
+            ],
+            "internal_box": [
+              0,
+              0,
+              40,
+              60
+            ],
+            "message": "Poly minimum area < 0.09um^2 (Gat.e)",
+            "reason_id": "Gat.e"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "Gat.e": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "Gat.e": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              0,
+              0,
+              200,
+              300
+            ],
+            "kind": "area",
+            "layers": [
+              "allpoly"
+            ],
+            "limit": 90000,
+            "message": "Poly minimum area < 0.09um^2 (Gat.e)",
+            "rule": "Gat.e",
+            "value": 60000
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_M1_D_AREA_V2",
+      "gds": "ihp_m1_d_area_v2.gds",
+      "gds_sha256": "92b05256c598cda38a4e688a6f8234839c989b0574380f4c6c5f0da4d7bd65e1",
+      "intended_magic_source_rule": "M1.d",
+      "intended_pijl_rule": "M1.d",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 60 58",
+        "gds_sha256": "92b05256c598cda38a4e688a6f8234839c989b0574380f4c6c5f0da4d7bd65e1",
+        "loaded_cell": "ihp_m1_d_area_v2",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/logs/ihp_m1_d_area_v2.magic.log",
+        "log_sha256": "95b5c552f2707904cb3259151b5a375c857c74b36a831de8a04e80aea8255ddd",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20060 20058",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "0",
+              "0",
+              "300",
+              "290"
+            ],
+            "internal_box": [
+              0,
+              0,
+              60,
+              58
+            ],
+            "message": "Metal1 minimum area < 3600 (M1.d)",
+            "reason_id": "M1.d"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "M1.d": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "M1.d": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              0,
+              0,
+              300,
+              290
+            ],
+            "kind": "area",
+            "layers": [
+              "allm1,diffprobe,*obsm1"
+            ],
+            "limit": 90000,
+            "message": "Metal1 minimum area < %a (M1.d)",
+            "rule": "M1.d",
+            "value": 87000
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_M2_D_AREA_V2",
+      "gds": "ihp_m2_d_area_v2.gds",
+      "gds_sha256": "6096f8432215f2a8617ab2cb20f579cacc02f18a0c723c73b222cca42ace57ac",
+      "intended_magic_source_rule": "M2.d",
+      "intended_pijl_rule": "M2.d",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 60 80",
+        "gds_sha256": "6096f8432215f2a8617ab2cb20f579cacc02f18a0c723c73b222cca42ace57ac",
+        "loaded_cell": "ihp_m2_d_area_v2",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/logs/ihp_m2_d_area_v2.magic.log",
+        "log_sha256": "e66a09302aa599c0c2e73a3da15db243346b0a9813da4adc0db0373b583af6cf",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20060 20080",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "0",
+              "0",
+              "300",
+              "400"
+            ],
+            "internal_box": [
+              0,
+              0,
+              60,
+              80
+            ],
+            "message": "Metal2 minimum area < 5760 (M2.d)",
+            "reason_id": "M2.d"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "M2.d": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "M2.d": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              0,
+              0,
+              300,
+              400
+            ],
+            "kind": "area",
+            "layers": [
+              "allm2,obsm2"
+            ],
+            "limit": 144000,
+            "message": "Metal2 minimum area < %a (M2.d)",
+            "rule": "M2.d",
+            "value": 120000
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_M3_A_WIDTH_V2",
+      "gds": "ihp_m3_a_width_v2.gds",
+      "gds_sha256": "2c1873977a95902ef381e6e8060d017ba3b23811b85021c52685f8a851538cb9",
+      "intended_magic_source_rule": "M3.a",
+      "intended_pijl_rule": "M3.a",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 36 400",
+        "gds_sha256": "2c1873977a95902ef381e6e8060d017ba3b23811b85021c52685f8a851538cb9",
+        "loaded_cell": "ihp_m3_a_width_v2",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/logs/ihp_m3_a_width_v2.magic.log",
+        "log_sha256": "5fd745426ec1ade483145067baf33b2813d9d1192950466617790927f3db088d",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20036 20400",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "180",
+              "0",
+              "200",
+              "2000"
+            ],
+            "internal_box": [
+              36,
+              0,
+              40,
+              400
+            ],
+            "message": "Metal3 width < 40 (M3.a)",
+            "reason_id": "M3.a"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "M3.a": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "M3.a": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              180,
+              0,
+              200,
+              2000
+            ],
+            "kind": "width",
+            "layers": [
+              "allm3,sealv3"
+            ],
+            "limit": 200,
+            "message": "Metal3 width < %d (M3.a)",
+            "rule": "M3.a",
+            "value": 180
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_M4_A_WIDTH_V2",
+      "gds": "ihp_m4_a_width_v2.gds",
+      "gds_sha256": "bf6f6f6ed659d78aca11223b62f20965ef4507d5edef5aec3588a7d8904541d7",
+      "intended_magic_source_rule": "M4.a",
+      "intended_pijl_rule": "M4.a",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 36 400",
+        "gds_sha256": "bf6f6f6ed659d78aca11223b62f20965ef4507d5edef5aec3588a7d8904541d7",
+        "loaded_cell": "ihp_m4_a_width_v2",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/logs/ihp_m4_a_width_v2.magic.log",
+        "log_sha256": "c578acd273469b43eb03927be41dd4cfb736992e03f2d36c1015219c9dea06d2",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20036 20400",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "180",
+              "0",
+              "200",
+              "2000"
+            ],
+            "internal_box": [
+              36,
+              0,
+              40,
+              400
+            ],
+            "message": "Metal4 width < 40 (M4.a)",
+            "reason_id": "M4.a"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "M4.a": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "M4.a": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              180,
+              0,
+              200,
+              2000
+            ],
+            "kind": "width",
+            "layers": [
+              "allm4,sealv4"
+            ],
+            "limit": 200,
+            "message": "Metal4 width < %d (M4.a)",
+            "rule": "M4.a",
+            "value": 180
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_NBL_B_SPACING_V2",
+      "gds": "ihp_nbl_b_spacing_v2.gds",
+      "gds_sha256": "0f498f86c1b619852a788e7386c04184b48267dcd1373e0ad9592019f6eebaea",
+      "intended_magic_source_rule": "NBL.b",
+      "intended_pijl_rule": "NBL.b",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "-140 -140 1220 540",
+        "gds_sha256": "0f498f86c1b619852a788e7386c04184b48267dcd1373e0ad9592019f6eebaea",
+        "loaded_cell": "ihp_nbl_b_spacing_v2",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/logs/ihp_nbl_b_spacing_v2.magic.log",
+        "log_sha256": "533218362682143fb0c7e873d8e81dd34861089429cfafd27037c53ba6988a7e",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20140 -20140 21220 20540",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "3400",
+              "0",
+              "3500",
+              "2000"
+            ],
+            "internal_box": [
+              680,
+              0,
+              700,
+              400
+            ],
+            "message": "Deep N-well spacing, same net < 300 (NBL.b)",
+            "reason_id": "NBL.b"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "NBL.b": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "NBL.b": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              3400,
+              0,
+              3500,
+              2000
+            ],
+            "kind": "spacing",
+            "layers": [
+              "dnwell",
+              "dnwell"
+            ],
+            "limit": 1500,
+            "message": "Deep N-well spacing, same net < %d (NBL.b)",
+            "rule": "NBL.b",
+            "value": 1400
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_M5_A_WIDTH_V2",
+      "gds": "ihp_m5_a_width_v2.gds",
+      "gds_sha256": "6febd1f803cf25bda2721035e7b051ecaabac2d82b03089264e9c08323fc5468",
+      "intended_magic_source_rule": "M5.a",
+      "intended_pijl_rule": "M5.a",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 36 400",
+        "gds_sha256": "6febd1f803cf25bda2721035e7b051ecaabac2d82b03089264e9c08323fc5468",
+        "loaded_cell": "ihp_m5_a_width_v2",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/logs/ihp_m5_a_width_v2.magic.log",
+        "log_sha256": "de26a7bc8b5113e2d3d4d43df86e8a7f4e9f35ac1e6da9ce0327d6474509eb63",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20036 20400",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "180",
+              "0",
+              "200",
+              "2000"
+            ],
+            "internal_box": [
+              36,
+              0,
+              40,
+              400
+            ],
+            "message": "Metal5 width < 40 (M5.a)",
+            "reason_id": "M5.a"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "M5.a": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "M5.a": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              180,
+              0,
+              200,
+              2000
+            ],
+            "kind": "width",
+            "layers": [
+              "allm5,sealv5"
+            ],
+            "limit": 200,
+            "message": "Metal5 width < %d (M5.a)",
+            "rule": "M5.a",
+            "value": 180
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_M3_D_AREA_V2",
+      "gds": "ihp_m3_d_area_v2.gds",
+      "gds_sha256": "7b4649ab4bad742896d38870903716615908d69a9286bb30d63307e3f0bafc21",
+      "intended_magic_source_rule": "M3.d",
+      "intended_pijl_rule": "M3.d",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 60 80",
+        "gds_sha256": "7b4649ab4bad742896d38870903716615908d69a9286bb30d63307e3f0bafc21",
+        "loaded_cell": "ihp_m3_d_area_v2",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/logs/ihp_m3_d_area_v2.magic.log",
+        "log_sha256": "5b458a6e07b51a376ffbe94c43fa96cba912d2001b20fdac6ae09da9cee04732",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20060 20080",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "0",
+              "0",
+              "300",
+              "400"
+            ],
+            "internal_box": [
+              0,
+              0,
+              60,
+              80
+            ],
+            "message": "Metal3 minimum area < 5760 (M3.d)",
+            "reason_id": "M3.d"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "M3.d": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "M3.d": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              0,
+              0,
+              300,
+              400
+            ],
+            "kind": "area",
+            "layers": [
+              "allm3,obsm3"
+            ],
+            "limit": 144000,
+            "message": "Metal3 minimum area < %a (M3.d)",
+            "rule": "M3.d",
+            "value": 120000
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_M4_D_AREA_V2",
+      "gds": "ihp_m4_d_area_v2.gds",
+      "gds_sha256": "c9c5389f7265fa17831858a11f0fc6b898f3bf968bcc16fd3a425fb7234f8a54",
+      "intended_magic_source_rule": "M4.d",
+      "intended_pijl_rule": "M4.d",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 60 80",
+        "gds_sha256": "c9c5389f7265fa17831858a11f0fc6b898f3bf968bcc16fd3a425fb7234f8a54",
+        "loaded_cell": "ihp_m4_d_area_v2",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/logs/ihp_m4_d_area_v2.magic.log",
+        "log_sha256": "cf6e37b6e9338d369a00d6942d54b4e256028425f6f9ed01ae73de8322cf2ca5",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20060 20080",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "0",
+              "0",
+              "300",
+              "400"
+            ],
+            "internal_box": [
+              0,
+              0,
+              60,
+              80
+            ],
+            "message": "Metal4 minimum area < 5760 (M4.d)",
+            "reason_id": "M4.d"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "M4.d": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "M4.d": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              0,
+              0,
+              300,
+              400
+            ],
+            "kind": "area",
+            "layers": [
+              "allm4,obsm4"
+            ],
+            "limit": 144000,
+            "message": "Metal4 minimum area < %a (M4.d)",
+            "rule": "M4.d",
+            "value": 120000
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_M5_D_AREA_V2",
+      "gds": "ihp_m5_d_area_v2.gds",
+      "gds_sha256": "09961468b2dcbe424073032c06d9554e9ddcddc4dde8258824575042616c9617",
+      "intended_magic_source_rule": "M5.d",
+      "intended_pijl_rule": "M5.d",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 60 80",
+        "gds_sha256": "09961468b2dcbe424073032c06d9554e9ddcddc4dde8258824575042616c9617",
+        "loaded_cell": "ihp_m5_d_area_v2",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/logs/ihp_m5_d_area_v2.magic.log",
+        "log_sha256": "9a18ce39dd463f568a1da2c949d8c479fedb74306083984b132d8397804ada5e",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20060 20080",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "0",
+              "0",
+              "300",
+              "400"
+            ],
+            "internal_box": [
+              0,
+              0,
+              60,
+              80
+            ],
+            "message": "Metal5 minimum area < 5760 (M5.d)",
+            "reason_id": "M5.d"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "M5.d": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "M5.d": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              0,
+              0,
+              300,
+              400
+            ],
+            "kind": "area",
+            "layers": [
+              "allm5,obsm5"
+            ],
+            "limit": 144000,
+            "message": "Metal5 minimum area < %a (M5.d)",
+            "rule": "M5.d",
+            "value": 120000
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_TM1_A_WIDTH_V2",
+      "gds": "ihp_tm1_a_width_v2.gds",
+      "gds_sha256": "b404f0cfccc85070515475bc017090e5c98df7a73b168abc153c2c80c20ee3bd",
+      "intended_magic_source_rule": "TM1.a",
+      "intended_pijl_rule": "TM1.a",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 320 1000",
+        "gds_sha256": "b404f0cfccc85070515475bc017090e5c98df7a73b168abc153c2c80c20ee3bd",
+        "loaded_cell": "ihp_tm1_a_width_v2",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/logs/ihp_tm1_a_width_v2.magic.log",
+        "log_sha256": "67d59aab53339d07d388f0a0e84967cce26e81293ba343b7398d5cb82732431d",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20320 21000",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "1600",
+              "0",
+              "1640",
+              "5000"
+            ],
+            "internal_box": [
+              320,
+              0,
+              328,
+              1000
+            ],
+            "message": "Metal6 width < 328 (TM1.a)",
+            "reason_id": "TM1.a"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "TM1.a": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "TM1.a": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              1600,
+              0,
+              1640,
+              5000
+            ],
+            "kind": "width",
+            "layers": [
+              "allm6,sealv6"
+            ],
+            "limit": 1640,
+            "message": "Metal6 width < %d (TM1.a)",
+            "rule": "TM1.a",
+            "value": 1600
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_TM2_A_WIDTH_V2",
+      "gds": "ihp_tm2_a_width_v2.gds",
+      "gds_sha256": "601ebe5aa3795b9cb0f5ed415f84eb8cda3c34091c09cbabbcac57d45f47c0ba",
+      "intended_magic_source_rule": "TM2.a",
+      "intended_pijl_rule": "TM2.a",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 320 1000",
+        "gds_sha256": "601ebe5aa3795b9cb0f5ed415f84eb8cda3c34091c09cbabbcac57d45f47c0ba",
+        "loaded_cell": "ihp_tm2_a_width_v2",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/logs/ihp_tm2_a_width_v2.magic.log",
+        "log_sha256": "271f22166a13d345782f4e4b87957280b1e5c7957ba7a474139a453c2c6a58fa",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20320 21000",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "1600",
+              "0",
+              "2000",
+              "5000"
+            ],
+            "internal_box": [
+              320,
+              0,
+              400,
+              1000
+            ],
+            "message": "Metal7 width < 400 (TM2.a)",
+            "reason_id": "TM2.a"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "TM2.a": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "TM2.a": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              1600,
+              0,
+              2000,
+              5000
+            ],
+            "kind": "width",
+            "layers": [
+              "allm7"
+            ],
+            "limit": 2000,
+            "message": "Metal7 width < %d (TM2.a)",
+            "rule": "TM2.a",
+            "value": 1600
+          }
+        ]
+      }
+    }
+  ],
+  "installed_pdk": {
+    "family": "ihp-sg13g2",
+    "lock_hash": "e73adb4045731ddec21634146d536380057f6a26",
+    "magic_drc_sha256": "d22e996199253a8061e9fddeca0c61317a485cc0c8e7b7ea7ed690093bcfb316",
+    "magic_tech_sha256": "0a0e1666da3fa38d7faefe340576102ddc558727a3f6f7f666e92f50a1dc568d",
+    "variant": "ihp-sg13g2"
+  },
+  "passed": true,
+  "pdk_root": "/opt/pdks",
+  "proctor_signoff": false,
+  "schema": "pijl-silicon-drc-negative-evidence/1"
+}
