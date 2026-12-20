@@ -118,3 +118,22 @@ def all_macro_pin_boxes(placement, rectangles) -> list[tuple[str, str, tuple[int
             if box[2] > box[0] and box[3] > box[1]:
                 boxes.append((placed.cell.name, pin, box))
     return boxes
+
+
+def placed_pin_overlaps(placement, rectangles) -> list[tuple[str, str, str, str, tuple[int, int, int, int]]]:
+    """Return positive-area cross-instance LEF routing-pin intersections.
+
+    Internal macro rectangles are intentional and are excluded. Same-net
+    pairs are retained so connectivity union cannot hide over-abutted rows.
+    """
+    boxes = all_macro_pin_boxes(placement, rectangles)
+    result = []
+    for i, (a_cell, a_pin, a) in enumerate(boxes):
+        for b_cell, b_pin, b in boxes[i + 1:]:
+            if a_cell == b_cell:
+                continue
+            x0, y0 = max(a[0], b[0]), max(a[1], b[1])
+            x1, y1 = min(a[2], b[2]), min(a[3], b[3])
+            if x0 < x1 and y0 < y1:
+                result.append((a_cell, a_pin, b_cell, b_pin, (x0, y0, x1, y1)))
+    return result
