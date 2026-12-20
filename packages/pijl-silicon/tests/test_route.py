@@ -1823,3 +1823,87 @@ def test_final_gate_rejects_illegal_emitted_segment_even_with_legal_detour():
     with pytest.raises(RouteError, match="emitted-geometry.*candidate"):
         validate_candidates([candidate], (layer,), {}, 1000,
                             (0, 0, 3000, 3000), [obstacle], [], {})
+
+
+def _synthetic_conflicting_two_nets():
+    from pijl_silicon.route import RoutedNet
+    layer = RoutingLayer("m1", 0, "HORIZONTAL", 1.0, 0, 0.2, 0.1)
+    # Two coincident centreline rectangles on a 1 um grid.  The terminals are
+    # ordinary track points rather than exempt pin geometry.
+    first = RoutedNet("first", (), (Point(0, 1000, 1000), Point(0, 1000, 2000),
+                                    Point(0, 3000, 2000), Point(0, 3000, 1000)), ())
+    second = RoutedNet("second", (), (Point(0, 1000, 3000), Point(0, 1000, 2000),
+                                      Point(0, 3000, 2000), Point(0, 3000, 3000)), ())
+    return layer, first, second
+
+
+def test_conflict_legalization_generic_two_net_detour():
+    from pijl_silicon.route import RoutedNet
+    from pijl_silicon.route.negotiate import conflict_pairs, shapes_for
+    from pijl_silicon.route.legalize import LegalizationFailure, legalize
+    layer, first, second = _synthetic_conflicting_two_nets()
+    pin_points = {("first", "a"): [Point(0, 1000, 1000)],
+                  ("first", "b"): [Point(0, 3000, 1000)],
+                  ("second", "a"): [Point(0, 1000, 3000)],
+                  ("second", "b"): [Point(0, 3000, 3000)]}
+
+    def route(doc, _pdk, *, seed, negotiation_costs, routing_cache,
+              soft_routes, conflict_obstacles, only_net):
+        assert seed == 0 and only_net in {"first", "second"}
+        assert len(conflict_obstacles) == 1
+        blockers = {0: [shape for shapes in conflict_obstacles.values() for shape in shapes]}
+        path = route_two(pin_points[(only_net, "a")][0],
+                         pin_points[(only_net, "b")][0], (layer,), {}, 1000,
+                         (0, 0, 4000, 4000), blockers, net=only_net)
+        net = RoutedNet(only_net, (), tuple(path), ())
+        from types import SimpleNamespace
+        return SimpleNamespace(nets=(net,))
+
+    result = legalize(None, None, 0, [first, second], (layer,), {}, 1000,
+                      (0, 0, 4000, 4000), route, rounds=2)
+    geometry = [shapes_for(shape, (layer,), 1000)
+                for net in result.candidates
+                for shape in net_geometry(net, (layer,), {}, 1000)]
+    assert not list(conflict_pairs(geometry))
+    assert result.attempts[:2] == ("first", "second")
+    assert result.candidates[0].points == (Point(0, 1000, 1000), Point(0, 3000, 1000))
+
+
+def net_geometry(net, layers, vias, unit):
+    from pijl_silicon.route import _path_geometry
+    return _path_geometry(net, layers, vias, unit, (0, 0, 4000, 4000))
+
+
+def test_conflict_legalization_no_pairs_is_byte_identical():
+    from pijl_silicon.route.legalize import legalize
+    layer, first, _second = _synthetic_conflicting_two_nets()
+    marker = object()
+    result = legalize(marker, marker, 0, [first], (layer,), {}, 1000,
+                      (0, 0, 4000, 4000), lambda *a, **k: (_ for _ in ()).throw(AssertionError()))
+    assert list(result.candidates) == [first]
+    assert result.rounds == result.attempts == ()
+
+
+def test_conflict_legalization_rejects_unreachable_detour():
+    from pijl_silicon.route import RoutedNet
+    from pijl_silicon.route.legalize import LegalizationFailure, legalize
+    from types import SimpleNamespace
+    layer, first, second = _synthetic_conflicting_two_nets()
+    pin_points = {("first", "a"): [Point(0, 1000, 1000)],
+                  ("first", "b"): [Point(0, 3000, 1000)],
+                  ("second", "a"): [Point(0, 1000, 3000)],
+                  ("second", "b"): [Point(0, 3000, 3000)]}
+
+    def route(doc, _pdk, *, seed, negotiation_costs, routing_cache,
+              soft_routes, conflict_obstacles, only_net):
+        # A static full-height obstacle makes every real A* detour impossible.
+        wall = RouteBox(1900, -1000, 2100, 5000, None, 0)
+        blockers = {0: [wall] + [shape for shapes in conflict_obstacles.values() for shape in shapes]}
+        path = route_two(pin_points[(only_net, "a")][0],
+                         pin_points[(only_net, "b")][0], (layer,), {}, 1000,
+                         (0, 0, 4000, 4000), blockers, net=only_net)
+        return SimpleNamespace(nets=(RoutedNet(only_net, (), tuple(path), ()),))
+
+    with pytest.raises((LegalizationFailure, RouteError, ValueError), match="final conflicts remain|no obstruction-free route"):
+        legalize(None, None, 0, [first, second], (layer,), {}, 1000,
+                 (0, 0, 4000, 4000), route, rounds=1)

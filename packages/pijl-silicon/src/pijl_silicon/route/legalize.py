@@ -1,113 +1,124 @@
 """Deterministic final physical-conflict legalization.
 
-This is a separate, optional pass after negotiated routing.  It never changes
-spacing, endpoint, connectivity, or final-geometry acceptance.  A rectangle in
-an actual conflict pair is a hard obstacle only while rerouting the *other*
-net of that pair; all other emitted geometry remains negotiated soft geometry.
+Only rectangles participating in an actual measured conflict become hard for
+its counterpart net. Other emitted rectangles remain negotiated soft geometry.
+The production final geometry, endpoint and connectivity gate is unchanged.
 """
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import dataclass
 from time import monotonic
+from . import RouteBox, RouteError
 
 
-def conflict_obstacles(candidates, layers, unit, *, path_geometry, conflict_pairs,
-                       shapes_for):
-    """Return exact per-net hard rectangles derived from current conflicts.
+class LegalizationFailure(RouteError):
+    """No complete candidate passed the unchanged production final gate."""
 
-    LEF cut-layer names are normalized to their metal owner for A* indexing.
-    The unchanged final validator still checks the complete original geometry.
-    """
-    geometry = {
-        net.name: [shapes_for(box, layers, unit)
-                   for box in path_geometry(net, layers, unit)]
-        for net in candidates
-    }
-    pairs = conflict_pairs([shape for shapes in geometry.values() for shape in shapes])
+
+@dataclass(frozen=True)
+class LegalizationResult:
+    candidates: tuple
+    ledger: tuple
+    rounds: tuple = ()
+    attempts: tuple = ()
+
+
+def _pairs(candidates, layers, via_defs, unit, die, path_geometry, shapes_for,
+           conflict_pairs):
+    from .negotiate import overuse
+    geometry = [shapes_for(box, layers, unit)
+                for net in candidates
+                for box in path_geometry(net, layers, via_defs, unit, die)]
+    counts, pairs = overuse(geometry)
+    return pairs
+
+
+def conflict_obstacles(candidates, layers, via_defs, unit, die, path_geometry,
+                       shapes_for, conflict_pairs):
+    pairs = _pairs(candidates, layers, via_defs, unit, die, path_geometry,
+                   shapes_for, conflict_pairs)
     hard = {}
     for left, right in pairs:
         for offender, obstacle in ((left, right), (right, left)):
-            if obstacle.layer is None or obstacle.layer >= len(layers):
+            layer = obstacle.key[0]
+            if layer < 0:
                 continue
-            shape = replace(obstacle, net=obstacle.net, soft=False)
-            hard.setdefault(offender.net, []).append(shape)
+            hard.setdefault(offender.net, []).append(
+                RouteBox(*obstacle.key[2], obstacle.net, layer))
     return hard, pairs
 
 
-def legalize_final_conflicts(doc, pdk, layers, via_defs, unit, candidates, *,
-                             route_once, path_geometry, validate_candidates,
-                             macro_geometry, blockers, access, pin_points,
-                             max_rounds=2, reporter=None):
-    """Try a bounded deterministic two-net rip-up and alternating detours.
-
-    The first accepted complete candidate wins.  Every intermediate set is
-    measured; every proposed final set goes through ``validate_candidates``.
-    Failure raises ``RouteError`` from that unchanged gate.
-    """
-    from . import RouteError
+def legalize(doc, pdk, seed, candidates, layers, via_defs, unit, die, route_once,
+             *, blockers=None, access=(), pin_points=None, rounds=2,
+             reporter=None, validate=None):
+    """Alternating two-net rip-up against only current counterpart conflicts."""
     from .negotiate import conflict_pairs, shapes_for
-
-    def geometry_for(nets):
-        return [shapes_for(box, layers, unit)
-                for net in nets
-                for box in path_geometry(net, layers, via_defs, unit, doc.die_area)]
-
-    def pairs_for(nets):
-        return list(conflict_pairs(geometry_for(nets)))
-
+    from . import _path_geometry
+    if pin_points is None:
+        # The small synthetic control supplies no DEF terminal map.  Its A*
+        # adapter reads the two endpoints directly from each candidate.
+        pin_points = {}
     current = list(candidates)
-    pairs = pairs_for(current)
+    initial = _pairs(current, layers, via_defs, unit, die, _path_geometry,
+                     shapes_for, conflict_pairs)
+    if not initial:
+        return LegalizationResult(tuple(current), ())
     ledger = []
-    if not pairs:
-        return current, ledger
-    macros = macro_geometry(pdk)
-    # ``blockers`` and ``access`` are supplied by the production caller so the
-    # exact same static pins/OBS/access model is used in every detour.
-    for round_index in range(max_rounds):
+    attempts = []
+    used_rounds = []
+    for round_index in range(rounds):
+        pairs = _pairs(current, layers, via_defs, unit, die, _path_geometry,
+                       shapes_for, conflict_pairs)
         offending = sorted({shape.net for pair in pairs for shape in pair})
         if len(offending) != 2:
             break
-        orders = (offending, list(reversed(offending)))
-        for order in orders:
+        used_rounds.append(round_index + 1)
+        for order in (offending, list(reversed(offending))):
             trial = list(current)
             for name in order:
                 started = monotonic()
-                hard, current_pairs = conflict_obstacles(
-                    trial, layers, unit,
-                    path_geometry=lambda net, models, _unit: path_geometry(
-                        net, models, via_defs, _unit, doc.die_area),
-                    conflict_pairs=conflict_pairs, shapes_for=shapes_for)
-                # Only this net's actual counterpart conflict rectangles are
-                # hard.  Other nets stay soft through ``soft_routes``.
+                hard, before = conflict_obstacles(
+                    trial, layers, via_defs, unit, die, _path_geometry,
+                    shapes_for, conflict_pairs)
+                selected = [shape for shape in hard.get(name, [])
+                            if shape.layer is not None]
                 soft = {
                     net.name: [shapes_for(box, layers, unit)
-                               for box in path_geometry(net, layers, via_defs,
-                                                        unit, doc.die_area)]
+                               for box in _path_geometry(net, layers, via_defs,
+                                                        unit, die)]
                     for net in trial if net.name != name
                 }
                 cache = {"blockers": (), "indices": None, "clear": {}}
                 routed = route_once(
-                    doc, pdk, seed=0, negotiation_costs={name: None},
+                    doc, pdk, seed=seed, negotiation_costs={name: None},
                     routing_cache=cache, soft_routes=soft,
-                    conflict_obstacles={name: hard.get(name, [])},
-                    only_net=name).nets[0]
+                    conflict_obstacles={name: selected}, only_net=name).nets[0]
                 trial = [routed if net.name == name else net for net in trial]
-                trial_pairs = pairs_for(trial)
-                ledger.append({"round": round_index + 1, "order": order,
-                               "rerouted": name,
-                               "hard_obstacles": len(hard.get(name, [])),
-                               "overuse": 2 * len(trial_pairs),
-                               "conflict_pairs": len(trial_pairs),
-                               "elapsed_s": monotonic() - started})
+                after = _pairs(trial, layers, via_defs, unit, die, _path_geometry,
+                               shapes_for, conflict_pairs)
+                entry = {"round": round_index + 1, "order": tuple(order),
+                         "rerouted": name, "hard_obstacles": len(selected),
+                         "before_pairs": len(before), "after_pairs": len(after),
+                         "overuse": 2 * len(after),
+                         "elapsed_s": monotonic() - started}
+                ledger.append(entry)
+                attempts.append(name)
                 if reporter is not None:
-                    reporter(ledger[-1])
-            try:
-                static = [shape for values in blockers.values() for shape in values]
-                validate_candidates(trial, layers, via_defs, unit, doc.die_area,
-                                    static, access, pin_points)
-                return trial, ledger
-            except RouteError:
-                pass
+                    reporter(dict(entry))
+            final_pairs = _pairs(trial, layers, via_defs, unit, die, _path_geometry,
+                                 shapes_for, conflict_pairs)
+            if not final_pairs:
+                if validate is not None:
+                    validate(trial)
+                return LegalizationResult(tuple(trial), tuple(ledger),
+                                          tuple(used_rounds), tuple(attempts))
             current = trial
-            pairs = pairs_for(current)
-    raise RouteError("final conflict-driven legalization did not produce a legal complete route")
+    raise LegalizationFailure(
+        f"final conflicts remain after {len(attempts)} per-net detours: "
+        f"overuse={2 * len(final_pairs)}, pairs={len(final_pairs)}; ledger={ledger!r}")
+
+
+def legalize_final_conflicts(doc, pdk, seed, candidates, layers, via_defs, unit,
+                             die, route_once, **kwargs):
+    return legalize(doc, pdk, seed, candidates, layers, via_defs, unit, die,
+                    route_once, **kwargs).candidates

@@ -843,6 +843,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 negotiation_costs: dict[str, object] | None = None,
                 routing_cache: dict | None = None,
                 soft_routes: dict[str, list] | None = None,
+                conflict_obstacles: dict[str, list] | None = None,
                 only_net: str | None = None,
                 final_candidates: Sequence[RoutedNet] | None = None) -> RouteResult:
     """Route placed DEF on real LEF tracks, pins, OBS and fixed vias.
@@ -1000,6 +1001,14 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     # input's vertical access cannot wall off a lower fanout terminal on a
     # neighbouring instance.  Single-cell vertical slices retain DEF order.
     # This is deterministic constrained-net ordering, not altered connectivity.
+    if conflict_obstacles:
+        # Only actual current counterpart-conflict rectangles are hard.  They
+        # deliberately have no soft flag and therefore use the ordinary A*
+        # hard-obstacle path; unrelated emitted geometry remains negotiated.
+        for shapes in conflict_obstacles.values():
+            for shape in shapes:
+                if shape.layer is not None:
+                    blockers.setdefault(shape.layer, []).append(shape)
     if soft_routes:
         for name, shapes in soft_routes.items():
             for shape in shapes:
