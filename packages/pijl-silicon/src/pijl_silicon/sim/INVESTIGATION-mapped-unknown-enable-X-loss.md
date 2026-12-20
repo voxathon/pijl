@@ -1,0 +1,56 @@
+# Investigation: mapped register-file unknown write-enable loses X (WIP)
+
+Base: exact `main` `e497a1f4d1999447d8dfb26961af83f1ff41d087`, clean worktree at
+start of investigation. `PDK_ROOT=/opt/pdks`; no PDK or frozen artifact changed.
+
+## Reproduction and controls
+
+From `packages/pijl-silicon`, using `PYTHONDONTWRITEBYTECODE=1` and
+`uv run --no-project --with numpy --with pytest`:
+
+* `PYTHONPATH=src python -m pytest tests/test_sim.py -m 'not slow' -q --tb=short`
+  -> **66 passed, 62 deselected in 135.29s**.
+* `PYTHONPATH=src:oracle python -m pytest tests/test_sim.py -q --tb=short`
+  -> **1 failed, 127 passed in 1667.40s**.
+* `PYTHONPATH=src:oracle python -m pytest -q --tb=long tests/test_sim.py::test_gf180_register_file_mixed_scalar_stimulus_exact_event_checks`
+  -> **1 failed in 102.44s**.
+
+The live failure is independent of the archived macro_sparecell/isowell work and
+of the resolved disabled-DE ordering failure. The current full run reaches the
+real GF180 v3 mapped register file and observes:
+
+```
+initial write 1 x 0xff:    CLK=0 -> XXXXXXXX; CLK=1 -> 11111111
+subsequent WE=X, WD=0x00:  CLK=0 -> 11111111; CLK=1 -> 11111111  [WRONG]
+required WE=X result:       CLK=0 -> 11111111; CLK=1 -> XXXXXXXX
+```
+
+The post-edge result must be exact X: WE=0 holds `0xff`, while WE=1 writes
+`0x00`; no bit has a common value. X is not a wildcard. Do not weaken this
+expectation.
+
+Additional source-level control on exact main:
+
+```
+tests/test_sim.py::test_real_sky130_enabled_flipflop_preroll_really_captures_zero
+PYTHONPATH=src:oracle ... -q --runxfail
+-> 1 passed in 24.32s
+```
+
+## Current localization / unresolved questions
+
+The packed/scalar precedence itself is not the immediate loss: `MappedDesignSimulator.step`
+expands packed defaults and then reapplies scalar lanes, so `we[0]="X"` reaches
+its mapped net. `step` enumerates a bounded set of X inputs only when the top
+clock is low; on the active `CLK=1` event it calls `_step_resolved` directly.
+The enabled flip-flops are real `gf180mcu_fd_sc_mcu7t5v0__sdffq_1` instances.
+At this failing active edge the first eight unselected-word FF inputs were
+observed as `D=X, SE=0, CLK=1`, with `Q=X`; all events report convergence.
+The selected word nevertheless retains Q=1 instead of joining hold-1/write-0.
+
+Next controls must distinguish (a) decoded unknown-enable/data propagation into
+the selected FF, (b) single real SDFF unknown-select behavior at an active edge,
+and (c) hierarchical state publication/caching. Any product correction needs a
+focused exact-X regression plus known-enable and disabled-enable negative
+controls, the full non-slow suite, and independent different-role ACCEPT before
+merge. This file is evidence only, not READY, a stage claim, or sign-off.
