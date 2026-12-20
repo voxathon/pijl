@@ -582,9 +582,13 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
                 graph_occupancy[resource].add(name)
         resource_overuse = sum(max(0, len(users) - 1)
                                for users in graph_occupancy.values())
+        # ``resources`` is the complete current-candidate snapshot, including
+        # nets retained without an A* call.  ``previous_resources`` contains
+        # only nets rebuilt in this iteration and therefore cannot be used to
+        # classify retained supply (or signal) nets.
         congested.update(name for name in previous_routes
                          if any(len(graph_occupancy[resource]) > 1
-                                for resource in previous_resources[name]))
+                                for resource in resources[name]))
         entry = {"iteration": iteration + 1,
                  "overuse": sum(counts.values()),
                  "conflict_pairs": len(pairs),
@@ -599,7 +603,8 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
         if not pairs:
             # Re-run the production hard route as an independent final gate;
             # no soft candidate is emitted merely because graph demand is 1.
-            hard = _route_once(doc, pdk, seed=seed)
+            hard = _route_once(doc, pdk, seed=seed,
+                               final_candidates=candidates)
             return Result(doc, list(hard.nets), layers,
                           hard.metrics["wirelength_dbu"],
                           hard.metrics["via_count"], report)
@@ -652,12 +657,44 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
 
 def validate_candidates(candidates, layers, via_defs, unit, die, blockers,
                         access, pin_points):
-    """Replay every exact candidate edge with every other net hard."""
+    """Validate the exact emitted geometry with every foreign net hard.
+
+    Calling ``route_two(a, b)`` alone is not a gate: it could find a detour
+    while the stored straight segment is illegal.  Here every candidate shape
+    is itself checked against all static and other-net rectangles using the
+    same spacing predicate as detailed routing.  Terminal-contained portions
+    retain only the ordinary source access exemption.
+    """
     from . import _path_geometry, RouteError, _connectivity
-    from .grid import route_two
     all_geometry = {net.name: _path_geometry(net, layers, via_defs, unit, die)
                     for net in candidates}
     for net in candidates:
+        foreign = list(blockers) + [shape for name, shapes in all_geometry.items()
+                                    if name != net.name for shape in shapes]
+        for shape in all_geometry[net.name]:
+            if shape.layer is None:
+                continue
+            model = next(layer for layer in layers if layer.index == shape.layer)
+            spacing = max(0, round(model.spacing * unit))
+            raw = shape.box
+            for other in foreign:
+                # Both routed and static LEF pin shapes carry ownership.
+                # Same-net static access is legal; the subsequent hard replay
+                # retains the exact terminal-contained access exemption.
+                if other.layer != shape.layer or other.net == net.name:
+                    continue
+                box = other.box
+                # Exact wire/via geometry, not a substitute A* path.
+                if (raw[0] < box[2] + spacing and box[0] < raw[2] + spacing
+                        and raw[1] < box[3] + spacing and box[1] < raw[3] + spacing):
+                    raise RouteError(
+                        f"negotiated final emitted-geometry check failed on {net.name}: "
+                        f"{raw} conflicts with {other.net or 'static'} {box}; "
+                        f"layers={shape.layer}/{other.layer} spacing={spacing} unit={unit} "
+                        f"model={model}")
+        # Retain the original hard endpoint/access/via replay as an additional
+        # check.  A successful path never substitutes for the shape checks.
+        from .grid import route_two
         other = [shape for name, shapes in all_geometry.items()
                  if name != net.name for shape in shapes]
         for a, b in zip(net.points, net.points[1:]):
