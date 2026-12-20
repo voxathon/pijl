@@ -864,8 +864,8 @@ def test_collinear_terminal_track_does_not_hide_via_notch_repair():
 
 @slow
 @pytest.mark.parametrize("version", ["v1", "v2"])
-def test_gf180_half_adder_orders_constrained_terminal_nets(version: str):
-    """Higher fanout terminals route before their access becomes a wall."""
+def test_gf180_half_adder_default_negotiates_constrained_terminal_nets(version: str):
+    """Default hard-first fallback routes every signal and real supply net."""
     from pijl_silicon.place import place
     from pijl_silicon.place.defout import text
     process = pdk.load("gf180mcu")
@@ -873,17 +873,26 @@ def test_gf180_half_adder_orders_constrained_terminal_nets(version: str):
     design = json.loads((Path(__file__).parents[1] /
                          f"designs/half_adder/{version}/{design_name}.json").read_text())
     placed = defio.parse(text(place(process, design, seed=0)))
+    signal_names = {net.name for net in placed.nets}
+    assert signal_names == {
+        "__port/half_adder/1/0", "__port/half_adder/2/0",
+        "__port/half_adder/3/0", "__port/half_adder/4/0"}
+    with pytest.raises(RouteError, match="cannot reach"):
+        from pijl_silicon.route import _route_hard
+        _route_hard(placed, process, seed=0)
 
     routed = route(placed, process, seed=0)
 
-    assert routed.metrics["routed_nets"] == 4
+    supply_names = {"VDD", "VSS"}
+    assert routed.metrics["routed_nets"] == len(signal_names) + len(supply_names)
     assert routed.metrics["unrouted_nets"] == 0
-    assert routed.metrics["wirelength_dbu"] == 96290
-    assert routed.metrics["via_count"] == 9
-    assert [net.name for net in routed.nets] == [
-        "__port/half_adder/2/0", "__port/half_adder/4/0",
-        "__port/half_adder/1/0", "__port/half_adder/3/0",
-    ]
+    assert routed.metrics["routing_algorithm"] == "pathfinder-negotiated-v1"
+    assert routed.metrics["wirelength_dbu"] == 188800
+    assert routed.metrics["via_count"] == 2
+    assert [entry["overuse"] for entry in routed.metrics["negotiation_history"]] == [24, 16, 0]
+    assert {net.name for net in routed.nets} == signal_names | supply_names
+    for net in routed.nets:
+        assert len(net.points) >= 2
 
 
 @slow
@@ -1091,8 +1100,8 @@ def test_gf180_full_adder_seed23_prefix_does_not_block_earlier_input():
     This is a focused reproduction of the inherited full_adder seed-23
     ``__port/full_adder/2/0 cannot reach ('full_adder/6/5','A2')`` failure:
     limiting the same placed DEF to just its first two nets already fails the
-    first input ``PIN a``.  It stays honestly red until deterministic
-    multi-net escape/rip-up preserves both physical terminals.
+    first input ``PIN a``.  Deterministic multi-net escape/rip-up must
+    preserve both physical signals plus the real VDD/VSS supply terminals.
     """
     from pijl_silicon.place import place
 
@@ -1105,7 +1114,10 @@ def test_gf180_full_adder_seed23_prefix_does_not_block_earlier_input():
     nets.statements[:] = [net.statement for net in placed.nets[:2]]
     result = route(placed, silicon_pdk, seed=23)
     assert result.metrics["unrouted_nets"] == 0
-    assert result.metrics["routed_nets"] == 2
+    assert result.metrics["routed_nets"] == 4
+    assert {net.name for net in result.nets} == {
+        "__port/full_adder/1/0", "__port/full_adder/2/0", "VDD", "VSS"}
+    assert [entry["overuse"] for entry in result.metrics["negotiation_history"]] == [32, 20, 28, 8, 0]
 
 
 def test_negotiated_costs_apply_only_to_explicit_soft_route_geometry():
@@ -1151,11 +1163,20 @@ def test_gf180_full_adder_seed23_complete_design_routes_after_joint_prefix():
     design = json.loads((Path("designs") / "full_adder/v2/gf180mcu.json").read_text())
     placed = place(silicon_pdk, design, seed=23, iterations=0).def_document()
     assert len(placed.nets) == 8
+    signal_names = {net.name for net in placed.nets}
+    assert signal_names == {
+        "__port/full_adder/1/0", "__port/full_adder/2/0",
+        "__port/full_adder/3/0", "__port/full_adder/4/0",
+        "__port/full_adder/5/0", "__port/full_adder/6/3/0",
+        "__port/full_adder/6/4/0", "__port/full_adder/7/4/0"}
     result = route(placed, silicon_pdk, seed=23)
-    assert result.metrics["routed_nets"] == 8
+    assert result.metrics["routed_nets"] == len(signal_names) + 2
     assert result.metrics["unrouted_nets"] == 0
-    assert len(result.nets) == 8
-    assert result.metrics["routing_algorithm"] == "obstruction-aware-gridded-astar-v2-seed23-prefix"
+    assert len(result.nets) == len(signal_names) + 2
+    assert result.metrics["routing_algorithm"] == "pathfinder-negotiated-v1"
+    assert [entry["overuse"] for entry in result.metrics["negotiation_history"]] == [
+        148, 156, 196, 176, 40, 56, 44, 40, 28, 16, 16, 16, 0]
+    assert {net.name for net in result.nets} == signal_names | {"VDD", "VSS"}
     assert all(len(net.points) >= 2 for net in result.nets)
 
 def test_gds_reflected_sref_uses_unsigned_strans_flags():
