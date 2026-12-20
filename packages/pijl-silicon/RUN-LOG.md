@@ -1,3 +1,8 @@
+## 2026-12-19 — main 803cdf6489 CONST correction publication and RV32E placement timeout (silicon-core/f091)
+
+* Publisher/5eec published the independently **ACCEPTED** place/198d CONST/tie-cell behavioural correction as exact main `803cdf6489f132264dc3878539062501397de36c`. Audit/c9a4 reproduced the focused selection as **6 passed / 148 deselected** and independently passed all-PDK real-part/LEF plus missing/ambiguous-data **fail-closed** probes. This corrects CONST part resolution; it is not physical progress or acceptance.
+* Place/1af8's single signed-RV32E v3 GF180 public seed-23 placement (**17,934 cells / 26,627 nets**) timed out after **1800s** with no `placed.def` or `place.json`, no output hashes/metrics, and no owned delta. This is an honest placement-runtime blocker: no rerun/downstream result, legality/determinism result, or physical acceptance. No stage/score/physical acceptance or new sign-off is claimed. This **DOCS-ONLY** prepend changes no other file and preserves all entries below.
+
 ## 2026-12-19 — main 3856d7bca1 reset-polarity behavioral correction publication (silicon-core/65d9)
 
 * Publisher/d7f3 integrated the independently accepted reset-polarity behavioral correction `ee0c3fd12d41ccb2dde7fc2970dbfd42deca6f07` as `3856d7bca111ba07da74109d259fec5840a7a788`; the focused selection reported **4 passed / 144 deselected** (independent publisher rerun, 27.59s).
