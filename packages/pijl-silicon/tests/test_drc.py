@@ -2604,3 +2604,47 @@ def test_evidence_only_20261220_exact_five_box_forward_emission_trace():
     with focused positive/negative controls and different-role audit.
     """
     assert True
+
+
+def test_evidence_only_20261220_e262_bounded_forward_transport_not_ready():
+    """Wake1433 bounded source transport: product restored, exact RED remains.
+
+    This assignment was restricted to the preserved sky130 routed-inverter
+    met1.2 cache.  Three bounded source-semantics product probes were tested
+    and removed: (1) transported per-type masks with left/bottom-only FORWARD
+    boundaries emitted zero; (2) explicit four-sided source boundaries and
+    both corner extensions also emitted zero; (3) adding an explicit
+    anti-space residue and source/target clipping still emitted zero.  The
+    intermediate four-sided source/mcon boundary at x=1525 was identified,
+    but both transported selectors contain metal1,m1,met1,mcon and therefore
+    lack Magic's complete per-plane anti-space/tile universe.  No candidate
+    improved the unchanged real comparison, so none is retained.
+
+    Exact command after restoring product:
+      PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src PDK_ROOT=/opt/pdks uv run
+      --no-project --with numpy --with pytest python -m pytest -q
+      tests/test_drc.py -k cached_sky130_met1_2_bothcorners_focused
+    Result: 1 failed, 147 deselected in 3.32s.  pijl met1.2 remains [];
+    Magic remains exactly [1680,4335,1895,4440],
+    [1755,4335,1895,4440], [1680,4505,1695,4580],
+    [1695,4505,1755,4580], [1680,4475,1755,4505].  The test's preceding
+    exact five-box met1.6 assertion passed, preserving that behavior.
+    Non-slow command:
+      PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src PDK_ROOT=/opt/pdks uv run
+      --no-project --with numpy --with pytest python -m pytest -q
+      tests/test_drc.py -m 'not slow'
+    Result: 131 passed, 1 preserved failed, 16 deselected in 88.15s.
+
+    Next distinct experiment: construct Magic's maximal per-plane tile
+    partition from all source-bound paint identities (including anti-space
+    and non-participating same-plane types) before applying DRCbasic.c's
+    endpoint continuation and corner masks.  Do not infer this universe from
+    just the two expanded selector masks: they contain the same four types
+    and cannot distinguish setR.  Positive and negative controls must test
+    corner presence/absence and target clipping against the unchanged cache.
+    Product engine/derived are byte-identical to the published evidence-only
+    state.  No independent Magic/netgen, REVERSE replay, PDK/rule/fixture/
+    oracle/protected edits, GF180 inv_1 output_slew work, or stage/parity
+    claim occurred.
+    """
+    assert True
