@@ -2,9 +2,9 @@
   "append_only_of": "sky130-v1",
   "batch": "sky130-v2",
   "family_counts": {
-    "sky130": 19
+    "sky130": 21
   },
-  "fixture_count": 19,
+  "fixture_count": 21,
   "fixtures": [
     {
       "description": "Two area-legal Metal1 shapes have 120 nm spacing; minimum is 140 nm",
@@ -1160,6 +1160,75 @@
       "rule": "capm.1",
       "source_rule": "capm.1",
       "top": "sky130_capm_1_width_v2",
+      "version": 2
+    },
+    {
+      "description": "RDL metal is 9000 nm wide; minimum width is 10000 nm",
+      "family": "sky130",
+      "fixture_id": "SKY130_RDL_1_WIDTH_V2",
+      "gds": "sky130_rdl_1_width_v2.gds",
+      "gds_identities": [
+        [
+          74,
+          20
+        ]
+      ],
+      "gds_sha256": "82185e44ec473565aa88d7be3f3306b49889f44dcd0d0f8e0c36c214236d61b7",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            9000,
+            20000
+          ],
+          "layer": "rdl"
+        }
+      ],
+      "rule": "rdl.1",
+      "source_rule": "rdl.1",
+      "top": "sky130_rdl_1_width_v2",
+      "version": 2
+    },
+    {
+      "description": "Two RDL metal shapes have 9000 nm spacing; minimum is 10000 nm",
+      "family": "sky130",
+      "fixture_id": "SKY130_RDL_2_SPACING_V2",
+      "gds": "sky130_rdl_2_spacing_v2.gds",
+      "gds_identities": [
+        [
+          74,
+          20
+        ],
+        [
+          74,
+          20
+        ]
+      ],
+      "gds_sha256": "ee95e79c9a11f3e35dfa5ca4f6f76063294847724a50631ec084e34e32446b9b",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            10000,
+            20000
+          ],
+          "layer": "rdl"
+        },
+        {
+          "box_nm": [
+            19000,
+            0,
+            29000,
+            20000
+          ],
+          "layer": "rdl"
+        }
+      ],
+      "rule": "rdl.2",
+      "source_rule": "rdl.2",
+      "top": "sky130_rdl_2_spacing_v2",
       "version": 2
     }
   ],

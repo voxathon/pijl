@@ -6,7 +6,7 @@
   },
   "evidence_only": true,
   "family": "sky130",
-  "fixture_count": 19,
+  "fixture_count": 21,
   "fixtures": [
     {
       "exact_box_match": true,
@@ -1228,7 +1228,7 @@
       "intended_magic_source_rule": "dnwell.2",
       "intended_pijl_rule": "dnwell.2",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -1300,7 +1300,7 @@
       "intended_magic_source_rule": "dnwell.3",
       "intended_pijl_rule": "dnwell.3",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -1373,7 +1373,7 @@
       "intended_magic_source_rule": "nwell.1",
       "intended_pijl_rule": "nwell.1",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -1445,7 +1445,7 @@
       "intended_magic_source_rule": "nwell.2a",
       "intended_pijl_rule": "nwell.2a",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -1518,7 +1518,7 @@
       "intended_magic_source_rule": "capm.1",
       "intended_pijl_rule": "capm.1",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -1578,6 +1578,151 @@
             "message": "MiM cap width < %d (capm.1)",
             "rule": "capm.1",
             "value": 900
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "SKY130_RDL_1_WIDTH_V2",
+      "gds": "sky130_rdl_1_width_v2.gds",
+      "gds_sha256": "82185e44ec473565aa88d7be3f3306b49889f44dcd0d0f8e0c36c214236d61b7",
+      "intended_magic_source_rule": "rdl.1",
+      "intended_pijl_rule": "rdl.1",
+      "magic": {
+        "cache": "fresh Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 1800 4000",
+        "gds_sha256": "82185e44ec473565aa88d7be3f3306b49889f44dcd0d0f8e0c36c214236d61b7",
+        "loaded_cell": "sky130_rdl_1_width_v2",
+        "log": "evidence/drc_negative/sky130_v2/logs/sky130_rdl_1_width_v2.magic.log",
+        "log_sha256": "69e6fa8825bd6e858e8d82a542f43a3d44f494c5511d8609af191f66c6f1db06",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 21800 24000",
+        "returncode": 0,
+        "technology": "sky130A",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "9000",
+              "0",
+              "10000",
+              "20000"
+            ],
+            "internal_box": [
+              1800,
+              0,
+              2000,
+              4000
+            ],
+            "message": "RDL width < 2000 (rdl.1)",
+            "reason_id": "rdl.1"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "rdl.1": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "rdl.1": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              9000,
+              0,
+              10000,
+              20000
+            ],
+            "kind": "width",
+            "layers": [
+              "metrdl"
+            ],
+            "limit": 10000,
+            "message": "RDL width < %d (rdl.1)",
+            "rule": "rdl.1",
+            "value": 9000
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "SKY130_RDL_2_SPACING_V2",
+      "gds": "sky130_rdl_2_spacing_v2.gds",
+      "gds_sha256": "ee95e79c9a11f3e35dfa5ca4f6f76063294847724a50631ec084e34e32446b9b",
+      "intended_magic_source_rule": "rdl.2",
+      "intended_pijl_rule": "rdl.2",
+      "magic": {
+        "cache": "fresh Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 5800 4000",
+        "gds_sha256": "ee95e79c9a11f3e35dfa5ca4f6f76063294847724a50631ec084e34e32446b9b",
+        "loaded_cell": "sky130_rdl_2_spacing_v2",
+        "log": "evidence/drc_negative/sky130_v2/logs/sky130_rdl_2_spacing_v2.magic.log",
+        "log_sha256": "829ebfd86af794fd6fd2a9baa2d374559b621c0e77fe2007964c86bf27a12fd1",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 25800 24000",
+        "returncode": 0,
+        "technology": "sky130A",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "19000",
+              "0",
+              "20000",
+              "20000"
+            ],
+            "internal_box": [
+              3800,
+              0,
+              4000,
+              4000
+            ],
+            "message": "RDL spacing < 2000 (rdl.2)",
+            "reason_id": "rdl.2"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "rdl.2": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "rdl.2": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              19000,
+              0,
+              20000,
+              20000
+            ],
+            "kind": "spacing",
+            "layers": [
+              "metrdl",
+              "metrdl"
+            ],
+            "limit": 10000,
+            "message": "RDL spacing < %d (rdl.2)",
+            "rule": "rdl.2",
+            "value": 9000
           }
         ]
       }

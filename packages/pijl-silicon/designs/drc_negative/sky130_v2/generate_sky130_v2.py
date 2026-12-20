@@ -59,6 +59,8 @@ class Fixture:
 EXTRA_IDENTITIES = {
     "capm": (89, 44),    # CAPM / MiM capacitor marker
     "nsdm": (93, 44),    # N+ implant
+    "psdm": (94, 20),    # P+ implant
+    "rdl": (74, 20),     # RDL metal
 }
 
 
@@ -148,6 +150,13 @@ def fixtures() -> list[Fixture]:
                 "MiM capacitor marker is 900 nm wide with legal Metal3 surround; minimum width is 1000 nm",
                 (rect("m3", 0, 0, 1180, 4280),
                  rect("capm", 140, 140, 1040, 4140))),
+        Fixture("SKY130_RDL_1_WIDTH_V2", "rdl.1", "rdl.1",
+                "RDL metal is 9000 nm wide; minimum width is 10000 nm",
+                (rect("rdl", 0, 0, 9000, 20000),)),
+        Fixture("SKY130_RDL_2_SPACING_V2", "rdl.2", "rdl.2",
+                "Two RDL metal shapes have 9000 nm spacing; minimum is 10000 nm",
+                (rect("rdl", 0, 0, 10000, 20000),
+                 rect("rdl", 19000, 0, 29000, 20000))),
     ]
 
 
