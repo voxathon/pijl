@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+"""Deterministic append-only sky130 version-two one-rule negative fixtures.
+
+Existing v1 fixtures and MANIFEST.json are never read or written here.  Every
+fixture is an integer-nanometre GDS on a 1000 DBU/um grid.  The committed
+manifest binds each fixture to exactly one translated pijl rule and its one
+Magic source reason.  Geometry changes require a new versioned path.
+
+Run from packages/pijl-silicon:
+  PYTHONPATH=src python designs/drc_negative/sky130_v2/generate_sky130_v2.py --check
+"""
+from __future__ import annotations
+
+import argparse
+from dataclasses import asdict, dataclass
+import hashlib
+import json
+from pathlib import Path
+import struct
+import sys
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+sys.path.insert(0, str(ROOT / "src"))
+from pijl_silicon.io import gds
+from pijl_silicon.pdk.layers import named_layers
+
+SCHEMA = "pijl-silicon-drc-negative-manifest/1"
+BATCH = "sky130-v2"
+OUTPUTS = ("MANIFEST_SKY130_V2.json", "SKY130_V2.gds")
+
+
+@dataclass(frozen=True)
+class Rectangle:
+    layer: str
+    box_nm: tuple[int, int, int, int]
+
+
+@dataclass(frozen=True)
+class Fixture:
+    fixture_id: str
+    rule: str
+    source_rule: str
+    description: str
+    rectangles: tuple[Rectangle, ...]
+
+    @property
+    def top(self) -> str:
+        return self.fixture_id.lower()
+
+    @property
+    def gds(self) -> str:
+        return self.top + ".gds"
+
+
+def rect(layer: str, x0: int, y0: int, x1: int, y1: int) -> Rectangle:
+    if not (x1 > x0 and y1 > y0):
+        raise ValueError("empty rectangle")
+    return Rectangle(layer, (x0, y0, x1, y1))
+
+
+def fixtures() -> list[Fixture]:
+    """Previously uncovered isolated core-layer controls."""
+    return [
+        Fixture("SKY130_MET1_2_SPACING_V2", "met1.2", "met1.2",
+                "Two area-legal Metal1 shapes have 120 nm spacing; minimum is 140 nm",
+                (rect("m1", 0, 0, 300, 1000), rect("m1", 420, 0, 720, 1000))),
+        Fixture("SKY130_MET1_6_AREA_V2", "met1.6", "met1.6",
+                "Metal1 shape is 200 x 200 nm and width-legal; minimum area is 83000 nm^2",
+                (rect("m1", 0, 0, 200, 200),)),
+        Fixture("SKY130_MET2_2_SPACING_V2", "met2.2", "met2.2",
+                "Two area-legal Metal2 shapes have 120 nm spacing; minimum is 140 nm",
+                (rect("m2", 0, 0, 300, 1000), rect("m2", 420, 0, 720, 1000))),
+        Fixture("SKY130_MET2_6_AREA_V2", "met2.6", "met2.6",
+                "Metal2 shape is 200 x 200 nm and width-legal; minimum area is 67600 nm^2",
+                (rect("m2", 0, 0, 200, 200),)),
+        Fixture("SKY130_MET3_1_WIDTH_V2", "met3.1", "met3.1",
+                "Metal3 is 280 nm wide and area-legal; minimum width is 300 nm",
+                (rect("m3", 0, 0, 280, 2000),)),
+        Fixture("SKY130_MET3_2_SPACING_V2", "met3.2", "met3.2",
+                "Two area-legal Metal3 shapes have 280 nm spacing; minimum is 300 nm",
+                (rect("m3", 0, 0, 600, 1000), rect("m3", 880, 0, 1480, 1000))),
+        Fixture("SKY130_MET3_6_AREA_V2", "met3.6", "met3.6",
+                "Metal3 shape is 300 x 300 nm and width-legal; minimum area is 240000 nm^2",
+                (rect("m3", 0, 0, 300, 300),)),
+        Fixture("SKY130_MET4_1_WIDTH_V2", "met4.1", "met4.1",
+                "Metal4 is 280 nm wide and area-legal; minimum width is 300 nm",
+                (rect("m4", 0, 0, 280, 2000),)),
+    ]
+
+
+def _record(kind: int, dtype: int = 0, payload: bytes = b"") -> gds.GDSRecord:
+    return gds.GDSRecord(kind, dtype, payload)
+
+
+def _i16(value: int) -> bytes:
+    return struct.pack(">h", value)
+
+
+def _i32_points(points) -> bytes:
+    return b"".join(struct.pack(">ii", x, y) for x, y in points)
+
+
+def render() -> dict[str, bytes]:
+    rows = fixtures()
+    if len(rows) != len({row.fixture_id for row in rows}):
+        raise ValueError("duplicate fixture ID")
+    layer_map = named_layers("sky130")
+    structures = []
+    identities = {}
+    for row in rows:
+        elements = []
+        identities[row.fixture_id] = []
+        for shape in row.rectangles:
+            try:
+                layer, datatype = layer_map[shape.layer]
+            except KeyError as exc:
+                raise ValueError(f"unmapped source layer {shape.layer}") from exc
+            x0, y0, x1, y1 = shape.box_nm
+            points = [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]
+            elements.append(gds.GDSElement([
+                _record(gds.BOUNDARY),
+                _record(gds.LAYER, 2, _i16(layer)),
+                _record(gds.DATATYPE, 2, _i16(datatype)),
+                _record(gds.XY, 3, _i32_points(points)),
+                _record(gds.ENDEL),
+            ]))
+            identities[row.fixture_id].append((layer, datatype))
+        structures.append(gds.GDSStructure(
+            row.top,
+            prefix=[_record(gds.BGNSTR, 1, b"\0" * 24),
+                    _record(gds.STRNAME, 6, row.top.encode("ascii") +
+                            (b"\0" if len(row.top) % 2 else b""))],
+            elements=elements, suffix=[_record(gds.ENDSTR)]))
+    prefix = [
+        _record(gds.HEADER, 2, _i16(600)),
+        _record(gds.BGNLIB, 1, b"\0" * 24),
+        _record(gds.LIBNAME, 6, b"pijl_drc_negative_sky130_v2.lib"),
+        _record(gds.UNITS, 5, gds.encode_real8(0.001) + gds.encode_real8(1e-9)),
+    ]
+    lib = gds.GDSLibrary(prefix=prefix, structures=structures,
+                         suffix=[_record(gds.ENDLIB)])
+    payloads: dict[str, bytes] = {}
+    for row, structure in zip(rows, lib.structures):
+        single = gds.GDSLibrary(prefix=prefix, structures=[structure],
+                                suffix=[_record(gds.ENDLIB)])
+        payloads[row.gds] = gds.dumps(single)
+    manifest = {
+        "schema": SCHEMA,
+        "generator": "designs/drc_negative/sky130_v2/generate_sky130_v2.py",
+        "batch": BATCH,
+        "append_only_of": "sky130-v1",
+        "grid": {"dbu_per_um": 1000, "coordinate_unit": "nm",
+                 "integer_coordinates": True},
+        "policy": {
+            "one_intended_rule_per_fixture": True,
+            "geometry_changes_require_new_version": True,
+            "magic_style": "drc(full)",
+            "magic_variant": "sky130A",
+            "acceptance": "pijl has exactly one violation of the named deck statement; Magic has exactly one violation of the named source reason with the same box",
+            "evidence_only": True,
+            "proctor_signoff": False,
+        },
+        "fixture_count": len(rows),
+        "family_counts": {"sky130": len(rows)},
+        "fixtures": [{
+            "fixture_id": row.fixture_id, "version": 2, "family": "sky130",
+            "top": row.top, "gds": row.gds,
+            "gds_sha256": hashlib.sha256(payloads[row.gds]).hexdigest(),
+            "rule": row.rule, "source_rule": row.source_rule,
+            "description": row.description,
+            "rectangles": [asdict(shape) for shape in row.rectangles],
+            "gds_identities": identities[row.fixture_id],
+        } for row in rows],
+    }
+    payloads["MANIFEST_SKY130_V2.json"] = (
+        json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    payloads["SKY130_V2.gds"] = gds.dumps(lib)
+    return payloads
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true",
+                        help="fail if committed bytes differ; never write")
+    args = parser.parse_args(argv)
+    failed = []
+    for name, data in sorted(render().items()):
+        path = HERE / name
+        if args.check:
+            if not path.is_file() or path.read_bytes() != data:
+                failed.append(name)
+        else:
+            path.write_bytes(data)
+    if failed:
+        print("stale or missing: " + ", ".join(failed), file=sys.stderr)
+        return 1
+    print(json.dumps({"batch": BATCH, "fixtures": len(fixtures()),
+                      "check": args.check}, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

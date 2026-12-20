@@ -1,0 +1,289 @@
+{
+  "append_only_of": "sky130-v1",
+  "batch": "sky130-v2",
+  "family_counts": {
+    "sky130": 8
+  },
+  "fixture_count": 8,
+  "fixtures": [
+    {
+      "description": "Two area-legal Metal1 shapes have 120 nm spacing; minimum is 140 nm",
+      "family": "sky130",
+      "fixture_id": "SKY130_MET1_2_SPACING_V2",
+      "gds": "sky130_met1_2_spacing_v2.gds",
+      "gds_identities": [
+        [
+          68,
+          20
+        ],
+        [
+          68,
+          20
+        ]
+      ],
+      "gds_sha256": "0276a2cbed31a73433457737d6763cd726480aae117eee98e4354539d30db8d0",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            300,
+            1000
+          ],
+          "layer": "m1"
+        },
+        {
+          "box_nm": [
+            420,
+            0,
+            720,
+            1000
+          ],
+          "layer": "m1"
+        }
+      ],
+      "rule": "met1.2",
+      "source_rule": "met1.2",
+      "top": "sky130_met1_2_spacing_v2",
+      "version": 2
+    },
+    {
+      "description": "Metal1 shape is 200 x 200 nm and width-legal; minimum area is 83000 nm^2",
+      "family": "sky130",
+      "fixture_id": "SKY130_MET1_6_AREA_V2",
+      "gds": "sky130_met1_6_area_v2.gds",
+      "gds_identities": [
+        [
+          68,
+          20
+        ]
+      ],
+      "gds_sha256": "18f064bd9e62f546cc2c56864cb542b24a05dc9f425eb55c8b6010d72ccb62da",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            200,
+            200
+          ],
+          "layer": "m1"
+        }
+      ],
+      "rule": "met1.6",
+      "source_rule": "met1.6",
+      "top": "sky130_met1_6_area_v2",
+      "version": 2
+    },
+    {
+      "description": "Two area-legal Metal2 shapes have 120 nm spacing; minimum is 140 nm",
+      "family": "sky130",
+      "fixture_id": "SKY130_MET2_2_SPACING_V2",
+      "gds": "sky130_met2_2_spacing_v2.gds",
+      "gds_identities": [
+        [
+          69,
+          20
+        ],
+        [
+          69,
+          20
+        ]
+      ],
+      "gds_sha256": "4d9b16c3c380a8979cbc136081ba9a170a82458211b4960f8c60bdd9417bfa7a",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            300,
+            1000
+          ],
+          "layer": "m2"
+        },
+        {
+          "box_nm": [
+            420,
+            0,
+            720,
+            1000
+          ],
+          "layer": "m2"
+        }
+      ],
+      "rule": "met2.2",
+      "source_rule": "met2.2",
+      "top": "sky130_met2_2_spacing_v2",
+      "version": 2
+    },
+    {
+      "description": "Metal2 shape is 200 x 200 nm and width-legal; minimum area is 67600 nm^2",
+      "family": "sky130",
+      "fixture_id": "SKY130_MET2_6_AREA_V2",
+      "gds": "sky130_met2_6_area_v2.gds",
+      "gds_identities": [
+        [
+          69,
+          20
+        ]
+      ],
+      "gds_sha256": "7d27c3bd2a01c4b391296502ad41d34e197a06a4dc887e5b4f9a65f187373019",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            200,
+            200
+          ],
+          "layer": "m2"
+        }
+      ],
+      "rule": "met2.6",
+      "source_rule": "met2.6",
+      "top": "sky130_met2_6_area_v2",
+      "version": 2
+    },
+    {
+      "description": "Metal3 is 280 nm wide and area-legal; minimum width is 300 nm",
+      "family": "sky130",
+      "fixture_id": "SKY130_MET3_1_WIDTH_V2",
+      "gds": "sky130_met3_1_width_v2.gds",
+      "gds_identities": [
+        [
+          70,
+          20
+        ]
+      ],
+      "gds_sha256": "e933f3fdcaf3f6cabd8e0441dedcc2dbedf3f8cb176a5bcb817bfcb08bf721cc",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            280,
+            2000
+          ],
+          "layer": "m3"
+        }
+      ],
+      "rule": "met3.1",
+      "source_rule": "met3.1",
+      "top": "sky130_met3_1_width_v2",
+      "version": 2
+    },
+    {
+      "description": "Two area-legal Metal3 shapes have 280 nm spacing; minimum is 300 nm",
+      "family": "sky130",
+      "fixture_id": "SKY130_MET3_2_SPACING_V2",
+      "gds": "sky130_met3_2_spacing_v2.gds",
+      "gds_identities": [
+        [
+          70,
+          20
+        ],
+        [
+          70,
+          20
+        ]
+      ],
+      "gds_sha256": "7856a5ff07b8894535ef8d13eddc5fc4d1f97ac92cdb019ed1be1d09a6870d76",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            600,
+            1000
+          ],
+          "layer": "m3"
+        },
+        {
+          "box_nm": [
+            880,
+            0,
+            1480,
+            1000
+          ],
+          "layer": "m3"
+        }
+      ],
+      "rule": "met3.2",
+      "source_rule": "met3.2",
+      "top": "sky130_met3_2_spacing_v2",
+      "version": 2
+    },
+    {
+      "description": "Metal3 shape is 300 x 300 nm and width-legal; minimum area is 240000 nm^2",
+      "family": "sky130",
+      "fixture_id": "SKY130_MET3_6_AREA_V2",
+      "gds": "sky130_met3_6_area_v2.gds",
+      "gds_identities": [
+        [
+          70,
+          20
+        ]
+      ],
+      "gds_sha256": "7c20c4d502bd04e5bdb226a8a55357c8d3204e0d2a8cf0b3982fc544e3857b09",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            300,
+            300
+          ],
+          "layer": "m3"
+        }
+      ],
+      "rule": "met3.6",
+      "source_rule": "met3.6",
+      "top": "sky130_met3_6_area_v2",
+      "version": 2
+    },
+    {
+      "description": "Metal4 is 280 nm wide and area-legal; minimum width is 300 nm",
+      "family": "sky130",
+      "fixture_id": "SKY130_MET4_1_WIDTH_V2",
+      "gds": "sky130_met4_1_width_v2.gds",
+      "gds_identities": [
+        [
+          71,
+          20
+        ]
+      ],
+      "gds_sha256": "31e952c5b94cbf726d723153b640d2560a203a90f8962547cfc97b62749e311e",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            280,
+            2000
+          ],
+          "layer": "m4"
+        }
+      ],
+      "rule": "met4.1",
+      "source_rule": "met4.1",
+      "top": "sky130_met4_1_width_v2",
+      "version": 2
+    }
+  ],
+  "generator": "designs/drc_negative/sky130_v2/generate_sky130_v2.py",
+  "grid": {
+    "coordinate_unit": "nm",
+    "dbu_per_um": 1000,
+    "integer_coordinates": true
+  },
+  "policy": {
+    "acceptance": "pijl has exactly one violation of the named deck statement; Magic has exactly one violation of the named source reason with the same box",
+    "evidence_only": true,
+    "geometry_changes_require_new_version": true,
+    "magic_style": "drc(full)",
+    "magic_variant": "sky130A",
+    "one_intended_rule_per_fixture": true,
+    "proctor_signoff": false
+  },
+  "schema": "pijl-silicon-drc-negative-manifest/1"
+}
