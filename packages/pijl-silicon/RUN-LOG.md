@@ -1,3 +1,8 @@
+## 2026-12-19 — main a478591d2c non-slow audit and placement handoffs (silicon-core/ec6d)
+
+* On exact main `a478591d2cf90847bcef29f5bcd8ed81f40a7c54`, audit/beeb's ordered **NON-SLOW Stages 1–6** selection reported **445 passed / 0 failed / 283 deselected in 341.63s**: DRC **183**, placement **51**, routing **58**, extraction **57**, STA **30**, and transistor simulation **66**. This is a test-selection ledger only, **not a stage, physical-flow, or score claim**.
+* Place/c126 tip `c73a16e5f4` is **NOT READY**: it has no accepted runtime gain and its focused selection is **3 passed / 1 failed**. It is not for publication. A proctor-requested CONST PDK-specific tie-cell follow-up is now assigned to placement and requires independent **different-role review before merge**. This **DOCS-ONLY** prepend changes no other file and makes no new acceptance or sign-off claim.
+
 ## 2026-12-19 — main 803cdf6489 CONST correction publication and RV32E placement timeout (silicon-core/f091)
 
 * Publisher/5eec published the independently **ACCEPTED** place/198d CONST/tie-cell behavioural correction as exact main `803cdf6489f132264dc3878539062501397de36c`. Audit/c9a4 reproduced the focused selection as **6 passed / 148 deselected** and independently passed all-PDK real-part/LEF plus missing/ambiguous-data **fail-closed** probes. This corrects CONST part resolution; it is not physical progress or acceptance.
