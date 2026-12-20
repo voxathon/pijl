@@ -33,9 +33,20 @@ class DrcLayerMapping(UserDict[str, Any]):
     """Canonical layer mapping plus an auxiliary area-diagnostic tile view."""
 
     def __init__(self, *args: Any, area_tiles: Mapping[str, Any] | None = None,
+                 paint_tiles: Mapping[str, Mapping[str, Any]] | None = None,
                  **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        self.area_tiles = dict(area_tiles or {})
+        auxiliary = dict(area_tiles or {})
+        transported: dict[str, dict[str, Any]] = {}
+        prefix = "__spacing_paint_tiles__:"
+        for key in tuple(auxiliary):
+            if not key.startswith(prefix):
+                continue
+            selector, name = json.loads(key[len(prefix):])
+            transported.setdefault(selector, {})[name] = auxiliary.pop(key)
+        self.area_tiles = auxiliary
+        self.paint_tiles = {selector: {name: parse_rects(rects) for name, rects in tiles.items()}
+                            for selector, tiles in {**transported, **(paint_tiles or {})}.items()}
 
 
 @dataclass(frozen=True)
@@ -674,8 +685,17 @@ def _selector_overlap(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return _merge_layer(_intersect_layers(a, b))
 
 
+# WIP EVIDENCE-ONLY: the per-paint touching_ok path below does not yet
+# implement every Magic DRCbasic.c FORWARD/REVERSE OUTSIDE, BOTHCORNERS
+# extension, and target-clipping case.  The cached sky130 met1.2 five-box
+# comparison remains RED; this is not a source-faithful production fix.
 def check_spacing(rule: Rule, a: np.ndarray, b: np.ndarray,
-                  same: bool) -> list[dict[str, Any]]:
+                  same: bool, *, paint_tiles: Mapping[str, Mapping[str, Any]] | None = None,
+                  ) -> list[dict[str, Any]]:
+    if (rule.qualifier == "touching_ok" and paint_tiles
+            and all(selector in paint_tiles for selector in rule.layers[:2])):
+        return _touching_ok_paint_diagnostics(
+            rule, paint_tiles[rule.layers[0]], paint_tiles[rule.layers[1]])
     shared = _selector_overlap(a, b) if not same else parse_rects([])
     directional = not same and bool(len(shared))
     out: list[dict[str, Any]] = []
