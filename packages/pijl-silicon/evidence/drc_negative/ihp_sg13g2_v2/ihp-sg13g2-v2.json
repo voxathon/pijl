@@ -6,7 +6,7 @@
   },
   "evidence_only": true,
   "family": "ihp-sg13g2",
-  "fixture_count": 13,
+  "fixture_count": 22,
   "fixtures": [
     {
       "exact_box_match": true,
@@ -941,6 +941,659 @@
             "message": "Metal7 width < %d (TM2.a)",
             "rule": "TM2.a",
             "value": 1600
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_PWB_A_WIDTH_V2",
+      "gds": "ihp_pwb_a_width_v2.gds",
+      "gds_sha256": "4f0704493c0975cc4269afe25ebc15034b5d04893d41f46d49d3aa2444cfac31",
+      "intended_magic_source_rule": "PWB.a",
+      "intended_pijl_rule": "PWB.a",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 100 1000",
+        "gds_sha256": "4f0704493c0975cc4269afe25ebc15034b5d04893d41f46d49d3aa2444cfac31",
+        "loaded_cell": "ihp_pwb_a_width_v2",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/logs/ihp_pwb_a_width_v2.magic.log",
+        "log_sha256": "660e39a544053a7d53e5d6644fa6bc780fa11cedb866be773fde753879f4c5e9",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20100 21000",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "500",
+              "0",
+              "620",
+              "5000"
+            ],
+            "internal_box": [
+              100,
+              0,
+              124,
+              1000
+            ],
+            "message": "PWell block width < 124 (PWB.a)",
+            "reason_id": "PWB.a"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "PWB.a": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "PWB.a": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              500,
+              0,
+              620,
+              5000
+            ],
+            "kind": "width",
+            "layers": [
+              "pblock"
+            ],
+            "limit": 620,
+            "message": "PWell block width < %d (PWB.a)",
+            "rule": "PWB.a",
+            "value": 500
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_PWB_A_SPACING_V2",
+      "gds": "ihp_pwb_a_spacing_v2.gds",
+      "gds_sha256": "b08d09243dc2dc3f360481c97d06124b90b9094f1bd49f6d31ef5158bfe3fb44",
+      "intended_magic_source_rule": "PWB.a",
+      "intended_pijl_rule": "PWB.a#2",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 500 200",
+        "gds_sha256": "b08d09243dc2dc3f360481c97d06124b90b9094f1bd49f6d31ef5158bfe3fb44",
+        "loaded_cell": "ihp_pwb_a_spacing_v2",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/logs/ihp_pwb_a_spacing_v2.magic.log",
+        "log_sha256": "55728186c38cee25174564d0d68584006dfe8a97407b2f8f944ed33212ef8e26",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20500 20200",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "1500",
+              "0",
+              "1620",
+              "1000"
+            ],
+            "internal_box": [
+              300,
+              0,
+              324,
+              200
+            ],
+            "message": "PWell block spacing < 124 (PWB.a)",
+            "reason_id": "PWB.a"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "PWB.a": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "PWB.a#2": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              1500,
+              0,
+              1620,
+              1000
+            ],
+            "kind": "spacing",
+            "layers": [
+              "pblock",
+              "pblock"
+            ],
+            "limit": 620,
+            "message": "PWell block spacing < %d (PWB.a)",
+            "rule": "PWB.a#2",
+            "value": 500
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_MFIL_A1_WIDTH_V2",
+      "gds": "ihp_mfil_a1_width_v2.gds",
+      "gds_sha256": "031f654ce475fce64baf23dea08bc57f64d05db971d9af3ff9a969ccd4769776",
+      "intended_magic_source_rule": "MFil.a1",
+      "intended_pijl_rule": "MFil.a1",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 160 600",
+        "gds_sha256": "031f654ce475fce64baf23dea08bc57f64d05db971d9af3ff9a969ccd4769776",
+        "loaded_cell": "ihp_mfil_a1_width_v2",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/logs/ihp_mfil_a1_width_v2.magic.log",
+        "log_sha256": "69eba7d31523ebcba3c66edd4fa996d7748ebda309916e78ffd77a452c8e6407",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20160 20600",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "800",
+              "0",
+              "1000",
+              "3000"
+            ],
+            "internal_box": [
+              160,
+              0,
+              200,
+              600
+            ],
+            "message": "Metal1 fill width < 200 (MFil.a1)",
+            "reason_id": "MFil.a1"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "MFil.a1": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "MFil.a1": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              800,
+              0,
+              1000,
+              3000
+            ],
+            "kind": "width",
+            "layers": [
+              "m1fill"
+            ],
+            "limit": 1000,
+            "message": "Metal1 fill width < %d (MFil.a1)",
+            "rule": "MFil.a1",
+            "value": 800
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_MFIL_B_SPACING_V2",
+      "gds": "ihp_mfil_b_spacing_v2.gds",
+      "gds_sha256": "0a2653ab7d416aee3db1e88245dcb485799cb28e2ae031df5426a1df86140cc8",
+      "intended_magic_source_rule": "MFil.b",
+      "intended_pijl_rule": "MFil.b",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 460 200",
+        "gds_sha256": "0a2653ab7d416aee3db1e88245dcb485799cb28e2ae031df5426a1df86140cc8",
+        "loaded_cell": "ihp_mfil_b_spacing_v2",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/logs/ihp_mfil_b_spacing_v2.magic.log",
+        "log_sha256": "85c91bd4542e5479207233e459411012244a4b103b42f2f3a358f65bf5f2e114",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20460 20200",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "1300",
+              "0",
+              "1420",
+              "1000"
+            ],
+            "internal_box": [
+              260,
+              0,
+              284,
+              200
+            ],
+            "message": "Metal1 fill spacing < 84 (MFil.b)",
+            "reason_id": "MFil.b"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "MFil.b": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "MFil.b": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              1300,
+              0,
+              1420,
+              1000
+            ],
+            "kind": "spacing",
+            "layers": [
+              "m1fill",
+              "m1fill"
+            ],
+            "limit": 420,
+            "message": "Metal1 fill spacing < %d (MFil.b)",
+            "rule": "MFil.b",
+            "value": 300
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_MFIL_C_SPACING_V2",
+      "gds": "ihp_mfil_c_spacing_v2.gds",
+      "gds_sha256": "66a1f7f5e9562ef91eabe6e4fd3a98908c8360b40b8aa8239d328b84e0c4f9f3",
+      "intended_magic_source_rule": "MFil.c",
+      "intended_pijl_rule": "MFil.c",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 600 200",
+        "gds_sha256": "66a1f7f5e9562ef91eabe6e4fd3a98908c8360b40b8aa8239d328b84e0c4f9f3",
+        "loaded_cell": "ihp_mfil_c_spacing_v2",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/logs/ihp_mfil_c_spacing_v2.magic.log",
+        "log_sha256": "8d580430fcec87268cc2f871f81b1c9866ffbb066ab304e33a11edb026418e41",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20600 20200",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "1300",
+              "0",
+              "1420",
+              "1000"
+            ],
+            "internal_box": [
+              260,
+              0,
+              284,
+              200
+            ],
+            "message": "Metal1 fill spacing to Metal1 < 84 (MFil.c)",
+            "reason_id": "MFil.c"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "MFil.c": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "MFil.c": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              1300,
+              0,
+              1420,
+              1000
+            ],
+            "kind": "spacing",
+            "layers": [
+              "m1fill",
+              "allm1,obsm1"
+            ],
+            "limit": 420,
+            "message": "Metal1 fill spacing to Metal1 < %d (MFil.c)",
+            "rule": "MFil.c",
+            "value": 300
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_GFIL_B_WIDTH_V2",
+      "gds": "ihp_gfil_b_width_v2.gds",
+      "gds_sha256": "a1af3d07e77613c328828bbe1b648303ae0ec1ce78152e772b95de568c92ccaa",
+      "intended_magic_source_rule": "GFil.b",
+      "intended_pijl_rule": "GFil.b",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 100 600",
+        "gds_sha256": "a1af3d07e77613c328828bbe1b648303ae0ec1ce78152e772b95de568c92ccaa",
+        "loaded_cell": "ihp_gfil_b_width_v2",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/logs/ihp_gfil_b_width_v2.magic.log",
+        "log_sha256": "0511754597fa0e9acc8eb2adb6551e70e863928f30e0b6a832cbf2fb478dd32f",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20100 20600",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "500",
+              "0",
+              "700",
+              "3000"
+            ],
+            "internal_box": [
+              100,
+              0,
+              140,
+              600
+            ],
+            "message": "Poly fill width < 140 (GFil.b)",
+            "reason_id": "GFil.b"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "GFil.b": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "GFil.b": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              500,
+              0,
+              700,
+              3000
+            ],
+            "kind": "width",
+            "layers": [
+              "polyfill"
+            ],
+            "limit": 700,
+            "message": "Poly fill width < %d (GFil.b)",
+            "rule": "GFil.b",
+            "value": 500
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_GFIL_C_SPACING_V2",
+      "gds": "ihp_gfil_c_spacing_v2.gds",
+      "gds_sha256": "a8d22172e631bf3d13089b73a88eef9aefc326de885484ff8d6acaf0e3407aac",
+      "intended_magic_source_rule": "GFil.c",
+      "intended_pijl_rule": "GFil.c",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 520 200",
+        "gds_sha256": "a8d22172e631bf3d13089b73a88eef9aefc326de885484ff8d6acaf0e3407aac",
+        "loaded_cell": "ihp_gfil_c_spacing_v2",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/logs/ihp_gfil_c_spacing_v2.magic.log",
+        "log_sha256": "8f7992377ff4af7e67f75bf3f0a88683c7d0d976fa10466acef634f47bc6ee16",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20520 20200",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "1600",
+              "0",
+              "1800",
+              "1000"
+            ],
+            "internal_box": [
+              320,
+              0,
+              360,
+              200
+            ],
+            "message": "Poly fill spacing < 160 (GFil.c)",
+            "reason_id": "GFil.c"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "GFil.c": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "GFil.c": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              1600,
+              0,
+              1800,
+              1000
+            ],
+            "kind": "spacing",
+            "layers": [
+              "polyfill",
+              "polyfill"
+            ],
+            "limit": 800,
+            "message": "Poly fill spacing < %d (GFil.c)",
+            "rule": "GFil.c",
+            "value": 600
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_AFIL_A1_WIDTH_V2",
+      "gds": "ihp_afil_a1_width_v2.gds",
+      "gds_sha256": "c8bade29cfc83152985f6d38a098736034eea99893b95d2394d4f687ba68f67a",
+      "intended_magic_source_rule": "AFil.a1",
+      "intended_pijl_rule": "AFil.a1",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 160 600",
+        "gds_sha256": "c8bade29cfc83152985f6d38a098736034eea99893b95d2394d4f687ba68f67a",
+        "loaded_cell": "ihp_afil_a1_width_v2",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/logs/ihp_afil_a1_width_v2.magic.log",
+        "log_sha256": "c61ba7d31ced8128ae9108430b47b4fe23bd05c7e5a360642d09efb773eb3a0b",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20160 20600",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "800",
+              "0",
+              "1000",
+              "3000"
+            ],
+            "internal_box": [
+              160,
+              0,
+              200,
+              600
+            ],
+            "message": "Diff fill width < 200 (AFil.a1)",
+            "reason_id": "AFil.a1"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "AFil.a1": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "AFil.a1": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              800,
+              0,
+              1000,
+              3000
+            ],
+            "kind": "width",
+            "layers": [
+              "difffill"
+            ],
+            "limit": 1000,
+            "message": "Diff fill width < %d (AFil.a1)",
+            "rule": "AFil.a1",
+            "value": 800
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_AFIL_B_SPACING_V2",
+      "gds": "ihp_afil_b_spacing_v2.gds",
+      "gds_sha256": "ea0cc6e625a082e8c32cc0fc02910ee478f46d0bdd5fbf473218099505523279",
+      "intended_magic_source_rule": "AFil.b",
+      "intended_pijl_rule": "AFil.b",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 460 200",
+        "gds_sha256": "ea0cc6e625a082e8c32cc0fc02910ee478f46d0bdd5fbf473218099505523279",
+        "loaded_cell": "ihp_afil_b_spacing_v2",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/logs/ihp_afil_b_spacing_v2.magic.log",
+        "log_sha256": "ae25fc0d9522d715493dcea8445a469b6c53ebd2427d1ccaffeefde3d1f30d56",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20460 20200",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "1300",
+              "0",
+              "1420",
+              "1000"
+            ],
+            "internal_box": [
+              260,
+              0,
+              284,
+              200
+            ],
+            "message": "Diff fill spacing < 84 (AFil.b)",
+            "reason_id": "AFil.b"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "AFil.b": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "AFil.b": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              1300,
+              0,
+              1420,
+              1000
+            ],
+            "kind": "spacing",
+            "layers": [
+              "difffill",
+              "difffill"
+            ],
+            "limit": 420,
+            "message": "Diff fill spacing < %d (AFil.b)",
+            "rule": "AFil.b",
+            "value": 300
           }
         ]
       }

@@ -104,6 +104,36 @@ def fixtures() -> list[Fixture]:
         Fixture("IHP_TM2_A_WIDTH_V2", "TM2.a", "TM2.a",
                 "Top metal2 is 1600 nm wide; minimum is 2000 nm",
                 (rect("m7", 0, 0, 1600, 5000),)),
+        # Batch 3: PWell block source rules (GDS PWELLBLK 46/21).
+        Fixture("IHP_PWB_A_WIDTH_V2", "PWB.a", "PWB.a",
+                "PWell block is 500 nm wide; minimum is 620 nm",
+                (rect("pblock", 0, 0, 500, 5000),)),
+        Fixture("IHP_PWB_A_SPACING_V2", "PWB.a#2", "PWB.a",
+                "Two legal PWell blocks are 500 nm apart; minimum spacing is 620 nm",
+                (rect("pblock", 0, 0, 1000, 1000), rect("pblock", 1500, 0, 2500, 1000))),
+        # Batch 4: Metal1 fill, source MET1FILL GDS 8/22.
+        Fixture("IHP_MFIL_A1_WIDTH_V2", "MFil.a1", "MFil.a1",
+                "Metal1 fill is 800 nm wide; minimum is 1000 nm",
+                (rect("m1fill", 0, 0, 800, 3000),)),
+        Fixture("IHP_MFIL_B_SPACING_V2", "MFil.b", "MFil.b",
+                "Two legal Metal1 fill rectangles are 300 nm apart; minimum spacing is 420 nm",
+                (rect("m1fill", 0, 0, 1000, 1000), rect("m1fill", 1300, 0, 2300, 1000))),
+        Fixture("IHP_MFIL_C_SPACING_V2", "MFil.c", "MFil.c",
+                "Metal1 fill is 300 nm from Metal1; minimum spacing is 420 nm",
+                (rect("m1fill", 0, 0, 1000, 1000), rect("m1", 1300, 0, 3000, 1000))),
+        # Batch 5: poly and diffusion fill, source POLYFILL 5/22 and DIFFFILL 1/22.
+        Fixture("IHP_GFIL_B_WIDTH_V2", "GFil.b", "GFil.b",
+                "Poly fill is 500 nm wide; minimum is 700 nm",
+                (rect("polyfill", 0, 0, 500, 3000),)),
+        Fixture("IHP_GFIL_C_SPACING_V2", "GFil.c", "GFil.c",
+                "Two legal poly fill rectangles are 600 nm apart; minimum spacing is 800 nm",
+                (rect("polyfill", 0, 0, 1000, 1000), rect("polyfill", 1600, 0, 2600, 1000))),
+        Fixture("IHP_AFIL_A1_WIDTH_V2", "AFil.a1", "AFil.a1",
+                "Diffusion fill is 800 nm wide; minimum is 1000 nm",
+                (rect("difffill", 0, 0, 800, 3000),)),
+        Fixture("IHP_AFIL_B_SPACING_V2", "AFil.b", "AFil.b",
+                "Two legal diffusion fill rectangles are 300 nm apart; minimum spacing is 420 nm",
+                (rect("difffill", 0, 0, 1000, 1000), rect("difffill", 1300, 0, 2300, 1000))),
     ]
 
 
@@ -124,7 +154,13 @@ def render() -> dict[str, bytes]:
     ids = [row.fixture_id for row in rows]
     if len(ids) != len(set(ids)):
         raise ValueError("duplicate fixture ID")
-    layer_map = named_layers("ihp-sg13g2")
+    layer_map = dict(named_layers("ihp-sg13g2"))
+    # Fixture-local source layer; production PDK mappings are unchanged.
+    layer_map["pblock"] = (46, 21)  # Magic calma PWELLBLK
+    for name, layer in (("difffill", 1), ("polyfill", 5),
+                        ("m1fill", 8), ("m2fill", 10), ("m3fill", 30),
+                        ("m4fill", 50), ("m5fill", 67)):
+        layer_map[name] = (layer, 22)
     structures = []
     identities: dict[str, list[tuple[int, int]]] = {}
     for row in rows:

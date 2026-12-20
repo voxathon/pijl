@@ -2,9 +2,9 @@
   "append_only_of": "ihp-sg13g2-v1",
   "batch": "ihp-sg13g2-v2",
   "family_counts": {
-    "ihp-sg13g2": 13
+    "ihp-sg13g2": 22
   },
-  "fixture_count": 13,
+  "fixture_count": 22,
   "fixtures": [
     {
       "description": "Deep N-well is 800 nm wide; minimum is 1000 nm; legal nwell encloses dnwell to avoid nmosi.d",
@@ -407,6 +407,323 @@
       "rule": "TM2.a",
       "source_rule": "TM2.a",
       "top": "ihp_tm2_a_width_v2",
+      "version": 2
+    },
+    {
+      "description": "PWell block is 500 nm wide; minimum is 620 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_PWB_A_WIDTH_V2",
+      "gds": "ihp_pwb_a_width_v2.gds",
+      "gds_identities": [
+        [
+          46,
+          21
+        ]
+      ],
+      "gds_sha256": "4f0704493c0975cc4269afe25ebc15034b5d04893d41f46d49d3aa2444cfac31",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            500,
+            5000
+          ],
+          "layer": "pblock"
+        }
+      ],
+      "rule": "PWB.a",
+      "source_rule": "PWB.a",
+      "top": "ihp_pwb_a_width_v2",
+      "version": 2
+    },
+    {
+      "description": "Two legal PWell blocks are 500 nm apart; minimum spacing is 620 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_PWB_A_SPACING_V2",
+      "gds": "ihp_pwb_a_spacing_v2.gds",
+      "gds_identities": [
+        [
+          46,
+          21
+        ],
+        [
+          46,
+          21
+        ]
+      ],
+      "gds_sha256": "b08d09243dc2dc3f360481c97d06124b90b9094f1bd49f6d31ef5158bfe3fb44",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            1000,
+            1000
+          ],
+          "layer": "pblock"
+        },
+        {
+          "box_nm": [
+            1500,
+            0,
+            2500,
+            1000
+          ],
+          "layer": "pblock"
+        }
+      ],
+      "rule": "PWB.a#2",
+      "source_rule": "PWB.a",
+      "top": "ihp_pwb_a_spacing_v2",
+      "version": 2
+    },
+    {
+      "description": "Metal1 fill is 800 nm wide; minimum is 1000 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_MFIL_A1_WIDTH_V2",
+      "gds": "ihp_mfil_a1_width_v2.gds",
+      "gds_identities": [
+        [
+          8,
+          22
+        ]
+      ],
+      "gds_sha256": "031f654ce475fce64baf23dea08bc57f64d05db971d9af3ff9a969ccd4769776",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            800,
+            3000
+          ],
+          "layer": "m1fill"
+        }
+      ],
+      "rule": "MFil.a1",
+      "source_rule": "MFil.a1",
+      "top": "ihp_mfil_a1_width_v2",
+      "version": 2
+    },
+    {
+      "description": "Two legal Metal1 fill rectangles are 300 nm apart; minimum spacing is 420 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_MFIL_B_SPACING_V2",
+      "gds": "ihp_mfil_b_spacing_v2.gds",
+      "gds_identities": [
+        [
+          8,
+          22
+        ],
+        [
+          8,
+          22
+        ]
+      ],
+      "gds_sha256": "0a2653ab7d416aee3db1e88245dcb485799cb28e2ae031df5426a1df86140cc8",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            1000,
+            1000
+          ],
+          "layer": "m1fill"
+        },
+        {
+          "box_nm": [
+            1300,
+            0,
+            2300,
+            1000
+          ],
+          "layer": "m1fill"
+        }
+      ],
+      "rule": "MFil.b",
+      "source_rule": "MFil.b",
+      "top": "ihp_mfil_b_spacing_v2",
+      "version": 2
+    },
+    {
+      "description": "Metal1 fill is 300 nm from Metal1; minimum spacing is 420 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_MFIL_C_SPACING_V2",
+      "gds": "ihp_mfil_c_spacing_v2.gds",
+      "gds_identities": [
+        [
+          8,
+          22
+        ],
+        [
+          8,
+          0
+        ]
+      ],
+      "gds_sha256": "66a1f7f5e9562ef91eabe6e4fd3a98908c8360b40b8aa8239d328b84e0c4f9f3",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            1000,
+            1000
+          ],
+          "layer": "m1fill"
+        },
+        {
+          "box_nm": [
+            1300,
+            0,
+            3000,
+            1000
+          ],
+          "layer": "m1"
+        }
+      ],
+      "rule": "MFil.c",
+      "source_rule": "MFil.c",
+      "top": "ihp_mfil_c_spacing_v2",
+      "version": 2
+    },
+    {
+      "description": "Poly fill is 500 nm wide; minimum is 700 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_GFIL_B_WIDTH_V2",
+      "gds": "ihp_gfil_b_width_v2.gds",
+      "gds_identities": [
+        [
+          5,
+          22
+        ]
+      ],
+      "gds_sha256": "a1af3d07e77613c328828bbe1b648303ae0ec1ce78152e772b95de568c92ccaa",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            500,
+            3000
+          ],
+          "layer": "polyfill"
+        }
+      ],
+      "rule": "GFil.b",
+      "source_rule": "GFil.b",
+      "top": "ihp_gfil_b_width_v2",
+      "version": 2
+    },
+    {
+      "description": "Two legal poly fill rectangles are 600 nm apart; minimum spacing is 800 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_GFIL_C_SPACING_V2",
+      "gds": "ihp_gfil_c_spacing_v2.gds",
+      "gds_identities": [
+        [
+          5,
+          22
+        ],
+        [
+          5,
+          22
+        ]
+      ],
+      "gds_sha256": "a8d22172e631bf3d13089b73a88eef9aefc326de885484ff8d6acaf0e3407aac",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            1000,
+            1000
+          ],
+          "layer": "polyfill"
+        },
+        {
+          "box_nm": [
+            1600,
+            0,
+            2600,
+            1000
+          ],
+          "layer": "polyfill"
+        }
+      ],
+      "rule": "GFil.c",
+      "source_rule": "GFil.c",
+      "top": "ihp_gfil_c_spacing_v2",
+      "version": 2
+    },
+    {
+      "description": "Diffusion fill is 800 nm wide; minimum is 1000 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_AFIL_A1_WIDTH_V2",
+      "gds": "ihp_afil_a1_width_v2.gds",
+      "gds_identities": [
+        [
+          1,
+          22
+        ]
+      ],
+      "gds_sha256": "c8bade29cfc83152985f6d38a098736034eea99893b95d2394d4f687ba68f67a",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            800,
+            3000
+          ],
+          "layer": "difffill"
+        }
+      ],
+      "rule": "AFil.a1",
+      "source_rule": "AFil.a1",
+      "top": "ihp_afil_a1_width_v2",
+      "version": 2
+    },
+    {
+      "description": "Two legal diffusion fill rectangles are 300 nm apart; minimum spacing is 420 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_AFIL_B_SPACING_V2",
+      "gds": "ihp_afil_b_spacing_v2.gds",
+      "gds_identities": [
+        [
+          1,
+          22
+        ],
+        [
+          1,
+          22
+        ]
+      ],
+      "gds_sha256": "ea0cc6e625a082e8c32cc0fc02910ee478f46d0bdd5fbf473218099505523279",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            1000,
+            1000
+          ],
+          "layer": "difffill"
+        },
+        {
+          "box_nm": [
+            1300,
+            0,
+            2300,
+            1000
+          ],
+          "layer": "difffill"
+        }
+      ],
+      "rule": "AFil.b",
+      "source_rule": "AFil.b",
+      "top": "ihp_afil_b_spacing_v2",
       "version": 2
     }
   ],
