@@ -806,3 +806,29 @@ def test_sky130_met1_2_reverse_cookie_source_witness():
         contact_images=geometry.contact_images)
     assert not [v for v in result["violations"] if v["rule"] == "met1.2"]
     assert len([v for v in result["violations"] if v["rule"] == "met1.6"]) == 5
+
+
+def test_sky130_met1_2_reverse_topology_negative_control():
+    """Distinct operands do not themselves authorize duplicate pair boxes.
+
+    The cached five-box mismatch must not be repaired by multiplying the
+    existing canonical pair findings or by treating the second operand as a
+    second independent metal layer.  Both operand tile maps carry the same
+    ordinary metal and MCON partitions.  The shared engine therefore needs
+    directional REVERSE edge cookies with neighbor identities, not a new
+    sky130 spacing statement or a pairwise MCON rule.
+    """
+    source = ROOT / "evidence/route/SKY130_INVERTER_0CC5/fresh/routed.gds"
+    geometry = gds_polygons(load("sky130", Path("/opt/pdks")), source,
+                            deck(), top="inverter")
+    prefix = "__spacing_paint_tiles__:"
+    keys = [k for k in geometry.area_tiles
+            if k.startswith(prefix) and "allm1,*obsm1,m1fill" in k]
+    assert keys
+    assert all("allm1,*obsm1,m1fill" in k for k in keys)
+    assert not any("allm1,*obsm1,m1fill\",\"obsm1" in k for k in keys)
+    assert not any("allm1,*obsm1,m1fill\",\"m1fill" in k for k in keys)
+    # The five Magic findings are not five independent operand pairs.
+    cached = json.loads((source.parent / "full-drc/result.json").read_text())
+    assert sum(v["reason_id"] == "met1.2" for v in cached["violations"]) == 5
+    assert len(keys) == 4
