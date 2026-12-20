@@ -53,10 +53,33 @@ class Fixture:
         return self.top + ".gds"
 
 
+# GDS identities absent from the core named_layers subset but present in the
+# installed sky130A GDS input deck.  These are used only for the new rules that
+# require MiM-cap or diffusion-implant source layers.
+EXTRA_IDENTITIES = {
+    "capm": (89, 44),    # CAPM / MiM capacitor marker
+    "nsdm": (93, 44),    # N+ implant
+}
+
+
 def rect(layer: str, x0: int, y0: int, x1: int, y1: int) -> Rectangle:
     if not (x1 > x0 and y1 > y0):
         raise ValueError("empty rectangle")
     return Rectangle(layer, (x0, y0, x1, y1))
+
+
+def _ntap(x: int, y: int, w: int = 420, h: int = 420) -> tuple[Rectangle, ...]:
+    """Metal-connected N+ tap, DRC-clean except for the surrounding N-well."""
+    cx = x + (w - 170) // 2
+    cy = y + (h - 170) // 2
+    return (
+        rect("diff", x, y, x + w, y + h),
+        rect("nsdm", x, y, x + w, y + h),
+        rect("licon", cx, cy, cx + 170, cy + 170),
+        rect("li1", x, y, x + w, y + h),
+        rect("mcon", cx, cy, cx + 170, cy + 170),
+        rect("m1", x, y, x + w, y + h),
+    )
 
 
 def fixtures() -> list[Fixture]:
@@ -104,6 +127,27 @@ def fixtures() -> list[Fixture]:
         Fixture("SKY130_LI_3_SPACING_V2", "li.3", "li.3",
                 "Two local interconnect shapes have 150 nm spacing; minimum is 170 nm",
                 (rect("li1", 0, 0, 500, 200), rect("li1", 650, 0, 1150, 200))),
+        Fixture("SKY130_DNWELL_2_WIDTH_V2", "dnwell.2", "dnwell.2",
+                "Deep N-well with N-well overlap and tap is 2000 nm wide; minimum is 3000 nm",
+                (rect("dnwell", 400, 400, 2400, 4400),
+                 rect("nwell", 0, 0, 2800, 4800)) + _ntap(1190, 2200)),
+        Fixture("SKY130_DNWELL_3_SPACING_V2", "dnwell.3", "dnwell.3",
+                "Two tapped Deep N-wells have 5500 nm spacing; minimum is 6300 nm",
+                (rect("dnwell", 400, 400, 4400, 4400),
+                 rect("nwell", 0, 0, 4800, 4800)) + _ntap(1990, 2200)
+                + (rect("dnwell", 9900, 400, 13900, 4400),
+                   rect("nwell", 9500, 0, 14300, 4800)) + _ntap(11490, 2200)),
+        Fixture("SKY130_NWELL_1_WIDTH_V2", "nwell.1", "nwell.1",
+                "N-well with a metal-connected N+ tap is 800 nm wide; minimum is 840 nm",
+                (rect("nwell", 0, 0, 800, 3000),) + _ntap(200, 500)),
+        Fixture("SKY130_NWELL_2A_SPACING_V2", "nwell.2a", "nwell.2a",
+                "Two N-wells with metal-connected N+ taps have 1000 nm spacing; minimum is 1270 nm",
+                (rect("nwell", 0, 0, 2000, 3000),) + _ntap(300, 500)
+                + (rect("nwell", 3000, 0, 5000, 3000),) + _ntap(3300, 500)),
+        Fixture("SKY130_CAPM_1_WIDTH_V2", "capm.1", "capm.1",
+                "MiM capacitor marker is 900 nm wide with legal Metal3 surround; minimum width is 1000 nm",
+                (rect("m3", 0, 0, 1180, 4280),
+                 rect("capm", 140, 140, 1040, 4140))),
     ]
 
 
@@ -132,8 +176,11 @@ def render() -> dict[str, bytes]:
         for shape in row.rectangles:
             try:
                 layer, datatype = layer_map[shape.layer]
-            except KeyError as exc:
-                raise ValueError(f"unmapped source layer {shape.layer}") from exc
+            except KeyError:
+                try:
+                    layer, datatype = EXTRA_IDENTITIES[shape.layer]
+                except KeyError as exc:
+                    raise ValueError(f"unmapped source layer {shape.layer}") from exc
             x0, y0, x1, y1 = shape.box_nm
             points = [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]
             elements.append(gds.GDSElement([

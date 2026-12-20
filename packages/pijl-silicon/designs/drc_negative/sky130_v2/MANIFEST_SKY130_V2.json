@@ -2,9 +2,9 @@
   "append_only_of": "sky130-v1",
   "batch": "sky130-v2",
   "family_counts": {
-    "sky130": 14
+    "sky130": 19
   },
-  "fixture_count": 14,
+  "fixture_count": 19,
   "fixtures": [
     {
       "description": "Two area-legal Metal1 shapes have 120 nm spacing; minimum is 140 nm",
@@ -474,6 +474,692 @@
       "rule": "li.3",
       "source_rule": "li.3",
       "top": "sky130_li_3_spacing_v2",
+      "version": 2
+    },
+    {
+      "description": "Deep N-well with N-well overlap and tap is 2000 nm wide; minimum is 3000 nm",
+      "family": "sky130",
+      "fixture_id": "SKY130_DNWELL_2_WIDTH_V2",
+      "gds": "sky130_dnwell_2_width_v2.gds",
+      "gds_identities": [
+        [
+          64,
+          18
+        ],
+        [
+          64,
+          20
+        ],
+        [
+          65,
+          20
+        ],
+        [
+          93,
+          44
+        ],
+        [
+          66,
+          44
+        ],
+        [
+          67,
+          20
+        ],
+        [
+          67,
+          44
+        ],
+        [
+          68,
+          20
+        ]
+      ],
+      "gds_sha256": "5df8c078d31938dd11823cf0576441438452fcd3cb89dc74ed40250f543a6cf0",
+      "rectangles": [
+        {
+          "box_nm": [
+            400,
+            400,
+            2400,
+            4400
+          ],
+          "layer": "dnwell"
+        },
+        {
+          "box_nm": [
+            0,
+            0,
+            2800,
+            4800
+          ],
+          "layer": "nwell"
+        },
+        {
+          "box_nm": [
+            1190,
+            2200,
+            1610,
+            2620
+          ],
+          "layer": "diff"
+        },
+        {
+          "box_nm": [
+            1190,
+            2200,
+            1610,
+            2620
+          ],
+          "layer": "nsdm"
+        },
+        {
+          "box_nm": [
+            1315,
+            2325,
+            1485,
+            2495
+          ],
+          "layer": "licon"
+        },
+        {
+          "box_nm": [
+            1190,
+            2200,
+            1610,
+            2620
+          ],
+          "layer": "li1"
+        },
+        {
+          "box_nm": [
+            1315,
+            2325,
+            1485,
+            2495
+          ],
+          "layer": "mcon"
+        },
+        {
+          "box_nm": [
+            1190,
+            2200,
+            1610,
+            2620
+          ],
+          "layer": "m1"
+        }
+      ],
+      "rule": "dnwell.2",
+      "source_rule": "dnwell.2",
+      "top": "sky130_dnwell_2_width_v2",
+      "version": 2
+    },
+    {
+      "description": "Two tapped Deep N-wells have 5500 nm spacing; minimum is 6300 nm",
+      "family": "sky130",
+      "fixture_id": "SKY130_DNWELL_3_SPACING_V2",
+      "gds": "sky130_dnwell_3_spacing_v2.gds",
+      "gds_identities": [
+        [
+          64,
+          18
+        ],
+        [
+          64,
+          20
+        ],
+        [
+          65,
+          20
+        ],
+        [
+          93,
+          44
+        ],
+        [
+          66,
+          44
+        ],
+        [
+          67,
+          20
+        ],
+        [
+          67,
+          44
+        ],
+        [
+          68,
+          20
+        ],
+        [
+          64,
+          18
+        ],
+        [
+          64,
+          20
+        ],
+        [
+          65,
+          20
+        ],
+        [
+          93,
+          44
+        ],
+        [
+          66,
+          44
+        ],
+        [
+          67,
+          20
+        ],
+        [
+          67,
+          44
+        ],
+        [
+          68,
+          20
+        ]
+      ],
+      "gds_sha256": "6521968d9c25b9d82d5d9488c01af78df61430483b086c1af0d8afeecf5665d3",
+      "rectangles": [
+        {
+          "box_nm": [
+            400,
+            400,
+            4400,
+            4400
+          ],
+          "layer": "dnwell"
+        },
+        {
+          "box_nm": [
+            0,
+            0,
+            4800,
+            4800
+          ],
+          "layer": "nwell"
+        },
+        {
+          "box_nm": [
+            1990,
+            2200,
+            2410,
+            2620
+          ],
+          "layer": "diff"
+        },
+        {
+          "box_nm": [
+            1990,
+            2200,
+            2410,
+            2620
+          ],
+          "layer": "nsdm"
+        },
+        {
+          "box_nm": [
+            2115,
+            2325,
+            2285,
+            2495
+          ],
+          "layer": "licon"
+        },
+        {
+          "box_nm": [
+            1990,
+            2200,
+            2410,
+            2620
+          ],
+          "layer": "li1"
+        },
+        {
+          "box_nm": [
+            2115,
+            2325,
+            2285,
+            2495
+          ],
+          "layer": "mcon"
+        },
+        {
+          "box_nm": [
+            1990,
+            2200,
+            2410,
+            2620
+          ],
+          "layer": "m1"
+        },
+        {
+          "box_nm": [
+            9900,
+            400,
+            13900,
+            4400
+          ],
+          "layer": "dnwell"
+        },
+        {
+          "box_nm": [
+            9500,
+            0,
+            14300,
+            4800
+          ],
+          "layer": "nwell"
+        },
+        {
+          "box_nm": [
+            11490,
+            2200,
+            11910,
+            2620
+          ],
+          "layer": "diff"
+        },
+        {
+          "box_nm": [
+            11490,
+            2200,
+            11910,
+            2620
+          ],
+          "layer": "nsdm"
+        },
+        {
+          "box_nm": [
+            11615,
+            2325,
+            11785,
+            2495
+          ],
+          "layer": "licon"
+        },
+        {
+          "box_nm": [
+            11490,
+            2200,
+            11910,
+            2620
+          ],
+          "layer": "li1"
+        },
+        {
+          "box_nm": [
+            11615,
+            2325,
+            11785,
+            2495
+          ],
+          "layer": "mcon"
+        },
+        {
+          "box_nm": [
+            11490,
+            2200,
+            11910,
+            2620
+          ],
+          "layer": "m1"
+        }
+      ],
+      "rule": "dnwell.3",
+      "source_rule": "dnwell.3",
+      "top": "sky130_dnwell_3_spacing_v2",
+      "version": 2
+    },
+    {
+      "description": "N-well with a metal-connected N+ tap is 800 nm wide; minimum is 840 nm",
+      "family": "sky130",
+      "fixture_id": "SKY130_NWELL_1_WIDTH_V2",
+      "gds": "sky130_nwell_1_width_v2.gds",
+      "gds_identities": [
+        [
+          64,
+          20
+        ],
+        [
+          65,
+          20
+        ],
+        [
+          93,
+          44
+        ],
+        [
+          66,
+          44
+        ],
+        [
+          67,
+          20
+        ],
+        [
+          67,
+          44
+        ],
+        [
+          68,
+          20
+        ]
+      ],
+      "gds_sha256": "7c82490b7f20090a1b0aaaea4a13bf005446a9f84728424337bde3881c9ba5e5",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            800,
+            3000
+          ],
+          "layer": "nwell"
+        },
+        {
+          "box_nm": [
+            200,
+            500,
+            620,
+            920
+          ],
+          "layer": "diff"
+        },
+        {
+          "box_nm": [
+            200,
+            500,
+            620,
+            920
+          ],
+          "layer": "nsdm"
+        },
+        {
+          "box_nm": [
+            325,
+            625,
+            495,
+            795
+          ],
+          "layer": "licon"
+        },
+        {
+          "box_nm": [
+            200,
+            500,
+            620,
+            920
+          ],
+          "layer": "li1"
+        },
+        {
+          "box_nm": [
+            325,
+            625,
+            495,
+            795
+          ],
+          "layer": "mcon"
+        },
+        {
+          "box_nm": [
+            200,
+            500,
+            620,
+            920
+          ],
+          "layer": "m1"
+        }
+      ],
+      "rule": "nwell.1",
+      "source_rule": "nwell.1",
+      "top": "sky130_nwell_1_width_v2",
+      "version": 2
+    },
+    {
+      "description": "Two N-wells with metal-connected N+ taps have 1000 nm spacing; minimum is 1270 nm",
+      "family": "sky130",
+      "fixture_id": "SKY130_NWELL_2A_SPACING_V2",
+      "gds": "sky130_nwell_2a_spacing_v2.gds",
+      "gds_identities": [
+        [
+          64,
+          20
+        ],
+        [
+          65,
+          20
+        ],
+        [
+          93,
+          44
+        ],
+        [
+          66,
+          44
+        ],
+        [
+          67,
+          20
+        ],
+        [
+          67,
+          44
+        ],
+        [
+          68,
+          20
+        ],
+        [
+          64,
+          20
+        ],
+        [
+          65,
+          20
+        ],
+        [
+          93,
+          44
+        ],
+        [
+          66,
+          44
+        ],
+        [
+          67,
+          20
+        ],
+        [
+          67,
+          44
+        ],
+        [
+          68,
+          20
+        ]
+      ],
+      "gds_sha256": "8a30426df8856baf4bb305c3dd1acf46b893763dfc4fe6051fdb0e151738c8fe",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            2000,
+            3000
+          ],
+          "layer": "nwell"
+        },
+        {
+          "box_nm": [
+            300,
+            500,
+            720,
+            920
+          ],
+          "layer": "diff"
+        },
+        {
+          "box_nm": [
+            300,
+            500,
+            720,
+            920
+          ],
+          "layer": "nsdm"
+        },
+        {
+          "box_nm": [
+            425,
+            625,
+            595,
+            795
+          ],
+          "layer": "licon"
+        },
+        {
+          "box_nm": [
+            300,
+            500,
+            720,
+            920
+          ],
+          "layer": "li1"
+        },
+        {
+          "box_nm": [
+            425,
+            625,
+            595,
+            795
+          ],
+          "layer": "mcon"
+        },
+        {
+          "box_nm": [
+            300,
+            500,
+            720,
+            920
+          ],
+          "layer": "m1"
+        },
+        {
+          "box_nm": [
+            3000,
+            0,
+            5000,
+            3000
+          ],
+          "layer": "nwell"
+        },
+        {
+          "box_nm": [
+            3300,
+            500,
+            3720,
+            920
+          ],
+          "layer": "diff"
+        },
+        {
+          "box_nm": [
+            3300,
+            500,
+            3720,
+            920
+          ],
+          "layer": "nsdm"
+        },
+        {
+          "box_nm": [
+            3425,
+            625,
+            3595,
+            795
+          ],
+          "layer": "licon"
+        },
+        {
+          "box_nm": [
+            3300,
+            500,
+            3720,
+            920
+          ],
+          "layer": "li1"
+        },
+        {
+          "box_nm": [
+            3425,
+            625,
+            3595,
+            795
+          ],
+          "layer": "mcon"
+        },
+        {
+          "box_nm": [
+            3300,
+            500,
+            3720,
+            920
+          ],
+          "layer": "m1"
+        }
+      ],
+      "rule": "nwell.2a",
+      "source_rule": "nwell.2a",
+      "top": "sky130_nwell_2a_spacing_v2",
+      "version": 2
+    },
+    {
+      "description": "MiM capacitor marker is 900 nm wide with legal Metal3 surround; minimum width is 1000 nm",
+      "family": "sky130",
+      "fixture_id": "SKY130_CAPM_1_WIDTH_V2",
+      "gds": "sky130_capm_1_width_v2.gds",
+      "gds_identities": [
+        [
+          70,
+          20
+        ],
+        [
+          89,
+          44
+        ]
+      ],
+      "gds_sha256": "041ee232c53f966f5cff219b1c326f6df0ae97cdee5973da3e2764cce5ab789f",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            1180,
+            4280
+          ],
+          "layer": "m3"
+        },
+        {
+          "box_nm": [
+            140,
+            140,
+            1040,
+            4140
+          ],
+          "layer": "capm"
+        }
+      ],
+      "rule": "capm.1",
+      "source_rule": "capm.1",
+      "top": "sky130_capm_1_width_v2",
       "version": 2
     }
   ],
