@@ -1,0 +1,100 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: * independent ngspice gf180mcu gf180mcu_fd_sc_mcu7t5v0__icgtp_1 persistent transient observations
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+xdut.net50                           0.0132195
+te                                           0
+vss                                          0
+vpw                                          0
+e                                            0
+xdut.nck                           2.10724e-08
+clk                                        1.8
+q                                  1.39312e-08
+xdut.d3                                    1.8
+vdd                                        1.8
+xdut.net58                                 1.8
+vnw                                        1.8
+xdut.net61                                 1.8
+xdut.ck                                    1.8
+xdut.net53                                 1.8
+xdut.net033                            1.26639
+xdut.qd                            2.07963e-08
+xdut.xi85-net6                         1.26893
+xdut.net062                                1.8
+vte#branch                                   0
+ve#branch                                    0
+vclk#branch                                  0
+vvss#branch                        6.01979e-12
+vvpw#branch                        1.24018e-11
+vvnw#branch                       -5.66561e-12
+vvdd#branch                        -1.2756e-11
+
+ Reference value :  3.00329e-07
+No. of Data Rows : 193
+SEQ_0_0_BEGIN
+m_0_0_0             =  1.393122e-08
+m_0_0_1             =  1.800000e+00
+m_0_0_2             =  2.079630e-08
+m_0_0_3             =  1.800000e+00
+m_0_0_4             =  1.321948e-02
+m_0_0_5             =  1.800000e+00
+m_0_0_6             =  1.800000e+00
+m_0_0_7             =  1.266388e+00
+m_0_0_8             =  1.800000e+00
+SEQ_0_0_END
+SEQ_1_0_BEGIN
+m_1_0_0             =  -1.643482e-06
+m_1_0_1             =  1.800011e+00
+m_1_0_2             =  -1.130333e-06
+m_1_0_3             =  1.799999e+00
+m_1_0_4             =  5.578965e-04
+m_1_0_5             =  2.175354e+00
+m_1_0_6             =  1.799995e+00
+m_1_0_7             =  1.266397e+00
+m_1_0_8             =  1.800019e+00
+SEQ_1_0_END
+SEQ_2_0_BEGIN
+m_2_0_0             =  3.270416e-05
+m_2_0_1             =  1.798333e+00
+m_2_0_2             =  -3.606852e-04
+m_2_0_3             =  1.799970e+00
+m_2_0_4             =  1.145114e+00
+m_2_0_5             =  1.798454e+00
+m_2_0_6             =  1.800045e+00
+m_2_0_7             =  7.703642e-01
+m_2_0_8             =  1.799760e+00
+SEQ_2_0_END
+SEQ_3_0_BEGIN
+m_3_0_0             =  2.790896e-05
+m_3_0_1             =  1.799817e+00
+m_3_0_2             =  -8.984126e-05
+m_3_0_3             =  1.799992e+00
+m_3_0_4             =  8.171491e-01
+m_3_0_5             =  1.800044e+00
+m_3_0_6             =  1.799887e+00
+m_3_0_7             =  1.265487e+00
+m_3_0_8             =  1.799729e+00
+SEQ_3_0_END
+SEQ_4_0_BEGIN
+m_4_0_0             =  2.657770e-05
+m_4_0_1             =  1.798832e+00
+m_4_0_2             =  -2.615525e-04
+m_4_0_3             =  1.799977e+00
+m_4_0_4             =  1.168331e+00
+m_4_0_5             =  1.798607e+00
+m_4_0_6             =  1.799991e+00
+m_4_0_7             =  7.699527e-01
+m_4_0_8             =  1.799769e+00
+SEQ_4_0_END
+ngspice-44.2 done
