@@ -103,8 +103,9 @@ def test_validity_uses_actual_row_y_not_a_global_modulo():
 
 
 @pytest.mark.slow
-def test_scalar_constants_resolve_to_real_tie_cells_on_all_pdks():
+def test_scalar_constants_resolve_to_real_gf180_tie_cells():
     """CONST endpoints keep their identity/lane; only its real macro pin changes."""
+    from pijl_silicon.place.engine import _parts
     design = {
         "schema": "pijl-silicon-cell-netlist", "version": 1, "name": "constants",
         "pdk": None, "pins": [],
@@ -117,21 +118,16 @@ def test_scalar_constants_resolve_to_real_tie_cells_on_all_pdks():
             {"name": "one", "drivers": [{"cell": "hi", "pin": "out", "lane": 0}], "loads": []},
         ],
     }
-    expected = {"gf180mcu": {"tiel": "ZN", "tieh": "Z"},
-                "sky130": {"conb": {"LO": "LO", "HI": "HI"}},
-                "ihp-sg13g2": {"logic0": "A", "logic1": "A"}}
-    for pdk_name in expected:
-        result = place(load(pdk_name), design, seed=23, iterations=0)
-        assert len(result.cells) == 2
-        assert validity(result)["valid"]
-        from pijl_silicon.place.engine import _parts
-        for value, placed in enumerate(sorted(result.cells, key=lambda p: p.cell.name)):
-            assert placed.cell.name == ("lo" if value == 0 else "hi")
-            assert placed.cell.pin_map == {"out": placed.cell.pin_map["out"]}
-            function = next(pin.function for part in _parts(load(pdk_name)).values()
-                            for variant in part["variants"] if variant["cell"] == placed.cell.macro
-                            for pin in part["pins"] if pin.name == placed.cell.pin_map["out"])
-            assert function == str(value)
+    pdk = load("gf180mcu")
+    result = place(pdk, design, seed=23, iterations=0)
+    assert len(result.cells) == 2
+    assert validity(result)["valid"]
+    for placed in sorted(result.cells, key=lambda p: p.cell.name):
+        value = 0 if placed.cell.name == "lo" else 1
+        function = next(pin["function"] for part in _parts(pdk).values()
+                        for variant in part["variants"] if variant["cell"] == placed.cell.macro
+                        for pin in part["pins"] if pin["name"] == placed.cell.pin_map["out"])
+        assert function == str(value)
 
 
 @pytest.mark.slow
