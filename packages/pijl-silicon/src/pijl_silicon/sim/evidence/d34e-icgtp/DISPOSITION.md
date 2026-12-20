@@ -50,3 +50,38 @@ in 5.85 s. Probe script is additive evidence/debugging only; no product,
 oracle, PDK, frozen/protected or strict-comparator edits. No WE=X semantics,
 unknown/Z propagation or prior evidence altered. Different-role review is
 required before any publication.
+
+## Opposite-state and preconditioned controls
+
+`opposite_state.py` generates three independently executed real-model decks and
+retains their raw output. Ordinary operating point selects `net53=1.8`, `Q=0`;
+`.ic net53=0` remains at `net53=1.284855e-7 V`, `Q=1.8 V`; `.ic net53=1.8`
+remains at `net53=1.8 V`, `Q=1.392962e-8 V`. Both binary switch branches are
+therefore physically reachable. Selecting ordinary-op zero as a general engine
+power-up rule would be source-unfaithful and would erase required X behavior.
+No such correction was made.
+
+`preconditioned_probe.py` prepends one 100 ns `CLK=0,E=0,TE=0` event to the
+original five-event sequence. This is not a reset invented for the cell: it is
+the transparent input-latch phase required by the physical clock-gating latch.
+The independently valid ngspice run and unchanged strict comparator give
+**54 samples, 12 mismatches**, but **all 24 Q/net53/QD/d3 samples agree**.
+Q is `0` at all six samples; net53/QD/d3 hold `1/0/1` at all six samples.
+The remaining 12 mismatches are net50 (6), net033 (5), and net61 (1), all
+intermediate/floating analog classifications, not the reported storage/public-Q
+failure. Their thresholds remain 0.36/1.44 V and are not weakened.
+
+### Disposition: EVIDENCE-ONLY, NOT READY
+
+The high-phase power-up difference is an analog operating-point versus explicit
+unknown-storage semantic, not an established simulator correction. The next
+precise semantic is **do not default an unknown cross-coupled storage loop to
+ngspice's ordinary operating point**; provide a known low-clock precondition
+(or explicit state) when a deterministic gate result is required. Keep raw-high
+power-up X and the preconditioned result deterministic. The remaining open
+candidate semantics are analog mid-rail/floating-node classification, outside
+this bounded correction; no parity is claimed for those nodes.
+
+Full non-slow product tests are rerun for this evidence-only handoff. No engine,
+netlist, oracle, PDK, fixture, frozen score, RV32E, or sign-off file changed.
+Different-role audit is required before publication.

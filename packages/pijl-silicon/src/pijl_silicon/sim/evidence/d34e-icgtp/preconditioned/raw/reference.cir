@@ -1,0 +1,87 @@
+* independent ngspice gf180mcu gf180mcu_fd_sc_mcu7t5v0__icgtp_1 persistent transient observations
+* ordinary operating-point initialization; no uic or supplied .ic
+* settled logic samples only, not delay or waveform agreement
+.include /opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/ngspice/design.ngspice
+.lib /opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/ngspice/sm141064.ngspice typical
+.include /opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice
+XDUT CLK E TE Q VDD VNW VPW VSS gf180mcu_fd_sc_mcu7t5v0__icgtp_1
+VVDD VDD 0 1.8
+VVNW VNW 0 1.8
+VVPW VPW 0 0
+VVSS VSS 0 0
+VCLK CLK 0 PWL(0 0 9.9999999999999995e-08 0 1.00001e-07 1.8 2.9999999999999999e-07 1.8 3.0000099999999996e-07 0 3.9999999999999998e-07 0 4.0000099999999996e-07 1.8 4.9999999999999998e-07 1.8 5.00001e-07 0 5.9999999999999997e-07 0)
+VE E 0 PWL(0 0 1.9999999999999999e-07 0 2.0000099999999999e-07 1.8 2.9999999999999999e-07 1.8 3.0000099999999996e-07 0 5.9999999999999997e-07 0)
+VTE TE 0 PWL(0 0 5.9999999999999997e-07 0)
+.tran 5.0000000000000001e-09 5.9999999999999997e-07 0 5.0000000000000001e-09
+.control
+set noaskquit
+run
+echo SEQ_0_0_BEGIN
+meas tran M_0_0_0 FIND v(Q) AT=8.0000000000000002e-08
+meas tran M_0_0_1 FIND v(xdut.net53) AT=8.0000000000000002e-08
+meas tran M_0_0_2 FIND v(xdut.QD) AT=8.0000000000000002e-08
+meas tran M_0_0_3 FIND v(xdut.d3) AT=8.0000000000000002e-08
+meas tran M_0_0_4 FIND v(xdut.net50) AT=8.0000000000000002e-08
+meas tran M_0_0_5 FIND v(xdut.net61) AT=8.0000000000000002e-08
+meas tran M_0_0_6 FIND v(xdut.net58) AT=8.0000000000000002e-08
+meas tran M_0_0_7 FIND v(xdut.net033) AT=8.0000000000000002e-08
+meas tran M_0_0_8 FIND v(xdut.net062) AT=8.0000000000000002e-08
+echo SEQ_0_0_END
+echo SEQ_1_0_BEGIN
+meas tran M_1_0_0 FIND v(Q) AT=1.8e-07
+meas tran M_1_0_1 FIND v(xdut.net53) AT=1.8e-07
+meas tran M_1_0_2 FIND v(xdut.QD) AT=1.8e-07
+meas tran M_1_0_3 FIND v(xdut.d3) AT=1.8e-07
+meas tran M_1_0_4 FIND v(xdut.net50) AT=1.8e-07
+meas tran M_1_0_5 FIND v(xdut.net61) AT=1.8e-07
+meas tran M_1_0_6 FIND v(xdut.net58) AT=1.8e-07
+meas tran M_1_0_7 FIND v(xdut.net033) AT=1.8e-07
+meas tran M_1_0_8 FIND v(xdut.net062) AT=1.8e-07
+echo SEQ_1_0_END
+echo SEQ_2_0_BEGIN
+meas tran M_2_0_0 FIND v(Q) AT=2.7999999999999997e-07
+meas tran M_2_0_1 FIND v(xdut.net53) AT=2.7999999999999997e-07
+meas tran M_2_0_2 FIND v(xdut.QD) AT=2.7999999999999997e-07
+meas tran M_2_0_3 FIND v(xdut.d3) AT=2.7999999999999997e-07
+meas tran M_2_0_4 FIND v(xdut.net50) AT=2.7999999999999997e-07
+meas tran M_2_0_5 FIND v(xdut.net61) AT=2.7999999999999997e-07
+meas tran M_2_0_6 FIND v(xdut.net58) AT=2.7999999999999997e-07
+meas tran M_2_0_7 FIND v(xdut.net033) AT=2.7999999999999997e-07
+meas tran M_2_0_8 FIND v(xdut.net062) AT=2.7999999999999997e-07
+echo SEQ_2_0_END
+echo SEQ_3_0_BEGIN
+meas tran M_3_0_0 FIND v(Q) AT=3.7999999999999996e-07
+meas tran M_3_0_1 FIND v(xdut.net53) AT=3.7999999999999996e-07
+meas tran M_3_0_2 FIND v(xdut.QD) AT=3.7999999999999996e-07
+meas tran M_3_0_3 FIND v(xdut.d3) AT=3.7999999999999996e-07
+meas tran M_3_0_4 FIND v(xdut.net50) AT=3.7999999999999996e-07
+meas tran M_3_0_5 FIND v(xdut.net61) AT=3.7999999999999996e-07
+meas tran M_3_0_6 FIND v(xdut.net58) AT=3.7999999999999996e-07
+meas tran M_3_0_7 FIND v(xdut.net033) AT=3.7999999999999996e-07
+meas tran M_3_0_8 FIND v(xdut.net062) AT=3.7999999999999996e-07
+echo SEQ_3_0_END
+echo SEQ_4_0_BEGIN
+meas tran M_4_0_0 FIND v(Q) AT=4.7999999999999996e-07
+meas tran M_4_0_1 FIND v(xdut.net53) AT=4.7999999999999996e-07
+meas tran M_4_0_2 FIND v(xdut.QD) AT=4.7999999999999996e-07
+meas tran M_4_0_3 FIND v(xdut.d3) AT=4.7999999999999996e-07
+meas tran M_4_0_4 FIND v(xdut.net50) AT=4.7999999999999996e-07
+meas tran M_4_0_5 FIND v(xdut.net61) AT=4.7999999999999996e-07
+meas tran M_4_0_6 FIND v(xdut.net58) AT=4.7999999999999996e-07
+meas tran M_4_0_7 FIND v(xdut.net033) AT=4.7999999999999996e-07
+meas tran M_4_0_8 FIND v(xdut.net062) AT=4.7999999999999996e-07
+echo SEQ_4_0_END
+echo SEQ_5_0_BEGIN
+meas tran M_5_0_0 FIND v(Q) AT=5.7999999999999995e-07
+meas tran M_5_0_1 FIND v(xdut.net53) AT=5.7999999999999995e-07
+meas tran M_5_0_2 FIND v(xdut.QD) AT=5.7999999999999995e-07
+meas tran M_5_0_3 FIND v(xdut.d3) AT=5.7999999999999995e-07
+meas tran M_5_0_4 FIND v(xdut.net50) AT=5.7999999999999995e-07
+meas tran M_5_0_5 FIND v(xdut.net61) AT=5.7999999999999995e-07
+meas tran M_5_0_6 FIND v(xdut.net58) AT=5.7999999999999995e-07
+meas tran M_5_0_7 FIND v(xdut.net033) AT=5.7999999999999995e-07
+meas tran M_5_0_8 FIND v(xdut.net062) AT=5.7999999999999995e-07
+echo SEQ_5_0_END
+quit
+.endc
+.end
