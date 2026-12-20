@@ -1556,9 +1556,12 @@ class DerivedLayerResolver:
             names = [name for name, owner in plane_names.items() if owner == plane]
             roots = {name: self.type_synonyms.get(name, (name,))[0] for name in names}
             geometry: dict[str, np.ndarray] = {}
+            # DB paint makes the contact type replace its ordinary base;
+            # Magic's ordinary paint (DBPaintPlane) does not automatically
+            # leave a base residue under a contact cut.  Evaluate base
+            # residues explicitly, not their complete selector geometry.
             for name in names:
-                root = roots[name]
-                if root != name or name in geometry:
+                if name in geometry or name in self.contacts:
                     continue
                 try:
                     rects = self.evaluate(name)
@@ -1586,14 +1589,48 @@ class DerivedLayerResolver:
                     # Tech declaration order resolves the rare overlap of two
                     # non-contact identities without merging their tile types.
                     for name in names:
-                        root = roots.get(name, name)
-                        if root not in geometry:
+                        if name in self.contacts:
+                            # A contact image may straddle the elementary
+                            # cell boundary; no positive-area approximation.
                             continue
-                        rects = geometry[root]
+                        if name not in geometry:
+                            continue
+                        rects = geometry[name]
                         if np.any((rects[:, 0] <= x0) & (rects[:, 2] >= x1)
                                   & (rects[:, 1] <= y0) & (rects[:, 3] >= y1)):
-                            owner = root
+                            owner = name
                     cells.setdefault(owner, []).append((x0, y0, x1, y1))
+            for contact, residues in self.contacts.items():
+                if contact not in names:
+                    continue
+                cuts = self.evaluate(contact)
+                if not len(cuts):
+                    continue
+                cut_rects = parse_rects(cuts)
+                # Contact images replace every elementary cell with positive
+                # area inside the cut, keeping the original integer boundary.
+                remaining: dict[str, list[tuple[int, int, int, int]]] = {}
+                for owner, rects in cells.items():
+                    for r in rects:
+                        # Non-contact geometry is retained as residues by
+                        # exact rectangle subtraction in the cell grid.
+                        pieces = [r]
+                        for cut_array in cut_rects:
+                            cut = tuple(int(v) for v in cut_array)
+                            next_pieces = []
+                            for q in pieces:
+                                if q[0] >= cut[2] or q[2] <= cut[0] or q[1] >= cut[3] or q[3] <= cut[1]:
+                                    next_pieces.append(q)
+                                    continue
+                                x0,y0,x1,y1=q; a,b,c,d=cut
+                                if b > y0: next_pieces.append((x0,y0,x1,b))
+                                if d < y1: next_pieces.append((x0,d,x1,y1))
+                                if a > x0: next_pieces.append((x0,max(y0,b),a,min(y1,d)))
+                                if c < x1: next_pieces.append((c,max(y0,b),x1,min(y1,d)))
+                            pieces = next_pieces
+                        remaining.setdefault(owner, []).extend(pieces)
+                cells = remaining
+                cells.setdefault(contact, []).extend(tuple(map(int, r)) for r in cut_rects)
             for owner, rects in cells.items():
                 key = "__plane__:" + owner
                 result[key] = tuple(tuple(map(int, r)) for r in _merge_layer(parse_rects(rects)))
