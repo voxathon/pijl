@@ -6,7 +6,7 @@
   },
   "evidence_only": true,
   "family": "sky130",
-  "fixture_count": 14,
+  "fixture_count": 21,
   "fixtures": [
     {
       "exact_box_match": true,
@@ -1216,6 +1216,513 @@
             "message": "Local interconnect spacing < %d (li.3)",
             "rule": "li.3",
             "value": 150
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "SKY130_DNWELL_2_WIDTH_V2",
+      "gds": "sky130_dnwell_2_width_v2.gds",
+      "gds_sha256": "5df8c078d31938dd11823cf0576441438452fcd3cb89dc74ed40250f543a6cf0",
+      "intended_magic_source_rule": "dnwell.2",
+      "intended_pijl_rule": "dnwell.2",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 560 960",
+        "gds_sha256": "5df8c078d31938dd11823cf0576441438452fcd3cb89dc74ed40250f543a6cf0",
+        "loaded_cell": "sky130_dnwell_2_width_v2",
+        "log": "evidence/drc_negative/sky130_v2/logs/sky130_dnwell_2_width_v2.magic.log",
+        "log_sha256": "4a4825c6a36e5b2a2e734d389848855b46ec61bee97c539bbd44209730dfd67f",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20560 20960",
+        "returncode": 0,
+        "technology": "sky130A",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "2400",
+              "400",
+              "3400",
+              "4400"
+            ],
+            "internal_box": [
+              480,
+              80,
+              680,
+              880
+            ],
+            "message": "Deep N-well width < 600 (dnwell.2)",
+            "reason_id": "dnwell.2"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "dnwell.2": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "dnwell.2": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              2400,
+              400,
+              3400,
+              4400
+            ],
+            "kind": "width",
+            "layers": [
+              "dnwell"
+            ],
+            "limit": 3000,
+            "message": "Deep N-well width < %d (dnwell.2)",
+            "rule": "dnwell.2",
+            "value": 2000
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "SKY130_DNWELL_3_SPACING_V2",
+      "gds": "sky130_dnwell_3_spacing_v2.gds",
+      "gds_sha256": "6521968d9c25b9d82d5d9488c01af78df61430483b086c1af0d8afeecf5665d3",
+      "intended_magic_source_rule": "dnwell.3",
+      "intended_pijl_rule": "dnwell.3",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 2860 960",
+        "gds_sha256": "6521968d9c25b9d82d5d9488c01af78df61430483b086c1af0d8afeecf5665d3",
+        "loaded_cell": "sky130_dnwell_3_spacing_v2",
+        "log": "evidence/drc_negative/sky130_v2/logs/sky130_dnwell_3_spacing_v2.magic.log",
+        "log_sha256": "a40b3ff0290bb13912d24dd2fc3335096dfceded713a84e5e3aea0677eeee498",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 22860 20960",
+        "returncode": 0,
+        "technology": "sky130A",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "9900",
+              "400",
+              "10700",
+              "4400"
+            ],
+            "internal_box": [
+              1980,
+              80,
+              2140,
+              880
+            ],
+            "message": "Deep N-well spacing < 1260 (dnwell.3)",
+            "reason_id": "dnwell.3"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "dnwell.3": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "dnwell.3": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              9900,
+              400,
+              10700,
+              4400
+            ],
+            "kind": "spacing",
+            "layers": [
+              "dnwell",
+              "dnwell"
+            ],
+            "limit": 6300,
+            "message": "Deep N-well spacing < %d (dnwell.3)",
+            "rule": "dnwell.3",
+            "value": 5500
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "SKY130_NWELL_1_WIDTH_V2",
+      "gds": "sky130_nwell_1_width_v2.gds",
+      "gds_sha256": "7c82490b7f20090a1b0aaaea4a13bf005446a9f84728424337bde3881c9ba5e5",
+      "intended_magic_source_rule": "nwell.1",
+      "intended_pijl_rule": "nwell.1",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 160 600",
+        "gds_sha256": "7c82490b7f20090a1b0aaaea4a13bf005446a9f84728424337bde3881c9ba5e5",
+        "loaded_cell": "sky130_nwell_1_width_v2",
+        "log": "evidence/drc_negative/sky130_v2/logs/sky130_nwell_1_width_v2.magic.log",
+        "log_sha256": "c05134e4e151d36e1f9bc0788fb48bd46ca8870c81f23ce22a0745f9568d1805",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20160 20600",
+        "returncode": 0,
+        "technology": "sky130A",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "800",
+              "0",
+              "840",
+              "3000"
+            ],
+            "internal_box": [
+              160,
+              0,
+              168,
+              600
+            ],
+            "message": "N-well width < 168 (nwell.1)",
+            "reason_id": "nwell.1"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "nwell.1": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "nwell.1": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              800,
+              0,
+              840,
+              3000
+            ],
+            "kind": "width",
+            "layers": [
+              "allnwell"
+            ],
+            "limit": 840,
+            "message": "N-well width < %d (nwell.1)",
+            "rule": "nwell.1",
+            "value": 800
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "SKY130_NWELL_2A_SPACING_V2",
+      "gds": "sky130_nwell_2a_spacing_v2.gds",
+      "gds_sha256": "8a30426df8856baf4bb305c3dd1acf46b893763dfc4fe6051fdb0e151738c8fe",
+      "intended_magic_source_rule": "nwell.2a",
+      "intended_pijl_rule": "nwell.2a",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 1000 600",
+        "gds_sha256": "8a30426df8856baf4bb305c3dd1acf46b893763dfc4fe6051fdb0e151738c8fe",
+        "loaded_cell": "sky130_nwell_2a_spacing_v2",
+        "log": "evidence/drc_negative/sky130_v2/logs/sky130_nwell_2a_spacing_v2.magic.log",
+        "log_sha256": "0cba200c0efa899d2b5d0891f36ad830c253e19ebc3890fd87b483bad48ad882",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 21000 20600",
+        "returncode": 0,
+        "technology": "sky130A",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "3000",
+              "0",
+              "3270",
+              "3000"
+            ],
+            "internal_box": [
+              600,
+              0,
+              654,
+              600
+            ],
+            "message": "N-well spacing < 254 (nwell.2a)",
+            "reason_id": "nwell.2a"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "nwell.2a": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "nwell.2a": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              3000,
+              0,
+              3270,
+              3000
+            ],
+            "kind": "spacing",
+            "layers": [
+              "allnwell",
+              "allnwell"
+            ],
+            "limit": 1270,
+            "message": "N-well spacing < %d (nwell.2a)",
+            "rule": "nwell.2a",
+            "value": 1000
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "SKY130_CAPM_1_WIDTH_V2",
+      "gds": "sky130_capm_1_width_v2.gds",
+      "gds_sha256": "041ee232c53f966f5cff219b1c326f6df0ae97cdee5973da3e2764cce5ab789f",
+      "intended_magic_source_rule": "capm.1",
+      "intended_pijl_rule": "capm.1",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 236 856",
+        "gds_sha256": "041ee232c53f966f5cff219b1c326f6df0ae97cdee5973da3e2764cce5ab789f",
+        "loaded_cell": "sky130_capm_1_width_v2",
+        "log": "evidence/drc_negative/sky130_v2/logs/sky130_capm_1_width_v2.magic.log",
+        "log_sha256": "264948bdbf1140a421e51c0cf02989927952b832db51f64f4b538cac00b76dd1",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20236 20856",
+        "returncode": 0,
+        "technology": "sky130A",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "1040",
+              "140",
+              "1140",
+              "4140"
+            ],
+            "internal_box": [
+              208,
+              28,
+              228,
+              828
+            ],
+            "message": "MiM cap width < 200 (capm.1)",
+            "reason_id": "capm.1"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "capm.1": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "capm.1": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              1040,
+              140,
+              1140,
+              4140
+            ],
+            "kind": "width",
+            "layers": [
+              "*mimcap"
+            ],
+            "limit": 1000,
+            "message": "MiM cap width < %d (capm.1)",
+            "rule": "capm.1",
+            "value": 900
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "SKY130_RDL_1_WIDTH_V2",
+      "gds": "sky130_rdl_1_width_v2.gds",
+      "gds_sha256": "82185e44ec473565aa88d7be3f3306b49889f44dcd0d0f8e0c36c214236d61b7",
+      "intended_magic_source_rule": "rdl.1",
+      "intended_pijl_rule": "rdl.1",
+      "magic": {
+        "cache": "fresh Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 1800 4000",
+        "gds_sha256": "82185e44ec473565aa88d7be3f3306b49889f44dcd0d0f8e0c36c214236d61b7",
+        "loaded_cell": "sky130_rdl_1_width_v2",
+        "log": "evidence/drc_negative/sky130_v2/logs/sky130_rdl_1_width_v2.magic.log",
+        "log_sha256": "69e6fa8825bd6e858e8d82a542f43a3d44f494c5511d8609af191f66c6f1db06",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 21800 24000",
+        "returncode": 0,
+        "technology": "sky130A",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "9000",
+              "0",
+              "10000",
+              "20000"
+            ],
+            "internal_box": [
+              1800,
+              0,
+              2000,
+              4000
+            ],
+            "message": "RDL width < 2000 (rdl.1)",
+            "reason_id": "rdl.1"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "rdl.1": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "rdl.1": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              9000,
+              0,
+              10000,
+              20000
+            ],
+            "kind": "width",
+            "layers": [
+              "metrdl"
+            ],
+            "limit": 10000,
+            "message": "RDL width < %d (rdl.1)",
+            "rule": "rdl.1",
+            "value": 9000
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "SKY130_RDL_2_SPACING_V2",
+      "gds": "sky130_rdl_2_spacing_v2.gds",
+      "gds_sha256": "ee95e79c9a11f3e35dfa5ca4f6f76063294847724a50631ec084e34e32446b9b",
+      "intended_magic_source_rule": "rdl.2",
+      "intended_pijl_rule": "rdl.2",
+      "magic": {
+        "cache": "fresh Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 5800 4000",
+        "gds_sha256": "ee95e79c9a11f3e35dfa5ca4f6f76063294847724a50631ec084e34e32446b9b",
+        "loaded_cell": "sky130_rdl_2_spacing_v2",
+        "log": "evidence/drc_negative/sky130_v2/logs/sky130_rdl_2_spacing_v2.magic.log",
+        "log_sha256": "829ebfd86af794fd6fd2a9baa2d374559b621c0e77fe2007964c86bf27a12fd1",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 25800 24000",
+        "returncode": 0,
+        "technology": "sky130A",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "19000",
+              "0",
+              "20000",
+              "20000"
+            ],
+            "internal_box": [
+              3800,
+              0,
+              4000,
+              4000
+            ],
+            "message": "RDL spacing < 2000 (rdl.2)",
+            "reason_id": "rdl.2"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "rdl.2": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "rdl.2": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              19000,
+              0,
+              20000,
+              20000
+            ],
+            "kind": "spacing",
+            "layers": [
+              "metrdl",
+              "metrdl"
+            ],
+            "limit": 10000,
+            "message": "RDL spacing < %d (rdl.2)",
+            "rule": "rdl.2",
+            "value": 9000
           }
         ]
       }
