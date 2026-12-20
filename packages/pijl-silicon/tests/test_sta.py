@@ -2279,3 +2279,125 @@ def test_gf180_nand2_characterization_control_is_source_derived(gf_library) -> N
         broken = replace(gf_library, thresholds=thresholds)
         with pytest.raises(TimingError, match="slew_derate_from_library"):
             broken.output_slew_s(200.2e-12)
+
+
+
+
+def test_sky130_native_parser_preserves_unit_cancelling_geometry():
+    """Exact sta036f sky130-launcher-native-v4 geometry, without evaluation."""
+    from pijl_silicon.sta.native import sky130_dimension, rewrite_sky130_extracted
+
+    assert sky130_dimension("{ 0.65u/1u }", "w", 4) == "0.65"
+    assert sky130_dimension("{ 0.15u/1u }", "l", 5) == "0.15"
+    assert sky130_dimension("0.65u", "w", 4) == "0.65"
+    assert sky130_dimension("0.15u", "l", 5) == "0.15"
+
+    resolution = {"sky130_fd_pr__nfet_01v8": {"native_wrapper": True}}
+    extracted = """.subckt tiny VGND VPWR Y A VNB VPB
+XM0 Y A VGND VNB sky130_fd_pr__nfet_01v8 w={ 0.65u/1u } l={ 0.15u/1u } nf=1
+.ends
+"""
+    lines, report = rewrite_sky130_extracted(extracted, resolution)
+    assert lines[1] == (
+        "XM0 Y A VGND VNB sky130_fd_pr__nfet_01v8 "
+        "w=0.65 l=0.15 nf=1"
+    )
+    assert "0.65u" not in lines[1] and "0.15u" not in lines[1]
+    assert report["devices"] == ["sky130_fd_pr__nfet_01v8"]
+
+
+def test_sky130_native_parser_rejects_geometry_or_structure_mutations():
+    from pijl_silicon.sta.native import rewrite_sky130_extracted, sky130_dimension
+
+    for bad in ("{ 0.65u/2u }", "{ 0.65u/0u }", "{ 0.65u/1.0u }",
+                "{ 0.65u/1e0u }", "{ 0.65/1u }",
+                "{ 0.65n/1u }", "{ 0.65u/1n }", "{ 0.65u }",
+                "{ 0.65u/1u } }", "{ { 0.65u/1u }", "0.65", "0.65m",
+                "nan", "inf", "0u", "-0.65u", "0.65u*2", "0.65 u"):
+        with pytest.raises(ValueError):
+            sky130_dimension(bad, "w", 4)
+
+    resolution = {"sky130_fd_pr__nfet_01v8": {"native_wrapper": True}}
+    good = (".subckt tiny d g s b\n"
+            "XM0 d g s b sky130_fd_pr__nfet_01v8 w={ 0.65u/1u } "
+            "l={ 0.15u/1u }\n.ends tiny\n")
+    bad_decks = (
+        good.replace("w={ 0.65u/1u }", "w={ 0.65u/2u }"),
+        good.replace("w={ 0.65u/1u }", "w=0.65u l=0.15u"),
+        good.replace("w={ 0.65u/1u }", "w={ 0.65u/1u"),
+        good.replace("l={ 0.15u/1u }", "l={ 0.15u/1u"),
+        good.replace("w={ 0.65u/1u }", "w={ 0.65u/1u } l={ 0.15u/1u }"),
+        good.replace("w={ 0.65u/1u }", "W={ 0.65u/1u } w={ 1u/1u }"),
+        good.replace("sky130_fd_pr__nfet_01v8", "sky130_fd_pr__nfet_01v8_lvt"),
+        good.replace("XM0", "X0"),
+        good.replace(".ends tiny", ".ends other"),
+        good.replace(".ends tiny", ""),
+    )
+    for bad in bad_decks:
+        with pytest.raises(ValueError):
+            rewrite_sky130_extracted(bad, resolution)
+
+
+def test_frozen_native_v4_launcher_uses_parser_without_editing_evidence(tmp_path):
+    """In-memory adapter replays the frozen launcher; no evidence is rewritten."""
+    import importlib.util
+    import sys
+
+    from pijl_silicon.sta import native as product
+
+    evidence = Path(__file__).parents[1] / "evidence/sta/runs/sta036f/sky130-launcher-native-v4"
+    spec = importlib.util.spec_from_file_location("sta036f_native_v4_control", evidence / "probe.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    old_argv = sys.argv
+    try:
+        sys.argv = [str(evidence / "probe.py"), str(tmp_path), "control", "build"]
+        spec.loader.exec_module(module)
+    finally:
+        sys.argv = old_argv
+    # Exercise the actual frozen call graph with only its resolver symbol bound
+    # to the product parser.  No source/evidence file is monkeypatched on disk.
+    original = module.native.rewrite_sky130_extracted
+    module.native.rewrite_sky130_extracted = product.rewrite_sky130_extracted
+    try:
+        extracted = """.subckt tiny VGND VPWR Y A VNB VPB
+XM0 Y A VGND VNB sky130_fd_pr__nfet_01v8 w={ 0.65u/1u } l={ 0.15u/1u }
+XM1 Y A VPWR VPB sky130_fd_pr__pfet_01v8_hvt w={ 1.0u/1u } l={ 0.15u/1u }
+.ends
+"""
+        lines, report = module.native.rewrite_sky130_extracted(extracted)
+        assert "w=0.65 l=0.15" in lines[1]
+        assert "w=1.0 l=0.15" in lines[2]
+        assert report["method"] == (
+            "installed-native-wrappers; numeric scaled l/w; no copied bins; no ng_nomodcheck"
+        )
+        assert set(report["models"]) == {
+            "sky130_fd_pr__nfet_01v8", "sky130_fd_pr__pfet_01v8_hvt"
+        }
+    finally:
+        module.native.rewrite_sky130_extracted = original
+
+
+
+def test_sky130_native_parser_replays_all_frozen_v2_model_controls(tmp_path):
+    """Historical model checks are unchanged; only the product symbols differ."""
+    import importlib.util
+
+    from pijl_silicon.sta import native as product
+
+    path = (Path(__file__).parents[1] /
+            "evidence/sta/runs/sta036f/sky130-model-resolution-v2/probe_model.py")
+    spec = importlib.util.spec_from_file_location("sta036f_model_controls", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    module.sky130_model_resolution = product.sky130_model_resolution
+    module.rewrite_sky130_extracted = product.rewrite_sky130_extracted
+    module.assert_balanced_subckts = product.assert_balanced_subckts
+    result = module.controls(tmp_path)
+    assert result["status"] == "pass"
+    assert result["ng_nomodcheck"] is False
+    assert len(result["negative_controls"]) == 10
+    assert all(c["rejected"] for c in result["negative_controls"])
+    assert result["positive"]["models"]["sky130_fd_pr__nfet_01v8"]["bin_count"] == 180
+    assert result["positive"]["models"]["sky130_fd_pr__pfet_01v8_hvt"]["bin_count"] == 198
