@@ -1,0 +1,167 @@
+{
+  "batch": "gf180mcu-v4",
+  "deck": {
+    "gf180mcu.py_sha256": "68c61988582e6099711fd73ba23b275294c11c715fcdf3871d1ff5e66c216de1",
+    "name": "gf180mcuD.magic.core"
+  },
+  "evidence_only": true,
+  "family": "gf180mcu",
+  "fixture_count": 2,
+  "fixtures": [
+    {
+      "exact_box_match": true,
+      "fixture_id": "GF180_DF_1A_MV_WIDTH_V4",
+      "gds": "gf180_df_1a_mv_width_v4.gds",
+      "gds_sha256": "f444befd613f1623da80d7b19595e3108ce3fe70d086834ebe248d03d0c9d6cf",
+      "intended_magic_source_rule": "DF.1a",
+      "intended_pijl_rule": "DF.1a_mv",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 56 240",
+        "gds_sha256": "f444befd613f1623da80d7b19595e3108ce3fe70d086834ebe248d03d0c9d6cf",
+        "loaded_cell": "gf180_df_1a_mv_width_v4",
+        "log": "evidence/drc_negative/gf180mcu_v4/logs/gf180_df_1a_mv_width_v4.magic.log",
+        "log_sha256": "68ab7e338668092dcff6bd7669aca3b1d0f69d9b5dd55aed41e43654de72e995",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-100000 -100000 100056 100240",
+        "returncode": 0,
+        "technology": "gf180mcuA",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "280",
+              "0",
+              "300",
+              "1200"
+            ],
+            "internal_box": [
+              56,
+              0,
+              60,
+              240
+            ],
+            "message": "Diffusion width < 60 (DF.1a)",
+            "reason_id": "DF.1a"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "DF.1a": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "DF.1a_mv": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              280,
+              0,
+              300,
+              1200
+            ],
+            "kind": "width",
+            "layers": [
+              "alldiffmv"
+            ],
+            "limit": 300,
+            "message": "Diffusion width < %d (DF.1a)",
+            "rule": "DF.1a_mv",
+            "value": 280
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "GF180_DF_9_MV_AREA_V4",
+      "gds": "gf180_df_9_mv_area_v4.gds",
+      "gds_sha256": "3992ef5deef8df4a2d7e46151f00e9b4eebfd254c65dbb959b01082915a82765",
+      "intended_magic_source_rule": "DF.9",
+      "intended_pijl_rule": "DF.9_mv",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 70 100",
+        "gds_sha256": "3992ef5deef8df4a2d7e46151f00e9b4eebfd254c65dbb959b01082915a82765",
+        "loaded_cell": "gf180_df_9_mv_area_v4",
+        "log": "evidence/drc_negative/gf180mcu_v4/logs/gf180_df_9_mv_area_v4.magic.log",
+        "log_sha256": "4387931e29efaf893b89521a4026fde010d76b094e16710cb9ebe421f648f118",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-100000 -100000 100070 100100",
+        "returncode": 0,
+        "technology": "gf180mcuA",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "0",
+              "0",
+              "350",
+              "500"
+            ],
+            "internal_box": [
+              0,
+              0,
+              70,
+              100
+            ],
+            "message": "Diffusion minimum area < 8100 (DF.9)",
+            "reason_id": "DF.9"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "DF.9": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "DF.9_mv": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              0,
+              0,
+              350,
+              500
+            ],
+            "kind": "area",
+            "layers": [
+              "alldiffmv"
+            ],
+            "limit": 202500,
+            "message": "Diffusion minimum area < %a (DF.9)",
+            "rule": "DF.9_mv",
+            "value": 175000
+          }
+        ]
+      }
+    }
+  ],
+  "installed_pdk": {
+    "family": "gf180mcu",
+    "lock_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+    "magic_drc_sha256": "7a09c56d780b8d838e6832317637e28e5cf751a226f3f9fd4588ea61d4919cee",
+    "magic_tech_sha256": "17a61a4763e8051f2c4f92d39ec553a8c8b7045310cc68a8f1d2d0dd966f8ce8",
+    "variant": "gf180mcuA"
+  },
+  "passed": true,
+  "pdk_root": "/opt/pdks",
+  "proctor_signoff": false,
+  "schema": "pijl-silicon-drc-negative-evidence/1"
+}
