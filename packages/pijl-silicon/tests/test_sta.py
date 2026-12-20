@@ -2401,3 +2401,71 @@ def test_sky130_native_parser_replays_all_frozen_v2_model_controls(tmp_path):
     assert all(c["rejected"] for c in result["negative_controls"])
     assert result["positive"]["models"]["sky130_fd_pr__nfet_01v8"]["bin_count"] == 180
     assert result["positive"]["models"]["sky130_fd_pr__pfet_01v8_hvt"]["bin_count"] == 198
+
+
+def test_nonforbidden_physical_slew_residuals_are_measurement_domain_errors() -> None:
+    """Keep real-wave REDs intact; do not fit an STA correction to them.
+
+    Installed IHP and sky130 Liberty both declare 20--80% slews, but the
+    historical comparison measures ngspice at 30--70% and compares that value
+    to the STA table-domain output.  Re-read the real frozen waveforms at the
+    source thresholds.  This is a diagnostic, not a relabeling of either RED.
+    """
+    package = DESIGN_ROOT.parent
+    expected = {
+        "ihp-sg13g2": (
+            package / "evidence/sta/runs/sta036f/ihp-liberty-source-v4/outputs/ihp-sg13g2",
+            {"rise": (12.434304720473259, 19.477021936622577, 20.319964031981552),
+             "fall": (9.234199095998992, 15.150528829953414, 19.032400996612687)}),
+        "sky130": (
+            package / "evidence/sta/runs/sta036f/sky130-liberty-thresholds-v3/outputs/sky130",
+            {"rise": (3.5697902064358873, 5.651682418392635, 9.068741815450952),
+             "fall": (7.746241918538208, 12.609646638624312, 16.837418804009168)}),
+    }
+    for family, (root, cases) in expected.items():
+        comparison = json.loads((root / "comparison.json").read_text())
+        meta = json.loads((root / "meta.json").read_text())
+        assert comparison["candidate_valid"] and comparison["oracle_valid"]
+        assert not comparison["agree"]
+        assert comparison["errors"] == [
+            next(message for message in comparison["errors"]
+                 if message.startswith("fall.output_slew_s:")),
+            next(message for message in comparison["errors"]
+                 if message.startswith("rise.output_slew_s:")),
+        ]
+        thresholds = meta["liberty_measurement"]["thresholds"]
+        assert thresholds["slew_lower_threshold_pct_rise"] == 20.0
+        assert thresholds["slew_upper_threshold_pct_fall"] == 80.0
+        rows = []
+        for line in (root / "wave.dat").read_text().splitlines():
+            try:
+                values = tuple(float(value) for value in line.split())
+            except ValueError:
+                continue
+            if len(values) == 5 and all(math.isfinite(value) for value in values):
+                rows.append(values)
+        assert len(rows) == 40020
+        for transition, start in (("rise", meta["rise_s"][0]),
+                                  ("fall", meta["fall_s"][0])):
+            lo, hi = start - 20e-12, start + 800e-12
+            crossings = {}
+            for pct in (20, 30, 70, 80):
+                level = meta["vdd"] * pct / 100
+                matches = []
+                for left, right in zip(rows, rows[1:]):
+                    a, b = left[4], right[4]
+                    if a != b and min(a, b) <= level <= max(a, b):
+                        time = left[0] + (level - a) / (b - a) * (right[0] - left[0])
+                        if lo + 1e-12 <= time <= hi:
+                            matches.append(time)
+                assert len(matches) == 1
+                crossings[pct] = matches[0]
+            reference_30_70 = abs(crossings[70] - crossings[30]) * 1e12
+            reference_20_80 = abs(crossings[80] - crossings[20]) * 1e12
+            candidate = comparison["details"][transition]["metrics"][
+                "output_slew_s"]["candidate"] * 1e12
+            old, source, table = cases[transition]
+            assert (reference_30_70, reference_20_80, candidate) == pytest.approx(
+                (old, source, table), rel=1e-12)
+            assert abs(candidate - reference_30_70) > max(5.0, 0.1 * reference_30_70)
+            assert abs(candidate - reference_20_80) <= max(5.0, 0.1 * reference_20_80)
