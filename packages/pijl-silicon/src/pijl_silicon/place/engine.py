@@ -269,6 +269,32 @@ def _pin_obstructions(pdk, rows, cells, unit):
     return layers, obstructions
 
 
+def _obstruction_index(layers, obstructions):
+    """Bucket real pin rectangles for exact local boundary-escape queries.
+
+    The old query scanned every placed cell pin for every routing track.  A
+    bucket contains every rectangle whose clearance-expanded bounds intersect
+    it, so restricting a query to its intersected buckets cannot discard a
+    legal blocker (and therefore cannot change the accepted pin sequence).
+    """
+    result = {}
+    for layer in layers:
+        index = layer.index
+        gap = max(0, round(layer.spacing * 2000))
+        # The routing pitch gives useful spatial buckets even for zero-gap
+        # layers.  Expansion uses this layer's exact clearance below.
+        pitch = max(1, round(layer.pitch * 2000))
+        buckets = {}
+        for box in obstructions.get(index, ()):
+            for ix in range(math.floor((box[0] - gap) / pitch),
+                            math.floor((box[2] + gap) / pitch) + 1):
+                for iy in range(math.floor((box[1] - gap) / pitch),
+                                math.floor((box[3] + gap) / pitch) + 1):
+                    buckets.setdefault((ix, iy), []).append(box)
+        result[index] = (gap, pitch, buckets)
+    return result
+
+
 def _escape_is_clear(pdk, die, rows, cells, pin, layers, obstructions, unit):
     """Check the generated top pin and its local Metal1/Metal2 escape.
 
@@ -295,13 +321,19 @@ def _escape_is_clear(pdk, die, rows, cells, pin, layers, obstructions, unit):
             if layer is not None:
                 shapes.append((layer.index, tuple(round(v * unit) + (x if i % 2 == 0 else y)
                                                    for i, v in enumerate(rect))))
-    clearance = {layer.index: max(0, round(layer.spacing * unit)) for layer in layers}
     for layer, box in shapes:
-        for obstacle in obstructions.get(layer, ()):
-            gap = clearance[layer]
-            if (max(box[0], obstacle[0]) < min(box[2], obstacle[2]) + gap
-                    and max(box[1], obstacle[1]) < min(box[3], obstacle[3]) + gap):
-                return False
+        gap, pitch, buckets = obstructions[layer]
+        seen = set()
+        for ix in range(math.floor(box[0] / pitch), math.floor(box[2] / pitch) + 1):
+            for iy in range(math.floor(box[1] / pitch), math.floor(box[3] / pitch) + 1):
+                for obstacle in buckets.get((ix, iy), ()):
+                    key = id(obstacle)
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    if (max(box[0], obstacle[0]) < min(box[2], obstacle[2]) + gap
+                            and max(box[1], obstacle[1]) < min(box[3], obstacle[3]) + gap):
+                        return False
     return True
 
 
@@ -337,6 +369,7 @@ def _pins(pdk, netlist, die, rows, site_width, site_height, cells=()):
     if not capacity and (ins_count or outs_count):
         raise PlacementError("die has no routing track for top-level pins")
     layers, obstructions = _pin_obstructions(pdk, rows, cells, 2000)
+    obstructions = _obstruction_index(layers, obstructions)
     pins = []
     used = set()
     for direction, ports, x, count in (
@@ -864,9 +897,11 @@ def optimize(placement: Placement, *, iterations: int | None = None) -> Placemen
             best = copy.copy(current)
             best.cells = best_cells
             history.append(_history_entry(iteration, best, best_value))
+    # The final history describes the same best state as the final metrics.
+    # Reuse its exact RUDY instead of recomputing every net's Fraction spread.
     best.metrics = metrics(best)
-    final = _history_entry(iterations, best, hpwl(best))
-    final["final_legalized"] = True
+    final = {"iteration": iterations, "hpwl_2x_dbu": hpwl(best),
+             **best.metrics["congestion"], "final_legalized": True}
     best.history = tuple(history + [final])
     if not best.metrics["validity"]["valid"]:
         raise PlacementError("optimizer failed to legalize placement")
