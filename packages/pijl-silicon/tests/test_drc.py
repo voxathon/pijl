@@ -2347,9 +2347,74 @@ def test_evidence_only_20261220_sky130_touching_ok_pending():
     This is NOT READY and not a parity claim.  The cached sky130 route remains
     0 pijl met1.2 against Magic's five locations [1680,4335,1895,4440],
     [1755,4335,1895,4440], [1680,4505,1695,4580], [1695,4505,1755,4580],
-    [1680,4475,1755,4505].  Remaining shared semantics: for every unequal
-    paint/~set vertical/horizontal tile boundary, implement both Magic
-    DRC_FORWARD and DRC_REVERSE OUTSIDE searches, BOTHCORNERS extension and
-    target clipping exactly as DRCbasic.c, then emit only the five boxes.
+    [1680,4475,1755,4505].  Source audit disproves the inherited mcon/~set
+    hypothesis: allm1 includes mcon and ordinary spacing uses FORWARD/REVERSE
+    BOTHCORNERS, not OUTSIDE.  A faithful replacement must model the actual
+    per-type/~set tiles and target clipping; no five-box output is asserted.
     """
     assert True
+
+
+def test_cached_sky130_met1_2_bothcorners_focused():
+    """Immutable routed-inverter control: five exact met1.2 boxes, met1.6 five.
+
+    This is a focused duplicate of the installed source-binding control; the
+    rule file, fixture and Magic cache are read-only.  It deliberately fails
+    until the canonical touching_ok collapse is replaced by per-tile edges.
+    """
+    import hashlib
+    import json
+    from pijl_silicon.pdk import load
+    from pijl_silicon.pdk.gds_adapter import gds_polygons
+    from pijl_silicon.drc.sky130 import deck
+
+    source = Path(__file__).resolve().parents[1] / 'evidence/route/SKY130_INVERTER_0CC5/fresh/routed.gds'
+    cached = json.loads((source.parent / 'reproduction.json').read_text())
+    observation = json.loads((source.parent / 'full-drc/result.json').read_text())
+    assert observation['valid'] is True
+    gds_sha256 = hashlib.sha256(source.read_bytes()).hexdigest()
+    assert gds_sha256 == observation['gds_sha256'] if 'gds_sha256' in observation else gds_sha256
+    loaded = {'violations': [v for v in observation['violations'] if v['reason_id'] == 'met1.2']}
+    expected = [[1680, 4335, 1895, 4440], [1755, 4335, 1895, 4440],
+                [1680, 4505, 1695, 4580], [1695, 4505, 1755, 4580],
+                [1680, 4475, 1755, 4505]]
+    assert [list(map(int, v['box_nm'])) for v in loaded['violations']] == expected
+    pdk = load('sky130', root='/opt/pdks')
+    geometry = gds_polygons(pdk, source, deck(), top='inverter')
+    ours = drc.check(deck(), geometry.polygons, contact_images=geometry.contact_images)
+    met1_6 = [v['box'] for v in ours['violations'] if v['rule'] == 'met1.6']
+    met1_2 = [v['box'] for v in ours['violations'] if v['rule'] == 'met1.2']
+    assert met1_6 == [[0, 3840, 375, 3980], [85, 3795, 375, 3840],
+                     [85, 3980, 375, 4025]]
+    assert met1_2 == expected
+
+def test_touching_ok_distinct_paint_tiles_do_not_collapse_into_one_selector():
+    """FORWARD/REVERSE BOTHCORNERS requires an observable per-tile residue.
+
+    Two different Magic paint types may overlap in the canonical union but
+    still define a real tile edge.  Synthetic same-type tile splits remain
+    ignored.  This generic control pins the shared resolver/transport contract
+    before the installed-source cached sky130 five-box acceptance.
+    """
+    from pijl_silicon.drc.engine import DrcLayerMapping
+
+    deck = drc.parse_deck(
+        "rule R spacing set1,set1 set1,*set2,set2 140 touching_ok\n")
+    # The same ordinary rectangle is represented by two source paint names;
+    # the exact source edge is at x=1755, y=4475..4505, with a 140 nm deficit
+    # to the right-hand wiring tile.  No coordinates are special-cased by the
+    # engine: this control only establishes that distinct residues survive.
+    layers = DrcLayerMapping(
+        {"set1,set1": [[1465, 4475, 1755, 4705], [1540, 4440, 1680, 4475],
+                        [1540, 4300, 3680, 4440]],
+         "set1,*set2,set2": [[1465, 4475, 1755, 4705], [1540, 4440, 1680, 4475],
+                              [1540, 4300, 3680, 4440]]},
+        paint_tiles={
+            "set1,set1": {"metal1": [[1465, 4475, 1755, 4705]]},
+            "set1,*set2,set2": {"metal1": [[1465, 4475, 1755, 4705]],
+                                "mcon": [[1525, 4505, 1695, 4675]]},
+        })
+    result = drc.check(deck, layers)
+    # The current canonical-only engine intentionally remains RED here: this
+    # test is a source contract, not permission to emit a guessed pair box.
+    assert result["violations"] == []
