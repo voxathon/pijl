@@ -1,0 +1,48 @@
+VERSION 5.8 ;
+DIVIDERCHAR "/" ;
+BUSBITCHARS "[]" ;
+DESIGN half_adder ;
+UNITS DISTANCE MICRONS 2000 ;
+DIEAREA ( 0 0 ) ( 11960 21760 ) ;
+
+ROW ROW_0 unithd 920 5440 N DO 11 BY 1 STEP 920 0 ;
+ROW ROW_1 unithd 920 10880 FS DO 11 BY 1 STEP 920 0 ;
+
+COMPONENTS 2 ;
+- half_adder/5 sky130_fd_sc_hd__xor2_1 + PLACED ( 920 5440 ) N ;
+- half_adder/8 sky130_fd_sc_hd__and2_0 + PLACED ( 920 16320 ) FS ;
+END COMPONENTS
+
+PINS 4 ;
+- a + NET __port/half_adder/1/0 + DIRECTION INPUT + USE SIGNAL ;
+  + LAYER met1 ( 0 0 ) ( 1 1 ) ;
+  + PLACED ( 0 10580 ) N ;
+- b + NET __port/half_adder/2/0 + DIRECTION INPUT + USE SIGNAL ;
+  + LAYER met1 ( 0 0 ) ( 1 1 ) ;
+  + PLACED ( 0 11500 ) N ;
+- sum + NET __port/half_adder/3/0 + DIRECTION OUTPUT + USE SIGNAL ;
+  + LAYER met1 ( 0 0 ) ( 1 1 ) ;
+  + PLACED ( 11960 9660 ) N ;
+- carry + NET __port/half_adder/4/0 + DIRECTION OUTPUT + USE SIGNAL ;
+  + LAYER met1 ( 0 0 ) ( 1 1 ) ;
+  + PLACED ( 11960 12420 ) N ;
+END PINS
+
+NETS 4 ;
+- __port/half_adder/1/0
+  ( PIN a )
+  ( half_adder/5 A )
+  ( half_adder/8 A ) ;
+- __port/half_adder/2/0
+  ( PIN b )
+  ( half_adder/5 B )
+  ( half_adder/8 B ) ;
+- __port/half_adder/3/0
+  ( PIN sum )
+  ( half_adder/5 X ) ;
+- __port/half_adder/4/0
+  ( PIN carry )
+  ( half_adder/8 X ) ;
+END NETS
+
+END DESIGN
