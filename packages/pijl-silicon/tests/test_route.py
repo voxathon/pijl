@@ -1823,3 +1823,29 @@ def test_final_gate_rejects_illegal_emitted_segment_even_with_legal_detour():
     with pytest.raises(RouteError, match="emitted-geometry.*candidate"):
         validate_candidates([candidate], (layer,), {}, 1000,
                             (0, 0, 3000, 3000), [obstacle], [], {})
+
+
+def test_final_gate_complete_set_rejects_coincident_foreign_metal1_candidates():
+    """Two coincident Metal1 nets fail together, never one net at a time."""
+    from pijl_silicon.route import RoutedNet
+    from pijl_silicon.route.negotiate import validate_candidates
+    from pijl_silicon.route import _layer_models
+
+    # Use the installed GF180 Metal1 rule/width data, not a synthetic weaker
+    # spacing model.  Distinct net names make every rectangle foreign to the
+    # other candidate even though their centerlines and extents coincide.
+    layers = tuple(layer for layer in _layer_models(pdk.load("gf180mcu"))
+                   if layer.name == "Metal1")
+    start, end = Point(0, 1000, 1000), Point(0, 3000, 1000)
+    first = RoutedNet("metal1_A", (), (start, end), ())
+    second = RoutedNet("metal1_B", (), (start, end), ())
+    die = (0, 0, 4000, 3000)
+
+    # Preserve the rejected isolation behavior as a negative control: each
+    # subset contains no foreign routed geometry and therefore passes alone.
+    for candidate in (first, second):
+        validate_candidates([candidate], layers, {}, 1000, die, [],
+                            {candidate.name: []}, {})
+    with pytest.raises(RouteError, match="emitted-geometry.*metal1_A"):
+        validate_candidates([first, second], layers, {}, 1000, die, [],
+                            {"metal1_A": [], "metal1_B": []}, {})
