@@ -1183,13 +1183,8 @@ def test_two_cell_placement_takes_one_forced_row_swap():
     assert result.metrics["congestion"]["estimated_mean"] < congestion(initial)["estimated_mean"]
 
 
-def test_boundary_obstruction_index_preserves_exact_query_results(monkeypatch):
-    """Spatial bucketing changes only broadphase work, never acceptance."""
-    from types import SimpleNamespace
-    from pijl_silicon.place import engine
-
-
-def _raw_escape_is_clear(pdk, die, rows, cells, pin, layers, obstructions, unit):
+def _exhaustive_escape_is_clear(pdk, die, pin, layers, obstructions, unit):
+    """The pre-index query, retained independently as an exact test oracle."""
     first, second = layers[:2]
     x, y = pin["x"], pin["y"]
     left = x if x == die[0] else x - round(second.pitch * unit)
@@ -1205,25 +1200,72 @@ def _raw_escape_is_clear(pdk, die, rows, cells, pin, layers, obstructions, unit)
                 return False
     return True
 
+
+def test_boundary_obstruction_index_preserves_exact_query_results(monkeypatch):
+    """Spatial bucketing changes only broadphase work, never acceptance."""
+    from types import SimpleNamespace
+    from pijl_silicon.place import engine
+
     layers = [SimpleNamespace(index=1, name="metal1", direction="HORIZONTAL", pitch=0.28, spacing=0.14, width=0.23),
               SimpleNamespace(index=2, name="metal2", direction="VERTICAL", pitch=0.28, spacing=0.14, width=0.28)]
+    # The first box spans negative buckets; the latter two are disjoint and
+    # separated by an exact clearance/touching boundary in the controls below.
     obstacles = {1: [(-100, -100, 100, 100), (500, 500, 700, 700),
                      (1100, 0, 1300, 300)], 2: []}
-    indexed = _obstruction_index(layers, obstacles)
+    indexed = engine._obstruction_index(layers, obstacles)
     pdk = SimpleNamespace(macros=(), tech_lef_path="unused.lef")
     monkeypatch.setattr("pijl_silicon.place.engine._via_models_key",
                         lambda path, models: {})
-    # A direct top-pin shape bypasses LEF via construction and exercises
-    # fractional-coordinate, negative-coordinate and multi-bucket queries.
-    base = {"name": "p", "x": 0, "y": 0, "layer": "metal1",
-            "box": (0, 0, 10, 10)}
-    for box in [(0, 0, 10, 10), (0.05, 0.05, 0.20, 0.20),
+    # Fractional coordinates become DBU exactly as in production.  These cover
+    # negative coordinates, multiple buckets, touching and strict-clearance
+    # boundaries, and all three independent pin rectangles.
+    controls = [(0, 0, 10, 10), (0.05, 0.05, 0.20, 0.20),
                 (0.26, 0.26, 0.34, 0.34), (-0.10, -0.10, 0.02, 0.02),
-                (0.54, 0.54, 0.56, 0.56), (1.0, 0.0, 1.1, 0.1)]:
-        pin = dict(base, box=box)
-        assert _raw_escape_is_clear(pdk, (0, 0, 2000, 2000), (), (), pin,
-                                    layers, obstacles, 2000) == engine._escape_is_clear(
-            pdk, (0, 0, 2000, 2000), (), (), pin, layers, indexed, 2000)
+                (0.54, 0.54, 0.56, 0.56), (1.0, 0.0, 1.1, 0.1)]
+    for box in controls:
+        pin = {"name": "p", "x": 0, "y": 0, "layer": "metal1", "box": box}
+        expected = _exhaustive_escape_is_clear(
+            pdk, (0, 0, 2000, 2000), pin, layers, obstacles, 2000)
+        assert expected == engine._escape_is_clear(
+            pdk, (0, 0, 2000, 2000), (), (), pin, layers, indexed, 2000), box
+
+
+@pytest.mark.parametrize("query, obstacle, spacing, expected", [
+    ((0, 0, 100, 100), (100, 0, 200, 100), 0.0, True),   # touching is legal at gap=0
+    ((0, 0, 100, 100), (99, 0, 200, 100), 0.0, False),  # one-DBU overlap blocks
+    ((0, 0, 100, 100), (149, 0, 249, 100), 0.025, False), # one DBU inside gap blocks
+    ((0, 0, 100, 100), (150, 0, 250, 100), 0.025, True),  # exact gap is legal (strict <)
+    ((0, 0, 100, 100), (151, 0, 251, 100), 0.025, True),  # one DBU beyond gap is legal
+    ((-100, -100, -50, -50), (-75, -75, 75, 75), 0.025, False),
+    ((-100, -100, -50, -50), (-50, -100, 50, -50), 0.0, True),
+])
+def test_boundary_index_exact_touching_and_negative_controls(query, obstacle, spacing, expected):
+    from types import SimpleNamespace
+    from pijl_silicon.place.engine import _obstruction_index
+
+    layers = [SimpleNamespace(index=1, pitch=0.05, spacing=spacing)]
+    raw = {1: [obstacle]}
+    indexed = _obstruction_index(layers, raw)
+    gap, pitch, buckets = indexed[1]
+    candidates = []
+    for ix in range(query[0] // pitch, query[2] // pitch + 1):
+        for iy in range(query[1] // pitch, query[3] // pitch + 1):
+            candidates.extend(buckets.get((ix, iy), ()))
+    blocked = any(max(query[0], box[0]) < min(query[2], box[2]) + gap
+                  and max(query[1], box[1]) < min(query[3], box[3]) + gap
+                  for box in candidates)
+    assert blocked is (not expected)
+    assert bool(candidates) or expected
+
+
+def test_boundary_index_empty_buckets_are_equivalent():
+    from types import SimpleNamespace
+    from pijl_silicon.place.engine import _obstruction_index
+    layers = [SimpleNamespace(index=1, pitch=0.28, spacing=0.14)]
+    gap, pitch, buckets = _obstruction_index(layers, {1: []})[1]
+    assert buckets == {}
+    assert all(buckets.get((ix, iy), ()) == ()
+               for ix in range(-3, 4) for iy in range(-3, 4))
 
 
 def test_boundary_index_is_deterministic_for_reordered_obstructions():
