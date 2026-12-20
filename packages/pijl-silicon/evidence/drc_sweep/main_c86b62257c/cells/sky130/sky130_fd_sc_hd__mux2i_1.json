@@ -1,0 +1,893 @@
+{
+  "cache_identity": {
+    "comparison_semantics": {
+      "oracle_compare_sha256": "b9cad59475249d5dde14486c3c4a32d17d719033f4a87b638e000e2ff5ed9423",
+      "script": "drc(full); exact source reason + exact integer-nm box multisets",
+      "sweep_core_sha256": "a27ef84c4a520a32ee4b54cf96af931b5f9ed32bb1ee02a68f7a17724aa81673",
+      "translated_deck_sha256": "8eb95bb62b88a27afea17407376abb2189e393a38b1ef0f7e7c25bfdcb6262b4",
+      "translated_rule_count": 193
+    },
+    "evidence_only": true,
+    "family": "sky130",
+    "frozen_oracle_fixture": false,
+    "gds_path": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/gds/sky130_fd_sc_hd.gds",
+    "gds_sha256": "c7a4b86999b812ed88709210d052b91e1842f1db577e54d0974eeface847550d",
+    "library": "sky130_fd_sc_hd",
+    "magic_executable": "/usr/local/bin/magic",
+    "magic_sources_sha256": {
+      "libs.tech/magic/check_antenna.py": "1bbccfe41517ad64a6916f345da812e07d36000bbb9a072188382e94d40f440f",
+      "libs.tech/magic/check_density.py": "9ef4c226f45014d20419f38388a205a55ff40589cddd1f97ffb5c6a1e0ab0a1a",
+      "libs.tech/magic/generate_fill.py": "4be7806c1192225e28ff11d3cc52734dac1c2c0f5229379653de482ac809f0b4",
+      "libs.tech/magic/run_standard_drc.py": "33b045c668064d65fc91e48e39c2e62c6a549e2f4b1d294734e83f60041ba1ab",
+      "libs.tech/magic/sky130A-BindKeys": "1bdcb070f04fb313a108cbeb3a4c1b65080f4244cd6fbbc9ff7b6064f1da4167",
+      "libs.tech/magic/sky130A-GDS.tech": "ae686d8debec3f8ef1134fc862b54d932d4954d2c3af1eabce5cf4e9ddd06c79",
+      "libs.tech/magic/sky130A-cap.tcl": "348c50043ff312b9bff4a9db88a0e06e8bef425eef1638009a4698e567bc14b8",
+      "libs.tech/magic/sky130A-cifin.tech": "40f66da5cd9513f94ec9d9f9ad3f31f1b73f3672be61a0967dcb494cee865c99",
+      "libs.tech/magic/sky130A-cifout.tech": "283b4e0ce512518d4c1bcfacb967f08d6ed5d266ce4afa3463c52ea86521d3b5",
+      "libs.tech/magic/sky130A-dio.tcl": "c91324fbd70739d241cf6138cb3f600b4ee1bef215c6211dc42ae9ae21f6c3b1",
+      "libs.tech/magic/sky130A-drc.tech": "4497b06a8cdae7ce41b3c996fde8154ef82067c2e705031f581d2fa8be0f4d01",
+      "libs.tech/magic/sky130A-extract.tech": "b276dcdf0e381434bd6a6bdf72027551f3cc7f6fc69a9d0f7d6dc44fda91fe99",
+      "libs.tech/magic/sky130A-fet.tcl": "eeafb6c8254c7ccace1cb5deb47e3d4f63b7f46b7a3e605efdeff66c96055f40",
+      "libs.tech/magic/sky130A-fix.tcl": "f7425e4cf5c29fdadbc40b7bdf0dd65a2091b9913b8b8ffb1a90672a79cdfecf",
+      "libs.tech/magic/sky130A-misc.tcl": "08433286540566e39584904a2ef4bf6e79d6186d8d07824b5fcc4775422c6ecb",
+      "libs.tech/magic/sky130A-res.tcl": "226517d2faac63cf58057acdc36c22ee0cf7c40d25a6ca81a56f4dacc5c8abf0",
+      "libs.tech/magic/sky130A-util.tcl": "dc65b96c0109a154f8bec95f1c0f2f06e1d3166e85e3053c77c3ae60b33159e5",
+      "libs.tech/magic/sky130A-via.tcl": "d8dc0951be13531c7ab05fbf71274da2446dbf5bc80e46e18b5804e78f76b66a",
+      "libs.tech/magic/sky130A.magicrc": "8e9015078a91fa2a33b86f0983eb3e1f53d51655d8779adbdc3ec851d905590f",
+      "libs.tech/magic/sky130A.tcl": "2ca1101bed3468791c1270c8673ebc3b083d2f6aee6da4548249c1823808d705",
+      "libs.tech/magic/sky130A.tech": "bcae555a410e4a15c0eedecec1f1c9498137e6ec0a85384b39d3482e929aa0f3"
+    },
+    "magic_version": "8.3.715",
+    "magicrc_path": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/magic/sky130A.magicrc",
+    "magicrc_sha256": "8e9015078a91fa2a33b86f0983eb3e1f53d51655d8779adbdc3ec851d905590f",
+    "pdk_lock_hash": "e0edd0c38e2deff5b5c24c2f0e8327339326d68282dbae81756f1db58d008d11",
+    "schema": "pijl-silicon-magic-evidence-cache/1",
+    "variant": "sky130A"
+  },
+  "cache_key": "35697f901dd32502d93bf1d3391fbae818c15ac1e1af1aee9acb28e15395a005",
+  "cell": "sky130_fd_sc_hd__mux2i_1",
+  "evidence_only": true,
+  "family": "sky130",
+  "magic_launched": false,
+  "result": {
+    "agreement": true,
+    "cache_key": "35697f901dd32502d93bf1d3391fbae818c15ac1e1af1aee9acb28e15395a005",
+    "cell": "sky130_fd_sc_hd__mux2i_1",
+    "comparison_note": "Complete deck executed; per-source-reason counts agree (including empty counts).",
+    "count_agreement": true,
+    "evidence_only": true,
+    "family": "sky130",
+    "location_event_error": null,
+    "location_note": "Complete source-rule and exact-nm-location multisets agree.",
+    "magic_only_locations": [],
+    "magic_reason_counts": {
+      "LU.2": 8,
+      "LU.3": 7,
+      "nwell.4": 1
+    },
+    "magic_reason_total": 9,
+    "magic_valid": true,
+    "magic_violations": [
+      {
+        "box_nm": [
+          "-190",
+          "1305",
+          "3870",
+          "2910"
+        ],
+        "internal_box": [
+          -38,
+          261,
+          774,
+          582
+        ],
+        "message": "All nwells must contain metal-connected N+ taps (nwell.4)",
+        "reason_id": "nwell.4"
+      },
+      {
+        "box_nm": [
+          "135",
+          "1485",
+          "415",
+          "2485"
+        ],
+        "internal_box": [
+          27,
+          297,
+          83,
+          497
+        ],
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "reason_id": "LU.3"
+      },
+      {
+        "box_nm": [
+          "565",
+          "1485",
+          "870",
+          "2485"
+        ],
+        "internal_box": [
+          113,
+          297,
+          174,
+          497
+        ],
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "reason_id": "LU.3"
+      },
+      {
+        "box_nm": [
+          "1020",
+          "1485",
+          "1415",
+          "2485"
+        ],
+        "internal_box": [
+          204,
+          297,
+          283,
+          497
+        ],
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "reason_id": "LU.3"
+      },
+      {
+        "box_nm": [
+          "1565",
+          "1485",
+          "2165",
+          "2485"
+        ],
+        "internal_box": [
+          313,
+          297,
+          433,
+          497
+        ],
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "reason_id": "LU.3"
+      },
+      {
+        "box_nm": [
+          "2315",
+          "1485",
+          "2575",
+          "2485"
+        ],
+        "internal_box": [
+          463,
+          297,
+          515,
+          497
+        ],
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "reason_id": "LU.3"
+      },
+      {
+        "box_nm": [
+          "2845",
+          "1485",
+          "3135",
+          "2485"
+        ],
+        "internal_box": [
+          569,
+          297,
+          627,
+          497
+        ],
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "reason_id": "LU.3"
+      },
+      {
+        "box_nm": [
+          "3285",
+          "1485",
+          "3545",
+          "2485"
+        ],
+        "internal_box": [
+          657,
+          297,
+          709,
+          497
+        ],
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "reason_id": "LU.3"
+      },
+      {
+        "box_nm": [
+          "135",
+          "235",
+          "395",
+          "885"
+        ],
+        "internal_box": [
+          27,
+          47,
+          79,
+          177
+        ],
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "reason_id": "LU.2"
+      },
+      {
+        "box_nm": [
+          "545",
+          "235",
+          "815",
+          "885"
+        ],
+        "internal_box": [
+          109,
+          47,
+          163,
+          177
+        ],
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "reason_id": "LU.2"
+      },
+      {
+        "box_nm": [
+          "965",
+          "235",
+          "1245",
+          "885"
+        ],
+        "internal_box": [
+          193,
+          47,
+          249,
+          177
+        ],
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "reason_id": "LU.2"
+      },
+      {
+        "box_nm": [
+          "1515",
+          "235",
+          "1775",
+          "885"
+        ],
+        "internal_box": [
+          303,
+          47,
+          355,
+          177
+        ],
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "reason_id": "LU.2"
+      },
+      {
+        "box_nm": [
+          "1925",
+          "235",
+          "2195",
+          "885"
+        ],
+        "internal_box": [
+          385,
+          47,
+          439,
+          177
+        ],
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "reason_id": "LU.2"
+      },
+      {
+        "box_nm": [
+          "2345",
+          "235",
+          "2605",
+          "885"
+        ],
+        "internal_box": [
+          469,
+          47,
+          521,
+          177
+        ],
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "reason_id": "LU.2"
+      },
+      {
+        "box_nm": [
+          "2875",
+          "235",
+          "3135",
+          "885"
+        ],
+        "internal_box": [
+          575,
+          47,
+          627,
+          177
+        ],
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "reason_id": "LU.2"
+      },
+      {
+        "box_nm": [
+          "3285",
+          "235",
+          "3545",
+          "885"
+        ],
+        "internal_box": [
+          657,
+          47,
+          709,
+          177
+        ],
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "reason_id": "LU.2"
+      }
+    ],
+    "ours_error": null,
+    "ours_only_locations": [],
+    "ours_rule_counts": {
+      "LU.2": 8,
+      "LU.3": 7,
+      "nwell.4": 1
+    },
+    "ours_valid": true,
+    "ours_violations": [
+      {
+        "box": [
+          135,
+          235,
+          395,
+          885
+        ],
+        "kind": "presence",
+        "layers": [
+          "ptap_missing"
+        ],
+        "limit": 0,
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "rule": "LU.2",
+        "value": 0
+      },
+      {
+        "box": [
+          545,
+          235,
+          815,
+          885
+        ],
+        "kind": "presence",
+        "layers": [
+          "ptap_missing"
+        ],
+        "limit": 0,
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "rule": "LU.2",
+        "value": 0
+      },
+      {
+        "box": [
+          965,
+          235,
+          1245,
+          885
+        ],
+        "kind": "presence",
+        "layers": [
+          "ptap_missing"
+        ],
+        "limit": 0,
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "rule": "LU.2",
+        "value": 0
+      },
+      {
+        "box": [
+          1515,
+          235,
+          1775,
+          885
+        ],
+        "kind": "presence",
+        "layers": [
+          "ptap_missing"
+        ],
+        "limit": 0,
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "rule": "LU.2",
+        "value": 0
+      },
+      {
+        "box": [
+          1925,
+          235,
+          2195,
+          885
+        ],
+        "kind": "presence",
+        "layers": [
+          "ptap_missing"
+        ],
+        "limit": 0,
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "rule": "LU.2",
+        "value": 0
+      },
+      {
+        "box": [
+          2345,
+          235,
+          2605,
+          885
+        ],
+        "kind": "presence",
+        "layers": [
+          "ptap_missing"
+        ],
+        "limit": 0,
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "rule": "LU.2",
+        "value": 0
+      },
+      {
+        "box": [
+          2875,
+          235,
+          3135,
+          885
+        ],
+        "kind": "presence",
+        "layers": [
+          "ptap_missing"
+        ],
+        "limit": 0,
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "rule": "LU.2",
+        "value": 0
+      },
+      {
+        "box": [
+          3285,
+          235,
+          3545,
+          885
+        ],
+        "kind": "presence",
+        "layers": [
+          "ptap_missing"
+        ],
+        "limit": 0,
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "rule": "LU.2",
+        "value": 0
+      },
+      {
+        "box": [
+          135,
+          1485,
+          415,
+          2485
+        ],
+        "kind": "presence",
+        "layers": [
+          "ntap_missing"
+        ],
+        "limit": 0,
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "rule": "LU.3",
+        "value": 0
+      },
+      {
+        "box": [
+          565,
+          1485,
+          870,
+          2485
+        ],
+        "kind": "presence",
+        "layers": [
+          "ntap_missing"
+        ],
+        "limit": 0,
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "rule": "LU.3",
+        "value": 0
+      },
+      {
+        "box": [
+          1020,
+          1485,
+          1415,
+          2485
+        ],
+        "kind": "presence",
+        "layers": [
+          "ntap_missing"
+        ],
+        "limit": 0,
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "rule": "LU.3",
+        "value": 0
+      },
+      {
+        "box": [
+          1565,
+          1485,
+          2165,
+          2485
+        ],
+        "kind": "presence",
+        "layers": [
+          "ntap_missing"
+        ],
+        "limit": 0,
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "rule": "LU.3",
+        "value": 0
+      },
+      {
+        "box": [
+          2315,
+          1485,
+          2575,
+          2485
+        ],
+        "kind": "presence",
+        "layers": [
+          "ntap_missing"
+        ],
+        "limit": 0,
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "rule": "LU.3",
+        "value": 0
+      },
+      {
+        "box": [
+          2845,
+          1485,
+          3135,
+          2485
+        ],
+        "kind": "presence",
+        "layers": [
+          "ntap_missing"
+        ],
+        "limit": 0,
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "rule": "LU.3",
+        "value": 0
+      },
+      {
+        "box": [
+          3285,
+          1485,
+          3545,
+          2485
+        ],
+        "kind": "presence",
+        "layers": [
+          "ntap_missing"
+        ],
+        "limit": 0,
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "rule": "LU.3",
+        "value": 0
+      },
+      {
+        "box": [
+          -190,
+          1305,
+          3870,
+          2910
+        ],
+        "kind": "presence",
+        "layers": [
+          "nwell_missing_tap"
+        ],
+        "limit": 0,
+        "message": "All nwells must contain metal-connected N+ taps (nwell.4)",
+        "rule": "nwell.4",
+        "value": 0
+      }
+    ],
+    "pijl_elapsed_s": 1.727015818003565,
+    "schema": "pijl-silicon-drc-sweep-cell/1",
+    "translated_rules_executed": [
+      "dnwell.2",
+      "dnwell.3",
+      "photo.2",
+      "photo.3",
+      "photo.4",
+      "nwell.1",
+      "nwell.2a",
+      "nwell.4",
+      "diff/tap.1",
+      "diff/tap.14",
+      "diff/tap.1#2",
+      "diff/tap.16",
+      "diff/tap.16#2",
+      "diff/tap.4",
+      "diff/tap.4#2",
+      "diff/tap.14a",
+      "diff/tap.3",
+      "diff/tap.3#2",
+      "diff/tap.15a",
+      "diff/tap.3#3",
+      "diff/tap.15b",
+      "magic.85",
+      "diff/tap.9",
+      "diff/tap.24",
+      "diff/tap.11",
+      "diff/tap.11#2",
+      "diff/tap.10",
+      "diff/tap.19",
+      "diff/tap.8",
+      "diff/tap.17",
+      "magic.104",
+      "magic.106",
+      "diff/tap.3#4",
+      "diff/tap.3#5",
+      "nsd.10b",
+      "psd.10b",
+      "LU.2",
+      "LU.2.1",
+      "LU.3",
+      "poly.1a",
+      "poly.2",
+      "poly.9",
+      "poly.7",
+      "poly.7#2",
+      "poly.7#3",
+      "poly.7#4",
+      "poly.8",
+      "poly.8#2",
+      "magic.196",
+      "poly.2#2",
+      "magic.200",
+      "magic.205",
+      "magic.207",
+      "magic.209",
+      "hvtp.4",
+      "magic.236",
+      "lvtn.3a",
+      "lvtn.9",
+      "licon.1",
+      "licon.1#2",
+      "licon.1#3",
+      "licon.1#4",
+      "licon.1#5",
+      "licon.1#6",
+      "licon.1#7",
+      "magic.296",
+      "licon.1c",
+      "li.6",
+      "licon.1#8",
+      "licon.1#9",
+      "licon.1#10",
+      "licon.1#11",
+      "licon.1#12",
+      "licon.1#13",
+      "licon.2",
+      "licon.2#2",
+      "licon.2#3",
+      "licon.2#4",
+      "licon.14",
+      "magic.317",
+      "licon.11",
+      "licon.11#2",
+      "licon.11#3",
+      "licon.11#4",
+      "licon.11#5",
+      "licon.10",
+      "licon.10#2",
+      "licon.5a",
+      "licon.5a#2",
+      "licon.5a#3",
+      "licon.5a#4",
+      "licon.5b",
+      "licon.5b#2",
+      "licon.5c",
+      "licon.5c#2",
+      "licon.5c#3",
+      "licon.5c#4",
+      "licon.7",
+      "licon.7#2",
+      "licon.5a#5",
+      "licon.5a#6",
+      "licon.5a#7",
+      "licon.5a#8",
+      "licon.5b#3",
+      "licon.5b#4",
+      "licon.5c#5",
+      "licon.5c#6",
+      "licon.5c#7",
+      "licon.5c#8",
+      "licon.7#3",
+      "licon.7#4",
+      "licon.8",
+      "licon.8a",
+      "li.1",
+      "li.7",
+      "li.3",
+      "li.c1",
+      "li.c2",
+      "li.5",
+      "li.5#2",
+      "li.6#2",
+      "mcon.1",
+      "mcon.2",
+      "met1.1",
+      "met1.2",
+      "met1.6",
+      "met1.4",
+      "met1.5",
+      "magic.476",
+      "magic.477",
+      "magic.478",
+      "magic.480",
+      "met2.1",
+      "met2.2",
+      "met2.6",
+      "magic.514",
+      "magic.516",
+      "magic.518",
+      "met3.4",
+      "met3.1",
+      "met3.2",
+      "met3.6",
+      "magic.549",
+      "magic.550",
+      "magic.551",
+      "magic.553",
+      "met4.1",
+      "met4.2",
+      "met4.4a",
+      "magic.584",
+      "magic.585",
+      "magic.586",
+      "met5.1",
+      "met5.2",
+      "met5.4",
+      "rdl.1",
+      "rdl.2",
+      "poly.1b",
+      "poly.5",
+      "magic.648",
+      "magic.651",
+      "magic.655",
+      "magic.658",
+      "poly.3",
+      "magic.685",
+      "magic.686",
+      "poly.9#2",
+      "poly.9#3",
+      "poly.9#4",
+      "poly.9#5",
+      "poly.9#6",
+      "var.4",
+      "var.4#2",
+      "var.1",
+      "var.2",
+      "capm.1",
+      "capm.2a",
+      "magic.739",
+      "magic.741",
+      "capm.3",
+      "magic.747",
+      "magic.754",
+      "magic.755",
+      "magic.756",
+      "cap2m.1",
+      "cap2m.2a",
+      "magic.762",
+      "magic.764",
+      "cap2m.3",
+      "magic.770",
+      "magic.782",
+      "magic.783",
+      "magic.785"
+    ],
+    "unsupported_rules": []
+  },
+  "result_sha256": "08b40acf30862324f111e27b2536ebf25aed1df8eb28b5533a154e0d05c6c58e",
+  "schema": "pijl-silicon-drc-current-cell/1",
+  "source": {
+    "algorithm": "sha256 of relative-path NUL file-sha256 LF records",
+    "cached_driver_sha256": "52337329859131c6b494dbfcfd1aac79b9b0db492012f67d67a9389d84eabe3c",
+    "file_count": 88,
+    "files_sha256": {
+      "oracle/compare_cell_drc.py": "5e02445be9cf45853ca58739cec8e1356c997a3318b04123fedfbb3d1124a022",
+      "src/pijl_silicon/__init__.py": "008f7fadb52e9b4d411fde2fb1583cdef62f00fe1f9c11d164b7f3a1641b93aa",
+      "src/pijl_silicon/cellgen.py": "174cc2947ed4a9e506e46e7297d54a36e5a6c38e4348cb44292e05775c663fb1",
+      "src/pijl_silicon/cells/__init__.py": "38c8833492ed58d1988899ce46a3e3cf51b2517e037b36e38608e790d3cfb94d",
+      "src/pijl_silicon/cells/boolean.py": "5a860d75f5c5631509fcb365caf1320f27a5951d15ac57aab6fc374ae6f82b64",
+      "src/pijl_silicon/cells/generic.py": "58bd221fcfa05ec6e52fb40550eba43a8f8cb80187bb812df597bd6ebcc4c742",
+      "src/pijl_silicon/cells/lef.py": "0c6178659e426ce17af9c11c53cfd38c2a218422996f5883ac78c6bcb74e6047",
+      "src/pijl_silicon/cells/liberty.py": "28ede317062607df2e80f94bad1c47be9410550a217f87d841c1fe63f3112e2c",
+      "src/pijl_silicon/cells/model.py": "ca1001255d6713aba5c42a143ca4af50dbd811c451689c52d432e49331db0894",
+      "src/pijl_silicon/cells/sequential.py": "fc608156125457b7adec0394c6f8cdf55ec297803cdf1bd8f3cf2c080877d648",
+      "src/pijl_silicon/cells/statetable.py": "2b233bd88d0362214208ad795665befb0aaed13401af21e3e3ecd51d703bad6d",
+      "src/pijl_silicon/cli.py": "8592a632048a9590d0e2d75f4ed244d36499cb2b0576d5fb800bbc8cdb28a9fc",
+      "src/pijl_silicon/drc/__init__.py": "6c5ef6ec21f81eef21d782c2b59a1b51675139689adb003c998d9abe5554ef44",
+      "src/pijl_silicon/drc/derived.py": "123b1434b1faee59173556290a2c097c9a47a0a4afbd15d412b289512cae6e2a",
+      "src/pijl_silicon/drc/engine.py": "cead7559215ffce50db599595ef2bec8a694330f3a27b3334b9dd3daffe80e84",
+      "src/pijl_silicon/drc/gf180mcu.py": "68c61988582e6099711fd73ba23b275294c11c715fcdf3871d1ff5e66c216de1",
+      "src/pijl_silicon/drc/hierarchy.py": "f730cd3871450be629628b2507c5f58bb18ce3ffa3d2a39be2f66eb7e9aea92f",
+      "src/pijl_silicon/drc/ihp_sg13g2.py": "29767410ff286e9f0782144d5b01469e8cc1ec4fdac1b891c57dc3fead31e3f2",
+      "src/pijl_silicon/drc/magic.py": "0a356f4fb1933a2c20b6c0ed32c00312d0cc8d22d0932dc96b58640ba25ffd6e",
+      "src/pijl_silicon/drc/public.py": "00d56675a7f377b00bb0bf6b382ffc46237528e92f7c8fd1faecd27978090306",
+      "src/pijl_silicon/drc/sky130.py": "55970abb1f0d0de312d8d3685cdd55f9fa17f691c2836eb97ca6b887d1aefc11",
+      "src/pijl_silicon/drc/source_cache.py": "ac395fede3ad78f6110da1e6376234a89f6ceb838d18f7f82afea45bcec86fe8",
+      "src/pijl_silicon/extract/__init__.py": "cf67d0612137928eed8349180fd62b1535dce8c2fcb03c95e457e3374feab0bb",
+      "src/pijl_silicon/extract/engine.py": "5ffbcc9b30682ae4a089c75e7451135c488cae87c35b081e7ca8c7efd33b6afd",
+      "src/pijl_silicon/extract/geometry.py": "2ca44bfdce4db1196d2b002d96fb02278100b231ebef492194ebc7998c24b7ef",
+      "src/pijl_silicon/extract/magic_acceptance.py": "35ad2056495465073b75ae1daad7eda9a37f6ca385e5be6fe2523a19fa4d0b87",
+      "src/pijl_silicon/extract/magic_coupling.py": "72721683f3ed30e67245dc522e249b586fa367b176e700338f9290a6220bcf52",
+      "src/pijl_silicon/extract/magic_nodes.py": "c9ad74b918eaffc790e5a7aea91b42e949380cd9b77fde009b26ba496aabdfff",
+      "src/pijl_silicon/extract/multipdk.py": "cb5b4d74816dfced2996fdf9b2cfd7033872b69f5e7e2aec3edc2fa83ec9c806",
+      "src/pijl_silicon/extract/parasitics.py": "f60c62e8b6559c0304225cc94ec35679d36ce5d7e3153ca514d62260fdc5cb38",
+      "src/pijl_silicon/extract/process.py": "3e29961a82256143cfae43386b1aad4847aac4f0d2d87ad9c8054064dfe3ba13",
+      "src/pijl_silicon/extract/rc.py": "76ceb91a131ddea279f61b56183542771db63d482149a8902626bca4f709bb0b",
+      "src/pijl_silicon/extract/supplies.py": "15f8f70754b93aabdbbfdbe8fb8d9ead0e5f519a7fa7ce2a5d0fe4dd6c6873a4",
+      "src/pijl_silicon/geom/__init__.py": "63fd67f21d489033fe8c7d90f2f9e4b311a031774ed71222ede431f82c5956c2",
+      "src/pijl_silicon/geom/shapes.py": "6bce4036dc8df8d4a970646cea8417b134b6912b3075512b88be05a787b09dd9",
+      "src/pijl_silicon/geom/spatial.py": "69efd674065c3a747833a6c2b87b3ab199da0cc6a89f57b2527023871c4a8796",
+      "src/pijl_silicon/io/__init__.py": "5ecabfb023f1ff8adb07fb8e082986e02a969308f884f61d26a8581cd32ffd21",
+      "src/pijl_silicon/io/def.py": "44ee81897457ed2659c8a61709338901ed151e83bf20d243ef68d02438c6f039",
+      "src/pijl_silicon/io/gds.py": "a8690dbd0d7b8c33a1a05925289fe6eb6bd49aec6537a64a67ff45f74f438e58",
+      "src/pijl_silicon/io/lef.py": "ddd32482f14f0954493a307b141fc5252ead8173e3d0dfc825e5a2ab5646cd15",
+      "src/pijl_silicon/io/lib.py": "1ce1657f3ba4aa74f8494ce81097f3bb2375440fc9bc0282a60d601697dc3b6e",
+      "src/pijl_silicon/io/syntax.py": "66721b22c88ffc2e04a72c03f56ea9c5e2c779e97b8c82a1f3c40e91f4e91579",
+      "src/pijl_silicon/pdk/__init__.py": "4e24fe1ad51c7aba9e3066efd8de5226f7290144ffe70640e67c7a36fe569196",
+      "src/pijl_silicon/pdk/cache.py": "b9fead6434424549854578cc4887fe435c72d68a75583427bad01a780286721c",
+      "src/pijl_silicon/pdk/gds_adapter.py": "6b8babfac6f8e8cbe3e5c8023fffa0a1775e031e0d9fccb3aea9029ffac63f89",
+      "src/pijl_silicon/pdk/layers.py": "d322f1dd89fbeeb6b6279c6d3fec64e866c2e3342a151a08edc71ff2612d3327",
+      "src/pijl_silicon/place.py": "0c2b93dfa7d20a6f22538aec9023fbcce3eb7b3ec1a78eb473d40bc09476c68a",
+      "src/pijl_silicon/place/__init__.py": "d91e4c4328c6dbf2f279f278f4707c951960b9ab9c5aecb71411c3e45974b360",
+      "src/pijl_silicon/place/defout.py": "51d0842c64880f3eca44cc51fc7c25397ebbb2d5e8222322508c7c80952cf039",
+      "src/pijl_silicon/place/engine.py": "4941512f4946e9d5a154e24c71dd90ef1c7f9bf475859e1d602f61cc7843ccf3",
+      "src/pijl_silicon/place/evidence/__init__.py": "fdc24aa4a3dea977e0fd729c75b8395776243421806f4ff01037bc412ba31a2b",
+      "src/pijl_silicon/place/evidence/bounds.py": "2fd4bfe91be5feb3463550db3a921b7d40401376e9bbec6579e04ede5bfbda84",
+      "src/pijl_silicon/place/evidence/ihp_matrix.py": "9e82655d5381405dbdb347bf0458daca4e57bcff3f7c752d400c0d08756a36da",
+      "src/pijl_silicon/place/evidence/matrix.py": "3e87b04f92685bdb3264e231178eef9961a618fd0eac5286e43e64b07adf94e1",
+      "src/pijl_silicon/place/geometry.py": "da70603bf1cb2781bd9229a5e270131dc9c9539ea19f3aa272bd848de157a091",
+      "src/pijl_silicon/place/model.py": "4fdfb442171ad290e529210d92cc0c38aaace982be4fcf1cd096bdd98e27c575",
+      "src/pijl_silicon/render.py": "4f78db03f58d44082a837c4746350d6ce5bc85dadf79efe9bbc6347cfc78c65d",
+      "src/pijl_silicon/route/__init__.py": "e9a45d63119c1d7cb42c5cc1d43a8be22f6220544d0f7e7b361bcf20508a9427",
+      "src/pijl_silicon/route/_probe_fbc7.py": "b5868f72e73fbf948fb72d004a341142c2fbfc8a5805968053501ce629e7072e",
+      "src/pijl_silicon/route/gds.py": "f66ce8e971df7ea47640cef2504b8cebe537b27c2a45c557aaafeb203f8d3688",
+      "src/pijl_silicon/route/geometry.py": "37b3ad63b39c06a0204ab29b9634eabebcb8d084f6e43b74f53e4b154643b751",
+      "src/pijl_silicon/route/grid.py": "4a012b9c06724af0f578f25b7aa577d92a4dd1a79e0e8c8ed13f2ba3a7aac3d8",
+      "src/pijl_silicon/route/negotiate.py": "467a7b7edec9e4123bdb0417b52ac738f605448c32bfff3c9e9978b0c6bcf02a",
+      "src/pijl_silicon/route/supplies.py": "4bb8937f2d847573c6339965bef6e9d6b359b45d6dcdb5eaed0c5cd525185c70",
+      "src/pijl_silicon/score.py": "90733eed7a71f070d98737d66fca866b959c8999ad53ef7f173203a1fb336d4f",
+      "src/pijl_silicon/sim/__init__.py": "9365bd8bfd2cae765871f625a02d43fbae3db94f57e80b70b2040ff0a9fb51c7",
+      "src/pijl_silicon/sim/__main__.py": "9989d332680e47e275e09e66ee3d479975964d6c7528cbe66b76da5c9e1a3a8b",
+      "src/pijl_silicon/sim/diagnose.py": "1b4252d87f23df12de6898e54ed669f3fbadccaf91ad0fb0feb5b21e8babd0cc",
+      "src/pijl_silicon/sim/engine.py": "3fa1f74b1b1b2a7e87221381cfe40fa9fc60c508c085761301f4446331ea3cfb",
+      "src/pijl_silicon/sim/event_order.py": "4c350a3c6f2efe9481cf1f6b604ec552c7c7a1762e02a1c9d2e2ede8a912f866",
+      "src/pijl_silicon/sim/libcheck.py": "f80ad192df16fad5b579c8c1bcf7854b1bd4238bd2be6a05f8207bf8fe15b930",
+      "src/pijl_silicon/sim/mapped.py": "0db50c1b736703469fc762fd717c3a5217ef1f38617f398f14b7ca392c98a790",
+      "src/pijl_silicon/sim/matrix.py": "025e30c6db7894b1d61f9f97d7bff19fa8c47976aa8a56e0359203ed844d971b",
+      "src/pijl_silicon/sim/matrix_cli.py": "52aa0f2e3750e558bf3fb92f13d97b3c6cced474316204ad6db8c84cb7e0fda6",
+      "src/pijl_silicon/sim/netlist.py": "8e6d42fd44032164a24d3ecc79ebbf99ad122da3d90d5b3f7c3a1d0444d5f211",
+      "src/pijl_silicon/sim/parts.py": "1faeb93b4e3a8e399384a61764cea245ccecbcfca6b6ecea4ecb7c029944fa54",
+      "src/pijl_silicon/sim/register_file_contract.py": "b3ea72c9c6fe4e76ef5717936bcb2843f3a4748fd32a64e717a8ae5eed3568e0",
+      "src/pijl_silicon/sim/register_file_events.py": "364807d2c2a943af2c55306006db99fb081ffd7717ae5776591c77df885e9b6d",
+      "src/pijl_silicon/sim/register_file_ngspice.py": "4661e5aec3873970de030e4bcf7daf3fa66ed1b9496c1279bd05303824684703",
+      "src/pijl_silicon/sim/source.py": "149573b04fe14a84827e2359297c42b89aee8a959dd19f789e91d0c19eec1a4b",
+      "src/pijl_silicon/sim/transient.py": "7470bcc017c649b42f8ac99f02066e90f7794fa071aa4aee44477e29d0047cc9",
+      "src/pijl_silicon/sim/vectors.py": "d079d62ca7291eb4a4a5216cdc2f230edd8ec3de0ad04369ed67b534064fe060",
+      "src/pijl_silicon/sta.py": "8fe6bcaae371e4f3dae1d94b30361097779f981301ba220d9fb502c74ff4b78e",
+      "src/pijl_silicon/sta/__init__.py": "b2eb1cb35292b1a9acb741683fd228e98e6e80e5a3fbf2a998b1d71ac81db5d3",
+      "src/pijl_silicon/sta/graph.py": "39ad6428d0024a2283ec8bfafb889152df729991bfe3d80156ee8ff261035f39",
+      "src/pijl_silicon/sta/identity.py": "bfad174b97b23c71dec46978cef271325d7f99b5a00e68842124a550e55c3416",
+      "src/pijl_silicon/sta/model.py": "f15533fd55a08a3198b81b2ac6ae6ad413baa4ebc025c0a23a39786fa52cdcf6",
+      "src/pijl_silicon/sta/parasitics.py": "bdd863a8caa303d443888129c3b19dee2cc68617dab19f1dd6cd3dc3251b5439"
+    },
+    "main_sha256": "c86b62257c4f2c0c6f1bd9ff84910990375073ff",
+    "sha256": "cc7fc5ab8637235759d575dacb8ee179edc7ea374ae84128ef8d1c3e19c36cce",
+    "sweep_core_sha256": "a27ef84c4a520a32ee4b54cf96af931b5f9ed32bb1ee02a68f7a17724aa81673"
+  }
+}

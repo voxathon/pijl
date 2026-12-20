@@ -455,3 +455,27 @@ groups. The three family invocation walls are 413.3951213939872 s (GF180),
 237.26037956401706 s (IHP). Fresh-pijl per-cell time sums to
 2195.215440144326 s. This is cached-Magic evidence only, not a stage, parity,
 score, frozen-fixture or PROCTOR SIGN-OFF claim.
+
+## Complete cached-only all-759 stream for main c86b62257c (superseded binding)
+
+`main_c86b62257c/` preserves a complete fresh-pijl/cached-Magic stream for exact
+main `c86b62257c4f2c0c6f1bd9ff84910990375073ff`. Its 88-file source fingerprint
+is `cc7fc5ab8637235759d575dacb8ee179edc7ea374ae84128ef8d1c3e19c36cce`, and
+its deterministic ledger SHA256 is
+`b79ce78c287e735b2282f117e1f3bebbfeb9e377beab4f3322cb9a4c29325bb3`.
+GF180 is 229/229 exact (RED/unknown 0/0, violations 0/0, fresh-pijl cell time
+295.3098151808663 s); sky130 is 446/446 exact (RED/unknown 0/0, violations
+11543/11543, 1497.35875001573 s); IHP is 84/84 exact (RED/unknown 0/0,
+violations 0/0, 239.48811279598158 s). Total fresh-pijl cell time is
+2032.156677992578 s. The ranked mismatch ledger is empty. All 759 cache
+identities/payloads and all source-bound result/chunk checkpoints validate;
+10 focused controls pass. No Magic process was launched.
+
+This binding is preserved rather than relabeled after main advanced to
+`9fce4c43d3d80b2b041681c0dc528dc42c36606a` (placement-only source change).
+A separate versioned refresh is required because placement is included in the
+fail-closed whole-product fingerprint. The new `--stream main_<sha10>` option
+writes only the named isolated stream and rejects a directory prefix that does
+not match the exact 40-character main SHA. Reproduction commands are identical
+to the main 50b commands above with the new `--main-sha`, `--stream`, and ledger
+digest substituted. This remains evidence only, not a stage/parity claim.
