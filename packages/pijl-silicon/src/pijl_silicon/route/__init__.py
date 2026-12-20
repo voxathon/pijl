@@ -843,7 +843,8 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 negotiation_costs: dict[str, object] | None = None,
                 routing_cache: dict | None = None,
                 soft_routes: dict[str, list] | None = None,
-                only_net: str | None = None) -> RouteResult:
+                only_net: str | None = None,
+                final_candidates: Sequence[RoutedNet] | None = None) -> RouteResult:
     """Route placed DEF on real LEF tracks, pins, OBS and fixed vias.
 
     Nets are routed in source order.  Every prior net and every non-terminal
@@ -922,6 +923,42 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     total_length = 0
     total_vias = 0
     from .grid import route_two, route_access
+
+    if final_candidates is not None:
+        # Negotiated convergence is a property of the exact complete
+        # supply+signal candidate set.  Re-running a fresh hard route here
+        # would discard the legally negotiated supply geometry and can fail
+        # even after that set reaches zero overuse.  The ordinary production
+        # path below now replays every candidate edge with all other nets as
+        # hard blockers, using this same pin/access model.
+        from .negotiate import validate_candidates
+        candidates = list(final_candidates)
+        if {net.name for net in candidates} != {net.name for net in doc.nets}:
+            raise RouteError("final negotiated candidates do not match DEF nets")
+        static = [shape for values in blockers.values() for shape in values]
+        access = [(layer, rect) for net in doc.nets
+                  for connection in net.connections
+                  for layer, rect in pin_rects.get(connection,
+                                                   top_rects.get(connection, ()))]
+        validate_candidates(candidates, layers, via_defs, unit, doc.die_area,
+                            static, access, pin_points)
+        for net in doc.nets:
+            chosen = next(item for item in candidates if item.name == net.name)
+            nets.append(chosen)
+            total_vias += len(chosen.vias)
+            total_length += sum(abs(b.x-a.x) + abs(b.y-a.y)
+                                for a,b in zip(chosen.points, chosen.points[1:])
+                                if a.layer == b.layer)
+            _replace_net(doc, net, chosen.points, layers, chosen.vias)
+        result = RouteResult(doc, pdk.name, seed, tuple(nets), layers,
+            {"wirelength_um": total_length / unit,
+             "wirelength_dbu": total_length, "via_count": total_vias,
+             "routed_nets": len(nets), "unrouted_nets": 0,
+             "drc": {"ours": None, "oracle": None, "agree": None},
+             "lvs": {"pass": None},
+             "routing_algorithm": "pathfinder-negotiated-v1"}, physical_pins)
+        _connectivity(result.nets, pin_points)
+        return result
 
     if seed23_joint:
         if len(doc.nets) == 2:

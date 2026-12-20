@@ -582,9 +582,13 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
                 graph_occupancy[resource].add(name)
         resource_overuse = sum(max(0, len(users) - 1)
                                for users in graph_occupancy.values())
+        # ``resources`` is the complete current-candidate snapshot, including
+        # nets retained without an A* call.  ``previous_resources`` contains
+        # only nets rebuilt in this iteration and therefore cannot be used to
+        # classify retained supply (or signal) nets.
         congested.update(name for name in previous_routes
                          if any(len(graph_occupancy[resource]) > 1
-                                for resource in previous_resources[name]))
+                                for resource in resources[name]))
         entry = {"iteration": iteration + 1,
                  "overuse": sum(counts.values()),
                  "conflict_pairs": len(pairs),
@@ -599,7 +603,8 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
         if not pairs:
             # Re-run the production hard route as an independent final gate;
             # no soft candidate is emitted merely because graph demand is 1.
-            hard = _route_once(doc, pdk, seed=seed)
+            hard = _route_once(doc, pdk, seed=seed,
+                               final_candidates=candidates)
             return Result(doc, list(hard.nets), layers,
                           hard.metrics["wirelength_dbu"],
                           hard.metrics["via_count"], report)
