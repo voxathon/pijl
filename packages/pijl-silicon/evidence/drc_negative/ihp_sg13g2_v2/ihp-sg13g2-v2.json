@@ -6,7 +6,7 @@
   },
   "evidence_only": true,
   "family": "ihp-sg13g2",
-  "fixture_count": 15,
+  "fixture_count": 18,
   "fixtures": [
     {
       "exact_box_match": true,
@@ -1086,6 +1086,224 @@
             "message": "PWell block spacing < %d (PWB.a)",
             "rule": "PWB.a#2",
             "value": 500
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_MFIL_A1_WIDTH_V2",
+      "gds": "ihp_mfil_a1_width_v2.gds",
+      "gds_sha256": "031f654ce475fce64baf23dea08bc57f64d05db971d9af3ff9a969ccd4769776",
+      "intended_magic_source_rule": "MFil.a1",
+      "intended_pijl_rule": "MFil.a1",
+      "magic": {
+        "cache": "fresh Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 160 600",
+        "gds_sha256": "031f654ce475fce64baf23dea08bc57f64d05db971d9af3ff9a969ccd4769776",
+        "loaded_cell": "ihp_mfil_a1_width_v2",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/logs/ihp_mfil_a1_width_v2.magic.log",
+        "log_sha256": "69eba7d31523ebcba3c66edd4fa996d7748ebda309916e78ffd77a452c8e6407",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20160 20600",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "800",
+              "0",
+              "1000",
+              "3000"
+            ],
+            "internal_box": [
+              160,
+              0,
+              200,
+              600
+            ],
+            "message": "Metal1 fill width < 200 (MFil.a1)",
+            "reason_id": "MFil.a1"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "MFil.a1": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "MFil.a1": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              800,
+              0,
+              1000,
+              3000
+            ],
+            "kind": "width",
+            "layers": [
+              "m1fill"
+            ],
+            "limit": 1000,
+            "message": "Metal1 fill width < %d (MFil.a1)",
+            "rule": "MFil.a1",
+            "value": 800
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_MFIL_B_SPACING_V2",
+      "gds": "ihp_mfil_b_spacing_v2.gds",
+      "gds_sha256": "0a2653ab7d416aee3db1e88245dcb485799cb28e2ae031df5426a1df86140cc8",
+      "intended_magic_source_rule": "MFil.b",
+      "intended_pijl_rule": "MFil.b",
+      "magic": {
+        "cache": "fresh Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 460 200",
+        "gds_sha256": "0a2653ab7d416aee3db1e88245dcb485799cb28e2ae031df5426a1df86140cc8",
+        "loaded_cell": "ihp_mfil_b_spacing_v2",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/logs/ihp_mfil_b_spacing_v2.magic.log",
+        "log_sha256": "85c91bd4542e5479207233e459411012244a4b103b42f2f3a358f65bf5f2e114",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20460 20200",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "1300",
+              "0",
+              "1420",
+              "1000"
+            ],
+            "internal_box": [
+              260,
+              0,
+              284,
+              200
+            ],
+            "message": "Metal1 fill spacing < 84 (MFil.b)",
+            "reason_id": "MFil.b"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "MFil.b": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "MFil.b": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              1300,
+              0,
+              1420,
+              1000
+            ],
+            "kind": "spacing",
+            "layers": [
+              "m1fill",
+              "m1fill"
+            ],
+            "limit": 420,
+            "message": "Metal1 fill spacing < %d (MFil.b)",
+            "rule": "MFil.b",
+            "value": 300
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_MFIL_C_SPACING_V2",
+      "gds": "ihp_mfil_c_spacing_v2.gds",
+      "gds_sha256": "66a1f7f5e9562ef91eabe6e4fd3a98908c8360b40b8aa8239d328b84e0c4f9f3",
+      "intended_magic_source_rule": "MFil.c",
+      "intended_pijl_rule": "MFil.c",
+      "magic": {
+        "cache": "fresh Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 600 200",
+        "gds_sha256": "66a1f7f5e9562ef91eabe6e4fd3a98908c8360b40b8aa8239d328b84e0c4f9f3",
+        "loaded_cell": "ihp_mfil_c_spacing_v2",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/logs/ihp_mfil_c_spacing_v2.magic.log",
+        "log_sha256": "8d580430fcec87268cc2f871f81b1c9866ffbb066ab304e33a11edb026418e41",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20600 20200",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "1300",
+              "0",
+              "1420",
+              "1000"
+            ],
+            "internal_box": [
+              260,
+              0,
+              284,
+              200
+            ],
+            "message": "Metal1 fill spacing to Metal1 < 84 (MFil.c)",
+            "reason_id": "MFil.c"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "MFil.c": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "MFil.c": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              1300,
+              0,
+              1420,
+              1000
+            ],
+            "kind": "spacing",
+            "layers": [
+              "m1fill",
+              "allm1,obsm1"
+            ],
+            "limit": 420,
+            "message": "Metal1 fill spacing to Metal1 < %d (MFil.c)",
+            "rule": "MFil.c",
+            "value": 300
           }
         ]
       }

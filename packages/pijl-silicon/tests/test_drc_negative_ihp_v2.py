@@ -39,7 +39,7 @@ def test_v2_generator_is_deterministic_and_manifest_hashes_are_exact() -> None:
     data = manifest()
     assert data["batch"] == "ihp-sg13g2-v2"
     assert data["append_only_of"] == "ihp-sg13g2-v1"
-    assert data["fixture_count"] == 15 == len(cases())
+    assert data["fixture_count"] == 18 == len(cases())
     seen = set()
     v1 = json.loads((ROOT / "designs/drc_negative/MANIFEST.json").read_text(encoding="utf-8"))
     v1_rules = {row["source_rule"] for row in v1["fixtures"] if row["family"] == "ihp-sg13g2"}

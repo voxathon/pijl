@@ -111,6 +111,16 @@ def fixtures() -> list[Fixture]:
         Fixture("IHP_PWB_A_SPACING_V2", "PWB.a#2", "PWB.a",
                 "Two legal PWell blocks are 500 nm apart; minimum spacing is 620 nm",
                 (rect("pblock", 0, 0, 1000, 1000), rect("pblock", 1500, 0, 2500, 1000))),
+        # Batch 4: Metal1 fill, source MET1FILL GDS 8/22.
+        Fixture("IHP_MFIL_A1_WIDTH_V2", "MFil.a1", "MFil.a1",
+                "Metal1 fill is 800 nm wide; minimum is 1000 nm",
+                (rect("m1fill", 0, 0, 800, 3000),)),
+        Fixture("IHP_MFIL_B_SPACING_V2", "MFil.b", "MFil.b",
+                "Two legal Metal1 fill rectangles are 300 nm apart; minimum spacing is 420 nm",
+                (rect("m1fill", 0, 0, 1000, 1000), rect("m1fill", 1300, 0, 2300, 1000))),
+        Fixture("IHP_MFIL_C_SPACING_V2", "MFil.c", "MFil.c",
+                "Metal1 fill is 300 nm from Metal1; minimum spacing is 420 nm",
+                (rect("m1fill", 0, 0, 1000, 1000), rect("m1", 1300, 0, 3000, 1000))),
     ]
 
 
@@ -134,6 +144,10 @@ def render() -> dict[str, bytes]:
     layer_map = dict(named_layers("ihp-sg13g2"))
     # Fixture-local source layer; production PDK mappings are unchanged.
     layer_map["pblock"] = (46, 21)  # Magic calma PWELLBLK
+    for name, layer in (("difffill", 1), ("polyfill", 5),
+                        ("m1fill", 8), ("m2fill", 10), ("m3fill", 30),
+                        ("m4fill", 50), ("m5fill", 67)):
+        layer_map[name] = (layer, 22)
     structures = []
     identities: dict[str, list[tuple[int, int]]] = {}
     for row in rows:
