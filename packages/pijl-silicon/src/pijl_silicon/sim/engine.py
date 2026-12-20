@@ -492,89 +492,63 @@ class SwitchSimulator:
         return False
 
     def settle(self, drive: Mapping[str, bool | int | str]) -> Snapshot:
-        """Settle an event, resolving acyclic primary-input X by enumeration.
+        """Settle an event over joint primary-input and stored-state hypotheses.
 
-        Scalar switch strengths cannot express that AND(0,X) is zero while
-        AND(X,X) is unknown. For an acyclic cell, enumerate a bounded number
-        of unknown *primary inputs* against the real transistor graph. Every
-        branch starts from identical state; values are retained only when all
-        branches agree. Feedback/sequential cells stay on the event solver.
+        An X primary input and X latch storage are one combined uncertainty,
+        not two independent fixed-point queries.  In particular, a later
+        binary event must still see both states produced by an earlier X
+        event; selecting the first stable latch state would lose that
+        correlation.  Enumerate the bounded Cartesian product and retain a
+        value only when every binary hypothesis agrees.  Disagreement remains
+        X and any failed branch makes the complete event fail explicitly.
         """
-        # A converged all-X fixed point is not evidence that a storage loop
-        # is logically unknown. It can also mean relaxation never chose a
-        # hypothesis for its initial state. Enumerate only unknown, non-supply
-        # storage nodes identified from transistor feedback topology. A value
-        # survives the join only when every binary stored-state hypothesis
-        # produces it. This is not a reset special case or oracle initialization.
         stored = (np.full(len(self._index), 2, dtype=np.int8)
                   if self._stored is None else self._stored)
         supplied = {self._index[name] for name in self._supply} | {
             self._index[name] for name in drive}
         uncertain_storage = [i for i in np.flatnonzero(self._feedback & (stored == 2))
                              if i not in supplied and self._is_storage_hypothesis(i)]
-        if uncertain_storage:
-            if len(uncertain_storage) <= _MAX_ENUMERATED_STORAGE_NODES:
-                return self._settle_storage_uncertainty(drive, uncertain_storage)
-            return self._settle_switch(drive)
         unknown = [name for name, value in drive.items()
                    if isinstance(value, str) and value.upper() == "X"]
-        if not unknown or len(unknown) > 4 or self._has_sequential_feedback():
+        # The existing primary-X bound and sequential-feedback exclusion are
+        # preserved for acyclic primary-X evaluation.  Unknown storage still
+        # uses the storage-only path, including on sequential cells.
+        enumerate_primary = bool(unknown) and len(unknown) <= 4 and not self._has_sequential_feedback()
+        if not enumerate_primary:
+            unknown = []
+        if uncertain_storage and len(uncertain_storage) > _MAX_ENUMERATED_STORAGE_NODES:
+            uncertain_storage = []
+        if not uncertain_storage and not unknown:
             return self._settle_switch(drive)
-        stored = None if self._stored is None else self._stored.copy()
-        charge = None if self._charge is None else self._charge.copy()
-        branches = []
-        for assignment in range(1 << len(unknown)):
-            self._stored = None if stored is None else stored.copy()
-            self._charge = None if charge is None else charge.copy()
-            binary = dict(drive)
-            for bit, name in enumerate(unknown):
-                binary[name] = (assignment >> bit) & 1
-            branches.append(self._settle_switch(binary))
-        first = branches[0]
-        nodes = {}
-        for name, state in first.nodes.items():
-            states = [branch.nodes[name] for branch in branches]
-            value = states[0].value
-            if any(item.value != value for item in states[1:]):
-                value = "X"
-            nodes[name] = NodeState(value, max(item.strength for item in states),
-                                    state.source)
-        converged = all(branch.converged for branch in branches)
-        errors = sorted({branch.error for branch in branches if branch.error})
-        outputs = {name: nodes[name].value for name in self._outputs}
-        snapshot = Snapshot(first.index, dict(first.inputs), outputs, nodes,
-                            sum(branch.iterations for branch in branches),
-                            converged, "; ".join(errors) or None)
-        self._stored = np.array(["01XZ".index(nodes[name].value)
-                                 for name in self._index], dtype=np.int8)
-        self._charge = np.array([nodes[name].strength for name in self._index],
-                                dtype=np.float64)
-        return snapshot
+        return self._settle_joint_uncertainty(drive, uncertain_storage, unknown)
 
-    def _settle_storage_uncertainty(
+    def _settle_joint_uncertainty(
             self, drive: Mapping[str, bool | int | str],
-            uncertain_storage: list[int]) -> Snapshot:
-        """Join settled values over all binary hypotheses for unknown storage.
+            uncertain_storage: list[int], unknown: list[str]) -> Snapshot:
+        """Join all binary primary-X and storage assignments atomically.
 
         Non-feedback X nodes are deliberately not initialized: they are wires
-        whose value must follow from the network. Feedback hypotheses carry
-        only weak storage charge, never input/source strength. Disagreement
-        remains X, and any failed branch makes the complete result fail.
+        whose value must follow from the network.  Feedback hypotheses carry
+        only weak storage charge, never input/source strength.  Every branch
+        starts from the same incoming state and is settled independently.
         """
         stored = (np.full(len(self._index), 2, dtype=np.int8)
                   if self._stored is None else self._stored)
         charge = (np.zeros(len(self._index), dtype=np.float64)
                   if self._charge is None else self._charge)
+        storage_count = len(uncertain_storage)
+        assignment_count = 1 << (storage_count + len(unknown))
         branches = []
-        for assignment in range(1 << len(uncertain_storage)):
-            branch_stored = stored.copy()
-            branch_charge = charge.copy()
+        for assignment in range(assignment_count):
+            self._stored = stored.copy()
+            self._charge = charge.copy()
             for bit, node in enumerate(uncertain_storage):
-                branch_stored[node] = (assignment >> bit) & 1
-                branch_charge[node] = _STORAGE_FACTOR * INPUT_STRENGTH
-            self._stored = branch_stored
-            self._charge = branch_charge
-            branches.append(self._settle_switch(drive))
+                self._stored[node] = (assignment >> bit) & 1
+                self._charge[node] = _STORAGE_FACTOR * INPUT_STRENGTH
+            binary = dict(drive)
+            for bit, name in enumerate(unknown):
+                binary[name] = (assignment >> (storage_count + bit)) & 1
+            branches.append(self._settle_switch(binary))
         first = branches[0]
         nodes = {}
         for name, state in first.nodes.items():
