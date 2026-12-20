@@ -814,6 +814,8 @@ def optimize(placement: Placement, *, iterations: int | None = None,
     best_value = hpwl(current)
     initial_congestion = congestion(current)["estimated_max"]
     best_cost = best_value + initial_congestion
+    # Retain the best state's exact grid for history instead of rescanning nets.
+    best_density = None
     n = len(current.cells)
     if n < 2:
         if resume:
@@ -912,6 +914,14 @@ def optimize(placement: Placement, *, iterations: int | None = None,
             cells.append(PlacedCell(original.cell, x, y, orientation))
         return tuple(cells)
 
+    def cached_congestion():
+        maximum = max(best_density)
+        mean = sum(best_density, Fraction(0)) / (bins * bins)
+        return {"method": f"pin_bbox_rudy_{bins}x{bins}",
+                "estimated_max": int(maximum * scale),
+                "estimated_mean": int(mean * scale),
+                "fixed_point_scale": scale}
+
     def fraction_state(value: Fraction):
         return [value.numerator, value.denominator]
 
@@ -936,6 +946,7 @@ def optimize(placement: Placement, *, iterations: int | None = None,
     assert current_congestion == initial_congestion
     start_iteration = 1
     used_iterations = 0
+    best_density = density
     history.append(_history_entry(0, best, best_value))
     if resume:
         state = _read_checkpoint(checkpoint_path)
@@ -976,7 +987,8 @@ def optimize(placement: Placement, *, iterations: int | None = None,
             raise PlacementError("checkpoint current state is internally inconsistent")
         if best_value != hpwl(best):
             raise PlacementError("checkpoint best HPWL is internally inconsistent")
-        best_congestion = congestion(best)["estimated_max"]
+        best_density = [restore_fraction(record) for record in state["best_density"]]
+        best_congestion = cached_congestion()["estimated_max"]
         if best_cost != best_value + best_congestion:
             raise PlacementError("checkpoint best cost is internally inconsistent")
     elif checkpoint_path is not None:
@@ -1000,6 +1012,7 @@ def optimize(placement: Placement, *, iterations: int | None = None,
             "current_congestion": current_congestion,
             "values": values, "spreads": [spread_state(s) for s in spreads],
             "density": [fraction_state(v) for v in density],
+            "best_density": [fraction_state(v) for v in best_density],
             "rng": _rng_state(rng), "history": history,
         })
     completed = start_iteration > iterations
@@ -1084,10 +1097,12 @@ def optimize(placement: Placement, *, iterations: int | None = None,
             best_cells = current.cells
             best_value = current_value
             best_cost = current_cost
+            best_density = density
         if iteration == 1 or iteration % max(1, iterations // 10) == 0 or iteration == iterations:
             best = copy.copy(current)
             best.cells = best_cells
-            history.append(_history_entry(iteration, best, best_value))
+            history.append({"iteration": iteration, "hpwl_2x_dbu": best_value,
+                            **cached_congestion()})
         if checkpoint_path is not None and iteration % checkpoint_interval == 0:
             _write_checkpoint(checkpoint_path, {
                 "identity": identity, "next_iteration": iteration + 1,
@@ -1098,6 +1113,7 @@ def optimize(placement: Placement, *, iterations: int | None = None,
                 "current_congestion": current_congestion,
                 "values": values, "spreads": [spread_state(s) for s in spreads],
                 "density": [fraction_state(v) for v in density],
+            "best_density": [fraction_state(v) for v in best_density],
                 "rng": _rng_state(rng), "history": history,
             })
     if not completed and start_iteration + used_iterations <= iterations:
@@ -1114,6 +1130,7 @@ def optimize(placement: Placement, *, iterations: int | None = None,
                 "current_congestion": current_congestion,
                 "values": values, "spreads": [spread_state(s) for s in spreads],
                 "density": [fraction_state(v) for v in density],
+            "best_density": [fraction_state(v) for v in best_density],
                 "rng": _rng_state(rng), "history": history,
             })
         return None
