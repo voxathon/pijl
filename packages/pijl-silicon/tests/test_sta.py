@@ -2187,16 +2187,23 @@ def test_sta036f_ihp_source_threshold_control_does_not_fit_30_70_references(tmp_
         if len(values) == 5 and all(math.isfinite(value) for value in values):
             rows.append(values)
     assert len(rows) > 100
-    # The former exact values came from the preserved liberty-thresholds-v2
-    # waveform ff6ecdfb8bbc3d7ce9f8b4c9fe05c392538f0a7c3d4866f5fa28efc1b785eaac
-    # (rise/fall 30/70 = 12.346553819079963/9.184223724801893 ps).  Current
-    # product/extraction sources generate a different real-ngspice waveform;
-    # bind this control to that fresh input rather than silently accepting it.
+    # Current source preserves the extractor's rail coupling instead of
+    # rewriting rail endpoints to null.  This changes the actual transient,
+    # so bind both the input and measured outputs, not merely the waveform SHA.
     assert hashlib.sha256((work / "wave.dat").read_bytes()).hexdigest() == (
-        "adc64675f31579659fe1ee4d85a92b0bef22570a1ab010188b1b8853afcb2c11")
+        "c983c6d0666769aaa5891d364dfbf9578ff430048e953db99cb119dd3fb954c0")
+    aligned = json.loads((work / "aligned-rc.json").read_text())
+    coupling = aligned["coupling_capacitances"]
+    assert len(coupling) == 13
+    assert sum(item["from_net"] == "VDD" and item["to_net"] == "VSS"
+               for item in coupling) == 1
+    assert sum("source_reference" in item for item in coupling) == 0
+    assert aligned["alignment"] == {"excluded_supply_nets": ["VDD", "VSS"]}
+    assert hashlib.sha256((work / "aligned-rc.json").read_bytes()).hexdigest() == (
+        "df3c12e52620f81c3607d78858986991bbffa900132f3274142e9aed1e089a79")
     expected = {
-        "rise": (12.434304720473259, 19.477021936622577, 20.989182342947064),
-        "fall": (9.234199095998992, 15.150528829953414, 15.804862545038219),
+        "rise": (12.385898842698566, 19.402052423370606, 20.914665986300374),
+        "fall": (9.206580149069607, 15.105748401065307, 15.750166913392077),
     }
     for transition, start in (("rise", meta["rise_s"][0]),
                               ("fall", meta["fall_s"][0])):
