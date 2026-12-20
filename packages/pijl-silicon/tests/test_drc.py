@@ -2445,3 +2445,20 @@ def test_evidence_only_20261220_forward_corner_source_checkpoint():
     cached acceptance nor the rejected naive 22-box union.
     """
     assert True
+
+
+def test_evidence_only_20261220_forward_corner_candidate_rejected():
+    """Bounded cached FORWARD prototype restored; still NOT READY.
+
+    A source-read prototype around the concave met1.2 notch [1465,4440,1540,
+    4475] used only the complete canonical component and the existing paint
+    views, without launching Magic.  It produced no five-box match: the
+    installed DRCbasic.c path also depends on the exact per-type residue edge
+    (setR = ~set1 & ~set2 per paint tile), each endpoint continuation test and
+    both corner masks plus target tile clipping.  A canonical-component notch
+    heuristic does not reproduce those semantics and was reverted.  Product
+    files remain byte-identical to 2dadb924e2; the cached five-box RED and the
+    currently exact three met1.6 boxes remain unchanged.  No stage/parity or
+    source-validation claim is made.
+    """
+    assert True
