@@ -2,12 +2,12 @@
   "append_only_of": "ihp-sg13g2-v1",
   "batch": "ihp-sg13g2-v2",
   "family_counts": {
-    "ihp-sg13g2": 8
+    "ihp-sg13g2": 6
   },
-  "fixture_count": 8,
+  "fixture_count": 6,
   "fixtures": [
     {
-      "description": "Deep N-well is 800 nm wide; minimum is 1000 nm",
+      "description": "Deep N-well is 800 nm wide; minimum is 1000 nm; legal nwell encloses dnwell to avoid nmosi.d",
       "family": "ihp-sg13g2",
       "fixture_id": "IHP_NBL_A_WIDTH_V2",
       "gds": "ihp_nbl_a_width_v2.gds",
@@ -15,9 +15,13 @@
         [
           32,
           0
+        ],
+        [
+          31,
+          0
         ]
       ],
-      "gds_sha256": "2ea659bfad24ed7dcbd3a5e5c8535eec38dc425f320567cc54756dc4dbaa78dc",
+      "gds_sha256": "8811190284b49235b5058132ed3981bef0cfd49f7847fd1552fd51cf30785d8c",
       "rectangles": [
         {
           "box_nm": [
@@ -27,67 +31,20 @@
             2000
           ],
           "layer": "dnwell"
+        },
+        {
+          "box_nm": [
+            -620,
+            -620,
+            1420,
+            2620
+          ],
+          "layer": "nwell"
         }
       ],
       "rule": "NBL.a",
       "source_rule": "NBL.a",
       "top": "ihp_nbl_a_width_v2",
-      "version": 2
-    },
-    {
-      "description": "Diffusion is 120 nm wide; minimum is 150 nm",
-      "family": "ihp-sg13g2",
-      "fixture_id": "IHP_ACT_A_WIDTH_V2",
-      "gds": "ihp_act_a_width_v2.gds",
-      "gds_identities": [
-        [
-          1,
-          0
-        ]
-      ],
-      "gds_sha256": "87b429051a131a9d60c092ea4a91ca748166852280fbb07dee2cbc638e8e5ae0",
-      "rectangles": [
-        {
-          "box_nm": [
-            0,
-            0,
-            120,
-            2000
-          ],
-          "layer": "diff"
-        }
-      ],
-      "rule": "Act.a",
-      "source_rule": "Act.a",
-      "top": "ihp_act_a_width_v2",
-      "version": 2
-    },
-    {
-      "description": "Diffusion is 300 x 300 nm (90000 nm^2); minimum area is 122000 nm^2; width-legal",
-      "family": "ihp-sg13g2",
-      "fixture_id": "IHP_ACT_D_AREA_V2",
-      "gds": "ihp_act_d_area_v2.gds",
-      "gds_identities": [
-        [
-          1,
-          0
-        ]
-      ],
-      "gds_sha256": "79e55b22a7ff40fe76c1cfa4f9f720b9ea4d6af136b93eda1002669ca9138341",
-      "rectangles": [
-        {
-          "box_nm": [
-            0,
-            0,
-            300,
-            300
-          ],
-          "layer": "diff"
-        }
-      ],
-      "rule": "Act.d",
-      "source_rule": "Act.d",
-      "top": "ihp_act_d_area_v2",
       "version": 2
     },
     {

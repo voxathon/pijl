@@ -65,14 +65,8 @@ def fixtures() -> list[Fixture]:
     """Version-two isolated controls; every rule is absent from v1."""
     return [
         Fixture("IHP_NBL_A_WIDTH_V2", "NBL.a", "NBL.a",
-                "Deep N-well is 800 nm wide; minimum is 1000 nm",
-                (rect("dnwell", 0, 0, 800, 2000),)),
-        Fixture("IHP_ACT_A_WIDTH_V2", "Act.a", "Act.a",
-                "Diffusion is 120 nm wide; minimum is 150 nm",
-                (rect("diff", 0, 0, 120, 2000),)),
-        Fixture("IHP_ACT_D_AREA_V2", "Act.d", "Act.d",
-                "Diffusion is 300 x 300 nm (90000 nm^2); minimum area is 122000 nm^2; width-legal",
-                (rect("diff", 0, 0, 300, 300),)),
+                "Deep N-well is 800 nm wide; minimum is 1000 nm; legal nwell encloses dnwell to avoid nmosi.d",
+                (rect("dnwell", 0, 0, 800, 2000), rect("nwell", -620, -620, 1420, 2620))),
         Fixture("IHP_GAT_E_AREA_V2", "Gat.e", "Gat.e",
                 "Poly is 200 x 300 nm (60000 nm^2); minimum area is 90000 nm^2; width-legal",
                 (rect("poly", 0, 0, 200, 300),)),

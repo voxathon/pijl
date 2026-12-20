@@ -137,7 +137,7 @@ def main(argv: list[str] | None = None) -> int:
                                 "lock_hash": INSTALLED[family]["hash"],
                                 "magic_drc_sha256": sha256(magic_drc),
                                 "magic_tech_sha256": sha256(magic_tech)},
-              "deck": {"name": deck.name,
+              "deck": {"name": getattr(deck, "name", "") or "ihp-sg13g2.magic.core",
                        "ihp-sg13g2.py_sha256": sha256(ROOT / "src/pijl_silicon/drc/ihp_sg13g2.py")},
               "fixtures": rows}
     verify(manifest, report)
