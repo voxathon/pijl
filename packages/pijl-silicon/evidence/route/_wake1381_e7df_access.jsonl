@@ -1,0 +1,11 @@
+{"event": "state", "sha256": "c126de186b4cad476d2afedc37cf735f7df1bb37bd4e5dc84943f6742baa5610"}
+{"event": "before", "overuse": 8, "pairs": 4, "resource_overuse": 0}
+{"event": "vpwr_detour", "overuse": 8, "pairs": 4, "points": [[1, 3220, 10540], [1, 1380, 10540], [1, 1380, 10880], [1, 0, 10880], [1, 1380, 10880], [1, 1380, 10540], [1, 3220, 10540]]}
+{"box": 415743, "event": "direct_cost", "mode": "production_track"}
+Traceback (most recent call last):
+  File "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-route-e7df/packages/pijl-silicon/evidence/route/_wake1381_e7df_edge_ownership.py", line 252, in <module>
+    main()
+    ~~~~^^
+  File "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-route-e7df/packages/pijl-silicon/evidence/route/_wake1381_e7df_edge_ownership.py", line 147, in main
+    from pijl_silicon.route import _pin_geometry, _top_pin_geometry
+ImportError: cannot import name '_pin_geometry' from 'pijl_silicon.route' (/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-route-e7df/packages/pijl-silicon/src/pijl_silicon/route/__init__.py)

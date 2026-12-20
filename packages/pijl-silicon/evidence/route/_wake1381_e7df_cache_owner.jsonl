@@ -1,0 +1,23 @@
+{"event": "state", "sha256": "c126de186b4cad476d2afedc37cf735f7df1bb37bd4e5dc84943f6742baa5610"}
+{"event": "before", "overuse": 8, "pairs": 4, "resource_overuse": 0}
+{"event": "vpwr_detour", "overuse": 8, "pairs": 4, "points": [[1, 3220, 10540], [1, 1380, 10540], [1, 1380, 10880], [1, 0, 10880], [1, 1380, 10880], [1, 1380, 10540], [1, 3220, 10540]]}
+{"box": 415743, "event": "direct_cost", "mode": "production_track"}
+{"event": "net1", "mode": "production_track", "ok": true, "points": [[0, 3220, 7790], [0, 3220, 7140], [0, 1380, 7140], [0, 1380, 13180], [0, 1380, 7140], [1, 1380, 7140], [1, 920, 7140], [1, 920, 6460], [1, 0, 6460], [1, 0, 10580], [1, 0, 6460], [1, 920, 6460], [1, 920, 7140], [1, 1380, 7140], [0, 1380, 7140], [0, 3220, 7140], [0, 3220, 7790]], "segments": 16, "vias": 1}
+{"event": "net1_own_pairs", "foreign_pairs": 4, "mode": "production_track", "pairs": 0}
+{"a": [0, 3220, 7790], "b": [0, 3220, 7140], "emitted": [3050, 6970, 3390, 7960], "event": "segment_ownership", "expanded": [2710, 6630, 3730, 8300], "index": 0, "mode": "production_track", "soft_owners": []}
+{"a": [0, 3220, 7140], "b": [0, 1380, 7140], "emitted": [1210, 6970, 3390, 7310], "event": "segment_ownership", "expanded": [870, 6630, 3730, 7650], "index": 1, "mode": "production_track", "soft_owners": []}
+{"a": [0, 1380, 7140], "b": [0, 1380, 13180], "emitted": [1210, 6970, 1550, 13350], "event": "segment_ownership", "expanded": [870, 6630, 1890, 13690], "index": 2, "mode": "production_track", "soft_owners": []}
+{"a": [0, 1380, 13180], "b": [0, 1380, 7140], "emitted": [1210, 6970, 1550, 13350], "event": "segment_ownership", "expanded": [870, 6630, 1890, 13690], "index": 3, "mode": "production_track", "soft_owners": []}
+{"a": [1, 1380, 7140], "b": [1, 920, 7140], "emitted": [780, 7000, 1520, 7280], "event": "segment_ownership", "expanded": [500, 6720, 1800, 7560], "index": 5, "mode": "production_track", "soft_owners": []}
+{"a": [1, 920, 7140], "b": [1, 920, 6460], "emitted": [780, 6320, 1060, 7280], "event": "segment_ownership", "expanded": [500, 6040, 1340, 7560], "index": 6, "mode": "production_track", "soft_owners": []}
+{"a": [1, 920, 6460], "b": [1, 0, 6460], "emitted": [-140, 6320, 1060, 6600], "event": "segment_ownership", "expanded": [-420, 6040, 1340, 6880], "index": 7, "mode": "production_track", "soft_owners": []}
+{"a": [1, 0, 6460], "b": [1, 0, 10580], "emitted": [-140, 6320, 140, 10720], "event": "segment_ownership", "expanded": [-420, 6040, 420, 11000], "index": 8, "mode": "production_track", "soft_owners": ["VPWR"]}
+{"a": [1, 0, 10580], "b": [1, 0, 6460], "emitted": [-140, 6320, 140, 10720], "event": "segment_ownership", "expanded": [-420, 6040, 420, 11000], "index": 9, "mode": "production_track", "soft_owners": ["VPWR"]}
+{"a": [1, 0, 6460], "b": [1, 920, 6460], "emitted": [-140, 6320, 1060, 6600], "event": "segment_ownership", "expanded": [-420, 6040, 1340, 6880], "index": 10, "mode": "production_track", "soft_owners": []}
+{"a": [1, 920, 6460], "b": [1, 920, 7140], "emitted": [780, 6320, 1060, 7280], "event": "segment_ownership", "expanded": [500, 6040, 1340, 7560], "index": 11, "mode": "production_track", "soft_owners": []}
+{"a": [1, 920, 7140], "b": [1, 1380, 7140], "emitted": [780, 7000, 1520, 7280], "event": "segment_ownership", "expanded": [500, 6720, 1800, 7560], "index": 12, "mode": "production_track", "soft_owners": []}
+{"a": [0, 1380, 7140], "b": [0, 3220, 7140], "emitted": [1210, 6970, 3390, 7310], "event": "segment_ownership", "expanded": [870, 6630, 3730, 7650], "index": 14, "mode": "production_track", "soft_owners": []}
+{"a": [0, 3220, 7140], "b": [0, 3220, 7790], "emitted": [3050, 6970, 3390, 7960], "event": "segment_ownership", "expanded": [2710, 6630, 3730, 8300], "index": 15, "mode": "production_track", "soft_owners": []}
+{"event": "pre_gate", "mode": "production_track", "overuse": 8, "pairs": 4, "unique": [["__port/half_adder/1/0", [1, "", [0, 6320, 140, 10720]], "VPWR", [1, "", [0, 10740, 1520, 11020]]]]}
+{"error": "negotiated final emitted-geometry check failed on __port/half_adder/1/0: (0, 6320, 140, 10720) conflicts with VPWR (0, 10740, 1520, 11020); layers=1/1 spacing=280 unit=2000 model=RoutingLayer(name='met1', index=1, direction='HORIZONTAL', pitch=0.34, offset=0.17, width=0.14, spacing=0.14)", "event": "gate", "mode": "production_track", "ok": false}
+{"elapsed_s": 8.218031407042872, "event": "done"}
