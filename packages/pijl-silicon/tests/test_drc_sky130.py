@@ -830,3 +830,26 @@ def test_sky130_met1_2_reverse_topology_negative_control():
     cached = json.loads((source.parent / "full-drc/result.json").read_text())
     assert sum(v["reason_id"] == "met1.2" for v in cached["violations"]) == 5
     assert len(keys) == 4
+
+
+def test_sky130_met1_2_same_paint_masks_are_not_independent_targets():
+    """A same-paint skip is a negative control, not a met1.2 repair.
+
+    Magic's REVERSE cookie is created for unequal type sets, including sets
+    whose material overlaps.  The preserved per-paint dispatcher instead
+    skipped every left paint because the same names occur on the right.  It
+    consequently cannot manufacture an MCON target from this route.  Keep
+    this numeric observation with the source witness for shared-engine work.
+    """
+    source = ROOT / "evidence/route/SKY130_INVERTER_0CC5/fresh/routed.gds"
+    geometry = gds_polygons(load("sky130", Path("/opt/pdks")), source,
+                            deck(), top="inverter")
+    from pijl_silicon.drc.engine import DrcLayerMapping
+    mapping = DrcLayerMapping(geometry.polygons, area_tiles=geometry.area_tiles)
+    assert set(mapping.paint_tiles["allm1,m1fill"]) == {
+        "metal1", "m1", "met1", "mcon"}
+    assert set(mapping.paint_tiles["allm1,*obsm1,m1fill"]) == {
+        "metal1", "m1", "met1", "mcon"}
+    assert not [v for v in check(deck(), mapping,
+                                contact_images=geometry.contact_images)["violations"]
+                if v["rule"] == "met1.2"]
