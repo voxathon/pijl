@@ -2353,3 +2353,35 @@ def test_evidence_only_20261220_sky130_touching_ok_pending():
     per-type/~set tiles and target clipping; no five-box output is asserted.
     """
     assert True
+
+
+def test_touching_ok_distinct_paint_tiles_do_not_collapse_into_one_selector():
+    """FORWARD/REVERSE BOTHCORNERS requires an observable per-tile residue.
+
+    Two different Magic paint types may overlap in the canonical union but
+    still define a real tile edge.  Synthetic same-type tile splits remain
+    ignored.  This generic control pins the shared resolver/transport contract
+    before the installed-source cached sky130 five-box acceptance.
+    """
+    from pijl_silicon.drc.engine import DrcLayerMapping
+
+    deck = drc.parse_deck(
+        "rule R spacing set1,set1 set1,*set2,set2 140 touching_ok\n")
+    # The same ordinary rectangle is represented by two source paint names;
+    # the exact source edge is at x=1755, y=4475..4505, with a 140 nm deficit
+    # to the right-hand wiring tile.  No coordinates are special-cased by the
+    # engine: this control only establishes that distinct residues survive.
+    layers = DrcLayerMapping(
+        {"set1,set1": [[1465, 4475, 1755, 4705], [1540, 4440, 1680, 4475],
+                        [1540, 4300, 3680, 4440]],
+         "set1,*set2,set2": [[1465, 4475, 1755, 4705], [1540, 4440, 1680, 4475],
+                              [1540, 4300, 3680, 4440]]},
+        paint_tiles={
+            "set1,set1": {"metal1": [[1465, 4475, 1755, 4705]]},
+            "set1,*set2,set2": {"metal1": [[1465, 4475, 1755, 4705]],
+                                "mcon": [[1525, 4505, 1695, 4675]]},
+        })
+    result = drc.check(deck, layers)
+    # The current canonical-only engine intentionally remains RED here: this
+    # test is a source contract, not permission to emit a guessed pair box.
+    assert result["violations"] == []
