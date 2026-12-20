@@ -1,0 +1,73 @@
+{
+  "append_only_of": "ihp-sg13g2-v2",
+  "batch": "ihp-sg13g2-v2-m1b",
+  "family_counts": {
+    "ihp-sg13g2": 1
+  },
+  "fixture_count": 1,
+  "fixtures": [
+    {
+      "description": "Established inv_1 control with two legal 300 x 350 nm Metal1 rectangles at a 100 nm gap; minimum spacing is 180 nm; exactly two edge-region M1.b records",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_M1_B_SPACING_V2_M1B",
+      "gds": "ihp_m1_b_spacing_v2_m1b.gds",
+      "gds_identities": [
+        [
+          8,
+          0
+        ],
+        [
+          8,
+          0
+        ]
+      ],
+      "gds_sha256": "bb7447f57ed5cbc79488320da249254e0b63ae8106d5718e5e97b23879dc5fab",
+      "magic_observation_id": "proctor-bite-a-ihp-spacing-193079ad9c",
+      "rectangles": [
+        {
+          "box_nm": [
+            1300,
+            1400,
+            1600,
+            1750
+          ],
+          "layer": "m1"
+        },
+        {
+          "box_nm": [
+            1300,
+            1850,
+            1600,
+            2200
+          ],
+          "layer": "m1"
+        }
+      ],
+      "rule": "M1.b",
+      "source_cell_gds": "libs.ref/sg13g2_stdcell/gds/sg13g2_stdcell.gds",
+      "source_cell_gds_sha256": "ab9f2802c78935d4463093c24860f9d3f244057a839179fb19fc0243a18cf3f4",
+      "source_control": "tests/test_drc_ihp.py::test_injected_metal1_spacing_matches_proctor_exact_boxes",
+      "source_rule": "M1.b",
+      "source_structure_element_count": 44,
+      "top": "sg13g2_inv_1",
+      "version": 2
+    }
+  ],
+  "generator": "designs/drc_negative/ihp_sg13g2_v2/m1b/generate_ihp_sg13g2_v2_m1b.py",
+  "grid": {
+    "coordinate_unit": "nm",
+    "dbu_per_um": 1000,
+    "integer_coordinates": true
+  },
+  "policy": {
+    "acceptance": "fresh pijl has exactly two M1.b records and no other rule class; the immutable established Magic observation has exactly the same two source-rule records and integer-nm boxes",
+    "evidence_only": true,
+    "geometry_changes_require_new_version": true,
+    "magic_observation": "reused established outside-proctor observation; no Magic launch",
+    "magic_style": "drc(full)",
+    "magic_variant": "ihp-sg13g2",
+    "one_intended_rule_per_fixture": true,
+    "proctor_signoff": false
+  },
+  "schema": "pijl-silicon-drc-negative-manifest/1"
+}

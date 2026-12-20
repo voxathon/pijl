@@ -1,0 +1,77 @@
+{
+  "batch": "ihp-sg13g2-v2-m1b",
+  "bound_main": "fa8037620b58aa5b6f9e52526d6bfe5ac5ec6254",
+  "deck_sha256": "d22e996199253a8061e9fddeca0c61317a485cc0c8e7b7ea7ed690093bcfb316",
+  "evidence_only": true,
+  "exact_rule_and_integer_nm_box_match": true,
+  "fixture_id": "IHP_M1_B_SPACING_V2_M1B",
+  "fixture_sha256": "bb7447f57ed5cbc79488320da249254e0b63ae8106d5718e5e97b23879dc5fab",
+  "magic": [
+    {
+      "box_nm": [
+        1300,
+        1670,
+        1600,
+        1750
+      ],
+      "message": "Metal1 spacing < 36 (M1.b)",
+      "reason_id": "M1.b"
+    },
+    {
+      "box_nm": [
+        1300,
+        1850,
+        1600,
+        1930
+      ],
+      "message": "Metal1 spacing < 36 (M1.b)",
+      "reason_id": "M1.b"
+    }
+  ],
+  "magic_observation_id": "proctor-bite-a-ihp-spacing-193079ad9c",
+  "magic_observation_sha256": "910a0607ae5570f0041c90a5185850de7023b840f642638e45b4f4fa5fa989f1",
+  "no_new_magic_launch": true,
+  "passed": 1,
+  "pijl": [
+    {
+      "box": [
+        1300,
+        1670,
+        1600,
+        1750
+      ],
+      "kind": "spacing",
+      "layers": [
+        "allm1,diffprobe,sealv1",
+        "allm1,diffprobe,*obsm1,sealv1"
+      ],
+      "limit": 180,
+      "message": "Metal1 spacing < %d (M1.b)",
+      "rule": "M1.b",
+      "value": 100
+    },
+    {
+      "box": [
+        1300,
+        1850,
+        1600,
+        1930
+      ],
+      "kind": "spacing",
+      "layers": [
+        "allm1,diffprobe,sealv1",
+        "allm1,diffprobe,*obsm1,sealv1"
+      ],
+      "limit": 180,
+      "message": "Metal1 spacing < %d (M1.b)",
+      "rule": "M1.b",
+      "value": 100
+    }
+  ],
+  "pijl_by_rule": {
+    "M1.b": 2
+  },
+  "proctor_signoff": false,
+  "schema": "pijl-silicon-drc-negative-evidence/1",
+  "source_rule": "M1.b"
+}

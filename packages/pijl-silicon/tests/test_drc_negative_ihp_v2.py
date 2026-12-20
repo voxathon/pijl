@@ -110,3 +110,106 @@ def test_v2_committed_magic_evidence_is_fail_closed_and_exact_boxes() -> None:
         assert pijl_boxes == magic_boxes
         log = ROOT / row["magic"]["log"]
         assert hashlib.sha256(log.read_bytes()).hexdigest() == row["magic"]["log_sha256"]
+
+# Append-only M1.b successor batch.  This reuses the established outside-proctor
+# observation recorded in swarm/chatter 193079ad9c; it never launches Magic.
+def _m1b_run(path: Path, *args: str) -> subprocess.CompletedProcess:
+    env = os.environ.copy()
+    env.update(PYTHONDONTWRITEBYTECODE="1", PDK_ROOT="/opt/pdks",
+               PYTHONPATH=f"{ROOT / 'src'}{os.pathsep}{ROOT / 'oracle'}")
+    return subprocess.run([sys.executable, str(path), *args], cwd=ROOT, env=env,
+                          check=True, capture_output=True, text=True)
+
+
+M1B_DIR = V2 / "m1b"
+M1B_MANIFEST = M1B_DIR / "MANIFEST_IHP_SG13G2_V2_M1B.json"
+M1B_GENERATOR = M1B_DIR / "generate_ihp_sg13g2_v2_m1b.py"
+M1B_VERIFIER = M1B_DIR / "verify_ihp_sg13g2_v2_m1b.py"
+M1B_EVIDENCE = EVIDENCE / "m1b" / "magic_observation_193079ad9c.json"
+M1B_BOXES = [[1300, 1670, 1600, 1750], [1300, 1850, 1600, 1930]]
+
+
+def _load_m1b() -> tuple[dict[str, object], dict[str, object]]:
+    manifest = json.loads(M1B_MANIFEST.read_text())
+    assert manifest["schema"] == "pijl-silicon-drc-negative-manifest/1"
+    assert manifest["batch"] == "ihp-sg13g2-v2-m1b"
+    assert manifest["append_only_of"] == "ihp-sg13g2-v2"
+    assert manifest["fixture_count"] == 1
+    assert manifest["family_counts"] == {"ihp-sg13g2": 1}
+    assert manifest["policy"]["magic_observation"] == (
+        "reused established outside-proctor observation; no Magic launch")
+    fixture = manifest["fixtures"][0]
+    assert fixture["fixture_id"] == "IHP_M1_B_SPACING_V2_M1B"
+    assert fixture["source_rule"] == fixture["rule"] == "M1.b"
+    assert fixture["magic_observation_id"] == "proctor-bite-a-ihp-spacing-193079ad9c"
+    assert hashlib.sha256((M1B_DIR / fixture["gds"]).read_bytes()).hexdigest() == (
+        fixture["gds_sha256"])
+    return manifest, fixture
+
+
+def test_ihp_v2_m1b_generator_is_deterministic_and_check_only():
+    _load_m1b()
+    run = _m1b_run(M1B_GENERATOR, "--check")
+    assert json.loads(run.stdout) == {
+        "batch": "ihp-sg13g2-v2-m1b", "check": True, "fixtures": 1}
+
+
+def test_ihp_v2_m1b_pinned_gds_matches_established_control():
+    _manifest, fixture = _load_m1b()
+    assert fixture["source_control"] == (
+        "tests/test_drc_ihp.py::test_injected_metal1_spacing_matches_proctor_exact_boxes")
+    assert fixture["rectangles"] == [
+        {"layer": "m1", "box_nm": [1300, 1400, 1600, 1750]},
+        {"layer": "m1", "box_nm": [1300, 1850, 1600, 2200]},
+    ]
+    assert fixture["gds_identities"] == [[8, 0], [8, 0]]
+    from pijl_silicon.io import gds
+
+    library = gds.read(M1B_DIR / fixture["gds"])
+    assert [s.name for s in library.structures] == ["sg13g2_inv_1"]
+    structure = library.structure(fixture["top"])
+    assert len(structure.elements) == fixture["source_structure_element_count"] + 2
+    rectangles = structure.elements[-2:]
+    assert all(e.kind == gds.BOUNDARY and e.layer == 8 and e.datatype == 0
+               for e in rectangles)
+    assert len(rectangles) == 2
+    for record, expected in zip(rectangles, fixture["rectangles"], strict=True):
+        assert [int(v) for point in record.xy for v in point] == [
+            expected["box_nm"][0], expected["box_nm"][1],
+            expected["box_nm"][2], expected["box_nm"][1],
+            expected["box_nm"][2], expected["box_nm"][3],
+            expected["box_nm"][0], expected["box_nm"][3],
+            expected["box_nm"][0], expected["box_nm"][1]]
+
+
+def test_ihp_v2_m1b_fresh_pijl_exactly_matches_cached_magic():
+    _manifest, fixture = _load_m1b()
+    from compare_cell_drc import deck_for, ours
+
+    magic = json.loads(M1B_EVIDENCE.read_text())
+    assert magic["observation_id"] == fixture["magic_observation_id"]
+    assert magic["source"]["commit"] == "193079ad9cbfd0c13552afd14621d9539d90fc4a"
+    assert magic["source"]["control"] == fixture["source_control"]
+    assert magic["valid"] and magic["returncode"] == 0
+    assert magic["drc_count"] == magic["magic_reason_total"] == 2
+    assert magic["reason_ids"] == ["M1.b", "M1.b"]
+    assert [v["box_nm"] for v in magic["violations"]] == M1B_BOXES
+    fresh = ours(Path("/opt/pdks"), "ihp-sg13g2", fixture["top"],
+                 deck_for("ihp-sg13g2"), gds=M1B_DIR / fixture["gds"])
+    assert fresh["valid"]
+    assert fresh["by_rule"] == {"M1.b": 2}
+    assert len(fresh["violations"]) == len(magic["violations"]) == 2
+    assert [(v["rule"], v["box"]) for v in fresh["violations"]] == [
+        (v["reason_id"], v["box_nm"]) for v in magic["violations"]]
+    assert [v["box"] for v in fresh["violations"]] == M1B_BOXES
+
+
+def test_ihp_v2_m1b_verifier_is_read_only_and_exact():
+    _load_m1b()
+    run = _m1b_run(M1B_VERIFIER)
+    result = json.loads(run.stdout)
+    assert result["passed"] == 1
+    assert result["source_rule"] == "M1.b"
+    assert result["pijl_by_rule"] == {"M1.b": 2}
+    assert result["exact_rule_and_integer_nm_box_match"] is True
+    assert result["no_new_magic_launch"] is True

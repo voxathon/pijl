@@ -1,0 +1,49 @@
+{
+  "schema": "pijl-silicon-established-magic-observation/1",
+  "observation_id": "proctor-bite-a-ihp-spacing-193079ad9c",
+  "cache": "established immutable outside-proctor Magic observation; no new Magic launch",
+  "source": {
+    "role": "proctor/7ee0",
+    "record": "swarm/chatter",
+    "commit": "193079ad9cbfd0c13552afd14621d9539d90fc4a",
+    "control": "tests/test_drc_ihp.py::test_injected_metal1_spacing_matches_proctor_exact_boxes",
+    "note": "The authoritative observation is verbatim in the cited swarm/chatter commit and preserved in the passing control. No raw Magic log was committed for this historical read-only proctor run."
+  },
+  "technology": "ihp-sg13g2",
+  "loaded_cell": "sg13g2_inv_1",
+  "drc_style": "drc(full)",
+  "valid": true,
+  "returncode": 0,
+  "drc_count": 2,
+  "magic_reason_total": 2,
+  "reason_ids": [
+    "M1.b",
+    "M1.b"
+  ],
+  "reasons": [
+    "Metal1 spacing < 36 (M1.b)",
+    "Metal1 spacing < 36 (M1.b)"
+  ],
+  "violations": [
+    {
+      "reason_id": "M1.b",
+      "message": "Metal1 spacing < 36 (M1.b)",
+      "box_nm": [
+        1300,
+        1670,
+        1600,
+        1750
+      ]
+    },
+    {
+      "reason_id": "M1.b",
+      "message": "Metal1 spacing < 36 (M1.b)",
+      "box_nm": [
+        1300,
+        1850,
+        1600,
+        1930
+      ]
+    }
+  ]
+}
