@@ -1,0 +1,38 @@
+{
+  "base": "00eedbcd7571d23f60957181a9cf3b07ce1edd3a",
+  "claims": "Settled DC/persistent-transient logic levels only; no timing, waveform, IRSIM, stage, parity, benchmark or sign-off claim.",
+  "pdk": {
+    "gf180mcu": {
+      "eligible_families": 128,
+      "eligible_vectors": 1636,
+      "failed_families": 32,
+      "failed_vectors": 36,
+      "not_run_families": 6,
+      "not_run_vectors": 8,
+      "passed_families": 90,
+      "passed_vectors": 1592
+    },
+    "ihp-sg13g2": {
+      "eligible_families": 90,
+      "eligible_vectors": 840,
+      "failed_families": 18,
+      "failed_vectors": 22,
+      "not_run_families": 5,
+      "not_run_vectors": 36,
+      "passed_families": 67,
+      "passed_vectors": 782
+    },
+    "sky130": {
+      "eligible_families": 308,
+      "eligible_vectors": 3704,
+      "failed_families": 30,
+      "failed_vectors": 36,
+      "not_run_families": 104,
+      "not_run_vectors": 1264,
+      "passed_families": 174,
+      "passed_vectors": 2404
+    }
+  },
+  "schema": "pijl-silicon-external-matrix-disposition-summary/1",
+  "status": "EVIDENCE-ONLY NOT READY"
+}

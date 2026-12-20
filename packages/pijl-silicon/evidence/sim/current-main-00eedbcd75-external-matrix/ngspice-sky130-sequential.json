@@ -1,0 +1,1912 @@
+{
+  "completed_family_count": 110,
+  "coverage": "INCOMPLETE: completed stdout prefix only; all remaining families explicitly not-run",
+  "failed_families": 15,
+  "failed_vectors": 18,
+  "families": [
+    {
+      "cell": "sky130_fd_sc_hd__a2111o_1",
+      "elapsed": "92.65s",
+      "failed_vectors": 0,
+      "family": "a2111o",
+      "input_vector_count": 32,
+      "kind": "comb:a2111o",
+      "not_run_vectors": 0,
+      "passed_vectors": 32,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__a211o_1",
+      "elapsed": "92.56s",
+      "failed_vectors": 0,
+      "family": "a211o",
+      "input_vector_count": 16,
+      "kind": "comb:a211o",
+      "not_run_vectors": 0,
+      "passed_vectors": 16,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__a2111oi_0",
+      "elapsed": "92.85s",
+      "failed_vectors": 0,
+      "family": "a2111oi",
+      "input_vector_count": 32,
+      "kind": "comb:a2111oi",
+      "not_run_vectors": 0,
+      "passed_vectors": 32,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__a21boi_0",
+      "elapsed": "45.43s",
+      "failed_vectors": 0,
+      "family": "a21boi",
+      "input_vector_count": 8,
+      "kind": "comb:a21boi",
+      "not_run_vectors": 0,
+      "passed_vectors": 8,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__a21bo_1",
+      "elapsed": "50.11s",
+      "failed_vectors": 0,
+      "family": "a21bo",
+      "input_vector_count": 8,
+      "kind": "comb:a21bo",
+      "not_run_vectors": 0,
+      "passed_vectors": 8,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__a211oi_1",
+      "elapsed": "51.04s",
+      "failed_vectors": 0,
+      "family": "a211oi",
+      "input_vector_count": 16,
+      "kind": "comb:a211oi",
+      "not_run_vectors": 0,
+      "passed_vectors": 16,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__a21o_1",
+      "elapsed": "42.50s",
+      "failed_vectors": 0,
+      "family": "a21o",
+      "input_vector_count": 8,
+      "kind": "comb:a21o",
+      "not_run_vectors": 0,
+      "passed_vectors": 8,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__a21oi_1",
+      "elapsed": "46.15s",
+      "failed_vectors": 0,
+      "family": "a21oi",
+      "input_vector_count": 8,
+      "kind": "comb:a21oi",
+      "not_run_vectors": 0,
+      "passed_vectors": 8,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__a221o_1",
+      "elapsed": "48.67s",
+      "failed_vectors": 0,
+      "family": "a221o",
+      "input_vector_count": 32,
+      "kind": "comb:a221o",
+      "not_run_vectors": 0,
+      "passed_vectors": 32,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__a221oi_1",
+      "elapsed": "40.83s",
+      "failed_vectors": 0,
+      "family": "a221oi",
+      "input_vector_count": 32,
+      "kind": "comb:a221oi",
+      "not_run_vectors": 0,
+      "passed_vectors": 32,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__a222oi_1",
+      "elapsed": "41.10s",
+      "failed_vectors": 0,
+      "family": "a222oi",
+      "input_vector_count": 64,
+      "kind": "comb:a222oi",
+      "not_run_vectors": 0,
+      "passed_vectors": 64,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__a22o_1",
+      "elapsed": "40.49s",
+      "failed_vectors": 0,
+      "family": "a22o",
+      "input_vector_count": 16,
+      "kind": "comb:a22o",
+      "not_run_vectors": 0,
+      "passed_vectors": 16,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__a22oi_1",
+      "elapsed": "40.02s",
+      "failed_vectors": 0,
+      "family": "a22oi",
+      "input_vector_count": 16,
+      "kind": "comb:a22oi",
+      "not_run_vectors": 0,
+      "passed_vectors": 16,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__a2bb2oi_1",
+      "elapsed": "42.14s",
+      "failed_vectors": 0,
+      "family": "a2bb2oi",
+      "input_vector_count": 16,
+      "kind": "comb:a2bb2oi",
+      "not_run_vectors": 0,
+      "passed_vectors": 16,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__a2bb2o_1",
+      "elapsed": "49.89s",
+      "failed_vectors": 0,
+      "family": "a2bb2o",
+      "input_vector_count": 16,
+      "kind": "comb:a2bb2o",
+      "not_run_vectors": 0,
+      "passed_vectors": 16,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__a311o_1",
+      "elapsed": "43.47s",
+      "failed_vectors": 0,
+      "family": "a311o",
+      "input_vector_count": 32,
+      "kind": "comb:a311o",
+      "not_run_vectors": 0,
+      "passed_vectors": 32,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__a311oi_1",
+      "elapsed": "46.90s",
+      "failed_vectors": 0,
+      "family": "a311oi",
+      "input_vector_count": 32,
+      "kind": "comb:a311oi",
+      "not_run_vectors": 0,
+      "passed_vectors": 32,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__a31o_1",
+      "elapsed": "52.77s",
+      "failed_vectors": 0,
+      "family": "a31o",
+      "input_vector_count": 16,
+      "kind": "comb:a31o",
+      "not_run_vectors": 0,
+      "passed_vectors": 16,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__a31oi_1",
+      "elapsed": "39.91s",
+      "failed_vectors": 0,
+      "family": "a31oi",
+      "input_vector_count": 16,
+      "kind": "comb:a31oi",
+      "not_run_vectors": 0,
+      "passed_vectors": 16,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__a32o_1",
+      "elapsed": "49.74s",
+      "failed_vectors": 0,
+      "family": "a32o",
+      "input_vector_count": 32,
+      "kind": "comb:a32o",
+      "not_run_vectors": 0,
+      "passed_vectors": 32,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__a32oi_1",
+      "elapsed": "41.46s",
+      "failed_vectors": 0,
+      "family": "a32oi",
+      "input_vector_count": 32,
+      "kind": "comb:a32oi",
+      "not_run_vectors": 0,
+      "passed_vectors": 32,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__a41o_1",
+      "elapsed": "43.32s",
+      "failed_vectors": 0,
+      "family": "a41o",
+      "input_vector_count": 32,
+      "kind": "comb:a41o",
+      "not_run_vectors": 0,
+      "passed_vectors": 32,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__and2_0",
+      "elapsed": "40.50s",
+      "failed_vectors": 0,
+      "family": "and2",
+      "input_vector_count": 4,
+      "kind": "comb:and2",
+      "not_run_vectors": 0,
+      "passed_vectors": 4,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__a41oi_1",
+      "elapsed": "43.27s",
+      "failed_vectors": 0,
+      "family": "a41oi",
+      "input_vector_count": 32,
+      "kind": "comb:a41oi",
+      "not_run_vectors": 0,
+      "passed_vectors": 32,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__and2b_1",
+      "elapsed": "39.02s",
+      "failed_vectors": 0,
+      "family": "and2b",
+      "input_vector_count": 4,
+      "kind": "comb:and2b",
+      "not_run_vectors": 0,
+      "passed_vectors": 4,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__and3b_1",
+      "elapsed": "39.65s",
+      "failed_vectors": 0,
+      "family": "and3b",
+      "input_vector_count": 8,
+      "kind": "comb:and3b",
+      "not_run_vectors": 0,
+      "passed_vectors": 8,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__and3_1",
+      "elapsed": "41.72s",
+      "failed_vectors": 0,
+      "family": "and3",
+      "input_vector_count": 8,
+      "kind": "comb:and3",
+      "not_run_vectors": 0,
+      "passed_vectors": 8,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__and4_1",
+      "elapsed": "36.20s",
+      "failed_vectors": 0,
+      "family": "and4",
+      "input_vector_count": 16,
+      "kind": "comb:and4",
+      "not_run_vectors": 0,
+      "passed_vectors": 16,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__and4b_1",
+      "elapsed": "39.48s",
+      "failed_vectors": 0,
+      "family": "and4b",
+      "input_vector_count": 16,
+      "kind": "comb:and4b",
+      "not_run_vectors": 0,
+      "passed_vectors": 16,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__and4bb_1",
+      "elapsed": "42.06s",
+      "failed_vectors": 0,
+      "family": "and4bb",
+      "input_vector_count": 16,
+      "kind": "comb:and4bb",
+      "not_run_vectors": 0,
+      "passed_vectors": 16,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__buf_1",
+      "elapsed": "39.20s",
+      "failed_vectors": 0,
+      "family": "buf",
+      "input_vector_count": 2,
+      "kind": "comb:buf",
+      "not_run_vectors": 0,
+      "passed_vectors": 2,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__bufinv_8",
+      "elapsed": "41.22s",
+      "failed_vectors": 0,
+      "family": "bufinv",
+      "input_vector_count": 2,
+      "kind": "comb:bufinv",
+      "not_run_vectors": 0,
+      "passed_vectors": 2,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__bufbuf_8",
+      "elapsed": "46.63s",
+      "failed_vectors": 0,
+      "family": "bufbuf",
+      "input_vector_count": 2,
+      "kind": "comb:bufbuf",
+      "not_run_vectors": 0,
+      "passed_vectors": 2,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__clkbuf_1",
+      "elapsed": "43.11s",
+      "failed_vectors": 0,
+      "family": "clkbuf",
+      "input_vector_count": 2,
+      "kind": "comb:clkbuf",
+      "not_run_vectors": 0,
+      "passed_vectors": 2,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__clkdlybuf4s18_1",
+      "elapsed": "41.49s",
+      "failed_vectors": 0,
+      "family": "clkdlybuf4s18",
+      "input_vector_count": 2,
+      "kind": "comb:clkdlybuf4s18",
+      "not_run_vectors": 0,
+      "passed_vectors": 2,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__clkdlybuf4s15_1",
+      "elapsed": "43.63s",
+      "failed_vectors": 0,
+      "family": "clkdlybuf4s15",
+      "input_vector_count": 2,
+      "kind": "comb:clkdlybuf4s15",
+      "not_run_vectors": 0,
+      "passed_vectors": 2,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__clkdlybuf4s25_1",
+      "elapsed": "42.56s",
+      "failed_vectors": 0,
+      "family": "clkdlybuf4s25",
+      "input_vector_count": 2,
+      "kind": "comb:clkdlybuf4s25",
+      "not_run_vectors": 0,
+      "passed_vectors": 2,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__clkinv_1",
+      "elapsed": "43.64s",
+      "failed_vectors": 0,
+      "family": "clkinv",
+      "input_vector_count": 2,
+      "kind": "comb:clkinv",
+      "not_run_vectors": 0,
+      "passed_vectors": 2,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__clkdlybuf4s50_1",
+      "elapsed": "45.20s",
+      "failed_vectors": 0,
+      "family": "clkdlybuf4s50",
+      "input_vector_count": 2,
+      "kind": "comb:clkdlybuf4s50",
+      "not_run_vectors": 0,
+      "passed_vectors": 2,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__conb_1",
+      "elapsed": "1.50s",
+      "failed_vectors": 0,
+      "family": "conb",
+      "input_vector_count": 1,
+      "kind": "comb:conb",
+      "not_run_vectors": 1,
+      "passed_vectors": 0,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__clkinvlp_2",
+      "elapsed": "51.01s",
+      "failed_vectors": 0,
+      "family": "clkinvlp",
+      "input_vector_count": 2,
+      "kind": "comb:clkinvlp",
+      "not_run_vectors": 0,
+      "passed_vectors": 2,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__dfrbp_1",
+      "elapsed": "104.94s",
+      "failed_vectors": 1,
+      "family": "dfrbp",
+      "input_vector_count": 11,
+      "kind": "ff:dfrbp",
+      "not_run_vectors": 0,
+      "passed_vectors": 10,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "fail"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__dfbbp_1",
+      "elapsed": "145.67s",
+      "failed_vectors": 1,
+      "family": "dfbbp",
+      "input_vector_count": 16,
+      "kind": "ff:dfbbp",
+      "not_run_vectors": 0,
+      "passed_vectors": 15,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "fail"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__dfbbn_1",
+      "elapsed": "154.44s",
+      "failed_vectors": 1,
+      "family": "dfbbn",
+      "input_vector_count": 16,
+      "kind": "ff:dfbbn",
+      "not_run_vectors": 0,
+      "passed_vectors": 15,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "fail"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__dfrtn_1",
+      "elapsed": "96.77s",
+      "failed_vectors": 1,
+      "family": "dfrtn",
+      "input_vector_count": 11,
+      "kind": "ff:dfrtn",
+      "not_run_vectors": 0,
+      "passed_vectors": 10,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "fail"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__dfrtp_1",
+      "elapsed": "100.55s",
+      "failed_vectors": 1,
+      "family": "dfrtp",
+      "input_vector_count": 11,
+      "kind": "ff:dfrtp",
+      "not_run_vectors": 0,
+      "passed_vectors": 10,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "fail"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__dfsbp_1",
+      "elapsed": "108.88s",
+      "failed_vectors": 1,
+      "family": "dfsbp",
+      "input_vector_count": 11,
+      "kind": "ff:dfsbp",
+      "not_run_vectors": 0,
+      "passed_vectors": 10,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "fail"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__dfxbp_1",
+      "elapsed": "47.47s",
+      "failed_vectors": 1,
+      "family": "dfxbp",
+      "input_vector_count": 6,
+      "kind": "ff:dfxbp",
+      "not_run_vectors": 0,
+      "passed_vectors": 5,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "fail"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__dfxtp_1",
+      "elapsed": "45.66s",
+      "failed_vectors": 1,
+      "family": "dfxtp",
+      "input_vector_count": 6,
+      "kind": "ff:dfxtp",
+      "not_run_vectors": 0,
+      "passed_vectors": 5,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "fail"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__dfstp_1",
+      "elapsed": "107.82s",
+      "failed_vectors": 1,
+      "family": "dfstp",
+      "input_vector_count": 11,
+      "kind": "ff:dfstp",
+      "not_run_vectors": 0,
+      "passed_vectors": 10,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "fail"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__dlclkp_1",
+      "elapsed": "39.40s",
+      "failed_vectors": 1,
+      "family": "dlclkp",
+      "input_vector_count": 5,
+      "kind": "statetable:dlclkp",
+      "not_run_vectors": 0,
+      "passed_vectors": 4,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "fail"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__dlrbn_1",
+      "elapsed": "91.43s",
+      "failed_vectors": 0,
+      "family": "dlrbn",
+      "input_vector_count": 11,
+      "kind": "latch:dlrbn",
+      "not_run_vectors": 0,
+      "passed_vectors": 11,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__dlrbp_1",
+      "elapsed": "84.16s",
+      "failed_vectors": 0,
+      "family": "dlrbp",
+      "input_vector_count": 11,
+      "kind": "latch:dlrbp",
+      "not_run_vectors": 0,
+      "passed_vectors": 11,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__dlrtn_1",
+      "elapsed": "87.51s",
+      "failed_vectors": 0,
+      "family": "dlrtn",
+      "input_vector_count": 11,
+      "kind": "latch:dlrtn",
+      "not_run_vectors": 0,
+      "passed_vectors": 11,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__dlxbn_1",
+      "elapsed": "41.60s",
+      "failed_vectors": 0,
+      "family": "dlxbn",
+      "input_vector_count": 6,
+      "kind": "latch:dlxbn",
+      "not_run_vectors": 0,
+      "passed_vectors": 6,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__dlxbp_1",
+      "elapsed": "38.50s",
+      "failed_vectors": 0,
+      "family": "dlxbp",
+      "input_vector_count": 6,
+      "kind": "latch:dlxbp",
+      "not_run_vectors": 0,
+      "passed_vectors": 6,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__dlrtp_1",
+      "elapsed": "72.77s",
+      "failed_vectors": 0,
+      "family": "dlrtp",
+      "input_vector_count": 11,
+      "kind": "latch:dlrtp",
+      "not_run_vectors": 0,
+      "passed_vectors": 11,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__dlxtn_1",
+      "elapsed": "38.98s",
+      "failed_vectors": 0,
+      "family": "dlxtn",
+      "input_vector_count": 6,
+      "kind": "latch:dlxtn",
+      "not_run_vectors": 0,
+      "passed_vectors": 6,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__dlygate4sd1_1",
+      "elapsed": "40.04s",
+      "failed_vectors": 0,
+      "family": "dlygate4sd1",
+      "input_vector_count": 2,
+      "kind": "comb:dlygate4sd1",
+      "not_run_vectors": 0,
+      "passed_vectors": 2,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__dlxtp_1",
+      "elapsed": "56.50s",
+      "failed_vectors": 0,
+      "family": "dlxtp",
+      "input_vector_count": 6,
+      "kind": "latch:dlxtp",
+      "not_run_vectors": 0,
+      "passed_vectors": 6,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__dlygate4sd2_1",
+      "elapsed": "33.12s",
+      "failed_vectors": 0,
+      "family": "dlygate4sd2",
+      "input_vector_count": 2,
+      "kind": "comb:dlygate4sd2",
+      "not_run_vectors": 0,
+      "passed_vectors": 2,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__dlymetal6s2s_1",
+      "elapsed": "40.95s",
+      "failed_vectors": 0,
+      "family": "dlymetal6s2s",
+      "input_vector_count": 2,
+      "kind": "comb:dlymetal6s2s",
+      "not_run_vectors": 0,
+      "passed_vectors": 2,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__dlygate4sd3_1",
+      "elapsed": "44.67s",
+      "failed_vectors": 0,
+      "family": "dlygate4sd3",
+      "input_vector_count": 2,
+      "kind": "comb:dlygate4sd3",
+      "not_run_vectors": 0,
+      "passed_vectors": 2,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__dlymetal6s4s_1",
+      "elapsed": "40.65s",
+      "failed_vectors": 0,
+      "family": "dlymetal6s4s",
+      "input_vector_count": 2,
+      "kind": "comb:dlymetal6s4s",
+      "not_run_vectors": 0,
+      "passed_vectors": 2,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__dlymetal6s6s_1",
+      "elapsed": "42.77s",
+      "failed_vectors": 0,
+      "family": "dlymetal6s6s",
+      "input_vector_count": 2,
+      "kind": "comb:dlymetal6s6s",
+      "not_run_vectors": 0,
+      "passed_vectors": 2,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__ebufn_1",
+      "elapsed": "47.49s",
+      "failed_vectors": 2,
+      "family": "ebufn",
+      "input_vector_count": 4,
+      "kind": "comb:ebufn",
+      "not_run_vectors": 0,
+      "passed_vectors": 2,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "fail"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__edfxbp_1",
+      "elapsed": "46.17s",
+      "failed_vectors": 1,
+      "family": "edfxbp",
+      "input_vector_count": 6,
+      "kind": "ff:edfxbp",
+      "not_run_vectors": 0,
+      "passed_vectors": 5,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "fail"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__einvp_1",
+      "elapsed": "38.55s",
+      "failed_vectors": 2,
+      "family": "einvp",
+      "input_vector_count": 4,
+      "kind": "comb:einvp",
+      "not_run_vectors": 0,
+      "passed_vectors": 2,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "fail"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__einvn_0",
+      "elapsed": "46.24s",
+      "failed_vectors": 2,
+      "family": "einvn",
+      "input_vector_count": 4,
+      "kind": "comb:einvn",
+      "not_run_vectors": 0,
+      "passed_vectors": 2,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "fail"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__edfxtp_1",
+      "elapsed": "60.70s",
+      "failed_vectors": 1,
+      "family": "edfxtp",
+      "input_vector_count": 6,
+      "kind": "ff:edfxtp",
+      "not_run_vectors": 0,
+      "passed_vectors": 5,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "fail"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__fa_1",
+      "elapsed": "46.87s",
+      "failed_vectors": 0,
+      "family": "fa",
+      "input_vector_count": 8,
+      "kind": "comb:fa",
+      "not_run_vectors": 0,
+      "passed_vectors": 8,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__fah_1",
+      "elapsed": "41.26s",
+      "failed_vectors": 0,
+      "family": "fah",
+      "input_vector_count": 8,
+      "kind": "comb:fah",
+      "not_run_vectors": 0,
+      "passed_vectors": 8,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__fahcin_1",
+      "elapsed": "44.73s",
+      "failed_vectors": 0,
+      "family": "fahcin",
+      "input_vector_count": 8,
+      "kind": "comb:fahcin",
+      "not_run_vectors": 0,
+      "passed_vectors": 8,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__fahcon_1",
+      "elapsed": "45.29s",
+      "failed_vectors": 0,
+      "family": "fahcon",
+      "input_vector_count": 8,
+      "kind": "comb:fahcon",
+      "not_run_vectors": 0,
+      "passed_vectors": 8,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__lpflow_clkbufkapwr_1",
+      "elapsed": "0.86s",
+      "failed_vectors": 0,
+      "family": "lpflow_clkbufkapwr",
+      "input_vector_count": 2,
+      "kind": "comb:lpflow_clkbufkapwr",
+      "not_run_vectors": 2,
+      "passed_vectors": 0,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__lpflow_clkinvkapwr_1",
+      "elapsed": "0.01s",
+      "failed_vectors": 0,
+      "family": "lpflow_clkinvkapwr",
+      "input_vector_count": 2,
+      "kind": "comb:lpflow_clkinvkapwr",
+      "not_run_vectors": 2,
+      "passed_vectors": 0,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__ha_1",
+      "elapsed": "47.33s",
+      "failed_vectors": 0,
+      "family": "ha",
+      "input_vector_count": 4,
+      "kind": "comb:ha",
+      "not_run_vectors": 0,
+      "passed_vectors": 4,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__inv_1",
+      "elapsed": "47.68s",
+      "failed_vectors": 0,
+      "family": "inv",
+      "input_vector_count": 2,
+      "kind": "comb:inv",
+      "not_run_vectors": 0,
+      "passed_vectors": 2,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__lpflow_inputiso0n_1",
+      "elapsed": "49.31s",
+      "failed_vectors": 0,
+      "family": "lpflow_inputiso0n",
+      "input_vector_count": 4,
+      "kind": "comb:lpflow_inputiso0n",
+      "not_run_vectors": 0,
+      "passed_vectors": 4,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__lpflow_inputiso0p_1",
+      "elapsed": "50.90s",
+      "failed_vectors": 0,
+      "family": "lpflow_inputiso0p",
+      "input_vector_count": 4,
+      "kind": "comb:lpflow_inputiso0p",
+      "not_run_vectors": 0,
+      "passed_vectors": 4,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__lpflow_inputiso1n_1",
+      "elapsed": "52.72s",
+      "failed_vectors": 0,
+      "family": "lpflow_inputiso1n",
+      "input_vector_count": 4,
+      "kind": "comb:lpflow_inputiso1n",
+      "not_run_vectors": 0,
+      "passed_vectors": 4,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__lpflow_inputiso1p_1",
+      "elapsed": "41.27s",
+      "failed_vectors": 0,
+      "family": "lpflow_inputiso1p",
+      "input_vector_count": 4,
+      "kind": "comb:lpflow_inputiso1p",
+      "not_run_vectors": 0,
+      "passed_vectors": 4,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__lpflow_isobufsrckapwr_16",
+      "elapsed": "0.16s",
+      "failed_vectors": 0,
+      "family": "lpflow_isobufsrckapwr",
+      "input_vector_count": 4,
+      "kind": "comb:lpflow_isobufsrckapwr",
+      "not_run_vectors": 4,
+      "passed_vectors": 0,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__lpflow_lsbuf_lh_hl_isowell_tap_1",
+      "elapsed": "0.96s",
+      "failed_vectors": 0,
+      "family": "lpflow_lsbuf_lh_hl_isowell_tap",
+      "input_vector_count": 2,
+      "kind": "comb:lpflow_lsbuf_lh_hl_isowell_tap",
+      "not_run_vectors": 2,
+      "passed_vectors": 0,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_4",
+      "elapsed": "1.37s",
+      "failed_vectors": 0,
+      "family": "lpflow_lsbuf_lh_isowell",
+      "input_vector_count": 2,
+      "kind": "comb:lpflow_lsbuf_lh_isowell",
+      "not_run_vectors": 2,
+      "passed_vectors": 0,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__lpflow_lsbuf_lh_isowell_tap_1",
+      "elapsed": "0.03s",
+      "failed_vectors": 0,
+      "family": "lpflow_lsbuf_lh_isowell_tap",
+      "input_vector_count": 2,
+      "kind": "comb:lpflow_lsbuf_lh_isowell_tap",
+      "not_run_vectors": 2,
+      "passed_vectors": 0,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__lpflow_inputisolatch_1",
+      "elapsed": "40.20s",
+      "failed_vectors": 0,
+      "family": "lpflow_inputisolatch",
+      "input_vector_count": 6,
+      "kind": "latch:lpflow_inputisolatch",
+      "not_run_vectors": 0,
+      "passed_vectors": 6,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__macro_sparecell",
+      "elapsed": "0.57s",
+      "failed_vectors": 0,
+      "family": "macro_sparecell",
+      "input_vector_count": 1,
+      "kind": "comb:macro_sparecell",
+      "not_run_vectors": 1,
+      "passed_vectors": 0,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__lpflow_isobufsrc_1",
+      "elapsed": "42.86s",
+      "failed_vectors": 0,
+      "family": "lpflow_isobufsrc",
+      "input_vector_count": 4,
+      "kind": "comb:lpflow_isobufsrc",
+      "not_run_vectors": 0,
+      "passed_vectors": 4,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__maj3_1",
+      "elapsed": "42.98s",
+      "failed_vectors": 0,
+      "family": "maj3",
+      "input_vector_count": 8,
+      "kind": "comb:maj3",
+      "not_run_vectors": 0,
+      "passed_vectors": 8,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__mux2_1",
+      "elapsed": "46.63s",
+      "failed_vectors": 0,
+      "family": "mux2",
+      "input_vector_count": 8,
+      "kind": "comb:mux2",
+      "not_run_vectors": 0,
+      "passed_vectors": 8,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__mux2i_1",
+      "elapsed": "34.70s",
+      "failed_vectors": 0,
+      "family": "mux2i",
+      "input_vector_count": 8,
+      "kind": "comb:mux2i",
+      "not_run_vectors": 0,
+      "passed_vectors": 8,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__nand2_1",
+      "elapsed": "43.96s",
+      "failed_vectors": 0,
+      "family": "nand2",
+      "input_vector_count": 4,
+      "kind": "comb:nand2",
+      "not_run_vectors": 0,
+      "passed_vectors": 4,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__nand2b_1",
+      "elapsed": "43.04s",
+      "failed_vectors": 0,
+      "family": "nand2b",
+      "input_vector_count": 4,
+      "kind": "comb:nand2b",
+      "not_run_vectors": 0,
+      "passed_vectors": 4,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__mux4_1",
+      "elapsed": "53.51s",
+      "failed_vectors": 0,
+      "family": "mux4",
+      "input_vector_count": 64,
+      "kind": "comb:mux4",
+      "not_run_vectors": 0,
+      "passed_vectors": 64,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__nand3_1",
+      "elapsed": "50.28s",
+      "failed_vectors": 0,
+      "family": "nand3",
+      "input_vector_count": 8,
+      "kind": "comb:nand3",
+      "not_run_vectors": 0,
+      "passed_vectors": 8,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__nand3b_1",
+      "elapsed": "46.66s",
+      "failed_vectors": 0,
+      "family": "nand3b",
+      "input_vector_count": 8,
+      "kind": "comb:nand3b",
+      "not_run_vectors": 0,
+      "passed_vectors": 8,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__nand4_1",
+      "elapsed": "47.32s",
+      "failed_vectors": 0,
+      "family": "nand4",
+      "input_vector_count": 16,
+      "kind": "comb:nand4",
+      "not_run_vectors": 0,
+      "passed_vectors": 16,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__nor2_1",
+      "elapsed": "44.68s",
+      "failed_vectors": 0,
+      "family": "nor2",
+      "input_vector_count": 4,
+      "kind": "comb:nor2",
+      "not_run_vectors": 0,
+      "passed_vectors": 4,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__nand4b_1",
+      "elapsed": "46.59s",
+      "failed_vectors": 0,
+      "family": "nand4b",
+      "input_vector_count": 16,
+      "kind": "comb:nand4b",
+      "not_run_vectors": 0,
+      "passed_vectors": 16,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__nand4bb_1",
+      "elapsed": "50.79s",
+      "failed_vectors": 0,
+      "family": "nand4bb",
+      "input_vector_count": 16,
+      "kind": "comb:nand4bb",
+      "not_run_vectors": 0,
+      "passed_vectors": 16,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__nor2b_1",
+      "elapsed": "40.47s",
+      "failed_vectors": 0,
+      "family": "nor2b",
+      "input_vector_count": 4,
+      "kind": "comb:nor2b",
+      "not_run_vectors": 0,
+      "passed_vectors": 4,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__nor3_1",
+      "elapsed": "44.04s",
+      "failed_vectors": 0,
+      "family": "nor3",
+      "input_vector_count": 8,
+      "kind": "comb:nor3",
+      "not_run_vectors": 0,
+      "passed_vectors": 8,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__nor3b_1",
+      "elapsed": "46.87s",
+      "failed_vectors": 0,
+      "family": "nor3b",
+      "input_vector_count": 8,
+      "kind": "comb:nor3b",
+      "not_run_vectors": 0,
+      "passed_vectors": 8,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__nor4_1",
+      "elapsed": "38.71s",
+      "failed_vectors": 0,
+      "family": "nor4",
+      "input_vector_count": 16,
+      "kind": "comb:nor4",
+      "not_run_vectors": 0,
+      "passed_vectors": 16,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__nor4b_1",
+      "elapsed": "44.53s",
+      "failed_vectors": 0,
+      "family": "nor4b",
+      "input_vector_count": 16,
+      "kind": "comb:nor4b",
+      "not_run_vectors": 0,
+      "passed_vectors": 16,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__nor4bb_1",
+      "elapsed": "45.46s",
+      "failed_vectors": 0,
+      "family": "nor4bb",
+      "input_vector_count": 16,
+      "kind": "comb:nor4bb",
+      "not_run_vectors": 0,
+      "passed_vectors": 16,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__o2111a_1",
+      "elapsed": "45.43s",
+      "failed_vectors": 0,
+      "family": "o2111a",
+      "input_vector_count": 32,
+      "kind": "comb:o2111a",
+      "not_run_vectors": 0,
+      "passed_vectors": 32,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__o211a_1",
+      "elapsed": "41.68s",
+      "failed_vectors": 0,
+      "family": "o211a",
+      "input_vector_count": 16,
+      "kind": "comb:o211a",
+      "not_run_vectors": 0,
+      "passed_vectors": 16,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__o2111ai_1",
+      "elapsed": "52.38s",
+      "failed_vectors": 0,
+      "family": "o2111ai",
+      "input_vector_count": 32,
+      "kind": "comb:o2111ai",
+      "not_run_vectors": 0,
+      "passed_vectors": 32,
+      "record_detail": "stdout summary only; parent shell killed before in-memory detailed records were finalized",
+      "status": "pass"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__o211ai_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "o211ai",
+      "input_vector_count": 16,
+      "kind": "comb:o211ai",
+      "not_run_vectors": 16,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__o21a_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "o21a",
+      "input_vector_count": 8,
+      "kind": "comb:o21a",
+      "not_run_vectors": 8,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__o21ai_0",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "o21ai",
+      "input_vector_count": 8,
+      "kind": "comb:o21ai",
+      "not_run_vectors": 8,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__o21ba_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "o21ba",
+      "input_vector_count": 8,
+      "kind": "comb:o21ba",
+      "not_run_vectors": 8,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__o21bai_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "o21bai",
+      "input_vector_count": 8,
+      "kind": "comb:o21bai",
+      "not_run_vectors": 8,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__o221a_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "o221a",
+      "input_vector_count": 32,
+      "kind": "comb:o221a",
+      "not_run_vectors": 32,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__o221ai_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "o221ai",
+      "input_vector_count": 32,
+      "kind": "comb:o221ai",
+      "not_run_vectors": 32,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__o22a_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "o22a",
+      "input_vector_count": 16,
+      "kind": "comb:o22a",
+      "not_run_vectors": 16,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__o22ai_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "o22ai",
+      "input_vector_count": 16,
+      "kind": "comb:o22ai",
+      "not_run_vectors": 16,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__o2bb2a_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "o2bb2a",
+      "input_vector_count": 16,
+      "kind": "comb:o2bb2a",
+      "not_run_vectors": 16,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__o2bb2ai_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "o2bb2ai",
+      "input_vector_count": 16,
+      "kind": "comb:o2bb2ai",
+      "not_run_vectors": 16,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__o311a_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "o311a",
+      "input_vector_count": 32,
+      "kind": "comb:o311a",
+      "not_run_vectors": 32,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__o311ai_0",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "o311ai",
+      "input_vector_count": 32,
+      "kind": "comb:o311ai",
+      "not_run_vectors": 32,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__o31a_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "o31a",
+      "input_vector_count": 16,
+      "kind": "comb:o31a",
+      "not_run_vectors": 16,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__o31ai_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "o31ai",
+      "input_vector_count": 16,
+      "kind": "comb:o31ai",
+      "not_run_vectors": 16,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__o32a_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "o32a",
+      "input_vector_count": 32,
+      "kind": "comb:o32a",
+      "not_run_vectors": 32,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__o32ai_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "o32ai",
+      "input_vector_count": 32,
+      "kind": "comb:o32ai",
+      "not_run_vectors": 32,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__o41a_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "o41a",
+      "input_vector_count": 32,
+      "kind": "comb:o41a",
+      "not_run_vectors": 32,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__o41ai_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "o41ai",
+      "input_vector_count": 32,
+      "kind": "comb:o41ai",
+      "not_run_vectors": 32,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__or2_0",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "or2",
+      "input_vector_count": 4,
+      "kind": "comb:or2",
+      "not_run_vectors": 4,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__or2b_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "or2b",
+      "input_vector_count": 4,
+      "kind": "comb:or2b",
+      "not_run_vectors": 4,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__or3_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "or3",
+      "input_vector_count": 8,
+      "kind": "comb:or3",
+      "not_run_vectors": 8,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__or3b_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "or3b",
+      "input_vector_count": 8,
+      "kind": "comb:or3b",
+      "not_run_vectors": 8,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__or4_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "or4",
+      "input_vector_count": 16,
+      "kind": "comb:or4",
+      "not_run_vectors": 16,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__or4b_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "or4b",
+      "input_vector_count": 16,
+      "kind": "comb:or4b",
+      "not_run_vectors": 16,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__or4bb_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "or4bb",
+      "input_vector_count": 16,
+      "kind": "comb:or4bb",
+      "not_run_vectors": 16,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__probe_p_8",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "probe_p",
+      "input_vector_count": 2,
+      "kind": "comb:probe_p",
+      "not_run_vectors": 2,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__probec_p_8",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "probec_p",
+      "input_vector_count": 2,
+      "kind": "comb:probec_p",
+      "not_run_vectors": 2,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__sdfbbn_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "sdfbbn",
+      "input_vector_count": 16,
+      "kind": "ff:sdfbbn",
+      "not_run_vectors": 16,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__sdfbbp_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "sdfbbp",
+      "input_vector_count": 16,
+      "kind": "ff:sdfbbp",
+      "not_run_vectors": 16,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__sdfrbp_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "sdfrbp",
+      "input_vector_count": 11,
+      "kind": "ff:sdfrbp",
+      "not_run_vectors": 11,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__sdfrtn_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "sdfrtn",
+      "input_vector_count": 11,
+      "kind": "ff:sdfrtn",
+      "not_run_vectors": 11,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__sdfrtp_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "sdfrtp",
+      "input_vector_count": 11,
+      "kind": "ff:sdfrtp",
+      "not_run_vectors": 11,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__sdfsbp_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "sdfsbp",
+      "input_vector_count": 11,
+      "kind": "ff:sdfsbp",
+      "not_run_vectors": 11,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__sdfstp_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "sdfstp",
+      "input_vector_count": 11,
+      "kind": "ff:sdfstp",
+      "not_run_vectors": 11,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__sdfxbp_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "sdfxbp",
+      "input_vector_count": 6,
+      "kind": "ff:sdfxbp",
+      "not_run_vectors": 6,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__sdfxtp_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "sdfxtp",
+      "input_vector_count": 6,
+      "kind": "ff:sdfxtp",
+      "not_run_vectors": 6,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__sdlclkp_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "sdlclkp",
+      "input_vector_count": 5,
+      "kind": "statetable:sdlclkp",
+      "not_run_vectors": 5,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__sedfxbp_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "sedfxbp",
+      "input_vector_count": 6,
+      "kind": "ff:sedfxbp",
+      "not_run_vectors": 6,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__sedfxtp_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "sedfxtp",
+      "input_vector_count": 6,
+      "kind": "ff:sedfxtp",
+      "not_run_vectors": 6,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__xnor2_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "xnor2",
+      "input_vector_count": 4,
+      "kind": "comb:xnor2",
+      "not_run_vectors": 4,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__xnor3_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "xnor3",
+      "input_vector_count": 8,
+      "kind": "comb:xnor3",
+      "not_run_vectors": 8,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__xor2_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "xor2",
+      "input_vector_count": 4,
+      "kind": "comb:xor2",
+      "not_run_vectors": 4,
+      "passed_vectors": 0,
+      "status": "not-run"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__xor3_1",
+      "errors": [
+        "not executed before parent 1800s shell timeout; no external result observed"
+      ],
+      "failed_vectors": 0,
+      "family": "xor3",
+      "input_vector_count": 8,
+      "kind": "comb:xor3",
+      "not_run_vectors": 8,
+      "passed_vectors": 0,
+      "status": "not-run"
+    }
+  ],
+  "family_count": 154,
+  "input_vector_count": 1852,
+  "mode": "sequential",
+  "not_run_families": 52,
+  "not_run_vectors": 632,
+  "passed_families": 87,
+  "passed_vectors": 1202,
+  "pdk": "sky130",
+  "schema": "pijl-silicon-independent-ngspice-family-matrix-partial-evidence/1",
+  "source_matrix": "liberty-sky130-sequential.json",
+  "source_matrix_sha256": "a391028ce61d93f565758adb2381e8f85de8ae1765b3f92b834510248bfbcae5",
+  "timeout_s": 1800
+}
