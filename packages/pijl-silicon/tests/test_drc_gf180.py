@@ -1,9 +1,16 @@
 """GF180 CO.2 source-selector regression against immutable cached Magic.
 
-Evidence-only disposition on base 7301973e97ddba359d1417139bba6f819854c586:
-all 229 inventory cells passed fresh production comparisons against validated
-immutable Magic cache rows, with exact counts and integer-nm locations; zero
-current mismatches or one-sided locations.  No rule correction was indicated.
+Evidence-only disposition on exact main e497a1f4d1999447d8dfb26961af83f1ff41d087:
+a fresh no-resume comparison recomputed pijl for all 229 inventory cells using
+only the preserved fail-closed Magic cache (zero Magic workers).  The 88-file
+product/comparator source fingerprint was
+c1b87cb97a2fec0cc883f8f9eab750a47c0dc2a38b851e85c29d258ec8f82716.
+Magic valid 229, pijl valid 229, exact count-and-location agreement 229,
+count agreement 229, explicit RED 0, unknown/failure 0, and violations 0/0;
+the ranked mismatch ledger was empty.  Invocation wall was 459.8699106829881 s.
+Thus no owned GF180 rule correction is justified.  The next live DRC gap is
+the separately owned sky130 route/injected met1.2 spacing work, not GF180.
+Relevant non-slow tests passed: 159 passed, 16 deselected in 49.84 s.
 This records corpus evidence only, not a stage, parity, freeze or sign-off claim.
 """
 from pathlib import Path
