@@ -1,0 +1,165 @@
+{
+  "append_only_of": "ihp-sg13g2-v2-metal3-5-fill",
+  "batch": "ihp-sg13g2-v2-topmetal",
+  "family_counts": {
+    "ihp-sg13g2": 4
+  },
+  "fixture_count": 4,
+  "fixtures": [
+    {
+      "description": "TopMetal1 is 1000 nm wide; minimum width is 1640 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_TM1_A_WIDTH_V2_TOPMETAL",
+      "gds": "ihp_tm1_a_width_v2_topmetal.gds",
+      "gds_identities": [
+        [
+          126,
+          0
+        ]
+      ],
+      "gds_sha256": "74084d106545623c2bdbf217ce4ba5d3468af45eb1e04039a2a243cde067a465",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            1000,
+            5000
+          ],
+          "layer": "m6"
+        }
+      ],
+      "rule": "TM1.a",
+      "source_rule": "TM1.a",
+      "top": "ihp_tm1_a_width_v2_topmetal",
+      "version": 2
+    },
+    {
+      "description": "Two legal TopMetal1 rectangles are 1000 nm apart; minimum spacing is 1640 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_TM1_B_SPACING_V2_TOPMETAL",
+      "gds": "ihp_tm1_b_spacing_v2_topmetal.gds",
+      "gds_identities": [
+        [
+          126,
+          0
+        ],
+        [
+          126,
+          0
+        ]
+      ],
+      "gds_sha256": "592c5b3fab3a237aea004914e59d558c1cd88928d308bcbf840e590b383f8d55",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            2000,
+            5000
+          ],
+          "layer": "m6"
+        },
+        {
+          "box_nm": [
+            3000,
+            0,
+            5000,
+            5000
+          ],
+          "layer": "m6"
+        }
+      ],
+      "rule": "TM1.b",
+      "source_rule": "TM1.b",
+      "top": "ihp_tm1_b_spacing_v2_topmetal",
+      "version": 2
+    },
+    {
+      "description": "TopMetal2 is 1000 nm wide; minimum width is 2000 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_TM2_A_WIDTH_V2_TOPMETAL",
+      "gds": "ihp_tm2_a_width_v2_topmetal.gds",
+      "gds_identities": [
+        [
+          134,
+          0
+        ]
+      ],
+      "gds_sha256": "174d12e6eefde2e3e77e01041899a4645e0da768546b48dd7c8839161a11f6cb",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            1000,
+            5000
+          ],
+          "layer": "m7"
+        }
+      ],
+      "rule": "TM2.a",
+      "source_rule": "TM2.a",
+      "top": "ihp_tm2_a_width_v2_topmetal",
+      "version": 2
+    },
+    {
+      "description": "Two legal TopMetal2 rectangles are 1000 nm apart; minimum spacing is 2000 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_TM2_B_SPACING_V2_TOPMETAL",
+      "gds": "ihp_tm2_b_spacing_v2_topmetal.gds",
+      "gds_identities": [
+        [
+          134,
+          0
+        ],
+        [
+          134,
+          0
+        ]
+      ],
+      "gds_sha256": "610dbde04640c25e0387e0f5fe13dfd8e1172082a1bc80b123c953282272edf5",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            2000,
+            5000
+          ],
+          "layer": "m7"
+        },
+        {
+          "box_nm": [
+            3000,
+            0,
+            5000,
+            5000
+          ],
+          "layer": "m7"
+        }
+      ],
+      "rule": "TM2.b",
+      "source_rule": "TM2.b",
+      "top": "ihp_tm2_b_spacing_v2_topmetal",
+      "version": 2
+    }
+  ],
+  "generator": "designs/drc_negative/ihp_sg13g2_v2/topmetal/generate_ihp_sg13g2_v2_topmetal.py",
+  "grid": {
+    "coordinate_unit": "nm",
+    "dbu_per_um": 1000,
+    "integer_coordinates": true
+  },
+  "policy": {
+    "acceptance": "fresh pijl and fresh Magic have exactly the same nonzero source-rule records and integer-nm boxes, and no other rule class",
+    "evidence_only": true,
+    "geometry_changes_require_new_version": true,
+    "magic_observation": "fresh sequential bounded Magic slot 2",
+    "magic_style": "drc(full)",
+    "magic_variant": "ihp-sg13g2",
+    "one_intended_rule_per_fixture": true,
+    "proctor_signoff": false
+  },
+  "schema": "pijl-silicon-drc-negative-manifest/1"
+}
