@@ -105,3 +105,49 @@ def test_committed_magic_evidence_is_fail_closed_and_complete(family: str) -> No
         assert row["magic"]["drc_count"] == 1
         log = ROOT / row["magic"]["log"]
         assert hashlib.sha256(log.read_bytes()).hexdigest() == row["magic"]["log_sha256"]
+
+
+def v2_cases() -> list[dict]:
+    return json.loads((FIXTURES / "MANIFEST_GF180MCU_V2.json").read_text(
+        encoding="utf-8"))["fixtures"]
+
+
+def test_gf180_v2_generator_is_deterministic_and_hashes_are_exact() -> None:
+    env = os.environ.copy()
+    env.update(PYTHONDONTWRITEBYTECODE="1", PYTHONPATH=str(ROOT / "src"),
+               PDK_ROOT="/opt/pdks")
+    subprocess.run([sys.executable, str(FIXTURES / "generate_gf180mcu_v2.py"),
+                    "--check"], cwd=ROOT, env=env, check=True, capture_output=True)
+    for row in v2_cases():
+        assert row["version"] == 2
+        assert hashlib.sha256((FIXTURES / row["gds"]).read_bytes()).hexdigest() == row["gds_sha256"]
+
+
+@pytest.mark.parametrize("row", v2_cases(), ids=lambda row: row["fixture_id"])
+def test_gf180_v2_pijl_reports_exactly_the_single_intended_rule(row: dict) -> None:
+    from pijl_silicon.drc.engine import DrcLayerMapping, check
+    from pijl_silicon.drc.gf180mcu import deck
+    from pijl_silicon.pdk import load
+    from pijl_silicon.pdk.gds_adapter import gds_polygons
+
+    pdk = load("gf180mcu", root=Path(os.environ.get("PDK_ROOT", "/opt/pdks")))
+    geometry = gds_polygons(pdk, FIXTURES / row["gds"], deck(), top=row["top"])
+    result = check(deck(), DrcLayerMapping(geometry.polygons,
+                   area_tiles=geometry.area_tiles), contact_images=geometry.contact_images)
+    assert Counter(v["rule"] for v in result["violations"]) == Counter({row["rule"]: 1})
+
+
+def test_gf180_v2_committed_magic_evidence_is_fail_closed_and_complete() -> None:
+    report = ROOT / "evidence/drc_negative/gf180mcu-v2.json"
+    data = json.loads(report.read_text(encoding="utf-8"))
+    assert data["passed"] is True and data["fixture_count"] == len(v2_cases()) == 6
+    assert data["installed_pdk"]["lock_hash"]
+    assert data["installed_pdk"]["magic_drc_sha256"]
+    for case, row in zip(v2_cases(), data["fixtures"], strict=True):
+        assert row["fixture_id"] == case["fixture_id"]
+        assert row["passed"] is True and row["exact_box_match"] is True
+        assert row["pijl"]["by_rule"] == {case["rule"]: 1}
+        assert row["magic_by_rule"] == {case["source_rule"]: 1}
+        assert row["magic"]["valid"] is True and row["magic"]["drc_count"] == 1
+        log = ROOT / row["magic"]["log"]
+        assert hashlib.sha256(log.read_bytes()).hexdigest() == row["magic"]["log_sha256"]
