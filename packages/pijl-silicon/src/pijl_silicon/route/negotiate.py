@@ -657,12 +657,39 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
 
 def validate_candidates(candidates, layers, via_defs, unit, die, blockers,
                         access, pin_points):
-    """Replay every exact candidate edge with every other net hard."""
+    """Validate the exact emitted geometry with every foreign net hard.
+
+    Calling ``route_two(a, b)`` alone is not a gate: it could find a detour
+    while the stored straight segment is illegal.  Here every candidate shape
+    is itself checked against all static and other-net rectangles using the
+    same spacing predicate as detailed routing.  Terminal-contained portions
+    retain only the ordinary source access exemption.
+    """
     from . import _path_geometry, RouteError, _connectivity
-    from .grid import route_two
     all_geometry = {net.name: _path_geometry(net, layers, via_defs, unit, die)
                     for net in candidates}
     for net in candidates:
+        foreign = list(blockers) + [shape for name, shapes in all_geometry.items()
+                                    if name != net.name for shape in shapes]
+        for shape in all_geometry[net.name]:
+            if shape.layer is None:
+                continue
+            model = next(layer for layer in layers if layer.index == shape.layer)
+            spacing = max(0, round(model.spacing * unit))
+            raw = shape.box
+            for other in foreign:
+                if other.layer != shape.layer or other.net == net.name:
+                    continue
+                box = other.box
+                # Exact wire/via geometry, not a substitute A* path.
+                if (raw[0] < box[2] + spacing and box[0] < raw[2] + spacing
+                        and raw[1] < box[3] + spacing and box[1] < raw[3] + spacing):
+                    raise RouteError(
+                        f"negotiated final emitted-geometry check failed on {net.name}: "
+                        f"{raw} conflicts with {other.net or 'static'} {box}")
+        # Retain the original hard endpoint/access/via replay as an additional
+        # check.  A successful path never substitutes for the shape checks.
+        from .grid import route_two
         other = [shape for name, shapes in all_geometry.items()
                  if name != net.name for shape in shapes]
         for a, b in zip(net.points, net.points[1:]):
