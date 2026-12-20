@@ -2,9 +2,9 @@
   "append_only_of": "sky130-v1",
   "batch": "sky130-v2",
   "family_counts": {
-    "sky130": 8
+    "sky130": 14
   },
-  "fixture_count": 8,
+  "fixture_count": 14,
   "fixtures": [
     {
       "description": "Two area-legal Metal1 shapes have 120 nm spacing; minimum is 140 nm",
@@ -267,6 +267,213 @@
       "rule": "met4.1",
       "source_rule": "met4.1",
       "top": "sky130_met4_1_width_v2",
+      "version": 2
+    },
+    {
+      "description": "Two area-legal Metal4 shapes have 280 nm spacing; minimum is 300 nm",
+      "family": "sky130",
+      "fixture_id": "SKY130_MET4_2_SPACING_V2",
+      "gds": "sky130_met4_2_spacing_v2.gds",
+      "gds_identities": [
+        [
+          71,
+          20
+        ],
+        [
+          71,
+          20
+        ]
+      ],
+      "gds_sha256": "9b79cb95c3b4d8efc44ae11fd3f4d18b7e12c42161f6ba8ed07f5eaa76b76003",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            600,
+            1000
+          ],
+          "layer": "m4"
+        },
+        {
+          "box_nm": [
+            880,
+            0,
+            1480,
+            1000
+          ],
+          "layer": "m4"
+        }
+      ],
+      "rule": "met4.2",
+      "source_rule": "met4.2",
+      "top": "sky130_met4_2_spacing_v2",
+      "version": 2
+    },
+    {
+      "description": "Metal4 shape is 300 x 300 nm and width-legal; minimum area is 240000 nm^2",
+      "family": "sky130",
+      "fixture_id": "SKY130_MET4_4A_AREA_V2",
+      "gds": "sky130_met4_4a_area_v2.gds",
+      "gds_identities": [
+        [
+          71,
+          20
+        ]
+      ],
+      "gds_sha256": "2746107a9c02f71b9d5c9bb3248521a27a2778ffed445cad9b2861066ae0c1a9",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            300,
+            300
+          ],
+          "layer": "m4"
+        }
+      ],
+      "rule": "met4.4a",
+      "source_rule": "met4.4a",
+      "top": "sky130_met4_4a_area_v2",
+      "version": 2
+    },
+    {
+      "description": "Metal5 is 1500 nm wide and area-legal; minimum width is 1600 nm",
+      "family": "sky130",
+      "fixture_id": "SKY130_MET5_1_WIDTH_V2",
+      "gds": "sky130_met5_1_width_v2.gds",
+      "gds_identities": [
+        [
+          72,
+          20
+        ]
+      ],
+      "gds_sha256": "b68fbe3e1d5e0afd5192c551934a216ce284afa0d5a5aee72a09e634d3720350",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            1500,
+            5000
+          ],
+          "layer": "m5"
+        }
+      ],
+      "rule": "met5.1",
+      "source_rule": "met5.1",
+      "top": "sky130_met5_1_width_v2",
+      "version": 2
+    },
+    {
+      "description": "Two area-legal Metal5 shapes have 1500 nm spacing; minimum is 1600 nm",
+      "family": "sky130",
+      "fixture_id": "SKY130_MET5_2_SPACING_V2",
+      "gds": "sky130_met5_2_spacing_v2.gds",
+      "gds_identities": [
+        [
+          72,
+          20
+        ],
+        [
+          72,
+          20
+        ]
+      ],
+      "gds_sha256": "d46139eb5d7c6e412f45a88b5772fa4359cef1bad9fe506d3998191b600f2ba4",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            3000,
+            5000
+          ],
+          "layer": "m5"
+        },
+        {
+          "box_nm": [
+            4500,
+            0,
+            7500,
+            5000
+          ],
+          "layer": "m5"
+        }
+      ],
+      "rule": "met5.2",
+      "source_rule": "met5.2",
+      "top": "sky130_met5_2_spacing_v2",
+      "version": 2
+    },
+    {
+      "description": "Metal5 is 1800 x 1800 nm and width-legal; minimum area is 4000000 nm^2",
+      "family": "sky130",
+      "fixture_id": "SKY130_MET5_4_AREA_V2",
+      "gds": "sky130_met5_4_area_v2.gds",
+      "gds_identities": [
+        [
+          72,
+          20
+        ]
+      ],
+      "gds_sha256": "a8737318b72fb141518e8ef097ef23f3deb73b3b05edafc15b6e9c4087eed715",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            1800,
+            1800
+          ],
+          "layer": "m5"
+        }
+      ],
+      "rule": "met5.4",
+      "source_rule": "met5.4",
+      "top": "sky130_met5_4_area_v2",
+      "version": 2
+    },
+    {
+      "description": "Two local interconnect shapes have 150 nm spacing; minimum is 170 nm",
+      "family": "sky130",
+      "fixture_id": "SKY130_LI_3_SPACING_V2",
+      "gds": "sky130_li_3_spacing_v2.gds",
+      "gds_identities": [
+        [
+          67,
+          20
+        ],
+        [
+          67,
+          20
+        ]
+      ],
+      "gds_sha256": "219dacc379a4b8974c03936936b26245fa3fd906558afba22fe372d12c0e5499",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            500,
+            200
+          ],
+          "layer": "li1"
+        },
+        {
+          "box_nm": [
+            650,
+            0,
+            1150,
+            200
+          ],
+          "layer": "li1"
+        }
+      ],
+      "rule": "li.3",
+      "source_rule": "li.3",
+      "top": "sky130_li_3_spacing_v2",
       "version": 2
     }
   ],

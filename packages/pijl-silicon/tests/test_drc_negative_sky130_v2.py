@@ -46,13 +46,15 @@ def test_sky130_v2_generator_is_deterministic_and_hashes_are_exact() -> None:
         assert row["top"] in (FIXTURES / row["gds"]).read_bytes().decode("latin1")
 
 
-def test_sky130_v2_has_eight_previously_uncovered_rules() -> None:
+def test_sky130_v2_has_fourteen_previously_uncovered_rules() -> None:
     historical = json.loads((ROOT / "designs/drc_negative/MANIFEST.json").read_text())
     old = {row["rule"] for row in historical["fixtures"] if row["family"] == "sky130"}
     current = {row["rule"] for row in cases()}
     assert current == {"met1.2", "met1.6", "met2.2", "met2.6",
-                       "met3.1", "met3.2", "met3.6", "met4.1"}
-    assert len(cases()) == 8 and not current & old
+                       "met3.1", "met3.2", "met3.6", "met4.1",
+                       "met4.2", "met4.4a", "met5.1", "met5.2",
+                       "met5.4", "li.3"}
+    assert len(cases()) == 14 and not current & old
 
 
 @pytest.mark.parametrize("row", cases(), ids=lambda row: row["fixture_id"])
@@ -73,7 +75,7 @@ def test_sky130_v2_pijl_reports_only_the_single_intended_rule(row: dict) -> None
 
 def test_sky130_v2_committed_magic_evidence_is_fail_closed_and_complete() -> None:
     data = evidence()
-    assert data["passed"] is True and data["fixture_count"] == len(cases()) == 8
+    assert data["passed"] is True and data["fixture_count"] == len(cases()) == 14
     assert data["installed_pdk"]["lock_hash"]
     assert data["installed_pdk"]["magic_drc_sha256"]
     for case, row in zip(cases(), data["fixtures"], strict=True):
