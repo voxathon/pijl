@@ -24,7 +24,7 @@ from pijl_silicon.route import (
 import pijl_silicon.route as route_module
 from pijl_silicon.route.geometry import macro_geometry, pin_access
 from pijl_silicon.route.negotiate import (
-    PhysicalPresent, conflict_pairs, shapes_for, validate_candidates,
+    PhysicalPresent, PhysicalHistory, TrackCosts, _track_axes, conflict_pairs, shapes_for, validate_candidates,
 )
 from pijl_silicon.route.supplies import explicit_supply_nets
 
@@ -112,12 +112,62 @@ def main():
         seed=0, only_net=NET1,
         routing_cache={"blockers": (), "indices": None, "clear": {}},
         soft_routes=other_soft, conflict_obstacles={NET1: []})
-    for mode in ("none", "physical_present"):
+    for mode in ("production_track",):
         costs = None
-        if mode == "physical_present":
+        if mode in ("physical_present", "strong_present", "production_track"):
             present = PhysicalPresent(layers, unit)
             present.update({name: [RouteBox(*shape.key[2], name, shape.key[0]) for shape in shapes] for name, shapes in trial_shapes.items()})
-            costs = PhysicalCosts(layers, unit, present, NET1)
+            if mode == "strong_present":
+                present.present_factor = 10000
+            if mode == "production_track":
+                from collections import defaultdict
+                occupancy = defaultdict(set)
+                for resource, names in state["previous_resources"].items():
+                    if isinstance(names, str):
+                        continue
+                    for name in names:
+                        occupancy[resource].add(name)
+                for name, resources in state["previous_resources"].items():
+                    if not isinstance(resources, str):
+                        continue
+                # Resume state stores net -> resources; production rebuilds the inverse.
+                occupancy = defaultdict(set)
+                for name, resources in state["previous_resources"].items():
+                    for resource in resources:
+                        occupancy[resource].add(name)
+                present.present_factor = state["present_factor"]
+                costs = TrackCosts(occupancy, state["history"], _track_axes(layers, unit, doc.die_area), layers, unit,
+                    PhysicalHistory(state["physical_counts"]), state["present_factor"], present)
+                costs.net = NET1
+            else:
+                costs = PhysicalCosts(layers, unit, present, NET1)
+        if costs is not None:
+            emit({"event":"direct_cost","mode":mode,"box":costs.box_cost(1,(320,7680,600,10720))})
+        from pijl_silicon.route.grid import route_access
+        from pijl_silicon.route import _pin_geometry, _top_pin_geometry
+        # Reproduce the first net1 terminal connection with production inputs.
+        pin_points = {}
+        pin_rects = {}
+        top_rects = {}
+        geo = macro_geometry(doc, macros, {x.name: x.index for x in layers})
+        for key, pts in geo.pins.items():
+            conn = (key[0], key[1])
+            pin_points[conn] = [Point(*pt) for pt in pts]
+            pin_rects[conn] = [(layer, raw) for layer, raw in geo.pin_rects.get(key, ())]
+        for pin in doc.pins:
+            pt, raw = _top_pin_geometry(pin, layers, unit)
+            pin_points[("PIN", pin.name)] = [pt]
+            top_rects[("PIN", pin.name)] = [(pt.layer, raw)]
+        access = [(layer, raw) for conn in (("half_adder/1", "A"), ("half_adder/1", "B"), ("half_adder/1", "CIN"), ("half_adder/1", "S"), ("half_adder/1", "COUT")) for layer, raw in pin_rects.get(conn, top_rects.get(conn, ()))]
+        emit({"event":"net1_terminals","mode":mode,"keys":sorted([list(k) for k in pin_points if k[1] in ("A","B","CIN","S","COUT")])})
+        # Hook each route_access call and retain its source/target and result.
+        original_access = route_access
+        import pijl_silicon.route as route_module
+        def traced_access(starts, targets, *args, **kwargs):
+            out = original_access(starts, targets, *args, **kwargs)
+            emit({"event":"access","mode":mode,"starts":[[p.layer,p.x,p.y] for p in starts],"targets":[[p.layer,p.x,p.y] for p in targets],"path":points(out[0])})
+            return out
+        route_module.route_access = traced_access
         try:
             candidate = hooked_route_once(
                 copy.deepcopy(doc), pk, negotiation_costs={NET1: costs}, **base_kwargs).nets[0]
@@ -128,6 +178,9 @@ def main():
         emit({"event": "net1", "mode": mode, "ok": True,
               "points": points(candidate.points), "vias": len(candidate.vias),
               "segments": len(candidate.points) - 1})
+        emitted_shapes=[shapes_for(box,layers,unit) for box in emitted]
+        emit({"event":"net1_own_pairs","mode":mode,"pairs":len(list(conflict_pairs(emitted_shapes))),
+              "foreign_pairs":len(list(conflict_pairs(emitted_shapes+[shapes_for(box,layers,unit) for name,ss in trial_shapes.items() if name != NET1 for box in _path_geometry(previous[name],layers,vias,unit,doc.die_area)]))) })
         # Dump the exact complete emitted rectangles before any gate call.
         for index, (a, b) in enumerate(zip(candidate.points, candidate.points[1:])):
             if a.layer != b.layer or a == b:
