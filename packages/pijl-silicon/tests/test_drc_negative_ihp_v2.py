@@ -213,3 +213,79 @@ def test_ihp_v2_m1b_verifier_is_read_only_and_exact():
     assert result["pijl_by_rule"] == {"M1.b": 2}
     assert result["exact_rule_and_integer_nm_box_match"] is True
     assert result["no_new_magic_launch"] is True
+
+# Append-only metal2_4 successor batch.  Magic evidence is immutable once
+# committed; cached verification reruns pijl only, while --fresh independently
+# reruns the bounded one-at-a-time Magic worker.
+METAL24_DIR = V2 / "metal2_4"
+METAL24_MANIFEST = METAL24_DIR / "MANIFEST_IHP_SG13G2_V2_METAL2_4.json"
+METAL24_GENERATOR = METAL24_DIR / "generate_ihp_sg13g2_v2_metal2_4.py"
+METAL24_VERIFIER = METAL24_DIR / "verify_ihp_sg13g2_v2_metal2_4.py"
+METAL24_EVIDENCE = EVIDENCE / "metal2_4" / "evidence.json"
+
+
+def _load_metal24() -> tuple[dict[str, object], dict[str, object]]:
+    manifest = json.loads(METAL24_MANIFEST.read_text())
+    report = json.loads(METAL24_EVIDENCE.read_text())
+    assert manifest["schema"] == "pijl-silicon-drc-negative-manifest/1"
+    assert manifest["batch"] == "ihp-sg13g2-v2-metal2-4"
+    assert manifest["append_only_of"] == "ihp-sg13g2-v2-m1b"
+    assert manifest["fixture_count"] == 4
+    assert manifest["family_counts"] == {"ihp-sg13g2": 4}
+    assert manifest["policy"]["magic_observation"] == "fresh sequential bounded Magic slot 2"
+    assert report["fixture_count"] == 4
+    assert report["batch"] == manifest["batch"]
+    assert report["passed"] is True
+    assert report["evidence_only"] is True
+    assert report["proctor_signoff"] is False
+    assert report["installed_pdk"]["lock_hash"] == "e73adb4045731ddec21634146d536380057f6a26"
+    assert report["installed_pdk"]["magic_drc_sha256"] == \
+        "d22e996199253a8061e9fddeca0c61317a485cc0c8e7b7ea7ed690093bcfb316"
+    assert [row["fixture_id"] for row in report["fixtures"]] == [
+        row["fixture_id"] for row in manifest["fixtures"]]
+    return manifest, report
+
+
+def test_ihp_v2_metal24_generator_is_deterministic_and_check_only():
+    _load_metal24()
+    run = _m1b_run(METAL24_GENERATOR, "--check")
+    assert json.loads(run.stdout) == {
+        "batch": "ihp-sg13g2-v2-metal2-4", "check": True, "fixtures": 4}
+
+
+def test_ihp_v2_metal24_fresh_pijl_exactly_matches_immutable_magic():
+    manifest, report = _load_metal24()
+    v1 = json.loads((ROOT / "designs/drc_negative/MANIFEST.json").read_text())
+    v1_rules = {row["source_rule"] for row in v1["fixtures"]
+                if row["family"] == "ihp-sg13g2"}
+    historical = {row["source_rule"] for row in cases() if row["fixture_id"] != "IHP_M2_A_WIDTH_V2"} | {"M1.b"}
+    from compare_cell_drc import deck_for, ours
+    for case, observed in zip(manifest["fixtures"], report["fixtures"], strict=True):
+        assert case["source_rule"] not in v1_rules | historical
+        assert case["source_rule"] == case["rule"]
+        assert hashlib.sha256(
+            (METAL24_DIR / case["gds"]).read_bytes()).hexdigest() == case["gds_sha256"]
+        assert observed["gds_sha256"] == case["gds_sha256"]
+        assert observed["passed"] is True
+        assert observed["exact_box_match"] is True
+        assert observed["magic"]["valid"] is True
+        assert observed["magic"]["cache"] == "reused immutable-geometry Magic observation"
+        assert set(observed["magic_by_rule"]) == {case["source_rule"]}
+        log = ROOT / observed["magic"]["log"]
+        assert hashlib.sha256(log.read_bytes()).hexdigest() == observed["magic"]["log_sha256"]
+        fresh = ours(Path("/opt/pdks"), "ihp-sg13g2", case["top"],
+                     deck_for("ihp-sg13g2"), gds=METAL24_DIR / case["gds"])
+        assert fresh["valid"]
+        assert set(fresh["by_rule"]) == {case["rule"]}
+        expected = sorted((v["reason_id"], [int(x) for x in v["box_nm"]])
+                          for v in observed["magic"]["violations"])
+        assert sorted((v["rule"], v["box"]) for v in fresh["violations"]) == expected
+        assert observed["magic"]["drc_count"] == len(expected)
+
+
+def test_ihp_v2_metal24_cached_verifier_is_read_only_and_exact():
+    _load_metal24()
+    run = _m1b_run(METAL24_VERIFIER)
+    assert json.loads(run.stdout) == {
+        "batch": "ihp-sg13g2-v2-metal2-4", "fixtures": 4,
+        "fresh_magic": 0, "reused_magic": 4, "passed": True}

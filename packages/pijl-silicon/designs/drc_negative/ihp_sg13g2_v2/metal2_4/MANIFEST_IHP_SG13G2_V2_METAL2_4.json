@@ -1,0 +1,191 @@
+{
+  "append_only_of": "ihp-sg13g2-v2-m1b",
+  "batch": "ihp-sg13g2-v2-metal2-4",
+  "family_counts": {
+    "ihp-sg13g2": 4
+  },
+  "fixture_count": 4,
+  "fixtures": [
+    {
+      "description": "Two area- and width-legal Metal5 rectangles have a 100 nm gap; minimum spacing is 210 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_M5_B_SPACING_V2_METAL2_4",
+      "gds": "ihp_m5_b_spacing_v2_metal2_4.gds",
+      "gds_identities": [
+        [
+          67,
+          0
+        ],
+        [
+          67,
+          0
+        ]
+      ],
+      "gds_sha256": "c0ae7d7541f8bced5e2d862cab64ba96d55032d4032850090a142e70aad50a4f",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            1000,
+            1000
+          ],
+          "layer": "m5"
+        },
+        {
+          "box_nm": [
+            1100,
+            0,
+            2100,
+            1000
+          ],
+          "layer": "m5"
+        }
+      ],
+      "rule": "M5.b",
+      "source_rule": "M5.b",
+      "top": "ihp_m5_b_spacing_v2_metal2_4",
+      "version": 2
+    },
+    {
+      "description": "Two area- and width-legal Metal2 rectangles have a 100 nm gap; minimum spacing is 210 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_M2_B_SPACING_V2_METAL2_4",
+      "gds": "ihp_m2_b_spacing_v2_metal2_4.gds",
+      "gds_identities": [
+        [
+          10,
+          0
+        ],
+        [
+          10,
+          0
+        ]
+      ],
+      "gds_sha256": "c861247f02a2832fb7d07bb253e77aee076b8cde33278b0b9f8b3d53185a75b9",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            1000,
+            1000
+          ],
+          "layer": "m2"
+        },
+        {
+          "box_nm": [
+            1100,
+            0,
+            2100,
+            1000
+          ],
+          "layer": "m2"
+        }
+      ],
+      "rule": "M2.b",
+      "source_rule": "M2.b",
+      "top": "ihp_m2_b_spacing_v2_metal2_4",
+      "version": 2
+    },
+    {
+      "description": "Two area- and width-legal Metal3 rectangles have a 100 nm gap; minimum spacing is 210 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_M3_B_SPACING_V2_METAL2_4",
+      "gds": "ihp_m3_b_spacing_v2_metal2_4.gds",
+      "gds_identities": [
+        [
+          30,
+          0
+        ],
+        [
+          30,
+          0
+        ]
+      ],
+      "gds_sha256": "958674d012a092a9c399d117f796d7426b0ab72d7e83ac74a7c682af736a5503",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            1000,
+            1000
+          ],
+          "layer": "m3"
+        },
+        {
+          "box_nm": [
+            1100,
+            0,
+            2100,
+            1000
+          ],
+          "layer": "m3"
+        }
+      ],
+      "rule": "M3.b",
+      "source_rule": "M3.b",
+      "top": "ihp_m3_b_spacing_v2_metal2_4",
+      "version": 2
+    },
+    {
+      "description": "Two area- and width-legal Metal4 rectangles have a 100 nm gap; minimum spacing is 210 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_M4_B_SPACING_V2_METAL2_4",
+      "gds": "ihp_m4_b_spacing_v2_metal2_4.gds",
+      "gds_identities": [
+        [
+          50,
+          0
+        ],
+        [
+          50,
+          0
+        ]
+      ],
+      "gds_sha256": "034933e4231a451720be075d6b3b819cd7241a8c9e5f5990a208b1f8417ac777",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            1000,
+            1000
+          ],
+          "layer": "m4"
+        },
+        {
+          "box_nm": [
+            1100,
+            0,
+            2100,
+            1000
+          ],
+          "layer": "m4"
+        }
+      ],
+      "rule": "M4.b",
+      "source_rule": "M4.b",
+      "top": "ihp_m4_b_spacing_v2_metal2_4",
+      "version": 2
+    }
+  ],
+  "generator": "designs/drc_negative/ihp_sg13g2_v2/metal2_4/generate_ihp_sg13g2_v2_metal2_4.py",
+  "grid": {
+    "coordinate_unit": "nm",
+    "dbu_per_um": 1000,
+    "integer_coordinates": true
+  },
+  "policy": {
+    "acceptance": "fresh pijl and fresh Magic have exactly the same nonzero source-rule records and integer-nm boxes, and no other rule class",
+    "evidence_only": true,
+    "geometry_changes_require_new_version": true,
+    "magic_observation": "fresh sequential bounded Magic slot 2",
+    "magic_style": "drc(full)",
+    "magic_variant": "ihp-sg13g2",
+    "one_intended_rule_per_fixture": true,
+    "proctor_signoff": false
+  },
+  "schema": "pijl-silicon-drc-negative-manifest/1"
+}
