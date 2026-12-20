@@ -1272,10 +1272,17 @@ def _route_hard(placed, pdk, *, seed: int = 0) -> RouteResult:
 def route(placed, pdk, *, seed: int = 0, negotiated: bool = False,
           negotiated_force: bool = False, negotiated_iterations: int = 30,
           negotiation_reporter=None) -> RouteResult:
-    """Route hard-first, with optional bounded PathFinder fallback.
+    """Route hard-first, then negotiate route geometry if necessary.
 
-    Route geometry may share only during negotiated A*.  A converged candidate
-    is independently replayed with every geometry check hard before emission.
+    Existing hard routes are returned unchanged.  If hard routing fails with
+    a routing conflict, the default flow negotiates only emitted route
+    geometry; LEF pins and obstructions stay hard.  Convergence alone is
+    insufficient: the exact emitted candidate rectangles and connectivity
+    must pass the independent final geometry gate before a result is returned.
+
+    Input-validation errors (unplaced/invalid DEF) are raised immediately and
+    never sent through negotiation.  ``negotiated=True, negotiated_force=True``
+    remains an explicit diagnostic that skips only the initial hard attempt.
     """
     if negotiated and negotiated_force:
         return _route_negotiated(placed, pdk, seed, negotiated_iterations,
@@ -1283,13 +1290,27 @@ def route(placed, pdk, *, seed: int = 0, negotiated: bool = False,
     try:
         return _route_hard(placed, pdk, seed=seed)
     except RouteError as original:
-        if not negotiated:
+        if not _negotiation_eligible(str(original)):
             raise
         try:
             return _route_negotiated(placed, pdk, seed, negotiated_iterations,
                                      negotiation_reporter)
-        except RouteError as failure:
-            raise RouteError(f"{original}; negotiated route also failed: {failure}") from failure
+        except (RouteError, ValueError) as failure:
+            raise RouteError(
+                f"{original}; negotiated route also failed: {failure}"
+            ) from failure
+
+
+def _negotiation_eligible(message: str) -> bool:
+    """Only real hard-route conflicts trigger congestion negotiation.
+
+    Invalid or unplaced inputs are input errors, not congestion.  The hard
+    router's conflict failures contain one of these exact structural phrases.
+    """
+    return any(phrase in message for phrase in (
+        "cannot reach", "no obstruction-free route", "has no legal branch",
+        "no legal branch", "cannot connect", "already contains routing",
+    ))
 
 
 def _route_negotiated(placed, pdk, seed, iterations, reporter):
