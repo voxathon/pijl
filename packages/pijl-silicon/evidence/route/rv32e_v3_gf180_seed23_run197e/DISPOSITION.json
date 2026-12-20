@@ -1,0 +1,72 @@
+{
+  "artifacts": {
+    "command.log": "3733d84c9e9084da109c6658c84d5b7ee9be27d6b76c7b99c62d31582d69ce7a",
+    "iterations.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "placed.def": "320d39e995f646bb7f9e71f4ec6b5567caabd876db7a5509e0bfc7caecec6bad",
+    "placement.json": "5661c1b0e505525a561225f80116e71c31fb25be6ed80ebeb4a3f38951a29487",
+    "route-calls.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status.json": "58db915f9534918d85c7d1bc31ed19d8e2c4bc4fc33190670b02f47a8c93a646"
+  },
+  "assignment": "Wake1462 bounded signed RV32E v3 GF180 physical route attempt; no benchmark completion claim",
+  "blocker": "The public route call did not reach negotiate's first _route_once candidate within the remaining 557.94 s. No iteration or strict-gate result exists. Profile route initialization (layer/macro model, explicit supply-net construction and supply-short rejection) before proposing any algorithmic correction.",
+  "claims": "No convergence, physical acceptance, score, DRC, LVS, parity, stage, freeze, Magic/netgen or proctor sign-off claim. Signed inputs and protected files unchanged.",
+  "disposition": "EVIDENCE-ONLY NOT-READY",
+  "inputs": {
+    "die_area_dbu": [
+      0,
+      0,
+      1413440,
+      1403360
+    ],
+    "expanded_cells": 18431,
+    "logical_cells": 17934,
+    "logical_nets": 26627,
+    "negotiated_iterations_requested": 1,
+    "pdk": "gf180mcu",
+    "placed_def_nets": 27141,
+    "placement_errors": 0,
+    "placement_iterations": 0,
+    "placement_overlap": 0,
+    "placement_utilization": 0.68379069141781,
+    "placement_valid": true,
+    "seed": 23
+  },
+  "main_sha256_identity": {
+    "generic_design": "designs/rv32e/v3/generic.json",
+    "generic_sha256": "49735e8d45a121e56fa00539d45bbecd1ef06a09fee1303c24f6ffed399d7784",
+    "git_commit": "d9292d07c60cb49e42b4888772f5e203ffabe99c",
+    "macro_design": "designs/rv32e/v3/macro.json",
+    "macro_sha256": "7f98a4fbc23719456ecbfdc7924f7cd713f09dc12f72bd091cb624149a868fec",
+    "manifest_sha256": "3191348a20578f6fa9749e7c3635060735ac658a106bf7729f5e57a0721a6c55"
+  },
+  "next_semantic": "Use phase-local monotonic profiling on this exact placed DEF to attribute initialization runtime; then isolate one source-faithful route-owned complexity defect with old/new controls. Do not infer an iteration ledger from this timeout.",
+  "product_change": null,
+  "product_tests": "not run; product and tests unchanged",
+  "reproduction": "cd packages/pijl-silicon && export PYTHONDONTWRITEBYTECODE=1 PDK_ROOT=/opt/pdks PYTHONPATH=src OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1; timeout --signal=TERM --kill-after=20s 600s uv run --no-project --with numpy --with scipy python -u evidence/route/rv32e_v3_gf180_seed23_baseline.py evidence/route/rv32e_v3_gf180_seed23_run197e",
+  "route_ledger": {
+    "candidate_calls_completed": 0,
+    "candidate_calls_started": 0,
+    "completed_iterations": 0,
+    "physical_conflict_pairs": null,
+    "physical_overuse": null,
+    "resource_overuse": null,
+    "route_json_created": false,
+    "routed_def_created": false,
+    "routed_gds_created": false,
+    "strict_gate_attempts": 0,
+    "strict_gate_failures": 0,
+    "strict_gate_passes": 0,
+    "strict_gate_status": "NOT REACHED"
+  },
+  "schema": 1,
+  "timing": {
+    "exit_code": 124,
+    "external_wall_timeout_seconds": 600,
+    "identity_and_placement_elapsed_seconds": 42.060532870993484,
+    "observed_wall_seconds": 600.058309657166,
+    "outcome": "external timeout during route preparation, before first negotiated candidate call",
+    "placement_seconds": 27.654731465037912,
+    "route_and_preparation_seconds": 557.941639517088,
+    "route_preparation_upper_bound_seconds": 557.9394671290065
+  }
+}
