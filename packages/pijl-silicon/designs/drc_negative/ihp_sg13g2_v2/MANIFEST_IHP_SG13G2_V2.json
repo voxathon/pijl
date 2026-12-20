@@ -2,9 +2,9 @@
   "append_only_of": "ihp-sg13g2-v1",
   "batch": "ihp-sg13g2-v2",
   "family_counts": {
-    "ihp-sg13g2": 6
+    "ihp-sg13g2": 13
   },
-  "fixture_count": 6,
+  "fixture_count": 13,
   "fixtures": [
     {
       "description": "Deep N-well is 800 nm wide; minimum is 1000 nm; legal nwell encloses dnwell to avoid nmosi.d",
@@ -185,6 +185,228 @@
       "rule": "M4.a",
       "source_rule": "M4.a",
       "top": "ihp_m4_a_width_v2",
+      "version": 2
+    },
+    {
+      "description": "Legal deep N-wells are 1400 nm apart; minimum is 1500 nm; enclosing nwell avoids nmosi.d",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_NBL_B_SPACING_V2",
+      "gds": "ihp_nbl_b_spacing_v2.gds",
+      "gds_identities": [
+        [
+          32,
+          0
+        ],
+        [
+          32,
+          0
+        ],
+        [
+          31,
+          0
+        ]
+      ],
+      "gds_sha256": "0f498f86c1b619852a788e7386c04184b48267dcd1373e0ad9592019f6eebaea",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            2000,
+            2000
+          ],
+          "layer": "dnwell"
+        },
+        {
+          "box_nm": [
+            3400,
+            0,
+            5400,
+            2000
+          ],
+          "layer": "dnwell"
+        },
+        {
+          "box_nm": [
+            -700,
+            -700,
+            6100,
+            2700
+          ],
+          "layer": "nwell"
+        }
+      ],
+      "rule": "NBL.b",
+      "source_rule": "NBL.b",
+      "top": "ihp_nbl_b_spacing_v2",
+      "version": 2
+    },
+    {
+      "description": "Metal5 is 180 nm wide; minimum is 200 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_M5_A_WIDTH_V2",
+      "gds": "ihp_m5_a_width_v2.gds",
+      "gds_identities": [
+        [
+          67,
+          0
+        ]
+      ],
+      "gds_sha256": "6febd1f803cf25bda2721035e7b051ecaabac2d82b03089264e9c08323fc5468",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            180,
+            2000
+          ],
+          "layer": "m5"
+        }
+      ],
+      "rule": "M5.a",
+      "source_rule": "M5.a",
+      "top": "ihp_m5_a_width_v2",
+      "version": 2
+    },
+    {
+      "description": "Metal3 is 300 x 400 nm (120000 nm^2); minimum area is 144000 nm^2; width-legal",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_M3_D_AREA_V2",
+      "gds": "ihp_m3_d_area_v2.gds",
+      "gds_identities": [
+        [
+          30,
+          0
+        ]
+      ],
+      "gds_sha256": "7b4649ab4bad742896d38870903716615908d69a9286bb30d63307e3f0bafc21",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            300,
+            400
+          ],
+          "layer": "m3"
+        }
+      ],
+      "rule": "M3.d",
+      "source_rule": "M3.d",
+      "top": "ihp_m3_d_area_v2",
+      "version": 2
+    },
+    {
+      "description": "Metal4 is 300 x 400 nm (120000 nm^2); minimum area is 144000 nm^2; width-legal",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_M4_D_AREA_V2",
+      "gds": "ihp_m4_d_area_v2.gds",
+      "gds_identities": [
+        [
+          50,
+          0
+        ]
+      ],
+      "gds_sha256": "c9c5389f7265fa17831858a11f0fc6b898f3bf968bcc16fd3a425fb7234f8a54",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            300,
+            400
+          ],
+          "layer": "m4"
+        }
+      ],
+      "rule": "M4.d",
+      "source_rule": "M4.d",
+      "top": "ihp_m4_d_area_v2",
+      "version": 2
+    },
+    {
+      "description": "Metal5 is 300 x 400 nm (120000 nm^2); minimum area is 144000 nm^2; width-legal",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_M5_D_AREA_V2",
+      "gds": "ihp_m5_d_area_v2.gds",
+      "gds_identities": [
+        [
+          67,
+          0
+        ]
+      ],
+      "gds_sha256": "09961468b2dcbe424073032c06d9554e9ddcddc4dde8258824575042616c9617",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            300,
+            400
+          ],
+          "layer": "m5"
+        }
+      ],
+      "rule": "M5.d",
+      "source_rule": "M5.d",
+      "top": "ihp_m5_d_area_v2",
+      "version": 2
+    },
+    {
+      "description": "Top metal1 is 1600 nm wide; minimum is 1640 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_TM1_A_WIDTH_V2",
+      "gds": "ihp_tm1_a_width_v2.gds",
+      "gds_identities": [
+        [
+          126,
+          0
+        ]
+      ],
+      "gds_sha256": "b404f0cfccc85070515475bc017090e5c98df7a73b168abc153c2c80c20ee3bd",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            1600,
+            5000
+          ],
+          "layer": "m6"
+        }
+      ],
+      "rule": "TM1.a",
+      "source_rule": "TM1.a",
+      "top": "ihp_tm1_a_width_v2",
+      "version": 2
+    },
+    {
+      "description": "Top metal2 is 1600 nm wide; minimum is 2000 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_TM2_A_WIDTH_V2",
+      "gds": "ihp_tm2_a_width_v2.gds",
+      "gds_identities": [
+        [
+          134,
+          0
+        ]
+      ],
+      "gds_sha256": "601ebe5aa3795b9cb0f5ed415f84eb8cda3c34091c09cbabbcac57d45f47c0ba",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            1600,
+            5000
+          ],
+          "layer": "m7"
+        }
+      ],
+      "rule": "TM2.a",
+      "source_rule": "TM2.a",
+      "top": "ihp_tm2_a_width_v2",
       "version": 2
     }
   ],
