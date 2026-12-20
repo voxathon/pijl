@@ -2403,3 +2403,18 @@ def test_real_gf180_mapped_tristate_initial_bus_and_independent_levels():
              1.798941, 0.1888446, 1.798944]
     assert [0 if value < 0.36 else 1 if value > 1.44 else "X"
             for value in volts] == ["X", "X", 0, 1, 1, 0, 1]
+
+
+def test_real_gf180_bufz_simultaneous_disable_releases_z_wip9a0c():
+    """WIP reproduction (silicon-sim/9a0c) on main fa8037620b.
+
+    A driven-high real gf180mcu bufz_1 disabled simultaneously with a data
+    change must release its acyclic output to Z (independent ngspice settled
+    level). The persistent engine instead returns the stale driven value.
+    """
+    graph = flatten(Netlist.load("gf180mcu", root="/opt/pdks"),
+                    "gf180mcu_fd_sc_mcu7t5v0__bufz_1")
+    result = simulate_events(graph, [{"EN": 1, "I": 1}, {"EN": 0, "I": 0}])
+    observed = [event.outputs["Z"] for event in result.events]
+    # current main returns ["1", "0"]; independent expectation is ["1", "Z"]
+    assert observed == ["1", "Z"], f"current-main defect: observed {observed}"
