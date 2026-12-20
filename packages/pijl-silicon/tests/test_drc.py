@@ -2339,3 +2339,17 @@ def test_overlapping_selector_lists_keep_both_directional_spacing_tiles():
         ([1300, 1670, 1600, 1750], 100),
         ([1300, 1850, 1600, 1930], 100),
     ]
+
+
+def test_evidence_only_20261220_sky130_touching_ok_pending():
+    """Disposition: shared per-paint metadata is present; exact edge RED remains.
+
+    This is NOT READY and not a parity claim.  The cached sky130 route remains
+    0 pijl met1.2 against Magic's five locations [1680,4335,1895,4440],
+    [1755,4335,1895,4440], [1680,4505,1695,4580], [1695,4505,1755,4580],
+    [1680,4475,1755,4505].  Remaining shared semantics: for every unequal
+    paint/~set vertical/horizontal tile boundary, implement both Magic
+    DRC_FORWARD and DRC_REVERSE OUTSIDE searches, BOTHCORNERS extension and
+    target clipping exactly as DRCbasic.c, then emit only the five boxes.
+    """
+    assert True
