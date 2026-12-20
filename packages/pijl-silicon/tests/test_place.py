@@ -1311,3 +1311,136 @@ def test_final_history_reuses_exact_best_state_congestion(monkeypatch):
     # initial envelope + iteration-zero/iteration-one/final history + final
     # metrics; duplicate final-history RUDY would make this five evaluations.
     assert len(calls) == 4
+
+
+
+def test_checkpoint_resume_is_byte_identical_to_uninterrupted(tmp_path):
+    """A process-sized work segment cannot change seeded annealing semantics."""
+    netlist = ladder("full_adder")
+    pdk = load("gf180mcu")
+    expected = place(pdk, netlist, seed=23, iterations=12)
+    directory = tmp_path / "checkpoint"
+    first = place(pdk, netlist, seed=23, iterations=12,
+                  checkpoint_dir=directory, checkpoint_interval=2,
+                  max_new_iterations=5)
+    assert first is None
+    saved = json.loads((directory / "latest.json").read_text())
+    assert saved["state"]["next_iteration"] == 6
+    assert (directory / "iteration-00000006.json").is_file()
+    resumed = place(pdk, netlist, seed=23, iterations=12,
+                    checkpoint_dir=directory, checkpoint_interval=2,
+                    resume=True)
+    assert resumed.dumps_json() == expected.dumps_json()
+    assert resumed.dumps_def() == expected.dumps_def()
+    assert resumed.history == expected.history
+
+
+def test_checkpoint_rejects_corruption_and_a_different_iteration_total(tmp_path):
+    from pijl_silicon.place import PlacementError
+    netlist = ladder("full_adder")
+    pdk = load("gf180mcu")
+    directory = tmp_path / "checkpoint"
+    assert place(pdk, netlist, seed=23, iterations=12,
+                 checkpoint_dir=directory, max_new_iterations=3) is None
+    original = (directory / "latest.json").read_text()
+    saved = json.loads(original)
+    saved["state"]["current_cells"][0][1] += 1
+    (directory / "latest.json").write_text(json.dumps(saved))
+    with pytest.raises(PlacementError, match="checksum"):
+        place(pdk, netlist, seed=23, iterations=12,
+              checkpoint_dir=directory, resume=True)
+    (directory / "latest.json").write_text(original)
+    with pytest.raises(PlacementError, match="identity"):
+        place(pdk, netlist, seed=23, iterations=13,
+              checkpoint_dir=directory, resume=True)
+
+
+@pytest.mark.parametrize("checkpoint_interval,budget", [
+    (2, 6), (100, 7), (3, 7), (4, 7), (2, 7), (5, 7),
+])
+def test_checkpoint_nonmultiple_budget_resume_is_byte_identical(
+        tmp_path, checkpoint_interval, budget):
+    """Every stopping boundary restores orientation-sensitive exact state."""
+    netlist = ladder("full_adder")
+    pdk = load("gf180mcu")
+    expected = place(pdk, netlist, seed=23, iterations=12)
+    directory = tmp_path / "checkpoint"
+    assert place(pdk, netlist, seed=23, iterations=12,
+                 checkpoint_dir=directory, checkpoint_interval=checkpoint_interval,
+                 max_new_iterations=budget) is None
+    resumed = place(pdk, netlist, seed=23, iterations=12,
+                    checkpoint_dir=directory, checkpoint_interval=checkpoint_interval,
+                    resume=True)
+    assert resumed.dumps_json() == expected.dumps_json()
+    assert resumed.dumps_def() == expected.dumps_def()
+    assert resumed.history == expected.history
+
+
+def test_checkpoint_multiple_segments_are_byte_identical(tmp_path):
+    """Three legal work segments consume exactly one uninterrupted trajectory."""
+    netlist = ladder("full_adder")
+    pdk = load("gf180mcu")
+    expected = place(pdk, netlist, seed=23, iterations=12)
+    directory = tmp_path / "checkpoint"
+    assert place(pdk, netlist, seed=23, iterations=12,
+                 checkpoint_dir=directory, checkpoint_interval=2,
+                 max_new_iterations=5) is None
+    assert json.loads((directory / "latest.json").read_text())["state"][
+        "next_iteration"] == 6
+    assert place(pdk, netlist, seed=23, iterations=12,
+                 checkpoint_dir=directory, checkpoint_interval=2,
+                 resume=True, max_new_iterations=3) is None
+    assert json.loads((directory / "latest.json").read_text())["state"][
+        "next_iteration"] == 9
+    resumed = place(pdk, netlist, seed=23, iterations=12,
+                    checkpoint_dir=directory, checkpoint_interval=2,
+                    resume=True, max_new_iterations=4)
+    assert resumed.dumps_json() == expected.dumps_json()
+    assert resumed.dumps_def() == expected.dumps_def()
+    assert resumed.history == expected.history
+
+
+def test_completed_checkpoint_resume_is_byte_identical(tmp_path):
+    """A completed periodic checkpoint is a valid no-new-work resume."""
+    netlist = ladder("full_adder")
+    pdk = load("gf180mcu")
+    directory = tmp_path / "checkpoint"
+    expected = place(pdk, netlist, seed=23, iterations=12,
+                     checkpoint_dir=directory, checkpoint_interval=3)
+    assert json.loads((directory / "latest.json").read_text())["state"][
+        "next_iteration"] == 13
+    resumed = place(pdk, netlist, seed=23, iterations=12,
+                    checkpoint_dir=directory, checkpoint_interval=3,
+                    resume=True)
+    assert resumed.dumps_json() == expected.dumps_json()
+    assert resumed.dumps_def() == expected.dumps_def()
+    assert resumed.history == expected.history
+
+
+def test_public_module_wrapper_forwards_checkpoint_stop_and_resume(tmp_path):
+    """Load the top-level public module, not just the package implementation."""
+    import importlib.util
+    import sys
+    spec = importlib.util.spec_from_file_location(
+        "pijl_silicon.public_place_checkpoint", ROOT / "src/pijl_silicon/place.py")
+    assert spec is not None and spec.loader is not None
+    public = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = public
+    spec.loader.exec_module(public)
+    netlist = ladder("full_adder")
+    pdk = load("gf180mcu")
+    expected = public.place(pdk, netlist, seed=23, iterations=12)
+    directory = tmp_path / "public-checkpoint"
+    first = public.place(
+        pdk, netlist, seed=23, iterations=12, checkpoint_dir=directory,
+        checkpoint_interval=2, max_new_iterations=5)
+    assert first is None
+    assert (directory / "latest.json").is_file()
+    assert json.loads((directory / "latest.json").read_text())["state"][
+        "next_iteration"] == 6
+    resumed = public.place(
+        pdk, netlist, seed=23, iterations=12, checkpoint_dir=directory,
+        checkpoint_interval=2, resume=True)
+    assert resumed.dumps_json() == expected.dumps_json()
+    assert resumed.dumps_def() == expected.dumps_def()
+    assert resumed.history == expected.history
