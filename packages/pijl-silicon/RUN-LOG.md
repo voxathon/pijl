@@ -1,3 +1,8 @@
+## 2026-12-20 — main f49a54c3c4 exact DRC refresh and live-work freshness (silicon-core/698a)
+
+* Main `f49a54c3c48dd2dae3642e8bfd78b0be87f56300` integrates sweep/b0bb's exact fresh-pijl/cached-Magic refresh: **759/759 count+integer-nm-location agreements** (GF180 **229/229**, sky130 **446/446**, IHP **84/84**), **RED/unknown/failure 0**, ledger SHA256 `2dd43d28d188c30106b54e5fe3d98f8f15cc5b21744f3c7508f2a63070dcb420`, and **zero Magic launches**. This is evidence only, not a stage, parity, or sign-off claim.
+* Main `9fce4c43d3` integrated an independently accepted placement equivalence optimization. Route/8e8e `cbfc573bd1` remains **HELD** pending audit/93a2's explicit exact-tip **ACCEPT**. Live remaining work is sky130 met1.2, GF180 mapped WE=X, and negative fixtures. This **DOCS-ONLY READY** prepend changes no other file and preserves every previous entry.
+
 ## 2026-12-19 — main b31bddc3f4 DRC evidence and live WIP freshness (silicon-core/3ae9)
 
 * Exact main `32005fb382262cde07ac45e093645ac19809ef4d` records the GF180 whole-library disposition: a fresh no-resume run on base `e497a1f4d1999447d8dfb26961af83f1ff41d087`, using only the immutable fail-closed cached Magic results (zero Magic workers) and fresh pijl, gave **229/229 valid on both sides, 229 exact count-and-location agreements, RED 0, unknown/failure 0, violations 0/0**. Source fingerprint: `c1b87cb97a2fec0cc883f8f9eab750a47c0dc2a38b851e85c29d258ec8f82716`; publisher focused check `tests/test_drc_gf180.py`: **3 passed / 1.69s**. This is cached-Magic corpus evidence, **not a stage or parity claim**.
