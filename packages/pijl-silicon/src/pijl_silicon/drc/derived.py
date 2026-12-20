@@ -18,7 +18,6 @@ from typing import Any, Iterable, Mapping
 import numpy as np
 
 from .engine import DrcLayerMapping, UnresolvedSelectorError, _merge_layer, parse_rects
-from ..pdk.gds_adapter import magic_type_planes
 from .magic import magic_aliases
 
 Raw = tuple[int, int]
@@ -398,7 +397,6 @@ class DerivedLayerResolver:
         self.contacts = magic_contacts(tech_text)
         self.aliases = magic_aliases(tech_text)
         self.magic_type_names = _parse_magic_type_names(tech_text)
-        self.magic_type_planes = magic_type_planes(tech_text)
         self.output_identities = _parse_calma(calma_text, "cifoutput")
         self.raw_identities = _parse_calma(cifin_text, "cifinput", spec.style)
         self.wildcard_sources = {name for name, identity in self.raw_identities.items()
@@ -739,7 +737,6 @@ class DerivedLayerResolver:
         clone.contact_cif_sources = self.contact_cif_sources
         clone.aliases = self.aliases
         clone.magic_type_names = self.magic_type_names
-        clone.magic_type_planes = self.magic_type_planes
         clone.raw_identities = self.raw_identities
         clone.wildcard_sources = self.wildcard_sources
         clone.gds_type_aliases = self.gds_type_aliases
@@ -1567,10 +1564,6 @@ class DerivedLayerResolver:
             for name in expanded:
                 if name in result:
                     continue
-                # Contact and residue are distinct Magic tile types on
-                # different planes, even though their rectangles coincide.
-                if name in self.contacts:
-                    continue
                 tile_name = self.definitions[name].name if name in self.definitions else name
                 if tile_name in tiled:
                     result[name] = tuple(tuple(map(int, rect))
@@ -1600,11 +1593,7 @@ class DerivedLayerResolver:
     def resolve_deck(self, deck: Any, *, allow_unused: bool = False) -> DrcLayerMapping:
         self._paint_magic_contacts()
         selectors = sorted({selector for rule in deck.rules for selector in rule.layers})
-        result = DrcLayerMapping(
-            {selector: self.selector(selector) for selector in selectors},
-            paint_type_planes=self.magic_type_planes,
-            paint_synonyms=self.type_synonyms,
-        )
+        result = DrcLayerMapping({selector: self.selector(selector) for selector in selectors})
         spacing_tiles: dict[str, Mapping[str, Any]] = {}
         for rule in deck.rules:
             if rule.kind == "area" and rule.layers:
@@ -1623,9 +1612,7 @@ class DerivedLayerResolver:
             for selector, paints in spacing_tiles.items():
                 for name, rects in paints.items():
                     key = "__spacing_paint_tiles__:" + json.dumps(
-                        [selector, name, list(self.magic_type_planes.get(name, ())),
-                         list(self.type_synonyms.get(name, (name,)))],
-                        separators=(",", ":"))
+                        [selector, name], separators=(",", ":"))
                     result.area_tiles[key] = parse_rects(rects)
         # CIF ``mask-hints NAME`` creates a DRC-visible property plane.  It is
         # not a rule operand, so force evaluation of every CIF declaration.
