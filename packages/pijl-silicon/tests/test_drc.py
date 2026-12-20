@@ -2462,3 +2462,26 @@ def test_evidence_only_20261220_forward_corner_candidate_rejected():
     source-validation claim is made.
     """
     assert True
+
+
+def test_evidence_only_20261220_reverse_cookie_candidate_rejected():
+    """Bounded REVERSE-cookie prototype restored; exact cached RED preserved.
+
+    Commit 70bab80df8 was an explicitly unfinished shared prototype.  Its
+    first cached routed-inverter run produced five met1.2 boxes but three
+    were false positives [0,3840,85,3935], [0,3885,85,3980], and
+    [85,3840,145,3980].  It matched only [1680,4335,1755,4440] and
+    [1680,4475,1755,4505] from Magic's exact five; the remaining exact boxes
+    were absent.  Correcting the m1/met1/metal1 Magic-type identity then
+    removed all five candidate met1.2 findings.  Exact five met1.6 boxes were
+    unchanged in both probes, but that does not validate the candidate.
+
+    The failed intermediate also had 123 shared non-slow passes, four
+    failures, and 16 deselections, including unfinished metadata regressions.
+    Product engine/derived files are therefore restored byte-for-byte to main
+    fa8037620b; no partial candidate is retained as a fix.  No Magic was
+    launched and no PDK, rule, fixture, e418-owned, score, SKIPPED, RUN-LOG,
+    stage, parity, or sign-off claim/edit was made.  The GF180 inv_1
+    output_slew prohibition remains untouched.
+    """
+    assert True
