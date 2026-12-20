@@ -1,0 +1,68 @@
+{
+  "append_only_of": "ihp-sg13g2-v2-top-metal-fill",
+  "batch": "ihp-sg13g2-v2-m5fill",
+  "family_counts": {
+    "ihp-sg13g2": 1
+  },
+  "fixture_count": 1,
+  "fixtures": [
+    {
+      "description": "Legal Metal5 fill is 300 nm from legal Metal5; minimum spacing is 420 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_M5FIL_C_SPACING_V2_M5FILL",
+      "gds": "ihp_m5fil_c_spacing_v2_m5fill.gds",
+      "gds_identities": [
+        [
+          67,
+          22
+        ],
+        [
+          67,
+          0
+        ]
+      ],
+      "gds_sha256": "efaa628a13fe7b07ecf73f307f48cf36176e2aa15b11c092330b34dd45aeb9d2",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            1000,
+            1000
+          ],
+          "layer": "m5fill"
+        },
+        {
+          "box_nm": [
+            1300,
+            0,
+            3000,
+            1000
+          ],
+          "layer": "m5"
+        }
+      ],
+      "rule": "MFil.c#5",
+      "source_rule": "MFil.c",
+      "top": "ihp_m5fil_c_spacing_v2_m5fill",
+      "version": 2
+    }
+  ],
+  "generator": "designs/drc_negative/ihp_sg13g2_v2/m5fill/generate_ihp_sg13g2_v2_m5fill.py",
+  "grid": {
+    "coordinate_unit": "nm",
+    "dbu_per_um": 1000,
+    "integer_coordinates": true
+  },
+  "policy": {
+    "acceptance": "fresh pijl and fresh Magic have exactly the same nonzero source-rule records and integer-nm boxes, and no other rule class",
+    "evidence_only": true,
+    "geometry_changes_require_new_version": true,
+    "magic_observation": "fresh sequential bounded Magic slot 2",
+    "magic_style": "drc(full)",
+    "magic_variant": "ihp-sg13g2",
+    "one_intended_rule_per_fixture": true,
+    "proctor_signoff": false
+  },
+  "schema": "pijl-silicon-drc-negative-manifest/1"
+}
