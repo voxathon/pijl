@@ -89,3 +89,35 @@ Required follow-up: fix the engine's primary-X state join/commit semantics for
 this real FF, with focused binary-branch and repeated-X regressions, then rerun
 the complete unfiltered simulator suite. Do not weaken X, change the fixture,
 raise a convergence bound as a behavior fix, or claim Stage 6 acceptance.
+
+## sim/2f1b continuation — correlation and join evidence (2026-12-20)
+
+Branch `role/silicon-sim/2f1b`, inherited evidence tip
+`33a0447634`. Reproduced the focused mapped register-file test on this exact
+branch: **1 failed in 95.86s**, same `expected XXXXXXXX, observed 11111111`.
+`PDK_ROOT=/opt/pdks`; no PDK/frozen file changed.
+
+Source-level controls against real `gf180mcu_fd_sc_mcu7t5v0__sdffq_1`
+(`SwitchSimulator` + Liberty event order) show:
+
+* After known `CLK0/CLK1 SE=1 SI=1`, state is `Q=1 net5=0 net10=1`.
+* `CLK0 D=1 SE=X SI=0` has binary branches `Q=1 net5=0 net10=1` and
+  `Q=1 net5=1 net10=0`; the joined state is `Q=1 net5=X net10=X`.
+* From that joined state, `CLK1 SE=0 -> Q=1` and `CLK1 SE=1 -> Q=0`, both
+  converged. This is the required exact Liberty result and confirms the
+  primary-X join is a valid state (the same pair of master-latch nodes).
+* `_has_sequential_feedback()` is false at the X event (primary-X
+  enumeration runs). `_feedback & _is_storage_hypothesis` identifies
+  `cki net5 net10 net0 net1`, but at the CLK1 event `net5/net10` are X and
+  *not* enumerated (uncertain_storage is empty at CLK0 in the reduced case;
+  the mapped CLK1 trace has `unc=['net5','net10']` only after the extra
+  mapped SI delta). The engine therefore returns Q=1 from the arbitrary
+  fixed point, losing the correlation between SE and the stored pair.
+
+The root loss is not simply "more storage nodes": it is that primary-X
+enumeration is not performed once the joined state contains X storage
+(`uncertain_storage` path short-circuits primary enumeration), and the joined
+state has no correlation metadata. A safe correction must enumerate primary-X
+*and* unknown storage jointly (or retain the primary-X hypothesis through
+subsequent events), never resolve by fixed-point preference. This is the
+remaining product change; no product edit has been made yet.
