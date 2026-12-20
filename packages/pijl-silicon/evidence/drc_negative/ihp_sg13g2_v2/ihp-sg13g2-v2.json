@@ -16,7 +16,7 @@
       "intended_magic_source_rule": "NBL.a",
       "intended_pijl_rule": "NBL.a",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -88,7 +88,7 @@
       "intended_magic_source_rule": "Gat.e",
       "intended_pijl_rule": "Gat.e",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -160,7 +160,7 @@
       "intended_magic_source_rule": "M1.d",
       "intended_pijl_rule": "M1.d",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -232,7 +232,7 @@
       "intended_magic_source_rule": "M2.d",
       "intended_pijl_rule": "M2.d",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -304,7 +304,7 @@
       "intended_magic_source_rule": "M3.a",
       "intended_pijl_rule": "M3.a",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -376,7 +376,7 @@
       "intended_magic_source_rule": "M4.a",
       "intended_pijl_rule": "M4.a",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -448,7 +448,7 @@
       "intended_magic_source_rule": "NBL.b",
       "intended_pijl_rule": "NBL.b",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -521,7 +521,7 @@
       "intended_magic_source_rule": "M5.a",
       "intended_pijl_rule": "M5.a",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -593,7 +593,7 @@
       "intended_magic_source_rule": "M3.d",
       "intended_pijl_rule": "M3.d",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -665,7 +665,7 @@
       "intended_magic_source_rule": "M4.d",
       "intended_pijl_rule": "M4.d",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -737,7 +737,7 @@
       "intended_magic_source_rule": "M5.d",
       "intended_pijl_rule": "M5.d",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -809,7 +809,7 @@
       "intended_magic_source_rule": "TM1.a",
       "intended_pijl_rule": "TM1.a",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -881,7 +881,7 @@
       "intended_magic_source_rule": "TM2.a",
       "intended_pijl_rule": "TM2.a",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
