@@ -466,6 +466,13 @@ def gds_polygons(pdk: "Pdk", source, deck, *, top: str | None = None,
     area_tiles = {
         selector: tuple(rectangles.tolist())
         for selector, rectangles in getattr(resolved, "area_tiles", {}).items()
+        # A family declaration hook can add contact aliases that contribute an
+        # empty named member to a touching_ok spacing-paint transport view.
+        # Such a member carries no boxes and must not create a new diagnostic
+        # key: geometry and DRC inputs are identical, and the established
+        # auxiliary diagnostic view remains stable across binder choices.
+        if not (selector.startswith("__spacing_paint_tiles__:")
+                and len(rectangles) == 0)
     }
     return GDSGeometry(
         top=layout.top,

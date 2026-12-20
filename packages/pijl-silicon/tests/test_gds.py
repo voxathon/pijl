@@ -596,6 +596,66 @@ def test_gds_adapter_preserves_auxiliary_area_tiles_without_changing_polygons(mo
     assert plain.as_dict()["area_tile_counts"] == {}
 
 
+def test_gds_adapter_drops_only_empty_spacing_paint_transport(monkeypatch):
+    """Family hook aliases may create empty paint members, not new diagnostics."""
+    import json
+    from pijl_silicon.drc import parse_deck
+    from pijl_silicon.pdk import gds_adapter as adapter
+    from pijl_silicon.pdk import load
+
+    canonical = np.asarray([[85, 2095, 375, 2325]], dtype=np.int64)
+    tile = np.asarray([[85, 2125, 145, 2295]], dtype=np.int64)
+    area_key = "m1"
+    spacing_key = "__spacing_paint_tiles__:" + json.dumps(
+        ["m1", "virtual"], separators=(",", ":"))
+    empty_spacing_key = "__spacing_paint_tiles__:" + json.dumps(
+        ["m1", "empty"], separators=(",", ":"))
+
+    class Resolved(dict):
+        def __init__(self):
+            super().__init__(m1=canonical)
+            self.area_tiles = {
+                area_key: tile,
+                spacing_key: np.asarray([[0, 0, 10, 10]], dtype=np.int64),
+                empty_spacing_key: np.asarray([], dtype=np.int64).reshape(0, 4),
+            }
+
+    class Resolver:
+        raw_identities = {"m1": (68, 20)}
+        label_sources = set()
+        definitions = {}
+        spec = type("Spec", (), {"family": "gf180mcu", "tech": Path(__file__)})()
+
+        def with_geometry(self, geometry, *, labels):
+            return self
+
+        def resolve_deck(self, deck, *, allow_unused):
+            assert allow_unused is True
+            return Resolved()
+
+    class Layout:
+        top = "top"
+        shapes = ()
+
+    monkeypatch.setattr(
+        adapter, "_raw_source_identities", lambda pdk, binder=None: (Resolver(), {(68, 20): ["m1"]}),
+    )
+    monkeypatch.setattr(adapter, "flatten_gds", lambda *args, **kwargs: Layout(), raising=False)
+    monkeypatch.setattr(adapter, "convert_to_dbu", lambda layout, target: layout, raising=False)
+    monkeypatch.setattr(adapter, "read", lambda source: object(), raising=False)
+    monkeypatch.setattr(adapter, "contact_plane_images", lambda *args: {})
+    geometry = adapter.gds_polygons(
+        load("gf180mcu"), object(), parse_deck("rule M1 area m1 83000\n"),
+    )
+
+    assert geometry.polygons == {"m1": ([85, 2095, 375, 2325],)}
+    assert geometry.area_tiles == {
+        area_key: ([85, 2125, 145, 2295],),
+        spacing_key: ([0, 0, 10, 10],),
+    }
+    assert empty_spacing_key not in geometry.as_dict()["area_tile_counts"]
+
+
 def test_gds_deck_resolver_binder_fallback_and_explicit_override(monkeypatch):
     from pijl_silicon.pdk import gds_adapter as adapter
 
