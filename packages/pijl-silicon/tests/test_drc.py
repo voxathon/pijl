@@ -2351,6 +2351,16 @@ def test_evidence_only_20261220_sky130_touching_ok_pending():
     hypothesis: allm1 includes mcon and ordinary spacing uses FORWARD/REVERSE
     BOTHCORNERS, not OUTSIDE.  A faithful replacement must model the actual
     per-type/~set tiles and target clipping; no five-box output is asserted.
+    Continuation audit of DRCtech.c drcMaskSpacing confirms FORWARD/REVERSE
+    BOTHCORNERS is installed with OUTSIDE when the edge's right side is space.
+    Its setR is (~set1 & ~set2), formed for each individual paint tile before
+    any selector union; areaCheck then clips the matched target paint tile to
+    the edge-distance/corner search.  The candidate remains unimplemented in
+    this evidence-only checkpoint, and no cell/hash-specific behavior is used.
+    A forward-only prototype with simple distance-filtered clipping yielded 22
+    distinct boxes, not the cached five: it falsely extends edges because Magic
+    requires its exact continuation and corner masks.  That candidate is
+    rejected; product remains unchanged and the focused five-box RED is kept.
     """
     assert True
 
