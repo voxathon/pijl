@@ -2399,6 +2399,15 @@ def test_cached_sky130_met1_2_bothcorners_focused():
     assert met1_6 == [[0, 3840, 145, 3980], [85, 3795, 375, 3825],
                      [85, 3825, 145, 3840], [85, 3980, 145, 3995],
                      [85, 3995, 375, 4025]]
+    # 432a source-only checkpoint (installed Magic 8.3.717 source matches the
+    # upstream tag): DRCbasic.c:342-349 tests TT_SPACE at continuations, then
+    # drcRadialClear at square corners for BOTHCORNERS. DRCcontin.c:859-886
+    # returns non-space continuations to the pending queue for a later trigger;
+    # this is not pairwise Euclidean clearance. Same-type material across
+    # TT_SPACE is a valid target. A numeric same-type pairwise probe emitted
+    # 37 boxes, not the exact five, and was rejected. Product is unchanged:
+    # maximal tile endpoints and TT_SPACE continuation re-trigger are missing.
+    # Preserve this RED; do not substitute approximations for those semantics.
     assert met1_2 == expected
 
 
