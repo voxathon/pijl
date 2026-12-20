@@ -1308,9 +1308,9 @@ def test_final_history_reuses_exact_best_state_congestion(monkeypatch):
     assert final["final_legalized"] is True
     assert final["hpwl_2x_dbu"] == result.metrics["hpwl_2x_dbu"]
     assert {key: final[key] for key in result.metrics["congestion"]} == result.metrics["congestion"]
-    # initial envelope + iteration-zero/iteration-one/final history + final
-    # metrics; duplicate final-history RUDY would make this five evaluations.
-    assert len(calls) == 4
+    # Initial envelope + final metrics.  Iteration-zero and iteration-one
+    # history now reuse the incrementally maintained exact best-state grid.
+    assert len(calls) == 3
 
 
 
@@ -1476,3 +1476,32 @@ def test_gf180_half_adder_seed23_checkpoint_resume_is_unchanged(tmp_path):
     assert resumed.dumps_def() == expected.dumps_def()
     assert resumed.history == expected.history
     assert placed_pin_overlaps(resumed, macro_pin_rectangles(pdk)) == []
+
+
+
+def test_history_best_rudy_matches_pre_correction_full_sweep_golden():
+    """Exact reported RUDY matches the old full-sweep trajectory at every point."""
+    pdk = load("gf180mcu")
+    netlist = json.loads((ROOT / "designs/register_file/v2/gf180mcu.json").read_text())
+    result = place(pdk, netlist, seed=23, iterations=40)
+    expected = [
+        (0, 480276160, 4230, 1465),
+        (1, 480276160, 4230, 1465),
+        (4, 479198720, 4175, 1461),
+        (8, 478679040, 4176, 1460),
+        (12, 476815360, 4133, 1454),
+        (16, 476215040, 4121, 1452),
+        (20, 475307840, 4115, 1449),
+        (24, 474613440, 4098, 1447),
+        (28, 474293120, 4119, 1446),
+        (32, 472940160, 4082, 1442),
+        (36, 472581760, 4055, 1441),
+        (40, 472028480, 4070, 1439),
+        (40, 472028480, 4070, 1439),
+    ]
+    actual = [(h["iteration"], h["hpwl_2x_dbu"], h["estimated_max"],
+               h["estimated_mean"]) for h in result.history]
+    assert actual == expected
+    assert result.history[-1]["final_legalized"] is True
+    assert result.metrics["hpwl_2x_dbu"] == 472028480
+    assert result.metrics["validity"]["valid"] is True
