@@ -1,0 +1,447 @@
+{
+  "batch": "ihp-sg13g2-v2-metal2-4",
+  "deck": {
+    "ihp-sg13g2.py_sha256": "29767410ff286e9f0782144d5b01469e8cc1ec4fdac1b891c57dc3fead31e3f2",
+    "name": "ihp-sg13g2.magic.core"
+  },
+  "evidence_only": true,
+  "family": "ihp-sg13g2",
+  "fixture_count": 4,
+  "fixtures": [
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_M5_B_SPACING_V2_METAL2_4",
+      "gds": "ihp_m5_b_spacing_v2_metal2_4.gds",
+      "gds_sha256": "c0ae7d7541f8bced5e2d862cab64ba96d55032d4032850090a142e70aad50a4f",
+      "intended_magic_source_rule": "M5.b",
+      "intended_pijl_rule": "M5.b",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 2,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 420 200",
+        "gds_sha256": "c0ae7d7541f8bced5e2d862cab64ba96d55032d4032850090a142e70aad50a4f",
+        "loaded_cell": "ihp_m5_b_spacing_v2_metal2_4",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/metal2_4/logs/ihp_m5_b_spacing_v2_metal2_4.magic.log",
+        "log_sha256": "cb013da358ece4a705848ec065acf2765b85004fc1796185713fe079b5365106",
+        "magic_reason_total": 2,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20420 20200",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "1100",
+              "0",
+              "1210",
+              "1000"
+            ],
+            "internal_box": [
+              220,
+              0,
+              242,
+              200
+            ],
+            "message": "Metal5 spacing < 42 (M5.b)",
+            "reason_id": "M5.b"
+          },
+          {
+            "box_nm": [
+              "890",
+              "0",
+              "1000",
+              "1000"
+            ],
+            "internal_box": [
+              178,
+              0,
+              200,
+              200
+            ],
+            "message": "Metal5 spacing < 42 (M5.b)",
+            "reason_id": "M5.b"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "M5.b": 2
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "M5.b": 2
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              890,
+              0,
+              1000,
+              1000
+            ],
+            "kind": "spacing",
+            "layers": [
+              "allm5,sealv5",
+              "allm5,*obsm5,sealv5"
+            ],
+            "limit": 210,
+            "message": "Metal5 spacing < %d (M5.b)",
+            "rule": "M5.b",
+            "value": 100
+          },
+          {
+            "box": [
+              1100,
+              0,
+              1210,
+              1000
+            ],
+            "kind": "spacing",
+            "layers": [
+              "allm5,sealv5",
+              "allm5,*obsm5,sealv5"
+            ],
+            "limit": 210,
+            "message": "Metal5 spacing < %d (M5.b)",
+            "rule": "M5.b",
+            "value": 100
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_M2_B_SPACING_V2_METAL2_4",
+      "gds": "ihp_m2_b_spacing_v2_metal2_4.gds",
+      "gds_sha256": "c861247f02a2832fb7d07bb253e77aee076b8cde33278b0b9f8b3d53185a75b9",
+      "intended_magic_source_rule": "M2.b",
+      "intended_pijl_rule": "M2.b",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 2,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 420 200",
+        "gds_sha256": "c861247f02a2832fb7d07bb253e77aee076b8cde33278b0b9f8b3d53185a75b9",
+        "loaded_cell": "ihp_m2_b_spacing_v2_metal2_4",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/metal2_4/logs/ihp_m2_b_spacing_v2_metal2_4.magic.log",
+        "log_sha256": "84d35726e0086aa6e413dea91d22c5fd7cf835e876b94c9f91a6c8a04f1a0468",
+        "magic_reason_total": 2,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20420 20200",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "1100",
+              "0",
+              "1210",
+              "1000"
+            ],
+            "internal_box": [
+              220,
+              0,
+              242,
+              200
+            ],
+            "message": "Metal2 spacing < 42 (M2.b)",
+            "reason_id": "M2.b"
+          },
+          {
+            "box_nm": [
+              "890",
+              "0",
+              "1000",
+              "1000"
+            ],
+            "internal_box": [
+              178,
+              0,
+              200,
+              200
+            ],
+            "message": "Metal2 spacing < 42 (M2.b)",
+            "reason_id": "M2.b"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "M2.b": 2
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "M2.b": 2
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              890,
+              0,
+              1000,
+              1000
+            ],
+            "kind": "spacing",
+            "layers": [
+              "allm2,sealv2",
+              "allm2,sealv2,obsm2"
+            ],
+            "limit": 210,
+            "message": "Metal2 spacing < %d (M2.b)",
+            "rule": "M2.b",
+            "value": 100
+          },
+          {
+            "box": [
+              1100,
+              0,
+              1210,
+              1000
+            ],
+            "kind": "spacing",
+            "layers": [
+              "allm2,sealv2",
+              "allm2,sealv2,obsm2"
+            ],
+            "limit": 210,
+            "message": "Metal2 spacing < %d (M2.b)",
+            "rule": "M2.b",
+            "value": 100
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_M3_B_SPACING_V2_METAL2_4",
+      "gds": "ihp_m3_b_spacing_v2_metal2_4.gds",
+      "gds_sha256": "958674d012a092a9c399d117f796d7426b0ab72d7e83ac74a7c682af736a5503",
+      "intended_magic_source_rule": "M3.b",
+      "intended_pijl_rule": "M3.b",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 2,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 420 200",
+        "gds_sha256": "958674d012a092a9c399d117f796d7426b0ab72d7e83ac74a7c682af736a5503",
+        "loaded_cell": "ihp_m3_b_spacing_v2_metal2_4",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/metal2_4/logs/ihp_m3_b_spacing_v2_metal2_4.magic.log",
+        "log_sha256": "eef65939cca586159c6fb09412f9e190f6799b68373995546c74f4bdbe26416e",
+        "magic_reason_total": 2,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20420 20200",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "1100",
+              "0",
+              "1210",
+              "1000"
+            ],
+            "internal_box": [
+              220,
+              0,
+              242,
+              200
+            ],
+            "message": "Metal3 spacing < 42 (M3.b)",
+            "reason_id": "M3.b"
+          },
+          {
+            "box_nm": [
+              "890",
+              "0",
+              "1000",
+              "1000"
+            ],
+            "internal_box": [
+              178,
+              0,
+              200,
+              200
+            ],
+            "message": "Metal3 spacing < 42 (M3.b)",
+            "reason_id": "M3.b"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "M3.b": 2
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "M3.b": 2
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              890,
+              0,
+              1000,
+              1000
+            ],
+            "kind": "spacing",
+            "layers": [
+              "allm3,sealv3",
+              "allm3,sealv3,obsm3"
+            ],
+            "limit": 210,
+            "message": "Metal3 spacing < %d (M3.b)",
+            "rule": "M3.b",
+            "value": 100
+          },
+          {
+            "box": [
+              1100,
+              0,
+              1210,
+              1000
+            ],
+            "kind": "spacing",
+            "layers": [
+              "allm3,sealv3",
+              "allm3,sealv3,obsm3"
+            ],
+            "limit": 210,
+            "message": "Metal3 spacing < %d (M3.b)",
+            "rule": "M3.b",
+            "value": 100
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_M4_B_SPACING_V2_METAL2_4",
+      "gds": "ihp_m4_b_spacing_v2_metal2_4.gds",
+      "gds_sha256": "034933e4231a451720be075d6b3b819cd7241a8c9e5f5990a208b1f8417ac777",
+      "intended_magic_source_rule": "M4.b",
+      "intended_pijl_rule": "M4.b",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 2,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 420 200",
+        "gds_sha256": "034933e4231a451720be075d6b3b819cd7241a8c9e5f5990a208b1f8417ac777",
+        "loaded_cell": "ihp_m4_b_spacing_v2_metal2_4",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/metal2_4/logs/ihp_m4_b_spacing_v2_metal2_4.magic.log",
+        "log_sha256": "fa3e9d09380bac496073e6f27e8ec7991785c7dcedfa42388ef707a71900d9de",
+        "magic_reason_total": 2,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20420 20200",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "1100",
+              "0",
+              "1210",
+              "1000"
+            ],
+            "internal_box": [
+              220,
+              0,
+              242,
+              200
+            ],
+            "message": "Metal4 spacing < 42 (M4.b)",
+            "reason_id": "M4.b"
+          },
+          {
+            "box_nm": [
+              "890",
+              "0",
+              "1000",
+              "1000"
+            ],
+            "internal_box": [
+              178,
+              0,
+              200,
+              200
+            ],
+            "message": "Metal4 spacing < 42 (M4.b)",
+            "reason_id": "M4.b"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "M4.b": 2
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "M4.b": 2
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              890,
+              0,
+              1000,
+              1000
+            ],
+            "kind": "spacing",
+            "layers": [
+              "allm4,sealv4",
+              "allm4,obsm4,sealv4"
+            ],
+            "limit": 210,
+            "message": "Metal4 spacing < %d (M4.b)",
+            "rule": "M4.b",
+            "value": 100
+          },
+          {
+            "box": [
+              1100,
+              0,
+              1210,
+              1000
+            ],
+            "kind": "spacing",
+            "layers": [
+              "allm4,sealv4",
+              "allm4,obsm4,sealv4"
+            ],
+            "limit": 210,
+            "message": "Metal4 spacing < %d (M4.b)",
+            "rule": "M4.b",
+            "value": 100
+          }
+        ]
+      }
+    }
+  ],
+  "installed_pdk": {
+    "family": "ihp-sg13g2",
+    "lock_hash": "e73adb4045731ddec21634146d536380057f6a26",
+    "magic_drc_sha256": "d22e996199253a8061e9fddeca0c61317a485cc0c8e7b7ea7ed690093bcfb316",
+    "magic_tech_sha256": "0a0e1666da3fa38d7faefe340576102ddc558727a3f6f7f666e92f50a1dc568d",
+    "variant": "ihp-sg13g2"
+  },
+  "passed": true,
+  "pdk_root": "/opt/pdks",
+  "proctor_signoff": false,
+  "schema": "pijl-silicon-drc-negative-evidence/1"
+}
