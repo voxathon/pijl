@@ -685,10 +685,14 @@ def _selector_overlap(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return _merge_layer(_intersect_layers(a, b))
 
 
-# WIP EVIDENCE-ONLY: the per-paint touching_ok path below does not yet
+# WIP EVIDENCE-ONLY (0ea3): the per-paint touching_ok path below does not yet
 # implement every Magic DRCbasic.c FORWARD/REVERSE OUTSIDE, BOTHCORNERS
-# extension, and target-clipping case.  The cached sky130 met1.2 five-box
-# comparison remains RED; this is not a source-faithful production fix.
+# extension, and target-clipping case.  Repro on main ca96eb3849 with the
+# cached sky130 routed inverter: pijl met1.2=0 vs immutable Magic five boxes
+# [1680,4335,1895,4440], [1755,4335,1895,4440], [1680,4505,1695,4580],
+# [1695,4505,1755,4580], [1680,4475,1755,4505]; met1.6=5 preserved.
+# Non-slow owned tests/test_drc.py: 123 passed / 16 deselected.  This remains
+# RED and is not a source-faithful production fix.
 def check_spacing(rule: Rule, a: np.ndarray, b: np.ndarray,
                   same: bool, *, paint_tiles: Mapping[str, Mapping[str, Any]] | None = None,
                   ) -> list[dict[str, Any]]:
