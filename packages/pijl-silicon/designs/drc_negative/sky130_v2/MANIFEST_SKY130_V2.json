@@ -2,9 +2,9 @@
   "append_only_of": "sky130-v1",
   "batch": "sky130-v2",
   "family_counts": {
-    "sky130": 21
+    "sky130": 22
   },
-  "fixture_count": 21,
+  "fixture_count": 22,
   "fixtures": [
     {
       "description": "Two area-legal Metal1 shapes have 120 nm spacing; minimum is 140 nm",
@@ -1229,6 +1229,151 @@
       "rule": "rdl.2",
       "source_rule": "rdl.2",
       "top": "sky130_rdl_2_spacing_v2",
+      "version": 2
+    },
+    {
+      "description": "Two LV N-diffusion shapes have 200 nm spacing; minimum is 270 nm",
+      "family": "sky130",
+      "fixture_id": "SKY130_DIFF_TAP_3_SPACING_V2",
+      "gds": "sky130_diff_tap_3_spacing_v2.gds",
+      "gds_identities": [
+        [
+          65,
+          20
+        ],
+        [
+          93,
+          44
+        ],
+        [
+          65,
+          20
+        ],
+        [
+          93,
+          44
+        ],
+        [
+          65,
+          44
+        ],
+        [
+          94,
+          20
+        ],
+        [
+          66,
+          44
+        ],
+        [
+          67,
+          20
+        ],
+        [
+          67,
+          44
+        ],
+        [
+          68,
+          20
+        ]
+      ],
+      "gds_sha256": "f2f8a9d9f5d168517cc517d12251d3776fc97aa9273ecc27250534e191fa89d2",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            1000,
+            1000
+          ],
+          "layer": "diff"
+        },
+        {
+          "box_nm": [
+            0,
+            0,
+            1000,
+            1000
+          ],
+          "layer": "nsdm"
+        },
+        {
+          "box_nm": [
+            1200,
+            0,
+            2200,
+            1000
+          ],
+          "layer": "diff"
+        },
+        {
+          "box_nm": [
+            1200,
+            0,
+            2200,
+            1000
+          ],
+          "layer": "nsdm"
+        },
+        {
+          "box_nm": [
+            3000,
+            0,
+            3420,
+            420
+          ],
+          "layer": "tap"
+        },
+        {
+          "box_nm": [
+            3000,
+            0,
+            3420,
+            420
+          ],
+          "layer": "psdm"
+        },
+        {
+          "box_nm": [
+            3125,
+            125,
+            3295,
+            295
+          ],
+          "layer": "licon"
+        },
+        {
+          "box_nm": [
+            3000,
+            0,
+            3420,
+            420
+          ],
+          "layer": "li1"
+        },
+        {
+          "box_nm": [
+            3125,
+            125,
+            3295,
+            295
+          ],
+          "layer": "mcon"
+        },
+        {
+          "box_nm": [
+            3000,
+            0,
+            3420,
+            420
+          ],
+          "layer": "m1"
+        }
+      ],
+      "rule": "diff/tap.3",
+      "source_rule": "diff/tap.3",
+      "top": "sky130_diff_tap_3_spacing_v2",
       "version": 2
     }
   ],

@@ -54,8 +54,8 @@ def test_sky130_v2_has_twenty_one_previously_uncovered_rules() -> None:
                        "met3.1", "met3.2", "met3.6", "met4.1",
                        "met4.2", "met4.4a", "met5.1", "met5.2",
                        "met5.4", "li.3", "dnwell.2", "dnwell.3",
-                       "nwell.1", "nwell.2a", "capm.1", "rdl.1", "rdl.2"}
-    assert len(cases()) == 21 and not current & old
+                       "nwell.1", "nwell.2a", "capm.1", "rdl.1", "rdl.2", "diff/tap.3"}
+    assert len(cases()) == 22 and not current & old
 
 
 @pytest.mark.parametrize("row", cases(), ids=lambda row: row["fixture_id"])
@@ -76,7 +76,7 @@ def test_sky130_v2_pijl_reports_only_the_single_intended_rule(row: dict) -> None
 
 def test_sky130_v2_committed_magic_evidence_is_fail_closed_and_complete() -> None:
     data = evidence()
-    assert data["passed"] is True and data["fixture_count"] == len(cases()) == 21
+    assert data["passed"] is True and data["fixture_count"] == len(cases()) == 22
     assert data["installed_pdk"]["lock_hash"]
     assert data["installed_pdk"]["magic_drc_sha256"]
     for case, row in zip(cases(), data["fixtures"], strict=True):

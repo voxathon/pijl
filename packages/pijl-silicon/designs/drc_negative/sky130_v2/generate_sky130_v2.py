@@ -84,6 +84,18 @@ def _ntap(x: int, y: int, w: int = 420, h: int = 420) -> tuple[Rectangle, ...]:
     )
 
 
+def _ptap(x: int, y: int) -> tuple[Rectangle, ...]:
+    """Legal metal-connected substrate P-tap (TAP, not P-active DIFF)."""
+    return (
+        rect("tap", x, y, x + 420, y + 420),
+        rect("psdm", x, y, x + 420, y + 420),
+        rect("licon", x + 125, y + 125, x + 295, y + 295),
+        rect("li1", x, y, x + 420, y + 420),
+        rect("mcon", x + 125, y + 125, x + 295, y + 295),
+        rect("m1", x, y, x + 420, y + 420),
+    )
+
+
 def fixtures() -> list[Fixture]:
     """Previously uncovered isolated core-layer controls."""
     return [
@@ -157,6 +169,11 @@ def fixtures() -> list[Fixture]:
                 "Two RDL metal shapes have 9000 nm spacing; minimum is 10000 nm",
                 (rect("rdl", 0, 0, 10000, 20000),
                  rect("rdl", 19000, 0, 29000, 20000))),
+        Fixture("SKY130_DIFF_TAP_3_SPACING_V2", "diff/tap.3", "diff/tap.3",
+                "Two LV N-diffusion shapes have 200 nm spacing; minimum is 270 nm",
+                (rect("diff", 0, 0, 1000, 1000), rect("nsdm", 0, 0, 1000, 1000),
+                 rect("diff", 1200, 0, 2200, 1000), rect("nsdm", 1200, 0, 2200, 1000))
+                + _ptap(3000, 0)),
     ]
 
 
