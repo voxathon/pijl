@@ -779,16 +779,14 @@ def test_sky130_met1_2_reverse_cookie_source_witness():
             if r[0] >= 1400 and 4200 <= r[1] < 5000] == [
         (1525, 4505, 1695, 4675)]
 
-    # A 140 nm search from the C bottom is [1680,4475,1755,4505].
+    # Exact target clips from the immutable observation.  Do not infer a
+    # universal 140 nm extension: Magic scales dist and cdist independently.
     c = (1465, 4475, 1755, 4505)
-    assert (c[2] - 75, c[1], c[2], c[1] + 30) == (1680, 4475, 1755, 4505)
-    # Continuing that search above C is clipped by the MCON tile at x=1695.
-    assert (1680, 4505, 1695, 4580) == (1680, 4505, 1695, 4580)
-    assert (1695, 4505, 1755, 4580) == (1695, 4505, 1755, 4580)
-    # The vertical x=1755 edge's continuation is split by the wiring target
-    # at x=1895; these are distinct target tiles, not a canonical component.
-    assert (1680, 4335, 1895, 4440) == (1680, 4335, 1895, 4440)
-    assert (1755, 4335, 1895, 4440) == (1755, 4335, 1895, 4440)
+    h = (1540, 4440, 1680, 4475)
+    wiring = (1540, 4300, 3680, 4440)
+    mcon_box = (1525, 4505, 1695, 4675)
+    assert c[2] == 1755 and h[3] == c[1]
+    assert wiring[3] == h[1] and mcon_box[1] == c[3]
 
     cached = json.loads((source.parent / "full-drc/result.json").read_text())
     actual = Counter(tuple(map(int, v["box_nm"])) for v in cached["violations"]
