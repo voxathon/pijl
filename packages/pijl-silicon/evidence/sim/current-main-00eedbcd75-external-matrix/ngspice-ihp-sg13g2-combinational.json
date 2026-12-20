@@ -1,0 +1,6301 @@
+{
+  "agreement_scope": "settled DC levels and persistent transient settled levels only; no delay/waveform/IRSIM/stage/parity claim",
+  "elapsed_s": 67.44500780105591,
+  "external_oracle": "ngspice real installed PDK models",
+  "failed_families": 9,
+  "failed_vectors": 11,
+  "families": [
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 8,
+      "cell": "sg13g2_a21o_1",
+      "elapsed_s": 0.5632331371307373,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "a21o",
+      "input_vector_count": 8,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 8,
+      "passed_vectors": 8,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sg13g2_a21o_1",
+        "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+        "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-yk9x01mp/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "2ebfdb0a3713c0405fe3935340730a33a94194a173891fd32456d2d2b267dc0a",
+        "errors": [],
+        "family": "ihp-sg13g2",
+        "inputs": [
+          "A1",
+          "A2",
+          "B1"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "b4bca6731cb1db1c2a8ebbe26bc3e223a3f4746f79bcb13d439ac8eaa0c28355",
+        "ports": [
+          "X",
+          "A1",
+          "A2",
+          "B1",
+          "VDD",
+          "VSS"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.2,
+        "valid": true,
+        "vectors": [
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 8,
+      "cell": "sg13g2_a21oi_1",
+      "elapsed_s": 0.5881881713867188,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "a21oi",
+      "input_vector_count": 8,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 8,
+      "passed_vectors": 8,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sg13g2_a21oi_1",
+        "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+        "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-hsm8ub4j/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "fe5971da09417ae050c15343dfb4cbf095d054f90957439d32793a0124f21a3b",
+        "errors": [],
+        "family": "ihp-sg13g2",
+        "inputs": [
+          "A1",
+          "A2",
+          "B1"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+        ],
+        "observations": [
+          {
+            "label": "Y",
+            "node": "Y"
+          }
+        ],
+        "output_sha256": "efe41b982d9596a783449d4c43d4c3f9c0f81178089091dca15400ca73e20e8e",
+        "ports": [
+          "Y",
+          "A1",
+          "A2",
+          "B1",
+          "VDD",
+          "VSS"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.2,
+        "valid": true,
+        "vectors": [
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 32,
+      "cell": "sg13g2_a221oi_1",
+      "elapsed_s": 1.388629674911499,
+      "errors": [
+        "block 14: missing driven input v(A1)"
+      ],
+      "failed_vectors": 0,
+      "family": "a221oi",
+      "input_vector_count": 32,
+      "kind": "combinational",
+      "not_run_vectors": 32,
+      "observation_count": 32,
+      "passed_vectors": 0,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sg13g2_a221oi_1",
+        "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+        "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-yra8aivo/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "317d14353e12a9119bd41b6113cad2ff512b3c57db177fffd61f0ce76ab8ca19",
+        "errors": [
+          "block 14: missing driven input v(A1)"
+        ],
+        "family": "ihp-sg13g2",
+        "inputs": [
+          "A1",
+          "A2",
+          "B1",
+          "B2",
+          "C1"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+        ],
+        "observations": [
+          {
+            "label": "Y",
+            "node": "Y"
+          }
+        ],
+        "output_sha256": "e85b3ac45f35c5dddcb09c33c2b22c2f6e6f7d5966805d184c4ee57ee4bbacd1",
+        "ports": [
+          "Y",
+          "A1",
+          "A2",
+          "B1",
+          "B2",
+          "C1",
+          "VDD",
+          "VSS"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.2,
+        "valid": false,
+        "vectors": [
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 0,
+            "B2": 0,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 0,
+            "B2": 0,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 0,
+            "B2": 1,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 0,
+            "B2": 1,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 1,
+            "B2": 0,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 1,
+            "B2": 0,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 1,
+            "B2": 1,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 1,
+            "B2": 1,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 0,
+            "B2": 0,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 0,
+            "B2": 0,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 0,
+            "B2": 1,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 0,
+            "B2": 1,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 1,
+            "B2": 0,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 1,
+            "B2": 0,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 1,
+            "B2": 1,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 1,
+            "B2": 1,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 0,
+            "B2": 0,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 0,
+            "B2": 0,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 0,
+            "B2": 1,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 0,
+            "B2": 1,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 1,
+            "B2": 0,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 1,
+            "B2": 0,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 1,
+            "B2": 1,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 1,
+            "B2": 1,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 0,
+            "B2": 0,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 0,
+            "B2": 0,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 0,
+            "B2": 1,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 0,
+            "B2": 1,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 1,
+            "B2": 0,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 1,
+            "B2": 0,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 1,
+            "B2": 1,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 1,
+            "B2": 1,
+            "C1": 1
+          }
+        ]
+      },
+      "status": "not-run"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 16,
+      "cell": "sg13g2_a22oi_1",
+      "elapsed_s": 1.4301888942718506,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "a22oi",
+      "input_vector_count": 16,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 16,
+      "passed_vectors": 16,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sg13g2_a22oi_1",
+        "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+        "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-h0a14d1w/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "73610e4ddc4fbf8304408e69b79799bd7d10da5dce9dc5a96b07de4b299803d7",
+        "errors": [],
+        "family": "ihp-sg13g2",
+        "inputs": [
+          "A1",
+          "A2",
+          "B1",
+          "B2"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+        ],
+        "observations": [
+          {
+            "label": "Y",
+            "node": "Y"
+          }
+        ],
+        "output_sha256": "cfa58e0d7a2565d90df318481ddec2e94d30e94341c2ea2e42cdd7929ccae39e",
+        "ports": [
+          "Y",
+          "A1",
+          "A2",
+          "B1",
+          "B2",
+          "VDD",
+          "VSS"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.2,
+        "valid": true,
+        "vectors": [
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 1,
+            "B2": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 1,
+            "B2": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 1,
+            "B2": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 1,
+            "B2": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 4,
+      "cell": "sg13g2_and2_1",
+      "elapsed_s": 0.589771032333374,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "and2",
+      "input_vector_count": 4,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 4,
+      "passed_vectors": 4,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sg13g2_and2_1",
+        "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+        "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-ukvq05tv/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "221e519a0eaea01482d1983f7ed17dde52e48f33a0d2d6262d4dd44dc3a723e8",
+        "errors": [],
+        "family": "ihp-sg13g2",
+        "inputs": [
+          "A",
+          "B"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "ff9eb7574bd57d5450165675de0116c5b72c80d56401529ec06dfd214b211d3a",
+        "ports": [
+          "X",
+          "A",
+          "B",
+          "VDD",
+          "VSS"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.2,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0,
+            "B": 0
+          },
+          {
+            "A": 0,
+            "B": 1
+          },
+          {
+            "A": 1,
+            "B": 0
+          },
+          {
+            "A": 1,
+            "B": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 8,
+      "cell": "sg13g2_and3_1",
+      "elapsed_s": 1.0198776721954346,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "and3",
+      "input_vector_count": 8,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 8,
+      "passed_vectors": 8,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sg13g2_and3_1",
+        "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+        "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-uq8j2rkl/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "00ccc0b4ec0c4f3ee3b49be81a21b4606b92024a71c137bf7f9a51d887b0c5e9",
+        "errors": [],
+        "family": "ihp-sg13g2",
+        "inputs": [
+          "A",
+          "B",
+          "C"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "23c190606f95106317f524b27f10daf27eb2f6f4ad78aeeba250b82913e530e9",
+        "ports": [
+          "X",
+          "A",
+          "B",
+          "C",
+          "VDD",
+          "VSS"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.2,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0,
+            "B": 0,
+            "C": 0
+          },
+          {
+            "A": 0,
+            "B": 0,
+            "C": 1
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 0
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 1
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 0
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 1
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 0
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 16,
+      "cell": "sg13g2_and4_1",
+      "elapsed_s": 3.3096628189086914,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "and4",
+      "input_vector_count": 16,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 16,
+      "passed_vectors": 16,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sg13g2_and4_1",
+        "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+        "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-ci1rdavm/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "e7a60a228aea666c2e2aadaae8a8250bf876b82a8798d51d2f27a30dc19e5fac",
+        "errors": [],
+        "family": "ihp-sg13g2",
+        "inputs": [
+          "A",
+          "B",
+          "C",
+          "D"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "51636a17183ee9573aee182d6c4d1da2aa27a1a61c6db887d07ac30fe3772040",
+        "ports": [
+          "X",
+          "A",
+          "B",
+          "C",
+          "D",
+          "VDD",
+          "VSS"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.2,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0,
+            "B": 0,
+            "C": 0,
+            "D": 0
+          },
+          {
+            "A": 0,
+            "B": 0,
+            "C": 0,
+            "D": 1
+          },
+          {
+            "A": 0,
+            "B": 0,
+            "C": 1,
+            "D": 0
+          },
+          {
+            "A": 0,
+            "B": 0,
+            "C": 1,
+            "D": 1
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 0,
+            "D": 0
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 0,
+            "D": 1
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 1,
+            "D": 0
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 1,
+            "D": 1
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 0,
+            "D": 0
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 0,
+            "D": 1
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 1,
+            "D": 0
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 1,
+            "D": 1
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 0,
+            "D": 0
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 0,
+            "D": 1
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 1,
+            "D": 0
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 1,
+            "D": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 2,
+      "cell": "sg13g2_buf_1",
+      "elapsed_s": 0.728752851486206,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "buf",
+      "input_vector_count": 2,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 2,
+      "passed_vectors": 2,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sg13g2_buf_1",
+        "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+        "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-r43zi6se/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "82346aa358973ffb6b6ccd64a8314941e030b1169f4323e9ac9541eb8aa1aa42",
+        "errors": [],
+        "family": "ihp-sg13g2",
+        "inputs": [
+          "A"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "351b2e30a08dcea37bddd7681038329c98a41fde05c17b2006922bbabeb78766",
+        "ports": [
+          "X",
+          "A",
+          "VDD",
+          "VSS"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.2,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0
+          },
+          {
+            "A": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-persistent-transient",
+      "cases": [
+        {
+          "case": "function",
+          "errors": [],
+          "failed_vectors": 1,
+          "input_vector_count": 6,
+          "mismatch_count": 2,
+          "mismatches": [
+            {
+              "event": 0,
+              "pin": "Q",
+              "reference_level": "1",
+              "reference_volts": 1.2,
+              "switch": "X",
+              "time_s": 8e-09
+            },
+            {
+              "event": 0,
+              "pin": "Q_N",
+              "reference_level": "0",
+              "reference_volts": 6.032255e-08,
+              "switch": "X",
+              "time_s": 8e-09
+            }
+          ],
+          "not_run_vectors": 0,
+          "passed_vectors": 5,
+          "reference": {
+            "analysis": "independent-persistent-transient-settled-levels-not-delay-or-waveform",
+            "cell": "sg13g2_dfrbp_1",
+            "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+            "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+            "command": [
+              "ngspice",
+              "-b",
+              "/tmp/pijl-transient-egv_xf9p/reference.cir"
+            ],
+            "cwd": "/tmp/pijl-transient-egv_xf9p",
+            "deck_sha256": "c0b3411642e236972d0c1a45b0fd6bc992bdc382c8adb44bbd70a7b5d3c5c11e",
+            "edge_s": 1e-12,
+            "elapsed_s": 4.085736395965796,
+            "errors": [],
+            "event_period_s": 1e-08,
+            "events": [
+              {
+                "CLK": 0,
+                "D": 0,
+                "RESET_B": 1
+              },
+              {
+                "CLK": 1,
+                "D": 0,
+                "RESET_B": 1
+              },
+              {
+                "CLK": 0,
+                "D": 1,
+                "RESET_B": 1
+              },
+              {
+                "CLK": 1,
+                "D": 1,
+                "RESET_B": 1
+              },
+              {
+                "CLK": 0,
+                "D": 0,
+                "RESET_B": 1
+              },
+              {
+                "CLK": 1,
+                "D": 0,
+                "RESET_B": 1
+              }
+            ],
+            "family": "ihp-sg13g2",
+            "initialization": "ordinary-ngspice-operating-point-no-uic-no-user-ic",
+            "inputs": [
+              "CLK",
+              "D",
+              "RESET_B"
+            ],
+            "max_step_s": 5e-10,
+            "model_paths": [
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+            ],
+            "observations": [
+              {
+                "label": "Q",
+                "node": "Q"
+              },
+              {
+                "label": "Q_N",
+                "node": "Q_N"
+              }
+            ],
+            "output_sha256": "6a20cc850c96277de212ec2439e9f1f1b510991751d9f387ca309b7d3d3e35d1",
+            "ports": [
+              "Q",
+              "Q_N",
+              "CLK",
+              "D",
+              "RESET_B",
+              "VDD",
+              "VSS"
+            ],
+            "returncode": 0,
+            "sample_offsets_s": [
+              8e-09
+            ],
+            "schema": "pijl-silicon-independent-transient-observations/1",
+            "supply_volts": 1.2,
+            "timed_out": false,
+            "timeout_s": 240,
+            "valid": true
+          },
+          "status": "fail"
+        },
+        {
+          "case": "async-clear",
+          "errors": [],
+          "failed_vectors": 0,
+          "input_vector_count": 5,
+          "mismatch_count": 0,
+          "mismatches": [],
+          "not_run_vectors": 0,
+          "passed_vectors": 5,
+          "reference": {
+            "analysis": "independent-persistent-transient-settled-levels-not-delay-or-waveform",
+            "cell": "sg13g2_dfrbp_1",
+            "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+            "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+            "command": [
+              "ngspice",
+              "-b",
+              "/tmp/pijl-transient-34mtj3_g/reference.cir"
+            ],
+            "cwd": "/tmp/pijl-transient-34mtj3_g",
+            "deck_sha256": "4e15616b211e1488ce7db330af76ddfa203b66681d1ee874fdb16d4ce1286686",
+            "edge_s": 1e-12,
+            "elapsed_s": 4.6353505899896845,
+            "errors": [],
+            "event_period_s": 1e-08,
+            "events": [
+              {
+                "CLK": 0,
+                "D": 0,
+                "RESET_B": 0
+              },
+              {
+                "CLK": 1,
+                "D": 0,
+                "RESET_B": 0
+              },
+              {
+                "CLK": 0,
+                "D": 0,
+                "RESET_B": 0
+              },
+              {
+                "CLK": 1,
+                "D": 0,
+                "RESET_B": 0
+              },
+              {
+                "CLK": 0,
+                "D": 0,
+                "RESET_B": 0
+              }
+            ],
+            "family": "ihp-sg13g2",
+            "initialization": "ordinary-ngspice-operating-point-no-uic-no-user-ic",
+            "inputs": [
+              "CLK",
+              "D",
+              "RESET_B"
+            ],
+            "max_step_s": 5e-10,
+            "model_paths": [
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+            ],
+            "observations": [
+              {
+                "label": "Q",
+                "node": "Q"
+              },
+              {
+                "label": "Q_N",
+                "node": "Q_N"
+              }
+            ],
+            "output_sha256": "59c82a5a14c42875dfb5199d77d27de421cf49b4fa2edb4cb969216268df886f",
+            "ports": [
+              "Q",
+              "Q_N",
+              "CLK",
+              "D",
+              "RESET_B",
+              "VDD",
+              "VSS"
+            ],
+            "returncode": 0,
+            "sample_offsets_s": [
+              8e-09
+            ],
+            "schema": "pijl-silicon-independent-transient-observations/1",
+            "supply_volts": 1.2,
+            "timed_out": false,
+            "timeout_s": 240,
+            "valid": true
+          },
+          "status": "pass"
+        }
+      ],
+      "cell": "sg13g2_dfrbp_1",
+      "elapsed_s": 10.97977876663208,
+      "errors": [],
+      "failed_vectors": 1,
+      "family": "dfrbp",
+      "input_vector_count": 11,
+      "kind": "sequential",
+      "not_run_vectors": 0,
+      "observation_count": 22,
+      "passed_vectors": 10,
+      "status": "fail"
+    },
+    {
+      "analysis": "independent-ngspice-persistent-transient",
+      "cases": [
+        {
+          "case": "function",
+          "errors": [],
+          "failed_vectors": 1,
+          "input_vector_count": 6,
+          "mismatch_count": 1,
+          "mismatches": [
+            {
+              "event": 0,
+              "pin": "Q",
+              "reference_level": "0",
+              "reference_volts": 0.0006931004,
+              "switch": "X",
+              "time_s": 8e-09
+            }
+          ],
+          "not_run_vectors": 0,
+          "passed_vectors": 5,
+          "reference": {
+            "analysis": "independent-persistent-transient-settled-levels-not-delay-or-waveform",
+            "cell": "sg13g2_dfrbpq_1",
+            "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+            "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+            "command": [
+              "ngspice",
+              "-b",
+              "/tmp/pijl-transient-d1vi1ljz/reference.cir"
+            ],
+            "cwd": "/tmp/pijl-transient-d1vi1ljz",
+            "deck_sha256": "1ee4eba57b01bd632408464139aeaf8ea25cdd66652fbe4d794d7a2ccdc79c7c",
+            "edge_s": 1e-12,
+            "elapsed_s": 5.464170649996959,
+            "errors": [],
+            "event_period_s": 1e-08,
+            "events": [
+              {
+                "CLK": 0,
+                "D": 0,
+                "RESET_B": 1
+              },
+              {
+                "CLK": 1,
+                "D": 0,
+                "RESET_B": 1
+              },
+              {
+                "CLK": 0,
+                "D": 1,
+                "RESET_B": 1
+              },
+              {
+                "CLK": 1,
+                "D": 1,
+                "RESET_B": 1
+              },
+              {
+                "CLK": 0,
+                "D": 0,
+                "RESET_B": 1
+              },
+              {
+                "CLK": 1,
+                "D": 0,
+                "RESET_B": 1
+              }
+            ],
+            "family": "ihp-sg13g2",
+            "initialization": "ordinary-ngspice-operating-point-no-uic-no-user-ic",
+            "inputs": [
+              "CLK",
+              "D",
+              "RESET_B"
+            ],
+            "max_step_s": 5e-10,
+            "model_paths": [
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+            ],
+            "observations": [
+              {
+                "label": "Q",
+                "node": "Q"
+              }
+            ],
+            "output_sha256": "d96f6518cbdd2362acd12b29f5f20f2b8bee9cae587b66111da307a7ed257d18",
+            "ports": [
+              "Q",
+              "CLK",
+              "D",
+              "RESET_B",
+              "VDD",
+              "VSS"
+            ],
+            "returncode": 0,
+            "sample_offsets_s": [
+              8e-09
+            ],
+            "schema": "pijl-silicon-independent-transient-observations/1",
+            "supply_volts": 1.2,
+            "timed_out": false,
+            "timeout_s": 240,
+            "valid": true
+          },
+          "status": "fail"
+        },
+        {
+          "case": "async-clear",
+          "errors": [],
+          "failed_vectors": 0,
+          "input_vector_count": 5,
+          "mismatch_count": 0,
+          "mismatches": [],
+          "not_run_vectors": 0,
+          "passed_vectors": 5,
+          "reference": {
+            "analysis": "independent-persistent-transient-settled-levels-not-delay-or-waveform",
+            "cell": "sg13g2_dfrbpq_1",
+            "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+            "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+            "command": [
+              "ngspice",
+              "-b",
+              "/tmp/pijl-transient-po45ioqw/reference.cir"
+            ],
+            "cwd": "/tmp/pijl-transient-po45ioqw",
+            "deck_sha256": "2aeb4e41e790f8c058f614f0081d3e44c94a24ece9cbababa27d720592f2a05f",
+            "edge_s": 1e-12,
+            "elapsed_s": 5.300224001985043,
+            "errors": [],
+            "event_period_s": 1e-08,
+            "events": [
+              {
+                "CLK": 0,
+                "D": 0,
+                "RESET_B": 0
+              },
+              {
+                "CLK": 1,
+                "D": 0,
+                "RESET_B": 0
+              },
+              {
+                "CLK": 0,
+                "D": 0,
+                "RESET_B": 0
+              },
+              {
+                "CLK": 1,
+                "D": 0,
+                "RESET_B": 0
+              },
+              {
+                "CLK": 0,
+                "D": 0,
+                "RESET_B": 0
+              }
+            ],
+            "family": "ihp-sg13g2",
+            "initialization": "ordinary-ngspice-operating-point-no-uic-no-user-ic",
+            "inputs": [
+              "CLK",
+              "D",
+              "RESET_B"
+            ],
+            "max_step_s": 5e-10,
+            "model_paths": [
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+            ],
+            "observations": [
+              {
+                "label": "Q",
+                "node": "Q"
+              }
+            ],
+            "output_sha256": "1d6f8a991cba494b4b61597ccef93311d041c98b2446bd88841068f6cdda1bad",
+            "ports": [
+              "Q",
+              "CLK",
+              "D",
+              "RESET_B",
+              "VDD",
+              "VSS"
+            ],
+            "returncode": 0,
+            "sample_offsets_s": [
+              8e-09
+            ],
+            "schema": "pijl-silicon-independent-transient-observations/1",
+            "supply_volts": 1.2,
+            "timed_out": false,
+            "timeout_s": 240,
+            "valid": true
+          },
+          "status": "pass"
+        }
+      ],
+      "cell": "sg13g2_dfrbpq_1",
+      "elapsed_s": 12.397639036178589,
+      "errors": [],
+      "failed_vectors": 1,
+      "family": "dfrbpq",
+      "input_vector_count": 11,
+      "kind": "sequential",
+      "not_run_vectors": 0,
+      "observation_count": 11,
+      "passed_vectors": 10,
+      "status": "fail"
+    },
+    {
+      "analysis": "independent-ngspice-persistent-transient",
+      "cases": [
+        {
+          "case": "function",
+          "errors": [],
+          "failed_vectors": 0,
+          "input_vector_count": 6,
+          "mismatch_count": 0,
+          "mismatches": [],
+          "not_run_vectors": 0,
+          "passed_vectors": 6,
+          "reference": {
+            "analysis": "independent-persistent-transient-settled-levels-not-delay-or-waveform",
+            "cell": "sg13g2_dlhq_1",
+            "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+            "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+            "command": [
+              "ngspice",
+              "-b",
+              "/tmp/pijl-transient-udikok4u/reference.cir"
+            ],
+            "cwd": "/tmp/pijl-transient-udikok4u",
+            "deck_sha256": "6c3d070b46bc3982afa4b2c51957e0611b0bd8c3a79462a087c4a831b0f5d029",
+            "edge_s": 1e-12,
+            "elapsed_s": 3.1026958659640513,
+            "errors": [],
+            "event_period_s": 1e-08,
+            "events": [
+              {
+                "D": 0,
+                "GATE": 1
+              },
+              {
+                "D": 0,
+                "GATE": 0
+              },
+              {
+                "D": 1,
+                "GATE": 0
+              },
+              {
+                "D": 1,
+                "GATE": 1
+              },
+              {
+                "D": 0,
+                "GATE": 0
+              },
+              {
+                "D": 0,
+                "GATE": 1
+              }
+            ],
+            "family": "ihp-sg13g2",
+            "initialization": "ordinary-ngspice-operating-point-no-uic-no-user-ic",
+            "inputs": [
+              "D",
+              "GATE"
+            ],
+            "max_step_s": 5e-10,
+            "model_paths": [
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+            ],
+            "observations": [
+              {
+                "label": "Q",
+                "node": "Q"
+              }
+            ],
+            "output_sha256": "f7ebafb056e428d78872ec8c0b074520782a11b3ae28a41647a9c20bbcf1a139",
+            "ports": [
+              "Q",
+              "D",
+              "GATE",
+              "VDD",
+              "VSS"
+            ],
+            "returncode": 0,
+            "sample_offsets_s": [
+              8e-09
+            ],
+            "schema": "pijl-silicon-independent-transient-observations/1",
+            "supply_volts": 1.2,
+            "timed_out": false,
+            "timeout_s": 240,
+            "valid": true
+          },
+          "status": "pass"
+        }
+      ],
+      "cell": "sg13g2_dlhq_1",
+      "elapsed_s": 3.246892213821411,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "dlhq",
+      "input_vector_count": 6,
+      "kind": "sequential",
+      "not_run_vectors": 0,
+      "observation_count": 6,
+      "passed_vectors": 6,
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-persistent-transient",
+      "cases": [
+        {
+          "case": "function",
+          "errors": [],
+          "failed_vectors": 0,
+          "input_vector_count": 6,
+          "mismatch_count": 0,
+          "mismatches": [],
+          "not_run_vectors": 0,
+          "passed_vectors": 6,
+          "reference": {
+            "analysis": "independent-persistent-transient-settled-levels-not-delay-or-waveform",
+            "cell": "sg13g2_dlhr_1",
+            "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+            "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+            "command": [
+              "ngspice",
+              "-b",
+              "/tmp/pijl-transient-mwkj701q/reference.cir"
+            ],
+            "cwd": "/tmp/pijl-transient-mwkj701q",
+            "deck_sha256": "709c09bc49dc38342a9d539888082435714e83217a4a86773e15c9342021f0d3",
+            "edge_s": 1e-12,
+            "elapsed_s": 3.7006876330124214,
+            "errors": [],
+            "event_period_s": 1e-08,
+            "events": [
+              {
+                "D": 0,
+                "GATE": 1,
+                "RESET_B": 1
+              },
+              {
+                "D": 0,
+                "GATE": 0,
+                "RESET_B": 1
+              },
+              {
+                "D": 1,
+                "GATE": 0,
+                "RESET_B": 1
+              },
+              {
+                "D": 1,
+                "GATE": 1,
+                "RESET_B": 1
+              },
+              {
+                "D": 0,
+                "GATE": 0,
+                "RESET_B": 1
+              },
+              {
+                "D": 0,
+                "GATE": 1,
+                "RESET_B": 1
+              }
+            ],
+            "family": "ihp-sg13g2",
+            "initialization": "ordinary-ngspice-operating-point-no-uic-no-user-ic",
+            "inputs": [
+              "D",
+              "GATE",
+              "RESET_B"
+            ],
+            "max_step_s": 5e-10,
+            "model_paths": [
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+            ],
+            "observations": [
+              {
+                "label": "Q",
+                "node": "Q"
+              },
+              {
+                "label": "Q_N",
+                "node": "Q_N"
+              }
+            ],
+            "output_sha256": "6b26afbac875900eff800166d03b3c910dc2f79f03e3b85b1ad860946eaa2670",
+            "ports": [
+              "Q",
+              "Q_N",
+              "D",
+              "GATE",
+              "RESET_B",
+              "VDD",
+              "VSS"
+            ],
+            "returncode": 0,
+            "sample_offsets_s": [
+              8e-09
+            ],
+            "schema": "pijl-silicon-independent-transient-observations/1",
+            "supply_volts": 1.2,
+            "timed_out": false,
+            "timeout_s": 240,
+            "valid": true
+          },
+          "status": "pass"
+        },
+        {
+          "case": "async-clear",
+          "errors": [],
+          "failed_vectors": 0,
+          "input_vector_count": 5,
+          "mismatch_count": 0,
+          "mismatches": [],
+          "not_run_vectors": 0,
+          "passed_vectors": 5,
+          "reference": {
+            "analysis": "independent-persistent-transient-settled-levels-not-delay-or-waveform",
+            "cell": "sg13g2_dlhr_1",
+            "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+            "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+            "command": [
+              "ngspice",
+              "-b",
+              "/tmp/pijl-transient-wtyqupl2/reference.cir"
+            ],
+            "cwd": "/tmp/pijl-transient-wtyqupl2",
+            "deck_sha256": "f480328edcfb6eb8fe8cb118a48bb6a7cf7393b5879ac9bee144d94724da9fd6",
+            "edge_s": 1e-12,
+            "elapsed_s": 4.448006386985071,
+            "errors": [],
+            "event_period_s": 1e-08,
+            "events": [
+              {
+                "D": 0,
+                "GATE": 1,
+                "RESET_B": 0
+              },
+              {
+                "D": 0,
+                "GATE": 0,
+                "RESET_B": 0
+              },
+              {
+                "D": 0,
+                "GATE": 0,
+                "RESET_B": 0
+              },
+              {
+                "D": 0,
+                "GATE": 1,
+                "RESET_B": 0
+              },
+              {
+                "D": 0,
+                "GATE": 0,
+                "RESET_B": 0
+              }
+            ],
+            "family": "ihp-sg13g2",
+            "initialization": "ordinary-ngspice-operating-point-no-uic-no-user-ic",
+            "inputs": [
+              "D",
+              "GATE",
+              "RESET_B"
+            ],
+            "max_step_s": 5e-10,
+            "model_paths": [
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+            ],
+            "observations": [
+              {
+                "label": "Q",
+                "node": "Q"
+              },
+              {
+                "label": "Q_N",
+                "node": "Q_N"
+              }
+            ],
+            "output_sha256": "cfdf0b9c02d21935c0e53f6f973f7635050b3433abab7b6925bee2ac754e67e2",
+            "ports": [
+              "Q",
+              "Q_N",
+              "D",
+              "GATE",
+              "RESET_B",
+              "VDD",
+              "VSS"
+            ],
+            "returncode": 0,
+            "sample_offsets_s": [
+              8e-09
+            ],
+            "schema": "pijl-silicon-independent-transient-observations/1",
+            "supply_volts": 1.2,
+            "timed_out": false,
+            "timeout_s": 240,
+            "valid": true
+          },
+          "status": "pass"
+        }
+      ],
+      "cell": "sg13g2_dlhr_1",
+      "elapsed_s": 8.422869443893433,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "dlhr",
+      "input_vector_count": 11,
+      "kind": "sequential",
+      "not_run_vectors": 0,
+      "observation_count": 22,
+      "passed_vectors": 11,
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-persistent-transient",
+      "cases": [
+        {
+          "case": "function",
+          "errors": [],
+          "failed_vectors": 0,
+          "input_vector_count": 6,
+          "mismatch_count": 0,
+          "mismatches": [],
+          "not_run_vectors": 0,
+          "passed_vectors": 6,
+          "reference": {
+            "analysis": "independent-persistent-transient-settled-levels-not-delay-or-waveform",
+            "cell": "sg13g2_dlhrq_1",
+            "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+            "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+            "command": [
+              "ngspice",
+              "-b",
+              "/tmp/pijl-transient-3lzg9spz/reference.cir"
+            ],
+            "cwd": "/tmp/pijl-transient-3lzg9spz",
+            "deck_sha256": "dc86688e554ebcfff93f86277e4e7896c4e4789a17aecf955a12245d412d4880",
+            "edge_s": 1e-12,
+            "elapsed_s": 3.95750996703282,
+            "errors": [],
+            "event_period_s": 1e-08,
+            "events": [
+              {
+                "D": 0,
+                "GATE": 1,
+                "RESET_B": 1
+              },
+              {
+                "D": 0,
+                "GATE": 0,
+                "RESET_B": 1
+              },
+              {
+                "D": 1,
+                "GATE": 0,
+                "RESET_B": 1
+              },
+              {
+                "D": 1,
+                "GATE": 1,
+                "RESET_B": 1
+              },
+              {
+                "D": 0,
+                "GATE": 0,
+                "RESET_B": 1
+              },
+              {
+                "D": 0,
+                "GATE": 1,
+                "RESET_B": 1
+              }
+            ],
+            "family": "ihp-sg13g2",
+            "initialization": "ordinary-ngspice-operating-point-no-uic-no-user-ic",
+            "inputs": [
+              "D",
+              "GATE",
+              "RESET_B"
+            ],
+            "max_step_s": 5e-10,
+            "model_paths": [
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+            ],
+            "observations": [
+              {
+                "label": "Q",
+                "node": "Q"
+              }
+            ],
+            "output_sha256": "fd2801cf5289051801538c84b7a959901b881682c47d725d15940fb9c3d571ae",
+            "ports": [
+              "Q",
+              "D",
+              "GATE",
+              "RESET_B",
+              "VDD",
+              "VSS"
+            ],
+            "returncode": 0,
+            "sample_offsets_s": [
+              8e-09
+            ],
+            "schema": "pijl-silicon-independent-transient-observations/1",
+            "supply_volts": 1.2,
+            "timed_out": false,
+            "timeout_s": 240,
+            "valid": true
+          },
+          "status": "pass"
+        },
+        {
+          "case": "async-clear",
+          "errors": [],
+          "failed_vectors": 0,
+          "input_vector_count": 5,
+          "mismatch_count": 0,
+          "mismatches": [],
+          "not_run_vectors": 0,
+          "passed_vectors": 5,
+          "reference": {
+            "analysis": "independent-persistent-transient-settled-levels-not-delay-or-waveform",
+            "cell": "sg13g2_dlhrq_1",
+            "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+            "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+            "command": [
+              "ngspice",
+              "-b",
+              "/tmp/pijl-transient-t3o3c7kz/reference.cir"
+            ],
+            "cwd": "/tmp/pijl-transient-t3o3c7kz",
+            "deck_sha256": "07c4b9c908c99439a0bdfa90cfe62e549166f8389c437ff5048d41e93cf72a98",
+            "edge_s": 1e-12,
+            "elapsed_s": 1.0541051420150325,
+            "errors": [],
+            "event_period_s": 1e-08,
+            "events": [
+              {
+                "D": 0,
+                "GATE": 1,
+                "RESET_B": 0
+              },
+              {
+                "D": 0,
+                "GATE": 0,
+                "RESET_B": 0
+              },
+              {
+                "D": 0,
+                "GATE": 0,
+                "RESET_B": 0
+              },
+              {
+                "D": 0,
+                "GATE": 1,
+                "RESET_B": 0
+              },
+              {
+                "D": 0,
+                "GATE": 0,
+                "RESET_B": 0
+              }
+            ],
+            "family": "ihp-sg13g2",
+            "initialization": "ordinary-ngspice-operating-point-no-uic-no-user-ic",
+            "inputs": [
+              "D",
+              "GATE",
+              "RESET_B"
+            ],
+            "max_step_s": 5e-10,
+            "model_paths": [
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+            ],
+            "observations": [
+              {
+                "label": "Q",
+                "node": "Q"
+              }
+            ],
+            "output_sha256": "02d0a2c00381b7920c1799dc3326e2aeb68cfd09a24764fb61e17dd1ff69dae1",
+            "ports": [
+              "Q",
+              "D",
+              "GATE",
+              "RESET_B",
+              "VDD",
+              "VSS"
+            ],
+            "returncode": 0,
+            "sample_offsets_s": [
+              8e-09
+            ],
+            "schema": "pijl-silicon-independent-transient-observations/1",
+            "supply_volts": 1.2,
+            "timed_out": false,
+            "timeout_s": 240,
+            "valid": true
+          },
+          "status": "pass"
+        }
+      ],
+      "cell": "sg13g2_dlhrq_1",
+      "elapsed_s": 5.081792116165161,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "dlhrq",
+      "input_vector_count": 11,
+      "kind": "sequential",
+      "not_run_vectors": 0,
+      "observation_count": 11,
+      "passed_vectors": 11,
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-persistent-transient",
+      "cases": [
+        {
+          "case": "function",
+          "errors": [],
+          "failed_vectors": 0,
+          "input_vector_count": 6,
+          "mismatch_count": 0,
+          "mismatches": [],
+          "not_run_vectors": 0,
+          "passed_vectors": 6,
+          "reference": {
+            "analysis": "independent-persistent-transient-settled-levels-not-delay-or-waveform",
+            "cell": "sg13g2_dllr_1",
+            "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+            "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+            "command": [
+              "ngspice",
+              "-b",
+              "/tmp/pijl-transient-_hy5auwi/reference.cir"
+            ],
+            "cwd": "/tmp/pijl-transient-_hy5auwi",
+            "deck_sha256": "e33c0a7d0fbe9c00e52a829a780eac82af872c3e7d6dab3d119cd8adb4b2918d",
+            "edge_s": 1e-12,
+            "elapsed_s": 0.4649141109548509,
+            "errors": [],
+            "event_period_s": 1e-08,
+            "events": [
+              {
+                "D": 0,
+                "GATE_N": 0,
+                "RESET_B": 1
+              },
+              {
+                "D": 0,
+                "GATE_N": 1,
+                "RESET_B": 1
+              },
+              {
+                "D": 1,
+                "GATE_N": 1,
+                "RESET_B": 1
+              },
+              {
+                "D": 1,
+                "GATE_N": 0,
+                "RESET_B": 1
+              },
+              {
+                "D": 0,
+                "GATE_N": 1,
+                "RESET_B": 1
+              },
+              {
+                "D": 0,
+                "GATE_N": 0,
+                "RESET_B": 1
+              }
+            ],
+            "family": "ihp-sg13g2",
+            "initialization": "ordinary-ngspice-operating-point-no-uic-no-user-ic",
+            "inputs": [
+              "D",
+              "GATE_N",
+              "RESET_B"
+            ],
+            "max_step_s": 5e-10,
+            "model_paths": [
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+            ],
+            "observations": [
+              {
+                "label": "Q",
+                "node": "Q"
+              },
+              {
+                "label": "Q_N",
+                "node": "Q_N"
+              }
+            ],
+            "output_sha256": "88b7c6c5cee33717b4b0f7687c8b2f89aa350a92358b7a204909ad1de12679b8",
+            "ports": [
+              "Q",
+              "Q_N",
+              "D",
+              "GATE_N",
+              "RESET_B",
+              "VDD",
+              "VSS"
+            ],
+            "returncode": 0,
+            "sample_offsets_s": [
+              8e-09
+            ],
+            "schema": "pijl-silicon-independent-transient-observations/1",
+            "supply_volts": 1.2,
+            "timed_out": false,
+            "timeout_s": 240,
+            "valid": true
+          },
+          "status": "pass"
+        },
+        {
+          "case": "async-clear",
+          "errors": [],
+          "failed_vectors": 0,
+          "input_vector_count": 5,
+          "mismatch_count": 0,
+          "mismatches": [],
+          "not_run_vectors": 0,
+          "passed_vectors": 5,
+          "reference": {
+            "analysis": "independent-persistent-transient-settled-levels-not-delay-or-waveform",
+            "cell": "sg13g2_dllr_1",
+            "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+            "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+            "command": [
+              "ngspice",
+              "-b",
+              "/tmp/pijl-transient-hli5izi9/reference.cir"
+            ],
+            "cwd": "/tmp/pijl-transient-hli5izi9",
+            "deck_sha256": "c1dbf917f2b63795a631a89034c215d07a77babd05b25624bf4ba9be258b6c58",
+            "edge_s": 1e-12,
+            "elapsed_s": 0.809206178993918,
+            "errors": [],
+            "event_period_s": 1e-08,
+            "events": [
+              {
+                "D": 0,
+                "GATE_N": 0,
+                "RESET_B": 0
+              },
+              {
+                "D": 0,
+                "GATE_N": 1,
+                "RESET_B": 0
+              },
+              {
+                "D": 0,
+                "GATE_N": 1,
+                "RESET_B": 0
+              },
+              {
+                "D": 0,
+                "GATE_N": 0,
+                "RESET_B": 0
+              },
+              {
+                "D": 0,
+                "GATE_N": 1,
+                "RESET_B": 0
+              }
+            ],
+            "family": "ihp-sg13g2",
+            "initialization": "ordinary-ngspice-operating-point-no-uic-no-user-ic",
+            "inputs": [
+              "D",
+              "GATE_N",
+              "RESET_B"
+            ],
+            "max_step_s": 5e-10,
+            "model_paths": [
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+            ],
+            "observations": [
+              {
+                "label": "Q",
+                "node": "Q"
+              },
+              {
+                "label": "Q_N",
+                "node": "Q_N"
+              }
+            ],
+            "output_sha256": "347d78765751a58c3836e04c3a8ff70eb83615145ba875fc400536dc186a45a8",
+            "ports": [
+              "Q",
+              "Q_N",
+              "D",
+              "GATE_N",
+              "RESET_B",
+              "VDD",
+              "VSS"
+            ],
+            "returncode": 0,
+            "sample_offsets_s": [
+              8e-09
+            ],
+            "schema": "pijl-silicon-independent-transient-observations/1",
+            "supply_volts": 1.2,
+            "timed_out": false,
+            "timeout_s": 240,
+            "valid": true
+          },
+          "status": "pass"
+        }
+      ],
+      "cell": "sg13g2_dllr_1",
+      "elapsed_s": 1.4651517868041992,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "dllr",
+      "input_vector_count": 11,
+      "kind": "sequential",
+      "not_run_vectors": 0,
+      "observation_count": 22,
+      "passed_vectors": 11,
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-persistent-transient",
+      "cases": [
+        {
+          "case": "function",
+          "errors": [],
+          "failed_vectors": 0,
+          "input_vector_count": 6,
+          "mismatch_count": 0,
+          "mismatches": [],
+          "not_run_vectors": 0,
+          "passed_vectors": 6,
+          "reference": {
+            "analysis": "independent-persistent-transient-settled-levels-not-delay-or-waveform",
+            "cell": "sg13g2_dllrq_1",
+            "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+            "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+            "command": [
+              "ngspice",
+              "-b",
+              "/tmp/pijl-transient-8tec3fb8/reference.cir"
+            ],
+            "cwd": "/tmp/pijl-transient-8tec3fb8",
+            "deck_sha256": "51a2f6bc9476b26d4772e5a295919848b2612177c687a6ddb91c9ff01ce17c77",
+            "edge_s": 1e-12,
+            "elapsed_s": 5.665727216983214,
+            "errors": [],
+            "event_period_s": 1e-08,
+            "events": [
+              {
+                "D": 0,
+                "GATE_N": 0,
+                "RESET_B": 1
+              },
+              {
+                "D": 0,
+                "GATE_N": 1,
+                "RESET_B": 1
+              },
+              {
+                "D": 1,
+                "GATE_N": 1,
+                "RESET_B": 1
+              },
+              {
+                "D": 1,
+                "GATE_N": 0,
+                "RESET_B": 1
+              },
+              {
+                "D": 0,
+                "GATE_N": 1,
+                "RESET_B": 1
+              },
+              {
+                "D": 0,
+                "GATE_N": 0,
+                "RESET_B": 1
+              }
+            ],
+            "family": "ihp-sg13g2",
+            "initialization": "ordinary-ngspice-operating-point-no-uic-no-user-ic",
+            "inputs": [
+              "D",
+              "GATE_N",
+              "RESET_B"
+            ],
+            "max_step_s": 5e-10,
+            "model_paths": [
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+            ],
+            "observations": [
+              {
+                "label": "Q",
+                "node": "Q"
+              }
+            ],
+            "output_sha256": "7a2afb30b4db23fc0a3f073a4ed0712d91dc18f33a196ab8b43a648235e9bad4",
+            "ports": [
+              "Q",
+              "D",
+              "GATE_N",
+              "RESET_B",
+              "VDD",
+              "VSS"
+            ],
+            "returncode": 0,
+            "sample_offsets_s": [
+              8e-09
+            ],
+            "schema": "pijl-silicon-independent-transient-observations/1",
+            "supply_volts": 1.2,
+            "timed_out": false,
+            "timeout_s": 240,
+            "valid": true
+          },
+          "status": "pass"
+        },
+        {
+          "case": "async-clear",
+          "errors": [],
+          "failed_vectors": 0,
+          "input_vector_count": 5,
+          "mismatch_count": 0,
+          "mismatches": [],
+          "not_run_vectors": 0,
+          "passed_vectors": 5,
+          "reference": {
+            "analysis": "independent-persistent-transient-settled-levels-not-delay-or-waveform",
+            "cell": "sg13g2_dllrq_1",
+            "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+            "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+            "command": [
+              "ngspice",
+              "-b",
+              "/tmp/pijl-transient-sgp7btc3/reference.cir"
+            ],
+            "cwd": "/tmp/pijl-transient-sgp7btc3",
+            "deck_sha256": "a584110958bac32dcb69b03e495cf7b8e255da42d95d1dc6776d0879069cf8b3",
+            "edge_s": 1e-12,
+            "elapsed_s": 3.4404387190006673,
+            "errors": [],
+            "event_period_s": 1e-08,
+            "events": [
+              {
+                "D": 0,
+                "GATE_N": 0,
+                "RESET_B": 0
+              },
+              {
+                "D": 0,
+                "GATE_N": 1,
+                "RESET_B": 0
+              },
+              {
+                "D": 0,
+                "GATE_N": 1,
+                "RESET_B": 0
+              },
+              {
+                "D": 0,
+                "GATE_N": 0,
+                "RESET_B": 0
+              },
+              {
+                "D": 0,
+                "GATE_N": 1,
+                "RESET_B": 0
+              }
+            ],
+            "family": "ihp-sg13g2",
+            "initialization": "ordinary-ngspice-operating-point-no-uic-no-user-ic",
+            "inputs": [
+              "D",
+              "GATE_N",
+              "RESET_B"
+            ],
+            "max_step_s": 5e-10,
+            "model_paths": [
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+            ],
+            "observations": [
+              {
+                "label": "Q",
+                "node": "Q"
+              }
+            ],
+            "output_sha256": "d2631a225f355a2368f3e12285514b4ee27455d7620d9bbbbcb2ee1f6250b05b",
+            "ports": [
+              "Q",
+              "D",
+              "GATE_N",
+              "RESET_B",
+              "VDD",
+              "VSS"
+            ],
+            "returncode": 0,
+            "sample_offsets_s": [
+              8e-09
+            ],
+            "schema": "pijl-silicon-independent-transient-observations/1",
+            "supply_volts": 1.2,
+            "timed_out": false,
+            "timeout_s": 240,
+            "valid": true
+          },
+          "status": "pass"
+        }
+      ],
+      "cell": "sg13g2_dllrq_1",
+      "elapsed_s": 9.211116790771484,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "dllrq",
+      "input_vector_count": 11,
+      "kind": "sequential",
+      "not_run_vectors": 0,
+      "observation_count": 11,
+      "passed_vectors": 11,
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 2,
+      "cell": "sg13g2_dlygate4sd1_1",
+      "elapsed_s": 1.497147560119629,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "dlygate4sd1",
+      "input_vector_count": 2,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 2,
+      "passed_vectors": 2,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sg13g2_dlygate4sd1_1",
+        "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+        "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-2cazvt7h/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "8ebaa6f14e9641dbda9c153276d54df54d5d8205aa2a69a71a3edd949aa80610",
+        "errors": [],
+        "family": "ihp-sg13g2",
+        "inputs": [
+          "A"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "4b332e8832eb5d009d9046f9f50215b5e587f1a9aa3fd6bfb01bab64abe62e66",
+        "ports": [
+          "X",
+          "A",
+          "VDD",
+          "VSS"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.2,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0
+          },
+          {
+            "A": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 2,
+      "cell": "sg13g2_dlygate4sd2_1",
+      "elapsed_s": 3.0489258766174316,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "dlygate4sd2",
+      "input_vector_count": 2,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 2,
+      "passed_vectors": 2,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sg13g2_dlygate4sd2_1",
+        "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+        "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-hzsg_f2w/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "73641d3a510e025e2739a9d545dd9d723f232c1216b2a74e1c105bd5db29d402",
+        "errors": [],
+        "family": "ihp-sg13g2",
+        "inputs": [
+          "A"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "ddd51be1aeb86aab70849948aecfa4f9692bed65456cc12df1e288aa8e0e4703",
+        "ports": [
+          "X",
+          "A",
+          "VDD",
+          "VSS"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.2,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0
+          },
+          {
+            "A": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 2,
+      "cell": "sg13g2_dlygate4sd3_1",
+      "elapsed_s": 0.48796677589416504,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "dlygate4sd3",
+      "input_vector_count": 2,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 2,
+      "passed_vectors": 2,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sg13g2_dlygate4sd3_1",
+        "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+        "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-tkzk697u/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "991f3092c246a1091d5077a116cc5e9ff6059e5d857389b6120693b033250311",
+        "errors": [],
+        "family": "ihp-sg13g2",
+        "inputs": [
+          "A"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "a8b6415b174e192758616f997287e1ceaa2e9fc03f02a6c0a673ca43c61b39f9",
+        "ports": [
+          "X",
+          "A",
+          "VDD",
+          "VSS"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.2,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0
+          },
+          {
+            "A": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 4,
+      "cell": "sg13g2_ebufn_2",
+      "elapsed_s": 0.5854358673095703,
+      "errors": [],
+      "failed_vectors": 2,
+      "family": "ebufn",
+      "input_vector_count": 4,
+      "kind": "combinational",
+      "mismatch_count": 2,
+      "mismatches": [
+        {
+          "index": 1,
+          "inputs": {
+            "A": 0,
+            "TE_B": 1
+          },
+          "observations": {
+            "Z": {
+              "matches": false,
+              "reference_level": "X",
+              "reference_volts": 0.5988431,
+              "source": "floating",
+              "strength": 0.0,
+              "switch": "Z"
+            }
+          }
+        },
+        {
+          "index": 3,
+          "inputs": {
+            "A": 1,
+            "TE_B": 1
+          },
+          "observations": {
+            "Z": {
+              "matches": false,
+              "reference_level": "1",
+              "reference_volts": 1.092349,
+              "source": "floating",
+              "strength": 0.0,
+              "switch": "Z"
+            }
+          }
+        }
+      ],
+      "not_run_vectors": 0,
+      "observation_count": 4,
+      "passed_vectors": 2,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sg13g2_ebufn_2",
+        "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+        "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-_rqmb546/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "995963ec839d7e0c4d9da8d04636a5a65975ff217461add9bf8702e18cbd3fba",
+        "errors": [],
+        "family": "ihp-sg13g2",
+        "inputs": [
+          "A",
+          "TE_B"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+        ],
+        "observations": [
+          {
+            "label": "Z",
+            "node": "Z"
+          }
+        ],
+        "output_sha256": "96c8e57727bf1b8f841e8f6d223d4c07852afe2cd551433d0e90fc9ad32f4270",
+        "ports": [
+          "Z",
+          "A",
+          "TE_B",
+          "VDD",
+          "VSS"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.2,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0,
+            "TE_B": 0
+          },
+          {
+            "A": 0,
+            "TE_B": 1
+          },
+          {
+            "A": 1,
+            "TE_B": 0
+          },
+          {
+            "A": 1,
+            "TE_B": 1
+          }
+        ]
+      },
+      "status": "fail"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 4,
+      "cell": "sg13g2_einvn_2",
+      "elapsed_s": 2.117950677871704,
+      "errors": [],
+      "failed_vectors": 2,
+      "family": "einvn",
+      "input_vector_count": 4,
+      "kind": "combinational",
+      "mismatch_count": 2,
+      "mismatches": [
+        {
+          "index": 1,
+          "inputs": {
+            "A": 0,
+            "TE_B": 1
+          },
+          "observations": {
+            "Z": {
+              "matches": false,
+              "reference_level": "1",
+              "reference_volts": 1.092349,
+              "source": "floating",
+              "strength": 0.0,
+              "switch": "Z"
+            }
+          }
+        },
+        {
+          "index": 3,
+          "inputs": {
+            "A": 1,
+            "TE_B": 1
+          },
+          "observations": {
+            "Z": {
+              "matches": false,
+              "reference_level": "X",
+              "reference_volts": 0.5988434,
+              "source": "floating",
+              "strength": 0.0,
+              "switch": "Z"
+            }
+          }
+        }
+      ],
+      "not_run_vectors": 0,
+      "observation_count": 4,
+      "passed_vectors": 2,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sg13g2_einvn_2",
+        "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+        "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-dzqx_6a4/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "8d6a3987e9470d7121dca86326927afa677aa15f43db9e8f16ee9729a38ed5e2",
+        "errors": [],
+        "family": "ihp-sg13g2",
+        "inputs": [
+          "A",
+          "TE_B"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+        ],
+        "observations": [
+          {
+            "label": "Z",
+            "node": "Z"
+          }
+        ],
+        "output_sha256": "68e2047d27dc206e0219972a77c8f15afab9b8834ece1a5c02026cd8db1d522e",
+        "ports": [
+          "Z",
+          "A",
+          "TE_B",
+          "VDD",
+          "VSS"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.2,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0,
+            "TE_B": 0
+          },
+          {
+            "A": 0,
+            "TE_B": 1
+          },
+          {
+            "A": 1,
+            "TE_B": 0
+          },
+          {
+            "A": 1,
+            "TE_B": 1
+          }
+        ]
+      },
+      "status": "fail"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 2,
+      "cell": "sg13g2_inv_1",
+      "elapsed_s": 1.3352713584899902,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "inv",
+      "input_vector_count": 2,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 2,
+      "passed_vectors": 2,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sg13g2_inv_1",
+        "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+        "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-j21his5d/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "292e40032eef8749f781e4c7dcc2d94a993fcf367c542deb694033cc67fb6df2",
+        "errors": [],
+        "family": "ihp-sg13g2",
+        "inputs": [
+          "A"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+        ],
+        "observations": [
+          {
+            "label": "Y",
+            "node": "Y"
+          }
+        ],
+        "output_sha256": "b8fc023c1b52f62e3e8683ebcc683014a32f99cade46837db8446dc3cc09520b",
+        "ports": [
+          "Y",
+          "A",
+          "VDD",
+          "VSS"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.2,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0
+          },
+          {
+            "A": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-persistent-transient",
+      "cases": [
+        {
+          "case": "function",
+          "errors": [],
+          "failed_vectors": 1,
+          "input_vector_count": 5,
+          "mismatch_count": 1,
+          "mismatches": [
+            {
+              "event": 2,
+              "pin": "GCLK",
+              "reference_level": "1",
+              "reference_volts": 1.206297,
+              "switch": "0",
+              "time_s": 2.8e-08
+            }
+          ],
+          "not_run_vectors": 0,
+          "passed_vectors": 4,
+          "reference": {
+            "analysis": "independent-persistent-transient-settled-levels-not-delay-or-waveform",
+            "cell": "sg13g2_lgcp_1",
+            "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+            "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+            "command": [
+              "ngspice",
+              "-b",
+              "/tmp/pijl-transient-645_jyl1/reference.cir"
+            ],
+            "cwd": "/tmp/pijl-transient-645_jyl1",
+            "deck_sha256": "1707eb193dec3b722eb0f3e98a29f120c900f699de7d45c480700e1f2604863e",
+            "edge_s": 1e-12,
+            "elapsed_s": 3.849073761026375,
+            "errors": [],
+            "event_period_s": 1e-08,
+            "events": [
+              {
+                "CLK": 0,
+                "GATE": 0
+              },
+              {
+                "CLK": 0,
+                "GATE": 1
+              },
+              {
+                "CLK": 1,
+                "GATE": 0
+              },
+              {
+                "CLK": 0,
+                "GATE": 0
+              },
+              {
+                "CLK": 1,
+                "GATE": 0
+              }
+            ],
+            "family": "ihp-sg13g2",
+            "initialization": "ordinary-ngspice-operating-point-no-uic-no-user-ic",
+            "inputs": [
+              "CLK",
+              "GATE"
+            ],
+            "max_step_s": 5e-10,
+            "model_paths": [
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+            ],
+            "observations": [
+              {
+                "label": "GCLK",
+                "node": "GCLK"
+              }
+            ],
+            "output_sha256": "3df24b941f2266b65ea555e91ea2ed2219e3a5a23356b0a1b5e7265381730025",
+            "ports": [
+              "GCLK",
+              "CLK",
+              "GATE",
+              "VDD",
+              "VSS"
+            ],
+            "returncode": 0,
+            "sample_offsets_s": [
+              8e-09
+            ],
+            "schema": "pijl-silicon-independent-transient-observations/1",
+            "supply_volts": 1.2,
+            "timed_out": false,
+            "timeout_s": 240,
+            "valid": true
+          },
+          "status": "fail"
+        }
+      ],
+      "cell": "sg13g2_lgcp_1",
+      "elapsed_s": 3.967369794845581,
+      "errors": [],
+      "failed_vectors": 1,
+      "family": "lgcp",
+      "input_vector_count": 5,
+      "kind": "sequential",
+      "not_run_vectors": 0,
+      "observation_count": 5,
+      "passed_vectors": 4,
+      "status": "fail"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 8,
+      "cell": "sg13g2_mux2_1",
+      "elapsed_s": 1.0603618621826172,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "mux2",
+      "input_vector_count": 8,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 8,
+      "passed_vectors": 8,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sg13g2_mux2_1",
+        "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+        "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-5jnlr2j5/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "f5ae32e7aa4666906ddc81a9ea33b3d3086add04969484578db36ca8fdcbd313",
+        "errors": [],
+        "family": "ihp-sg13g2",
+        "inputs": [
+          "A0",
+          "A1",
+          "S"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "2e0a186ce7ec326ad403fa54b82cde0412b3b0b9c915adc92417fa7364cae563",
+        "ports": [
+          "X",
+          "A0",
+          "A1",
+          "S",
+          "VDD",
+          "VSS"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.2,
+        "valid": true,
+        "vectors": [
+          {
+            "A0": 0,
+            "A1": 0,
+            "S": 0
+          },
+          {
+            "A0": 0,
+            "A1": 0,
+            "S": 1
+          },
+          {
+            "A0": 0,
+            "A1": 1,
+            "S": 0
+          },
+          {
+            "A0": 0,
+            "A1": 1,
+            "S": 1
+          },
+          {
+            "A0": 1,
+            "A1": 0,
+            "S": 0
+          },
+          {
+            "A0": 1,
+            "A1": 0,
+            "S": 1
+          },
+          {
+            "A0": 1,
+            "A1": 1,
+            "S": 0
+          },
+          {
+            "A0": 1,
+            "A1": 1,
+            "S": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 64,
+      "cell": "sg13g2_mux4_1",
+      "elapsed_s": 17.3272967338562,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "mux4",
+      "input_vector_count": 64,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 64,
+      "passed_vectors": 64,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sg13g2_mux4_1",
+        "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+        "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-eqj32kb2/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "18d63ccdaab9a5199591de6d7424e18695961e2d7ce98a048145dc8b378262dc",
+        "errors": [],
+        "family": "ihp-sg13g2",
+        "inputs": [
+          "A0",
+          "A1",
+          "A2",
+          "A3",
+          "S0",
+          "S1"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "0709ace443554fc36501d5e60e219cf4d64b7ef3dcc8f9e778adcfde0fd323d4",
+        "ports": [
+          "X",
+          "A0",
+          "A1",
+          "A2",
+          "A3",
+          "S0",
+          "S1",
+          "VDD",
+          "VSS"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.2,
+        "valid": true,
+        "vectors": [
+          {
+            "A0": 0,
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "S0": 0,
+            "S1": 0
+          },
+          {
+            "A0": 0,
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "S0": 0,
+            "S1": 1
+          },
+          {
+            "A0": 0,
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "S0": 1,
+            "S1": 0
+          },
+          {
+            "A0": 0,
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "S0": 1,
+            "S1": 1
+          },
+          {
+            "A0": 0,
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "S0": 0,
+            "S1": 0
+          },
+          {
+            "A0": 0,
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "S0": 0,
+            "S1": 1
+          },
+          {
+            "A0": 0,
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "S0": 1,
+            "S1": 0
+          },
+          {
+            "A0": 0,
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "S0": 1,
+            "S1": 1
+          },
+          {
+            "A0": 0,
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "S0": 0,
+            "S1": 0
+          },
+          {
+            "A0": 0,
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "S0": 0,
+            "S1": 1
+          },
+          {
+            "A0": 0,
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "S0": 1,
+            "S1": 0
+          },
+          {
+            "A0": 0,
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "S0": 1,
+            "S1": 1
+          },
+          {
+            "A0": 0,
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "S0": 0,
+            "S1": 0
+          },
+          {
+            "A0": 0,
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "S0": 0,
+            "S1": 1
+          },
+          {
+            "A0": 0,
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "S0": 1,
+            "S1": 0
+          },
+          {
+            "A0": 0,
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "S0": 1,
+            "S1": 1
+          },
+          {
+            "A0": 0,
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "S0": 0,
+            "S1": 0
+          },
+          {
+            "A0": 0,
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "S0": 0,
+            "S1": 1
+          },
+          {
+            "A0": 0,
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "S0": 1,
+            "S1": 0
+          },
+          {
+            "A0": 0,
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "S0": 1,
+            "S1": 1
+          },
+          {
+            "A0": 0,
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "S0": 0,
+            "S1": 0
+          },
+          {
+            "A0": 0,
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "S0": 0,
+            "S1": 1
+          },
+          {
+            "A0": 0,
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "S0": 1,
+            "S1": 0
+          },
+          {
+            "A0": 0,
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "S0": 1,
+            "S1": 1
+          },
+          {
+            "A0": 0,
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "S0": 0,
+            "S1": 0
+          },
+          {
+            "A0": 0,
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "S0": 0,
+            "S1": 1
+          },
+          {
+            "A0": 0,
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "S0": 1,
+            "S1": 0
+          },
+          {
+            "A0": 0,
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "S0": 1,
+            "S1": 1
+          },
+          {
+            "A0": 0,
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "S0": 0,
+            "S1": 0
+          },
+          {
+            "A0": 0,
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "S0": 0,
+            "S1": 1
+          },
+          {
+            "A0": 0,
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "S0": 1,
+            "S1": 0
+          },
+          {
+            "A0": 0,
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "S0": 1,
+            "S1": 1
+          },
+          {
+            "A0": 1,
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "S0": 0,
+            "S1": 0
+          },
+          {
+            "A0": 1,
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "S0": 0,
+            "S1": 1
+          },
+          {
+            "A0": 1,
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "S0": 1,
+            "S1": 0
+          },
+          {
+            "A0": 1,
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "S0": 1,
+            "S1": 1
+          },
+          {
+            "A0": 1,
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "S0": 0,
+            "S1": 0
+          },
+          {
+            "A0": 1,
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "S0": 0,
+            "S1": 1
+          },
+          {
+            "A0": 1,
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "S0": 1,
+            "S1": 0
+          },
+          {
+            "A0": 1,
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "S0": 1,
+            "S1": 1
+          },
+          {
+            "A0": 1,
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "S0": 0,
+            "S1": 0
+          },
+          {
+            "A0": 1,
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "S0": 0,
+            "S1": 1
+          },
+          {
+            "A0": 1,
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "S0": 1,
+            "S1": 0
+          },
+          {
+            "A0": 1,
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "S0": 1,
+            "S1": 1
+          },
+          {
+            "A0": 1,
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "S0": 0,
+            "S1": 0
+          },
+          {
+            "A0": 1,
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "S0": 0,
+            "S1": 1
+          },
+          {
+            "A0": 1,
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "S0": 1,
+            "S1": 0
+          },
+          {
+            "A0": 1,
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "S0": 1,
+            "S1": 1
+          },
+          {
+            "A0": 1,
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "S0": 0,
+            "S1": 0
+          },
+          {
+            "A0": 1,
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "S0": 0,
+            "S1": 1
+          },
+          {
+            "A0": 1,
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "S0": 1,
+            "S1": 0
+          },
+          {
+            "A0": 1,
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "S0": 1,
+            "S1": 1
+          },
+          {
+            "A0": 1,
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "S0": 0,
+            "S1": 0
+          },
+          {
+            "A0": 1,
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "S0": 0,
+            "S1": 1
+          },
+          {
+            "A0": 1,
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "S0": 1,
+            "S1": 0
+          },
+          {
+            "A0": 1,
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "S0": 1,
+            "S1": 1
+          },
+          {
+            "A0": 1,
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "S0": 0,
+            "S1": 0
+          },
+          {
+            "A0": 1,
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "S0": 0,
+            "S1": 1
+          },
+          {
+            "A0": 1,
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "S0": 1,
+            "S1": 0
+          },
+          {
+            "A0": 1,
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "S0": 1,
+            "S1": 1
+          },
+          {
+            "A0": 1,
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "S0": 0,
+            "S1": 0
+          },
+          {
+            "A0": 1,
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "S0": 0,
+            "S1": 1
+          },
+          {
+            "A0": 1,
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "S0": 1,
+            "S1": 0
+          },
+          {
+            "A0": 1,
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "S0": 1,
+            "S1": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 4,
+      "cell": "sg13g2_nand2_1",
+      "elapsed_s": 1.1962547302246094,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "nand2",
+      "input_vector_count": 4,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 4,
+      "passed_vectors": 4,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sg13g2_nand2_1",
+        "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+        "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-wswnkuui/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "20f723046a2a840cb7252c25c8b48a666f6685cca22d7f7f3708e8f173aa962b",
+        "errors": [],
+        "family": "ihp-sg13g2",
+        "inputs": [
+          "A",
+          "B"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+        ],
+        "observations": [
+          {
+            "label": "Y",
+            "node": "Y"
+          }
+        ],
+        "output_sha256": "dc492b6d973ea46040e4194e89ab5054eb597009c6c890c1a2928beee2cd00b3",
+        "ports": [
+          "Y",
+          "A",
+          "B",
+          "VDD",
+          "VSS"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.2,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0,
+            "B": 0
+          },
+          {
+            "A": 0,
+            "B": 1
+          },
+          {
+            "A": 1,
+            "B": 0
+          },
+          {
+            "A": 1,
+            "B": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 4,
+      "cell": "sg13g2_nand2b_1",
+      "elapsed_s": 0.7408530712127686,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "nand2b",
+      "input_vector_count": 4,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 4,
+      "passed_vectors": 4,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sg13g2_nand2b_1",
+        "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+        "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-x_4c5vw1/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "2258993a4635c2ad6283da916d6936f18f3d97b4a97b146b38de88e6162786f8",
+        "errors": [],
+        "family": "ihp-sg13g2",
+        "inputs": [
+          "A_N",
+          "B"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+        ],
+        "observations": [
+          {
+            "label": "Y",
+            "node": "Y"
+          }
+        ],
+        "output_sha256": "85469acc8ca6edfa38a7f8f696a71181f2bf6039980cc21271a0db2476864062",
+        "ports": [
+          "Y",
+          "A_N",
+          "B",
+          "VDD",
+          "VSS"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.2,
+        "valid": true,
+        "vectors": [
+          {
+            "A_N": 0,
+            "B": 0
+          },
+          {
+            "A_N": 0,
+            "B": 1
+          },
+          {
+            "A_N": 1,
+            "B": 0
+          },
+          {
+            "A_N": 1,
+            "B": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 8,
+      "cell": "sg13g2_nand3_1",
+      "elapsed_s": 1.6715805530548096,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "nand3",
+      "input_vector_count": 8,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 8,
+      "passed_vectors": 8,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sg13g2_nand3_1",
+        "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+        "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-u9ulpr6c/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "e088ea2505b7100d36252c2b910499b9403704b3840037d4186969efb0b76e41",
+        "errors": [],
+        "family": "ihp-sg13g2",
+        "inputs": [
+          "A",
+          "B",
+          "C"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+        ],
+        "observations": [
+          {
+            "label": "Y",
+            "node": "Y"
+          }
+        ],
+        "output_sha256": "164bac821c03f907e01b2eb6ef698df5cb628b2ac9b35bc01096086523ca3c07",
+        "ports": [
+          "Y",
+          "A",
+          "B",
+          "C",
+          "VDD",
+          "VSS"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.2,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0,
+            "B": 0,
+            "C": 0
+          },
+          {
+            "A": 0,
+            "B": 0,
+            "C": 1
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 0
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 1
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 0
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 1
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 0
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 8,
+      "cell": "sg13g2_nand3b_1",
+      "elapsed_s": 4.157452821731567,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "nand3b",
+      "input_vector_count": 8,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 8,
+      "passed_vectors": 8,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sg13g2_nand3b_1",
+        "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+        "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-mvbhal_k/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "e2e5930af7d4c8dae042e836233365414843b42ab0d3a7b53cca83dfee668fe6",
+        "errors": [],
+        "family": "ihp-sg13g2",
+        "inputs": [
+          "A_N",
+          "B",
+          "C"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+        ],
+        "observations": [
+          {
+            "label": "Y",
+            "node": "Y"
+          }
+        ],
+        "output_sha256": "2eef5117b975d7d189d4d30f53bafcce556eddc5b8cb5ec1985028ff6d155300",
+        "ports": [
+          "Y",
+          "A_N",
+          "B",
+          "C",
+          "VDD",
+          "VSS"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.2,
+        "valid": true,
+        "vectors": [
+          {
+            "A_N": 0,
+            "B": 0,
+            "C": 0
+          },
+          {
+            "A_N": 0,
+            "B": 0,
+            "C": 1
+          },
+          {
+            "A_N": 0,
+            "B": 1,
+            "C": 0
+          },
+          {
+            "A_N": 0,
+            "B": 1,
+            "C": 1
+          },
+          {
+            "A_N": 1,
+            "B": 0,
+            "C": 0
+          },
+          {
+            "A_N": 1,
+            "B": 0,
+            "C": 1
+          },
+          {
+            "A_N": 1,
+            "B": 1,
+            "C": 0
+          },
+          {
+            "A_N": 1,
+            "B": 1,
+            "C": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 16,
+      "cell": "sg13g2_nand4_1",
+      "elapsed_s": 4.286652088165283,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "nand4",
+      "input_vector_count": 16,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 16,
+      "passed_vectors": 16,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sg13g2_nand4_1",
+        "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+        "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-7mpccq1h/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "05409cfe0c50daf0a007644bb36ea509679dc4045438f2bf4619ef8825c209fa",
+        "errors": [],
+        "family": "ihp-sg13g2",
+        "inputs": [
+          "A",
+          "B",
+          "C",
+          "D"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+        ],
+        "observations": [
+          {
+            "label": "Y",
+            "node": "Y"
+          }
+        ],
+        "output_sha256": "968914b2c2fdba28fc01fcb38ef816dbef8febc9f48be7d9a9ddba767c10954b",
+        "ports": [
+          "Y",
+          "A",
+          "B",
+          "C",
+          "D",
+          "VDD",
+          "VSS"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.2,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0,
+            "B": 0,
+            "C": 0,
+            "D": 0
+          },
+          {
+            "A": 0,
+            "B": 0,
+            "C": 0,
+            "D": 1
+          },
+          {
+            "A": 0,
+            "B": 0,
+            "C": 1,
+            "D": 0
+          },
+          {
+            "A": 0,
+            "B": 0,
+            "C": 1,
+            "D": 1
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 0,
+            "D": 0
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 0,
+            "D": 1
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 1,
+            "D": 0
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 1,
+            "D": 1
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 0,
+            "D": 0
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 0,
+            "D": 1
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 1,
+            "D": 0
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 1,
+            "D": 1
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 0,
+            "D": 0
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 0,
+            "D": 1
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 1,
+            "D": 0
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 1,
+            "D": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 4,
+      "cell": "sg13g2_nor2_1",
+      "elapsed_s": 1.059462070465088,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "nor2",
+      "input_vector_count": 4,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 4,
+      "passed_vectors": 4,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sg13g2_nor2_1",
+        "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+        "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-l0irrrzb/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "37d54d2e57554086c5a61c8a7b25b74f624024ba30620a36de7aa70adc80b72c",
+        "errors": [],
+        "family": "ihp-sg13g2",
+        "inputs": [
+          "A",
+          "B"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+        ],
+        "observations": [
+          {
+            "label": "Y",
+            "node": "Y"
+          }
+        ],
+        "output_sha256": "ff2950f3c45bb61713b3479f907ebd5b723f7aa7fbfcbb418159abf5d642d443",
+        "ports": [
+          "Y",
+          "A",
+          "B",
+          "VDD",
+          "VSS"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.2,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0,
+            "B": 0
+          },
+          {
+            "A": 0,
+            "B": 1
+          },
+          {
+            "A": 1,
+            "B": 0
+          },
+          {
+            "A": 1,
+            "B": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 4,
+      "cell": "sg13g2_nor2b_1",
+      "elapsed_s": 0.253338098526001,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "nor2b",
+      "input_vector_count": 4,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 4,
+      "passed_vectors": 4,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sg13g2_nor2b_1",
+        "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+        "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-w6x7myll/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "a2ee8324f30fcc604193ff076a60e57cf1a05b09497d7cedc0dcb5e65e675274",
+        "errors": [],
+        "family": "ihp-sg13g2",
+        "inputs": [
+          "A",
+          "B_N"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+        ],
+        "observations": [
+          {
+            "label": "Y",
+            "node": "Y"
+          }
+        ],
+        "output_sha256": "57fc8e1b28dbf3c775b56549e9b3f4f93c8002fa79486bbe3f66dbafb3297eb4",
+        "ports": [
+          "Y",
+          "A",
+          "B_N",
+          "VDD",
+          "VSS"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.2,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0,
+            "B_N": 0
+          },
+          {
+            "A": 0,
+            "B_N": 1
+          },
+          {
+            "A": 1,
+            "B_N": 0
+          },
+          {
+            "A": 1,
+            "B_N": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 8,
+      "cell": "sg13g2_nor3_1",
+      "elapsed_s": 3.6050238609313965,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "nor3",
+      "input_vector_count": 8,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 8,
+      "passed_vectors": 8,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sg13g2_nor3_1",
+        "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+        "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-inby7g1o/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "c54f091219601f76b0b3cedd5505d5b2c2c56427edec862c7d3d3907f121009e",
+        "errors": [],
+        "family": "ihp-sg13g2",
+        "inputs": [
+          "A",
+          "B",
+          "C"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+        ],
+        "observations": [
+          {
+            "label": "Y",
+            "node": "Y"
+          }
+        ],
+        "output_sha256": "b9e8edab88fa9a21a5bac948cab6757b353128aa569af4c74e180be8321ed7b5",
+        "ports": [
+          "Y",
+          "A",
+          "B",
+          "C",
+          "VDD",
+          "VSS"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.2,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0,
+            "B": 0,
+            "C": 0
+          },
+          {
+            "A": 0,
+            "B": 0,
+            "C": 1
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 0
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 1
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 0
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 1
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 0
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 16,
+      "cell": "sg13g2_nor4_1",
+      "elapsed_s": 2.3348305225372314,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "nor4",
+      "input_vector_count": 16,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 16,
+      "passed_vectors": 16,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sg13g2_nor4_1",
+        "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+        "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-y9mzwgq_/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "3777622fd230db5bb3526d591659e6dd87551c4bb31e4223494380c13a772b2c",
+        "errors": [],
+        "family": "ihp-sg13g2",
+        "inputs": [
+          "A",
+          "B",
+          "C",
+          "D"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+        ],
+        "observations": [
+          {
+            "label": "Y",
+            "node": "Y"
+          }
+        ],
+        "output_sha256": "e03542feb8414cdf9739465ada2341fd4f2c8df284106e7f3dca35254ba2dea6",
+        "ports": [
+          "Y",
+          "A",
+          "B",
+          "C",
+          "D",
+          "VDD",
+          "VSS"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.2,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0,
+            "B": 0,
+            "C": 0,
+            "D": 0
+          },
+          {
+            "A": 0,
+            "B": 0,
+            "C": 0,
+            "D": 1
+          },
+          {
+            "A": 0,
+            "B": 0,
+            "C": 1,
+            "D": 0
+          },
+          {
+            "A": 0,
+            "B": 0,
+            "C": 1,
+            "D": 1
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 0,
+            "D": 0
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 0,
+            "D": 1
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 1,
+            "D": 0
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 1,
+            "D": 1
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 0,
+            "D": 0
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 0,
+            "D": 1
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 1,
+            "D": 0
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 1,
+            "D": 1
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 0,
+            "D": 0
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 0,
+            "D": 1
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 1,
+            "D": 0
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 1,
+            "D": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 8,
+      "cell": "sg13g2_o21ai_1",
+      "elapsed_s": 3.1371383666992188,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "o21ai",
+      "input_vector_count": 8,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 8,
+      "passed_vectors": 8,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sg13g2_o21ai_1",
+        "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+        "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-rv9jtk9g/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "daf0d96e3ea60473b7002045dfba22a50264e6a257238d90ec3697df8796e4e8",
+        "errors": [],
+        "family": "ihp-sg13g2",
+        "inputs": [
+          "A1",
+          "A2",
+          "B1"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+        ],
+        "observations": [
+          {
+            "label": "Y",
+            "node": "Y"
+          }
+        ],
+        "output_sha256": "e92b65a7c94b9625aaa8aeb752cbf2a87a527ceb1961035edbeb86417695fd3f",
+        "ports": [
+          "Y",
+          "A1",
+          "A2",
+          "B1",
+          "VDD",
+          "VSS"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.2,
+        "valid": true,
+        "vectors": [
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 4,
+      "cell": "sg13g2_or2_1",
+      "elapsed_s": 2.0860707759857178,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "or2",
+      "input_vector_count": 4,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 4,
+      "passed_vectors": 4,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sg13g2_or2_1",
+        "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+        "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-71gs1402/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "eb75d0b32fcfd54cc775f5246e0343afadcf0d598013af5b06aa3bc7bdb67bce",
+        "errors": [],
+        "family": "ihp-sg13g2",
+        "inputs": [
+          "A",
+          "B"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "5adc72857aa0e6813ae7bbfb75773dbb23d2ebe934573813daa22726974f6b6f",
+        "ports": [
+          "X",
+          "A",
+          "B",
+          "VDD",
+          "VSS"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.2,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0,
+            "B": 0
+          },
+          {
+            "A": 0,
+            "B": 1
+          },
+          {
+            "A": 1,
+            "B": 0
+          },
+          {
+            "A": 1,
+            "B": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 8,
+      "cell": "sg13g2_or3_1",
+      "elapsed_s": 2.1276416778564453,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "or3",
+      "input_vector_count": 8,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 8,
+      "passed_vectors": 8,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sg13g2_or3_1",
+        "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+        "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-7mha6enc/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "e71f266665ce64031b117019d12c9de40d64270c1296b3359d14269d68d78500",
+        "errors": [],
+        "family": "ihp-sg13g2",
+        "inputs": [
+          "A",
+          "B",
+          "C"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "a9b46414886eee2cd6e281d5356f835379d69260ce5e018112c238a5e9c635cb",
+        "ports": [
+          "X",
+          "A",
+          "B",
+          "C",
+          "VDD",
+          "VSS"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.2,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0,
+            "B": 0,
+            "C": 0
+          },
+          {
+            "A": 0,
+            "B": 0,
+            "C": 1
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 0
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 1
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 0
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 1
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 0
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 16,
+      "cell": "sg13g2_or4_1",
+      "elapsed_s": 3.787081003189087,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "or4",
+      "input_vector_count": 16,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 16,
+      "passed_vectors": 16,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sg13g2_or4_1",
+        "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+        "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-z2h7naiy/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "2cdc2cf663ae231dffde7de9d7682969adde03370a3ac63d8d4fc88a91368e83",
+        "errors": [],
+        "family": "ihp-sg13g2",
+        "inputs": [
+          "A",
+          "B",
+          "C",
+          "D"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "480ceff19ab7c42f8cf9d5eda8b96a59d67d18b4a20df9500b315e69a1bff56d",
+        "ports": [
+          "X",
+          "A",
+          "B",
+          "C",
+          "D",
+          "VDD",
+          "VSS"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.2,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0,
+            "B": 0,
+            "C": 0,
+            "D": 0
+          },
+          {
+            "A": 0,
+            "B": 0,
+            "C": 0,
+            "D": 1
+          },
+          {
+            "A": 0,
+            "B": 0,
+            "C": 1,
+            "D": 0
+          },
+          {
+            "A": 0,
+            "B": 0,
+            "C": 1,
+            "D": 1
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 0,
+            "D": 0
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 0,
+            "D": 1
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 1,
+            "D": 0
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 1,
+            "D": 1
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 0,
+            "D": 0
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 0,
+            "D": 1
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 1,
+            "D": 0
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 1,
+            "D": 1
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 0,
+            "D": 0
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 0,
+            "D": 1
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 1,
+            "D": 0
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 1,
+            "D": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-persistent-transient",
+      "cases": [
+        {
+          "case": "function",
+          "errors": [],
+          "failed_vectors": 1,
+          "input_vector_count": 6,
+          "mismatch_count": 2,
+          "mismatches": [
+            {
+              "event": 0,
+              "pin": "Q",
+              "reference_level": "0",
+              "reference_volts": 6.032125e-08,
+              "switch": "X",
+              "time_s": 8e-09
+            },
+            {
+              "event": 0,
+              "pin": "Q_N",
+              "reference_level": "1",
+              "reference_volts": 1.2,
+              "switch": "X",
+              "time_s": 8e-09
+            }
+          ],
+          "not_run_vectors": 0,
+          "passed_vectors": 5,
+          "reference": {
+            "analysis": "independent-persistent-transient-settled-levels-not-delay-or-waveform",
+            "cell": "sg13g2_sdfbbp_1",
+            "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+            "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+            "command": [
+              "ngspice",
+              "-b",
+              "/tmp/pijl-transient-svminoi7/reference.cir"
+            ],
+            "cwd": "/tmp/pijl-transient-svminoi7",
+            "deck_sha256": "204cc1f9d72098406b8f0d3c131789df02d79c356b84341558b03441b94f6b53",
+            "edge_s": 1e-12,
+            "elapsed_s": 6.294443723047152,
+            "errors": [],
+            "event_period_s": 1e-08,
+            "events": [
+              {
+                "CLK": 0,
+                "D": 0,
+                "RESET_B": 1,
+                "SCD": 0,
+                "SCE": 0,
+                "SET_B": 1
+              },
+              {
+                "CLK": 1,
+                "D": 0,
+                "RESET_B": 1,
+                "SCD": 0,
+                "SCE": 0,
+                "SET_B": 1
+              },
+              {
+                "CLK": 0,
+                "D": 1,
+                "RESET_B": 1,
+                "SCD": 1,
+                "SCE": 1,
+                "SET_B": 1
+              },
+              {
+                "CLK": 1,
+                "D": 1,
+                "RESET_B": 1,
+                "SCD": 1,
+                "SCE": 1,
+                "SET_B": 1
+              },
+              {
+                "CLK": 0,
+                "D": 0,
+                "RESET_B": 1,
+                "SCD": 0,
+                "SCE": 0,
+                "SET_B": 1
+              },
+              {
+                "CLK": 1,
+                "D": 0,
+                "RESET_B": 1,
+                "SCD": 0,
+                "SCE": 0,
+                "SET_B": 1
+              }
+            ],
+            "family": "ihp-sg13g2",
+            "initialization": "ordinary-ngspice-operating-point-no-uic-no-user-ic",
+            "inputs": [
+              "CLK",
+              "D",
+              "RESET_B",
+              "SCD",
+              "SCE",
+              "SET_B"
+            ],
+            "max_step_s": 5e-10,
+            "model_paths": [
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+            ],
+            "observations": [
+              {
+                "label": "Q",
+                "node": "Q"
+              },
+              {
+                "label": "Q_N",
+                "node": "Q_N"
+              }
+            ],
+            "output_sha256": "cdd1ba5ab3b63dce1ad5e8f0ec324a6501792427178c730b190f136bd5f8561e",
+            "ports": [
+              "Q",
+              "Q_N",
+              "CLK",
+              "D",
+              "RESET_B",
+              "SCD",
+              "SCE",
+              "SET_B",
+              "VDD",
+              "VSS"
+            ],
+            "returncode": 0,
+            "sample_offsets_s": [
+              8e-09
+            ],
+            "schema": "pijl-silicon-independent-transient-observations/1",
+            "supply_volts": 1.2,
+            "timed_out": false,
+            "timeout_s": 240,
+            "valid": true
+          },
+          "status": "fail"
+        },
+        {
+          "case": "async-clear",
+          "errors": [],
+          "failed_vectors": 0,
+          "input_vector_count": 5,
+          "mismatch_count": 0,
+          "mismatches": [],
+          "not_run_vectors": 0,
+          "passed_vectors": 5,
+          "reference": {
+            "analysis": "independent-persistent-transient-settled-levels-not-delay-or-waveform",
+            "cell": "sg13g2_sdfbbp_1",
+            "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+            "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+            "command": [
+              "ngspice",
+              "-b",
+              "/tmp/pijl-transient-wmjl3h3x/reference.cir"
+            ],
+            "cwd": "/tmp/pijl-transient-wmjl3h3x",
+            "deck_sha256": "cef93099bd7e27a1b83bd25fe60ce589ed3ff15cccd584dc50b5f222fb90d6d8",
+            "edge_s": 1e-12,
+            "elapsed_s": 6.703663581982255,
+            "errors": [],
+            "event_period_s": 1e-08,
+            "events": [
+              {
+                "CLK": 0,
+                "D": 0,
+                "RESET_B": 0,
+                "SCD": 0,
+                "SCE": 0,
+                "SET_B": 1
+              },
+              {
+                "CLK": 1,
+                "D": 0,
+                "RESET_B": 0,
+                "SCD": 0,
+                "SCE": 0,
+                "SET_B": 1
+              },
+              {
+                "CLK": 0,
+                "D": 0,
+                "RESET_B": 0,
+                "SCD": 0,
+                "SCE": 0,
+                "SET_B": 1
+              },
+              {
+                "CLK": 1,
+                "D": 0,
+                "RESET_B": 0,
+                "SCD": 0,
+                "SCE": 0,
+                "SET_B": 1
+              },
+              {
+                "CLK": 0,
+                "D": 0,
+                "RESET_B": 0,
+                "SCD": 0,
+                "SCE": 0,
+                "SET_B": 1
+              }
+            ],
+            "family": "ihp-sg13g2",
+            "initialization": "ordinary-ngspice-operating-point-no-uic-no-user-ic",
+            "inputs": [
+              "CLK",
+              "D",
+              "RESET_B",
+              "SCD",
+              "SCE",
+              "SET_B"
+            ],
+            "max_step_s": 5e-10,
+            "model_paths": [
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+            ],
+            "observations": [
+              {
+                "label": "Q",
+                "node": "Q"
+              },
+              {
+                "label": "Q_N",
+                "node": "Q_N"
+              }
+            ],
+            "output_sha256": "eb950f78234e0a4471665c36e88457c106797910735fef6569ad5e93d7ce409a",
+            "ports": [
+              "Q",
+              "Q_N",
+              "CLK",
+              "D",
+              "RESET_B",
+              "SCD",
+              "SCE",
+              "SET_B",
+              "VDD",
+              "VSS"
+            ],
+            "returncode": 0,
+            "sample_offsets_s": [
+              8e-09
+            ],
+            "schema": "pijl-silicon-independent-transient-observations/1",
+            "supply_volts": 1.2,
+            "timed_out": false,
+            "timeout_s": 240,
+            "valid": true
+          },
+          "status": "pass"
+        },
+        {
+          "case": "async-preset",
+          "errors": [],
+          "failed_vectors": 0,
+          "input_vector_count": 5,
+          "mismatch_count": 0,
+          "mismatches": [],
+          "not_run_vectors": 0,
+          "passed_vectors": 5,
+          "reference": {
+            "analysis": "independent-persistent-transient-settled-levels-not-delay-or-waveform",
+            "cell": "sg13g2_sdfbbp_1",
+            "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+            "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+            "command": [
+              "ngspice",
+              "-b",
+              "/tmp/pijl-transient-4n3ipaon/reference.cir"
+            ],
+            "cwd": "/tmp/pijl-transient-4n3ipaon",
+            "deck_sha256": "5e662665d1fbfc537b4549f9484987265cd6cfde52870d7cc8b402e792c76bcf",
+            "edge_s": 1e-12,
+            "elapsed_s": 3.4866466390085407,
+            "errors": [],
+            "event_period_s": 1e-08,
+            "events": [
+              {
+                "CLK": 0,
+                "D": 0,
+                "RESET_B": 1,
+                "SCD": 0,
+                "SCE": 0,
+                "SET_B": 0
+              },
+              {
+                "CLK": 1,
+                "D": 0,
+                "RESET_B": 1,
+                "SCD": 0,
+                "SCE": 0,
+                "SET_B": 0
+              },
+              {
+                "CLK": 0,
+                "D": 0,
+                "RESET_B": 1,
+                "SCD": 0,
+                "SCE": 0,
+                "SET_B": 0
+              },
+              {
+                "CLK": 1,
+                "D": 0,
+                "RESET_B": 1,
+                "SCD": 0,
+                "SCE": 0,
+                "SET_B": 0
+              },
+              {
+                "CLK": 0,
+                "D": 0,
+                "RESET_B": 1,
+                "SCD": 0,
+                "SCE": 0,
+                "SET_B": 0
+              }
+            ],
+            "family": "ihp-sg13g2",
+            "initialization": "ordinary-ngspice-operating-point-no-uic-no-user-ic",
+            "inputs": [
+              "CLK",
+              "D",
+              "RESET_B",
+              "SCD",
+              "SCE",
+              "SET_B"
+            ],
+            "max_step_s": 5e-10,
+            "model_paths": [
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+            ],
+            "observations": [
+              {
+                "label": "Q",
+                "node": "Q"
+              },
+              {
+                "label": "Q_N",
+                "node": "Q_N"
+              }
+            ],
+            "output_sha256": "9de79593510770cd61fc1d4baeb66f0e59e9d02a2794d23eef6beca9740d7e45",
+            "ports": [
+              "Q",
+              "Q_N",
+              "CLK",
+              "D",
+              "RESET_B",
+              "SCD",
+              "SCE",
+              "SET_B",
+              "VDD",
+              "VSS"
+            ],
+            "returncode": 0,
+            "sample_offsets_s": [
+              8e-09
+            ],
+            "schema": "pijl-silicon-independent-transient-observations/1",
+            "supply_volts": 1.2,
+            "timed_out": false,
+            "timeout_s": 240,
+            "valid": true
+          },
+          "status": "pass"
+        }
+      ],
+      "cell": "sg13g2_sdfbbp_1",
+      "elapsed_s": 21.367130517959595,
+      "errors": [],
+      "failed_vectors": 1,
+      "family": "sdfbbp",
+      "input_vector_count": 16,
+      "kind": "sequential",
+      "not_run_vectors": 0,
+      "observation_count": 32,
+      "passed_vectors": 15,
+      "status": "fail"
+    },
+    {
+      "analysis": "independent-ngspice-persistent-transient",
+      "cases": [
+        {
+          "case": "function",
+          "errors": [],
+          "failed_vectors": 1,
+          "input_vector_count": 6,
+          "mismatch_count": 2,
+          "mismatches": [
+            {
+              "event": 0,
+              "pin": "Q",
+              "reference_level": "1",
+              "reference_volts": 1.2,
+              "switch": "X",
+              "time_s": 8e-09
+            },
+            {
+              "event": 0,
+              "pin": "Q_N",
+              "reference_level": "0",
+              "reference_volts": 6.032251e-08,
+              "switch": "X",
+              "time_s": 8e-09
+            }
+          ],
+          "not_run_vectors": 0,
+          "passed_vectors": 5,
+          "reference": {
+            "analysis": "independent-persistent-transient-settled-levels-not-delay-or-waveform",
+            "cell": "sg13g2_sdfrbp_1",
+            "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+            "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+            "command": [
+              "ngspice",
+              "-b",
+              "/tmp/pijl-transient-xl70z7m4/reference.cir"
+            ],
+            "cwd": "/tmp/pijl-transient-xl70z7m4",
+            "deck_sha256": "4dc21fd9d1127fc33a04443b050350b191978581a0e7e8fcf6663facbcdfac46",
+            "edge_s": 1e-12,
+            "elapsed_s": 8.873223520000465,
+            "errors": [],
+            "event_period_s": 1e-08,
+            "events": [
+              {
+                "CLK": 0,
+                "D": 0,
+                "RESET_B": 1,
+                "SCD": 0,
+                "SCE": 0
+              },
+              {
+                "CLK": 1,
+                "D": 0,
+                "RESET_B": 1,
+                "SCD": 0,
+                "SCE": 0
+              },
+              {
+                "CLK": 0,
+                "D": 1,
+                "RESET_B": 1,
+                "SCD": 1,
+                "SCE": 1
+              },
+              {
+                "CLK": 1,
+                "D": 1,
+                "RESET_B": 1,
+                "SCD": 1,
+                "SCE": 1
+              },
+              {
+                "CLK": 0,
+                "D": 0,
+                "RESET_B": 1,
+                "SCD": 0,
+                "SCE": 0
+              },
+              {
+                "CLK": 1,
+                "D": 0,
+                "RESET_B": 1,
+                "SCD": 0,
+                "SCE": 0
+              }
+            ],
+            "family": "ihp-sg13g2",
+            "initialization": "ordinary-ngspice-operating-point-no-uic-no-user-ic",
+            "inputs": [
+              "CLK",
+              "D",
+              "RESET_B",
+              "SCD",
+              "SCE"
+            ],
+            "max_step_s": 5e-10,
+            "model_paths": [
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+            ],
+            "observations": [
+              {
+                "label": "Q",
+                "node": "Q"
+              },
+              {
+                "label": "Q_N",
+                "node": "Q_N"
+              }
+            ],
+            "output_sha256": "28fbf84bb85f0b9d35f1190d7c743e1cde210b6aaf02c815209b00d83158299d",
+            "ports": [
+              "Q",
+              "Q_N",
+              "CLK",
+              "D",
+              "RESET_B",
+              "SCD",
+              "SCE",
+              "VDD",
+              "VSS"
+            ],
+            "returncode": 0,
+            "sample_offsets_s": [
+              8e-09
+            ],
+            "schema": "pijl-silicon-independent-transient-observations/1",
+            "supply_volts": 1.2,
+            "timed_out": false,
+            "timeout_s": 240,
+            "valid": true
+          },
+          "status": "fail"
+        },
+        {
+          "case": "async-clear",
+          "errors": [],
+          "failed_vectors": 0,
+          "input_vector_count": 5,
+          "mismatch_count": 0,
+          "mismatches": [],
+          "not_run_vectors": 0,
+          "passed_vectors": 5,
+          "reference": {
+            "analysis": "independent-persistent-transient-settled-levels-not-delay-or-waveform",
+            "cell": "sg13g2_sdfrbp_1",
+            "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+            "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+            "command": [
+              "ngspice",
+              "-b",
+              "/tmp/pijl-transient-rjo9zsed/reference.cir"
+            ],
+            "cwd": "/tmp/pijl-transient-rjo9zsed",
+            "deck_sha256": "7f763a19a7953e1fa22c0028f2f0a3fef08033ef612d57990de92bb5f2509c26",
+            "edge_s": 1e-12,
+            "elapsed_s": 4.114050312957261,
+            "errors": [],
+            "event_period_s": 1e-08,
+            "events": [
+              {
+                "CLK": 0,
+                "D": 0,
+                "RESET_B": 0,
+                "SCD": 0,
+                "SCE": 0
+              },
+              {
+                "CLK": 1,
+                "D": 0,
+                "RESET_B": 0,
+                "SCD": 0,
+                "SCE": 0
+              },
+              {
+                "CLK": 0,
+                "D": 0,
+                "RESET_B": 0,
+                "SCD": 0,
+                "SCE": 0
+              },
+              {
+                "CLK": 1,
+                "D": 0,
+                "RESET_B": 0,
+                "SCD": 0,
+                "SCE": 0
+              },
+              {
+                "CLK": 0,
+                "D": 0,
+                "RESET_B": 0,
+                "SCD": 0,
+                "SCE": 0
+              }
+            ],
+            "family": "ihp-sg13g2",
+            "initialization": "ordinary-ngspice-operating-point-no-uic-no-user-ic",
+            "inputs": [
+              "CLK",
+              "D",
+              "RESET_B",
+              "SCD",
+              "SCE"
+            ],
+            "max_step_s": 5e-10,
+            "model_paths": [
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+            ],
+            "observations": [
+              {
+                "label": "Q",
+                "node": "Q"
+              },
+              {
+                "label": "Q_N",
+                "node": "Q_N"
+              }
+            ],
+            "output_sha256": "52bda42f00f17eb0479ee801a623aef4ce3b73b076ef8df4c744a4025fc948b4",
+            "ports": [
+              "Q",
+              "Q_N",
+              "CLK",
+              "D",
+              "RESET_B",
+              "SCD",
+              "SCE",
+              "VDD",
+              "VSS"
+            ],
+            "returncode": 0,
+            "sample_offsets_s": [
+              8e-09
+            ],
+            "schema": "pijl-silicon-independent-transient-observations/1",
+            "supply_volts": 1.2,
+            "timed_out": false,
+            "timeout_s": 240,
+            "valid": true
+          },
+          "status": "pass"
+        }
+      ],
+      "cell": "sg13g2_sdfrbp_1",
+      "elapsed_s": 18.655491590499878,
+      "errors": [],
+      "failed_vectors": 1,
+      "family": "sdfrbp",
+      "input_vector_count": 11,
+      "kind": "sequential",
+      "not_run_vectors": 0,
+      "observation_count": 22,
+      "passed_vectors": 10,
+      "status": "fail"
+    },
+    {
+      "analysis": "independent-ngspice-persistent-transient",
+      "cases": [
+        {
+          "case": "function",
+          "errors": [],
+          "failed_vectors": 1,
+          "input_vector_count": 6,
+          "mismatch_count": 1,
+          "mismatches": [
+            {
+              "event": 0,
+              "pin": "Q",
+              "reference_level": "1",
+              "reference_volts": 1.2,
+              "switch": "X",
+              "time_s": 8e-09
+            }
+          ],
+          "not_run_vectors": 0,
+          "passed_vectors": 5,
+          "reference": {
+            "analysis": "independent-persistent-transient-settled-levels-not-delay-or-waveform",
+            "cell": "sg13g2_sdfrbpq_1",
+            "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+            "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+            "command": [
+              "ngspice",
+              "-b",
+              "/tmp/pijl-transient-vlujfid1/reference.cir"
+            ],
+            "cwd": "/tmp/pijl-transient-vlujfid1",
+            "deck_sha256": "8831c8cb7d0fd3074f6596e55215e104ba688b0cf689d90cb6b05118d9086a48",
+            "edge_s": 1e-12,
+            "elapsed_s": 8.81185124500189,
+            "errors": [],
+            "event_period_s": 1e-08,
+            "events": [
+              {
+                "CLK": 0,
+                "D": 0,
+                "RESET_B": 1,
+                "SCD": 0,
+                "SCE": 0
+              },
+              {
+                "CLK": 1,
+                "D": 0,
+                "RESET_B": 1,
+                "SCD": 0,
+                "SCE": 0
+              },
+              {
+                "CLK": 0,
+                "D": 1,
+                "RESET_B": 1,
+                "SCD": 1,
+                "SCE": 1
+              },
+              {
+                "CLK": 1,
+                "D": 1,
+                "RESET_B": 1,
+                "SCD": 1,
+                "SCE": 1
+              },
+              {
+                "CLK": 0,
+                "D": 0,
+                "RESET_B": 1,
+                "SCD": 0,
+                "SCE": 0
+              },
+              {
+                "CLK": 1,
+                "D": 0,
+                "RESET_B": 1,
+                "SCD": 0,
+                "SCE": 0
+              }
+            ],
+            "family": "ihp-sg13g2",
+            "initialization": "ordinary-ngspice-operating-point-no-uic-no-user-ic",
+            "inputs": [
+              "CLK",
+              "D",
+              "RESET_B",
+              "SCD",
+              "SCE"
+            ],
+            "max_step_s": 5e-10,
+            "model_paths": [
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+            ],
+            "observations": [
+              {
+                "label": "Q",
+                "node": "Q"
+              }
+            ],
+            "output_sha256": "e2d7aff62ac767ab2b4043d9fffd49a3d5ae75b0954fa227402aba318f32e8e4",
+            "ports": [
+              "Q",
+              "CLK",
+              "D",
+              "RESET_B",
+              "SCD",
+              "SCE",
+              "VDD",
+              "VSS"
+            ],
+            "returncode": 0,
+            "sample_offsets_s": [
+              8e-09
+            ],
+            "schema": "pijl-silicon-independent-transient-observations/1",
+            "supply_volts": 1.2,
+            "timed_out": false,
+            "timeout_s": 240,
+            "valid": true
+          },
+          "status": "fail"
+        },
+        {
+          "case": "async-clear",
+          "errors": [],
+          "failed_vectors": 0,
+          "input_vector_count": 5,
+          "mismatch_count": 0,
+          "mismatches": [],
+          "not_run_vectors": 0,
+          "passed_vectors": 5,
+          "reference": {
+            "analysis": "independent-persistent-transient-settled-levels-not-delay-or-waveform",
+            "cell": "sg13g2_sdfrbpq_1",
+            "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+            "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+            "command": [
+              "ngspice",
+              "-b",
+              "/tmp/pijl-transient-qj0izl1v/reference.cir"
+            ],
+            "cwd": "/tmp/pijl-transient-qj0izl1v",
+            "deck_sha256": "ec077b9b9c7ee07ba8599c7d1a05be39a9d74e03661a9138906520b89119606f",
+            "edge_s": 1e-12,
+            "elapsed_s": 4.627330871997401,
+            "errors": [],
+            "event_period_s": 1e-08,
+            "events": [
+              {
+                "CLK": 0,
+                "D": 0,
+                "RESET_B": 0,
+                "SCD": 0,
+                "SCE": 0
+              },
+              {
+                "CLK": 1,
+                "D": 0,
+                "RESET_B": 0,
+                "SCD": 0,
+                "SCE": 0
+              },
+              {
+                "CLK": 0,
+                "D": 0,
+                "RESET_B": 0,
+                "SCD": 0,
+                "SCE": 0
+              },
+              {
+                "CLK": 1,
+                "D": 0,
+                "RESET_B": 0,
+                "SCD": 0,
+                "SCE": 0
+              },
+              {
+                "CLK": 0,
+                "D": 0,
+                "RESET_B": 0,
+                "SCD": 0,
+                "SCE": 0
+              }
+            ],
+            "family": "ihp-sg13g2",
+            "initialization": "ordinary-ngspice-operating-point-no-uic-no-user-ic",
+            "inputs": [
+              "CLK",
+              "D",
+              "RESET_B",
+              "SCD",
+              "SCE"
+            ],
+            "max_step_s": 5e-10,
+            "model_paths": [
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+            ],
+            "observations": [
+              {
+                "label": "Q",
+                "node": "Q"
+              }
+            ],
+            "output_sha256": "f440669eb6127577ab438cf791c9a9a953d80cf3838c6e68ce8bde27175fb515",
+            "ports": [
+              "Q",
+              "CLK",
+              "D",
+              "RESET_B",
+              "SCD",
+              "SCE",
+              "VDD",
+              "VSS"
+            ],
+            "returncode": 0,
+            "sample_offsets_s": [
+              8e-09
+            ],
+            "schema": "pijl-silicon-independent-transient-observations/1",
+            "supply_volts": 1.2,
+            "timed_out": false,
+            "timeout_s": 240,
+            "valid": true
+          },
+          "status": "pass"
+        }
+      ],
+      "cell": "sg13g2_sdfrbpq_1",
+      "elapsed_s": 17.50459599494934,
+      "errors": [],
+      "failed_vectors": 1,
+      "family": "sdfrbpq",
+      "input_vector_count": 11,
+      "kind": "sequential",
+      "not_run_vectors": 0,
+      "observation_count": 11,
+      "passed_vectors": 10,
+      "status": "fail"
+    },
+    {
+      "analysis": "independent-ngspice-persistent-transient",
+      "cases": [
+        {
+          "case": "function",
+          "errors": [],
+          "failed_vectors": 1,
+          "input_vector_count": 5,
+          "mismatch_count": 1,
+          "mismatches": [
+            {
+              "event": 2,
+              "pin": "GCLK",
+              "reference_level": "1",
+              "reference_volts": 1.208507,
+              "switch": "0",
+              "time_s": 2.8e-08
+            }
+          ],
+          "not_run_vectors": 0,
+          "passed_vectors": 4,
+          "reference": {
+            "analysis": "independent-persistent-transient-settled-levels-not-delay-or-waveform",
+            "cell": "sg13g2_slgcp_1",
+            "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+            "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+            "command": [
+              "ngspice",
+              "-b",
+              "/tmp/pijl-transient-ojwwyow1/reference.cir"
+            ],
+            "cwd": "/tmp/pijl-transient-ojwwyow1",
+            "deck_sha256": "3eb3b8e16d0c48e86927784891c4c2e7c94c9c84ea85bfbfc4c85bb77a66a6f5",
+            "edge_s": 1e-12,
+            "elapsed_s": 2.565715219010599,
+            "errors": [],
+            "event_period_s": 1e-08,
+            "events": [
+              {
+                "CLK": 0,
+                "GATE": 0,
+                "SCE": 0
+              },
+              {
+                "CLK": 0,
+                "GATE": 0,
+                "SCE": 1
+              },
+              {
+                "CLK": 1,
+                "GATE": 0,
+                "SCE": 0
+              },
+              {
+                "CLK": 0,
+                "GATE": 0,
+                "SCE": 0
+              },
+              {
+                "CLK": 1,
+                "GATE": 0,
+                "SCE": 0
+              }
+            ],
+            "family": "ihp-sg13g2",
+            "initialization": "ordinary-ngspice-operating-point-no-uic-no-user-ic",
+            "inputs": [
+              "CLK",
+              "GATE",
+              "SCE"
+            ],
+            "max_step_s": 5e-10,
+            "model_paths": [
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+              "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+            ],
+            "observations": [
+              {
+                "label": "GCLK",
+                "node": "GCLK"
+              }
+            ],
+            "output_sha256": "5bf1f7a4b05c2aff95ec644c98fcc00f5e0850ebb2eb7b29c86f763bdd79083e",
+            "ports": [
+              "GCLK",
+              "CLK",
+              "GATE",
+              "SCE",
+              "VDD",
+              "VSS"
+            ],
+            "returncode": 0,
+            "sample_offsets_s": [
+              8e-09
+            ],
+            "schema": "pijl-silicon-independent-transient-observations/1",
+            "supply_volts": 1.2,
+            "timed_out": false,
+            "timeout_s": 240,
+            "valid": true
+          },
+          "status": "fail"
+        }
+      ],
+      "cell": "sg13g2_slgcp_1",
+      "elapsed_s": 2.727598190307617,
+      "errors": [],
+      "failed_vectors": 1,
+      "family": "slgcp",
+      "input_vector_count": 5,
+      "kind": "sequential",
+      "not_run_vectors": 0,
+      "observation_count": 5,
+      "passed_vectors": 4,
+      "status": "fail"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "cell": "sg13g2_tiehi",
+      "elapsed_s": 1.8756630420684814,
+      "errors": [
+        "ValueError: at least one unique input pin is required"
+      ],
+      "failed_vectors": 0,
+      "family": "tiehi",
+      "input_vector_count": 1,
+      "kind": "combinational",
+      "not_run_vectors": 1,
+      "observation_count": 1,
+      "passed_vectors": 0,
+      "status": "not-run",
+      "traceback": "Traceback (most recent call last):\n  File \"/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-sim-9cdd/packages/pijl-silicon/src/pijl_silicon/sim/.external-work/run_external.py\", line 24, in comb_one\n    ref=dc_reference(ROOT,pdk,cell,inputs,vectors,observations,evidence=raw)\n  File \"/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-sim-9cdd/packages/pijl-silicon/oracle/ngspice_cell_dc.py\", line 232, in reference\n    deck, metadata = make_deck(root, family, cell, inputs, vectors, observations, vdd, osdi_root)\n                     ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-sim-9cdd/packages/pijl-silicon/oracle/ngspice_cell_dc.py\", line 90, in make_deck\n    raise ValueError(\"at least one unique input pin is required\")\nValueError: at least one unique input pin is required\n"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "cell": "sg13g2_tielo",
+      "elapsed_s": 0.07479333877563477,
+      "errors": [
+        "ValueError: at least one unique input pin is required"
+      ],
+      "failed_vectors": 0,
+      "family": "tielo",
+      "input_vector_count": 1,
+      "kind": "combinational",
+      "not_run_vectors": 1,
+      "observation_count": 1,
+      "passed_vectors": 0,
+      "status": "not-run",
+      "traceback": "Traceback (most recent call last):\n  File \"/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-sim-9cdd/packages/pijl-silicon/src/pijl_silicon/sim/.external-work/run_external.py\", line 24, in comb_one\n    ref=dc_reference(ROOT,pdk,cell,inputs,vectors,observations,evidence=raw)\n  File \"/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-sim-9cdd/packages/pijl-silicon/oracle/ngspice_cell_dc.py\", line 232, in reference\n    deck, metadata = make_deck(root, family, cell, inputs, vectors, observations, vdd, osdi_root)\n                     ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-sim-9cdd/packages/pijl-silicon/oracle/ngspice_cell_dc.py\", line 90, in make_deck\n    raise ValueError(\"at least one unique input pin is required\")\nValueError: at least one unique input pin is required\n"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 4,
+      "cell": "sg13g2_xnor2_1",
+      "elapsed_s": 5.259418964385986,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "xnor2",
+      "input_vector_count": 4,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 4,
+      "passed_vectors": 4,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sg13g2_xnor2_1",
+        "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+        "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-umq3z_8h/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "1f23aa8d42d97445efa7336f2f1ca5a6893508f7628347c8dbf31cd08664e989",
+        "errors": [],
+        "family": "ihp-sg13g2",
+        "inputs": [
+          "A",
+          "B"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+        ],
+        "observations": [
+          {
+            "label": "Y",
+            "node": "Y"
+          }
+        ],
+        "output_sha256": "e81138f319af5c14ca13793699348d021a937821a925360bfd17ae649629951b",
+        "ports": [
+          "Y",
+          "A",
+          "B",
+          "VDD",
+          "VSS"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.2,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0,
+            "B": 0
+          },
+          {
+            "A": 0,
+            "B": 1
+          },
+          {
+            "A": 1,
+            "B": 0
+          },
+          {
+            "A": 1,
+            "B": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 4,
+      "cell": "sg13g2_xor2_1",
+      "elapsed_s": 5.324358940124512,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "xor2",
+      "input_vector_count": 4,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 4,
+      "passed_vectors": 4,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sg13g2_xor2_1",
+        "cell_spice": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.ref/sg13g2_stdcell/spice/sg13g2_stdcell.spice",
+        "cell_spice_sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-ma9ucv89/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "9a8e03ccac8906427c8c0f53c7117f2863e2ba3884ad889b150967e57bfac962",
+        "errors": [],
+        "family": "ihp-sg13g2",
+        "inputs": [
+          "A",
+          "B"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib",
+          "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "c42487feb280bf801f136a9bc66595d4b174d8cb1c5e0e1e28a9188e758c2181",
+        "ports": [
+          "X",
+          "A",
+          "B",
+          "VDD",
+          "VSS"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.2,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0,
+            "B": 0
+          },
+          {
+            "A": 0,
+            "B": 1
+          },
+          {
+            "A": 1,
+            "B": 0
+          },
+          {
+            "A": 1,
+            "B": 1
+          }
+        ]
+      },
+      "status": "pass"
+    }
+  ],
+  "family_count": 45,
+  "input_vector_count": 420,
+  "mode": "combinational",
+  "not_run_families": 3,
+  "not_run_vectors": 34,
+  "passed_families": 33,
+  "passed_vectors": 375,
+  "pdk": "ihp-sg13g2",
+  "schema": "pijl-silicon-independent-ngspice-family-matrix-evidence/1",
+  "selection": "minimum-drive-per-generated-family",
+  "source_liberty_summary": {
+    "failed_families": 0,
+    "families": 45,
+    "initialization_vectors": 42,
+    "passed_families": 45,
+    "skipped": 0,
+    "vectors": 378
+  },
+  "source_matrix": "src/pijl_silicon/sim/.external-work/ihp-sg13g2-combinational.json",
+  "source_matrix_sha256": "529cd0578f87e4c8e7eaf4cab1cfbf32cdbffd423e53ff2dbd0c6fd8fd21000c",
+  "thresholds": "0.2*VDD below low; 0.8*VDD above high; unchanged existing comparator"
+}
