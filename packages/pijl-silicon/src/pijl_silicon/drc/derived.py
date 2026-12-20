@@ -397,6 +397,8 @@ class DerivedLayerResolver:
         self.contacts = magic_contacts(tech_text)
         self.aliases = magic_aliases(tech_text)
         self.magic_type_names = _parse_magic_type_names(tech_text)
+        from ..pdk.gds_adapter import magic_type_planes
+        self.magic_type_planes = magic_type_planes(tech_text)
         self.output_identities = _parse_calma(calma_text, "cifoutput")
         self.raw_identities = _parse_calma(cifin_text, "cifinput", spec.style)
         self.wildcard_sources = {name for name, identity in self.raw_identities.items()
@@ -737,6 +739,7 @@ class DerivedLayerResolver:
         clone.contact_cif_sources = self.contact_cif_sources
         clone.aliases = self.aliases
         clone.magic_type_names = self.magic_type_names
+        clone.magic_type_planes = self.magic_type_planes
         clone.raw_identities = self.raw_identities
         clone.wildcard_sources = self.wildcard_sources
         clone.gds_type_aliases = self.gds_type_aliases
@@ -1590,6 +1593,63 @@ class DerivedLayerResolver:
                                          for rect in parse_rects(self.evaluate(name)))
         return result
 
+    def spacing_cookie_metadata(self, selector: str,
+                                other_selector: str = "") -> dict[str, Any]:
+        """Return Magic type identity and plane groups for spacing cookies.
+
+        DRCtech.c generates ordered pairs of distinct Magic *types*, not
+        distinct CIF/GDS aliases.  ``metal1``, ``m1`` and ``met1`` therefore
+        carry one identity; source and target groups remain distinct even
+        when their selectors overlap.
+        """
+        assert selector
+        groups = self.spacing_paint_tiles(selector, other_selector)
+        if other_selector:
+            groups = {**groups, **self.spacing_paint_tiles(other_selector)}
+        definition = {name: item for name in self.definitions for item in self.definition_sequences.get(name, [])}
+        aliases: dict[str, str] = {}
+        for name, residue in definition.items():
+            if residue not in groups:
+                continue
+            aliases[residue] = residue
+            for raw_name in residue.sources:
+                aliases[raw_name.split("=")[-1]] = residue
+            for synonym in self.type_synonyms.get(residue, ()):
+                aliases[synonym] = residue
+            for alias, canonical in self.gds_type_aliases.items():
+                if canonical == name:
+                    aliases[alias] = name
+        for name, residue in self.type_synonyms.items():
+            if name in groups and any(part in aliases for part in residue):
+                aliases[name] = aliases[next(part for part in residue if part in aliases)]
+        # CALMA/GDS spellings are source identities for the same Magic type;
+        # unlike Magic's internal mcon/via1 residues they do not create a
+        # second cookie.  Prefer the canonical mN name when present.
+        for name in list(groups):
+            if name in self.type_synonyms:
+                continue
+            for canonical, synonyms in self.type_synonyms.items():
+                if name in synonyms and canonical in groups:
+                    aliases[name] = canonical
+        planes = self.magic_type_planes
+        ordered: list[str] = []
+        for name in (*groups, *aliases.values()):
+            if name not in ordered:
+                ordered.append(name)
+        type_names = {name: index for index, name in enumerate(ordered)}
+        plane_names = {name: index for index, name in enumerate(sorted(
+            {plane for value in planes.values() for plane in value}))}
+        payload = {
+            "source": [sorted(self.expand(name)) for name in selector.split(",")],
+            "target": ([sorted(self.expand(name)) for name in other_selector.split(",")]
+                       if other_selector else []),
+            "aliases": aliases,
+            "types": {name: [type_names.get(name, -1),
+                              sorted(plane_names[plane] for plane in planes.get(name, ()))]
+                      for name in set(groups) | set(aliases)},
+        }
+        return {"__magic_spacing_cookies__": payload}
+
     def resolve_deck(self, deck: Any, *, allow_unused: bool = False) -> DrcLayerMapping:
         self._paint_magic_contacts()
         selectors = sorted({selector for rule in deck.rules for selector in rule.layers})
@@ -1614,6 +1674,21 @@ class DerivedLayerResolver:
                     key = "__spacing_paint_tiles__:" + json.dumps(
                         [selector, name], separators=(",", ":"))
                     result.area_tiles[key] = parse_rects(rects)
+            for rule in deck.rules:
+                if (rule.kind == "spacing" and rule.qualifier == "touching_ok"
+                        and len(rule.layers) == 2):
+                    key = "__magic_spacing_cookies__:" + json.dumps(
+                        list(rule.layers), separators=(",", ":"))
+                    metadata = json.dumps(self.spacing_cookie_metadata(
+                        rule.layers[0], rule.layers[1])["__magic_spacing_cookies__"],
+                        sort_keys=True, separators=(",", ":")).encode("utf-8")
+                    # Rectangle transport normalizes columns, so retain a
+                    # nonzero sentinel in the first column and carry three
+                    # payload bytes per row.  All values remain positive.
+                    metadata += bytes((-len(metadata)) % 3)
+                    rows = [(1, *(byte + 1 for byte in metadata[offset:offset + 3]))
+                            for offset in range(0, len(metadata), 3)]
+                    result.area_tiles[key] = np.asarray(rows, dtype=np.int64).reshape(-1, 4)
         # CIF ``mask-hints NAME`` creates a DRC-visible property plane.  It is
         # not a rule operand, so force evaluation of every CIF declaration.
         # A declared hint must come from its source directive, never from an

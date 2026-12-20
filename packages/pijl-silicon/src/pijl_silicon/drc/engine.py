@@ -47,6 +47,15 @@ class DrcLayerMapping(UserDict[str, Any]):
         self.area_tiles = auxiliary
         self.paint_tiles = {selector: {name: parse_rects(rects) for name, rects in tiles.items()}
                             for selector, tiles in {**transported, **(paint_tiles or {})}.items()}
+        cookie_prefix = "__magic_spacing_cookies__:"
+        self.spacing_cookies: dict[tuple[str, str], dict[str, Any]] = {}
+        for key in tuple(auxiliary):
+            if not key.startswith(cookie_prefix):
+                continue
+            selectors = json.loads(key[len(cookie_prefix):])
+            encoded = auxiliary.pop(key)
+            raw = (np.asarray(encoded, dtype=np.int64)[:, 1:] - 1).astype(np.uint8).tobytes()
+            self.spacing_cookies[tuple(selectors)] = json.loads(raw.rstrip(b"\0"))
 
 
 @dataclass(frozen=True)
@@ -694,6 +703,182 @@ def _selector_overlap(a: np.ndarray, b: np.ndarray) -> np.ndarray:
 # tile type, and ordinary unequal-set spacing cookies are FORWARD/REVERSE with
 # BOTHCORNERS (OUTSIDE belongs to exact-presence rules).  Do not emit pairwise
 # contact/rectangle findings merely to match these coordinates.
+def _cookie_type(payload: Mapping[str, Any], name: str) -> tuple[int, tuple[int, ...]]:
+    """Return the Magic type identity and plane set for one derived residue."""
+    aliases = payload["aliases"]
+    types = payload["types"]
+    canonical = aliases.get(name, name)
+    if canonical in types:
+        index, planes = types[canonical]
+    elif name in types:
+        index, planes = types[name]
+        canonical = name
+    else:
+        return -1, ()
+    return int(index), tuple(int(plane) for plane in planes)
+
+
+def _touching_ok_cookie_diagnostics(
+        rule: Rule, paints: Mapping[str, Mapping[str, Any]],
+        payload: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Check touching_ok using ordered Magic FORWARD/REVERSE edge cookies.
+
+    The source and target paint records are the already classified Magic
+    residues.  A source edge is searched on its own plane; an adjoining tile
+    continues an edge only when its outside type differs from the edge type.
+    A target is clipped to the source cookie's edge or endpoint box.  This is
+    intentionally not an independent-target or canonical-notch check.
+    """
+    names: dict[str, tuple[int, tuple[int, ...]]] = {}
+    for selector in rule.layers[:2]:
+        for name in paints.get(selector, {}):
+            names[name] = _cookie_type(payload, name)
+    source_names = {name for name in paints.get(rule.layers[0], {})
+                    if names.get(name, (-1, ()))[0] >= 0}
+    target_names = {name for name in paints.get(rule.layers[1], {})
+                    if names.get(name, (-1, ()))[0] >= 0}
+    source_tiles = {name: [tuple(int(v) for v in rect)
+                           for rect in parse_rects(paints[rule.layers[0]][name])]
+                    for name in source_names}
+    target_tiles = {name: [tuple(int(v) for v in rect)
+                           for rect in parse_rects(paints[rule.layers[1]][name])]
+                    for name in target_names}
+    source_groups = {frozenset(group) for group in payload["source"]}
+    target_groups = {frozenset(group) for group in payload["target"]}
+    found: set[tuple[int, int, int, int]] = set()
+    distance = int(rule.value)
+
+    def type_id(name: str) -> int:
+        return names[name][0]
+
+    def same_plane(source: str, target: str) -> bool:
+        return bool(set(names[source][1]) & set(names[target][1]))
+
+    def intersect_target(target: str, box: tuple[int, int, int, int]) -> None:
+        x0, y0, x1, y1 = box
+        for rect in target_tiles.get(target, ()):
+            ix0, iy0 = max(x0, rect[0]), max(y0, rect[1])
+            ix1, iy1 = min(x1, rect[2]), min(y1, rect[3])
+            if ix0 < ix1 and iy0 < iy1:
+                found.add((ix0, iy0, ix1, iy1))
+
+    def outside_segments(rect: tuple[int, int, int, int], source: str,
+                         side: str) -> list[tuple[int, int, int]]:
+        x0, y0, x1, y1 = rect
+        vertical = side in ("left", "right")
+        fixed = x0 if side == "left" else x1 if side == "right" else y0 if side == "bottom" else y1
+        lo, hi = (y0, y1) if vertical else (x0, x1)
+        intervals = [(lo, hi)]
+        for name, records in source_tiles.items():
+            for other in records:
+                if other == rect:
+                    continue
+                if vertical:
+                    if (side == "left" and other[2] != fixed) or (side == "right" and other[0] != fixed):
+                        continue
+                    a, b = max(lo, other[1]), min(hi, other[3])
+                else:
+                    if (side == "bottom" and other[3] != fixed) or (side == "top" and other[1] != fixed):
+                        continue
+                    a, b = max(lo, other[0]), min(hi, other[2])
+                if a < b:
+                    intervals = [(u, v) for u, v in intervals
+                                 for u, v in ((u, min(v, a)), (max(u, b), v)) if u < v]
+        return [(fixed, a, b) for a, b in intervals]
+
+    def neighbor(rect: tuple[int, int, int, int], side: str, endpoint: int) -> tuple[str, tuple[int, int, int, int]] | None:
+        x0, y0, x1, y1 = rect
+        for name, records in source_tiles.items():
+            for other in records:
+                if other == rect:
+                    continue
+                if side in ("left", "right"):
+                    if ((side == "left" and other[2] == x0) or
+                            (side == "right" and other[0] == x1)) and other[1] <= endpoint < other[3]:
+                        return name, other
+                elif ((side == "bottom" and other[3] == y0) or
+                      (side == "top" and other[1] == y1)) and other[0] <= endpoint < other[2]:
+                    return name, other
+        return None
+
+    for source in sorted(source_names):
+        for target in sorted(target_names):
+            # DRCtech.c's i != j test is on Magic types, not aliases.  The
+            # source and target groups are checked independently, including
+            # same-paint contacts, which is where REVERSE cookies matter.
+            if type_id(source) == type_id(target) or not same_plane(source, target):
+                continue
+            source_types = {type_id(name) for name in source_names}
+            target_types = {type_id(name) for name in target_names}
+            reverse_legal = type_id(source) in target_types and type_id(target) in source_types
+            both_corners = reverse_legal
+            for rect in source_tiles[source]:
+                for side in ("left", "bottom", "right", "top"):
+                    for fixed, lo, hi in outside_segments(rect, source, side):
+                        if side == "left":
+                            edge_box = (fixed - distance, lo, fixed, hi)
+                        elif side == "right":
+                            edge_box = (fixed, lo, fixed + distance, hi)
+                        elif side == "bottom":
+                            edge_box = (lo, fixed - distance, hi, fixed)
+                        else:
+                            edge_box = (lo, fixed, hi, fixed + distance)
+                        for other in target_tiles[target]:
+                            if side in ("left", "right"):
+                                overlap = max(lo, other[1]) < min(hi, other[3])
+                            else:
+                                overlap = max(lo, other[0]) < min(hi, other[2])
+                            if overlap:
+                                # A target on the outside of this directed
+                                # edge must be separated by a positive gap;
+                                # touching is legal for touching_ok.
+                                if side == "left":
+                                    gap = fixed - other[2]
+                                elif side == "right":
+                                    gap = other[0] - fixed
+                                elif side == "bottom":
+                                    gap = fixed - other[3]
+                                else:
+                                    gap = other[1] - fixed
+                                if 0 < gap < distance:
+                                    intersect_target(target, edge_box)
+
+                        # BOTHCORNERS is inherited by the reverse cookie for
+                        # touching_ok.  Search the quadrant beyond each edge
+                        # endpoint, but do not extend through a continuation
+                        # tile with the same outside type.
+                        endpoints = ((lo, False), (hi, True)) if both_corners else ((hi, True),)
+                        for endpoint, upper in endpoints:
+                            adjacent = neighbor(rect, side, endpoint)
+                            if adjacent is not None and type_id(adjacent[0]) == type_id(source):
+                                continue
+                            for other in target_tiles[target]:
+                                x0, y0, x1, y1 = other
+                                if side == "right":
+                                    dx = x0 - fixed
+                                    dy = y1 - endpoint if upper else endpoint - y0
+                                    in_quadrant = x0 >= fixed and (y1 >= endpoint if upper else y0 <= endpoint)
+                                    box = (fixed, endpoint, fixed + distance, endpoint + distance) if upper else (fixed, endpoint - distance, fixed + distance, endpoint)
+                                elif side == "left":
+                                    dx = fixed - x1
+                                    dy = y1 - endpoint if upper else endpoint - y0
+                                    in_quadrant = x1 <= fixed and (y1 >= endpoint if upper else y0 <= endpoint)
+                                    box = (fixed - distance, endpoint, fixed, endpoint + distance) if upper else (fixed - distance, endpoint - distance, fixed, endpoint)
+                                elif side == "top":
+                                    dx = x1 - endpoint if upper else endpoint - x0
+                                    dy = fixed - y1
+                                    in_quadrant = y1 <= fixed and (x1 >= endpoint if upper else x0 <= endpoint)
+                                    box = (endpoint, fixed - distance, endpoint + distance, fixed) if upper else (endpoint - distance, fixed - distance, endpoint, fixed)
+                                else:
+                                    dx = x1 - endpoint if upper else endpoint - x0
+                                    dy = y0 - fixed
+                                    in_quadrant = y0 >= fixed and (x1 >= endpoint if upper else x0 <= endpoint)
+                                    box = (endpoint, fixed, endpoint + distance, fixed + distance) if upper else (endpoint - distance, fixed, endpoint, fixed + distance)
+                                if in_quadrant and 0 <= dx < distance and 0 <= dy < distance and (dx or dy) and dx * dx + dy * dy < distance * distance:
+                                    intersect_target(target, box)
+    return [_diag(rule, box) for box in sorted(found)]
+
+
 def check_spacing(rule: Rule, a: np.ndarray, b: np.ndarray,
                   same: bool, *, paint_tiles: Mapping[str, Mapping[str, Any]] | None = None,
                   ) -> list[dict[str, Any]]:
@@ -1493,7 +1678,15 @@ def check(deck: Deck | str, layers: Mapping[str, Any] | Iterable[tuple[str, Any]
                                  and len(_subtract_layers(_merge_layer(lb), _merge_layer(la))) > 0)
             if contact_hierarchy:
                 la = _outside_cross_layer_paint(la, lb)
-            found = check_spacing(rule, la, lb, same)
+            cookie_payload = (layers.spacing_cookies.get(tuple(rule.layers[:2]))
+                              if isinstance(layers, DrcLayerMapping) else None)
+            if (rule.qualifier == "touching_ok" and cookie_payload is not None
+                    and all(selector in layers.paint_tiles for selector in rule.layers[:2])):
+                found = _touching_ok_cookie_diagnostics(rule, layers.paint_tiles, cookie_payload)
+            else:
+                found = check_spacing(rule, la, lb, same,
+                                      paint_tiles=(layers.paint_tiles
+                                                   if isinstance(layers, DrcLayerMapping) else None))
         elif rule.kind == "surround":
             if rule.qualifier == "directional":
                 directional_outer = (_directional_contact_outer(
