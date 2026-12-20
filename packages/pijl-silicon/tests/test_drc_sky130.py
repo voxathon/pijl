@@ -304,6 +304,28 @@ def test_current_cached_inverter_met1_2_requires_distinct_paint_type_residues():
         [85, 3995, 375, 4025],
     ]
 
+def test_met1_2_missing_edges_are_mcon_paint_not_via1_residue():
+    """Source-derived guard for the shared OUTSIDE spacing correction.
+
+    Magic's current-route met1.2 findings surround the left MCON cut.  There is
+    no via1/m2c geometry in this artifact: the older proposed via1-operand fix
+    therefore cannot account for any of the five missing boxes.  Keep this
+    source-paint invariant separate from the retained exact RED comparison.
+    """
+    source = ROOT / "evidence/route/SKY130_INVERTER_0CC5/fresh/routed.gds"
+    geometry = gds_polygons(load("sky130", Path("/opt/pdks")), source,
+                           deck(), top="inverter")
+    assert geometry.polygons.get("VIA1", ()) == ()
+    assert geometry.polygons["v1/m1"] == ()
+    assert [1525, 4505, 1695, 4675] in geometry.polygons["mcon/m1"]
+    assert [1525, 4505, 1695, 4675] not in geometry.polygons["allm1,*obsm1,m1fill"]
+    # This is deliberately a shared-engine handoff, not an added sky130 rule:
+    # direct MCON/all-metal pair diagnostics are broad and do not equal Magic's
+    # five local OUTSIDE|BOTHCORNERS boxes.
+    assert [1465, 4505, 1525, 4675] in geometry.area_tiles["allm1,*obsm1"]
+    assert [1540, 4440, 1680, 4475] in geometry.polygons["allm1,*obsm1,m1fill"]
+
+
 def test_complete_446_immutable_magic_cache_inventory_for_fresh_recompute():
     """Cache gate for the af8d15c6 full fresh-pijl acceptance disposition.
 
