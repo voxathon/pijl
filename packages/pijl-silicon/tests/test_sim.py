@@ -418,7 +418,7 @@ def test_disabled_real_outputs_do_not_retain_initial_unknown_charge():
         # Z after being driven, rather than incorrectly acting as a keeper.
         if cell == "bufz_1":
             released = simulate_events(graph, [{"EN": 1, "I": 1}, {"EN": 0, "I": 0}])
-            assert [event.outputs[output] for event in released.events] == ["1", "0"]
+            assert [event.outputs[output] for event in released.events] == ["1", "Z"]
 
 
 def test_liberty_three_state_and_bus_hold_interfaces():

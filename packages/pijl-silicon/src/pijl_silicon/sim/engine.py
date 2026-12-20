@@ -158,6 +158,24 @@ class SwitchSimulator:
                 elif node not in seen:
                     seen.add(node)
                     pending_nodes.extend(channels[node])
+        # Charge retention is physical dynamic storage, not drive memory on
+        # every wire.  A node keeps its released value only when it can hold
+        # real charge: a sequential feedback node, or a gate-capacitance node
+        # that is also a transistor channel terminal (a transmission-gate /
+        # dynamic-storage node such as a disabled inverter's internal gate).
+        # A driven acyclic output that is never a gate has no such storage:
+        # once every path to a supply opens it must release to Z rather than
+        # retain the previously driven 0/1.
+        gate_node = np.zeros(len(names), dtype=bool)
+        for a, b, gate in zip(self._a, self._b, self._g):
+            gate = int(gate)
+            if gate >= 0:
+                gate_node[gate] = True
+        channel_node = np.zeros(len(names), dtype=bool)
+        for a, b in zip(self._a, self._b):
+            channel_node[int(a)] = True
+            channel_node[int(b)] = True
+        self._storage = self._feedback | (gate_node & channel_node)
         self._outputs = tuple(name for name in graph.outputs if name in self._index)
         if not self._outputs:
             self._outputs = tuple(name for name in graph.nets if name not in graph.power_nets)
@@ -607,7 +625,7 @@ class SwitchSimulator:
             self._last = values.copy()
             new_values, strength, _ = self._propagate(values.copy(), sources)
             for i in range(len(values)):
-                retain = values[i] in (0, 1) or self._feedback[i]
+                retain = self._storage[i]
                 if strength[i] == 0 and working_charge[i] > 0 and retain and values[i] != 3:
                     new_values[i] = values[i]
                     strength[i] = working_charge[i]
@@ -639,7 +657,7 @@ class SwitchSimulator:
                         continue
                     self._last = values.copy()
                     updated, strengths, _ = self._propagate(values.copy(), sources)
-                    retain = values[node] in (0, 1) or self._feedback[node]
+                    retain = self._storage[node]
                     if strengths[node] == 0 and working_charge[node] > 0 and retain and values[node] != 3:
                         updated[node] = values[node]
                         strengths[node] = working_charge[node]
@@ -664,7 +682,7 @@ class SwitchSimulator:
             # are retained exactly; source kind identifies input vs network.
             settled, strengths, _ = self._propagate(values.copy(), sources)
             for i in range(len(values)):
-                retain = values[i] in (0, 1) or self._feedback[i]
+                retain = self._storage[i]
                 if strengths[i] == 0 and working_charge[i] > 0 and retain and values[i] != 3:
                     settled[i] = values[i]
                     strengths[i] = working_charge[i]
