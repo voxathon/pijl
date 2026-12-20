@@ -8,7 +8,7 @@ from pathlib import Path
 import subprocess
 import sys
 import pytest
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = next(parent for parent in Path(__file__).resolve().parents if (parent / "BRIEF.md").is_file())
 V4 = ROOT / "designs/drc_negative/gf180mcu_v4"
 REPORT = ROOT / "evidence/drc_negative/gf180mcu_v4/gf180mcu-v4.json"
 sys.path.insert(0, str(ROOT / "src"))
