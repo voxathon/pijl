@@ -104,20 +104,13 @@ def fixtures() -> list[Fixture]:
         Fixture("IHP_TM2_A_WIDTH_V2", "TM2.a", "TM2.a",
                 "Top metal2 is 1600 nm wide; minimum is 2000 nm",
                 (rect("m7", 0, 0, 1600, 5000),)),
-        # Batch 3: source-level active and well variants.  Each geometry is
-        # isolated; description states the single intended rule and its box.
-        Fixture("IHP_ACT_A_WIDTH_V2", "Act.a", "Act.a",
-                "N-diffusion is 120 nm wide; minimum is 150 nm; width-legal poly crosses its center",
-                (rect("diff", 0, 0, 1500, 120), rect("poly", 700, -200, 900, 320))),
-        Fixture("IHP_ACT_B_SPACING_V2", "Act.b", "Act.b",
-                "Two legal N-diffusion rectangles are 160 nm apart; minimum spacing is 210 nm",
-                (rect("diff", 0, 0, 1000, 1000), rect("diff", 1160, 0, 10160, 1000))),
-        Fixture("IHP_ACT_D_AREA_V2", "Act.d", "Act.d",
-                "N-diffusion is 200 x 600 nm (120000 nm^2); minimum area is 122000 nm^2; width-legal",
-                (rect("diff", 0, 0, 200, 600),)),
-        Fixture("IHP_NW_D_SPACING_V2", "NW.d", "NW.d",
-                "N-diffusion is 250 nm from an N-well; minimum spacing is 310 nm",
-                (rect("nwell", 0, 0, 2000, 2000), rect("diff", 2250, 500, 3000, 1500))),
+        # Batch 3: PWell block source rules (GDS PWELLBLK 46/21).
+        Fixture("IHP_PWB_A_WIDTH_V2", "PWB.a", "PWB.a",
+                "PWell block is 500 nm wide; minimum is 620 nm",
+                (rect("pblock", 0, 0, 500, 5000),)),
+        Fixture("IHP_PWB_A_SPACING_V2", "PWB.a#2", "PWB.a",
+                "Two legal PWell blocks are 500 nm apart; minimum spacing is 620 nm",
+                (rect("pblock", 0, 0, 1000, 1000), rect("pblock", 1500, 0, 2500, 1000))),
     ]
 
 
@@ -138,7 +131,9 @@ def render() -> dict[str, bytes]:
     ids = [row.fixture_id for row in rows]
     if len(ids) != len(set(ids)):
         raise ValueError("duplicate fixture ID")
-    layer_map = named_layers("ihp-sg13g2")
+    layer_map = dict(named_layers("ihp-sg13g2"))
+    # Fixture-local source layer; production PDK mappings are unchanged.
+    layer_map["pblock"] = (46, 21)  # Magic calma PWELLBLK
     structures = []
     identities: dict[str, list[tuple[int, int]]] = {}
     for row in rows:

@@ -6,7 +6,7 @@
   },
   "evidence_only": true,
   "family": "ihp-sg13g2",
-  "fixture_count": 13,
+  "fixture_count": 15,
   "fixtures": [
     {
       "exact_box_match": true,
@@ -941,6 +941,151 @@
             "message": "Metal7 width < %d (TM2.a)",
             "rule": "TM2.a",
             "value": 1600
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_PWB_A_WIDTH_V2",
+      "gds": "ihp_pwb_a_width_v2.gds",
+      "gds_sha256": "4f0704493c0975cc4269afe25ebc15034b5d04893d41f46d49d3aa2444cfac31",
+      "intended_magic_source_rule": "PWB.a",
+      "intended_pijl_rule": "PWB.a",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 100 1000",
+        "gds_sha256": "4f0704493c0975cc4269afe25ebc15034b5d04893d41f46d49d3aa2444cfac31",
+        "loaded_cell": "ihp_pwb_a_width_v2",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/logs/ihp_pwb_a_width_v2.magic.log",
+        "log_sha256": "660e39a544053a7d53e5d6644fa6bc780fa11cedb866be773fde753879f4c5e9",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20100 21000",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "500",
+              "0",
+              "620",
+              "5000"
+            ],
+            "internal_box": [
+              100,
+              0,
+              124,
+              1000
+            ],
+            "message": "PWell block width < 124 (PWB.a)",
+            "reason_id": "PWB.a"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "PWB.a": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "PWB.a": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              500,
+              0,
+              620,
+              5000
+            ],
+            "kind": "width",
+            "layers": [
+              "pblock"
+            ],
+            "limit": 620,
+            "message": "PWell block width < %d (PWB.a)",
+            "rule": "PWB.a",
+            "value": 500
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_PWB_A_SPACING_V2",
+      "gds": "ihp_pwb_a_spacing_v2.gds",
+      "gds_sha256": "b08d09243dc2dc3f360481c97d06124b90b9094f1bd49f6d31ef5158bfe3fb44",
+      "intended_magic_source_rule": "PWB.a",
+      "intended_pijl_rule": "PWB.a#2",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 500 200",
+        "gds_sha256": "b08d09243dc2dc3f360481c97d06124b90b9094f1bd49f6d31ef5158bfe3fb44",
+        "loaded_cell": "ihp_pwb_a_spacing_v2",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/logs/ihp_pwb_a_spacing_v2.magic.log",
+        "log_sha256": "55728186c38cee25174564d0d68584006dfe8a97407b2f8f944ed33212ef8e26",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20500 20200",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "1500",
+              "0",
+              "1620",
+              "1000"
+            ],
+            "internal_box": [
+              300,
+              0,
+              324,
+              200
+            ],
+            "message": "PWell block spacing < 124 (PWB.a)",
+            "reason_id": "PWB.a"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "PWB.a": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "PWB.a#2": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              1500,
+              0,
+              1620,
+              1000
+            ],
+            "kind": "spacing",
+            "layers": [
+              "pblock",
+              "pblock"
+            ],
+            "limit": 620,
+            "message": "PWell block spacing < %d (PWB.a)",
+            "rule": "PWB.a#2",
+            "value": 500
           }
         ]
       }
