@@ -1,0 +1,1 @@
+<7583 chars written to packages/pijl-silicon/evidence/route/WAKE1436_38AD_MULTILAYER_BOUNDARY_DISPOSITION.md; use read_file if you need it again>
