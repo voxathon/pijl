@@ -2652,3 +2652,4 @@ def test_magic_fringe_shielding_all_orientations_and_nearest_intervals():
     for other in others:
         result = sidewall_ground_shielding([base, other], perimeter)
         assert [row[2] for row in result] == [pytest.approx(expected), pytest.approx(expected)]
+
