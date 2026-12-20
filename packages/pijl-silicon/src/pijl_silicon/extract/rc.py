@@ -39,6 +39,15 @@ def _installed_macros(cell_lef_path: str) -> dict[str, object]:
     return {macro.name: macro for macro in lef.read(cell_lef_path).macros}
 
 
+def _physical_vertices(points):
+    """Stable physical vertices for a route's possibly backtracking traversal."""
+    vertices = []
+    for point in points:
+        if point not in vertices:
+            vertices.append(point)
+    return vertices
+
+
 def _terminal_indices(result, routed, pdk) -> tuple[int, ...]:
     """Match terminals to the exact access vertices used by the router.
 
@@ -114,13 +123,17 @@ def _terminal_indices(result, routed, pdk) -> tuple[int, ...]:
     # or PINS.  It can still prove the series RC arithmetic, but a third terminal
     # removes the information needed for this unambiguous fallback.
     if len(routed.connections) == 2 and not any(available.values()):
-        return (0, len(routed.points) - 1)
+        return (0, len(_physical_vertices(routed.points)) - 1)
 
-    points = tuple(routed.points)
+    # Terminal identity is a physical vertex, not its occurrence number in an
+    # Euler traversal.  A branch endpoint can be revisited while the route
+    # backtracks to another terminal.  The graph below checks that all
+    # terminals are actually connected to the source vertex.
+    vertices = _physical_vertices(routed.points)
     indices = []
     used = set()
     for connection in routed.connections:
-        candidates = tuple(index for index, point in enumerate(points)
+        candidates = tuple(index for index, point in enumerate(vertices)
                            if point in available[connection])
         if len(candidates) != 1:
             raise RcExtractionError(
@@ -241,7 +254,7 @@ def sidewall_ground_shielding(rectangles, perimeter_cap_af_um):
 def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
     """Extract real routing-sheet/capacitance models from a routed GDS.
 
-    Coverage is limited to connected Manhattan vertex chains and explicit
+    Coverage is limited to connected Manhattan physical trees and explicit
     fixed vias.  Every wire, landing and cut rectangle must exist in the actual GDS.
     Wire segments and via cuts are series elements on the source path; no
     connectivity is inferred from touching metal.  Half of each segment's
@@ -330,8 +343,8 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
         points = list(routed.points)
         if len(points) < 2:
             raise RcExtractionError(f"net {routed.name}: no routed wire geometry")
-        if len(set(points)) != len(points):
-            raise RcExtractionError(f"net {routed.name}: repeated route vertex")
+        vertices = _physical_vertices(points)
+        vertex_ids = {point: index for index, point in enumerate(vertices)}
         terminal_indices = _terminal_indices(result, routed, pdk_object)
         point_keys = [aliases.get(result.layers[p.layer].name.lower()) for p in points]
         if any(k not in identities for k in point_keys):
@@ -365,9 +378,16 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
             transitions = [(i, a, b) for i, (a, b) in enumerate(zip(points, points[1:]))
                            if a.layer != b.layer and a.x == via.x and a.y == via.y
                            and {a.layer, b.layer} == {lower_index, upper_index}]
-            if len(transitions) != 1:
-                raise RcExtractionError(f"net {routed.name}: via has no unique path transition")
+            if not transitions:
+                raise RcExtractionError(f"net {routed.name}: via has no path transition")
+            physical_transitions = {frozenset((vertex_ids[a], vertex_ids[b]))
+                                    for _i, a, b in transitions}
+            if len(physical_transitions) != 1:
+                raise RcExtractionError(f"net {routed.name}: via has ambiguous path transitions")
             transition, a, b = transitions[0]
+            via_key = next(iter(physical_transitions))
+            if via_key in via_at:
+                raise RcExtractionError(f"net {routed.name}: duplicate via declarations")
             cuts = 0
             cut_boxes = []
             landing_boxes = {}
@@ -403,20 +423,24 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
             resistance = None if process.via_contact_resistance_mohm is None else process.via_contact_resistance_mohm.get(contact)
             if resistance is None:
                 raise RcExtractionError(f"net {routed.name}: no via resistance model for {via.cut}")
-            via_at[transition] = {"resistance": resistance / 1000.0 / cuts,
-                                  "cuts": cuts, "cut_boxes": cut_boxes,
-                                  "landings": landing_boxes}
+            via_at[via_key] = {"resistance": resistance / 1000.0 / cuts,
+                               "cuts": cuts, "cut_boxes": cut_boxes,
+                               "landings": landing_boxes,
+                               "lower": vertex_ids[a] if a.layer == lower_index else vertex_ids[b],
+                               "upper": vertex_ids[a] if a.layer == upper_index else vertex_ids[b]}
         for index, (a, b) in enumerate(zip(points, points[1:])):
+            key = frozenset((vertex_ids[a], vertex_ids[b]))
             if a.layer == b.layer:
                 if a.x != b.x and a.y != b.y:
                     raise RcExtractionError(f"net {routed.name}: diagonal route edge")
-            elif index not in via_at:
+            elif a != b and key not in via_at:
                 raise RcExtractionError(
                     f"net {routed.name}: layer transition has no explicit fixed via")
 
         # Canonical route boxes contain all centreline wires first. Via cuts
         # and landings follow and must never be interpreted as centreline wire.
         wire_edges = [(index, a, b) for index, (a, b) in enumerate(zip(points, points[1:])) if a.layer == b.layer and a != b]
+        segment_seen = set()
         if len(boxes) < len(wire_edges):
             raise RcExtractionError(f"net {routed.name}: too few routed rectangles")
         for wire_index, (index, a, b) in enumerate(wire_edges):
@@ -443,8 +467,14 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
             # conductor rectangle.  Its perimeter is 2*(L+W), not a
             # centreline perimeter and not the former 2*L+W hybrid.
             capacitance = (area_cap * length_um * width_um + fringe_cap * (2.0 * (length_um + width_um))) * 1e-18
-            segments.append((index, resistance, capacitance))
-            wire_rectangles.append((routed.name, index, segment_key, box_nm))
+            # Verify every emitted occurrence, but assign a repeated identical
+            # conductor only once to the physical RC tree.
+            key = (min(vertex_ids[a], vertex_ids[b]),
+                   max(vertex_ids[a], vertex_ids[b]))
+            if key not in segment_seen:
+                segment_seen.add(key)
+                segments.append((key, resistance, capacitance))
+                wire_rectangles.append((routed.name, key, segment_key, box_nm))
         if unused:
             raise RcExtractionError(f"net {routed.name}: canonical rectangles are not attributed to segments/vias")
         for identity_key, box_gds in boxes:
@@ -453,22 +483,36 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
         # Node ids are physical route vertices; a via inserts one resistor per
         # cut between the two same-coordinate layer vertices.  Wire capacitance
         # stays attached to its own two endpoints, never to a via landing.
-        ids = [f"{routed.name}:p{index}" for index in range(len(points))]
-        node_caps = [0.0] * len(points)
+        ids = [f"{routed.name}:p{index}" for index in range(len(vertices))]
+        node_caps = [0.0] * len(vertices)
         edges = []
-        for index, resistance, capacitance in segments:
-            node_caps[index] += capacitance / 2.0
-            node_caps[index + 1] += capacitance / 2.0
-            edges.append({"from": ids[index], "to": ids[index + 1],
+        adjacency = {index: set() for index in range(len(vertices))}
+        for (left, right), resistance, capacitance in segments:
+            node_caps[left] += capacitance / 2.0
+            node_caps[right] += capacitance / 2.0
+            edges.append({"from": ids[left], "to": ids[right],
                           "resistance_ohm": _number(resistance), "kind": "wire"})
-        for index, via in sorted(via_at.items()):
-            edges.append({"from": ids[index], "to": ids[index + 1],
+            adjacency[left].add(right)
+            adjacency[right].add(left)
+        for via in sorted(via_at.values(), key=lambda value: (value["lower"], value["upper"])):
+            left, right = via["lower"], via["upper"]
+            edges.append({"from": ids[left], "to": ids[right],
                           "resistance_ohm": _number(via["resistance"]), "kind": "via",
                           "cut_count": via["cuts"]})
+            adjacency[left].add(right)
+            adjacency[right].add(left)
+        reached = {0}
+        pending = [0]
+        while pending:
+            for other in adjacency[pending.pop()] - reached:
+                reached.add(other)
+                pending.append(other)
+        missing = set(terminal_indices) - reached
+        if missing:
+            raise RcExtractionError(
+                f"net {routed.name}: terminal vertices are disconnected from the source")
         nodes = [{"id": node, "capacitance_farad": _number(cap)}
                  for node, cap in zip(ids, node_caps)]
-        # Every terminal was matched to a unique router access vertex above;
-        # the source terminal is the root of this directed physical RC chain.
         terminals = {f"{instance}/{pin}": ids[index]
                      for (instance, pin), index in zip(routed.connections, terminal_indices)}
         records.append({"name": routed.name, "root": ids[0], "nodes": nodes,
@@ -480,7 +524,7 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
     for net_name, index, shielded in sidewall_ground_shielding(
             wire_rectangles, process.perimeter_cap_af_um):
         record = next(record for record in records if record["name"] == net_name)
-        for endpoint in (index, index + 1):
+        for endpoint in index:
             record["nodes"][endpoint]["capacitance_farad"] = _number(
                 record["nodes"][endpoint]["capacitance_farad"] - shielded / 2.0)
 
@@ -606,8 +650,8 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
                                          process.sidewall_offset_um.get(layer))
             if coupling is None:
                 continue
-            coupling_records.append({"from_net": left_net, "from_node": f"{left_net}:p{left_segment}",
-                                     "to_net": right_net, "to_node": f"{right_net}:p{right_segment}",
+            coupling_records.append({"from_net": left_net, "from_node": f"{left_net}:p{left_segment[0]}",
+                                     "to_net": right_net, "to_node": f"{right_net}:p{right_segment[0]}",
                                      "capacitance_farad": _number(coupling * 1e-18)})
 
     for identity in sorted(set(top_shapes) | set(expected_by_identity)):
@@ -618,7 +662,7 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
             "model": "distributed_elmore", "status": "complete",
             "coverage": {"pdk": family, "vias": any(n.vias for n in result.nets),
                          "coupling_capacitance": bool(coupling_records),
-                         "geometry": "GDS-verified Manhattan terminal chains",
+                         "geometry": "GDS-verified Manhattan physical trees",
                          "coupling_model": "Magic defaultsidewall edge overlap"},
             "nets": records, "physical_pin_nodes": physical_pin_nodes,
             "coupling_capacitances": coupling_records}

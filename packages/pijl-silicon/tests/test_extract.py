@@ -465,11 +465,13 @@ def test_multiterminal_rc_uses_real_def_pin_access(family, routing_layer):
                          structures=[structure], suffix=[])
 
     report = extract_routed_rc(result, library, silicon_pdk)
-    assert report["coverage"]["geometry"] == "GDS-verified Manhattan terminal chains"
+    assert report["coverage"]["geometry"] == "GDS-verified Manhattan physical trees"
     extracted = report["nets"][0]
     assert extracted["root"] == "n:p0"
     assert extracted["terminals"] == {"PIN/a": "n:p0", "PIN/b": "n:p1", "PIN/c": "n:p2"}
     sheet = float(models.sheet_resistance_ohm[layer_name])
+    # B lies on the A--C trunk.  The physical tree branches at (2000,1000),
+    # halfway between A and C; terminal B has zero additional wire resistance.
     assert [edge["resistance_ohm"] for edge in extracted["edges"]] == pytest.approx(
         [sheet * Fraction(2230, 230), sheet * Fraction(1115, 230)])
     # Absolute capacitance from the complete GDS rectangle perimeter.  Magic
@@ -560,7 +562,7 @@ def test_real_gf180_routed_inverter_devices_connectivity_and_rc(tmp_path):
     assert rc["status"] == "complete"
     assert rc["coverage"] == {
         "pdk": "gf180mcu", "vias": False, "coupling_capacitance": True,
-        "geometry": "GDS-verified Manhattan terminal chains",
+        "geometry": "GDS-verified Manhattan physical trees",
         "coupling_model": "Magic defaultsidewall edge overlap",
     }
     assert [net["name"] for net in rc["nets"]] == [
@@ -662,7 +664,7 @@ def test_real_sky130_routed_inverter_devices_vias_and_rc(tmp_path):
     assert rc["status"] == "complete"
     assert rc["coverage"] == {
         "pdk": "sky130", "vias": True, "coupling_capacitance": True,
-        "geometry": "GDS-verified Manhattan terminal chains",
+        "geometry": "GDS-verified Manhattan physical trees",
         "coupling_model": "Magic defaultsidewall edge overlap",
     }
     assert [net["name"] for net in rc["nets"]] == [
@@ -2652,3 +2654,78 @@ def test_magic_fringe_shielding_all_orientations_and_nearest_intervals():
     for other in others:
         result = sidewall_ground_shielding([base, other], perimeter)
         assert [row[2] for row in result] == [pytest.approx(expected), pytest.approx(expected)]
+
+
+def test_rc_backtracking_tree_deduplicates_exact_physical_geometry():
+    """Repeated Euler edges are checked but are not extra physical RC edges."""
+    from copy import deepcopy
+    from pijl_silicon.extract.rc import RcExtractionError, extract_routed_rc
+    from pijl_silicon.io import gds
+    from pijl_silicon.route import Point, RoutedNet, RouteResult
+    from pijl_silicon.route.gds import boundary, net_gds_boxes
+    result, silicon_pdk, library = _gf180_via_case()
+    # A(0,0) -> joint(2000,0) -> B(2000,2000) -> joint -> C(4000,0).
+    # The two joint visits are the same physical via and the joint--B wire is
+    # traversed in both directions.  This is the GF180 half-adder mechanism.
+    net = result.nets[0]
+    net.points = (Point(0, 0, 0), Point(0, 2000, 0),
+                  Point(1, 2000, 0), Point(1, 2000, 2000),
+                  Point(1, 2000, 0), Point(0, 2000, 0),
+                  Point(0, 4000, 0))
+    result = deepcopy(result)
+    result.nets = (net,)
+    structure = gds.GDSStructure("top", prefix=[
+        gds.GDSRecord(gds.BGNSTR, 0, b"\0" * 24),
+        gds.GDSRecord(gds.STRNAME, 6, b"top\0")],
+        suffix=[gds.GDSRecord(gds.ENDSTR, 0)])
+    boxes = net_gds_boxes(result, silicon_pdk)
+    # Two directions really are emitted as separate identical GDS rectangles.
+    metal1 = [box for _name, identity, box in boxes if identity == (34, 0)]
+    assert len(metal1) == 3
+    assert metal1[0] == (0, 0, 1115, 115)
+    assert metal1[1] == (885, 0, 2115, 115)
+    for _name, identity, box in boxes:
+        structure.elements.append(boundary(*identity, box))
+    library = gds.GDSLibrary(prefix=library.prefix, structures=[structure], suffix=[])
+    # Real top-level PINS bind all three terminals to physical route vertices.
+    import importlib
+    defio = importlib.import_module("pijl_silicon.io.def")
+    document = defio.parse("\n".join([
+        "VERSION 5.8 ;", "DESIGN top ;", "UNITS DISTANCE MICRONS 2000 ;",
+        "DIEAREA ( 0 0 ) ( 10000 8000 ) ;", "PINS 3 ;",
+        "- a + NET n + DIRECTION INPUT + USE SIGNAL + LAYER Metal1 + FIXED ( 0 0 ) N ;",
+        "- b + NET n + DIRECTION OUTPUT + USE SIGNAL + LAYER Metal2 + FIXED ( 2000 2000 ) N ;",
+        "- c + NET n + DIRECTION OUTPUT + USE SIGNAL + LAYER Metal1 + FIXED ( 4000 0 ) N ;",
+        "END PINS", "END DESIGN"]))
+    net.connections = (("PIN", "a"), ("PIN", "b"), ("PIN", "c"))
+    result = RouteResult(document, "gf180mcu", 0, (net,),
+                         result.layers, result.metrics)
+    report = extract_routed_rc(result, library, silicon_pdk)
+    extracted = report["nets"][0]
+    assert len(extracted["nodes"]) == 5  # joint has distinct M1/M2 vertices
+    assert len(extracted["edges"]) == 4  # three unique wires + one physical via
+    assert len([edge for edge in extracted["edges"] if edge["kind"] == "wire"]) == 3
+    assert len([edge for edge in extracted["edges"] if edge["kind"] == "via"]) == 1
+    assert extracted["terminals"] == {"PIN/a": "n:p0", "PIN/b": "n:p3", "PIN/c": "n:p4"}
+    assert extracted["edges"][-1]["from"] == "n:p1"
+    assert extracted["edges"][-1]["to"] == "n:p2"
+    models = process("gf180mcu")
+    centreline = [(34, (0, 0, 1115, 115)), (34, (885, 0, 2115, 115)),
+                  (36, (885, 0, 1115, 1115))]
+    expected = []
+    for layer_id, box in centreline:
+        assert sum(1 for _name, identity, candidate in boxes
+                   if identity[0] == layer_id and candidate == box) >= 1
+        layer_name = "m1" if layer_id == 34 else "m2"
+        length = max(box[2] - box[0], box[3] - box[1]) / 1000
+        width = min(box[2] - box[0], box[3] - box[1]) / 1000
+        expected.append(float(models.sheet_resistance_ohm[layer_name]) * length / width)
+    assert sorted(edge["resistance_ohm"] for edge in extracted["edges"]
+                  if edge["kind"] == "wire") == pytest.approx(sorted(expected))
+    # All GDS occurrences still have to match.  Removing one of the repeated
+    # rectangles is not accepted merely because its physical edge is unique.
+    missing_occurrence = deepcopy(library)
+    missing_occurrence.structures[0].elements.pop(1)
+    with pytest.raises(RcExtractionError,
+                       match="routed GDS rectangles do not match|too few routed rectangles"):
+        extract_routed_rc(result, missing_occurrence, silicon_pdk)

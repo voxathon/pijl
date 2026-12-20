@@ -1,0 +1,955 @@
+{
+  "design": "half_adder",
+  "layers": [
+    {
+      "direction": "HORIZONTAL",
+      "index": 0,
+      "name": "Metal1",
+      "offset_um": 0.0,
+      "pitch_um": 0.56,
+      "spacing_um": 0.23,
+      "width_um": 0.23
+    },
+    {
+      "direction": "VERTICAL",
+      "index": 1,
+      "name": "Metal2",
+      "offset_um": 0.0,
+      "pitch_um": 0.56,
+      "spacing_um": 0.28,
+      "width_um": 0.28
+    },
+    {
+      "direction": "HORIZONTAL",
+      "index": 2,
+      "name": "Metal3",
+      "offset_um": 0.0,
+      "pitch_um": 4.0,
+      "spacing_um": 1.8,
+      "width_um": 2.2
+    }
+  ],
+  "metrics": {
+    "drc": {
+      "agree": null,
+      "oracle": null,
+      "ours": null
+    },
+    "gds_output": "routed.gds",
+    "lvs": {
+      "pass": null
+    },
+    "negotiation_history": [
+      {
+        "conflict_pairs": 10,
+        "history_factor": 3.0,
+        "history_resources": 0,
+        "iteration": 1,
+        "overuse": 20,
+        "physical_history_resources": 0,
+        "present_factor": 1.0,
+        "resource_overuse": 0
+      },
+      {
+        "conflict_pairs": 26,
+        "history_factor": 3.0,
+        "history_resources": 0,
+        "iteration": 2,
+        "overuse": 52,
+        "physical_history_resources": 5,
+        "present_factor": 1.4,
+        "resource_overuse": 0
+      },
+      {
+        "conflict_pairs": 16,
+        "history_factor": 3.0,
+        "history_resources": 0,
+        "iteration": 3,
+        "overuse": 32,
+        "physical_history_resources": 15,
+        "present_factor": 1.9599999999999997,
+        "resource_overuse": 0
+      },
+      {
+        "conflict_pairs": 8,
+        "history_factor": 3.0,
+        "history_resources": 0,
+        "iteration": 4,
+        "overuse": 16,
+        "physical_history_resources": 22,
+        "present_factor": 2.7439999999999993,
+        "resource_overuse": 0
+      },
+      {
+        "conflict_pairs": 8,
+        "history_factor": 3.0,
+        "history_resources": 0,
+        "iteration": 5,
+        "overuse": 16,
+        "physical_history_resources": 25,
+        "present_factor": 3.841599999999999,
+        "resource_overuse": 0
+      },
+      {
+        "conflict_pairs": 8,
+        "history_factor": 3.0,
+        "history_resources": 0,
+        "iteration": 6,
+        "overuse": 16,
+        "physical_history_resources": 28,
+        "present_factor": 5.378239999999998,
+        "resource_overuse": 0
+      },
+      {
+        "conflict_pairs": 0,
+        "history_factor": 3.0,
+        "history_resources": 0,
+        "iteration": 7,
+        "overuse": 0,
+        "physical_history_resources": 31,
+        "present_factor": 7.529535999999997,
+        "resource_overuse": 0
+      }
+    ],
+    "routed_nets": 6,
+    "routing_algorithm": "pathfinder-negotiated-v1",
+    "unrouted_nets": 0,
+    "via_count": 9,
+    "wirelength_dbu": 285040,
+    "wirelength_um": 142.52
+  },
+  "nets": [
+    {
+      "connections": [
+        [
+          "half_adder/8",
+          "A1"
+        ],
+        [
+          "half_adder/5",
+          "A1"
+        ],
+        [
+          "PIN",
+          "a"
+        ]
+      ],
+      "name": "__port/half_adder/1/0",
+      "points": [
+        {
+          "layer": "Metal1",
+          "x": 2800,
+          "y": 12320
+        },
+        {
+          "layer": "Metal1",
+          "x": 2240,
+          "y": 12320
+        },
+        {
+          "layer": "Metal2",
+          "x": 2240,
+          "y": 12320
+        },
+        {
+          "layer": "Metal2",
+          "x": 2240,
+          "y": 16800
+        },
+        {
+          "layer": "Metal1",
+          "x": 2240,
+          "y": 16800
+        },
+        {
+          "layer": "Metal1",
+          "x": 2240,
+          "y": 17920
+        },
+        {
+          "layer": "Metal1",
+          "x": 0,
+          "y": 17920
+        },
+        {
+          "layer": "Metal1",
+          "x": 0,
+          "y": 19040
+        },
+        {
+          "layer": "Metal1",
+          "x": 0,
+          "y": 17920
+        },
+        {
+          "layer": "Metal1",
+          "x": 2240,
+          "y": 17920
+        },
+        {
+          "layer": "Metal1",
+          "x": 2240,
+          "y": 16800
+        },
+        {
+          "layer": "Metal2",
+          "x": 2240,
+          "y": 16800
+        },
+        {
+          "layer": "Metal2",
+          "x": 6720,
+          "y": 16800
+        },
+        {
+          "layer": "Metal2",
+          "x": 6720,
+          "y": 21280
+        },
+        {
+          "layer": "Metal2",
+          "x": 5600,
+          "y": 21280
+        },
+        {
+          "layer": "Metal1",
+          "x": 5600,
+          "y": 21280
+        },
+        {
+          "layer": "Metal1",
+          "x": 7010,
+          "y": 21280
+        },
+        {
+          "layer": "Metal1",
+          "x": 7010,
+          "y": 22400
+        },
+        {
+          "layer": "Metal1",
+          "x": 9430,
+          "y": 22400
+        },
+        {
+          "layer": "Metal1",
+          "x": 9430,
+          "y": 20610
+        },
+        {
+          "layer": "Metal1",
+          "x": 9430,
+          "y": 22400
+        },
+        {
+          "layer": "Metal1",
+          "x": 7010,
+          "y": 22400
+        },
+        {
+          "layer": "Metal1",
+          "x": 7010,
+          "y": 21280
+        },
+        {
+          "layer": "Metal1",
+          "x": 5600,
+          "y": 21280
+        },
+        {
+          "layer": "Metal2",
+          "x": 5600,
+          "y": 21280
+        },
+        {
+          "layer": "Metal2",
+          "x": 6720,
+          "y": 21280
+        },
+        {
+          "layer": "Metal2",
+          "x": 6720,
+          "y": 16800
+        },
+        {
+          "layer": "Metal2",
+          "x": 2240,
+          "y": 16800
+        },
+        {
+          "layer": "Metal2",
+          "x": 2240,
+          "y": 12320
+        },
+        {
+          "layer": "Metal1",
+          "x": 2240,
+          "y": 12320
+        },
+        {
+          "layer": "Metal1",
+          "x": 2800,
+          "y": 12320
+        }
+      ],
+      "vias": [
+        {
+          "cut": "Via1",
+          "lower": "Metal1",
+          "name": "Via1_HH",
+          "upper": "Metal2",
+          "x": 2240,
+          "y": 12320
+        },
+        {
+          "cut": "Via1",
+          "lower": "Metal1",
+          "name": "Via1_HH",
+          "upper": "Metal2",
+          "x": 2240,
+          "y": 16800
+        },
+        {
+          "cut": "Via1",
+          "lower": "Metal1",
+          "name": "Via1_HH",
+          "upper": "Metal2",
+          "x": 5600,
+          "y": 21280
+        }
+      ]
+    },
+    {
+      "connections": [
+        [
+          "half_adder/8",
+          "A2"
+        ],
+        [
+          "half_adder/5",
+          "A2"
+        ],
+        [
+          "PIN",
+          "b"
+        ]
+      ],
+      "name": "__port/half_adder/2/0",
+      "points": [
+        {
+          "layer": "Metal1",
+          "x": 5040,
+          "y": 13440
+        },
+        {
+          "layer": "Metal1",
+          "x": 5600,
+          "y": 13440
+        },
+        {
+          "layer": "Metal2",
+          "x": 5600,
+          "y": 13440
+        },
+        {
+          "layer": "Metal2",
+          "x": 9870,
+          "y": 13440
+        },
+        {
+          "layer": "Metal2",
+          "x": 9870,
+          "y": 19040
+        },
+        {
+          "layer": "Metal2",
+          "x": 10080,
+          "y": 19040
+        },
+        {
+          "layer": "Metal1",
+          "x": 10080,
+          "y": 19040
+        },
+        {
+          "layer": "Metal1",
+          "x": 9870,
+          "y": 19040
+        },
+        {
+          "layer": "Metal1",
+          "x": 10080,
+          "y": 19040
+        },
+        {
+          "layer": "Metal1",
+          "x": 11200,
+          "y": 19040
+        },
+        {
+          "layer": "Metal1",
+          "x": 11200,
+          "y": 23520
+        },
+        {
+          "layer": "Metal1",
+          "x": 8960,
+          "y": 23520
+        },
+        {
+          "layer": "Metal1",
+          "x": 8960,
+          "y": 24000
+        },
+        {
+          "layer": "Metal1",
+          "x": 3360,
+          "y": 24000
+        },
+        {
+          "layer": "Metal1",
+          "x": 3360,
+          "y": 21280
+        },
+        {
+          "layer": "Metal1",
+          "x": 1120,
+          "y": 21280
+        },
+        {
+          "layer": "Metal1",
+          "x": 1120,
+          "y": 20160
+        },
+        {
+          "layer": "Metal1",
+          "x": 0,
+          "y": 20160
+        },
+        {
+          "layer": "Metal1",
+          "x": 1120,
+          "y": 20160
+        },
+        {
+          "layer": "Metal1",
+          "x": 1120,
+          "y": 21280
+        },
+        {
+          "layer": "Metal1",
+          "x": 3360,
+          "y": 21280
+        },
+        {
+          "layer": "Metal1",
+          "x": 3360,
+          "y": 24000
+        },
+        {
+          "layer": "Metal1",
+          "x": 8960,
+          "y": 24000
+        },
+        {
+          "layer": "Metal1",
+          "x": 8960,
+          "y": 23520
+        },
+        {
+          "layer": "Metal1",
+          "x": 11200,
+          "y": 23520
+        },
+        {
+          "layer": "Metal1",
+          "x": 11200,
+          "y": 19040
+        },
+        {
+          "layer": "Metal1",
+          "x": 10080,
+          "y": 19040
+        },
+        {
+          "layer": "Metal2",
+          "x": 10080,
+          "y": 19040
+        },
+        {
+          "layer": "Metal2",
+          "x": 9870,
+          "y": 19040
+        },
+        {
+          "layer": "Metal2",
+          "x": 9870,
+          "y": 13440
+        },
+        {
+          "layer": "Metal2",
+          "x": 5600,
+          "y": 13440
+        },
+        {
+          "layer": "Metal1",
+          "x": 5600,
+          "y": 13440
+        },
+        {
+          "layer": "Metal1",
+          "x": 5040,
+          "y": 13440
+        }
+      ],
+      "vias": [
+        {
+          "cut": "Via1",
+          "lower": "Metal1",
+          "name": "Via1_HH",
+          "upper": "Metal2",
+          "x": 5600,
+          "y": 13440
+        },
+        {
+          "cut": "Via1",
+          "lower": "Metal1",
+          "name": "Via1_HH",
+          "upper": "Metal2",
+          "x": 10080,
+          "y": 19040
+        }
+      ]
+    },
+    {
+      "connections": [
+        [
+          "half_adder/5",
+          "Z"
+        ],
+        [
+          "PIN",
+          "sum"
+        ]
+      ],
+      "name": "__port/half_adder/3/0",
+      "points": [
+        {
+          "layer": "Metal1",
+          "x": 11910,
+          "y": 17920
+        },
+        {
+          "layer": "Metal1",
+          "x": 23520,
+          "y": 17920
+        },
+        {
+          "layer": "Metal1",
+          "x": 11910,
+          "y": 17920
+        }
+      ],
+      "vias": []
+    },
+    {
+      "connections": [
+        [
+          "half_adder/8",
+          "Z"
+        ],
+        [
+          "PIN",
+          "carry"
+        ]
+      ],
+      "name": "__port/half_adder/4/0",
+      "points": [
+        {
+          "layer": "Metal1",
+          "x": 8440,
+          "y": 14560
+        },
+        {
+          "layer": "Metal1",
+          "x": 10080,
+          "y": 14560
+        },
+        {
+          "layer": "Metal1",
+          "x": 10080,
+          "y": 15680
+        },
+        {
+          "layer": "Metal1",
+          "x": 22400,
+          "y": 15680
+        },
+        {
+          "layer": "Metal1",
+          "x": 22400,
+          "y": 16800
+        },
+        {
+          "layer": "Metal2",
+          "x": 22400,
+          "y": 16800
+        },
+        {
+          "layer": "Metal2",
+          "x": 22400,
+          "y": 21280
+        },
+        {
+          "layer": "Metal1",
+          "x": 22400,
+          "y": 21280
+        },
+        {
+          "layer": "Metal1",
+          "x": 23520,
+          "y": 21280
+        },
+        {
+          "layer": "Metal1",
+          "x": 22400,
+          "y": 21280
+        },
+        {
+          "layer": "Metal2",
+          "x": 22400,
+          "y": 21280
+        },
+        {
+          "layer": "Metal2",
+          "x": 22400,
+          "y": 16800
+        },
+        {
+          "layer": "Metal1",
+          "x": 22400,
+          "y": 16800
+        },
+        {
+          "layer": "Metal1",
+          "x": 22400,
+          "y": 15680
+        },
+        {
+          "layer": "Metal1",
+          "x": 10080,
+          "y": 15680
+        },
+        {
+          "layer": "Metal1",
+          "x": 10080,
+          "y": 14560
+        },
+        {
+          "layer": "Metal1",
+          "x": 8440,
+          "y": 14560
+        }
+      ],
+      "vias": [
+        {
+          "cut": "Via1",
+          "lower": "Metal1",
+          "name": "Via1_HH",
+          "upper": "Metal2",
+          "x": 22400,
+          "y": 16800
+        },
+        {
+          "cut": "Via1",
+          "lower": "Metal1",
+          "name": "Via1_HH",
+          "upper": "Metal2",
+          "x": 22400,
+          "y": 21280
+        }
+      ]
+    },
+    {
+      "connections": [
+        [
+          "half_adder/8",
+          "VDD"
+        ],
+        [
+          "half_adder/5",
+          "VDD"
+        ],
+        [
+          "PIN",
+          "VDD"
+        ]
+      ],
+      "name": "VDD",
+      "points": [
+        {
+          "layer": "Metal1",
+          "x": 5600,
+          "y": 15680
+        },
+        {
+          "layer": "Metal1",
+          "x": 0,
+          "y": 15680
+        },
+        {
+          "layer": "Metal1",
+          "x": 5600,
+          "y": 15680
+        },
+        {
+          "layer": "Metal1",
+          "x": 6880,
+          "y": 15680
+        },
+        {
+          "layer": "Metal1",
+          "x": 6880,
+          "y": 16800
+        },
+        {
+          "layer": "Metal1",
+          "x": 6880,
+          "y": 15680
+        },
+        {
+          "layer": "Metal1",
+          "x": 5600,
+          "y": 15680
+        }
+      ],
+      "vias": []
+    },
+    {
+      "connections": [
+        [
+          "half_adder/8",
+          "VSS"
+        ],
+        [
+          "half_adder/5",
+          "VSS"
+        ],
+        [
+          "PIN",
+          "VSS"
+        ]
+      ],
+      "name": "VSS",
+      "points": [
+        {
+          "layer": "Metal1",
+          "x": 5600,
+          "y": 7840
+        },
+        {
+          "layer": "Metal2",
+          "x": 5600,
+          "y": 7840
+        },
+        {
+          "layer": "Metal2",
+          "x": 6680,
+          "y": 7840
+        },
+        {
+          "layer": "Metal2",
+          "x": 6680,
+          "y": 11200
+        },
+        {
+          "layer": "Metal2",
+          "x": 8960,
+          "y": 11200
+        },
+        {
+          "layer": "Metal2",
+          "x": 8960,
+          "y": 12320
+        },
+        {
+          "layer": "Metal2",
+          "x": 12320,
+          "y": 12320
+        },
+        {
+          "layer": "Metal2",
+          "x": 12320,
+          "y": 22400
+        },
+        {
+          "layer": "Metal1",
+          "x": 12320,
+          "y": 22400
+        },
+        {
+          "layer": "Metal1",
+          "x": 13000,
+          "y": 22400
+        },
+        {
+          "layer": "Metal1",
+          "x": 13000,
+          "y": 23520
+        },
+        {
+          "layer": "Metal1",
+          "x": 12320,
+          "y": 23520
+        },
+        {
+          "layer": "Metal1",
+          "x": 12320,
+          "y": 24640
+        },
+        {
+          "layer": "Metal1",
+          "x": 11200,
+          "y": 24640
+        },
+        {
+          "layer": "Metal1",
+          "x": 11200,
+          "y": 25760
+        },
+        {
+          "layer": "Metal1",
+          "x": 1120,
+          "y": 25760
+        },
+        {
+          "layer": "Metal1",
+          "x": 1120,
+          "y": 26880
+        },
+        {
+          "layer": "Metal1",
+          "x": 0,
+          "y": 26880
+        },
+        {
+          "layer": "Metal1",
+          "x": 0,
+          "y": 23520
+        },
+        {
+          "layer": "Metal1",
+          "x": 0,
+          "y": 26880
+        },
+        {
+          "layer": "Metal1",
+          "x": 1120,
+          "y": 26880
+        },
+        {
+          "layer": "Metal1",
+          "x": 1120,
+          "y": 25760
+        },
+        {
+          "layer": "Metal1",
+          "x": 11200,
+          "y": 25760
+        },
+        {
+          "layer": "Metal1",
+          "x": 11200,
+          "y": 24640
+        },
+        {
+          "layer": "Metal1",
+          "x": 12320,
+          "y": 24640
+        },
+        {
+          "layer": "Metal1",
+          "x": 12320,
+          "y": 23520
+        },
+        {
+          "layer": "Metal1",
+          "x": 13000,
+          "y": 23520
+        },
+        {
+          "layer": "Metal1",
+          "x": 13000,
+          "y": 22400
+        },
+        {
+          "layer": "Metal1",
+          "x": 12320,
+          "y": 22400
+        },
+        {
+          "layer": "Metal2",
+          "x": 12320,
+          "y": 22400
+        },
+        {
+          "layer": "Metal2",
+          "x": 12320,
+          "y": 12320
+        },
+        {
+          "layer": "Metal2",
+          "x": 8960,
+          "y": 12320
+        },
+        {
+          "layer": "Metal2",
+          "x": 8960,
+          "y": 11200
+        },
+        {
+          "layer": "Metal2",
+          "x": 6680,
+          "y": 11200
+        },
+        {
+          "layer": "Metal2",
+          "x": 6680,
+          "y": 7840
+        },
+        {
+          "layer": "Metal2",
+          "x": 5600,
+          "y": 7840
+        },
+        {
+          "layer": "Metal1",
+          "x": 5600,
+          "y": 7840
+        }
+      ],
+      "vias": [
+        {
+          "cut": "Via1",
+          "lower": "Metal1",
+          "name": "Via1_HH",
+          "upper": "Metal2",
+          "x": 5600,
+          "y": 7840
+        },
+        {
+          "cut": "Via1",
+          "lower": "Metal1",
+          "name": "Via1_HH",
+          "upper": "Metal2",
+          "x": 12320,
+          "y": 22400
+        }
+      ]
+    }
+  ],
+  "pdk": "gf180mcu",
+  "physical_pins": [],
+  "seed": 23,
+  "units_per_micron": 2000
+}
