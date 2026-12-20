@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import time
 from typing import Any, Sequence
 
@@ -21,6 +22,17 @@ from . import core
 CURRENT_CELL_SCHEMA = "pijl-silicon-drc-current-cell/1"
 CURRENT_CHUNK_SCHEMA = "pijl-silicon-drc-current-chunk/1"
 CURRENT_LEDGER_SCHEMA = "pijl-silicon-drc-current-ledger/1"
+
+
+def stream_directory(evidence: Path, stream: str,
+                     main_sha: str | None = None) -> Path:
+    """Select an isolated evidence stream; never rewrite a historical stream."""
+    if re.fullmatch(r"(?:current_main|main_[0-9a-f]{10})", stream) is None:
+        raise ValueError("stream must be current_main or main_<10 lowercase hex>")
+    if (stream.startswith("main_") and main_sha is not None
+            and stream != "main_" + main_sha[:10]):
+        raise ValueError("stream directory prefix does not match exact main SHA")
+    return evidence / stream
 
 
 def product_fingerprint(package: Path) -> dict[str, Any]:
@@ -123,7 +135,7 @@ def write_cell(directory: Path, family: str, cell: str, source: dict[str, Any],
 
 def compare_chunks(root: Path, evidence: Path, family: str, main_sha: str, *,
                    chunk_size: int = 8, max_chunks: int | None = None,
-                   resume: bool = True) -> dict[str, Any]:
+                   resume: bool = True, stream: str = "current_main") -> dict[str, Any]:
     """Run at most one fresh pijl process, sequentially, in bounded chunks."""
     if family not in core.FAMILIES:
         raise ValueError(f"unsupported family {family}")
@@ -135,7 +147,7 @@ def compare_chunks(root: Path, evidence: Path, family: str, main_sha: str, *,
     source = source_metadata(package, main_sha)
     identity = load_identity(evidence, family)
     cells = core.inventory(root)[family]
-    output = evidence / "current_main"
+    output = stream_directory(evidence, stream, main_sha)
     cell_dir = output / "cells"
     chunk_dir = output / "chunks" / family
     started = time.monotonic()
@@ -181,7 +193,7 @@ def compare_chunks(root: Path, evidence: Path, family: str, main_sha: str, *,
         chunk_summaries.append({"chunk": index, "cells": expected_names,
                                 "reused_exact_source_checkpoint": False,
                                 "chunk_wall_s": summary["chunk_wall_s"]})
-    ledger = build_family_ledger(root, evidence, family, main_sha)
+    ledger = build_family_ledger(root, evidence, family, main_sha, stream=stream)
     ledger["invocation"] = {
         "chunks": chunk_summaries,
         "wall_s": time.monotonic() - started,
@@ -194,7 +206,7 @@ def compare_chunks(root: Path, evidence: Path, family: str, main_sha: str, *,
 
 
 def _rows_for_family(root: Path, evidence: Path, family: str,
-                     main_sha: str) -> tuple[list[dict[str, Any]], list[str], dict[str, Any], dict[str, Any]]:
+                     main_sha: str, stream: str = "current_main") -> tuple[list[dict[str, Any]], list[str], dict[str, Any], dict[str, Any]]:
     package = Path(__file__).resolve().parents[4]
     source = source_metadata(package, main_sha)
     identity = load_identity(evidence, family)
@@ -202,7 +214,7 @@ def _rows_for_family(root: Path, evidence: Path, family: str,
     rows: list[dict[str, Any]] = []
     missing: list[str] = []
     for cell in expected:
-        path = evidence / "current_main/cells" / family / (cell + ".json")
+        path = stream_directory(evidence, stream, main_sha) / "cells" / family / (cell + ".json")
         if not path.exists():
             missing.append(cell)
             continue
@@ -278,13 +290,14 @@ def _family_summary(family: str, rows: Sequence[dict[str, Any]], expected_count:
 
 
 def build_family_ledger(root: Path, evidence: Path, family: str,
-                        main_sha: str) -> dict[str, Any]:
-    rows, missing, source, identity = _rows_for_family(root, evidence, family, main_sha)
+                        main_sha: str, *, stream: str = "current_main") -> dict[str, Any]:
+    rows, missing, source, identity = _rows_for_family(root, evidence, family, main_sha, stream)
     expected_count = len(core.inventory(root)[family])
     return {
         "schema": CURRENT_LEDGER_SCHEMA,
         "status": "evidence-only cached-Magic/fresh-pijl; not a stage/parity/freeze/sign-off claim",
         "family": family,
+        "stream": stream,
         "main_sha256": main_sha,
         "source": source,
         "cache_identity": identity,
@@ -295,9 +308,10 @@ def build_family_ledger(root: Path, evidence: Path, family: str,
     }
 
 
-def build_complete_ledger(root: Path, evidence: Path, main_sha: str) -> dict[str, Any]:
+def build_complete_ledger(root: Path, evidence: Path, main_sha: str, *,
+                          stream: str = "current_main") -> dict[str, Any]:
     families = list(core.FAMILIES)
-    partial = {family: build_family_ledger(root, evidence, family, main_sha)
+    partial = {family: build_family_ledger(root, evidence, family, main_sha, stream=stream)
                for family in families}
     incomplete = [family for family in families if not partial[family]["per_pdk"][family]["complete"]]
     if incomplete:
@@ -311,6 +325,7 @@ def build_complete_ledger(root: Path, evidence: Path, main_sha: str) -> dict[str
         "schema": CURRENT_LEDGER_SCHEMA,
         "status": "evidence-only cached-Magic/fresh-pijl; not a stage/parity/freeze/sign-off claim",
         "main_sha256": main_sha,
+        "stream": stream,
         "source": partial[families[0]]["source"],
         "cache_identities": {family: partial[family]["cache_identity"] for family in families},
         "magic_launched": False,
@@ -330,5 +345,5 @@ def build_complete_ledger(root: Path, evidence: Path, main_sha: str) -> dict[str
         "ranking": "PDK asc, then affected cells desc, exact one-sided locations desc, violations desc, rule asc",
         "mismatch_ledger": mismatches,
     }
-    core.atomic_json(evidence / "current_main/ledger.json", result)
+    core.atomic_json(stream_directory(evidence, stream, main_sha) / "ledger.json", result)
     return result

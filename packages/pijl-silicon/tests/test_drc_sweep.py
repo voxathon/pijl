@@ -103,3 +103,33 @@ def test_product_fingerprint_covers_all_non_sweep_sources():
     assert "src/pijl_silicon/drc/engine.py" in value["files_sha256"]
     assert all("/drc/sweep/" not in name for name in value["files_sha256"])
     assert len(value["sha256"]) == 64
+
+
+def test_versioned_stream_is_isolated_and_bound_to_exact_main_prefix():
+    from pijl_silicon.drc.sweep import cached
+    evidence = Path("/tmp/evidence-placeholder")
+    assert cached.stream_directory(evidence, "current_main", "a" * 40) == evidence / "current_main"
+    assert cached.stream_directory(evidence, "main_0123456789", "0123456789" + "b" * 30) == evidence / "main_0123456789"
+    for bad in ("main_0123456789", "../current_main", "main_012345678", "main_0123456789/x"):
+        with pytest.raises(ValueError):
+            cached.stream_directory(evidence, bad, "f" * 40)
+
+
+def test_checkpoint_validation_fails_closed_on_source_or_identity_change(tmp_path):
+    from pijl_silicon.drc.sweep import cached
+    identity = {"schema": core.CACHE_SCHEMA, "family": "gf180mcu",
+                "variant": "gf180mcuA", "library": "x", "pdk_lock_hash": "lock",
+                "gds_sha256": "gds", "magicrc_sha256": "rc",
+                "magic_sources_sha256": {"deck": "deck"}, "magic_version": "v",
+                "comparison_semantics": {"sweep_core_sha256": "core"}}
+    source = {"main_sha256": "a" * 40, "sha256": "b" * 64}
+    result = {"schema": core.CELL_SCHEMA, "family": "gf180mcu", "cell": "a",
+              "cache_key": core.cell_key(identity, "a"), "magic_valid": True,
+              "ours_valid": True, "agreement": True}
+    row = cached.write_cell(tmp_path, "gf180mcu", "a", source, identity, result)
+    with pytest.raises(ValueError, match="stale or invalid"):
+        cached.validate_checkpoint(row, "gf180mcu", "a", dict(source, main_sha256="c" * 40), identity)
+    with pytest.raises(ValueError, match="stale or invalid"):
+        cached.validate_checkpoint(row, "gf180mcu", "a", source, dict(identity, gds_sha256="changed"))
+    with pytest.raises(ValueError, match="stale or invalid"):
+        cached.validate_checkpoint(row, "gf180mcu", "b", source, identity)
