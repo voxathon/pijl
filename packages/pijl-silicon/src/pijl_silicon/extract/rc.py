@@ -483,34 +483,58 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
         # Node ids are physical route vertices; a via inserts one resistor per
         # cut between the two same-coordinate layer vertices.  Wire capacitance
         # stays attached to its own two endpoints, never to a via landing.
+        # Resistors are undirected physical elements, but the output is a tree
+        # rooted at the source terminal.  In particular, a route may climb a
+        # via and descend a later one: assigning every via lower-to-upper would
+        # point the second resistor back towards the source and create a false
+        # multiple-parent cycle.  Orient every edge away from the actual root.
         ids = [f"{routed.name}:p{index}" for index in range(len(vertices))]
         node_caps = [0.0] * len(vertices)
-        edges = []
         adjacency = {index: set() for index in range(len(vertices))}
+        physical_edges = []
         for (left, right), resistance, capacitance in segments:
             node_caps[left] += capacitance / 2.0
             node_caps[right] += capacitance / 2.0
-            edges.append({"from": ids[left], "to": ids[right],
-                          "resistance_ohm": _number(resistance), "kind": "wire"})
+            physical_edges.append((left, right,
+                                   {"resistance_ohm": _number(resistance), "kind": "wire"}))
             adjacency[left].add(right)
             adjacency[right].add(left)
         for via in sorted(via_at.values(), key=lambda value: (value["lower"], value["upper"])):
             left, right = via["lower"], via["upper"]
-            edges.append({"from": ids[left], "to": ids[right],
-                          "resistance_ohm": _number(via["resistance"]), "kind": "via",
-                          "cut_count": via["cuts"]})
+            physical_edges.append((left, right,
+                                   {"resistance_ohm": _number(via["resistance"]),
+                                    "kind": "via", "cut_count": via["cuts"]}))
             adjacency[left].add(right)
             adjacency[right].add(left)
-        reached = {0}
+        if len(physical_edges) != len(vertices) - 1:
+            raise RcExtractionError(
+                f"net {routed.name}: route contains a physical cycle or disconnected edge")
+        parent = {0: None}
         pending = [0]
         while pending:
-            for other in adjacency[pending.pop()] - reached:
-                reached.add(other)
+            current = pending.pop()
+            for other in sorted(adjacency[current], reverse=True):
+                if other in parent:
+                    continue
+                parent[other] = current
                 pending.append(other)
-        missing = set(terminal_indices) - reached
+        if len(parent) != len(vertices):
+            raise RcExtractionError(
+                f"net {routed.name}: route vertices are disconnected from the source")
+        missing = set(terminal_indices) - parent.keys()
         if missing:
             raise RcExtractionError(
                 f"net {routed.name}: terminal vertices are disconnected from the source")
+        edges = []
+        for left, right, values in physical_edges:
+            if parent.get(right) == left:
+                source, target = left, right
+            elif parent.get(left) == right:
+                source, target = right, left
+            else:
+                raise RcExtractionError(
+                    f"net {routed.name}: route edge is outside the rooted physical tree")
+            edges.append({"from": ids[source], "to": ids[target], **values})
         nodes = [{"id": node, "capacitance_farad": _number(cap)}
                  for node, cap in zip(ids, node_caps)]
         terminals = {f"{instance}/{pin}": ids[index]

@@ -393,6 +393,58 @@ def test_gf180_real_via_geometry_and_installed_deck_resistance():
     assert set(net["terminals"]) == {"i/I", "PIN/y"}
 
 
+def test_rooted_rc_orients_descending_via_away_from_source():
+    """A later via descent must not point back towards an earlier branch."""
+    from copy import deepcopy
+    from pijl_silicon.extract.rc import extract_routed_rc
+    from pijl_silicon.route import Point, RoutedNet, RouteResult, Via
+    from pijl_silicon.route.gds import boundary, net_gds_boxes
+    from pijl_silicon.io.gds import GDSLibrary, GDSStructure
+    from pijl_silicon.sta.parasitics import read_parasitics
+
+    result, silicon_pdk, library = _gf180_via_case()
+    # M1 source -> M2 upper segment -> M1 sink.  The second physical via is
+    # necessarily traversed upper-to-lower, unlike the source's first via.
+    points = (Point(0, 0, 0), Point(0, 2000, 0),
+              Point(1, 2000, 0), Point(1, 2000, 2000),
+              Point(0, 2000, 2000), Point(0, 4000, 2000))
+    net = RoutedNet("n", (("PIN", "a"), ("PIN", "b")), points,
+                    (Via("Via1_HH", "Metal1", "Metal2", "Via1", 2000, 0),
+                     Via("Via1_HH", "Metal1", "Metal2", "Via1", 2000, 2000)))
+    result = RouteResult(result.document, "gf180mcu", 0, (net,), result.layers, {})
+    structure = GDSStructure("top", prefix=library.structures[0].prefix, suffix=[])
+    for _name, identity, box in net_gds_boxes(result, silicon_pdk):
+        structure.elements.append(boundary(*identity, box))
+    library = GDSLibrary(prefix=library.prefix, structures=[structure], suffix=[])
+
+    report = extract_routed_rc(result, library, silicon_pdk)
+    extracted = report["nets"][0]
+    assert [(edge["from"], edge["to"], edge["kind"]) for edge in extracted["edges"]] == [
+        ("n:p0", "n:p1", "wire"), ("n:p2", "n:p3", "wire"),
+        ("n:p4", "n:p5", "wire"), ("n:p1", "n:p2", "via"),
+        ("n:p3", "n:p4", "via")]
+    assert [edge["resistance_ohm"] for edge in extracted["edges"]
+            if edge["kind"] == "via"] == pytest.approx([4.5, 4.5])
+    network = read_parasitics(report)["n"]
+    assert network.delays["PIN/b"][0] > 0
+
+    # Rooting changes directions only, never the physical graph or RC values.
+    reversed_net = deepcopy(net)
+    reversed_net.points = tuple(reversed(points))
+    reversed_net.connections = tuple(reversed(net.connections))
+    reversed_result = RouteResult(result.document, "gf180mcu", 0,
+                                  (reversed_net,), result.layers, {})
+    reversed_structure = GDSStructure("top", prefix=library.structures[0].prefix, suffix=[])
+    for _name, identity, box in net_gds_boxes(reversed_result, silicon_pdk):
+        reversed_structure.elements.append(boundary(*identity, box))
+    reversed_library = GDSLibrary(prefix=library.prefix, structures=[reversed_structure], suffix=[])
+    reversed_report = extract_routed_rc(reversed_result, reversed_library, silicon_pdk)
+    assert sorted(edge["resistance_ohm"] for edge in reversed_report["nets"][0]["edges"]) == pytest.approx(
+        sorted(edge["resistance_ohm"] for edge in extracted["edges"]))
+    assert sum(node["capacitance_farad"] for node in reversed_report["nets"][0]["nodes"]) == pytest.approx(
+        sum(node["capacitance_farad"] for node in extracted["nodes"]))
+
+
 def test_gf180_via_cut_controls_are_fail_closed():
     from copy import deepcopy
     from pijl_silicon.extract.rc import RcExtractionError, extract_routed_rc
