@@ -1,0 +1,233 @@
+{
+  "append_only_of": "gf180mcu-v1",
+  "batch": "gf180mcu-v2",
+  "family_counts": {
+    "gf180mcu": 6
+  },
+  "fixture_count": 6,
+  "fixtures": [
+    {
+      "description": "Low-voltage N-plus diffusion is 200 nm wide; minimum is 220 nm; area-legal",
+      "family": "gf180mcu",
+      "fixture_id": "GF180_DF_1A_LV_WIDTH_V2",
+      "gds": "gf180_df_1a_lv_width_v2.gds",
+      "gds_identities": [
+        [
+          22,
+          0
+        ],
+        [
+          32,
+          0
+        ]
+      ],
+      "gds_sha256": "852405e059a8303f531fb414eaf247e91961a6eedf8d975713603059df7f9647",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            200,
+            1200
+          ],
+          "layer": "comp"
+        },
+        {
+          "box_nm": [
+            0,
+            0,
+            200,
+            1200
+          ],
+          "layer": "NPLUS"
+        }
+      ],
+      "rule": "DF.1a_lv",
+      "source_rule": "DF.1a",
+      "top": "gf180_df_1a_lv_width_v2",
+      "version": 2
+    },
+    {
+      "description": "Low-voltage N-plus diffusion area is 180000 nm^2; minimum is 202500 nm^2; width-legal",
+      "family": "gf180mcu",
+      "fixture_id": "GF180_DF_9_LV_AREA_V2",
+      "gds": "gf180_df_9_lv_area_v2.gds",
+      "gds_identities": [
+        [
+          22,
+          0
+        ],
+        [
+          32,
+          0
+        ]
+      ],
+      "gds_sha256": "25aa3c1816b726a203d140a62f3e6bf2d956e5f16e2978fbdb5b5cda20d987c2",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            300,
+            600
+          ],
+          "layer": "comp"
+        },
+        {
+          "box_nm": [
+            0,
+            0,
+            300,
+            600
+          ],
+          "layer": "NPLUS"
+        }
+      ],
+      "rule": "DF.9_lv",
+      "source_rule": "DF.9",
+      "top": "gf180_df_9_lv_area_v2",
+      "version": 2
+    },
+    {
+      "description": "Deep N-well is 1600 nm wide; minimum is 1700 nm; area-legal",
+      "family": "gf180mcu",
+      "fixture_id": "GF180_DN_1_WIDTH_V2",
+      "gds": "gf180_dn_1_width_v2.gds",
+      "gds_identities": [
+        [
+          12,
+          0
+        ]
+      ],
+      "gds_sha256": "ba13d669758c734b402cc69e1e2c88d2f008102da9eceb0ca532c536992a4035",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            1600,
+            3000
+          ],
+          "layer": "dnwell"
+        }
+      ],
+      "rule": "DN.1",
+      "source_rule": "DN.1",
+      "top": "gf180_dn_1_width_v2",
+      "version": 2
+    },
+    {
+      "description": "Two legal deep N-wells have 2400 nm spacing; minimum is 2500 nm",
+      "family": "gf180mcu",
+      "fixture_id": "GF180_DN_2A_SPACING_V2",
+      "gds": "gf180_dn_2a_spacing_v2.gds",
+      "gds_identities": [
+        [
+          12,
+          0
+        ],
+        [
+          12,
+          0
+        ]
+      ],
+      "gds_sha256": "971fa026671583c0b436fe748ed87ea21e8b6721300cec276159927389606b34",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            3000,
+            3000
+          ],
+          "layer": "dnwell"
+        },
+        {
+          "box_nm": [
+            5400,
+            0,
+            8400,
+            3000
+          ],
+          "layer": "dnwell"
+        }
+      ],
+      "rule": "DN.2a",
+      "source_rule": "DN.2a",
+      "top": "gf180_dn_2a_spacing_v2",
+      "version": 2
+    },
+    {
+      "description": "Metal1 shape is 300 x 300 nm; minimum area is 144400 nm^2; width-legal",
+      "family": "gf180mcu",
+      "fixture_id": "GF180_M1_3_AREA_V2",
+      "gds": "gf180_m1_3_area_v2.gds",
+      "gds_identities": [
+        [
+          34,
+          0
+        ]
+      ],
+      "gds_sha256": "65e3a1b360b40f092acd9b595499ded1c53b183fbde83d1aef59cda184bf77a0",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            300,
+            300
+          ],
+          "layer": "m1"
+        }
+      ],
+      "rule": "M1.4",
+      "source_rule": "M1.3",
+      "top": "gf180_m1_3_area_v2",
+      "version": 2
+    },
+    {
+      "description": "Metal2 shape is 300 x 300 nm; minimum area is 144400 nm^2; width-legal",
+      "family": "gf180mcu",
+      "fixture_id": "GF180_M2_3_AREA_V2",
+      "gds": "gf180_m2_3_area_v2.gds",
+      "gds_identities": [
+        [
+          36,
+          0
+        ]
+      ],
+      "gds_sha256": "5104813e4a2f0b2095a771a7c83c6bd3fbd3642ddd4215d9c9f2649be2cbd9c8",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            300,
+            300
+          ],
+          "layer": "m2"
+        }
+      ],
+      "rule": "M2.4",
+      "source_rule": "M2.3",
+      "top": "gf180_m2_3_area_v2",
+      "version": 2
+    }
+  ],
+  "generator": "designs/drc_negative/generate_gf180mcu_v2.py",
+  "grid": {
+    "coordinate_unit": "nm",
+    "dbu_per_um": 1000,
+    "integer_coordinates": true
+  },
+  "policy": {
+    "acceptance": "pijl has exactly one violation of the named deck statement; Magic has exactly one violation of the named source reason",
+    "evidence_only": true,
+    "geometry_changes_require_new_version": true,
+    "magic_style": "drc(full)",
+    "magic_variant": "gf180mcuA",
+    "one_intended_rule_per_fixture": true,
+    "proctor_signoff": false
+  },
+  "schema": "pijl-silicon-drc-negative-manifest/1"
+}
