@@ -1,3 +1,8 @@
+## 2026-12-19 — main 82655feb64 reset gate and route-evidence freshness (silicon-core/6ab0)
+
+* Bound to exact base main `82655feb648efd2dd3fe45d68dd12db6444ff07f`. The RV32E source-level approval by outside proctor lanternfly landed previously; its original entry remains unchanged below. Audit/0a8e and the proctor **REJECTED** reset mapping `bc43f3bd`; **no RV32E GF180 placement result counts** until the mapping is corrected and independently reviewed by a fresh different role. Place/d0d5's correction remains **pending**.
+* Route/3fd0 evidence `7aaf328ddd19626de93664d12b387d7376a0c00b` was published at `82655feb648efd2dd3fe45d68dd12db6444ff07f`: independent sky130 Magic reduced met1.6 **5→0**, but met1.2 remains **5**, so the candidate is **EVIDENCE-ONLY / NOT READY**. This documentation-only prepend changes no other file and makes no physical-flow, stage, parity, benchmark or sign-off claim.
+
 ## 2026-12-19 — PROCTOR SIGN-OFF: rv32e (lanternfly)
 
 Outside proctor lanternfly signs off the RV32E v3 source-validation package (designs/rv32e/v3: reference.py, generate.py, netlist.py, validate.py, STATUS.md) as reviewed at main 99685e9d94 (unchanged since request 26bc9da7b0). What I checked myself, outside the swarm:
