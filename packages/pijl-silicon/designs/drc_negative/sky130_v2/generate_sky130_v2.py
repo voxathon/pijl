@@ -174,6 +174,14 @@ def fixtures() -> list[Fixture]:
                 (rect("diff", 0, 0, 1000, 1000), rect("nsdm", 0, 0, 1000, 1000),
                  rect("diff", 1200, 0, 2200, 1000), rect("nsdm", 1200, 0, 2200, 1000))
                 + _ptap(3000, 0)),
+        Fixture("SKY130_NSD_10B_AREA_V2", "nsd.10b", "nsd.10b",
+                "N-tap is 350 x 200 nm and width-legal; minimum area is 70110 nm^2",
+                (rect("nwell", 0, 0, 3000, 3000),
+                 rect("tap", 200, 200, 550, 400), rect("nsdm", 200, 200, 550, 400))
+                + _ntap(2000, 2000)),
+        Fixture("SKY130_PSD_10B_AREA_V2", "psd.10b", "psd.10b",
+                "P-tap is 350 x 200 nm and width-legal; minimum area is 70110 nm^2",
+                (rect("tap", 0, 0, 350, 200), rect("psdm", 0, 0, 350, 200))),
     ]
 
 

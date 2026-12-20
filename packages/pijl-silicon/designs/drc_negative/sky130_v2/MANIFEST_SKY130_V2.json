@@ -2,9 +2,9 @@
   "append_only_of": "sky130-v1",
   "batch": "sky130-v2",
   "family_counts": {
-    "sky130": 22
+    "sky130": 24
   },
-  "fixture_count": 22,
+  "fixture_count": 24,
   "fixtures": [
     {
       "description": "Two area-legal Metal1 shapes have 120 nm spacing; minimum is 140 nm",
@@ -1374,6 +1374,179 @@
       "rule": "diff/tap.3",
       "source_rule": "diff/tap.3",
       "top": "sky130_diff_tap_3_spacing_v2",
+      "version": 2
+    },
+    {
+      "description": "N-tap is 350 x 200 nm and width-legal; minimum area is 70110 nm^2",
+      "family": "sky130",
+      "fixture_id": "SKY130_NSD_10B_AREA_V2",
+      "gds": "sky130_nsd_10b_area_v2.gds",
+      "gds_identities": [
+        [
+          64,
+          20
+        ],
+        [
+          65,
+          44
+        ],
+        [
+          93,
+          44
+        ],
+        [
+          65,
+          20
+        ],
+        [
+          93,
+          44
+        ],
+        [
+          66,
+          44
+        ],
+        [
+          67,
+          20
+        ],
+        [
+          67,
+          44
+        ],
+        [
+          68,
+          20
+        ]
+      ],
+      "gds_sha256": "81e09e17c5bd68e4142a9d6ad96ee23a7505eec141dd9d5e174d4d519b894e24",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            3000,
+            3000
+          ],
+          "layer": "nwell"
+        },
+        {
+          "box_nm": [
+            200,
+            200,
+            550,
+            400
+          ],
+          "layer": "tap"
+        },
+        {
+          "box_nm": [
+            200,
+            200,
+            550,
+            400
+          ],
+          "layer": "nsdm"
+        },
+        {
+          "box_nm": [
+            2000,
+            2000,
+            2420,
+            2420
+          ],
+          "layer": "diff"
+        },
+        {
+          "box_nm": [
+            2000,
+            2000,
+            2420,
+            2420
+          ],
+          "layer": "nsdm"
+        },
+        {
+          "box_nm": [
+            2125,
+            2125,
+            2295,
+            2295
+          ],
+          "layer": "licon"
+        },
+        {
+          "box_nm": [
+            2000,
+            2000,
+            2420,
+            2420
+          ],
+          "layer": "li1"
+        },
+        {
+          "box_nm": [
+            2125,
+            2125,
+            2295,
+            2295
+          ],
+          "layer": "mcon"
+        },
+        {
+          "box_nm": [
+            2000,
+            2000,
+            2420,
+            2420
+          ],
+          "layer": "m1"
+        }
+      ],
+      "rule": "nsd.10b",
+      "source_rule": "nsd.10b",
+      "top": "sky130_nsd_10b_area_v2",
+      "version": 2
+    },
+    {
+      "description": "P-tap is 350 x 200 nm and width-legal; minimum area is 70110 nm^2",
+      "family": "sky130",
+      "fixture_id": "SKY130_PSD_10B_AREA_V2",
+      "gds": "sky130_psd_10b_area_v2.gds",
+      "gds_identities": [
+        [
+          65,
+          44
+        ],
+        [
+          94,
+          20
+        ]
+      ],
+      "gds_sha256": "16a376c07a465a707b8b33c627adca6b56c5b9665b683ef820aada8677bb47d5",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            350,
+            200
+          ],
+          "layer": "tap"
+        },
+        {
+          "box_nm": [
+            0,
+            0,
+            350,
+            200
+          ],
+          "layer": "psdm"
+        }
+      ],
+      "rule": "psd.10b",
+      "source_rule": "psd.10b",
+      "top": "sky130_psd_10b_area_v2",
       "version": 2
     }
   ],

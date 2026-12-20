@@ -6,7 +6,7 @@
   },
   "evidence_only": true,
   "family": "sky130",
-  "fixture_count": 22,
+  "fixture_count": 24,
   "fixtures": [
     {
       "exact_box_match": true,
@@ -1735,7 +1735,7 @@
       "intended_magic_source_rule": "diff/tap.3",
       "intended_pijl_rule": "diff/tap.3",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -1796,6 +1796,150 @@
             "message": "Diffusion spacing < %d (diff/tap.3)",
             "rule": "diff/tap.3",
             "value": 200
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "SKY130_NSD_10B_AREA_V2",
+      "gds": "sky130_nsd_10b_area_v2.gds",
+      "gds_sha256": "81e09e17c5bd68e4142a9d6ad96ee23a7505eec141dd9d5e174d4d519b894e24",
+      "intended_magic_source_rule": "nsd.10b",
+      "intended_pijl_rule": "nsd.10b",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 600 600",
+        "gds_sha256": "81e09e17c5bd68e4142a9d6ad96ee23a7505eec141dd9d5e174d4d519b894e24",
+        "loaded_cell": "sky130_nsd_10b_area_v2",
+        "log": "evidence/drc_negative/sky130_v2/logs/sky130_nsd_10b_area_v2.magic.log",
+        "log_sha256": "8066641362174807245698bae5a509f2455d7ab81267d37d7f6d857f9eb22953",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20600 20600",
+        "returncode": 0,
+        "technology": "sky130A",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "200",
+              "200",
+              "550",
+              "400"
+            ],
+            "internal_box": [
+              40,
+              40,
+              110,
+              80
+            ],
+            "message": "N-tap minimum area < 0.07011um^2 (nsd.10b)",
+            "reason_id": "nsd.10b"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "nsd.10b": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "nsd.10b": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              200,
+              200,
+              550,
+              400
+            ],
+            "kind": "area",
+            "layers": [
+              "*nsd,*mvnsd"
+            ],
+            "limit": 70110,
+            "message": "N-tap minimum area < 0.07011um^2 (nsd.10b)",
+            "rule": "nsd.10b",
+            "value": 70000
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "SKY130_PSD_10B_AREA_V2",
+      "gds": "sky130_psd_10b_area_v2.gds",
+      "gds_sha256": "16a376c07a465a707b8b33c627adca6b56c5b9665b683ef820aada8677bb47d5",
+      "intended_magic_source_rule": "psd.10b",
+      "intended_pijl_rule": "psd.10b",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "-26 -26 96 66",
+        "gds_sha256": "16a376c07a465a707b8b33c627adca6b56c5b9665b683ef820aada8677bb47d5",
+        "loaded_cell": "sky130_psd_10b_area_v2",
+        "log": "evidence/drc_negative/sky130_v2/logs/sky130_psd_10b_area_v2.magic.log",
+        "log_sha256": "961c3a605f663c1f066c5eca3f00d09c3cd73f766741450eb828112a545c97a6",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20026 -20026 20096 20066",
+        "returncode": 0,
+        "technology": "sky130A",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "0",
+              "0",
+              "350",
+              "200"
+            ],
+            "internal_box": [
+              0,
+              0,
+              70,
+              40
+            ],
+            "message": "P-tap minimum area < 0.07011um^2 (psd.10b)",
+            "reason_id": "psd.10b"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "psd.10b": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "psd.10b": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              0,
+              0,
+              350,
+              200
+            ],
+            "kind": "area",
+            "layers": [
+              "*psd,*mvpsd"
+            ],
+            "limit": 70110,
+            "message": "P-tap minimum area < 0.07011um^2 (psd.10b)",
+            "rule": "psd.10b",
+            "value": 70000
           }
         ]
       }
