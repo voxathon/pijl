@@ -1768,3 +1768,37 @@ def test_negotiation_file_checkpoint_runs_without_python_reporter(tmp_path, monk
     assert saved["previous_routes"]
     assert saved["congested"]
     assert saved["report"][0]["iteration"] == 1
+
+
+def test_negotiation_wire_and_via_pad_share_one_physical_conflict_layer():
+    """LEF names on via pads must not hide same-metal wire conflicts."""
+    from pijl_silicon.route.negotiate import overuse, shapes_for
+
+    layer = RoutingLayer("Metal2", 1, "VERTICAL", .56, 0, .28, .28)
+    wire = RouteBox(9700, 10920, 10460, 11480, "signal", 1)
+    pad = RouteBox(8680, 9800, 9240, 22680, "VSS", 1, "Metal2")
+    cut = RouteBox(9000, 10000, 9200, 10200, "VSS", None, "Via1")
+    counts, pairs = overuse([shapes_for(item, (layer,), 2000)
+                             for item in (wire, pad, cut)])
+    assert len(pairs) == 1
+    assert {left.net for left in pairs[0]} | {pairs[0][1].net} == {"signal", "VSS"}
+    assert sum(counts.values()) == 2
+
+
+def test_final_gate_rejects_illegal_emitted_segment_even_with_legal_detour():
+    """An alternate A* path must never launder an illegal stored rectangle."""
+    from pijl_silicon.route.grid import route_two
+    from pijl_silicon.route.negotiate import validate_candidates
+    from pijl_silicon.route import RoutedNet
+
+    layer = RoutingLayer("m1", 0, "HORIZONTAL", 1.0, 0, 0.2, 0.1)
+    start, end = Point(0, 0, 1000), Point(0, 3000, 1000)
+    # Straight stored edge crosses this foreign wire, while a legal detour
+    # exists below/above it.  Its owner differs from the candidate net.
+    obstacle = RouteBox(1200, -100, 1800, 2100, "other", 0)
+    assert route_two(start, end, (layer,), {}, 1000, (0, 0, 3000, 3000),
+                     {0: [obstacle]})[-1] == end
+    candidate = RoutedNet("candidate", (), (start, end), ())
+    with pytest.raises(RouteError, match="emitted-geometry.*candidate"):
+        validate_candidates([candidate], (layer,), {}, 1000,
+                            (0, 0, 3000, 3000), [obstacle], [], {})
