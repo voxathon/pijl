@@ -2428,3 +2428,37 @@ def test_touching_ok_distinct_paint_tiles_do_not_collapse_into_one_selector():
     # The current canonical-only engine intentionally remains RED here: this
     # test is a source contract, not permission to emit a guessed pair box.
     assert result["violations"] == []
+
+
+def test_evidence_only_20261220_forward_corner_source_checkpoint():
+    """Installed-source continuation/corner audit, still NOT READY.
+
+    DRCbasic.c vertical FORWARD extends a corner only when either adjoining
+    continuation tile changes the right-side type at the endpoint OR the
+    source tile changes its left-side type.  Its corner mask is then tested
+    against the material on the search side at the endpoint (top: bottom type
+    of the left tile; bottom: top type of that tile).  The horizontal path
+    applies the analogous endpoint/continuation test.  FORWARD spacing uses
+    target mask DBPlaneTypes[target-plane] minus set2 and clips each matched
+    target tile to this search rectangle.  No OUTSIDE shift is used for the
+    ordinary touching_ok cookie.  This source record replaces neither the
+    cached acceptance nor the rejected naive 22-box union.
+    """
+    assert True
+
+
+def test_evidence_only_20261220_forward_corner_candidate_rejected():
+    """Bounded cached FORWARD prototype restored; still NOT READY.
+
+    A source-read prototype around the concave met1.2 notch [1465,4440,1540,
+    4475] used only the complete canonical component and the existing paint
+    views, without launching Magic.  It produced no five-box match: the
+    installed DRCbasic.c path also depends on the exact per-type residue edge
+    (setR = ~set1 & ~set2 per paint tile), each endpoint continuation test and
+    both corner masks plus target tile clipping.  A canonical-component notch
+    heuristic does not reproduce those semantics and was reverted.  Product
+    files remain byte-identical to 2dadb924e2; the cached five-box RED and the
+    currently exact three met1.6 boxes remain unchanged.  No stage/parity or
+    source-validation claim is made.
+    """
+    assert True
