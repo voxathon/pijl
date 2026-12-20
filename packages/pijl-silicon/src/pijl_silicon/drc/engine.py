@@ -685,6 +685,10 @@ def _selector_overlap(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return _merge_layer(_intersect_layers(a, b))
 
 
+# WIP EVIDENCE-ONLY: the per-paint touching_ok path below does not yet
+# implement every Magic DRCbasic.c FORWARD/REVERSE OUTSIDE, BOTHCORNERS
+# extension, and target-clipping case.  The cached sky130 met1.2 five-box
+# comparison remains RED; this is not a source-faithful production fix.
 def check_spacing(rule: Rule, a: np.ndarray, b: np.ndarray,
                   same: bool, *, paint_tiles: Mapping[str, Mapping[str, Any]] | None = None,
                   ) -> list[dict[str, Any]]:
