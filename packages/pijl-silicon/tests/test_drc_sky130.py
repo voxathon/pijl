@@ -749,3 +749,60 @@ def test_sky130_current_routed_inverter_cached_magic_mismatch_is_red():
         ("met1.6", (85, 3795, 375, 3825)): 1,
     })
     assert our_events - magic_events == Counter()
+
+
+def test_sky130_met1_2_reverse_cookie_source_witness():
+    """Per-tile REVERSE cookie is the next shared primitive, not a new rule.
+
+    The cached routed inverter has two relevant ordinary-metal edges.  At
+    ``x=1755`` the C/H and H/wiring tiles expose a vertical edge; at
+    ``y=4475`` the C bottom exposes a horizontal edge.  Both the ordinary
+    metal target and MCON target belong to ``allm1``.  The five cached Magic
+    boxes decompose into those edge searches, their BOTHCORNERS extensions,
+    and target clipping.  The engine currently has neither the per-tile
+    target-plane REVERSE cookie nor its continuation state.  This witness is
+    intentionally a source derivation, not a passing product acceptance.
+    """
+    source = ROOT / "evidence/route/SKY130_INVERTER_0CC5/fresh/routed.gds"
+    geometry = gds_polygons(load("sky130", Path("/opt/pdks")), source,
+                            deck(), top="inverter")
+    key = '__spacing_paint_tiles__:["allm1,m1fill","metal1"]'
+    tiles = geometry.area_tiles[key]
+    local = [tuple(map(int, r)) for r in tiles
+             if r[0] >= 1400 and r[1] >= 4200]
+    assert local == [
+        (1465, 4505, 1525, 4675), (1465, 4475, 1755, 4505),
+        (1465, 4675, 1755, 4705), (1540, 4440, 1680, 4475),
+        (1540, 4300, 3680, 4440)]
+    mcon = geometry.area_tiles["__spacing_paint_tiles__:[\"allm1,m1fill\",\"mcon\"]"]
+    assert [tuple(map(int, r)) for r in mcon
+            if r[0] >= 1400 and 4200 <= r[1] < 5000] == [
+        (1525, 4505, 1695, 4675)]
+
+    # A 140 nm search from the C bottom is [1680,4475,1755,4505].
+    c = (1465, 4475, 1755, 4505)
+    assert (c[2] - 75, c[1], c[2], c[1] + 30) == (1680, 4475, 1755, 4505)
+    # Continuing that search above C is clipped by the MCON tile at x=1695.
+    assert (1680, 4505, 1695, 4580) == (1680, 4505, 1695, 4580)
+    assert (1695, 4505, 1755, 4580) == (1695, 4505, 1755, 4580)
+    # The vertical x=1755 edge's continuation is split by the wiring target
+    # at x=1895; these are distinct target tiles, not a canonical component.
+    assert (1680, 4335, 1895, 4440) == (1680, 4335, 1895, 4440)
+    assert (1755, 4335, 1895, 4440) == (1755, 4335, 1895, 4440)
+
+    cached = json.loads((source.parent / "full-drc/result.json").read_text())
+    actual = Counter(tuple(map(int, v["box_nm"])) for v in cached["violations"]
+                     if v["reason_id"] == "met1.2")
+    expected = Counter({(1680, 4335, 1895, 4440): 1,
+                        (1755, 4335, 1895, 4440): 1,
+                        (1680, 4505, 1695, 4580): 1,
+                        (1695, 4505, 1755, 4580): 1,
+                        (1680, 4475, 1755, 4505): 1})
+    assert actual == expected
+    # The cached control is unchanged: pijl still has no met1.2 findings.
+    from pijl_silicon.drc.engine import DrcLayerMapping
+    result = check(deck(), DrcLayerMapping(
+        geometry.polygons, area_tiles=geometry.area_tiles),
+        contact_images=geometry.contact_images)
+    assert not [v for v in result["violations"] if v["rule"] == "met1.2"]
+    assert len([v for v in result["violations"] if v["rule"] == "met1.6"]) == 5
