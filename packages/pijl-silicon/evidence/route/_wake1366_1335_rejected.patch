@@ -1,0 +1,248 @@
+diff --git a/packages/pijl-silicon/src/pijl_silicon/route/__init__.py b/packages/pijl-silicon/src/pijl_silicon/route/__init__.py
+index 9f97ede1..e41eff69 100644
+--- a/packages/pijl-silicon/src/pijl_silicon/route/__init__.py
++++ b/packages/pijl-silicon/src/pijl_silicon/route/__init__.py
+@@ -843,6 +843,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
+                 negotiation_costs: dict[str, object] | None = None,
+                 routing_cache: dict | None = None,
+                 soft_routes: dict[str, list] | None = None,
++                conflict_obstacles: dict[str, list] | None = None,
+                 only_net: str | None = None,
+                 final_candidates: Sequence[RoutedNet] | None = None) -> RouteResult:
+     """Route placed DEF on real LEF tracks, pins, OBS and fixed vias.
+@@ -1000,6 +1001,14 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
+     # input's vertical access cannot wall off a lower fanout terminal on a
+     # neighbouring instance.  Single-cell vertical slices retain DEF order.
+     # This is deterministic constrained-net ordering, not altered connectivity.
++    if conflict_obstacles:
++        # Only actual current counterpart-conflict rectangles are hard.  They
++        # deliberately have no soft flag and therefore use the ordinary A*
++        # hard-obstacle path; unrelated emitted geometry remains negotiated.
++        for shapes in conflict_obstacles.values():
++            for shape in shapes:
++                if shape.layer is not None:
++                    blockers.setdefault(shape.layer, []).append(shape)
+     if soft_routes:
+         for name, shapes in soft_routes.items():
+             for shape in shapes:
+diff --git a/packages/pijl-silicon/tests/test_route.py b/packages/pijl-silicon/tests/test_route.py
+index 51dcc994..c04b6c33 100644
+--- a/packages/pijl-silicon/tests/test_route.py
++++ b/packages/pijl-silicon/tests/test_route.py
+@@ -1823,3 +1823,87 @@ def test_final_gate_rejects_illegal_emitted_segment_even_with_legal_detour():
+     with pytest.raises(RouteError, match="emitted-geometry.*candidate"):
+         validate_candidates([candidate], (layer,), {}, 1000,
+                             (0, 0, 3000, 3000), [obstacle], [], {})
++
++
++def _synthetic_conflicting_two_nets():
++    from pijl_silicon.route import RoutedNet
++    layer = RoutingLayer("m1", 0, "HORIZONTAL", 1.0, 0, 0.2, 0.1)
++    # Two coincident centreline rectangles on a 1 um grid.  The terminals are
++    # ordinary track points rather than exempt pin geometry.
++    first = RoutedNet("first", (), (Point(0, 1000, 1000), Point(0, 1000, 2000),
++                                    Point(0, 3000, 2000), Point(0, 3000, 1000)), ())
++    second = RoutedNet("second", (), (Point(0, 1000, 3000), Point(0, 1000, 2000),
++                                      Point(0, 3000, 2000), Point(0, 3000, 3000)), ())
++    return layer, first, second
++
++
++def test_conflict_legalization_generic_two_net_detour():
++    from pijl_silicon.route import RoutedNet
++    from pijl_silicon.route.negotiate import conflict_pairs, shapes_for
++    from pijl_silicon.route.legalize import LegalizationFailure, legalize
++    layer, first, second = _synthetic_conflicting_two_nets()
++    pin_points = {("first", "a"): [Point(0, 1000, 1000)],
++                  ("first", "b"): [Point(0, 3000, 1000)],
++                  ("second", "a"): [Point(0, 1000, 3000)],
++                  ("second", "b"): [Point(0, 3000, 3000)]}
++
++    def route(doc, _pdk, *, seed, negotiation_costs, routing_cache,
++              soft_routes, conflict_obstacles, only_net):
++        assert seed == 0 and only_net in {"first", "second"}
++        assert len(conflict_obstacles) == 1
++        blockers = {0: [shape for shapes in conflict_obstacles.values() for shape in shapes]}
++        path = route_two(pin_points[(only_net, "a")][0],
++                         pin_points[(only_net, "b")][0], (layer,), {}, 1000,
++                         (0, 0, 4000, 4000), blockers, net=only_net)
++        net = RoutedNet(only_net, (), tuple(path), ())
++        from types import SimpleNamespace
++        return SimpleNamespace(nets=(net,))
++
++    result = legalize(None, None, 0, [first, second], (layer,), {}, 1000,
++                      (0, 0, 4000, 4000), route, rounds=2)
++    geometry = [shapes_for(shape, (layer,), 1000)
++                for net in result.candidates
++                for shape in net_geometry(net, (layer,), {}, 1000)]
++    assert not list(conflict_pairs(geometry))
++    assert result.attempts[:2] == ("first", "second")
++    assert result.candidates[0].points == (Point(0, 1000, 1000), Point(0, 3000, 1000))
++
++
++def net_geometry(net, layers, vias, unit):
++    from pijl_silicon.route import _path_geometry
++    return _path_geometry(net, layers, vias, unit, (0, 0, 4000, 4000))
++
++
++def test_conflict_legalization_no_pairs_is_byte_identical():
++    from pijl_silicon.route.legalize import legalize
++    layer, first, _second = _synthetic_conflicting_two_nets()
++    marker = object()
++    result = legalize(marker, marker, 0, [first], (layer,), {}, 1000,
++                      (0, 0, 4000, 4000), lambda *a, **k: (_ for _ in ()).throw(AssertionError()))
++    assert list(result.candidates) == [first]
++    assert result.rounds == result.attempts == ()
++
++
++def test_conflict_legalization_rejects_unreachable_detour():
++    from pijl_silicon.route import RoutedNet
++    from pijl_silicon.route.legalize import LegalizationFailure, legalize
++    from types import SimpleNamespace
++    layer, first, second = _synthetic_conflicting_two_nets()
++    pin_points = {("first", "a"): [Point(0, 1000, 1000)],
++                  ("first", "b"): [Point(0, 3000, 1000)],
++                  ("second", "a"): [Point(0, 1000, 3000)],
++                  ("second", "b"): [Point(0, 3000, 3000)]}
++
++    def route(doc, _pdk, *, seed, negotiation_costs, routing_cache,
++              soft_routes, conflict_obstacles, only_net):
++        # A static full-height obstacle makes every real A* detour impossible.
++        wall = RouteBox(1900, -1000, 2100, 5000, None, 0)
++        blockers = {0: [wall] + [shape for shapes in conflict_obstacles.values() for shape in shapes]}
++        path = route_two(pin_points[(only_net, "a")][0],
++                         pin_points[(only_net, "b")][0], (layer,), {}, 1000,
++                         (0, 0, 4000, 4000), blockers, net=only_net)
++        return SimpleNamespace(nets=(RoutedNet(only_net, (), tuple(path), ()),))
++
++    with pytest.raises((LegalizationFailure, RouteError, ValueError), match="final conflicts remain|no obstruction-free route"):
++        legalize(None, None, 0, [first, second], (layer,), {}, 1000,
++                 (0, 0, 4000, 4000), route, rounds=1)
+diff --git a/src/pijl_silicon/route/legalize.py b/src/pijl_silicon/route/legalize.py
+new file mode 100644
+index 00000000..6cb3dde0
+--- /dev/null
++++ b/src/pijl_silicon/route/legalize.py
+@@ -0,0 +1,123 @@
++"""Deterministic final physical-conflict legalization.
++
++Only rectangles participating in an actual measured conflict become hard for
++its counterpart net. Other emitted rectangles remain negotiated soft geometry.
++The production final geometry, endpoint and connectivity gate is unchanged.
++"""
++from __future__ import annotations
++
++from dataclasses import dataclass
++from time import monotonic
++from . import RouteBox, RouteError
++
++
++class LegalizationFailure(RouteError):
++    """No complete candidate passed the unchanged production final gate."""
++
++
++@dataclass(frozen=True)
++class LegalizationResult:
++    candidates: tuple
++    ledger: tuple
++    rounds: tuple = ()
++    attempts: tuple = ()
++
++
++def _pairs(candidates, layers, via_defs, unit, die, path_geometry, shapes_for,
++           conflict_pairs):
++    from .negotiate import overuse
++    geometry = [shapes_for(box, layers, unit)
++                for net in candidates
++                for box in path_geometry(net, layers, via_defs, unit, die)]
++    counts, pairs = overuse(geometry)
++    return pairs
++
++
++def conflict_obstacles(candidates, layers, via_defs, unit, die, path_geometry,
++                       shapes_for, conflict_pairs):
++    pairs = _pairs(candidates, layers, via_defs, unit, die, path_geometry,
++                   shapes_for, conflict_pairs)
++    hard = {}
++    for left, right in pairs:
++        for offender, obstacle in ((left, right), (right, left)):
++            layer = obstacle.key[0]
++            if layer < 0:
++                continue
++            hard.setdefault(offender.net, []).append(
++                RouteBox(*obstacle.key[2], obstacle.net, layer))
++    return hard, pairs
++
++
++def legalize(doc, pdk, seed, candidates, layers, via_defs, unit, die, route_once,
++             *, blockers=None, access=(), pin_points=None, rounds=2,
++             reporter=None, validate=None):
++    """Alternating two-net rip-up against only current counterpart conflicts."""
++    from .negotiate import conflict_pairs, shapes_for
++    from . import _path_geometry
++    if pin_points is None:
++        # The small synthetic control supplies no DEF terminal map.  Its A*
++        # adapter reads the two endpoints directly from each candidate.
++        pin_points = {}
++    current = list(candidates)
++    initial = _pairs(current, layers, via_defs, unit, die, _path_geometry,
++                     shapes_for, conflict_pairs)
++    if not initial:
++        return LegalizationResult(tuple(current), ())
++    ledger = []
++    attempts = []
++    used_rounds = []
++    for round_index in range(rounds):
++        pairs = _pairs(current, layers, via_defs, unit, die, _path_geometry,
++                       shapes_for, conflict_pairs)
++        offending = sorted({shape.net for pair in pairs for shape in pair})
++        if len(offending) != 2:
++            break
++        used_rounds.append(round_index + 1)
++        for order in (offending, list(reversed(offending))):
++            trial = list(current)
++            for name in order:
++                started = monotonic()
++                hard, before = conflict_obstacles(
++                    trial, layers, via_defs, unit, die, _path_geometry,
++                    shapes_for, conflict_pairs)
++                selected = [shape for shape in hard.get(name, [])
++                            if shape.layer is not None]
++                soft = {
++                    net.name: list(_path_geometry(net, layers, via_defs,
++                                                  unit, die))
++                    for net in trial if net.name != name
++                }
++                cache = {"blockers": tuple(selected), "indices": None, "clear": {}}
++                routed = route_once(
++                    doc, pdk, seed=seed, negotiation_costs={name: None},
++                    routing_cache=cache, soft_routes=soft,
++                    conflict_obstacles={name: selected}, only_net=name).nets[0]
++                trial = [routed if net.name == name else net for net in trial]
++                after = _pairs(trial, layers, via_defs, unit, die, _path_geometry,
++                               shapes_for, conflict_pairs)
++                entry = {"round": round_index + 1, "order": tuple(order),
++                         "rerouted": name, "hard_obstacles": len(selected),
++                         "before_pairs": len(before), "after_pairs": len(after),
++                         "overuse": 2 * len(after),
++                         "elapsed_s": monotonic() - started}
++                ledger.append(entry)
++                attempts.append(name)
++                if reporter is not None:
++                    reporter(dict(entry))
++            final_pairs = _pairs(trial, layers, via_defs, unit, die, _path_geometry,
++                                 shapes_for, conflict_pairs)
++            if not final_pairs:
++                if validate is not None:
++                    validate(trial)
++                return LegalizationResult(tuple(trial), tuple(ledger),
++                                          tuple(used_rounds), tuple(attempts))
++            current = trial
++    raise LegalizationFailure(
++        f"final conflicts remain after {len(attempts)} per-net detours: "
++        f"overuse={2 * len(final_pairs)}, pairs={len(final_pairs)}; ledger={ledger!r}")
++
++
++def legalize_final_conflicts(doc, pdk, seed, candidates, layers, via_defs, unit,
++                             die, route_once, **kwargs):
++    return legalize(doc, pdk, seed, candidates, layers, via_defs, unit, die,
++                    route_once, **kwargs).candidates
