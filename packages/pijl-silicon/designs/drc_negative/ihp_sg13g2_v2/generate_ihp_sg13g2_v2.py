@@ -121,6 +121,19 @@ def fixtures() -> list[Fixture]:
         Fixture("IHP_MFIL_C_SPACING_V2", "MFil.c", "MFil.c",
                 "Metal1 fill is 300 nm from Metal1; minimum spacing is 420 nm",
                 (rect("m1fill", 0, 0, 1000, 1000), rect("m1", 1300, 0, 3000, 1000))),
+        # Batch 5: poly and diffusion fill, source POLYFILL 5/22 and DIFFFILL 1/22.
+        Fixture("IHP_GFIL_B_WIDTH_V2", "GFil.b", "GFil.b",
+                "Poly fill is 500 nm wide; minimum is 700 nm",
+                (rect("polyfill", 0, 0, 500, 3000),)),
+        Fixture("IHP_GFIL_C_SPACING_V2", "GFil.c", "GFil.c",
+                "Two legal poly fill rectangles are 600 nm apart; minimum spacing is 800 nm",
+                (rect("polyfill", 0, 0, 1000, 1000), rect("polyfill", 1600, 0, 2600, 1000))),
+        Fixture("IHP_AFIL_A1_WIDTH_V2", "AFil.a1", "AFil.a1",
+                "Diffusion fill is 800 nm wide; minimum is 1000 nm",
+                (rect("difffill", 0, 0, 800, 3000),)),
+        Fixture("IHP_AFIL_B_SPACING_V2", "AFil.b", "AFil.b",
+                "Two legal diffusion fill rectangles are 300 nm apart; minimum spacing is 420 nm",
+                (rect("difffill", 0, 0, 1000, 1000), rect("difffill", 1300, 0, 2300, 1000))),
     ]
 
 
