@@ -1,0 +1,47 @@
+diff --git a/packages/pijl-silicon/src/pijl_silicon/route/__init__.py b/packages/pijl-silicon/src/pijl_silicon/route/__init__.py
+index 9f97ede1..07e39bba 100644
+--- a/packages/pijl-silicon/src/pijl_silicon/route/__init__.py
++++ b/packages/pijl-silicon/src/pijl_silicon/route/__init__.py
+@@ -83,6 +83,8 @@ class RouteBox:
+     history: int = 0
+     present: int = 0
+     soft: bool = False
++    # Reserved topology participates in dynamic clearance and vetoes overlap.
++    hard: bool = False
+ 
+     @property
+     def box(self) -> tuple[int, int, int, int]:
+@@ -843,6 +845,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
+                 negotiation_costs: dict[str, object] | None = None,
+                 routing_cache: dict | None = None,
+                 soft_routes: dict[str, list] | None = None,
++                hard_routes: dict[str, list] | None = None,
+                 only_net: str | None = None,
+                 final_candidates: Sequence[RoutedNet] | None = None) -> RouteResult:
+     """Route placed DEF on real LEF tracks, pins, OBS and fixed vias.
+@@ -1000,6 +1003,12 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
+     # input's vertical access cannot wall off a lower fanout terminal on a
+     # neighbouring instance.  Single-cell vertical slices retain DEF order.
+     # This is deterministic constrained-net ordering, not altered connectivity.
++    if hard_routes:
++        for name, shapes in hard_routes.items():
++            for shape in shapes:
++                if shape.layer is not None:
++                    blockers.setdefault(shape.layer, []).append(
++                        RouteBox(shape.x0, shape.y0, shape.x1, shape.y1, soft=True, hard=True))
+     if soft_routes:
+         for name, shapes in soft_routes.items():
+             for shape in shapes:
+diff --git a/packages/pijl-silicon/src/pijl_silicon/route/grid.py b/packages/pijl-silicon/src/pijl_silicon/route/grid.py
+index 05464c8b..2117f386 100644
+--- a/packages/pijl-silicon/src/pijl_silicon/route/grid.py
++++ b/packages/pijl-silicon/src/pijl_silicon/route/grid.py
+@@ -412,6 +412,8 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(),
+                 other = (raw[0] - clearance, raw[1] - clearance,
+                          raw[2] + clearance, raw[3] + clearance)
+                 if overlap(part, other):
++                    if getattr(obstacle, "hard", False):
++                        return None
+                     if getattr(obstacle, "soft", False):
+                         if negotiated:
+                             penalty += (round(layers[layer].pitch * unit) *
