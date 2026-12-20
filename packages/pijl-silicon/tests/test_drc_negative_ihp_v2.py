@@ -558,3 +558,56 @@ def test_ihp_v2_topmetalfill_cached_verifier_is_read_only_and_exact():
     assert json.loads(run.stdout) == {
         "batch": "ihp-sg13g2-v2-top-metal-fill", "fixtures": 6,
         "fresh_magic": 0, "reused_magic": 6, "passed": True}
+
+
+# One-fixture append-only completion of the layer-qualified metal fill set.
+M5FILL_DIR = V2 / "m5fill"
+M5FILL_GENERATOR = M5FILL_DIR / "generate_ihp_sg13g2_v2_m5fill.py"
+M5FILL_VERIFIER = M5FILL_DIR / "verify_ihp_sg13g2_v2_m5fill.py"
+
+
+def _load_m5fill():
+    return _load_successor(
+        "m5fill", "MANIFEST_IHP_SG13G2_V2_M5FILL.json",
+        "evidence.json", "ihp-sg13g2-v2-m5fill",
+        "ihp-sg13g2-v2-top-metal-fill", 1)
+
+
+def test_ihp_v2_m5fill_generator_is_deterministic_and_check_only():
+    _load_m5fill()
+    run = _m1b_run(M5FILL_GENERATOR, "--check")
+    assert json.loads(run.stdout) == {
+        "batch": "ihp-sg13g2-v2-m5fill", "check": True, "fixtures": 1}
+
+
+def test_ihp_v2_m5fill_fresh_pijl_exactly_matches_immutable_magic():
+    directory, data, report = _load_m5fill()
+    from compare_cell_drc import deck_for, ours
+    case, observed = data["fixtures"][0], report["fixtures"][0]
+    assert case["rule"] == "MFil.c#5" and case["source_rule"] == "MFil.c"
+    assert hashlib.sha256(
+        (directory / case["gds"]).read_bytes()).hexdigest() == case["gds_sha256"]
+    assert observed["gds_sha256"] == case["gds_sha256"]
+    assert observed["passed"] is True and observed["exact_box_match"] is True
+    assert observed["magic"]["valid"] is True
+    assert observed["magic"]["cache"] == "reused immutable-geometry Magic observation"
+    assert set(observed["magic_by_rule"]) == {"MFil.c"}
+    log = ROOT / observed["magic"]["log"]
+    assert hashlib.sha256(log.read_bytes()).hexdigest() == observed["magic"]["log_sha256"]
+    fresh = ours(Path("/opt/pdks"), "ihp-sg13g2", case["top"],
+                 deck_for("ihp-sg13g2"), gds=directory / case["gds"])
+    assert fresh["valid"] and set(fresh["by_rule"]) == {"MFil.c#5"}
+    expected = sorted((v["reason_id"], [int(x) for x in v["box_nm"]])
+                      for v in observed["magic"]["violations"])
+    assert expected == [("MFil.c", [1300, 0, 1420, 1000])]
+    assert sorted((v["rule"], v["box"]) for v in fresh["violations"]) == [
+        ("MFil.c#5", [1300, 0, 1420, 1000])]
+    assert observed["magic"]["drc_count"] == 1
+
+
+def test_ihp_v2_m5fill_cached_verifier_is_read_only_and_exact():
+    _load_m5fill()
+    run = _m1b_run(M5FILL_VERIFIER)
+    assert json.loads(run.stdout) == {
+        "batch": "ihp-sg13g2-v2-m5fill", "fixtures": 1,
+        "fresh_magic": 0, "reused_magic": 1, "passed": True}

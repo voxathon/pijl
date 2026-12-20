@@ -1,0 +1,96 @@
+{
+  "batch": "ihp-sg13g2-v2-m5fill",
+  "deck": {
+    "ihp-sg13g2.py_sha256": "29767410ff286e9f0782144d5b01469e8cc1ec4fdac1b891c57dc3fead31e3f2",
+    "name": "ihp-sg13g2.magic.core"
+  },
+  "evidence_only": true,
+  "family": "ihp-sg13g2",
+  "fixture_count": 1,
+  "fixtures": [
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_M5FIL_C_SPACING_V2_M5FILL",
+      "gds": "ihp_m5fil_c_spacing_v2_m5fill.gds",
+      "gds_sha256": "efaa628a13fe7b07ecf73f307f48cf36176e2aa15b11c092330b34dd45aeb9d2",
+      "intended_magic_source_rule": "MFil.c",
+      "intended_pijl_rule": "MFil.c#5",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 600 200",
+        "gds_sha256": "efaa628a13fe7b07ecf73f307f48cf36176e2aa15b11c092330b34dd45aeb9d2",
+        "loaded_cell": "ihp_m5fil_c_spacing_v2_m5fill",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/m5fill/logs/ihp_m5fil_c_spacing_v2_m5fill.magic.log",
+        "log_sha256": "4272d4ad6df3232be2cc86ff1d846310b67dcee774b15f397da1632cb08d90bb",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20600 20200",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "1300",
+              "0",
+              "1420",
+              "1000"
+            ],
+            "internal_box": [
+              260,
+              0,
+              284,
+              200
+            ],
+            "message": "Metal5 fill spacing to Metal5 < 84 (MFil.c)",
+            "reason_id": "MFil.c"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "MFil.c": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "MFil.c#5": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              1300,
+              0,
+              1420,
+              1000
+            ],
+            "kind": "spacing",
+            "layers": [
+              "m5fill",
+              "allm5,obsm5"
+            ],
+            "limit": 420,
+            "message": "Metal5 fill spacing to Metal5 < %d (MFil.c)",
+            "rule": "MFil.c#5",
+            "value": 300
+          }
+        ]
+      }
+    }
+  ],
+  "installed_pdk": {
+    "family": "ihp-sg13g2",
+    "lock_hash": "e73adb4045731ddec21634146d536380057f6a26",
+    "magic_drc_sha256": "d22e996199253a8061e9fddeca0c61317a485cc0c8e7b7ea7ed690093bcfb316",
+    "magic_tech_sha256": "0a0e1666da3fa38d7faefe340576102ddc558727a3f6f7f666e92f50a1dc568d",
+    "variant": "ihp-sg13g2"
+  },
+  "passed": true,
+  "pdk_root": "/opt/pdks",
+  "proctor_signoff": false,
+  "schema": "pijl-silicon-drc-negative-evidence/1"
+}
