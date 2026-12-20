@@ -10,7 +10,7 @@
     "gf180mcu_fd_sc_mcu7t5v0__and2_2"
   ],
   "chunk": 1,
-  "chunk_wall_s": 8.67884689499624,
+  "chunk_wall_s": 10.486909886007197,
   "evidence_only": true,
   "family": "gf180mcu",
   "magic_launched": false,
@@ -19,7 +19,7 @@
   "schema": "pijl-silicon-drc-current-chunk/1",
   "source": {
     "algorithm": "sha256 of relative-path NUL file-sha256 LF records",
-    "cached_driver_sha256": "1550e38ca44745daa2406656047f36019c3211fcef0f6492166bc3a636cdcd75",
+    "cached_driver_sha256": "52337329859131c6b494dbfcfd1aac79b9b0db492012f67d67a9389d84eabe3c",
     "file_count": 88,
     "files_sha256": {
       "oracle/compare_cell_drc.py": "5e02445be9cf45853ca58739cec8e1356c997a3318b04123fedfbb3d1124a022",

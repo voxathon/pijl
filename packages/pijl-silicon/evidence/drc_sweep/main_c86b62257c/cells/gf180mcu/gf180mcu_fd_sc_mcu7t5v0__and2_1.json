@@ -65,7 +65,7 @@
     "ours_rule_counts": {},
     "ours_valid": true,
     "ours_violations": [],
-    "pijl_elapsed_s": 0.33419133501593024,
+    "pijl_elapsed_s": 0.34131823500501923,
     "schema": "pijl-silicon-drc-sweep-cell/1",
     "translated_rules_executed": [
       "NW.1a",
@@ -129,11 +129,11 @@
     ],
     "unsupported_rules": []
   },
-  "result_sha256": "8254a575f68a74861f57b9bc5eea05455030575fd39a61b3a8a638e49e3a07c8",
+  "result_sha256": "d73b0f9e32ba395e8a44c24da197a16676032c722ecc95c7eb1df5858bd00893",
   "schema": "pijl-silicon-drc-current-cell/1",
   "source": {
     "algorithm": "sha256 of relative-path NUL file-sha256 LF records",
-    "cached_driver_sha256": "1550e38ca44745daa2406656047f36019c3211fcef0f6492166bc3a636cdcd75",
+    "cached_driver_sha256": "52337329859131c6b494dbfcfd1aac79b9b0db492012f67d67a9389d84eabe3c",
     "file_count": 88,
     "files_sha256": {
       "oracle/compare_cell_drc.py": "5e02445be9cf45853ca58739cec8e1356c997a3318b04123fedfbb3d1124a022",
