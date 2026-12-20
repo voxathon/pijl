@@ -54,3 +54,38 @@ and (c) hierarchical state publication/caching. Any product correction needs a
 focused exact-X regression plus known-enable and disabled-enable negative
 controls, the full non-slow suite, and independent different-role ACCEPT before
 merge. This file is evidence only, not READY, a stage claim, or sign-off.
+
+## Final bounded disposition — EVIDENCE-ONLY NOT READY
+
+No product correction is committed. The branch's only owned delta is this
+investigation document. The existing failing test and its exact-X expectation
+are unchanged.
+
+The failure was reduced to the real `gf180mcu_fd_sc_mcu7t5v0__sdffq_1` engine,
+without the register-file wrapper or architectural reference:
+
+```
+CLK0 SE1 SI1 -> QX
+CLK1 SE1 SI1 -> Q1   # known state established
+CLK0 SEX SI0 -> Q1
+CLK1 SEX SI0 -> Q1   # incorrect consensus; binary branches are Q1 / Q0
+```
+
+Separate fresh engines on the final two events give `SE0 -> Q1` and
+`SE1 -> Q0`; a known `SE1 SI0` write to zero also works. Liberty's
+`next_state=((D&(!SE))|(SE&SI))`, with this mapped cell's `D=Q`, therefore
+requires Q1 at SE0 and Q0 at SE1, so X at SE=X. The mapped control sees
+`D=1, SE=X, SI=0` and is not losing X while expanding a packed event.
+
+At the failing real-cell event, the engine's `_has_sequential_feedback()` is
+false, so primary-X enumeration runs. The single SI->SE delta reports a
+branch-independent Q1, but subsequent CLK0/CLK1 steps retain spurious resolved
+state from that X enumeration and Q1 at the final edge. Merely removing the
+feedback exclusion or raising storage enumeration from 8 to 16 did not fix the
+mapped regression and caused unrelated slow-test failures; both experiments
+were reverted. This rules out those superficial changes as a safe correction.
+
+Required follow-up: fix the engine's primary-X state join/commit semantics for
+this real FF, with focused binary-branch and repeated-X regressions, then rerun
+the complete unfiltered simulator suite. Do not weaken X, change the fixture,
+raise a convergence bound as a behavior fix, or claim Stage 6 acceptance.
