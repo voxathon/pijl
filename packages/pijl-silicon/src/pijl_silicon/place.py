@@ -29,10 +29,11 @@ def load_netlist(source: str | os.PathLike[str] | dict[str, Any]) -> dict[str, A
 
 
 def place(pdk, netlist: str | os.PathLike[str] | dict[str, Any], *, seed: int = 0,
-          utilization: float = 0.7, iterations: int | None = None) -> Placement:
+          utilization: float = 0.7, iterations: int | None = None,
+          **optimizer_options) -> Placement:
     """Return a legal, optimized placement using only ``pdk``'s pinned LEF."""
     return _place(pdk, load_netlist(netlist), seed=seed,
-                  utilization=utilization, iterations=iterations)
+                  utilization=utilization, iterations=iterations, **optimizer_options)
 
 
 __all__ = ["Cell", "Placement", "PlacementError", "PlacedCell", "Row",

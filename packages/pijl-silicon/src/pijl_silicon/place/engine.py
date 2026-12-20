@@ -4,7 +4,10 @@ from __future__ import annotations
 from collections import defaultdict
 from fractions import Fraction
 from pathlib import Path
+import hashlib
+import json
 import math
+import os
 from functools import lru_cache
 from importlib import import_module
 
@@ -713,18 +716,91 @@ def _history_entry(iteration: int, placed: Placement, value: int) -> dict:
     return {"iteration": iteration, "hpwl_2x_dbu": value, **congestion(placed)}
 
 
-def optimize(placement: Placement, *, iterations: int | None = None) -> Placement:
+def _state_json(value):
+    """Canonical JSON containing only deterministic optimizer state."""
+    return json.dumps(value, sort_keys=True, separators=(",", ":"),
+                      ensure_ascii=False).encode("utf-8")
+
+
+def _rng_state(rng) -> dict:
+    state = rng.bit_generator.state
+    # PCG64 is numpy's stable default and its state is already JSON scalar
+    # data.  Reject another generator rather than silently losing its state.
+    if state.get("bit_generator") != "PCG64":
+        raise PlacementError("checkpoint requires the PCG64 random generator")
+    return state
+
+
+def _restore_rng_state(rng, state: dict) -> None:
+    if state.get("bit_generator") != "PCG64":
+        raise PlacementError("checkpoint requires the PCG64 random generator")
+    rng.bit_generator.state = state
+
+
+def _write_checkpoint(directory: Path, state: dict) -> None:
+    """Atomically publish one complete, checksummed JSON checkpoint."""
+    directory.mkdir(parents=True, exist_ok=True)
+    payload = _state_json(state)
+    record = {"format": "pijl-silicon-placement-checkpoint", "version": 1,
+              "sha256": hashlib.sha256(payload).hexdigest(),
+              "state": state}
+    temporary = directory / "latest.json.tmp"
+    final = directory / "latest.json"
+    with temporary.open("wb") as stream:
+        stream.write(_state_json(record) + b"\n")
+        stream.flush()
+        os.fsync(stream.fileno())
+    temporary.replace(final)
+    # The redundant full bytes make an interrupted latest.json harmless: a
+    # caller can resume the previous numbered checkpoint without guessing.
+    numbered = directory / f'iteration-{state["next_iteration"]:08d}.json'
+    with numbered.open("wb") as stream:
+        stream.write(_state_json(record) + b"\n")
+        stream.flush()
+        os.fsync(stream.fileno())
+
+
+def _read_checkpoint(directory: Path) -> dict:
+    path = directory / "latest.json"
+    with path.open(encoding="utf-8") as stream:
+        record = json.load(stream)
+    if record.get("format") != "pijl-silicon-placement-checkpoint" \
+            or record.get("version") != 1:
+        raise PlacementError(f"unsupported placement checkpoint: {path}")
+    state = record.get("state")
+    if not isinstance(state, dict) or \
+            hashlib.sha256(_state_json(state)).hexdigest() != record.get("sha256"):
+        raise PlacementError(f"invalid placement checkpoint checksum: {path}")
+    return state
+
+
+def optimize(placement: Placement, *, iterations: int | None = None,
+             checkpoint_dir=None, checkpoint_interval: int = 100,
+             resume: bool = False, max_new_iterations: int | None = None) -> Placement:
     """Deterministic row-legal annealing of exact HPWL and fixed-point RUDY.
 
     Both metrics participate in the objective.  Every recorded point is the
     complete current state, not a cherry-picked per-metric best-so-far, so the
     history honestly describes improvement (including congestion tradeoffs).
+
+    ``checkpoint_dir`` enables optional JSON-only checkpointing at existing
+    history boundaries.  A resumed run consumes the exact PCG64, accepted-move,
+    density and best-state records and is byte-identical to an uninterrupted
+    run.  ``max_new_iterations`` is a work budget for such a checkpoint segment,
+    not a replacement for the requested total ``iterations``.
     """
     import copy
+    if not isinstance(checkpoint_interval, int) or isinstance(checkpoint_interval, bool) \
+            or checkpoint_interval < 1:
+        raise PlacementError("checkpoint_interval must be a positive integer")
+    if max_new_iterations is not None and (
+            not isinstance(max_new_iterations, int) or isinstance(max_new_iterations, bool)
+            or max_new_iterations < 0):
+        raise PlacementError("max_new_iterations must be a non-negative integer")
+    checkpoint_path = None if checkpoint_dir is None else Path(checkpoint_dir)
+    if resume and checkpoint_path is None:
+        raise PlacementError("resume requires checkpoint_dir")
     rng = np.random.default_rng(placement.seed)
-    # The optimizer only mutates ``current.cells``.  Copy that one immutable
-    # tuple rather than deep-copying every cell/net/history record whenever a
-    # new best is found (quadratic behaviour on the register-file ladder).
     current = copy.copy(placement)
     best_cells = current.cells
     best_value = hpwl(current)
@@ -732,6 +808,8 @@ def optimize(placement: Placement, *, iterations: int | None = None) -> Placemen
     best_cost = best_value + initial_congestion
     n = len(current.cells)
     if n < 2:
+        if resume:
+            raise PlacementError("a one-cell placement has no optimizer checkpoint")
         return current
     iterations = iterations if iterations is not None else min(30000, max(1000, 100 * n))
     history = []
@@ -787,7 +865,6 @@ def optimize(placement: Placement, *, iterations: int | None = None) -> Placemen
 
     # Incremental exact RUDY.  A move touches only its incident nets; copying
     # the 8x8 fixed-point grid is bounded work even on the register file.
-    from fractions import Fraction
     bins = 8
     scale = 1_000_000
     x0, y0, x1, y1 = current.die_area
@@ -810,6 +887,38 @@ def optimize(placement: Placement, *, iterations: int | None = None) -> Placemen
         return tuple((iy * bins + ix, weight)
                      for iy in range(iy0, iy1 + 1) for ix in range(ix0, ix1 + 1))
 
+    def cell_state(cells):
+        return [[p.cell.name, p.x, p.y, p.orientation] for p in cells]
+
+    def restore_cells(records):
+        records = [list(record) for record in records]
+        if sorted(record[0] for record in records) != sorted(by_name):
+            raise PlacementError("checkpoint components do not match the placement")
+        cells = []
+        for name, x, y, orientation in records:
+            if not isinstance(x, int) or isinstance(x, bool) or \
+                    not isinstance(y, int) or isinstance(y, bool) or \
+                    orientation not in {"N", "FS"}:
+                raise PlacementError("checkpoint has an invalid component coordinate")
+            original = current.cells[by_name[name]]
+            cells.append(PlacedCell(original.cell, x, y, orientation))
+        return tuple(cells)
+
+    def fraction_state(value: Fraction):
+        return [value.numerator, value.denominator]
+
+    def restore_fraction(record):
+        if len(record) != 2 or any(not isinstance(v, int) or isinstance(v, bool)
+                                   for v in record) or record[1] <= 0:
+            raise PlacementError("checkpoint has an invalid exact RUDY fraction")
+        return Fraction(*record)
+
+    def spread_state(spread):
+        return [[index, fraction_state(weight)] for index, weight in spread]
+
+    def restore_spread(record):
+        return tuple((index, restore_fraction(weight)) for index, weight in record)
+
     spreads = [net_spread(i) for i in range(len(connections))]
     density = [Fraction(0) for _ in range(bins * bins)]
     for spread in spreads:
@@ -817,8 +926,80 @@ def optimize(placement: Placement, *, iterations: int | None = None) -> Placemen
             density[index] += weight
     current_congestion = int(max(density) * scale)
     assert current_congestion == initial_congestion
+    start_iteration = 1
+    used_iterations = 0
     history.append(_history_entry(0, best, best_value))
-    for iteration in range(1, iterations + 1):
+    if resume:
+        state = _read_checkpoint(checkpoint_path)
+        identity = {
+            "pdk": current.pdk, "design": current.design, "seed": current.seed,
+            "iterations": iterations, "units_per_micron": current.units_per_micron,
+            "site_width": current.site_width, "site_height": current.site_height,
+            "die_area": list(current.die_area),
+            "initial_cells": cell_state(placement.cells),
+            "initial_pins": [[p["name"], p["x"], p["y"]] for p in placement.pins],
+            "initial_nets": current.nets,
+            "initial_hpwl": best_value,
+            "initial_congestion": initial_congestion,
+        }
+        if _state_json(state.get("identity")) != _state_json(identity):
+            raise PlacementError("checkpoint identity does not match the placement/iteration total")
+        start_iteration = state.get("next_iteration", 0)
+        if not isinstance(start_iteration, int) or isinstance(start_iteration, bool) \
+                or not 1 <= start_iteration <= iterations + 1:
+            raise PlacementError("checkpoint has an invalid next_iteration")
+        current.cells = restore_cells(state["current_cells"])
+        best_cells = restore_cells(state["best_cells"])
+        best.cells = best_cells
+        best_value = state["best_value"]
+        best_cost = state["best_cost"]
+        current_value = state["current_value"]
+        current_congestion = state["current_congestion"]
+        values = state["values"]
+        spreads = [restore_spread(record) for record in state["spreads"]]
+        density = [restore_fraction(record) for record in state["density"]]
+        _restore_rng_state(rng, state["rng"])
+        history = list(state["history"])
+        # Do not trust redundant scalar summaries: derive every exact value
+        # from the restored component/net/RNG state before taking a new move.
+        if current_value != sum(net_value(i) for i in range(len(connections))) or \
+                current_congestion != int(max(density) * scale) or \
+                current_congestion != congestion(current)["estimated_max"]:
+            raise PlacementError("checkpoint current state is internally inconsistent")
+        if best_value != hpwl(best):
+            raise PlacementError("checkpoint best HPWL is internally inconsistent")
+        best_congestion = congestion(best)["estimated_max"]
+        if best_cost != best_value + best_congestion:
+            raise PlacementError("checkpoint best cost is internally inconsistent")
+    elif checkpoint_path is not None:
+        identity = {
+            "pdk": current.pdk, "design": current.design, "seed": current.seed,
+            "iterations": iterations, "units_per_micron": current.units_per_micron,
+            "site_width": current.site_width, "site_height": current.site_height,
+            "die_area": list(current.die_area),
+            "initial_cells": cell_state(placement.cells),
+            "initial_pins": [[p["name"], p["x"], p["y"]] for p in placement.pins],
+            "initial_nets": current.nets,
+            "initial_hpwl": best_value,
+            "initial_congestion": initial_congestion,
+        }
+        _write_checkpoint(checkpoint_path, {
+            "identity": identity, "next_iteration": 1,
+            "current_cells": cell_state(current.cells),
+            "best_cells": cell_state(best_cells),
+            "best_value": best_value, "best_cost": best_cost,
+            "current_value": current_value,
+            "current_congestion": current_congestion,
+            "values": values, "spreads": [spread_state(s) for s in spreads],
+            "density": [fraction_state(v) for v in density],
+            "rng": _rng_state(rng), "history": history,
+        })
+    completed = start_iteration > iterations
+    for iteration in range(start_iteration, iterations + 1):
+        if used_iterations >= (max_new_iterations if max_new_iterations is not None
+                               else iterations + 1):
+            break
+        used_iterations += 1
         movable = list(current.cells)
         if n == 2:
             # A two-cell move is the exhaustive complementary row assignment.
@@ -848,7 +1029,9 @@ def optimize(placement: Placement, *, iterations: int | None = None) -> Placemen
             continue
         affected = set()
         for i, (old, new) in enumerate(zip(current.cells, candidate)):
-            if (old.x, old.y) != (new.x, new.y):
+            # N/FS have different centers even at an unchanged origin.  Keep
+            # every exact net value and spread dependent on orientation too.
+            if (old.x, old.y) != (new.x, new.y) or old.orientation != new.orientation:
                 affected.update(incident[i])
         old_cells = current.cells
         current.cells = candidate
@@ -897,8 +1080,39 @@ def optimize(placement: Placement, *, iterations: int | None = None) -> Placemen
             best = copy.copy(current)
             best.cells = best_cells
             history.append(_history_entry(iteration, best, best_value))
+        if checkpoint_path is not None and iteration % checkpoint_interval == 0:
+            _write_checkpoint(checkpoint_path, {
+                "identity": identity, "next_iteration": iteration + 1,
+                "current_cells": cell_state(current.cells),
+                "best_cells": cell_state(best_cells),
+                "best_value": best_value, "best_cost": best_cost,
+                "current_value": current_value,
+                "current_congestion": current_congestion,
+                "values": values, "spreads": [spread_state(s) for s in spreads],
+                "density": [fraction_state(v) for v in density],
+                "rng": _rng_state(rng), "history": history,
+            })
+    if not completed and start_iteration + used_iterations <= iterations:
+        if checkpoint_path is not None:
+            # Persist the exact stopping boundary as well as periodic points;
+            # otherwise a non-multiple work budget would replay old RNG draws.
+            next_iteration = start_iteration + used_iterations
+            _write_checkpoint(checkpoint_path, {
+                "identity": identity, "next_iteration": next_iteration,
+                "current_cells": cell_state(current.cells),
+                "best_cells": cell_state(best_cells),
+                "best_value": best_value, "best_cost": best_cost,
+                "current_value": current_value,
+                "current_congestion": current_congestion,
+                "values": values, "spreads": [spread_state(s) for s in spreads],
+                "density": [fraction_state(v) for v in density],
+                "rng": _rng_state(rng), "history": history,
+            })
+        return None
     # The final history describes the same best state as the final metrics.
     # Reuse its exact RUDY instead of recomputing every net's Fraction spread.
+    best = copy.copy(current)
+    best.cells = best_cells
     best.metrics = metrics(best)
     final = {"iteration": iterations, "hpwl_2x_dbu": hpwl(best),
              **best.metrics["congestion"], "final_legalized": True}
@@ -949,7 +1163,7 @@ def _repack(rows, cells, sw):
 
 
 def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
-          iterations: int | None = None) -> Placement:
+          iterations: int | None = None, **optimizer_options) -> Placement:
     if isinstance(utilization, bool) or not isinstance(utilization, (int, float)) \
             or not math.isfinite(utilization) or not 0 < utilization <= 1:
         raise PlacementError("utilization must be a finite number in (0, 1]")
@@ -985,7 +1199,7 @@ def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
                                  initial.site_width, initial.site_height, initial.cells)
             initial.metrics = metrics(initial)
             initial.history = ({"iteration": 0, "hpwl_2x_dbu": hpwl(initial), **congestion(initial)},)
-        return optimize(initial, iterations=iterations)
+        return optimize(initial, iterations=iterations, **optimizer_options)
     except (ValueError, KeyError) as exc:
         if isinstance(exc, PlacementError):
             raise
