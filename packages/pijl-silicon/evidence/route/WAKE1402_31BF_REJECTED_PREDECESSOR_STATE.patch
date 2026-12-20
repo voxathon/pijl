@@ -1,0 +1,103 @@
+diff --git a/packages/pijl-silicon/src/pijl_silicon/route/grid.py b/packages/pijl-silicon/src/pijl_silicon/route/grid.py
+index 05464c8b..1350802e 100644
+--- a/packages/pijl-silicon/src/pijl_silicon/route/grid.py
++++ b/packages/pijl-silicon/src/pijl_silicon/route/grid.py
+@@ -465,18 +465,30 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(),
+         return min(abs(p[1] - q[1]) + abs(p[2] - q[2]) for q in targets) * min(
+             model.width for model in layers)
+     serial = 0
+-    cost = {source: 0 for source in starts}
+-    parent = {source: None for source in starts}
+-    path_vias = {source: () for source in starts}
+-    queue = [(0, 0, 0, source) for source in starts]
++    # Via pads are path-dependent obstacles, so a vertex alone is not a
++    # sufficient A* dominance key.  Retain predecessor-distinct arrivals and
++    # their exact cost/parent/path state instead of letting the first cheaper
++    # arrival hide the only terminal-reaching predecessor.
++    def search_state(vertex, predecessor):
++        return vertex, predecessor
++    state_serial = 0
++    def make_state(vertex, predecessor):
++        nonlocal state_serial
++        state_serial += 1
++        return state_serial, vertex, predecessor
++    cost = {make_state(source, None): 0 for source in starts}
++    parent = {state: None for state in cost}
++    path_vias = {state: () for state in cost}
++    queue = [(0, 0, 0, state) for state in cost]
+     heapq.heapify(queue)
+     seen = set()
+     expansions = 0
+     while queue:
+-        _, _, _, p = heapq.heappop(queue)
+-        if p in seen:
++        _, _, _, state = heapq.heappop(queue)
++        _, p, predecessor = state
++        if state in seen:
+             continue
+-        seen.add(p)
++        seen.add(state)
+         expansions += 1
+         if negotiated and expansions % 25000 == 0 and __import__("os").environ.get("PIJL_ASTAR_LEDGER"):
+             print("ASTAR_PROGRESS", {"net": net, "starts": len(starts),
+@@ -488,7 +500,9 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(),
+             out = []
+             while p is not None:
+                 out.append(p)
+-                p = parent[p]
++                previous_state = parent[state]
++                state = previous_state
++                p, predecessor = ((state[1], state[2]) if state is not None else (None, None))
+             result = out[::-1]
+             # A terminal on a higher layer may have been reached through a
+             # lower-layer access, which is not an A* parent vertex.  If the
+@@ -532,13 +546,13 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(),
+                 second = (alternative, via)
+                 if (alternative != q and alternative != via
+                         and edge_clear(*first) is not None and edge_clear(*second) is not None
+-                        and via_clear(via, result[i + 3], path_vias[bend]) is not None
++                        and via_clear(via, result[i + 3], ()) is not None
+                         # At a source terminal, check both vias introduced
+                         # by this bend exchange.  Pure wire bends retain
+                         # the original construction and its legal controls.
+                         and (not any(getattr(ob, "net", None) == net
+                                      for shapes in blockers.values() for ob in shapes)
+-                             or via_clear(alternative, via, path_vias[bend]) is not None)
++                             or via_clear(alternative, via, ()) is not None)
+                         and all(edge_clear(a, b) is not None for a, b in zip(result[i + 3:], result[i + 4:]) if a[0] == b[0])):
+                     result[i + 1] = alternative
+                 break
+@@ -587,17 +601,18 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(),
+                 if negotiated and hasattr(soft_costs, "path_cost"):
+                     extra += soft_costs.path_cost(p, q)
+             else:
+-                via_penalty = via_clear(p, q, path_vias[p])
++                via_penalty = via_clear(p, q, path_vias[state])
+                 if via_penalty is None:
+                     continue
+                 extra = round(2 * layers[layer].pitch * unit) + via_penalty
+                 if negotiated and hasattr(soft_costs, "via_cost"):
+                     extra += soft_costs.via_cost(p, q)
+-            new = cost[p] + extra
+-            if new < cost.get(q, 10**30):
+-                cost[q] = new
+-                parent[q] = p
+-                path_vias[q] = path_vias[p] + (via_geometry(p) if q[0] != layer else ())
++            new = cost[state] + extra
++            new_state = make_state(q, p)
++            if new < cost.get(new_state, 10**30):
++                cost[new_state] = new
++                parent[new_state] = state
++                path_vias[new_state] = path_vias[state] + (via_geometry(p) if q[0] != layer else ())
+                 serial += 1
+                 # Preserve the layer-transition lower bound when access
+                 # searches have more than one target.  Omitting it makes
+@@ -607,7 +622,7 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(),
+                     abs(q[1] - t[1]) + abs(q[2] - t[2])
+                     + abs(q[0] - t[0]) * round(2 * layers[layer].pitch * unit)
+                     for t in targets)
+-                heapq.heappush(queue, (new + heuristic, heuristic, serial, q))
++                heapq.heappush(queue, (new + heuristic, heuristic, serial, new_state))
+     if negotiated and __import__("os").environ.get("PIJL_ASTAR_LEDGER"):
+         print("ASTAR_FAIL", {"net": net, "starts": len(starts),
+               "targets": len(targets), "expansions": expansions,
