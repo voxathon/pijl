@@ -382,6 +382,9 @@ def _expand_registers(pdk, netlist: dict) -> dict:
     # One source reset net gets one physical inverter, shared by every REG
     # load on that net.  Do not rely on an upstream inverter: signed RV32E v3
     # connects its active-high top-level rst directly to every REG.rst.
+    # GF180 sdffrnq has an asynchronous RN clear, while pijl REG reset is
+    # synchronous.  This fixes polarity and asserted-reset outcomes on clock
+    # edges; it intentionally does not claim cycle-equivalence between edges.
     cells_by_id = {raw["id"]: raw for raw in netlist.get("cells", ())}
     reset_sources = {}
     for net in netlist.get("nets", ()):
@@ -394,7 +397,8 @@ def _expand_registers(pdk, netlist: dict) -> dict:
         drivers = [(end.get("cell"), end.get("pin")) for end in net.get("drivers", ())]
         if len(drivers) != 1:
             raise ValueError(f"reset net {net['name']!r}: expected one driver, got {drivers!r}")
-        if cells_by_id[drivers[0][0]].get("kind") == "NOT":
+        source_cell = cells_by_id.get(drivers[0][0])
+        if source_cell is not None and source_cell.get("kind") == "NOT":
             # An actual source NOT already supplies !rst; a second inversion
             # would restore the wrong polarity.
             continue
