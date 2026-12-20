@@ -1,0 +1,671 @@
+{
+  "schema": "pijl-silicon-independent-transient-level-comparison/1",
+  "analysis": "settled-levels-only-not-delay-or-analog-power-up-agreement",
+  "family": "gf180mcu",
+  "cell": "gf180mcu_fd_sc_mcu7t5v0__icgtp_1",
+  "thresholds_volts": {
+    "low_below": 0.36,
+    "high_above": 1.44
+  },
+  "sample_count": 54,
+  "mismatch_count": 12,
+  "mismatches": [
+    {
+      "event": 0,
+      "time_s": 8e-08,
+      "pin": "net50",
+      "switch": "1",
+      "reference_volts": 1.255283,
+      "reference_level": "X"
+    },
+    {
+      "event": 0,
+      "time_s": 8e-08,
+      "pin": "net033",
+      "switch": "Z",
+      "reference_volts": 0.01842027,
+      "reference_level": "0"
+    },
+    {
+      "event": 1,
+      "time_s": 1.8e-07,
+      "pin": "net50",
+      "switch": "Z",
+      "reference_volts": 0.9205888,
+      "reference_level": "X"
+    },
+    {
+      "event": 1,
+      "time_s": 1.8e-07,
+      "pin": "net033",
+      "switch": "1",
+      "reference_volts": 1.157804,
+      "reference_level": "X"
+    },
+    {
+      "event": 2,
+      "time_s": 2.7999999999999997e-07,
+      "pin": "net61",
+      "switch": "Z",
+      "reference_volts": 2.175378,
+      "reference_level": "1"
+    },
+    {
+      "event": 2,
+      "time_s": 2.7999999999999997e-07,
+      "pin": "net033",
+      "switch": "1",
+      "reference_volts": 1.179376,
+      "reference_level": "X"
+    },
+    {
+      "event": 3,
+      "time_s": 3.7999999999999996e-07,
+      "pin": "net50",
+      "switch": "1",
+      "reference_volts": 1.145112,
+      "reference_level": "X"
+    },
+    {
+      "event": 3,
+      "time_s": 3.7999999999999996e-07,
+      "pin": "net033",
+      "switch": "Z",
+      "reference_volts": 0.6852419,
+      "reference_level": "X"
+    },
+    {
+      "event": 4,
+      "time_s": 4.8e-07,
+      "pin": "net50",
+      "switch": "Z",
+      "reference_volts": 0.8171493,
+      "reference_level": "X"
+    },
+    {
+      "event": 4,
+      "time_s": 4.8e-07,
+      "pin": "net033",
+      "switch": "1",
+      "reference_volts": 1.190523,
+      "reference_level": "X"
+    },
+    {
+      "event": 5,
+      "time_s": 5.8e-07,
+      "pin": "net50",
+      "switch": "1",
+      "reference_volts": 1.168328,
+      "reference_level": "X"
+    },
+    {
+      "event": 5,
+      "time_s": 5.8e-07,
+      "pin": "net033",
+      "switch": "Z",
+      "reference_volts": 0.6960377,
+      "reference_level": "X"
+    }
+  ],
+  "all_levels_match": false,
+  "measured": [
+    {
+      "index": 0,
+      "inputs": {
+        "CLK": "0",
+        "E": "0",
+        "TE": "0"
+      },
+      "converged": true,
+      "error": null,
+      "observations": {
+        "Q": [
+          {
+            "time_s": 8e-08,
+            "switch": "0",
+            "reference_volts": 1.393122e-08,
+            "reference_level": "0",
+            "matches": true
+          }
+        ],
+        "net53": [
+          {
+            "time_s": 8e-08,
+            "switch": "1",
+            "reference_volts": 1.799999,
+            "reference_level": "1",
+            "matches": true
+          }
+        ],
+        "QD": [
+          {
+            "time_s": 8e-08,
+            "switch": "0",
+            "reference_volts": 2.07963e-08,
+            "reference_level": "0",
+            "matches": true
+          }
+        ],
+        "d3": [
+          {
+            "time_s": 8e-08,
+            "switch": "1",
+            "reference_volts": 1.8,
+            "reference_level": "1",
+            "matches": true
+          }
+        ],
+        "net50": [
+          {
+            "time_s": 8e-08,
+            "switch": "1",
+            "reference_volts": 1.255283,
+            "reference_level": "X",
+            "matches": false
+          }
+        ],
+        "net61": [
+          {
+            "time_s": 8e-08,
+            "switch": "1",
+            "reference_volts": 1.8,
+            "reference_level": "1",
+            "matches": true
+          }
+        ],
+        "net58": [
+          {
+            "time_s": 8e-08,
+            "switch": "1",
+            "reference_volts": 1.8,
+            "reference_level": "1",
+            "matches": true
+          }
+        ],
+        "net033": [
+          {
+            "time_s": 8e-08,
+            "switch": "Z",
+            "reference_volts": 0.01842027,
+            "reference_level": "0",
+            "matches": false
+          }
+        ],
+        "net062": [
+          {
+            "time_s": 8e-08,
+            "switch": "1",
+            "reference_volts": 1.8,
+            "reference_level": "1",
+            "matches": true
+          }
+        ]
+      }
+    },
+    {
+      "index": 1,
+      "inputs": {
+        "CLK": "1",
+        "E": "0",
+        "TE": "0"
+      },
+      "converged": true,
+      "error": null,
+      "observations": {
+        "Q": [
+          {
+            "time_s": 1.8e-07,
+            "switch": "0",
+            "reference_volts": 1.380948e-05,
+            "reference_level": "0",
+            "matches": true
+          }
+        ],
+        "net53": [
+          {
+            "time_s": 1.8e-07,
+            "switch": "1",
+            "reference_volts": 1.799909,
+            "reference_level": "1",
+            "matches": true
+          }
+        ],
+        "QD": [
+          {
+            "time_s": 1.8e-07,
+            "switch": "0",
+            "reference_volts": -4.621356e-05,
+            "reference_level": "0",
+            "matches": true
+          }
+        ],
+        "d3": [
+          {
+            "time_s": 1.8e-07,
+            "switch": "1",
+            "reference_volts": 1.799992,
+            "reference_level": "1",
+            "matches": true
+          }
+        ],
+        "net50": [
+          {
+            "time_s": 1.8e-07,
+            "switch": "Z",
+            "reference_volts": 0.9205888,
+            "reference_level": "X",
+            "matches": false
+          }
+        ],
+        "net61": [
+          {
+            "time_s": 1.8e-07,
+            "switch": "1",
+            "reference_volts": 1.800021,
+            "reference_level": "1",
+            "matches": true
+          }
+        ],
+        "net58": [
+          {
+            "time_s": 1.8e-07,
+            "switch": "1",
+            "reference_volts": 1.799951,
+            "reference_level": "1",
+            "matches": true
+          }
+        ],
+        "net033": [
+          {
+            "time_s": 1.8e-07,
+            "switch": "1",
+            "reference_volts": 1.157804,
+            "reference_level": "X",
+            "matches": false
+          }
+        ],
+        "net062": [
+          {
+            "time_s": 1.8e-07,
+            "switch": "1",
+            "reference_volts": 1.799877,
+            "reference_level": "1",
+            "matches": true
+          }
+        ]
+      }
+    },
+    {
+      "index": 2,
+      "inputs": {
+        "CLK": "1",
+        "E": "1",
+        "TE": "0"
+      },
+      "converged": true,
+      "error": null,
+      "observations": {
+        "Q": [
+          {
+            "time_s": 2.7999999999999997e-07,
+            "switch": "0",
+            "reference_volts": -5.684195e-06,
+            "reference_level": "0",
+            "matches": true
+          }
+        ],
+        "net53": [
+          {
+            "time_s": 2.7999999999999997e-07,
+            "switch": "1",
+            "reference_volts": 1.800073,
+            "reference_level": "1",
+            "matches": true
+          }
+        ],
+        "QD": [
+          {
+            "time_s": 2.7999999999999997e-07,
+            "switch": "0",
+            "reference_volts": 3.986863e-05,
+            "reference_level": "0",
+            "matches": true
+          }
+        ],
+        "d3": [
+          {
+            "time_s": 2.7999999999999997e-07,
+            "switch": "1",
+            "reference_volts": 1.800005,
+            "reference_level": "1",
+            "matches": true
+          }
+        ],
+        "net50": [
+          {
+            "time_s": 2.7999999999999997e-07,
+            "switch": "0",
+            "reference_volts": 0.00467924,
+            "reference_level": "0",
+            "matches": true
+          }
+        ],
+        "net61": [
+          {
+            "time_s": 2.7999999999999997e-07,
+            "switch": "Z",
+            "reference_volts": 2.175378,
+            "reference_level": "1",
+            "matches": false
+          }
+        ],
+        "net58": [
+          {
+            "time_s": 2.7999999999999997e-07,
+            "switch": "1",
+            "reference_volts": 1.799993,
+            "reference_level": "1",
+            "matches": true
+          }
+        ],
+        "net033": [
+          {
+            "time_s": 2.7999999999999997e-07,
+            "switch": "1",
+            "reference_volts": 1.179376,
+            "reference_level": "X",
+            "matches": false
+          }
+        ],
+        "net062": [
+          {
+            "time_s": 2.7999999999999997e-07,
+            "switch": "1",
+            "reference_volts": 1.800108,
+            "reference_level": "1",
+            "matches": true
+          }
+        ]
+      }
+    },
+    {
+      "index": 3,
+      "inputs": {
+        "CLK": "0",
+        "E": "0",
+        "TE": "0"
+      },
+      "converged": true,
+      "error": null,
+      "observations": {
+        "Q": [
+          {
+            "time_s": 3.7999999999999996e-07,
+            "switch": "0",
+            "reference_volts": 3.314492e-05,
+            "reference_level": "0",
+            "matches": true
+          }
+        ],
+        "net53": [
+          {
+            "time_s": 3.7999999999999996e-07,
+            "switch": "1",
+            "reference_volts": 1.798312,
+            "reference_level": "1",
+            "matches": true
+          }
+        ],
+        "QD": [
+          {
+            "time_s": 3.7999999999999996e-07,
+            "switch": "0",
+            "reference_volts": -0.0003662714,
+            "reference_level": "0",
+            "matches": true
+          }
+        ],
+        "d3": [
+          {
+            "time_s": 3.7999999999999996e-07,
+            "switch": "1",
+            "reference_volts": 1.799969,
+            "reference_level": "1",
+            "matches": true
+          }
+        ],
+        "net50": [
+          {
+            "time_s": 3.7999999999999996e-07,
+            "switch": "1",
+            "reference_volts": 1.145112,
+            "reference_level": "X",
+            "matches": false
+          }
+        ],
+        "net61": [
+          {
+            "time_s": 3.7999999999999996e-07,
+            "switch": "1",
+            "reference_volts": 1.798434,
+            "reference_level": "1",
+            "matches": true
+          }
+        ],
+        "net58": [
+          {
+            "time_s": 3.7999999999999996e-07,
+            "switch": "1",
+            "reference_volts": 1.800046,
+            "reference_level": "1",
+            "matches": true
+          }
+        ],
+        "net033": [
+          {
+            "time_s": 3.7999999999999996e-07,
+            "switch": "Z",
+            "reference_volts": 0.6852419,
+            "reference_level": "X",
+            "matches": false
+          }
+        ],
+        "net062": [
+          {
+            "time_s": 3.7999999999999996e-07,
+            "switch": "1",
+            "reference_volts": 1.799756,
+            "reference_level": "1",
+            "matches": true
+          }
+        ]
+      }
+    },
+    {
+      "index": 4,
+      "inputs": {
+        "CLK": "1",
+        "E": "0",
+        "TE": "0"
+      },
+      "converged": true,
+      "error": null,
+      "observations": {
+        "Q": [
+          {
+            "time_s": 4.8e-07,
+            "switch": "0",
+            "reference_volts": 2.774501e-05,
+            "reference_level": "0",
+            "matches": true
+          }
+        ],
+        "net53": [
+          {
+            "time_s": 4.8e-07,
+            "switch": "1",
+            "reference_volts": 1.799816,
+            "reference_level": "1",
+            "matches": true
+          }
+        ],
+        "QD": [
+          {
+            "time_s": 4.8e-07,
+            "switch": "0",
+            "reference_volts": -8.892742e-05,
+            "reference_level": "0",
+            "matches": true
+          }
+        ],
+        "d3": [
+          {
+            "time_s": 4.8e-07,
+            "switch": "1",
+            "reference_volts": 1.799991,
+            "reference_level": "1",
+            "matches": true
+          }
+        ],
+        "net50": [
+          {
+            "time_s": 4.8e-07,
+            "switch": "Z",
+            "reference_volts": 0.8171493,
+            "reference_level": "X",
+            "matches": false
+          }
+        ],
+        "net61": [
+          {
+            "time_s": 4.8e-07,
+            "switch": "1",
+            "reference_volts": 1.800044,
+            "reference_level": "1",
+            "matches": true
+          }
+        ],
+        "net58": [
+          {
+            "time_s": 4.8e-07,
+            "switch": "1",
+            "reference_volts": 1.799888,
+            "reference_level": "1",
+            "matches": true
+          }
+        ],
+        "net033": [
+          {
+            "time_s": 4.8e-07,
+            "switch": "1",
+            "reference_volts": 1.190523,
+            "reference_level": "X",
+            "matches": false
+          }
+        ],
+        "net062": [
+          {
+            "time_s": 4.8e-07,
+            "switch": "1",
+            "reference_volts": 1.79973,
+            "reference_level": "1",
+            "matches": true
+          }
+        ]
+      }
+    },
+    {
+      "index": 5,
+      "inputs": {
+        "CLK": "0",
+        "E": "0",
+        "TE": "0"
+      },
+      "converged": true,
+      "error": null,
+      "observations": {
+        "Q": [
+          {
+            "time_s": 5.8e-07,
+            "switch": "0",
+            "reference_volts": 2.694592e-05,
+            "reference_level": "0",
+            "matches": true
+          }
+        ],
+        "net53": [
+          {
+            "time_s": 5.8e-07,
+            "switch": "1",
+            "reference_volts": 1.798818,
+            "reference_level": "1",
+            "matches": true
+          }
+        ],
+        "QD": [
+          {
+            "time_s": 5.8e-07,
+            "switch": "0",
+            "reference_volts": -0.0002656725,
+            "reference_level": "0",
+            "matches": true
+          }
+        ],
+        "d3": [
+          {
+            "time_s": 5.8e-07,
+            "switch": "1",
+            "reference_volts": 1.799976,
+            "reference_level": "1",
+            "matches": true
+          }
+        ],
+        "net50": [
+          {
+            "time_s": 5.8e-07,
+            "switch": "1",
+            "reference_volts": 1.168328,
+            "reference_level": "X",
+            "matches": false
+          }
+        ],
+        "net61": [
+          {
+            "time_s": 5.8e-07,
+            "switch": "1",
+            "reference_volts": 1.798589,
+            "reference_level": "1",
+            "matches": true
+          }
+        ],
+        "net58": [
+          {
+            "time_s": 5.8e-07,
+            "switch": "1",
+            "reference_volts": 1.799991,
+            "reference_level": "1",
+            "matches": true
+          }
+        ],
+        "net033": [
+          {
+            "time_s": 5.8e-07,
+            "switch": "Z",
+            "reference_volts": 0.6960377,
+            "reference_level": "X",
+            "matches": false
+          }
+        ],
+        "net062": [
+          {
+            "time_s": 5.8e-07,
+            "switch": "1",
+            "reference_volts": 1.799765,
+            "reference_level": "1",
+            "matches": true
+          }
+        ]
+      }
+    }
+  ]
+}
