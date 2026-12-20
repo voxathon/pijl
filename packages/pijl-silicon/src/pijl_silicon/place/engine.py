@@ -897,9 +897,11 @@ def optimize(placement: Placement, *, iterations: int | None = None) -> Placemen
             best = copy.copy(current)
             best.cells = best_cells
             history.append(_history_entry(iteration, best, best_value))
+    # The final history describes the same best state as the final metrics.
+    # Reuse its exact RUDY instead of recomputing every net's Fraction spread.
     best.metrics = metrics(best)
-    final = _history_entry(iterations, best, hpwl(best))
-    final["final_legalized"] = True
+    final = {"iteration": iterations, "hpwl_2x_dbu": hpwl(best),
+             **best.metrics["congestion"], "final_legalized": True}
     best.history = tuple(history + [final])
     if not best.metrics["validity"]["valid"]:
         raise PlacementError("optimizer failed to legalize placement")

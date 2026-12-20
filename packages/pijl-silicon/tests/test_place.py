@@ -1277,3 +1277,37 @@ def test_boundary_index_is_deterministic_for_reordered_obstructions():
     a = _obstruction_index(layers, {1: boxes})
     b = _obstruction_index(layers, {1: list(reversed(boxes))})
     assert sorted(a[1][2]) == sorted(b[1][2])
+
+
+
+def test_final_history_reuses_exact_best_state_congestion(monkeypatch):
+    """The final record must be identical without a second full RUDY sweep."""
+    from pijl_silicon.place import engine
+    from pijl_silicon.place.model import Cell, Placement, PlacedCell, Row
+
+    cell = Cell("a", "BUF", "macro", 10, 10, {})
+    other = Cell("b", "BUF", "macro", 10, 10, {})
+    initial = Placement(
+        "synthetic", "synthetic", 23, 1000, 10, 10, (0, 0, 100, 20),
+        (Row("r0", "core", 0, 0, 10),),
+        (PlacedCell(cell, 0, 0), PlacedCell(other, 20, 0)),
+        ({"name": "pa", "x": 0, "y": 0}, {"name": "pb", "x": 100, "y": 20}),
+        ({"name": "n", "connections": (("a", "Z"), ("b", "A"), ("PIN", "pb"))}, {"name": "pa_net", "connections": (("PIN", "pa"),)},),
+        {}, (),
+    )
+    calls = []
+    real = engine.congestion
+
+    def counted(placement, *args, **kwargs):
+        calls.append(placement.cells)
+        return real(placement, *args, **kwargs)
+
+    monkeypatch.setattr(engine, "congestion", counted)
+    result = engine.optimize(initial, iterations=1)
+    final = result.history[-1]
+    assert final["final_legalized"] is True
+    assert final["hpwl_2x_dbu"] == result.metrics["hpwl_2x_dbu"]
+    assert {key: final[key] for key in result.metrics["congestion"]} == result.metrics["congestion"]
+    # initial envelope + iteration-zero/iteration-one/final history + final
+    # metrics; duplicate final-history RUDY would make this five evaluations.
+    assert len(calls) == 4
