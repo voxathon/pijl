@@ -162,6 +162,20 @@ def test_score_missing_and_unresolved_inputs_fail_closed(tmp_path, capsys):
     assert "cannot classify cell kind" in captured.err
 
 
+def test_score_real_reviewed_rv32e_v3_keeps_all_unrun_stage_fields_null(capsys):
+    design = Path(__file__).parents[1] / "designs/rv32e/v3/generic.json"
+    assert main(["score", str(design), "--pdk", "gf180mcu", "--seed", "23"]) == 0
+    value = json.loads(capsys.readouterr().out)
+    assert (value["design"], value["pdk"], value["seed"]) == ("rv32e", "gf180mcu", 23)
+    assert (value["cells"], value["cartoon_parts"]) == (0, 17934)
+    assert value["drc"] == {"ours": None, "oracle": None, "agree": None}
+    assert value["lvs"] == {"pass": None}
+    assert value["wirelength_um"] is None
+    assert value["vias"] is None
+    assert value["max_track_util"] is None
+    assert all(item is None for item in value["runtime_s"].values())
+
+
 def test_score_rejects_design_pdk_mismatch(capsys):
     design = Path(__file__).parents[1] / "designs/inverter/v2/gf180mcu.json"
     assert main(["score", str(design), "--pdk", "sky130"]) == 1
@@ -183,12 +197,81 @@ def test_score_output_is_deterministic(capsys):
         "ripple_adder_4", 17, 20, 0)
 
 
-@pytest.mark.parametrize("name", ["rv32e", "RV32E", "rv32-e", "rv32_e.json"])
-def test_score_enforces_rv32e_gate_before_emitting_a_null_row(name, capsys):
-    assert main(["score", name, "--pdk", "gf180mcu"]) == 1
+def test_score_admits_rv32e_v3_schema_without_inventing_stage_results(tmp_path, capsys):
+    folder = tmp_path / "rv32e" / "v3"
+    folder.mkdir(parents=True)
+    design = folder / "generic.json"
+    design.write_text(
+        '{"format":"pijl-silicon-cell-netlist","version":1,"name":"rv32e",'
+        '"pdk":"generic","cells":[{"id":"u0","kind":"AND"},'
+        '{"id":"u1","kind":"CONST","value":0}]}',
+        encoding="utf-8",
+    )
+    assert main(["score", str(design), "--pdk", "gf180mcu", "--seed", "23"]) == 0
+    value = json.loads(capsys.readouterr().out)
+    assert (value["design"], value["pdk"], value["seed"]) == ("rv32e", "gf180mcu", 23)
+    assert (value["cells"], value["cartoon_parts"]) == (0, 2)
+    assert value["drc"] == {"ours": None, "oracle": None, "agree": None}
+    assert value["lvs"] == {"pass": None}
+    assert value["wirelength_um"] is None
+    assert value["vias"] is None
+    assert value["max_track_util"] is None
+    assert all(item is None for item in value["runtime_s"].values())
+
+
+@pytest.mark.parametrize("version", ["v1", "v2"])
+def test_score_still_excludes_historical_rv32e_versions(tmp_path, version, capsys):
+    folder = tmp_path / "rv32e" / version
+    folder.mkdir(parents=True)
+    design = folder / "generic.json"
+    design.write_text(
+        '{"format":"pijl-silicon-cell-netlist","version":1,"name":"rv32e",'
+        '"pdk":"generic","cells":[{"id":"u0","kind":"AND"}]}', encoding="utf-8")
+    assert main(["score", str(design), "--pdk", "gf180mcu"]) == 1
     captured = capsys.readouterr()
     assert captured.out == ""
-    assert "RV32E cannot be scored" in captured.err
+    assert "only reviewed RV32E v3 may be scored" in captured.err
+
+
+@pytest.mark.parametrize("entry_version", [None, 1, 2])
+def test_score_grid_rejects_rv32e_other_than_explicit_v3(tmp_path, entry_version):
+    from pijl_silicon.score import score_grid
+
+    artifact = tmp_path / "generic.json"
+    artifact.write_text("{}", encoding="utf-8")
+    entry = {"name": "rv32e", "status": "active",
+             "artifacts": {"generic_netlist": "generic.json"}}
+    if entry_version is not None:
+        entry["version"] = entry_version
+    manifest = {"format": "pijl-silicon-design-manifest", "version": 1,
+                "designs": [entry]}
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ValueError, match="only explicitly versioned RV32E v3"):
+        score_grid(manifest_path)
+
+
+def test_score_grid_admits_only_explicit_rv32e_v3_with_null_stages(tmp_path):
+    from pijl_silicon.score import score_grid
+
+    (tmp_path / "generic.json").write_text("{}", encoding="utf-8")
+    manifest = {"format": "pijl-silicon-design-manifest", "version": 1,
+                "designs": [{"name": "rv32e", "status": "active", "version": 3,
+                             "artifacts": {"generic_netlist": "generic.json"}}]}
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    grid = score_grid(manifest_path, ("gf180mcu", "sky130", "ihp-sg13g2"), seed=23)
+    assert [(row["design"], row["pdk"]) for row in grid["scores"]] == [
+        ("rv32e", pdk) for pdk in ("gf180mcu", "sky130", "ihp-sg13g2")]
+    assert all(row["seed"] == 23 for row in grid["scores"])
+    assert all(row["cells"] is None and row["cartoon_parts"] is None
+               for row in grid["scores"])
+    assert all(row["drc"] == {"ours": None, "oracle": None, "agree": None}
+               and row["lvs"] == {"pass": None} for row in grid["scores"])
+    assert all(row["wirelength_um"] is None and row["vias"] is None
+               and row["max_track_util"] is None for row in grid["scores"])
+    assert all(all(item is None for item in row["runtime_s"].values())
+               for row in grid["scores"])
 
 
 def test_unknown_pdk_is_rejected(capsys):

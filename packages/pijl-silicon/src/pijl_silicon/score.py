@@ -23,13 +23,10 @@ def _is_rv32e(design: str | Path) -> bool:
 def null_score(design: str | Path, pdk: str, seed: int = 0) -> dict:
     """Return the complete stage-0 score schema without inventing results.
 
-    The RV32E proctor gate applies even to null scores: emitting one would make
-    the gated design look like an attempted benchmark row.  This constructor
-    does not claim that ``design`` resolved to an input file; use ``score_file``
-    at the CLI file boundary for that check.
+    Outside approval now admits the RV32E v3 source design as a benchmark;
+    this does not resolve an input file or supply any physical-stage result.
+    Use ``score_file`` at the CLI file boundary for those checks.
     """
-    if _is_rv32e(design):
-        raise ValueError("RV32E cannot be scored before PROCTOR SIGN-OFF: rv32e")
     return {
         "design": Path(design).stem,
         "pdk": pdk,
@@ -48,11 +45,12 @@ def null_score(design: str | Path, pdk: str, seed: int = 0) -> dict:
 def _cartoon_kind(kind: str) -> bool:
     """Recognize pijl generic gates, not arbitrary names containing a keyword."""
     if kind.startswith("cartoon:"):
-        return kind.removeprefix("cartoon:") in {"AND", "BUF", "NAND", "NOT", "OR", "TRI", "XOR"}
-    return kind in {"AND", "BUF", "NAND", "NOT", "OR", "REG", "TRI", "XOR"}
+        return kind.removeprefix("cartoon:") in {
+            "AND", "BUF", "CONST", "NAND", "NOT", "OR", "REG", "TRI", "XOR"}
+    return kind in {"AND", "BUF", "CONST", "NAND", "NOT", "OR", "REG", "TRI", "XOR"}
 
 
-def _resolved_counts(design: Mapping[str, Any]) -> tuple[str, int, int]:
+def _resolved_counts(design: Mapping[str, Any], source: str | Path) -> tuple[str, int, int]:
     """Read only design identity and instance facts from a resolved netlist.
 
     A mapped export identifies its physical cells with ``physical`` and keeps
@@ -67,8 +65,8 @@ def _resolved_counts(design: Mapping[str, Any]) -> tuple[str, int, int]:
     name = design.get("name")
     if not isinstance(name, str) or not name.strip() or name != name.strip():
         raise ValueError("score input has no valid design name")
-    if _is_rv32e(name):
-        raise ValueError("RV32E cannot be scored before PROCTOR SIGN-OFF: rv32e")
+    if _is_rv32e(name) and Path(source).parent.name != "v3":
+        raise ValueError("only reviewed RV32E v3 may be scored; v1/v2 remain excluded")
     cells = design.get("cells")
     if not isinstance(cells, list):
         raise ValueError("score input cells must be a list")
@@ -106,13 +104,11 @@ def score_file(design: str | os.PathLike[str], pdk: str, seed: int = 0) -> dict:
     than successful all-null rows.
     """
     source = Path(design)
-    if _is_rv32e(source):
-        raise ValueError("RV32E cannot be scored before PROCTOR SIGN-OFF: rv32e")
     with source.open(encoding="utf-8") as stream:
         document = json.load(stream)
     if not isinstance(document, dict):
         raise ValueError("score input must be a JSON object")
-    name, real, cartoon = _resolved_counts(document)
+    name, real, cartoon = _resolved_counts(document, source)
     declared_pdk = document.get("pdk")
     if declared_pdk not in {pdk, "generic"}:
         raise ValueError(
@@ -141,9 +137,9 @@ def score_grid(manifest: str | Path | Mapping[str, Any] = DEFAULT_MANIFEST,
                seed: int = 0) -> dict[str, Any]:
     """Return one canonical null score for every active design and PDK.
 
-    The RV32E benchmark is excluded until its independent proctor gate exists;
-    encountering it is an error rather than an implicit skip.  Physical stages
-    stay null regardless of how many designs are present in the manifest.
+    Only the outside-approved RV32E v3 entry is admitted; v1/v2 and entries
+    without an explicit version 3 remain errors rather than implicit skips.
+    Physical stages stay null regardless of how many designs are present.
     """
     if isinstance(manifest, Mapping):
         data = manifest
@@ -161,7 +157,8 @@ def score_grid(manifest: str | Path | Mapping[str, Any] = DEFAULT_MANIFEST,
             continue
         name = str(entry["name"])
         if _is_rv32e(name):
-            raise ValueError("RV32E cannot be scored before PROCTOR SIGN-OFF: rv32e")
+            if entry.get("version") != 3:
+                raise ValueError("only explicitly versioned RV32E v3 may enter the score grid")
         source = entry.get("artifacts", {}).get("generic_netlist")
         if not source or not (base / source).is_file():
             raise ValueError(f"{name}: generic netlist artifact is missing")
