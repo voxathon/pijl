@@ -1196,11 +1196,6 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         total_vias += len(via_models)
         total_length += sum(abs(b.x - a.x) + abs(b.y - a.y)
                             for a, b in zip(path, path[1:]) if a.layer == b.layer)
-        for shape in _path_geometry(routed, layers, via_defs, unit, doc.die_area):
-            layer_indices = {p.layer for p in path}
-            # Find the exact layer from the via/wire rectangle by regenerating
-            # per-layer geometry below; ownership alone is not sufficient.
-            del layer_indices
         # Index each wire and via rectangle on its actual routing layer.
         for a, b in zip(path, path[1:]):
             if a.layer == b.layer and a != b:
