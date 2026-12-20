@@ -2357,6 +2357,10 @@ def test_evidence_only_20261220_sky130_touching_ok_pending():
     any selector union; areaCheck then clips the matched target paint tile to
     the edge-distance/corner search.  The candidate remains unimplemented in
     this evidence-only checkpoint, and no cell/hash-specific behavior is used.
+    A forward-only prototype with simple distance-filtered clipping yielded 22
+    distinct boxes, not the cached five: it falsely extends edges because Magic
+    requires its exact continuation and corner masks.  That candidate is
+    rejected; product remains unchanged and the focused five-box RED is kept.
     """
     assert True
 
