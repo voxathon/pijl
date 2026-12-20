@@ -61,7 +61,9 @@ python designs/drc_negative/gf180mcu_v4/verify_gf180mcu_v4_b4.py --fresh
 
 Each generator check succeeds for its own fixture count (2/2/1). Each verifier
 fails closed on the first mismatch, as intended; there is no PASS count and no
-TESTED READY claim. Initial-v4 focused tests passed 4 before these probes.
+TESTED READY claim. Final focused+historical regression (same command with both test paths): **39 passed in 3.03s**. Final initial-v4 focused regression: `UV_PROJECT_ENVIRONMENT=${XDG_CACHE_HOME}/drc0f99-test-venv uv run --with pytest --with numpy pytest tests/test_drc_negative_gf180_v4.py -q` => **5 passed in 1.15s**.
 Next owner should resolve shared contact-image selector/import semantics and
 then create NEW versioned fixtures, not regenerate B2-B4. No skip, xfail,
 stage/parity/freeze claim, publication acceptance, or proctor sign-off.
+
+Final exact tip: `017b76b8d7` on `role/silicon-drc-fixtures/0f99`. Zero new accepted rules; different-role audit requested for evidence-only disposition, not publication as passing controls.
