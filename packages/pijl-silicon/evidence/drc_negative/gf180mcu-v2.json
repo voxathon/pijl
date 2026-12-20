@@ -16,7 +16,7 @@
       "intended_magic_source_rule": "DF.1a",
       "intended_pijl_rule": "DF.1a_lv",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -88,7 +88,7 @@
       "intended_magic_source_rule": "DF.9",
       "intended_pijl_rule": "DF.9_lv",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -160,7 +160,7 @@
       "intended_magic_source_rule": "DN.1",
       "intended_pijl_rule": "DN.1",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -232,7 +232,7 @@
       "intended_magic_source_rule": "DN.2a",
       "intended_pijl_rule": "DN.2a",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -305,7 +305,7 @@
       "intended_magic_source_rule": "M1.3",
       "intended_pijl_rule": "M1.4",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
@@ -377,7 +377,7 @@
       "intended_magic_source_rule": "M2.3",
       "intended_pijl_rule": "M2.4",
       "magic": {
-        "cache": "fresh Magic observation",
+        "cache": "reused immutable-geometry Magic observation",
         "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
         "drc_count": 1,
         "drc_style": "drc(full)",
