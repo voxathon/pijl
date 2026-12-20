@@ -1272,19 +1272,29 @@ def _route_hard(placed, pdk, *, seed: int = 0) -> RouteResult:
 def route(placed, pdk, *, seed: int = 0, negotiated: bool = False,
           negotiated_force: bool = False, negotiated_iterations: int = 30,
           negotiation_reporter=None) -> RouteResult:
-    """Route hard-first, with optional bounded PathFinder fallback.
+    """Route hard-first, then use bounded PathFinder rip-up/reroute.
 
-    Route geometry may share only during negotiated A*.  A converged candidate
-    is independently replayed with every geometry check hard before emission.
+    Existing hard routes are returned unchanged.  If hard routing fails, the
+    default flow negotiates only emitted route geometry; LEF pins and
+    obstructions stay hard.  Convergence alone is insufficient: the exact
+    emitted candidate rectangles and connectivity must pass the independent
+    final geometry gate before a result is returned.
+
+    ``negotiated=True`` is the explicit forced-negotiation diagnostic.
+    The default (``negotiated=False``) retains hard-first behavior and invokes
+    the same validated negotiation only after hard routing fails.
     """
     if negotiated and negotiated_force:
+        return _route_negotiated(placed, pdk, seed, negotiated_iterations,
+                                 negotiation_reporter)
+    if negotiated_force:
+        raise RouteError("negotiated_force requires negotiated=True")
+    if negotiated:
         return _route_negotiated(placed, pdk, seed, negotiated_iterations,
                                  negotiation_reporter)
     try:
         return _route_hard(placed, pdk, seed=seed)
     except RouteError as original:
-        if not negotiated:
-            raise
         try:
             return _route_negotiated(placed, pdk, seed, negotiated_iterations,
                                      negotiation_reporter)
