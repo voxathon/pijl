@@ -1,5 +1,6 @@
 import importlib
 import json
+import sys
 from dataclasses import replace
 from pathlib import Path
 
@@ -107,6 +108,134 @@ def test_unknown_kind_is_an_error_not_a_placeholder():
     design["cells"][0]["kind"] = "NOT_A_REAL_CELL"
     with pytest.raises(ValueError, match="no physical mapping"):
         place(load("gf180mcu"), design)
+
+
+@pytest.mark.slow
+def test_signed_rv32e_reset_is_active_high_through_real_gf180_cells(tmp_path):
+    """The signed source export, not a hand-built reset fixture, drives this."""
+    import importlib.util
+    from pijl_silicon.cells.lef import read_macros
+    from pijl_silicon.cells.liberty import load as load_liberty
+    from pijl_silicon.cells.model import build_parts
+    from pijl_silicon.cells.sequential import SequentialBehavior
+    from pijl_silicon.place.engine import _expand_registers, cells_for
+
+    source = ROOT / "designs/rv32e/v3/generate.py"
+    spec = importlib.util.spec_from_file_location("rv32e_v3_place_reset_test", source)
+    generator = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(generator)
+    # The signed generator imports the host pijl source, as it does in the
+    # standalone reproduce command; this is not an editable project install.
+    sys.path.insert(0, str(ROOT.parent.parent / "src"))
+    project = generator.make_project(tmp_path)
+    exported = generator.export_netlist(project / "macros/rv32e.json", project, "rv32e")
+    registers = [cell for cell in exported["cells"] if cell["kind"] == "REG"]
+    assert len(registers) == 17
+    cells_by_id = {cell["id"]: cell for cell in exported["cells"]}
+    original_reset_nets = {}
+    for register in registers:
+        matches = [net for net in exported["nets"]
+                   if any(end.get("cell") == register["id"] and end.get("pin") == "rst"
+                          for end in net["loads"])]
+        assert len(matches) == 1
+        net = matches[0]
+        assert len(net["drivers"]) == 1
+        driver = net["drivers"][0]
+        assert driver == {"pin": "rst"}
+        original_reset_nets[register["id"]] = net["name"]
+
+    silicon_pdk = load("gf180mcu")
+    expanded = _expand_registers(silicon_pdk, exported)
+    inserted = [cell for cell in expanded["cells"]
+                if cell["id"].startswith("__place_reset_inv/")]
+    assert len(inserted) == 1
+    inverter = inserted[0]
+    assert inverter["physical"] == {
+        "family": "inv", "pin_map": {"a": "I", "out": "ZN"}}
+    # Exercise the same cells_for(path) mapping without claiming CONST support:
+    # the signed RV32E CONST kind is an independent outstanding blocker.
+    exp_without_const = dict(expanded, cells=[
+        cell for cell in expanded["cells"] if cell["kind"] != "CONST"])
+    physical_cells = {
+        cell.name: cell for cell in cells_for(silicon_pdk, exp_without_const)}
+    assert physical_cells[inverter["id"]].macro == "gf180mcu_fd_sc_mcu7t5v0__inv_1"
+
+    # Every bit of every one of the 17 source REGs reaches RN through the one
+    # real inverter; no direct top-rst/RN path remains.
+    reset_paths = 0
+    for register in registers:
+        width = register.get("width", 1)
+        for lane in range(width):
+            name = register["id"] if width == 1 else f"{register['id']}[{lane}]"
+            rn_nets = [net for net in expanded["nets"]
+                       if any(end.get("cell") == name and end.get("pin") == "rst"
+                              for end in net["loads"])]
+            assert len(rn_nets) == 1
+            assert rn_nets[0]["drivers"] == [{
+                "cell": inverter["id"], "pin": "out", "lane": 0}]
+            reset_paths += 1
+    assert reset_paths == 513
+    source_net = next(net for net in expanded["nets"]
+                      if any(end.get("cell") == inverter["id"] and end.get("pin") == "a"
+                             for end in net["loads"]))
+    assert source_net["name"] in set(original_reset_nets.values())
+    assert len(source_net["drivers"]) == 1
+    assert source_net["drivers"] == [{"pin": "rst"}]
+
+    library, liberty_cells = load_liberty(silicon_pdk.cell_lib_path)
+    models = build_parts(library.name, liberty_cells,
+                         read_macros(silicon_pdk.cell_lef_path))
+    ff_part = next(part for part in models if part.family == "sdffrnq")
+    inv_part = next(part for part in models if part.family == "inv")
+    assert ff_part.memory.clear == "(!RN)"
+    inv_function = next(pin.function for pin in inv_part.pins
+                        if pin.name == "ZN")
+    assert inv_function == "(!I)"
+    behavior = SequentialBehavior(ff_part)
+
+    def inputs(*, rst, clk, data=True, enable=True, invert=True):
+        return {"D": data, "SI": data, "SE": enable, "CLK": clk,
+                "RN": (not rst) if invert else rst}
+
+    # First write Q=1 with reset released.  Asserted reset then clears while
+    # CLK=0, wins over D=1 on a rising edge, releases without setting Q, and
+    # permits the following enabled rising edge to write Q=1 again.  The
+    # low-clock clear is deliberately recorded: real RN is asynchronous, unlike
+    # pijl's synchronous REG reset, so polarity equivalence is not equivalence
+    # between clock edges.
+    state = behavior.initial_state()
+    low = inputs(rst=False, clk=False)
+    high = inputs(rst=False, clk=True)
+    state = behavior.step(high, state, low)
+    assert behavior.outputs(state)["Q"] is True
+    state = behavior.step(low, state, high)
+    asserted_low = inputs(rst=True, clk=False)
+    state = behavior.step(asserted_low, state, low)
+    assert behavior.outputs(state)["Q"] is False
+    asserted_high = inputs(rst=True, clk=True)
+    state = behavior.step(asserted_high, state, asserted_low)
+    assert behavior.outputs(state)["Q"] is False
+    released_low = inputs(rst=False, clk=False)
+    state = behavior.step(released_low, state, asserted_high)
+    assert behavior.outputs(state)["Q"] is False
+    released_high = inputs(rst=False, clk=True)
+    state = behavior.step(released_high, state, released_low)
+    assert behavior.outputs(state)["Q"] is True
+
+    # Negative control: bypassing the inverter must reproduce the reviewed
+    # event-3 failure (asserted reset captures D=1 instead of clearing Q).
+    direct_state = behavior.initial_state()
+    direct_state = behavior.step(high, direct_state, low)
+    assert behavior.outputs(direct_state)["Q"] is True
+    direct_state = behavior.step(low, direct_state, high)
+    direct_low = inputs(rst=True, clk=False, invert=False)
+    direct_high = inputs(rst=True, clk=True, invert=False)
+    direct_state = behavior.step(direct_low, direct_state, low)
+    # With no inversion, asserted rst means RN=1, so the low phase is not a
+    # clear; the following rising CLK samples D=1.
+    assert behavior.outputs(direct_state)["Q"] is True
+    direct_state = behavior.step(direct_high, direct_state, direct_low)
+    assert behavior.outputs(direct_state)["Q"] is True
 
 
 @pytest.mark.slow
