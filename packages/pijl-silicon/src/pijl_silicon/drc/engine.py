@@ -33,9 +33,20 @@ class DrcLayerMapping(UserDict[str, Any]):
     """Canonical layer mapping plus an auxiliary area-diagnostic tile view."""
 
     def __init__(self, *args: Any, area_tiles: Mapping[str, Any] | None = None,
+                 paint_tiles: Mapping[str, Mapping[str, Any]] | None = None,
                  **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        self.area_tiles = dict(area_tiles or {})
+        auxiliary = dict(area_tiles or {})
+        transported: dict[str, dict[str, Any]] = {}
+        prefix = "__spacing_paint_tiles__:"
+        for key in tuple(auxiliary):
+            if not key.startswith(prefix):
+                continue
+            selector, name = json.loads(key[len(prefix):])
+            transported.setdefault(selector, {})[name] = auxiliary.pop(key)
+        self.area_tiles = auxiliary
+        self.paint_tiles = {selector: {name: parse_rects(rects) for name, rects in tiles.items()}
+                            for selector, tiles in {**transported, **(paint_tiles or {})}.items()}
 
 
 @dataclass(frozen=True)
@@ -674,8 +685,87 @@ def _selector_overlap(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return _merge_layer(_intersect_layers(a, b))
 
 
+_PAINT_SYNONYMS = {
+    "metal1": ("m1", "met1"), "m1": ("metal1", "met1"),
+    "met1": ("metal1", "m1"),
+}
+
+
+def _touching_ok_paint_diagnostics(
+        rule: Rule, left: Mapping[str, Any], right: Mapping[str, Any],
+) -> list[dict[str, Any]]:
+    """Evaluate Magic OUTSIDE|BOTHCORNERS at source-paint/~set edges.
+
+    DRCtech.c creates these directional edge cookies only when the two type
+    sets are unequal.  Equal sets deliberately use component geometry and
+    skip abutment.  The search distance includes a unit beyond the separation:
+    a target occupying the unit at exactly ``value`` is touching_ok, while a
+    gap strictly smaller than ``value`` produces that target's first unit.
+    """
+    if rule.layers[0] == rule.layers[1]:
+        return []
+    import math
+    diagnostics: list[dict[str, Any]] = []
+    for paint, raw_rects in left.items():
+        if paint in right or any(other in right for other in _PAINT_SYNONYMS.get(paint, ())):
+            continue
+        rects = parse_rects(raw_rects)
+        if not len(rects):
+            continue
+        target = parse_rects([rect for other, values in right.items()
+                              if other != paint for rect in parse_rects(values)])
+        if not len(target):
+            continue
+        edge = _components(rects)[0]["edges"]
+        for candidate in _components(target):
+            distance = _edge_distance(edge, candidate["edges"])
+            if not 0 < distance < rule.value:
+                continue
+            ga, gb = _components(rects)[0], candidate
+            ax0, ay0, ax1, ay1 = ga["bbox"]
+            bx0, by0, bx1, by1 = gb["bbox"]
+            # One directed deficit per overlapping target tile.  BOTHCORNERS
+            # admits diagonal targets; exact line overlap remains the primary
+            # OUTSIDE case.  Clip to the source edge where one exists.
+            boxes: list[tuple[int, int, int, int]] = []
+            if bx0 >= ax1:
+                y0, y1 = max(ay0, by0), min(ay1, by1)
+                if y1 > y0:
+                    boxes.append((bx0, y0, bx0 + 1, y1))
+            elif bx1 <= ax0:
+                y0, y1 = max(ay0, by0), min(ay1, by1)
+                if y1 > y0:
+                    boxes.append((bx1 - 1, y0, bx1, y1))
+            if by0 >= ay1:
+                x0, x1 = max(ax0, bx0), min(ax1, bx1)
+                if x1 > x0:
+                    boxes.append((x0, by0, x1, by0 + 1))
+            elif by1 <= ay0:
+                x0, x1 = max(ax0, bx0), min(ax1, bx1)
+                if x1 > x0:
+                    boxes.append((x0, by1 - 1, x1, by1))
+            if not boxes:
+                # Corner-only OUTSIDE search: the target unit adjacent to the
+                # nearest corner, clipped by the perpendicular search limits.
+                dx = max(ax0 - bx1, bx0 - ax1, 0)
+                dy = max(ay0 - by1, by0 - ay1, 0)
+                if dx > 0 and dy > 0 and math.hypot(dx, dy) < rule.value:
+                    x = bx1 - 1 if bx1 <= ax0 else bx0
+                    y = by1 - 1 if by1 <= ay0 else by0
+                    boxes.append((x, y, x + 1, y + 1))
+            for box in boxes:
+                diagnostics.append(_diag(rule, box, int(math.ceil(distance - 1e-12))))
+    unique = {(tuple(d["box"]), d["value"]): d for d in diagnostics}
+    return sorted(unique.values(), key=lambda d: (d["box"], d["value"], d["message"]))
+
+
 def check_spacing(rule: Rule, a: np.ndarray, b: np.ndarray,
-                  same: bool) -> list[dict[str, Any]]:
+                  same: bool, *, paint_tiles: Mapping[str, Mapping[str, Any]] | None = None,
+                  ) -> list[dict[str, Any]]:
+    if (rule.qualifier == "touching_ok" and paint_tiles
+            and all(selector in paint_tiles for selector in rule.layers[:2])):
+        return _touching_ok_paint_diagnostics(
+            rule, paint_tiles[rule.layers[0]], paint_tiles[rule.layers[1]])
     shared = _selector_overlap(a, b) if not same else parse_rects([])
     directional = not same and bool(len(shared))
     out: list[dict[str, Any]] = []

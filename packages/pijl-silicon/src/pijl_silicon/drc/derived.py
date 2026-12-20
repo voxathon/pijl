@@ -1517,14 +1517,103 @@ class DerivedLayerResolver:
         unique = list(dict.fromkeys(tuple(map(int, rect)) for piece in pieces for rect in piece))
         return parse_rects(unique)
 
+    @staticmethod
+    def _paint_overlaps(rect: tuple[int, int, int, int], cuts: Any) -> bool:
+        x0, y0, x1, y1 = rect
+        return any(max(x0, int(cut[0])) < min(x1, int(cut[2]))
+                   and max(y0, int(cut[1])) < min(y1, int(cut[3]))
+                   for cut in cuts)
+
+    def spacing_paint_tiles(self, selector: str, other_selector: str = "") -> dict[str, tuple[tuple[int, int, int, int], ...]]:
+        """Return the distinct Magic paint records contributing to a selector.
+
+        A canonical merged layer has no record of the ``m1 | mcon/m1`` tile
+        edges made by contact input.  Magic's unequal-set ``touching_ok``
+        spacing cookies are attached to precisely those paint/~set edges.
+        Preserve them in this auxiliary view without changing selector masks
+        or the geometry consumed by any other rule kind.
+        """
+        direct: dict[str, Any] = {}
+        seen: set[int] = set()
+        for sequence in self.definition_sequences.values():
+          for definition in sequence:
+            if id(definition) in seen:
+                continue
+            seen.add(id(definition))
+            if (definition.sources
+                    and all(source in self.raw_identities for source in definition.sources)
+                    and (definition.name in self.contacts
+                         or all(operation in {"and-not", "or", "labels"}
+                                for operation, _ in definition.operations))):
+                direct[definition.name] = _merge_layer(self.evaluate(definition.name))
+        cuts = {contact: self.evaluate(contact) for contact in self.contacts
+                if contact in self.definitions}
+        tiled = contact_paint_tiles(direct, self.contacts, cuts, self.definitions)
+        result: dict[str, tuple[tuple[int, int, int, int], ...]] = {}
+        for part in (item.strip() for item in selector.split(",") if item.strip()):
+            if part.startswith("*"):
+                # DRCtech.c excludes a star member explicitly present in the
+                # other set; DRCbasic.c then treats its edge as synthetic.
+                # Do not merge the equivalent m1/met1/metal1 synonyms here:
+                # they are the same DB paint type and must not form an edge.
+                bases = set(self.expand(part[1:]))
+                expanded = tuple(name for name in self.expand(part)
+                                 if name not in bases)
+            else:
+                expanded = self.expand(part)
+            for name in expanded:
+                if name in result:
+                    continue
+                tile_name = self.definitions[name].name if name in self.definitions else name
+                if tile_name in tiled:
+                    result[name] = tuple(tuple(map(int, rect))
+                                         for rect in parse_rects(tiled[tile_name]))
+                elif name in self.contacts:
+                    # contact_paint_tiles replays cuts into every residue
+                    # base.  Select the plane residue present in this rule;
+                    # this is Magic's mcon/m1 paint, not an independent cut.
+                    residues = self.contacts[name]
+                    other_bases = {base for part in other_selector.split(",")
+                                   for base in self.expand(part.strip().lstrip("*"))}
+                    other_residues = {base for base in other_bases
+                                      if base not in self.contacts}
+                    ordered = sorted(residues, key=lambda residue: residue not in other_residues)
+                    for residue in ordered:
+                        if residue in result:
+                            result[name] = tuple(rect for rect in result[residue]
+                                                 if self._paint_overlaps(rect, cuts.get(name, ())))
+                            break
+                    else:
+                        result[name] = tuple()
+                elif name in self.definitions or name in self.magic_type_names:
+                    result[name] = tuple(tuple(map(int, rect))
+                                         for rect in parse_rects(self.evaluate(name)))
+        return result
+
     def resolve_deck(self, deck: Any, *, allow_unused: bool = False) -> DrcLayerMapping:
         self._paint_magic_contacts()
         selectors = sorted({selector for rule in deck.rules for selector in rule.layers})
         result = DrcLayerMapping({selector: self.selector(selector) for selector in selectors})
+        spacing_tiles: dict[str, Mapping[str, Any]] = {}
         for rule in deck.rules:
             if rule.kind == "area" and rule.layers:
                 selector = rule.layers[0]
                 result.area_tiles[selector] = self.area_selector(selector, result[selector])
+            if (rule.kind == "spacing" and rule.qualifier == "touching_ok"
+                    and len(rule.layers) == 2 and rule.layers[0] != rule.layers[1]):
+                for index, selector in enumerate(rule.layers):
+                    spacing_tiles[selector] = self.spacing_paint_tiles(
+                        selector, rule.layers[1 - index])
+        # The existing GDS auxiliary transport arrayifies every value.  Use
+        # reserved keys with JSON-encoded selector/paint identities and normal
+        # Nx4 arrays; DrcLayerMapping removes these keys before area checks.
+        if spacing_tiles:
+            import json
+            for selector, paints in spacing_tiles.items():
+                for name, rects in paints.items():
+                    key = "__spacing_paint_tiles__:" + json.dumps(
+                        [selector, name], separators=(",", ":"))
+                    result.area_tiles[key] = parse_rects(rects)
         # CIF ``mask-hints NAME`` creates a DRC-visible property plane.  It is
         # not a rule operand, so force evaluation of every CIF declaration.
         # A declared hint must come from its source directive, never from an
