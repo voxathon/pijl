@@ -1444,3 +1444,35 @@ def test_public_module_wrapper_forwards_checkpoint_stop_and_resume(tmp_path):
     assert resumed.dumps_json() == expected.dumps_json()
     assert resumed.dumps_def() == expected.dumps_def()
     assert resumed.history == expected.history
+
+
+def test_gf180_half_adder_seed23_has_no_cross_instance_rail_overlap():
+    """Preserved RED: two-cell default placement shared overhanging VDD M1."""
+    from pijl_silicon.place.geometry import macro_pin_rectangles, placed_pin_overlaps
+    pdk = load("gf180mcu")
+    netlist = json.loads((ROOT / "designs/half_adder/v2/gf180mcu.json").read_text())
+    result = place(pdk, netlist, seed=23)
+    assert [(p.cell.name, p.x, p.y, p.orientation) for p in result.cells] == [
+        ("half_adder/5", 1120, 7840, "N"),
+        ("half_adder/8", 1120, 23520, "N"),
+    ]
+    assert placed_pin_overlaps(result, macro_pin_rectangles(pdk)) == []
+    assert validity(result, pdk=pdk)["valid"]
+
+
+def test_gf180_half_adder_seed23_checkpoint_resume_is_unchanged(tmp_path):
+    from pijl_silicon.place.geometry import macro_pin_rectangles, placed_pin_overlaps
+    pdk = load("gf180mcu")
+    netlist = json.loads((ROOT / "designs/half_adder/v2/gf180mcu.json").read_text())
+    expected = place(pdk, netlist, seed=23, iterations=12)
+    directory = tmp_path / "half-checkpoint"
+    assert place(pdk, netlist, seed=23, iterations=12,
+                 checkpoint_dir=directory, checkpoint_interval=2,
+                 max_new_iterations=5) is None
+    resumed = place(pdk, netlist, seed=23, iterations=12,
+                    checkpoint_dir=directory, checkpoint_interval=2,
+                    resume=True)
+    assert resumed.dumps_json() == expected.dumps_json()
+    assert resumed.dumps_def() == expected.dumps_def()
+    assert resumed.history == expected.history
+    assert placed_pin_overlaps(resumed, macro_pin_rectangles(pdk)) == []
