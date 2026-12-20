@@ -2418,6 +2418,7 @@ def test_real_gf180_bufz_simultaneous_disable_releases_z_wip9a0c():
     observed = [event.outputs["Z"] for event in result.events]
     # current main returns ["1", "0"]; independent expectation is ["1", "Z"]
     assert observed == ["1", "Z"], f"current-main defect: observed {observed}"
+r"""
 # EVIDENCE-ONLY NOT READY — GF180 icgtp power-up transparent-latch RED
 
 ## Scope and status
@@ -2534,3 +2535,4 @@ may be justified.  If output hypotheses remain physically bistable, preserve
 X and require an explicit pre-roll/reset contract rather than changing the
 engine.  Any proposed source change needs focused negative/positive controls,
 fresh independent observations and different-role review.
+"""
