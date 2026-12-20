@@ -2675,19 +2675,3 @@ def test_evidence_only_20261220_e262_bounded_forward_transport_not_ready():
 # five Magic boxes; met1.6 remains the exact five boxes, both on 8e828cf0ba.
 # The maximal-partition successor must transport distinct contact residues and
 # model all same-plane identities plus TT_SPACE before applying FORWARD masks.
-
-# EVIDENCE-ONLY NOT READY (silicon-drc/f91d, bounded Wake1469 disposition).
-# Installed /usr/local/bin/magic and /home/agent/magic both report 8.3.715 at
-# 2d29aa6a8c54efd5b146f0a47826a9c10341e43c/tag 8.3.715, not 8.3.717.
-# derived.spacing_paint_tiles now has a narrow physical-plane/contact transport:
-# the cached routed inverter's metal1 plane contains mcon cut
-# [1525,4505,1695,4675], distinct li residue [1180,4505,1525,4675], and two
-# maximal met1 rectangles [1465,4475,1755,4705]/[1540,4300,3680,4440].
-# DRCtech.c's setR is the first-set edge-plane complement, not the two selector
-# unions; explicit TT_SPACE and exact contact subtraction are required.  This
-# identity correction alone leaves met1.2=[] versus the exact five cached boxes
-# and preserves met1.6 exact five.  A candidate DB edge/corner iterator was
-# fully restored from engine.py, not admitted.  Next precise semantic: implement
-# DRCbasic's four-cookie maximal-neighbor edge continuation and exact areaCheck
-# clipping/order, without pairwise occupancy or approximate radial filtering.
-# No independent Magic, protected/PDK edits, READY/stage/parity/sign-off claim.

@@ -150,19 +150,6 @@ def _parse_magic_type_names(text: str) -> set[str]:
     return names
 
 
-def _parse_magic_type_planes(text: str) -> dict[str, str]:
-    """Return the installed DB plane for every physical tile identity."""
-    result: dict[str, str] = {}
-    for line in _section(text, "types"):
-        words = shlex.split(line, comments=True)
-        if len(words) >= 2:
-            plane = words[0].lstrip("-")
-            for name in words[1].split(","):
-                if name:
-                    result[name] = plane
-    return result
-
-
 def _parse_magic_type_synonyms(text: str) -> dict[str, tuple[str, ...]]:
     """Return Magic tile spellings grouped by each installed types row."""
     result: dict[str, tuple[str, ...]] = {}
@@ -1538,104 +1525,69 @@ class DerivedLayerResolver:
                    for cut in cuts)
 
     def spacing_paint_tiles(self, selector: str, other_selector: str = "") -> dict[str, tuple[tuple[int, int, int, int], ...]]:
-        """Transport a maximal physical DB plane for Magic spacing edges.
+        """Return the distinct Magic paint records contributing to a selector.
 
-        Unlike :meth:`selector`, this is not a union of rule operands.  Magic's
-        touching-OK ``setR`` contains every same-plane identity outside both
-        operand sets, including space.  Contact cuts remain distinct physical
-        tiles while their base residues remain in the plane partition.
+        Experimental evidence-only paint records, not a complete Magic tile
+        plane or a substitute for spacing-cookie traversal.  ``allm1``
+        includes ``mcon`` and ``metal1``/``m1``/``met1`` are one tile type,
+        so those identities alone do not establish a paint/~set edge.  Keep
+        this auxiliary view without changing canonical selector geometry.
         """
-        expanded = {self.type_synonyms.get(name, (name,))[0]
-                    for part in selector.split(",") if part.strip()
-                    for name in self.expand(part.strip())}
-        plane_names = _parse_magic_type_planes(self.spec.tech.read_text(encoding="utf-8"))
-        planes = {plane_names.get(name) for name in expanded if name in plane_names}
-        planes.discard(None)
-        result: dict[str, tuple[tuple[int, int, int, int], ...]] = {}
-        for plane in sorted(planes):
-            names = [name for name, owner in plane_names.items() if owner == plane]
-            roots = {name: self.type_synonyms.get(name, (name,))[0] for name in names}
-            geometry: dict[str, np.ndarray] = {}
-            # DB paint makes the contact type replace its ordinary base;
-            # Magic's ordinary paint (DBPaintPlane) does not automatically
-            # leave a base residue under a contact cut.  Evaluate base
-            # residues explicitly, not their complete selector geometry.
-            for name in names:
-                if name in geometry or name in self.contacts:
-                    continue
-                try:
-                    rects = self.evaluate(name)
-                except (KeyError, ValueError, UnresolvedSelectorError):
-                    continue
-                if len(rects):
-                    geometry[name] = parse_rects(rects)
-            if not geometry:
+        direct: dict[str, Any] = {}
+        seen: set[int] = set()
+        for sequence in self.definition_sequences.values():
+          for definition in sequence:
+            if id(definition) in seen:
                 continue
-            all_rects = parse_rects([r for rects in geometry.values() for r in rects])
-            pad = 10000
-            xs = sorted({int(v) for r in all_rects for v in (r[0], r[2])})
-            ys = sorted({int(v) for r in all_rects for v in (r[1], r[3])})
-            xs = [xs[0] - pad, *xs, xs[-1] + pad]
-            ys = [ys[0] - pad, *ys, ys[-1] + pad]
-            cells: dict[str, list[tuple[int, int, int, int]]] = {}
-            for y0, y1 in zip(ys, ys[1:]):
-                if y0 == y1:
+            seen.add(id(definition))
+            if (definition.sources
+                    and all(source in self.raw_identities for source in definition.sources)
+                    and (definition.name in self.contacts
+                         or all(operation in {"and-not", "or", "labels"}
+                                for operation, _ in definition.operations))):
+                direct[definition.name] = _merge_layer(self.evaluate(definition.name))
+        cuts = {contact: self.evaluate(contact) for contact in self.contacts
+                if contact in self.definitions}
+        tiled = contact_paint_tiles(direct, self.contacts, cuts, self.definitions)
+        result: dict[str, tuple[tuple[int, int, int, int], ...]] = {}
+        for part in (item.strip() for item in selector.split(",") if item.strip()):
+            if part.startswith("*"):
+                # DRCtech.c excludes a star member explicitly present in the
+                # other set; DRCbasic.c then treats its edge as synthetic.
+                # Do not merge the equivalent m1/met1/metal1 synonyms here:
+                # they are the same DB paint type and must not form an edge.
+                bases = set(self.expand(part[1:]))
+                expanded = tuple(name for name in self.expand(part)
+                                 if name not in bases)
+            else:
+                expanded = self.expand(part)
+            for name in expanded:
+                if name in result:
                     continue
-                for x0, x1 in zip(xs, xs[1:]):
-                    if x0 == x1:
-                        continue
-                    owner = "TT_SPACE"
-                    # DB contact paint replaces its ordinary base residue.
-                    # Tech declaration order resolves the rare overlap of two
-                    # non-contact identities without merging their tile types.
-                    for name in names:
-                        if name in self.contacts:
-                            # A contact image may straddle the elementary
-                            # cell boundary; no positive-area approximation.
-                            continue
-                        if name not in geometry:
-                            continue
-                        rects = geometry[name]
-                        if np.any((rects[:, 0] <= x0) & (rects[:, 2] >= x1)
-                                  & (rects[:, 1] <= y0) & (rects[:, 3] >= y1)):
-                            owner = name
-                    cells.setdefault(owner, []).append((x0, y0, x1, y1))
-            for contact, residues in self.contacts.items():
-                if contact not in names:
-                    continue
-                cuts = self.evaluate(contact)
-                if not len(cuts):
-                    continue
-                cut_rects = parse_rects(cuts)
-                # Contact images replace every elementary cell with positive
-                # area inside the cut, keeping the original integer boundary.
-                remaining: dict[str, list[tuple[int, int, int, int]]] = {}
-                for owner, rects in cells.items():
-                    for r in rects:
-                        # Non-contact geometry is retained as residues by
-                        # exact rectangle subtraction in the cell grid.
-                        pieces = [r]
-                        for cut_array in cut_rects:
-                            cut = tuple(int(v) for v in cut_array)
-                            next_pieces = []
-                            for q in pieces:
-                                if q[0] >= cut[2] or q[2] <= cut[0] or q[1] >= cut[3] or q[3] <= cut[1]:
-                                    next_pieces.append(q)
-                                    continue
-                                x0,y0,x1,y1=q; a,b,c,d=cut
-                                if b > y0: next_pieces.append((x0,y0,x1,b))
-                                if d < y1: next_pieces.append((x0,d,x1,y1))
-                                if a > x0: next_pieces.append((x0,max(y0,b),a,min(y1,d)))
-                                if c < x1: next_pieces.append((c,max(y0,b),x1,min(y1,d)))
-                            pieces = next_pieces
-                        remaining.setdefault(owner, []).extend(pieces)
-                cells = remaining
-                cells.setdefault(contact, []).extend(tuple(map(int, r)) for r in cut_rects)
-            for owner, rects in cells.items():
-                key = "__plane__:" + owner
-                result[key] = tuple(tuple(map(int, r)) for r in _merge_layer(parse_rects(rects)))
-                if owner in expanded:
-                    result["__edge__:" + owner] = result[key]
+                tile_name = self.definitions[name].name if name in self.definitions else name
+                if tile_name in tiled:
+                    result[name] = tuple(tuple(map(int, rect))
+                                         for rect in parse_rects(tiled[tile_name]))
+                elif name in self.contacts:
+                    # contact_paint_tiles replays cuts into every residue
+                    # base.  Select the plane residue present in this rule;
+                    # this is Magic's mcon/m1 paint, not an independent cut.
+                    residues = self.contacts[name]
+                    other_bases = {base for part in other_selector.split(",")
+                                   for base in self.expand(part.strip().lstrip("*"))}
+                    other_residues = {base for base in other_bases
+                                      if base not in self.contacts}
+                    ordered = sorted(residues, key=lambda residue: residue not in other_residues)
+                    for residue in ordered:
+                        if residue in result:
+                            result[name] = tuple(rect for rect in result[residue]
+                                                 if self._paint_overlaps(rect, cuts.get(name, ())))
+                            break
+                    else:
+                        result[name] = tuple()
+                elif name in self.definitions or name in self.magic_type_names:
+                    result[name] = tuple(tuple(map(int, rect))
+                                         for rect in parse_rects(self.evaluate(name)))
         return result
 
     def resolve_deck(self, deck: Any, *, allow_unused: bool = False) -> DrcLayerMapping:
