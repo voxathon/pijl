@@ -34,19 +34,31 @@ class DrcLayerMapping(UserDict[str, Any]):
 
     def __init__(self, *args: Any, area_tiles: Mapping[str, Any] | None = None,
                  paint_tiles: Mapping[str, Mapping[str, Any]] | None = None,
+                 paint_type_planes: Mapping[str, tuple[str, ...]] | None = None,
+                 paint_synonyms: Mapping[str, Sequence[str]] | None = None,
                  **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         auxiliary = dict(area_tiles or {})
         transported: dict[str, dict[str, Any]] = {}
+        transported_planes: dict[str, tuple[str, ...]] = {}
+        transported_synonyms: dict[str, tuple[str, ...]] = {}
         prefix = "__spacing_paint_tiles__:"
         for key in tuple(auxiliary):
             if not key.startswith(prefix):
                 continue
-            selector, name = json.loads(key[len(prefix):])
+            record = json.loads(key[len(prefix):])
+            selector, name = record[:2]
             transported.setdefault(selector, {})[name] = auxiliary.pop(key)
+            if len(record) > 2:
+                transported_planes[name] = tuple(record[2])
+                transported_synonyms[name] = tuple(record[3])
         self.area_tiles = auxiliary
         self.paint_tiles = {selector: {name: parse_rects(rects) for name, rects in tiles.items()}
                             for selector, tiles in {**transported, **(paint_tiles or {})}.items()}
+        # Optional installed-technology metadata for source-paint edge rules.
+        self.paint_type_planes = {**transported_planes, **dict(paint_type_planes or {})}
+        self.paint_synonyms = {**transported_synonyms, **{name: tuple(aliases)
+                               for name, aliases in (paint_synonyms or {}).items()}}
 
 
 @dataclass(frozen=True)
@@ -685,22 +697,136 @@ def _selector_overlap(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return _merge_layer(_intersect_layers(a, b))
 
 
-# WIP EVIDENCE-ONLY (0ea3): the per-paint touching_ok metadata below is not
-# a source-faithful production fix.  Main ca96eb3849 reproduces pijl met1.2=0
-# against immutable Magic's five boxes [1680,4335,1895,4440],
-# [1755,4335,1895,4440], [1680,4505,1695,4580], [1695,4505,1755,4580],
-# [1680,4475,1755,4505], while met1.6=5 is preserved.  Source audit disproves
-# the inherited construction: allm1 expands to mcon, metal1/m1/met1 are one
-# tile type, and ordinary unequal-set spacing cookies are FORWARD/REVERSE with
-# BOTHCORNERS (OUTSIDE belongs to exact-presence rules).  Do not emit pairwise
-# contact/rectangle findings merely to match these coordinates.
+def _touching_ok_forward_tiles(
+    lhs_name: str, lhs_tiles: np.ndarray,
+    rhs_types: Mapping[str, np.ndarray], target_tiles: Mapping[str, np.ndarray],
+    distance: int, type_planes: Mapping[str, tuple[str, ...]],
+    synonyms: Mapping[str, Sequence[str]],
+) -> list[list[int]]:
+    """Magic DRCbasic.c FORWARD edge and BOTHCORNERS search residues.
+
+    The left/bottom tile and its right/top neighbor are maximal source paint
+    tiles.  Aliases of one installed type cannot make a synthetic edge.  Each
+    found target is clipped both to its target tile and to the source edge.
+    REVERSE is intentionally absent from this helper.
+    """
+    result: set[tuple[int, int, int, int]] = set()
+    lhs_planes = set(type_planes.get(lhs_name, ()))
+    lhs_aliases = set(synonyms.get(lhs_name, (lhs_name,)))
+    for rect in parse_rects(lhs_tiles):
+        x0, y0, x1, y1 = map(int, rect)
+        for orientation in ("vertical", "horizontal"):
+            for rhs_name, rhs_rects in rhs_types.items():
+                if rhs_name in lhs_aliases or not (lhs_planes & set(type_planes.get(rhs_name, ()))):
+                    continue
+                for other in parse_rects(rhs_rects):
+                    ox0, oy0, ox1, oy1 = map(int, other)
+                    if orientation == "vertical":
+                        if ox1 != x0:
+                            continue
+                        start, stop = max(y0, oy0), min(y1, oy1)
+                    else:
+                        if oy1 != y0:
+                            continue
+                        start, stop = max(x0, ox0), min(x1, ox1)
+                    if start >= stop:
+                        continue
+                    ext_start, ext_stop = start, stop
+                    for endpoint, direction in ((start, -1), (stop, 1)):
+                        if orientation == "vertical":
+                            left_continues = any(
+                                int(t[0]) == x0 and int(t[2]) == x1 and
+                                ((direction < 0 and int(t[3]) == endpoint) or
+                                 (direction > 0 and int(t[1]) == endpoint))
+                                for t in parse_rects(lhs_tiles))
+                            right_continues = any(
+                                int(t[0]) == ox0 and int(t[2]) == ox1 and
+                                ((direction < 0 and int(t[3]) == endpoint) or
+                                 (direction > 0 and int(t[1]) == endpoint))
+                                for t in parse_rects(rhs_rects))
+                        else:
+                            left_continues = any(
+                                int(t[1]) == y0 and int(t[3]) == y1 and
+                                ((direction < 0 and int(t[2]) == endpoint) or
+                                 (direction > 0 and int(t[0]) == endpoint))
+                                for t in parse_rects(lhs_tiles))
+                            right_continues = any(
+                                int(t[1]) == oy0 and int(t[3]) == oy1 and
+                                ((direction < 0 and int(t[2]) == endpoint) or
+                                 (direction > 0 and int(t[0]) == endpoint))
+                                for t in parse_rects(rhs_rects))
+                        if not (left_continues and right_continues):
+                            if direction < 0:
+                                ext_start -= distance
+                            else:
+                                ext_stop += distance
+                    search = ((x0, ext_start, x0 + distance, ext_stop)
+                              if orientation == "vertical" else
+                              (ext_start, y0, ext_stop, y0 + distance))
+                    for target_rects in target_tiles.values():
+                        for target in parse_rects(target_rects):
+                            box = (max(search[0], int(target[0])),
+                                   max(search[1], int(target[1])),
+                                   min(search[2], int(target[2])),
+                                   min(search[3], int(target[3])))
+                            if orientation == "vertical":
+                                box = (box[0], max(box[1], y0), box[2], min(box[3], y1))
+                            else:
+                                box = (max(box[0], x0), box[1], min(box[2], x1), box[3])
+                            if box[0] < box[2] and box[1] < box[3]:
+                                result.add(tuple(map(int, box)))
+    return [list(rect) for rect in sorted(result)]
+
+
+def _touching_ok_paint_diagnostics(
+    rule: Rule, set1_tiles: Mapping[str, Any], set2_tiles: Mapping[str, Any], *,
+    type_planes: Mapping[str, tuple[str, ...]] | None = None,
+    synonyms: Mapping[str, Sequence[str]] | None = None,
+) -> list[dict[str, Any]]:
+    """Unequal-set touching_ok cookies: FORWARD plus BOTHCORNERS only."""
+    if not type_planes:
+        # Synthetic tests without installed type identities retain the prior
+        # reviewed transport behavior; no physical identities are invented.
+        out: list[dict[str, Any]] = []
+        for rect in _spacing_only_gaps(
+                _merge_layer(parse_rects([r for tiles in set1_tiles.values() for r in tiles])),
+                _merge_layer(parse_rects([r for tiles in set2_tiles.values() for r in tiles])),
+                rule.value):
+            out.append(_diag(rule, rect, 0))
+        return out
+    # Alias rows share a bit: use the complete synonym row for membership.
+    def alias_row(name: str) -> frozenset[str]:
+        for aliases in synonyms.values():
+            if name in aliases:
+                return frozenset(aliases)
+        return frozenset((name,))
+    set1_aliases = set().union(*(alias_row(name) for name in set1_tiles)) if set1_tiles else set()
+    set2_aliases = set().union(*(alias_row(name) for name in set2_tiles)) if set2_tiles else set()
+    rhs1 = {name: parse_rects(rects) for name, rects in set1_tiles.items()
+            if name not in set2_aliases}
+    rhs2 = {name: parse_rects(rects) for name, rects in set2_tiles.items()
+            if name not in set1_aliases}
+    boxes: set[tuple[int, int, int, int]] = set()
+    for lhs, rhs, target in (
+            (set1_tiles, rhs1, {n: parse_rects(r) for n, r in set2_tiles.items()}),
+            (set2_tiles, rhs2, {n: parse_rects(r) for n, r in set1_tiles.items()})):
+        for lhs_name, lhs_rects in lhs.items():
+            boxes.update(tuple(box) for box in _touching_ok_forward_tiles(
+                lhs_name, parse_rects(lhs_rects), rhs, target,
+                rule.value, type_planes, synonyms or {}))
+    return [_diag(rule, list(rect), 0) for rect in sorted(boxes)]
+
+
 def check_spacing(rule: Rule, a: np.ndarray, b: np.ndarray,
                   same: bool, *, paint_tiles: Mapping[str, Mapping[str, Any]] | None = None,
+                  paint_type_planes: Mapping[str, tuple[str, ...]] | None = None,
+                  paint_synonyms: Mapping[str, Sequence[str]] | None = None,
                   ) -> list[dict[str, Any]]:
     if (rule.qualifier == "touching_ok" and paint_tiles
             and all(selector in paint_tiles for selector in rule.layers[:2])):
         return _touching_ok_paint_diagnostics(
-            rule, paint_tiles[rule.layers[0]], paint_tiles[rule.layers[1]])
+            rule, paint_tiles[rule.layers[0]], paint_tiles[rule.layers[1]],
+            type_planes=paint_type_planes, synonyms=paint_synonyms)
     shared = _selector_overlap(a, b) if not same else parse_rects([])
     directional = not same and bool(len(shared))
     out: list[dict[str, Any]] = []
@@ -1493,7 +1619,10 @@ def check(deck: Deck | str, layers: Mapping[str, Any] | Iterable[tuple[str, Any]
                                  and len(_subtract_layers(_merge_layer(lb), _merge_layer(la))) > 0)
             if contact_hierarchy:
                 la = _outside_cross_layer_paint(la, lb)
-            found = check_spacing(rule, la, lb, same)
+            found = check_spacing(
+                rule, la, lb, same, paint_tiles=getattr(layers, "paint_tiles", None),
+                paint_type_planes=getattr(layers, "paint_type_planes", None),
+                paint_synonyms=getattr(layers, "paint_synonyms", None))
         elif rule.kind == "surround":
             if rule.qualifier == "directional":
                 directional_outer = (_directional_contact_outer(
