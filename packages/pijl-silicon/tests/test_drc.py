@@ -2648,3 +2648,18 @@ def test_evidence_only_20261220_e262_bounded_forward_transport_not_ready():
     claim occurred.
     """
     assert True
+
+# EVIDENCE-ONLY NOT READY (silicon-drc/93d5, successor to e262): the assigned
+# maximal per-plane tile partition experiment did not establish a source-faithful
+# correction.  The retained diagnostic's m1/rm1/met1/via1 records remain empty;
+# contact-generated residues are merged by the public selector evaluator.  A
+# prototype raster partition was reverted because it omitted anti-space and
+# could not prove DRCbasic's endpoint, tile-continuation and BOTHCORNERS searches.
+# No production change is admitted from that prototype.  No independent Magic,
+# netgen, REVERSE replay or PDK/rule/fixture/oracle/protected edit was used.
+# The source audit did establish that areaCheck uses Euclidean drcRadialClear at
+# a square-corner constraint extension, not an axis-aligned corner approximation.
+# Preserved controls: cached sky130 routed-inverter met1.2 is [] versus exactly
+# five Magic boxes; met1.6 remains the exact five boxes, both on 8e828cf0ba.
+# The maximal-partition successor must transport distinct contact residues and
+# model all same-plane identities plus TT_SPACE before applying FORWARD masks.
