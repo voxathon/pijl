@@ -1564,6 +1564,46 @@ def test_sequential_event_order_closes_enable_before_clock_edge():
 
 
 @pytest.mark.slow
+@pytest.mark.parametrize(("select", "expected_q"), [(0, "1"), (1, "0")])
+def test_real_gf180_sdffq_primary_x_join_retains_storage_correlation(select, expected_q):
+    """A joined X latch state must not collapse to its first fixed point.
+
+    The first three events establish Q=1, then sample the two binary SE
+    hypotheses at CLK=0 with D=1, SE=X, SI=0.  The following binary CLK=1
+    event is independently checked on a fresh engine: SE=0 holds Q=1 and
+    SE=1 captures SI=0.  Both histories include the same joined net5/net10=X
+    state, so this is a regression for correlation across events, not merely
+    for resolving an X primary input in one event.
+    """
+    from pijl_silicon.sim.event_order import sequential_event_order
+    from pijl_silicon.sim.libcheck import (
+        _liberty_power_down, _liberty_supplies, _load_part,
+    )
+
+    family = "gf180mcu"
+    cell = "gf180mcu_fd_sc_mcu7t5v0__sdffq_1"
+    _, library, part = _load_part(family, cell, "/opt/pdks")
+    graph = flatten(Netlist.load(family, root="/opt/pdks"), cell)
+    events = [
+        {"CLK": 0, "D": 0, "SE": 1, "SI": 1},
+        {"CLK": 1, "D": 0, "SE": 1, "SI": 1},
+        {"CLK": 0, "D": 1, "SE": "X", "SI": 0},
+        {"CLK": 1, "D": 1, "SE": select, "SI": 0},
+    ]
+    result = simulate_events(
+        graph, events, reset=False, supplies=_liberty_supplies(library, graph),
+        power_down=_liberty_power_down(library, cell),
+        event_order=sequential_event_order(part),
+    )
+    assert [sample["Q"] for sample in result.samples] == ["X", "1", "1", expected_q]
+    assert all(event.converged for event in result.events)
+    joined = result.events[2]
+    assert joined.nodes["Q"].value == "1"
+    assert joined.nodes["net5"].value == "X"
+    assert joined.nodes["net10"].value == "X"
+
+
+@pytest.mark.slow
 def test_real_sky130_enabled_flipflop_preroll_really_captures_zero():
     """An inactive DE must not leave Liberty zero-state preroll at X."""
     for family in ("edfxbp", "edfxtp", "sedfxbp", "sedfxtp"):
