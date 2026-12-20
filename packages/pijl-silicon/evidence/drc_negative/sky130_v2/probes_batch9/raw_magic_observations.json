@@ -1,0 +1,168 @@
+{
+  "magic685": {
+    "log_sha256": "0e44fe79a29f9161e9a0045c7c06ae9a3d3c44bd56d93d77dc37b1e0652ae0ad",
+    "extent": "DRC_NEGATIVE_EXTENT 0 0 1 1",
+    "magic": []
+  },
+  "magic686": {
+    "log_sha256": "0a3ecea93eeb875ae1425ab697ab06965b4ce517900d61bc75778afc87bf1e70",
+    "extent": "DRC_NEGATIVE_EXTENT 0 0 1 1",
+    "magic": []
+  },
+  "capm2a": {
+    "log_sha256": "e466ec74df1f5113d7e442354c7c6356ed37eebbd2f9024b9bf880986c96c146",
+    "extent": "DRC_NEGATIVE_EXTENT 0 0 620 400",
+    "magic": [
+      {
+        "message": "MiM cap width < 200 (capm.1)",
+        "internal_box": [
+          208,
+          28,
+          228,
+          372
+        ]
+      },
+      {
+        "message": "MiM cap width < 200 (capm.1)",
+        "internal_box": [
+          588,
+          28,
+          608,
+          372
+        ]
+      },
+      {
+        "message": "MiM cap spacing to unrelated metal3 < 268 (capm.11)",
+        "internal_box": [
+          408,
+          28,
+          508,
+          296
+        ]
+      },
+      {
+        "message": "MiM cap spacing to unrelated metal3 < 268 (capm.11)",
+        "internal_box": [
+          408,
+          28,
+          508,
+          372
+        ]
+      },
+      {
+        "message": "MiM cap spacing to unrelated metal3 < 268 (capm.11)",
+        "internal_box": [
+          408,
+          104,
+          508,
+          372
+        ]
+      },
+      {
+        "message": "MiM cap spacing to unrelated metal3 < 268 (capm.11)",
+        "internal_box": [
+          112,
+          28,
+          208,
+          296
+        ]
+      },
+      {
+        "message": "MiM cap spacing to unrelated metal3 < 268 (capm.11)",
+        "internal_box": [
+          112,
+          28,
+          208,
+          372
+        ]
+      },
+      {
+        "message": "MiM cap spacing to unrelated metal3 < 268 (capm.11)",
+        "internal_box": [
+          112,
+          104,
+          208,
+          372
+        ]
+      }
+    ]
+  },
+  "cap2m2a": {
+    "log_sha256": "eca884a4d9dd32e61c2cc3bfe94957d461cc60d6e76ca215f3e939e9e6ca0a20",
+    "extent": "DRC_NEGATIVE_EXTENT 0 0 620 400",
+    "magic": [
+      {
+        "message": "MiM2 cap spacing to unrelated metal4 < 268 (cap2m.11)",
+        "internal_box": [
+          408,
+          28,
+          508,
+          296
+        ]
+      },
+      {
+        "message": "MiM2 cap spacing to unrelated metal4 < 268 (cap2m.11)",
+        "internal_box": [
+          408,
+          28,
+          508,
+          372
+        ]
+      },
+      {
+        "message": "MiM2 cap spacing to unrelated metal4 < 268 (cap2m.11)",
+        "internal_box": [
+          408,
+          104,
+          508,
+          372
+        ]
+      },
+      {
+        "message": "MiM2 cap spacing to unrelated metal4 < 268 (cap2m.11)",
+        "internal_box": [
+          112,
+          28,
+          208,
+          296
+        ]
+      },
+      {
+        "message": "MiM2 cap spacing to unrelated metal4 < 268 (cap2m.11)",
+        "internal_box": [
+          112,
+          28,
+          208,
+          372
+        ]
+      },
+      {
+        "message": "MiM2 cap spacing to unrelated metal4 < 268 (cap2m.11)",
+        "internal_box": [
+          112,
+          104,
+          208,
+          372
+        ]
+      },
+      {
+        "message": "MiM2 cap width < 200 (cap2m.1)",
+        "internal_box": [
+          208,
+          28,
+          228,
+          372
+        ]
+      },
+      {
+        "message": "MiM2 cap width < 200 (cap2m.1)",
+        "internal_box": [
+          588,
+          28,
+          608,
+          372
+        ]
+      }
+    ]
+  }
+}
