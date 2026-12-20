@@ -1,0 +1,250 @@
+{
+  "append_only_of": "ihp-sg13g2-v1",
+  "batch": "ihp-sg13g2-v2",
+  "family_counts": {
+    "ihp-sg13g2": 8
+  },
+  "fixture_count": 8,
+  "fixtures": [
+    {
+      "description": "Deep N-well is 800 nm wide; minimum is 1000 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_NBL_A_WIDTH_V2",
+      "gds": "ihp_nbl_a_width_v2.gds",
+      "gds_identities": [
+        [
+          32,
+          0
+        ]
+      ],
+      "gds_sha256": "2ea659bfad24ed7dcbd3a5e5c8535eec38dc425f320567cc54756dc4dbaa78dc",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            800,
+            2000
+          ],
+          "layer": "dnwell"
+        }
+      ],
+      "rule": "NBL.a",
+      "source_rule": "NBL.a",
+      "top": "ihp_nbl_a_width_v2",
+      "version": 2
+    },
+    {
+      "description": "Diffusion is 120 nm wide; minimum is 150 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_ACT_A_WIDTH_V2",
+      "gds": "ihp_act_a_width_v2.gds",
+      "gds_identities": [
+        [
+          1,
+          0
+        ]
+      ],
+      "gds_sha256": "87b429051a131a9d60c092ea4a91ca748166852280fbb07dee2cbc638e8e5ae0",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            120,
+            2000
+          ],
+          "layer": "diff"
+        }
+      ],
+      "rule": "Act.a",
+      "source_rule": "Act.a",
+      "top": "ihp_act_a_width_v2",
+      "version": 2
+    },
+    {
+      "description": "Diffusion is 300 x 300 nm (90000 nm^2); minimum area is 122000 nm^2; width-legal",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_ACT_D_AREA_V2",
+      "gds": "ihp_act_d_area_v2.gds",
+      "gds_identities": [
+        [
+          1,
+          0
+        ]
+      ],
+      "gds_sha256": "79e55b22a7ff40fe76c1cfa4f9f720b9ea4d6af136b93eda1002669ca9138341",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            300,
+            300
+          ],
+          "layer": "diff"
+        }
+      ],
+      "rule": "Act.d",
+      "source_rule": "Act.d",
+      "top": "ihp_act_d_area_v2",
+      "version": 2
+    },
+    {
+      "description": "Poly is 200 x 300 nm (60000 nm^2); minimum area is 90000 nm^2; width-legal",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_GAT_E_AREA_V2",
+      "gds": "ihp_gat_e_area_v2.gds",
+      "gds_identities": [
+        [
+          5,
+          0
+        ]
+      ],
+      "gds_sha256": "6651097f36472ac20e1ccdf4d1e3d5a69b9130b86be07e3916d1f25b0814687f",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            200,
+            300
+          ],
+          "layer": "poly"
+        }
+      ],
+      "rule": "Gat.e",
+      "source_rule": "Gat.e",
+      "top": "ihp_gat_e_area_v2",
+      "version": 2
+    },
+    {
+      "description": "Metal1 is 300 x 290 nm (87000 nm^2); minimum area is 90000 nm^2; width-legal",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_M1_D_AREA_V2",
+      "gds": "ihp_m1_d_area_v2.gds",
+      "gds_identities": [
+        [
+          8,
+          0
+        ]
+      ],
+      "gds_sha256": "92b05256c598cda38a4e688a6f8234839c989b0574380f4c6c5f0da4d7bd65e1",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            300,
+            290
+          ],
+          "layer": "m1"
+        }
+      ],
+      "rule": "M1.d",
+      "source_rule": "M1.d",
+      "top": "ihp_m1_d_area_v2",
+      "version": 2
+    },
+    {
+      "description": "Metal2 is 300 x 400 nm (120000 nm^2); minimum area is 144000 nm^2; width-legal",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_M2_D_AREA_V2",
+      "gds": "ihp_m2_d_area_v2.gds",
+      "gds_identities": [
+        [
+          10,
+          0
+        ]
+      ],
+      "gds_sha256": "6096f8432215f2a8617ab2cb20f579cacc02f18a0c723c73b222cca42ace57ac",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            300,
+            400
+          ],
+          "layer": "m2"
+        }
+      ],
+      "rule": "M2.d",
+      "source_rule": "M2.d",
+      "top": "ihp_m2_d_area_v2",
+      "version": 2
+    },
+    {
+      "description": "Metal3 is 180 nm wide; minimum is 200 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_M3_A_WIDTH_V2",
+      "gds": "ihp_m3_a_width_v2.gds",
+      "gds_identities": [
+        [
+          30,
+          0
+        ]
+      ],
+      "gds_sha256": "2c1873977a95902ef381e6e8060d017ba3b23811b85021c52685f8a851538cb9",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            180,
+            2000
+          ],
+          "layer": "m3"
+        }
+      ],
+      "rule": "M3.a",
+      "source_rule": "M3.a",
+      "top": "ihp_m3_a_width_v2",
+      "version": 2
+    },
+    {
+      "description": "Metal4 is 180 nm wide; minimum is 200 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_M4_A_WIDTH_V2",
+      "gds": "ihp_m4_a_width_v2.gds",
+      "gds_identities": [
+        [
+          50,
+          0
+        ]
+      ],
+      "gds_sha256": "bf6f6f6ed659d78aca11223b62f20965ef4507d5edef5aec3588a7d8904541d7",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            180,
+            2000
+          ],
+          "layer": "m4"
+        }
+      ],
+      "rule": "M4.a",
+      "source_rule": "M4.a",
+      "top": "ihp_m4_a_width_v2",
+      "version": 2
+    }
+  ],
+  "generator": "designs/drc_negative/ihp_sg13g2_v2/generate_ihp_sg13g2_v2.py",
+  "grid": {
+    "coordinate_unit": "nm",
+    "dbu_per_um": 1000,
+    "integer_coordinates": true
+  },
+  "policy": {
+    "acceptance": "pijl has exactly one violation of the named deck statement; Magic has exactly one violation of the named source reason; exact boxes agree",
+    "evidence_only": true,
+    "geometry_changes_require_new_version": true,
+    "magic_style": "drc(full)",
+    "magic_variant": "ihp-sg13g2",
+    "one_intended_rule_per_fixture": true,
+    "proctor_signoff": false
+  },
+  "schema": "pijl-silicon-drc-negative-manifest/1"
+}
