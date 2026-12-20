@@ -286,10 +286,10 @@ def _obstruction_index(layers, obstructions):
         pitch = max(1, round(layer.pitch * 2000))
         buckets = {}
         for box in obstructions.get(index, ()):
-            for ix in range((box[0] - gap) // pitch,
-                            (box[2] + gap) // pitch + 1):
-                for iy in range((box[1] - gap) // pitch,
-                                (box[3] + gap) // pitch + 1):
+            for ix in range(math.floor((box[0] - gap) / pitch),
+                            math.floor((box[2] + gap) / pitch) + 1):
+                for iy in range(math.floor((box[1] - gap) / pitch),
+                                math.floor((box[3] + gap) / pitch) + 1):
                     buckets.setdefault((ix, iy), []).append(box)
         result[index] = (gap, pitch, buckets)
     return result
@@ -324,8 +324,8 @@ def _escape_is_clear(pdk, die, rows, cells, pin, layers, obstructions, unit):
     for layer, box in shapes:
         gap, pitch, buckets = obstructions[layer]
         seen = set()
-        for ix in range(box[0] // pitch, box[2] // pitch + 1):
-            for iy in range(box[1] // pitch, box[3] // pitch + 1):
+        for ix in range(math.floor(box[0] / pitch), math.floor(box[2] / pitch) + 1):
+            for iy in range(math.floor(box[1] / pitch), math.floor(box[3] / pitch) + 1):
                 for obstacle in buckets.get((ix, iy), ()):
                     key = id(obstacle)
                     if key in seen:

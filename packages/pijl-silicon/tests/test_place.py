@@ -1181,3 +1181,57 @@ def test_two_cell_placement_takes_one_forced_row_swap():
     assert validity(result)["valid"]
     assert result.metrics["congestion"]["estimated_max"] < congestion(initial)["estimated_max"]
     assert result.metrics["congestion"]["estimated_mean"] < congestion(initial)["estimated_mean"]
+
+
+def test_boundary_obstruction_index_preserves_exact_query_results(monkeypatch):
+    """Spatial bucketing changes only broadphase work, never acceptance."""
+    from types import SimpleNamespace
+    from pijl_silicon.place import engine
+
+
+def _raw_escape_is_clear(pdk, die, rows, cells, pin, layers, obstructions, unit):
+    first, second = layers[:2]
+    x, y = pin["x"], pin["y"]
+    left = x if x == die[0] else x - round(second.pitch * unit)
+    right = x + round(second.pitch * unit) if x == die[0] else x
+    half = round(first.width * unit) / 2
+    shapes = [(first.index, (left - half, y - half, right + half, y + half))]
+    clearance = {layer.index: max(0, round(layer.spacing * unit)) for layer in layers}
+    for layer, box in shapes:
+        for obstacle in obstructions.get(layer, ()):
+            gap = clearance[layer]
+            if (max(box[0], obstacle[0]) < min(box[2], obstacle[2]) + gap
+                    and max(box[1], obstacle[1]) < min(box[3], obstacle[3]) + gap):
+                return False
+    return True
+
+    layers = [SimpleNamespace(index=1, name="metal1", direction="HORIZONTAL", pitch=0.28, spacing=0.14, width=0.23),
+              SimpleNamespace(index=2, name="metal2", direction="VERTICAL", pitch=0.28, spacing=0.14, width=0.28)]
+    obstacles = {1: [(-100, -100, 100, 100), (500, 500, 700, 700),
+                     (1100, 0, 1300, 300)], 2: []}
+    indexed = _obstruction_index(layers, obstacles)
+    pdk = SimpleNamespace(macros=(), tech_lef_path="unused.lef")
+    monkeypatch.setattr("pijl_silicon.place.engine._via_models_key",
+                        lambda path, models: {})
+    # A direct top-pin shape bypasses LEF via construction and exercises
+    # fractional-coordinate, negative-coordinate and multi-bucket queries.
+    base = {"name": "p", "x": 0, "y": 0, "layer": "metal1",
+            "box": (0, 0, 10, 10)}
+    for box in [(0, 0, 10, 10), (0.05, 0.05, 0.20, 0.20),
+                (0.26, 0.26, 0.34, 0.34), (-0.10, -0.10, 0.02, 0.02),
+                (0.54, 0.54, 0.56, 0.56), (1.0, 0.0, 1.1, 0.1)]:
+        pin = dict(base, box=box)
+        assert _raw_escape_is_clear(pdk, (0, 0, 2000, 2000), (), (), pin,
+                                    layers, obstacles, 2000) == engine._escape_is_clear(
+            pdk, (0, 0, 2000, 2000), (), (), pin, layers, indexed, 2000)
+
+
+def test_boundary_index_is_deterministic_for_reordered_obstructions():
+    from types import SimpleNamespace
+    from pijl_silicon.place.engine import _obstruction_index
+    layers = [SimpleNamespace(index=1, pitch=1.0, spacing=0.0)]
+    boxes = [(0, 0, 100, 100), (1000, 1000, 1100, 1100),
+             (-300, 200, -200, 300)]
+    a = _obstruction_index(layers, {1: boxes})
+    b = _obstruction_index(layers, {1: list(reversed(boxes))})
+    assert sorted(a[1][2]) == sorted(b[1][2])
