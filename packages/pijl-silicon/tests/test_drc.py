@@ -7,6 +7,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from pijl_silicon import drc  # noqa: E402
+from pijl_silicon.drc.engine import Deck, DrcLayerMapping, Rule  # noqa: E402
 
 
 def test_parse_rectnorm_and_empty():
@@ -2391,12 +2392,62 @@ def test_cached_sky130_met1_2_bothcorners_focused():
     assert [list(map(int, v['box_nm'])) for v in loaded['violations']] == expected
     pdk = load('sky130', root='/opt/pdks')
     geometry = gds_polygons(pdk, source, deck(), top='inverter')
-    ours = drc.check(deck(), geometry.polygons, contact_images=geometry.contact_images)
+    layers = DrcLayerMapping(geometry.polygons, area_tiles=geometry.area_tiles)
+    ours = drc.check(deck(), layers, contact_images=geometry.contact_images)
     met1_6 = [v['box'] for v in ours['violations'] if v['rule'] == 'met1.6']
     met1_2 = [v['box'] for v in ours['violations'] if v['rule'] == 'met1.2']
-    assert met1_6 == [[0, 3840, 375, 3980], [85, 3795, 375, 3840],
-                     [85, 3980, 375, 4025]]
+    assert met1_6 == [[0, 3840, 145, 3980], [85, 3795, 375, 3825],
+                     [85, 3825, 145, 3840], [85, 3980, 145, 3995],
+                     [85, 3995, 375, 4025]]
     assert met1_2 == expected
+
+
+def test_area_tiles_change_diagnostics_without_changing_measurement():
+    """Contact residue splits affect only boxes, not connected area/value."""
+    from pijl_silicon.drc.engine import DrcLayerMapping
+
+    rule = Rule(name="area", kind="area", layers=("m1",), value=200_000)
+    canonical = [[0, 0, 400, 400]]
+    # Three source-paint tiles reproduce the routed inverter's left/U split.
+    # Their total connected footprint is canonical; check_area must not sum
+    # their individual areas or turn them into three independent values.
+    tiles = [[0, 0, 100, 400], [100, 0, 400, 100],
+             [100, 100, 400, 300], [100, 300, 400, 400]]
+    layers = DrcLayerMapping({"m1": canonical}, area_tiles={"m1": tiles})
+    report = drc.check(Deck(name="control", rules=(rule,)), layers)
+    assert [(v["box"], v["value"]) for v in report["violations"]] == [
+        ([0, 0, 100, 400], 160_000), ([100, 0, 400, 100], 160_000),
+        ([100, 100, 400, 300], 160_000), ([100, 300, 400, 400], 160_000),
+    ]
+
+
+def test_plain_mapping_area_diagnostic_remains_canonical():
+    """A caller without source-paint history keeps the established box."""
+    rule = Rule(name="area", kind="area", layers=("m1",), value=200_000)
+    canonical = [[0, 0, 400, 400]]
+    report = drc.check(Deck(name="control", rules=(rule,)), {"m1": canonical})
+    assert [(v["box"], v["value"]) for v in report["violations"]] == [
+        ([0, 0, 400, 400], 160_000),
+    ]
+
+
+def test_reserved_spacing_transport_does_not_create_area_diagnostics():
+    """Private spacing records are not area tiles for a composite selector."""
+    from pijl_silicon.drc.engine import DrcLayerMapping
+
+    key = '__spacing_paint_tiles__:["allm1,*obsm1","m1"]'
+    canonical = [[0, 0, 400, 400]]
+    layers = DrcLayerMapping(
+        {"allm1,*obsm1": canonical},
+        area_tiles={key: [[0, 0, 100, 400]]},
+    )
+    rule = Rule(name="area", kind="area", layers=("allm1,*obsm1",),
+                value=200_000)
+    report = drc.check(Deck(name="control", rules=(rule,)), layers)
+    assert [(v["box"], v["value"]) for v in report["violations"]] == [
+        ([0, 0, 400, 400], 160_000),
+    ]
+    assert layers.paint_tiles["allm1,*obsm1"]["m1"].tolist() == [[0, 0, 100, 400]]
 
 def test_touching_ok_distinct_paint_tiles_do_not_collapse_into_one_selector():
     """FORWARD/REVERSE BOTHCORNERS requires an observable per-tile residue.
