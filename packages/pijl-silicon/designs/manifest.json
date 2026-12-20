@@ -320,6 +320,46 @@
         "vectors_kind": "72 cycles (8 directed + 64 deterministic random, seed 0), checked low and high"
       },
       "version": 1
+    },
+    {
+      "artifacts": {
+        "generic_netlist": "rv32e/v3/generic.json",
+        "macro": "rv32e/v3/macro.json"
+      },
+      "generic_netlist_sha256": "49735e8d45a121e56fa00539d45bbecd1ef06a09fee1303c24f6ffed399d7784",
+      "inputs": [
+        "clk",
+        "rst",
+        "instruction[31:0]",
+        "dmem_rdata[31:0]"
+      ],
+      "ladder_step": 9,
+      "macro_sha256": "7f98a4fbc23719456ecbfdc7924f7cd713f09dc12f72bd091cb624149a868fec",
+      "name": "rv32e",
+      "outputs": [
+        "pc[31:0]",
+        "next_pc[31:0]",
+        "retire_we",
+        "retire_addr[3:0]",
+        "retire_data[31:0]",
+        "data_addr[31:0]",
+        "data_wdata[31:0]",
+        "data_wmask[3:0]",
+        "data_we",
+        "halted",
+        "halt_code[1:0]",
+        "instruction_addr[31:0]"
+      ],
+      "pdk_exports": [],
+      "status": "active",
+      "validation": {
+        "engine": "pijl.engine",
+        "independent_evaluator": "designs/rv32e/v3/reference.py",
+        "proctor_signoff": "RUN-LOG.md: PROCTOR SIGN-OFF: rv32e (lanternfly); source-only at main 99685e9d94",
+        "source_validation": "designs/rv32e/v3/validate.py",
+        "vectors_kind": "88-event differential plus directed ISA and negative source-validation controls"
+      },
+      "version": 3
     }
   ],
   "format": "pijl-silicon-design-manifest",
