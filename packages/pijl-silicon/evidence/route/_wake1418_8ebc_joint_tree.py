@@ -65,9 +65,11 @@ def topology_hook():
         "                    blockers.setdefault(shape.layer, []).append(shape)\n"
         "    if soft_routes:\n", 1)
     source = source.replace(
-        "        for root_index in range(len(connections)):\n",
-        "        for root_index in (root_indices if root_indices is not None\n"
-        "                           else range(len(connections))):\n", 1)
+        "        for root_index, remaining in roots:\n",
+        "        if root_indices is not None:\n"
+        "            roots = [(index, ordered[:index] + ordered[index + 1:])\n"
+        "                     for index in root_indices]\n"
+        "        for root_index, remaining in roots:\n", 1)
     assert source != inspect.getsource(route_module._route_once)
     namespace = dict(route_module.__dict__)
     exec(compile(source, "<wake1418-topology-hook>", "exec"), namespace)
@@ -189,8 +191,16 @@ def main():
     # Joint depth-first beam: alternatives at one net remain available while
     # the other net is rerouted.  No candidate is accepted solely for local A*.
     beam = [(best_score, best, best_shapes, "state12")]
-    seen = {tuple((name, tuple(points(best[name].points))) for name in sorted(best))}
+    seen = {tuple((name, tuple(tuple(point) for point in points(best[name].points))) for name in sorted(best))}
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--only", choices=("VPWR", NET1))
+    args = parser.parse_args()
     orders = (("VPWR", NET1), (NET1, "VPWR"))
+    if args.only == "VPWR":
+        orders = (("VPWR",),)
+    elif args.only == NET1:
+        orders = ((NET1,),)
     for depth, order in enumerate(orders, 1):
         next_beam = []
         for _, routes, shapes, parent in beam:
@@ -208,7 +218,7 @@ def main():
                         if result is None:
                             continue
                         value, trial, trial_shapes = result
-                        key = tuple((n, points(net.points)) for n, net in sorted(trial.items()))
+                        key = tuple((n, tuple(tuple(point) for point in points(trial[n].points))) for n in sorted(trial))
                         if key in seen:
                             continue
                         seen.add(key)
