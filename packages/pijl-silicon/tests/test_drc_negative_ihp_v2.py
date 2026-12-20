@@ -214,6 +214,31 @@ def test_ihp_v2_m1b_verifier_is_read_only_and_exact():
     assert result["exact_rule_and_integer_nm_box_match"] is True
     assert result["no_new_magic_launch"] is True
 
+def _load_successor(directory: str, manifest_name: str, evidence_name: str,
+                    batch: str, parent: str, count: int):
+    design_dir = V2 / directory
+    data = json.loads((design_dir / manifest_name).read_text())
+    report = json.loads((EVIDENCE / directory / evidence_name).read_text())
+    assert data["schema"] == "pijl-silicon-drc-negative-manifest/1"
+    assert data["batch"] == batch
+    assert data["append_only_of"] == parent
+    assert data["fixture_count"] == data["family_counts"]["ihp-sg13g2"] == count
+    assert data["policy"]["one_intended_rule_per_fixture"] is True
+    assert data["policy"]["geometry_changes_require_new_version"] is True
+    assert data["policy"]["magic_observation"] == "fresh sequential bounded Magic slot 2"
+    assert report["batch"] == batch
+    assert report["fixture_count"] == count
+    assert report["passed"] is True
+    assert report["evidence_only"] is True
+    assert report["proctor_signoff"] is False
+    assert report["installed_pdk"]["lock_hash"] == "e73adb4045731ddec21634146d536380057f6a26"
+    assert report["installed_pdk"]["magic_drc_sha256"] == \
+        "d22e996199253a8061e9fddeca0c61317a485cc0c8e7b7ea7ed690093bcfb316"
+    assert [row["fixture_id"] for row in report["fixtures"]] == [
+        row["fixture_id"] for row in data["fixtures"]]
+    return design_dir, data, report
+
+
 # Append-only metal2_4 successor batch.  Magic evidence is immutable once
 # committed; cached verification reruns pijl only, while --fresh independently
 # reruns the bounded one-at-a-time Magic worker.
@@ -288,4 +313,68 @@ def test_ihp_v2_metal24_cached_verifier_is_read_only_and_exact():
     run = _m1b_run(METAL24_VERIFIER)
     assert json.loads(run.stdout) == {
         "batch": "ihp-sg13g2-v2-metal2-4", "fixtures": 4,
+        "fresh_magic": 0, "reused_magic": 4, "passed": True}
+
+
+# Append-only fill-spacing successor.  The first two are new source rules;
+# Metal2 fill uses distinct #2 deck statements bound to repeated MFil messages.
+FILLSPACING_DIR = V2 / "fillspacing"
+FILLSPACING_GENERATOR = FILLSPACING_DIR / "generate_ihp_sg13g2_v2_fillspacing.py"
+FILLSPACING_VERIFIER = FILLSPACING_DIR / "verify_ihp_sg13g2_v2_fillspacing.py"
+
+
+def _load_fillspacing():
+    return _load_successor(
+        "fillspacing", "MANIFEST_IHP_SG13G2_V2_FILLSPACING.json",
+        "evidence.json", "ihp-sg13g2-v2-fill-spacing",
+        "ihp-sg13g2-v2-metal2-4", 4)
+
+
+def test_ihp_v2_fillspacing_generator_is_deterministic_and_check_only():
+    _load_fillspacing()
+    run = _m1b_run(FILLSPACING_GENERATOR, "--check")
+    assert json.loads(run.stdout) == {
+        "batch": "ihp-sg13g2-v2-fill-spacing", "check": True, "fixtures": 4}
+
+
+def test_ihp_v2_fillspacing_fresh_pijl_exactly_matches_immutable_magic():
+    directory, data, report = _load_fillspacing()
+    from pijl_silicon.drc.ihp_sg13g2 import deck
+    from compare_cell_drc import deck_for, ours
+    rules = {rule.name: rule for rule in deck().rules}
+    covered = {row["source_rule"] for row in cases()} | {
+        "NW.a", "NW.b", "Gat.a", "Gat.b", "M1.a", "M2.a", "M1.b",
+        "M2.b", "M3.b", "M4.b", "M5.b"}
+    for case, observed in zip(data["fixtures"], report["fixtures"], strict=True):
+        assert case["source_rule"] == case["rule"].split("#", 1)[0]
+        assert case["rule"] in rules
+        assert f"({case['source_rule']})" in rules[case["rule"]].message
+        if case["rule"] in {"AFil.c", "GFil.d"}:
+            assert case["source_rule"] not in covered
+        assert hashlib.sha256(
+            (directory / case["gds"]).read_bytes()).hexdigest() == case["gds_sha256"]
+        assert observed["gds_sha256"] == case["gds_sha256"]
+        assert observed["passed"] is True and observed["exact_box_match"] is True
+        assert observed["magic"]["valid"] is True
+        assert observed["magic"]["cache"] == "reused immutable-geometry Magic observation"
+        assert set(observed["magic_by_rule"]) == {case["source_rule"]}
+        log = ROOT / observed["magic"]["log"]
+        assert hashlib.sha256(log.read_bytes()).hexdigest() == observed["magic"]["log_sha256"]
+        fresh = ours(Path("/opt/pdks"), "ihp-sg13g2", case["top"],
+                     deck_for("ihp-sg13g2"), gds=directory / case["gds"])
+        assert fresh["valid"]
+        assert set(fresh["by_rule"]) == {case["rule"]}
+        expected = sorted((v["reason_id"], [int(x) for x in v["box_nm"]])
+                          for v in observed["magic"]["violations"])
+        assert all(reason == case["source_rule"] for reason, _box in expected)
+        translated = [(case["rule"], box) for _reason, box in expected]
+        assert sorted((v["rule"], v["box"]) for v in fresh["violations"]) == translated
+        assert observed["magic"]["drc_count"] == len(expected)
+
+
+def test_ihp_v2_fillspacing_cached_verifier_is_read_only_and_exact():
+    _load_fillspacing()
+    run = _m1b_run(FILLSPACING_VERIFIER)
+    assert json.loads(run.stdout) == {
+        "batch": "ihp-sg13g2-v2-fill-spacing", "fixtures": 4,
         "fresh_magic": 0, "reused_magic": 4, "passed": True}
