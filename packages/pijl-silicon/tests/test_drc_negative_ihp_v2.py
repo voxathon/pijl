@@ -442,3 +442,61 @@ def test_ihp_v2_metal3_5fill_cached_verifier_is_read_only_and_exact():
     assert json.loads(run.stdout) == {
         "batch": "ihp-sg13g2-v2-metal3-5-fill", "fixtures": 8,
         "fresh_magic": 0, "reused_magic": 8, "passed": True}
+
+
+# Append-only TopMetal successor; rejected via probes never enter this batch.
+TOPMETAL_DIR = V2 / "topmetal"
+TOPMETAL_GENERATOR = TOPMETAL_DIR / "generate_ihp_sg13g2_v2_topmetal.py"
+TOPMETAL_VERIFIER = TOPMETAL_DIR / "verify_ihp_sg13g2_v2_topmetal.py"
+
+
+def _load_topmetal():
+    return _load_successor(
+        "topmetal", "MANIFEST_IHP_SG13G2_V2_TOPMETAL.json",
+        "evidence.json", "ihp-sg13g2-v2-topmetal",
+        "ihp-sg13g2-v2-metal3-5-fill", 4)
+
+
+def test_ihp_v2_topmetal_generator_is_deterministic_and_check_only():
+    _load_topmetal()
+    run = _m1b_run(TOPMETAL_GENERATOR, "--check")
+    assert json.loads(run.stdout) == {
+        "batch": "ihp-sg13g2-v2-topmetal", "check": True, "fixtures": 4}
+
+
+def test_ihp_v2_topmetal_fresh_pijl_exactly_matches_immutable_magic():
+    directory, data, report = _load_topmetal()
+    from pijl_silicon.drc.ihp_sg13g2 import deck
+    from compare_cell_drc import deck_for, ours
+    rules = {rule.name: rule for rule in deck().rules}
+    assert {row["rule"] for row in data["fixtures"]} == {
+        "TM1.a", "TM1.b", "TM2.a", "TM2.b"}
+    for case, observed in zip(data["fixtures"], report["fixtures"], strict=True):
+        assert case["source_rule"] == case["rule"]
+        assert case["rule"] in rules
+        assert f"({case['source_rule']})" in rules[case["rule"]].message
+        assert hashlib.sha256(
+            (directory / case["gds"]).read_bytes()).hexdigest() == case["gds_sha256"]
+        assert observed["gds_sha256"] == case["gds_sha256"]
+        assert observed["passed"] is True and observed["exact_box_match"] is True
+        assert observed["magic"]["valid"] is True
+        assert observed["magic"]["cache"] == "reused immutable-geometry Magic observation"
+        assert set(observed["magic_by_rule"]) == {case["source_rule"]}
+        log = ROOT / observed["magic"]["log"]
+        assert hashlib.sha256(log.read_bytes()).hexdigest() == observed["magic"]["log_sha256"]
+        fresh = ours(Path("/opt/pdks"), "ihp-sg13g2", case["top"],
+                     deck_for("ihp-sg13g2"), gds=directory / case["gds"])
+        assert fresh["valid"]
+        assert set(fresh["by_rule"]) == {case["rule"]}
+        expected = sorted((v["reason_id"], [int(x) for x in v["box_nm"]])
+                          for v in observed["magic"]["violations"])
+        assert sorted((v["rule"], v["box"]) for v in fresh["violations"]) == expected
+        assert observed["magic"]["drc_count"] == len(expected)
+
+
+def test_ihp_v2_topmetal_cached_verifier_is_read_only_and_exact():
+    _load_topmetal()
+    run = _m1b_run(TOPMETAL_VERIFIER)
+    assert json.loads(run.stdout) == {
+        "batch": "ihp-sg13g2-v2-topmetal", "fixtures": 4,
+        "fresh_magic": 0, "reused_magic": 4, "passed": True}
