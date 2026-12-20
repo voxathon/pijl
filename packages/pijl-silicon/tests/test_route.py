@@ -1770,6 +1770,21 @@ def test_negotiation_file_checkpoint_runs_without_python_reporter(tmp_path, monk
     assert saved["report"][0]["iteration"] == 1
 
 
+def test_negotiation_wire_and_via_pad_share_one_physical_conflict_layer():
+    """LEF names on via pads must not hide same-metal wire conflicts."""
+    from pijl_silicon.route.negotiate import overuse, shapes_for
+
+    layer = RoutingLayer("Metal2", 1, "VERTICAL", .56, 0, .28, .28)
+    wire = RouteBox(9700, 10920, 10460, 11480, "signal", 1)
+    pad = RouteBox(8680, 9800, 9240, 22680, "VSS", 1, "Metal2")
+    cut = RouteBox(9000, 10000, 9200, 10200, "VSS", None, "Via1")
+    counts, pairs = overuse([shapes_for(item, (layer,), 2000)
+                             for item in (wire, pad, cut)])
+    assert len(pairs) == 1
+    assert {left.net for left in pairs[0]} | {pairs[0][1].net} == {"signal", "VSS"}
+    assert sum(counts.values()) == 2
+
+
 def test_final_gate_rejects_illegal_emitted_segment_even_with_legal_detour():
     """An alternate A* path must never launder an illegal stored rectangle."""
     from pijl_silicon.route.grid import route_two

@@ -108,7 +108,16 @@ class PhysicalPresent:
 
 
 def resource_key(layer, layer_name, box):
-    return (layer if layer is not None else -1, layer_name or "", tuple(box))
+    """Identify the actual physical layer shared by wires and via pads.
+
+    Routed wires have only a routing index while ``_path_geometry`` also
+    records the LEF name on each via rectangle.  Retaining that optional name
+    for routed metal split one physical layer into disjoint conflict groups,
+    allowing an overlapping wire and via pad to report zero overuse.  Only
+    true cut rectangles (which have no routing index) need a name key.
+    """
+    return (layer if layer is not None else -1,
+            "" if layer is not None else layer_name or "", tuple(box))
 
 
 @dataclass(frozen=True, slots=True)
