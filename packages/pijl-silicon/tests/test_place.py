@@ -103,9 +103,14 @@ def test_validity_uses_actual_row_y_not_a_global_modulo():
 
 
 @pytest.mark.slow
-def test_scalar_constants_resolve_to_real_gf180_tie_cells():
-    """CONST endpoints keep their identity/lane; only its real macro pin changes."""
-    from pijl_silicon.place.engine import _parts
+@pytest.mark.parametrize("pdk_name,macros,pins", [
+    ("gf180mcu", ("gf180mcu_fd_sc_mcu7t5v0__tiel", "gf180mcu_fd_sc_mcu7t5v0__tieh"),
+     ("ZN", "Z")),
+    ("sky130", ("sky130_fd_sc_hd__conb_1", "sky130_fd_sc_hd__conb_1"), ("LO", "HI")),
+    ("ihp-sg13g2", ("sg13g2_tielo", "sg13g2_tiehi"), ("L_LO", "L_HI")),
+])
+def test_scalar_constants_resolve_to_each_pdks_real_tie_cells(pdk_name, macros, pins):
+    """CONST identity/lanes survive and Liberty chooses each PDK's own pin."""
     design = {
         "schema": "pijl-silicon-cell-netlist", "version": 1, "name": "constants",
         "pdk": None, "pins": [],
@@ -118,16 +123,36 @@ def test_scalar_constants_resolve_to_real_gf180_tie_cells():
             {"name": "one", "drivers": [{"cell": "hi", "pin": "out", "lane": 0}], "loads": []},
         ],
     }
-    pdk = load("gf180mcu")
-    result = place(pdk, design, seed=23, iterations=0)
+    result = place(load(pdk_name), design, seed=23, iterations=0)
     assert len(result.cells) == 2
-    assert validity(result)["valid"]
-    for placed in sorted(result.cells, key=lambda p: p.cell.name):
-        value = 0 if placed.cell.name == "lo" else 1
-        function = next(pin["function"] for part in _parts(pdk).values()
-                        for variant in part["variants"] if variant["cell"] == placed.cell.macro
-                        for pin in part["pins"] if pin["name"] == placed.cell.pin_map["out"])
-        assert function == str(value)
+    assert validity(result)["valid"], pdk_name
+    expected = {"lo": (macros[0], pins[0]), "hi": (macros[1], pins[1])}
+    for placed in result.cells:
+        macro, pin = expected[placed.cell.name]
+        assert placed.cell.macro == macro
+        assert placed.cell.pin_map == {"out": pin}
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("damage,message", [
+    ("cell", "no unique constant-output cell"),
+    ("pin", "no unique constant-output cell"),
+])
+def test_constants_fail_closed_when_pdk_tie_cell_or_pin_is_missing(monkeypatch, damage, message):
+    """A damaged part inventory must never borrow another PDK's tie names."""
+    from pijl_silicon.place import engine
+    pdk = load("gf180mcu")
+    parts = {key: dict(value) for key, value in engine._parts(pdk).items()}
+    damaged = parts["comb:tiel"]
+    if damage == "cell":
+        damaged["variants"] = ()
+    else:
+        damaged["pins"] = tuple(pin for pin in damaged["pins"] if pin["name"] != "ZN")
+    monkeypatch.setattr(engine, "_parts", lambda _pdk: parts)
+    design = {"cells": [{"id": "lo", "kind": "CONST", "value": 0,
+                         "pins": {"ins": [], "outs": ["out"]}}], "nets": []}
+    with pytest.raises(ValueError, match=rf"gf180mcu: cannot resolve CONST 0: {message}"):
+        engine.cells_for(pdk, design)
 
 
 @pytest.mark.slow
@@ -144,7 +169,7 @@ def test_signed_rv32e_constants_preserve_all_source_endpoints(tmp_path):
     constants = [cell for cell in design["cells"] if cell["kind"] == "CONST"]
     assert len(constants) == 231
     assert {cell["value"] for cell in constants} == {0, 1}
-    expanded = _expand_constants(design)
+    expanded = _expand_constants(load("gf180mcu"), design)
     assert expanded["nets"] == design["nets"]
     cells = {cell.name: cell for cell in cells_for(load("gf180mcu"), design)}
     for constant in constants:

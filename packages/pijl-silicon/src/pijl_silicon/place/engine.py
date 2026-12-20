@@ -77,15 +77,16 @@ def _cell_library(path):
     return import_module("pijl_silicon.io.lef").read(path)
 
 
-def _expand_constants(netlist: dict) -> dict:
-    """Preserve each scalar CONST as an explicit real tie-cell request.
+def _expand_constants(pdk, netlist: dict) -> dict:
+    """Resolve scalar CONST cells through the installed PDK's generated parts.
 
-    Expansion deliberately happens before PDK cell selection so each installed
-    library resolves its own tie-high/tie-low variant.  Endpoints, including
-    lanes, remain untouched; only the real output pin is renamed in ``cells_for``.
+    A Liberty constant output is sufficient identity for a tie cell; family and
+    pin names deliberately never appear in this PDK-generic mapping.  Resolve
+    before rewriting any cells so incomplete PDK data fails closed atomically.
     """
     result = dict(netlist)
     cells = []
+    constant_parts = {}
     for raw in netlist.get("cells", ()):
         if raw.get("kind") != "CONST":
             cells.append(raw)
@@ -95,16 +96,51 @@ def _expand_constants(netlist: dict) -> dict:
             value = int(value)
         if value not in (0, 1):
             raise ValueError(f"{raw['id']}: CONST value must be 0 or 1, got {value!r}")
-        family, output = ("tiel", "ZN") if value == 0 else ("tieh", "Z")
-        replacement = dict(raw, physical={"family": family, "pin_map": {"out": output}})
-        cells.append(replacement)
+        if value not in constant_parts:
+            matches = []
+            for part in _parts(pdk).values():
+                if part["sequential"] or not part["variants"]:
+                    continue
+                for pin in part["pins"]:
+                    if (pin["direction"] == "output"
+                            and pin["function"] == str(value)
+                            and pin["three_state"] is None):
+                        matches.append((part, pin["name"]))
+            # Prefer a real one-cell source of both polarities (sky130 conb),
+            # rather than an unrelated spare macro which happens to expose LO.
+            dual = [match for match in matches
+                    if all(any(q["direction"] == "output"
+                               and q["function"] == str(other)
+                               and q["three_state"] is None
+                               for q in match[0]["pins"])
+                           for other in (0, 1))]
+            if dual:
+                matches = dual
+            if len(matches) != 1:
+                detail = "no unique constant-output cell" if not matches else "ambiguous constant-output cells"
+                raise ValueError(
+                    f"{pdk.name}: cannot resolve CONST {value}: {detail} in generated PDK parts")
+            part, output = matches[0]
+            variant = min(part["variants"], key=lambda v: (v["drive"], v["cell"]))
+            library = _cell_library(str(pdk.cell_lef_path))
+            try:
+                macro = library.macro(variant["cell"])
+            except KeyError as exc:
+                raise ValueError(
+                    f"{pdk.name}: CONST {value} cell {variant['cell']!r} is absent from the cell LEF") from exc
+            if output not in {pin.name for pin in macro.pins}:
+                raise ValueError(
+                    f"{pdk.name}: CONST {value} cell {variant['cell']!r} has no LEF output pin {output!r}")
+            constant_parts[value] = (part["family"], output)
+        family, output = constant_parts[value]
+        cells.append(dict(raw, physical={"family": family, "pin_map": {"out": output}}))
     result["cells"] = cells
     return result
 
 
 def cells_for(pdk, netlist: dict) -> tuple[Cell, ...]:
     """Resolve every logical cell to an actual LEF macro, never a placeholder."""
-    netlist = _expand_constants(netlist)
+    netlist = _expand_constants(pdk, netlist)
     units = 2000
     library = _cell_library(str(pdk.cell_lef_path))
     parts = _parts(pdk)
