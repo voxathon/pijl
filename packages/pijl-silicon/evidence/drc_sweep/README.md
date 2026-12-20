@@ -479,3 +479,61 @@ writes only the named isolated stream and rejects a directory prefix that does
 not match the exact 40-character main SHA. Reproduction commands are identical
 to the main 50b commands above with the new `--main-sha`, `--stream`, and ledger
 digest substituted. This remains evidence only, not a stage/parity claim.
+
+## Complete cached-only all-759 stream for exact main 9fce4c43d3
+
+`main_9fce4c43d3/` is a separately recomputed, fail-closed evidence stream for
+exact main `9fce4c43d3d80b2b041681c0dc528dc42c36606a`; no c86b62257c result
+was relabeled or reused. The 88-file whole-product/comparator fingerprint is
+`1316f0c16438401c1969e79d301e145cc9e822e5fafe0bbf75276decef42f038`.
+The deterministic final ledger SHA256 is
+`2dd43d28d188c30106b54e5fe3d98f8f15cc5b21744f3c7508f2a63070dcb420`.
+The placement change between c86b62257c and 9fce4c43d3 changes only the
+fingerprinted placement source, not DRC product or oracle files; this complete
+fresh rerun nevertheless supplies the exact requested current-main binding.
+
+| PDK | complete | Magic valid | pijl valid | exact count+location | RED | unknown/failure | Magic / pijl violations | fresh-pijl cell time (s) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| gf180mcu | 229/229 | 229 | 229 | 229 | 0 | 0 | 0 / 0 | 303.102932552516 |
+| sky130 | 446/446 | 446 | 446 | 446 | 0 | 0 | 11543 / 11543 | 1475.1626019258401 |
+| ihp-sg13g2 | 84/84 | 84 | 84 | 84 | 0 | 0 | 0 / 0 | 231.60883807681967 |
+| **total** | **759/759** | **759** | **759** | **759** | **0** | **0** | **11543 / 11543** | **2009.8743725551758** |
+
+The deterministic ranked mismatch ledger is empty. All 759 Magic cache
+identities/payloads and all 759 fresh-pijl result checkpoints plus 96 chunks
+were validated. The sequential invocation wall times are 304.51142009103205 s
+(GF180); 255.31338643399067 + 510.08406725199893 + 300.85311872599414 +
+416.29992747999495 s (sky130 chunks 1..16, 17..32, 33..48, 49..56); and
+232.92589199298527 s (IHP). Focused controls: 10 passed in 0.78 s. No Magic
+process was launched. Historical evidence remains byte-identically preserved.
+
+Reproduce from `packages/pijl-silicon` at the recorded sweep commit. For each
+`FAMILY` in `gf180mcu`, `sky130`, `ihp-sg13g2` run:
+
+```sh
+PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:oracle \
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 uv run --no-project --with numpy \
+python -m pijl_silicon.drc.sweep.cached_cli run --pdk-root /opt/pdks \
+--evidence evidence/drc_sweep --stream main_9fce4c43d3 \
+--main-sha 9fce4c43d3d80b2b041681c0dc528dc42c36606a \
+--family "$FAMILY" --chunk-size 8
+```
+
+Finalize and validate:
+
+```sh
+PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:oracle \
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 uv run --no-project --with numpy \
+python -m pijl_silicon.drc.sweep.cached_cli finalize --pdk-root /opt/pdks \
+--evidence evidence/drc_sweep --stream main_9fce4c43d3 \
+--main-sha 9fce4c43d3d80b2b041681c0dc528dc42c36606a
+sha256sum evidence/drc_sweep/main_9fce4c43d3/ledger.json
+# 2dd43d28d188c30106b54e5fe3d98f8f15cc5b21744f3c7508f2a63070dcb420
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:oracle PDK_ROOT=/opt/pdks \
+uv run --no-project --with numpy --with pytest python -m pytest -q \
+tests/test_drc_sweep.py -p no:cacheprovider --tb=short
+```
+
+This is provenance/coverage evidence only, not a stage, parity, score, frozen
+fixture or PROCTOR SIGN-OFF claim. The GF180 `inv_1 output_slew` prohibition
+was not touched.
