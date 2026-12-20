@@ -1476,3 +1476,34 @@ def test_gf180_half_adder_seed23_checkpoint_resume_is_unchanged(tmp_path):
     assert resumed.dumps_def() == expected.dumps_def()
     assert resumed.history == expected.history
     assert placed_pin_overlaps(resumed, macro_pin_rectangles(pdk)) == []
+
+# WAKE1434..1452 / place/1a41 BOUNDED EVIDENCE-ONLY NOT READY.
+# Base current main 00eedbcd7571d23f60957181a9cf3b07ce1edd3a; no product delta.
+# Signed designs/rv32e/v3/generic.json + gf180mcu seed 23 expands through
+# initial_placement to exactly 18,431 cells / 27,141 nets / 271 pins / 177 rows,
+# die (0,0,1413440,1403360), in 18.147556 s.  Initial validity is valid with
+# zero errors and utilization 0.68379069141781; HPWL is 42,427,963,200 2xDBU
+# (10,606,990.8 um); RUDY max/mean are 27,359/10,694 at scale 1,000,000.
+# Initial canonical DEF is 3,079,797 bytes, SHA256
+# 320d39e995f646bb7f9e71f4ec6b5567caabd876db7a5509e0bfc7caecec6bad.
+# Two bounded complete place(..., iterations=200) attempts each reached the
+# 1,800 s tool timeout.  Neither produced retained DEF/JSON or output hashes;
+# /tmp is wiped per invocation, so no stopping point after public-place entry
+# is asserted.  The second run used unbuffered phase prints and wrote summary
+# immediately after place, but timeout output was not retained by the runner.
+# Do not infer optimizer, serialization, or pin-overlap as the timeout phase.
+# Next distinct step: an externally supervised short instrumented run that
+# snapshots phase timestamps and public-place completion before any long run;
+# rejected place/a9e0 f56d78e111 runtime/checkpoint work was not used.
+# Wake1439 stale-vs-current rail control: current product on
+# designs/half_adder/v2/gf180mcu.json seed 23 completed in 23.951568 s with
+# cells half_adder/5 xor2_1 (1120,7840) N and half_adder/8 and2_1
+# (1120,23520) N; placed_pin_overlaps over actual LEF RECTs returned ZERO.
+# The historical (560,7540)-(5040,8140) M1 overlap is not present now and old
+# RED evidence remains immutable.  Focused command:
+# PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:../../src uv run
+# --no-project --with numpy --with scipy --with pytest python -m pytest -q
+# -p no:cacheprovider tests/test_place.py -k
+# half_adder_seed23_has_no_cross_instance_rail_overlap
+# Result: 1 passed, 177 deselected in 14.94 s.  EVIDENCE ONLY; no RV32E
+# completion, runtime correction, stage, benchmark, score, or parity claim.
