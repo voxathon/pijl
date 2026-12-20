@@ -2418,3 +2418,119 @@ def test_real_gf180_bufz_simultaneous_disable_releases_z_wip9a0c():
     observed = [event.outputs["Z"] for event in result.events]
     # current main returns ["1", "0"]; independent expectation is ["1", "Z"]
     assert observed == ["1", "Z"], f"current-main defect: observed {observed}"
+# EVIDENCE-ONLY NOT READY — GF180 icgtp power-up transparent-latch RED
+
+## Scope and status
+
+Wake1451 selected one genuinely open correctness RED from the external family
+matrix: `gf180mcu_fd_sc_mcu7t5v0__icgtp_1` starting at power-up with the latch
+transparent.  The shipped engine and all protected inputs are unchanged.
+This is a bounded diagnosis, not simulator acceptance, analog/switch parity,
+IRSIM comparison, stage completion, convergence, LVS or sign-off evidence.
+Different-role review is required before any product change is published.
+
+Candidate base: `2be55228e4dffbccfad57980011faa322e606d1f` (the requested
+current main at wake).  The relocated external matrix was reviewed at
+`ca29161177`; it remains EVIDENCE-ONLY NOT READY.  No `PROCTOR SIGN-OFF`,
+frozen fixture, PDK, design, score, SKIPPED or RUN-LOG edit was made.
+
+## Source and independent reference identity
+
+Real GF180 SPICE SHA-256:
+`0e126c5e10e45e705a83acfa47f6fd2c4ef0357e99c339dec43cdc16bfb13664`.
+Liberty TT/25C/1.8V SHA-256:
+`a846211df4953489abd9bca74dd2ae59cbc44b7d5643b99965d4dfd05f76287a`.
+Engine SHA-256:
+`6daa44c8797929da6273f1454419ac6b157e7266c175b7afa1e68a1bdb9b71f2`.
+Transient helper SHA-256:
+`7470bcc017c649b42f8ac99f02066e90f7794fa071aa4aee44477e29d0047cc9`.
+
+The installed netlist at lines 4760-4783 shows that CLK controls NCK/CK and
+the transparent gating stack.  E is enable, not a generic data input.  Liberty
+lines 109126-109130 define a positive-level integrated clock-gating state
+table.  The independent reference is a fresh ordinary ngspice persistent
+transient deck, with no UIC and no user `.ic`; it uses the installed typical
+models and exact `FIND ... AT=` samples.  Candidate levels use the explicit
+0.36 V / 1.44 V thresholds.  These are settled levels, not delay agreement.
+
+Both final runs used, from `packages/pijl-silicon`:
+
+```
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 PDK_ROOT=/opt/pdks \
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:oracle \
+UV_PROJECT_ENVIRONMENT=/tmp/pijl-sim-aa1f-venv \
+uv run --project ../.. --frozen --group dev python <bounded-probe>
+```
+
+The probe called `pijl_silicon.sim.transient.sequential_events` and the
+independent `oracle.ngspice_transient.reference`, then
+`compare_transient_levels`.  Event period was 100 ns, sample offset 80 ns,
+edge 1 ps and maximum step 5 ns.  Observation metadata was normalized only by
+removing the ngspice hierarchical `XDUT.` prefix before invoking the strict
+comparator; voltage observations and inputs were not modified.  The retained
+decks and stdout make every reference row independently inspectable.
+
+## Negative reproduction: no pre-roll
+
+Events `(CLK,E,TE)`:
+
+1. `1,0,0`
+2. `1,1,0`
+3. `0,0,0`
+4. `1,0,0`
+5. `0,0,0`
+
+Result: valid ngspice reference, 20 compared samples, **8 mismatches**.  The
+first two active events return switch `Q/net53/QD/d3 = X/X/X/X` versus:
+
+- event 0: `1.393122e-08 / 1.8 / 2.07963e-08 / 1.8 V`;
+- event 1: `-1.643482e-06 / 1.800011 / -1.130333e-06 / 1.799999 V`.
+
+Events 2-4 agree on all 12 levels.  Exact data are in
+`no-preroll.candidate.json`, `no-preroll.comparison.json`, the reference deck
+and stdout.  Thus the RED is not a general active-stack or low-clock-hold
+failure; it is power-up transparent-latch storage initialization.
+
+## Positive control: establish enable while inactive
+
+Events `(CLK,E,TE)`:
+
+1. `0,0,0`
+2. `1,0,0`
+3. `0,0,0`
+4. `0,1,0`
+5. `1,1,0`
+6. `0,1,0`
+
+Result: valid ngspice reference, 24 compared samples, **0 mismatches**.  Both
+capture directions, active-gate operation and subsequent hold agree.  An
+intermediate attempted control changed E simultaneously with rising CLK and
+correctly failed 4/20 samples; that race was a stimulus error and is not used
+as positive evidence.  Only the separated events above are retained as the
+valid control.
+
+## Storage-branch diagnosis and disposition
+
+`storage-branches.json` records all eight explicit power-up hypotheses for the
+feedback nodes `net53`, `QD`, `d3` at `CLK=1,E=0,TE=0`.  Every branch converges,
+but `net53=0` branches settle `Q/net53/QD/d3 = 1/0/1/0`, while `net53=1`
+branches settle `0/1/0/1`.  The switch model therefore retains genuine
+power-up storage uncertainty.  ngspice's ordinary analog operating point
+selects one physical solution; that selection is not permission to inject a
+logical initial state or erase X.  No product fix is justified by this bounded
+experiment, and product source/tests are byte-identical.
+
+Exact next experiment: keep the no-pre-roll stimulus fixed and independently
+measure the complete event-0 analog transient, especially the gating input
+latch `net50/net61/net58`, pass nodes `net53/net033/net062`, and `QD/d3/Q`, at
+0, 1 ps, 1 ns, 10 ns and 80 ns.  Add a second deck with only `.nodeset` values
+for `net53` (0 V and 1.8 V in separate runs), never candidate initialization,
+to test whether ordinary operating-point iteration versus transient charge
+explains the selected solution.  Also run a switch-only hypothesis that
+initializes the **input latch** (not QD/d3 feedback) both ways.  If all legal
+input-latch hypotheses force one output but the current joint feedback mask
+spuriously retains output-latch hypotheses, a narrowly scoped topology fix
+may be justified.  If output hypotheses remain physically bistable, preserve
+X and require an explicit pre-roll/reset contract rather than changing the
+engine.  Any proposed source change needs focused negative/positive controls,
+fresh independent observations and different-role review.
