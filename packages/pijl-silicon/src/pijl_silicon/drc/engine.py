@@ -685,14 +685,15 @@ def _selector_overlap(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return _merge_layer(_intersect_layers(a, b))
 
 
-# WIP EVIDENCE-ONLY (0ea3): the per-paint touching_ok path below does not yet
-# implement every Magic DRCbasic.c FORWARD/REVERSE OUTSIDE, BOTHCORNERS
-# extension, and target-clipping case.  Repro on main ca96eb3849 with the
-# cached sky130 routed inverter: pijl met1.2=0 vs immutable Magic five boxes
-# [1680,4335,1895,4440], [1755,4335,1895,4440], [1680,4505,1695,4580],
-# [1695,4505,1755,4580], [1680,4475,1755,4505]; met1.6=5 preserved.
-# Non-slow owned tests/test_drc.py: 123 passed / 16 deselected.  This remains
-# RED and is not a source-faithful production fix.
+# WIP EVIDENCE-ONLY (0ea3): the per-paint touching_ok metadata below is not
+# a source-faithful production fix.  Main ca96eb3849 reproduces pijl met1.2=0
+# against immutable Magic's five boxes [1680,4335,1895,4440],
+# [1755,4335,1895,4440], [1680,4505,1695,4580], [1695,4505,1755,4580],
+# [1680,4475,1755,4505], while met1.6=5 is preserved.  Source audit disproves
+# the inherited construction: allm1 expands to mcon, metal1/m1/met1 are one
+# tile type, and ordinary unequal-set spacing cookies are FORWARD/REVERSE with
+# BOTHCORNERS (OUTSIDE belongs to exact-presence rules).  Do not emit pairwise
+# contact/rectangle findings merely to match these coordinates.
 def check_spacing(rule: Rule, a: np.ndarray, b: np.ndarray,
                   same: bool, *, paint_tiles: Mapping[str, Mapping[str, Any]] | None = None,
                   ) -> list[dict[str, Any]]:

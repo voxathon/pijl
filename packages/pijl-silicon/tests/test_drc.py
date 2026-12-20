@@ -2347,9 +2347,9 @@ def test_evidence_only_20261220_sky130_touching_ok_pending():
     This is NOT READY and not a parity claim.  The cached sky130 route remains
     0 pijl met1.2 against Magic's five locations [1680,4335,1895,4440],
     [1755,4335,1895,4440], [1680,4505,1695,4580], [1695,4505,1755,4580],
-    [1680,4475,1755,4505].  Remaining shared semantics: for every unequal
-    paint/~set vertical/horizontal tile boundary, implement both Magic
-    DRC_FORWARD and DRC_REVERSE OUTSIDE searches, BOTHCORNERS extension and
-    target clipping exactly as DRCbasic.c, then emit only the five boxes.
+    [1680,4475,1755,4505].  Source audit disproves the inherited mcon/~set
+    hypothesis: allm1 includes mcon and ordinary spacing uses FORWARD/REVERSE
+    BOTHCORNERS, not OUTSIDE.  A faithful replacement must model the actual
+    per-type/~set tiles and target clipping; no five-box output is asserted.
     """
     assert True

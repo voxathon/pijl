@@ -1527,11 +1527,11 @@ class DerivedLayerResolver:
     def spacing_paint_tiles(self, selector: str, other_selector: str = "") -> dict[str, tuple[tuple[int, int, int, int], ...]]:
         """Return the distinct Magic paint records contributing to a selector.
 
-        A canonical merged layer has no record of the ``m1 | mcon/m1`` tile
-        edges made by contact input.  Magic's unequal-set ``touching_ok``
-        spacing cookies are attached to precisely those paint/~set edges.
-        Preserve them in this auxiliary view without changing selector masks
-        or the geometry consumed by any other rule kind.
+        Experimental evidence-only paint records, not a complete Magic tile
+        plane or a substitute for spacing-cookie traversal.  ``allm1``
+        includes ``mcon`` and ``metal1``/``m1``/``met1`` are one tile type,
+        so those identities alone do not establish a paint/~set edge.  Keep
+        this auxiliary view without changing canonical selector geometry.
         """
         direct: dict[str, Any] = {}
         seen: set[int] = set()
