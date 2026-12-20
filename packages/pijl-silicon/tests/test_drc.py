@@ -2536,3 +2536,71 @@ def test_evidence_only_20261220_reverse_cookie_candidate_rejected():
     output_slew prohibition remains untouched.
     """
     assert True
+
+
+def test_evidence_only_20261220_exact_five_box_forward_emission_trace():
+    """Wake1415 exact source trace; EVIDENCE-ONLY, still NOT READY.
+
+    With installed ``allm1 = *m1,rm1 = mcon,metal1`` and the cached
+    140-nm met1.2 rule, drcMaskSpacing makes unequal-set touching_ok cookies
+    in FORWARD and REVERSE with BOTHCORNERS and cdist=distance.  FORWARD
+    emissions alone account for all five cached Magic boxes; the 5-nm lambda
+    factor maps Magic's reported 28 to 140 nm.  Crucially, Magic's maximal
+    corner tile is [1540,4300,3680,4440], not a canonical rectangle split at
+    x=1680.  DRCbasic.c clips target residue tiles to each edge/corner search.
+
+    1. Horizontal FORWARD from [1540,4440,1680,4475] bottom edge y=4440,
+       x=[1540,1680]: bottom source=space, top source=metal1; right corner
+       at x=1680 is mcon.  Search [1540,4300,1820,4440] intersects the
+       maximal metal1 tile as exactly [1680,4335,1895,4440].  The lower-left
+       part [1540,4300,1680,4440] is the same physical metal1 residue and
+       is not an independent violation.
+    2. Vertical FORWARD from [1465,4475,1755,4705] right edge x=1755,
+       y=[4475,4705]: left source=metal1, right source=space; bottom
+       corner at y=4475 is mcon.  Search [1755,4335,1895,4705] intersects
+       the maximal metal1 tile as exactly [1755,4335,1895,4440].
+    3. Vertical FORWARD from the maximal [1540,4300,3680,4440] tile's
+       left edge x=1755, y=[4335,4440]: left source=metal1, right
+       source=space; corner at y=4335 is mcon.  Search
+       [1615,4335,1755,4580] intersects mcon [1525,4505,1695,4675] as
+       exactly [1680,4505,1695,4580].
+    4. Vertical FORWARD from the maximal tile's right edge x=1755,
+       y=[4335,4440], with left source=space, right source=metal1 and
+       mcon endpoint corner: search [1755,4335,1895,4580] intersects mcon
+       as exactly [1695,4505,1755,4580].  This is the same physical source
+       edge as (3), but FORWARD is checked in the opposite search direction
+       on the two vertical passes (not a new REVERSE cookie).
+    5. Horizontal FORWARD from [1540,4440,1680,4475] top edge y=4475,
+       x=[1540,1680]: bottom source=metal1, top source=space; right corner
+       at x=1680 is mcon.  Search [1540,4475,1820,4615] intersects the
+       upper metal1 tile as exactly [1680,4475,1755,4505] and mcon as
+       exactly [1680,4505,1695,4580].  The latter is a duplicate of (3),
+       not a sixth finding.  Other edge searches either have no target or
+       are clipped duplicates.
+
+    A minimal faithful engine correction is therefore to implement the
+    existing FORWARD touching_ok paint-tile path with maximal corner tiles
+    and clipped target residue intersections, plus negative controls for
+    no-target and no-corner edges and preserved met1.6/prior DRC controls.
+    No REVERSE replay, pairwise gap boxes, or canonical notch heuristic is
+    justified.  Remaining implementation detail: retain source-plane masks
+    through maximal-corner construction so space/contact/metal identities
+    and corner presence cannot be conflated; the earlier prototype used a
+    canonical x=1680 split and did not establish the five boxes.
+
+    No product file, sky130-owned rule/test, PDK, fixture, score, SKIPPED,
+    RUN-LOG or prior RED disposition was changed; no Magic was launched.
+    The cached pijl met1.2=[] RED and exact met1.6 assertions remain
+    preserved, and the parked GF180 inv_1 output_slew ban remains untouched.
+    Focused current-main command:
+    PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src PDK_ROOT=/opt/pdks
+    /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/
+    sandbox-cache/drc0ea3-venv/bin/python -m pytest
+    tests/test_drc.py::test_evidence_only_20261220_exact_five_box_forward_emission_trace
+    tests/test_drc.py::test_cached_sky130_met1_2_bothcorners_focused -q
+    gives 1 passed, 1 failed (the preserved exact five-box RED).  Non-slow
+    tests/test_drc.py gives 131 passed, 1 preserved failed, 16 deselected
+    in 35.01s.  Next owner: shared DRC FORWARD maximal-corner implementation
+    with focused positive/negative controls and different-role audit.
+    """
+    assert True
