@@ -2,9 +2,9 @@
   "append_only_of": "ihp-sg13g2-v1",
   "batch": "ihp-sg13g2-v2",
   "family_counts": {
-    "ihp-sg13g2": 13
+    "ihp-sg13g2": 17
   },
-  "fixture_count": 13,
+  "fixture_count": 17,
   "fixtures": [
     {
       "description": "Deep N-well is 800 nm wide; minimum is 1000 nm; legal nwell encloses dnwell to avoid nmosi.d",
@@ -407,6 +407,157 @@
       "rule": "TM2.a",
       "source_rule": "TM2.a",
       "top": "ihp_tm2_a_width_v2",
+      "version": 2
+    },
+    {
+      "description": "N-diffusion is 120 nm wide; minimum is 150 nm; width-legal poly crosses its center",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_ACT_A_WIDTH_V2",
+      "gds": "ihp_act_a_width_v2.gds",
+      "gds_identities": [
+        [
+          1,
+          0
+        ],
+        [
+          5,
+          0
+        ]
+      ],
+      "gds_sha256": "df7135201e6c05c1878d516569b7c577ac3fe22e36668e030e1eb14a779d321e",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            1500,
+            120
+          ],
+          "layer": "diff"
+        },
+        {
+          "box_nm": [
+            700,
+            -200,
+            900,
+            320
+          ],
+          "layer": "poly"
+        }
+      ],
+      "rule": "Act.a",
+      "source_rule": "Act.a",
+      "top": "ihp_act_a_width_v2",
+      "version": 2
+    },
+    {
+      "description": "Two legal N-diffusion rectangles are 160 nm apart; minimum spacing is 210 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_ACT_B_SPACING_V2",
+      "gds": "ihp_act_b_spacing_v2.gds",
+      "gds_identities": [
+        [
+          1,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "gds_sha256": "550237e4c41bb5eb3f395761352139170e7aeab1177af1132a0ff284c67a41fb",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            1000,
+            1000
+          ],
+          "layer": "diff"
+        },
+        {
+          "box_nm": [
+            1160,
+            0,
+            10160,
+            1000
+          ],
+          "layer": "diff"
+        }
+      ],
+      "rule": "Act.b",
+      "source_rule": "Act.b",
+      "top": "ihp_act_b_spacing_v2",
+      "version": 2
+    },
+    {
+      "description": "N-diffusion is 200 x 600 nm (120000 nm^2); minimum area is 122000 nm^2; width-legal",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_ACT_D_AREA_V2",
+      "gds": "ihp_act_d_area_v2.gds",
+      "gds_identities": [
+        [
+          1,
+          0
+        ]
+      ],
+      "gds_sha256": "0dda8740aa6fb0f4c9e834ee86550df05e1b15a46906b2cd598e6eb8f0d59e00",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            200,
+            600
+          ],
+          "layer": "diff"
+        }
+      ],
+      "rule": "Act.d",
+      "source_rule": "Act.d",
+      "top": "ihp_act_d_area_v2",
+      "version": 2
+    },
+    {
+      "description": "N-diffusion is 250 nm from an N-well; minimum spacing is 310 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_NW_D_SPACING_V2",
+      "gds": "ihp_nw_d_spacing_v2.gds",
+      "gds_identities": [
+        [
+          31,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "gds_sha256": "756f069c9d50402acb3efb2387b9c6d4b2f2c3b2fbd84c3ff6d7226d45450d25",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            2000,
+            2000
+          ],
+          "layer": "nwell"
+        },
+        {
+          "box_nm": [
+            2250,
+            500,
+            3000,
+            1500
+          ],
+          "layer": "diff"
+        }
+      ],
+      "rule": "NW.d",
+      "source_rule": "NW.d",
+      "top": "ihp_nw_d_spacing_v2",
       "version": 2
     }
   ],
