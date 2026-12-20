@@ -1,0 +1,36 @@
+
+Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.
+Starting magic under Tcl interpreter
+Using the terminal as the console.
+WARNING: RLIMIT_NOFILE is above 1024 and Tcl_Version<9 this may cause runtime issues [rlim_cur=65536]
+Using NULL graphics device.
+Processing system .magicrc file
+Switching to WIRING tool.
+Switching to NETLIST tool.
+Switching to PICK tool.
+Switching to BOX tool.
+Sourcing design .magicrc for technology gf180mcuA ...
+10 Magic internal units = 1 Lambda
+Input style import: scaleFactor=10, multiplier=2
+The following types are not handled by extraction and will be treated as non-electrical types:
+    obsactive mvobsactive filldiff fillpoly m1hole obsm1 fillm1 obsv1 m2hole obsm2 fillm2 obsv2 m3hole obsm3 fillm3 glass fillblock lvstext obscomment 
+Scaled tech values by 10 / 1 to match internal grid scaling
+Loading gf180mcuA Device Generator Menu ...
+Using technology "gf180mcuA", version 1.0.588-177-g354ca96
+DRC_NEGATIVE_BEGIN
+DRC_NEGATIVE_TECH gf180mcuA
+DRC_NEGATIVE_SCALE 0.004999999888241291
+Warning: Calma reading is not undoable!  I hope that's OK.
+Library written using GDS-II Release 6.0
+Library name: pijl_drc_negative_gf180mcu_v4_b3.lib
+Reading "gf180_co_2_spacing_v4_b3".
+DRC_NEGATIVE_LOADED gf180_co_2_spacing_v4_b3
+DRC_NEGATIVE_EXTENT -60 -60 200 120
+DRC style is now "drc(full)"
+DRC_NEGATIVE_STYLE drc(full)
+Loading DRC CIF style.
+DRC_NEGATIVE_QUERY_BOX -100060 -100060 100200 100120
+DRC_NEGATIVE_REASON_TOTAL 0
+No errors found.
+DRC_NEGATIVE_RECTANGLE_TOTAL 0
+DRC_NEGATIVE_END

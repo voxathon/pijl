@@ -1,0 +1,147 @@
+{
+  "append_only_of": "gf180mcu-v1+v2 (immutable)",
+  "batch": "gf180mcu-v4",
+  "family_counts": {
+    "gf180mcu": 2
+  },
+  "fixture_count": 2,
+  "fixtures": [
+    {
+      "description": "Poly contact is 200 nm square; minimum is 220 nm; poly and M1 enclosures are legal",
+      "family": "gf180mcu",
+      "fixture_id": "GF180_CO_1_WIDTH_V4_B3",
+      "gds": "gf180_co_1_width_v4_b3.gds",
+      "gds_identities": [
+        [
+          30,
+          0
+        ],
+        [
+          33,
+          0
+        ],
+        [
+          34,
+          0
+        ]
+      ],
+      "gds_sha256": "fef6f164f577aa6cf827b77e929b0a0bb52b454cfd2039ae60d87ddce74a0067",
+      "rectangles": [
+        {
+          "box_nm": [
+            -100,
+            -100,
+            300,
+            300
+          ],
+          "layer": "poly"
+        },
+        {
+          "box_nm": [
+            0,
+            0,
+            200,
+            200
+          ],
+          "layer": "contact"
+        },
+        {
+          "box_nm": [
+            -300,
+            -300,
+            500,
+            500
+          ],
+          "layer": "m1"
+        }
+      ],
+      "rule": "CO.1",
+      "source_rule": "CO.1",
+      "top": "gf180_co_1_width_v4_b3",
+      "version": 4
+    },
+    {
+      "description": "Two legal poly contacts are 200 nm apart; minimum spacing is 240 nm; poly, enclosure and metal area are legal",
+      "family": "gf180mcu",
+      "fixture_id": "GF180_CO_2_SPACING_V4_B3",
+      "gds": "gf180_co_2_spacing_v4_b3.gds",
+      "gds_identities": [
+        [
+          30,
+          0
+        ],
+        [
+          33,
+          0
+        ],
+        [
+          33,
+          0
+        ],
+        [
+          34,
+          0
+        ]
+      ],
+      "gds_sha256": "18f52f47bc3db28bb73d4a829df2e21aedd62aeb24ef0aeb1f65c7ffb29c8cab",
+      "rectangles": [
+        {
+          "box_nm": [
+            -100,
+            -100,
+            740,
+            320
+          ],
+          "layer": "poly"
+        },
+        {
+          "box_nm": [
+            0,
+            0,
+            220,
+            220
+          ],
+          "layer": "contact"
+        },
+        {
+          "box_nm": [
+            420,
+            0,
+            640,
+            220
+          ],
+          "layer": "contact"
+        },
+        {
+          "box_nm": [
+            -300,
+            -300,
+            1000,
+            600
+          ],
+          "layer": "m1"
+        }
+      ],
+      "rule": "CO.2",
+      "source_rule": "CO.2",
+      "top": "gf180_co_2_spacing_v4_b3",
+      "version": 4
+    }
+  ],
+  "generator": "designs/drc_negative/gf180mcu_v4/generate_gf180mcu_v4_b3.py",
+  "grid": {
+    "coordinate_unit": "nm",
+    "dbu_per_um": 1000,
+    "integer_coordinates": true
+  },
+  "policy": {
+    "acceptance": "pijl has exactly one violation of the named deck statement; Magic has exactly one violation of the named source reason",
+    "evidence_only": true,
+    "geometry_changes_require_new_version": true,
+    "magic_style": "drc(full)",
+    "magic_variant": "gf180mcuA",
+    "one_intended_rule_per_fixture": true,
+    "proctor_signoff": false
+  },
+  "schema": "pijl-silicon-drc-negative-manifest/1"
+}
