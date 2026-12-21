@@ -421,6 +421,37 @@ def test_disabled_real_outputs_do_not_retain_initial_unknown_charge():
             assert [event.outputs[output] for event in released.events] == ["1", "Z"]
 
 
+def test_gf180_bufz_primary_x_preserves_event_history_and_independent_transitions():
+    """Primary-X hypotheses must not rewrite the applied event to binary zero.
+
+    Each binary branch initializes its own opposite internal levels.  The
+    following known-enable event, not an acyclic charge assignment, determines
+    the next S/Y values.  This is a switch-history check, not an ngspice X
+    semantics assertion.
+    """
+    from pijl_silicon.sim.transient import sequential_events
+
+    controls = [
+        ([{"EN": "X", "I": 0}, {"EN": 0, "I": 0}],
+         [("X", "X"), ("0", "Z")]),
+        ([{"EN": "X", "I": 1}, {"EN": 1, "I": 1}],
+         [("0", "X"), ("0", "1")]),
+    ]
+    for events, expected in controls:
+        report = sequential_events(
+            "gf180mcu", "gf180mcu_fd_sc_mcu7t5v0__bufz_1", events,
+            {"S": "NI_N", "Y": "Z"}, sample_offsets_s=[8e-9],
+            event_period_s=10e-9, pdk_root="/opt/pdks",
+        )
+        assert report["ok"] is True
+        assert [row["inputs"] for row in report["measured"]] == [
+            {"EN": "X", "I": str(events[0]["I"])},
+            {"EN": str(events[1]["EN"]), "I": str(events[1]["I"])},
+        ]
+        assert [(row["observed"]["S"]["value"], row["observed"]["Y"]["value"])
+                for row in report["measured"]] == expected
+
+
 def test_liberty_three_state_and_bus_hold_interfaces():
     from pijl_silicon.sim.libcheck import check_cell
 
