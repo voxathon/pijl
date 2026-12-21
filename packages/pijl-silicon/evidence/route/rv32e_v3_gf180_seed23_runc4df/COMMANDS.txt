@@ -1,0 +1,2 @@
+PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 PIJL_NEGOTIATION_NET_LEDGER=1 uv run --no-project --with numpy --with scipy python evidence/route/rv32e_v3_gf180_seed23_baseline.py evidence/route/rv32e_v3_gf180_seed23_runc4df --seed 23 --iterations 2
+PDK_ROOT=/opt/pdks PYTHONPATH=src PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 uv run --no-project --with numpy --with pytest python -m pytest -q -p no:cacheprovider tests/test_route.py -k 'not slow'

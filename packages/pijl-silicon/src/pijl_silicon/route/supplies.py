@@ -1,7 +1,7 @@
 """Lossless explicit routing nets for real hierarchical LEF supply ports."""
 from __future__ import annotations
 
-from heapq import heappop, heappush
+from array import array
 from importlib import import_module
 
 from . import RouteError
@@ -14,7 +14,7 @@ def _statement(text):
     return document.sections[0].statements[0]
 
 
-def explicit_supply_nets(document, macros, routing_layers):
+def explicit_supply_nets(document, macros, routing_layers, *, cache=None):
     """Append routed-net declarations from source LEF POWER/GROUND ports.
 
     The logical DEF may omit implicit standard-cell supplies.  Physical
@@ -27,9 +27,22 @@ def explicit_supply_nets(document, macros, routing_layers):
     die = document.die_area
     if die is None:
         raise RouteError("explicit supplies require DIEAREA")
-    by_pin = {pin.name: pin for pin in document.pins}
-    nets = {net.name: net for net in document.nets}
-    owned = {terminal for net in document.nets for terminal in net.connections}
+    # Large DEF views are deliberately lossless and reconstruct their semantic
+    # objects on access.  Reuse one snapshot through the two initialization
+    # phases instead of rebuilding every net for every supply component.
+    if cache is not None and "by_pin" not in cache:
+        nets = document.nets
+        cache.update(by_pin={pin.name: pin for pin in document.pins},
+                     nets={net.name: net for net in nets},
+                     owned={terminal for net in nets for terminal in net.connections})
+    if cache is not None:
+        by_pin = cache["by_pin"]
+        nets = cache["nets"]
+        owned = cache["owned"]
+    else:
+        by_pin = {pin.name: pin for pin in document.pins}
+        nets = {net.name: net for net in document.nets}
+        owned = {terminal for net in document.nets for terminal in net.connections}
     candidates = {}
     layer_indices = {layer.name: layer.index for layer in routing_layers}
     layer_indices.update({layer.index: layer.index for layer in routing_layers})
@@ -110,15 +123,20 @@ def explicit_supply_nets(document, macros, routing_layers):
     return document
 
 
-def reject_supply_shorts(document, macros, layers):
+def reject_supply_shorts(document, macros, layers, *, cache=None):
     """Fail closed on physical overlap between distinct supply net classes."""
     from .geometry import macro_geometry
     geometry = macro_geometry(document, macros, {layer.name: layer.index for layer in layers})
-    nets = {terminal: net.name for net in document.nets for terminal in net.connections}
+    if cache is not None:
+        nets = {terminal: net.name for net in cache["nets"].values()
+                for terminal in net.connections}
+    else:
+        nets = {terminal: net.name for net in document.nets for terminal in net.connections}
     components = {component.name: component for component in document.components}
     macro_pins = {(name, pin.name): pin for name, macro in macros.items()
                   for pin in macro.pins}
     rails = []
+    layer_names = {layer.index: layer.name for layer in layers}
     for (instance, pin), rectangles in geometry.pins.items():
         macro_name = components[instance].macro
         model = macro_pins[(macro_name, pin)]
@@ -127,20 +145,54 @@ def reject_supply_shorts(document, macros, layers):
         net = nets.get((instance, pin))
         if net is None:
             raise RouteError(f"supply terminal {instance}/{pin} has no explicit net")
-        for layer, box in rectangles:
-            layer_name = next(model.name for model in layers if model.index == layer)
-            rails.append((net, instance, pin, layer_name, box))
+        for layer_index, box in rectangles:
+            rails.append((net, instance, pin, layer_names[layer_index], box))
     _reject_supply_short_pairs(rails)
 
 
-def _reject_supply_short_pairs(rails):
-    """Preserve the original pair predicate with exact per-layer/net sweeps.
+def _rectangle_tree(items):
+    """Return a deterministic packed index over ``(original_index, rail)``."""
+    # Normalize once: all subsequent positions are local and dense.  The leaf
+    # values alone carry original rail identities back to the caller.
+    items = list(items)
+    indices = array("q", range(len(items)))
+    bounds = [array("q") for _ in range(4)]
+    ranges = [array("q") for _ in range(2)]
 
-    Same-net rectangles can never form a forbidden pair.  Partitioning first
-    prevents tens of thousands of source VDD/VSS rails from entering one
-    irrelevant active set.  Only x/y-overlapping different-net candidates are
-    compared.  The final pair key restores the original left-major ordering,
-    including the exact diagnostic text and overlap rectangle.
+    def build(begin, end):
+        number = len(ranges[0])
+        boxes = [items[index][1][4] for index in indices[begin:end]]
+        for values, value in zip(bounds, (min(box[0] for box in boxes),
+                                         min(box[1] for box in boxes),
+                                         max(box[2] for box in boxes),
+                                         max(box[3] for box in boxes))):
+            values.append(value)
+        ranges[0].append(begin)
+        ranges[1].append(end)
+        if end - begin <= 8:
+            return
+        xs = [box[0] + box[2] for box in boxes]
+        ys = [box[1] + box[3] for box in boxes]
+        axis = 1 if max(ys) - min(ys) > max(xs) - min(xs) else 0
+        middle = (begin + end) // 2
+        indices[begin:end] = array("q", sorted(
+            indices[begin:end],
+            key=lambda i: (items[i][1][4][axis] + items[i][1][4][axis + 2], i)))
+        build(begin, middle)
+        build(middle, end)
+
+    if items:
+        build(0, len(items))
+    originals = array("q", (index for index, _rail in items))
+    return array("q", (originals[i] for i in indices)), bounds, ranges
+
+
+def _reject_supply_short_pairs(rails):
+    """Reject the original first pair using an exact spatial index.
+
+    The net/layer partition and final original-index ordering are unchanged.
+    A packed rectangle tree replaces the exhaustive active-list enumeration;
+    every candidate still passes the same strict positive-area predicate.
     """
     groups = {}
     for index, rail in enumerate(rails):
@@ -153,26 +205,33 @@ def _reject_supply_short_pairs(rails):
                  if other[1] == name[1] for item in groups[other]]
         if not right:
             continue
-        ordered_left = sorted(left, key=lambda item: (item[1][4][0], item[0]))
-        ordered_right = sorted(right, key=lambda item: (item[1][4][0], item[0]))
-        active = []
-        cursor = 0
-        for left_index, rail in ordered_left:
+        indices, bounds, ranges = _rectangle_tree(right)
+        x_bounds, y_bounds = bounds[0], bounds[1]
+        x_end_bounds, y_end_bounds = bounds[2], bounds[3]
+        begins, ends = ranges
+        for left_index, rail in left:
             x0, y0, x1, y1 = rail[4]
-            while cursor < len(ordered_right) and ordered_right[cursor][1][4][0] < x1:
-                other_index, other = ordered_right[cursor]
-                heappush(active, (other[4][2], other_index))
-                cursor += 1
-            while active and active[0][0] <= x0:
-                heappop(active)
-            for _right, other_index in active:
-                other = rails[other_index][4]
-                overlap = (max(x0, other[0]), max(y0, other[1]),
-                           min(x1, other[2]), min(y1, other[3]))
-                if overlap[0] < overlap[2] and overlap[1] < overlap[3]:
-                    pair = tuple(sorted((left_index, other_index)))
-                    if best is None or pair < best:
-                        best = pair
+            stack = [0]
+            while stack:
+                current = stack.pop()
+                if (x_bounds[current] >= x1 or x_end_bounds[current] <= x0 or
+                        y_bounds[current] >= y1 or y_end_bounds[current] <= y0):
+                    continue
+                begin, end = begins[current], ends[current]
+                if end - begin <= 8:
+                    for position in range(begin, end):
+                        other_index = indices[position]
+                        other = rails[other_index][4]
+                        overlap = (max(x0, other[0]), max(y0, other[1]),
+                                   min(x1, other[2]), min(y1, other[3]))
+                        if overlap[0] < overlap[2] and overlap[1] < overlap[3]:
+                            pair = tuple(sorted((left_index, other_index)))
+                            if best is None or pair < best:
+                                best = pair
+                else:
+                    # Appending children in address order is deterministic;
+                    # final selection never depends on traversal order.
+                    stack.extend((current + 1, current + 2))
     if best is not None:
         left_index, other_index = best
         net, instance, pin, layer, box = rails[left_index]

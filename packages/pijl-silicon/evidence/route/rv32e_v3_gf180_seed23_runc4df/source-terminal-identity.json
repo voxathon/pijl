@@ -1,0 +1,28 @@
+{
+  "terminal_owners_in_signed_def": {
+    "('rv32e/445[0]', 'D')": [
+      "__place_q_feedback/rv32e/445[0]",
+      "__split/rv32e/49219/0"
+    ],
+    "('rv32e/445[0]', 'Q')": [
+      "__place_q_feedback/rv32e/445[0]",
+      "__port/rv32e/50035/0",
+      "__port/rv32e/50214/0",
+      "__split/rv32e/446/0"
+    ]
+  },
+  "source_placement_feedback": {
+    "name": "__place_q_feedback/rv32e/445[0]",
+    "connections": [
+      [
+        "rv32e/445[0]",
+        "D"
+      ],
+      [
+        "rv32e/445[0]",
+        "Q"
+      ]
+    ]
+  },
+  "source_net_count": 27141
+}
