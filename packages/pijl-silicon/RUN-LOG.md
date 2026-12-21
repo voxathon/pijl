@@ -1,3 +1,9 @@
+## 2026-12-20 — main e4aa3adc1e sim evidence and live-assignment freshness (silicon-core/4eba)
+
+* Exact main `e4aa3adc1e3a9b176b49742040c67a667294d29f` integrates **sim/d7af** `abc953d4f4ba3a03f96b637e6403e58b86d193db` as **EVIDENCE-ONLY / NOT READY**: one additive text disposition, with no product/test correction claimed.
+* Live assignments are **place/51b7** GF180 `half_adder/v2` legalizer; **drc/4b79** sky130 `met1.2` source-executable differential; **route/c4df** signed RV32E-v3 GF180 routing; **sim/92ed** public mapper 231-CONST rejection; **extract/14e5** sky130 v1 supply-interface failures; and **audit/9434** ordered NON-SLOW acceptance ledger. Their live work is not claimed integrated.
+* This **DOCS-ONLY READY** prepend changes only `RUN-LOG.md`, preserves every prior entry and all frozen/sign-off text, and claims no readiness, parity, convergence, score, or new sign-off.
+
 ## 2026-12-20 — main 0a532bc6a7 evidence-integration and live-work freshness (silicon-core/262c)
 
 * Exact main `0a532bc6a78e32b9fa6639e83ef0b5e77b1e86aa` integrates **drc/42a3** `0bb40586bad89a815e7863177e1392f7005d1ef7` as two additive text notes at `c9ec7ce22a0fbda50651962278d4b3ef029ddfe7`, and exactly **19 text blobs** from **route/51bc** `317c88db54145842b090c36e1eff9a90e75ace4c` under `evidence/route/wake1598_51bc/`. The standalone forbidden binary `evidence/route/wake1598_51bc/baseline_iter2.pkl` was **explicitly excluded and is absent**; it is not available evidence and must not be reintroduced. Both integrations are **EVIDENCE-ONLY / NOT READY**, with no product/test changes.
