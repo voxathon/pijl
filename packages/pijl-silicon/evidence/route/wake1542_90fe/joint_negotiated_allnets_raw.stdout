@@ -1,0 +1,11 @@
+{"baseline": true, "event": "control", "score": [4, 8, 0]}
+{"best": false, "event": "complete", "order": ["VPWR", "__port/half_adder/1/0"], "score": [4, 8, 0], "seconds": 1.884881254984066, "variant": 0}
+{"best": false, "event": "complete", "order": ["__port/half_adder/1/0", "VPWR"], "score": [8, 16, 0], "seconds": 1.9744763690396212, "variant": 0}
+{"best": false, "event": "complete", "order": ["VGND", "VPWR", "__port/half_adder/1/0", "__port/half_adder/2/0", "__port/half_adder/3/0", "__port/half_adder/4/0"], "score": [12, 24, 0], "seconds": 5.784466426994186, "variant": 0}
+{"best": false, "event": "complete", "order": ["VPWR", "VGND", "__port/half_adder/1/0", "__port/half_adder/2/0", "__port/half_adder/3/0", "__port/half_adder/4/0"], "score": [4, 8, 0], "seconds": 5.790120588964783, "variant": 0}
+{"best": false, "event": "complete", "order": ["__port/half_adder/1/0", "VGND", "VPWR", "__port/half_adder/2/0", "__port/half_adder/3/0", "__port/half_adder/4/0"], "score": [12, 24, 0], "seconds": 5.811697976954747, "variant": 0}
+{"best": false, "event": "complete", "order": ["__port/half_adder/2/0", "VGND", "VPWR", "__port/half_adder/1/0", "__port/half_adder/3/0", "__port/half_adder/4/0"], "score": [16, 32, 0], "seconds": 5.721135266008787, "variant": 0}
+{"best": false, "event": "complete", "order": ["__port/half_adder/3/0", "VGND", "VPWR", "__port/half_adder/1/0", "__port/half_adder/2/0", "__port/half_adder/4/0"], "score": [12, 24, 0], "seconds": 5.976023009978235, "variant": 0}
+{"best": false, "event": "complete", "order": ["__port/half_adder/4/0", "VGND", "VPWR", "__port/half_adder/1/0", "__port/half_adder/2/0", "__port/half_adder/3/0"], "score": [12, 24, 0], "seconds": 5.883771877968684, "variant": 0}
+{"best": false, "event": "complete", "order": ["__port/half_adder/4/0", "__port/half_adder/3/0", "__port/half_adder/2/0", "__port/half_adder/1/0", "VPWR", "VGND"], "score": [8, 16, 0], "seconds": 5.7901954769622535, "variant": 0}
+{"attempts": 9, "best": [4, 8, 0], "clean": 0, "complete": 9, "event": "summary", "max_attempts": 16, "orders": 9, "seconds": 45.27852969802916}
