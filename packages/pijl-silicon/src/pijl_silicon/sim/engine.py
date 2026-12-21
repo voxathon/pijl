@@ -579,7 +579,12 @@ class SwitchSimulator:
         converged = all(branch.converged for branch in branches)
         errors = sorted({branch.error for branch in branches if branch.error})
         outputs = {name: nodes[name].value for name in self._outputs}
-        snapshot = Snapshot(first.index, dict(first.inputs), outputs, nodes,
+        # Branch inputs are binary hypotheses, not the user's event history.
+        # Preserve an explicit primary X in the public snapshot rather than
+        # reporting whichever binary assignment happened to be enumerated
+        # first.  Node values above are still the merged branch results.
+        inputs = {name: logic(value) for name, value in drive.items()}
+        snapshot = Snapshot(first.index, inputs, outputs, nodes,
                             sum(branch.iterations for branch in branches),
                             converged, "; ".join(errors) or None)
         if converged:
