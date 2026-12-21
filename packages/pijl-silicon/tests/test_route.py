@@ -1912,3 +1912,81 @@ def test_supply_short_sweep_large_disjoint_case_returns():
               (0, index * 100, 10, index * 100 + 10))
              for index in range(2000)]
     _reject_supply_short_pairs(rails)
+
+
+def test_negotiated_source_access_emits_real_orthogonal_track_intersections():
+    """A source rectangle exposes exact track pairs, without changing hard mode."""
+    from pijl_silicon.route.geometry import pin_access
+    from pijl_silicon.route import RoutingLayer
+
+    layers = (
+        RoutingLayer("li1", 0, "VERTICAL", 0.46, 0.23, 0.17, 0.17),
+        RoutingLayer("met1", 1, "HORIZONTAL", 0.34, 0.17, 0.14, 0.14),
+        RoutingLayer("met2", 2, "VERTICAL", 0.46, 0.23, 0.14, 0.14),
+    )
+    rectangles = ((0, (640, 2150, 1300, 2630)),
+                  (1, (640, 2150, 1300, 2630)),
+                  (2, (640, 2150, 1300, 2630)))
+    ordinary = pin_access(rectangles, layers, 1000, Point)
+    source = pin_access(rectangles, layers, 1000, Point, source_tracks=True)
+    assert pin_access(rectangles, layers, 1000, Point,
+                      source_tracks=False) == ordinary
+    preferred = ({Point(0, x, 2390) for x in (690, 1150)} |
+                 {Point(1, 970, y) for y in (2210, 2550)} |
+                 {Point(2, x, 2390) for x in (690, 1150)})
+    intersections = {Point(layer, x, y)
+                     for layer, _box in rectangles
+                     for x in (690, 1150) for y in (2210, 2550)}
+    assert {a.point for a in ordinary} == preferred
+    assert {a.point for a in source} == preferred | intersections
+    assert len(source) == 18
+    assert [a.point for a in source] == sorted(a.point for a in source)
+    for access in source:
+        point = access.point
+        x0, y0, x1, y1 = access.box
+        assert x0 <= point.x <= x1 and y0 <= point.y <= y1
+        if point in intersections:
+            assert (point.x - 230) % 460 == 0
+            assert (point.y - 170) % 340 == 0
+    # The rejected generator had only one axis and therefore no pairs.
+    assert Point(1, 690, 2210) not in {a.point for a in ordinary}
+    assert Point(1, 690, 2210) in intersections
+
+
+def test_negotiated_source_access_reaches_iteration_and_final_gate_pin_access(monkeypatch):
+    """Public negotiated routing must activate real source access on every pass."""
+    routing = import_module("pijl_silicon.route")
+    geometry = import_module("pijl_silicon.route.geometry")
+    real_route_once = routing._route_once
+    real_pin_access = geometry.pin_access
+    pin_calls = []
+    route_calls = []
+
+    def checked_pin_access(*args, **kwargs):
+        pin_calls.append(kwargs.get("source_tracks"))
+        return real_pin_access(*args, **kwargs)
+
+    def checked_route_once(*args, **kwargs):
+        start = len(pin_calls)
+        result = real_route_once(*args, **kwargs)
+        # Do not accept a flag that stops at _route_once: each production pass
+        # must invoke the real helper with source_tracks=True.
+        assert kwargs.get("source_track_access") is True
+        assert pin_calls[start:] and all(pin_calls[start:])
+        route_calls.append({"only_net": kwargs.get("only_net"),
+                            "final_candidates": kwargs.get("final_candidates")})
+        return result
+
+    monkeypatch.setattr(geometry, "pin_access", checked_pin_access)
+    monkeypatch.setattr(routing, "_route_once", checked_route_once)
+    process = pdk.load("gf180mcu")
+    result = route(defio.parse(GF180_PLACED), process, negotiated=True,
+                   negotiated_force=True, negotiated_iterations=1)
+
+    assert result.metrics["routed_nets"] == 3
+    assert result.metrics["unrouted_nets"] == 0
+    assert [call["only_net"] for call in route_calls[:-1]] == ["n1", "VDD", "VSS"]
+    assert all(call["final_candidates"] is None for call in route_calls[:-1])
+    assert route_calls[-1]["only_net"] is None
+    assert route_calls[-1]["final_candidates"] is not None
+    assert pin_calls and all(flag is True for flag in pin_calls)

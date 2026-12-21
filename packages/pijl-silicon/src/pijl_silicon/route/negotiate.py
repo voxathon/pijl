@@ -438,7 +438,7 @@ def _candidate(net, points, via_defs, layers):
 def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
               reporter=None, history_factor=3.0, present_growth=1.4,
               physical_history_limit=None, resume_state=None,
-              state_reporter=None):
+              state_reporter=None, source_track_access=False):
     """All-net rip-up/reroute using the complete production terminal model."""
     from . import _route_once, _path_geometry, RouteError
     if max_iterations < 1 or max_iterations > 1000:
@@ -530,7 +530,8 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
                             if name != net.name}
             result = _route_once(doc, pdk, seed=seed,
                 negotiation_costs={net.name: costs[net.name]},
-                routing_cache=cache, soft_routes=other_shapes, only_net=net.name)
+                routing_cache=cache, soft_routes=other_shapes, only_net=net.name,
+                source_track_access=source_track_access)
             if len(result.nets) != 1:
                 raise RouteError("negotiated production route returned partial nets")
             if __import__("os").environ.get("PIJL_NEGOTIATION_NET_LEDGER"):
@@ -613,7 +614,8 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
             # Re-run the production hard route as an independent final gate;
             # no soft candidate is emitted merely because graph demand is 1.
             hard = _route_once(doc, pdk, seed=seed,
-                               final_candidates=candidates)
+                               final_candidates=candidates,
+                               source_track_access=source_track_access)
             return Result(doc, list(hard.nets), layers,
                           hard.metrics["wirelength_dbu"],
                           hard.metrics["via_count"], report)
