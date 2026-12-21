@@ -38,32 +38,10 @@ def _routed_supply_uses(library: GDSLibrary, top, pdk):
     return uses or None
 
 
-def _routed_primary_supply_aliases(pdk, cell: str, ports: tuple[str, ...]):
-    """Map physical primary-supply labels to logical VDD/VSS from Liberty."""
-    if pdk.name != "sky130" or not cell:
-        return {}
-    from ..pdk.cache import read_lib
-    document = read_lib(pdk.cell_lib_path)
-    model = next((item for item in document.cells if item.name == cell), None)
-    if model is None:
-        return {}
-    logical = {"primary_power": "VDD", "primary_ground": "VSS"}
-    aliases = {name: logical[pg.get("pg_type")]
-               for name, pg in model.pg_pins.items()
-               if name in ports and pg.get("pg_type") in logical}
-    if len(set(aliases.values())) != len(aliases):
-        raise ValueError(f"{cell}: duplicate logical primary supply aliases")
-    return aliases
-
-
 def extract_cmos(source, pdk, top):
     from .engine import Device, ExtractionError, ExtractionResult, _um, _um2, _label_net
 
     library = read(source) if not isinstance(source, GDSLibrary) else source
-    references = [element.sname for structure in library.structures
-                  if structure.name == top for element in structure.elements
-                  if element.kind == 10 and element.sname is not None]
-    routed_cell = references[0] if len(references) == 1 else ""
     declared_supplies = _routed_supply_uses(library, top, pdk)
     layout = convert_to_dbu(flatten_gds(library, top, include_text=True), Fraction(1000))
     sky = pdk.name == "sky130"
@@ -338,12 +316,10 @@ def extract_cmos(source, pdk, top):
                 ports += (_label_net(text.text),)
 
     wrapper_ports = ports
-    port_aliases = {}
-    if declared_supplies:
-        # Magic's flat standard-cell subcircuit uses one terminal for each
-        # source-declared supply USE.  Rebind only the four-terminal device
-        # view at this explicit one-cell routed boundary; do not short the
-        # physically separate well and routing-metal components above.
+    if declared_supplies and not sky:
+        # Keep the established non-sky130 wrapper behavior.  Sky130's installed
+        # cell sources instead declare separate rail and well terminals; LEF
+        # POWER/GROUND classes are not permission to short those physical nets.
         from dataclasses import replace
         physical_labels = labels_of(labels)
         binding = {}
@@ -365,15 +341,10 @@ def extract_cmos(source, pdk, top):
                         return rail
                 return terminal
             physical_wrapper_ports = tuple(port for port in ports if port not in bound_wells)
-            port_aliases = _routed_primary_supply_aliases(
-                pdk, routed_cell, physical_wrapper_ports)
-            def logical(terminal):
-                return port_aliases.get(bound(terminal), bound(terminal))
-            devices = [replace(device, terminals=tuple(logical(terminal)
+            devices = [replace(device, terminals=tuple(bound(terminal)
                                                        for terminal in device.terminals))
                        for device in devices]
-            wrapper_ports = tuple(port_aliases.get(port, port)
-                                  for port in physical_wrapper_ports)
+            wrapper_ports = physical_wrapper_ports
 
     nets = [{"name": names[net], "port": names[net] in all_labels,
              "labels": aliases.get(net, []),
@@ -389,11 +360,6 @@ def extract_cmos(source, pdk, top):
     report["model_note"] = report.pop("note")
     diagnostics["parasitics"] = report
     nets = [dict(net, capacitance_farad=capacitances[net["name"]]) for net in nets]
-    if port_aliases:
-        nets = [dict(net, name=port_aliases.get(net["name"], net["name"]),
-                     labels=sorted(set(port_aliases.get(label, label)
-                                       for label in net["labels"])))
-                for net in nets]
     result = ExtractionResult(layout.top, pdk.name, layout.dbu_per_um,
                               wrapper_ports, tuple(devices), tuple(nets), diagnostics)
     return result
