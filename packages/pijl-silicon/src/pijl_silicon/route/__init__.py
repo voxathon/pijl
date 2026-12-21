@@ -1335,7 +1335,7 @@ def _route_negotiated(placed, pdk, seed, iterations, reporter):
     result = negotiate(doc, pdk, seed, layers, _via_models(pdk, layers),
                        doc.units_per_micron, tuple(doc.die_area),
                        max_iterations=iterations, reporter=reporter,
-                       resume_state=resume_state)
+                       resume_state=resume_state, source_track_access=True)
     doc = copy.deepcopy(result.document)
     via_defs = _via_models(pdk, layers)
     for net in result.nets:

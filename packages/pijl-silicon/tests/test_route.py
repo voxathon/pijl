@@ -1887,3 +1887,42 @@ def test_negotiated_source_access_emits_real_orthogonal_track_intersections():
     # The rejected generator had only one axis and therefore no pairs.
     assert Point(1, 690, 2210) not in {a.point for a in ordinary}
     assert Point(1, 690, 2210) in intersections
+
+
+def test_negotiated_source_access_reaches_iteration_and_final_gate_pin_access(monkeypatch):
+    """Public negotiated routing must activate real source access on every pass."""
+    routing = import_module("pijl_silicon.route")
+    geometry = import_module("pijl_silicon.route.geometry")
+    real_route_once = routing._route_once
+    real_pin_access = geometry.pin_access
+    pin_calls = []
+    route_calls = []
+
+    def checked_pin_access(*args, **kwargs):
+        pin_calls.append(kwargs.get("source_tracks"))
+        return real_pin_access(*args, **kwargs)
+
+    def checked_route_once(*args, **kwargs):
+        start = len(pin_calls)
+        result = real_route_once(*args, **kwargs)
+        # Do not accept a flag that stops at _route_once: each production pass
+        # must invoke the real helper with source_tracks=True.
+        assert kwargs.get("source_track_access") is True
+        assert pin_calls[start:] and all(pin_calls[start:])
+        route_calls.append({"only_net": kwargs.get("only_net"),
+                            "final_candidates": kwargs.get("final_candidates")})
+        return result
+
+    monkeypatch.setattr(geometry, "pin_access", checked_pin_access)
+    monkeypatch.setattr(routing, "_route_once", checked_route_once)
+    process = pdk.load("gf180mcu")
+    result = route(defio.parse(GF180_PLACED), process, negotiated=True,
+                   negotiated_force=True, negotiated_iterations=1)
+
+    assert result.metrics["routed_nets"] == 3
+    assert result.metrics["unrouted_nets"] == 0
+    assert [call["only_net"] for call in route_calls[:-1]] == ["n1", "VDD", "VSS"]
+    assert all(call["final_candidates"] is None for call in route_calls[:-1])
+    assert route_calls[-1]["only_net"] is None
+    assert route_calls[-1]["final_candidates"] is not None
+    assert pin_calls and all(flag is True for flag in pin_calls)
