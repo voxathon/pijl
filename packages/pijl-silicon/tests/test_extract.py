@@ -18,6 +18,7 @@ from pijl_silicon.io.gds import read as read_gds
 
 
 INV = "gf180mcu_fd_sc_mcu7t5v0__inv_1"
+PACKAGE_ROOT = Path(__file__).resolve().parent.parent
 
 
 @pytest.mark.slow
@@ -118,7 +119,7 @@ def test_channel_well_ownership_requires_enclosure_not_edge_overlap():
     # Exercise the exact geometric predicate through a real XOR2: its three
     # NMOS channels at (1600,8180), (2520,8180), (3640,8180) all touch the
     # neighbouring AND2 nwell but are completely enclosed by the XOR2 pwell.
-    result = extract("oracle/wake635_physical_ladder/inputs/half_adder.v2.seed23.gds",
+    result = extract(str(PACKAGE_ROOT / "oracle/wake635_physical_ladder/inputs/half_adder.v2.seed23.gds"),
                      pdk.load("gf180mcu"), top="half_adder")
     assert [(d.model, d.width_um, d.length_um) for d in result.devices[:4]] == [
         ("nfet_05v0", 0.365, 0.6),
@@ -1596,7 +1597,7 @@ def test_magic_node_mapper_uses_exact_gf180_point_layer_and_preserves_partial_fa
     from pijl_silicon.place import place
     from pijl_silicon.place.defout import text as def_text
     from pijl_silicon.route import route_file
-    design = json.loads(Path("designs/inverter/v1/generic.json").read_text())
+    design = json.loads((PACKAGE_ROOT / "designs/inverter/v1/generic.json").read_text())
     placed = place(pdk, design, seed=0, iterations=0)
     document = defio.parse(def_text(placed))
     result = route_file(document, pdk, seed=0,
