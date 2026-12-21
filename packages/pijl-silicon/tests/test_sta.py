@@ -2199,8 +2199,11 @@ def test_sta036f_ihp_source_threshold_control_does_not_fit_30_70_references(tmp_
                for item in coupling) == 1
     assert sum("source_reference" in item for item in coupling) == 0
     assert aligned["alignment"] == {"excluded_supply_nets": ["VDD", "VSS"]}
+    # d9abf72440 deduplicates repeated traversal vertices and 74ead1f4a0
+    # orients physical RC edges from their roots.  The measured transient is
+    # unchanged; bind only the aligned-RC provenance to that corrected tree.
     assert hashlib.sha256((work / "aligned-rc.json").read_bytes()).hexdigest() == (
-        "df3c12e52620f81c3607d78858986991bbffa900132f3274142e9aed1e089a79")
+        "db437c8ed6d68f7b939f587a7f2483a40d6b0620630269109b6f60455326cb8e")
     expected = {
         "rise": (12.385898842698566, 19.402052423370606, 20.914665986300374),
         "fall": (9.206580149069607, 15.105748401065307, 15.750166913392077),
