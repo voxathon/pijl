@@ -1,0 +1,179 @@
+{
+  "analysis": "persistent-switch-history-not-analog-delay",
+  "cell": "gf180mcu_fd_sc_mcu7t5v0__bufz_1",
+  "event_period_s": 1e-07,
+  "family": "gf180mcu",
+  "inputs": [
+    "EN",
+    "I"
+  ],
+  "measured": [
+    {
+      "converged": true,
+      "error": null,
+      "index": 0,
+      "inputs": {
+        "EN": "1",
+        "I": "1"
+      },
+      "observed": {
+        "NEN": {
+          "source": "driven",
+          "strength": 600000.0,
+          "value": "0"
+        },
+        "NI_N": {
+          "source": "driven",
+          "strength": 600000.0,
+          "value": "0"
+        },
+        "NI_P": {
+          "source": "driven",
+          "strength": 600000.0,
+          "value": "0"
+        },
+        "Z": {
+          "source": "driven",
+          "strength": 1000000.0,
+          "value": "1"
+        }
+      },
+      "samples": [
+        {
+          "time_s": 8e-08
+        }
+      ]
+    },
+    {
+      "converged": true,
+      "error": null,
+      "index": 1,
+      "inputs": {
+        "EN": "0",
+        "I": "1"
+      },
+      "observed": {
+        "NEN": {
+          "source": "driven",
+          "strength": 1000000.0,
+          "value": "1"
+        },
+        "NI_N": {
+          "source": "driven",
+          "strength": 600000.0,
+          "value": "0"
+        },
+        "NI_P": {
+          "source": "driven",
+          "strength": 1000000.0,
+          "value": "1"
+        },
+        "Z": {
+          "source": "floating",
+          "strength": 0.0,
+          "value": "Z"
+        }
+      },
+      "samples": [
+        {
+          "time_s": 1.8e-07
+        }
+      ]
+    },
+    {
+      "converged": true,
+      "error": null,
+      "index": 2,
+      "inputs": {
+        "EN": "0",
+        "I": "0"
+      },
+      "observed": {
+        "NEN": {
+          "source": "driven",
+          "strength": 1000000.0,
+          "value": "1"
+        },
+        "NI_N": {
+          "source": "driven",
+          "strength": 600000.0,
+          "value": "0"
+        },
+        "NI_P": {
+          "source": "driven",
+          "strength": 1000000.0,
+          "value": "1"
+        },
+        "Z": {
+          "source": "floating",
+          "strength": 0.0,
+          "value": "Z"
+        }
+      },
+      "samples": [
+        {
+          "time_s": 2.7999999999999997e-07
+        }
+      ]
+    },
+    {
+      "converged": true,
+      "error": null,
+      "index": 3,
+      "inputs": {
+        "EN": "0",
+        "I": "1"
+      },
+      "observed": {
+        "NEN": {
+          "source": "driven",
+          "strength": 1000000.0,
+          "value": "1"
+        },
+        "NI_N": {
+          "source": "driven",
+          "strength": 600000.0,
+          "value": "0"
+        },
+        "NI_P": {
+          "source": "driven",
+          "strength": 1000000.0,
+          "value": "1"
+        },
+        "Z": {
+          "source": "floating",
+          "strength": 0.0,
+          "value": "Z"
+        }
+      },
+      "samples": [
+        {
+          "time_s": 3.7999999999999996e-07
+        }
+      ]
+    }
+  ],
+  "observations": [
+    {
+      "label": "Z",
+      "node": "Z"
+    },
+    {
+      "label": "NEN",
+      "node": "XDUT.NEN"
+    },
+    {
+      "label": "NI_N",
+      "node": "XDUT.NI_N"
+    },
+    {
+      "label": "NI_P",
+      "node": "XDUT.NI_P"
+    }
+  ],
+  "ok": true,
+  "sample_offsets_s": [
+    8e-08
+  ],
+  "schema": "pijl-silicon-sequential-events/1"
+}

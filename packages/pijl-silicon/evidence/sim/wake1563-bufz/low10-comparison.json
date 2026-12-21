@@ -1,0 +1,197 @@
+{
+  "all_levels_match": false,
+  "analysis": "settled-levels-only-not-delay-or-analog-power-up-agreement",
+  "cell": "gf180mcu_fd_sc_mcu7t5v0__bufz_1",
+  "family": "gf180mcu",
+  "measured": [
+    {
+      "converged": true,
+      "error": null,
+      "index": 0,
+      "inputs": {
+        "EN": "1",
+        "I": "0"
+      },
+      "observations": {
+        "Z": [
+          {
+            "matches": true,
+            "reference_level": "0",
+            "reference_volts": 1.079166e-08,
+            "switch": "0",
+            "time_s": 8e-09
+          }
+        ]
+      }
+    },
+    {
+      "converged": true,
+      "error": null,
+      "index": 1,
+      "inputs": {
+        "EN": "0",
+        "I": "0"
+      },
+      "observations": {
+        "Z": [
+          {
+            "matches": false,
+            "reference_level": "0",
+            "reference_volts": 0.02474772,
+            "switch": "Z",
+            "time_s": 1.8000000000000002e-08
+          }
+        ]
+      }
+    },
+    {
+      "converged": true,
+      "error": null,
+      "index": 2,
+      "inputs": {
+        "EN": "0",
+        "I": "1"
+      },
+      "observations": {
+        "Z": [
+          {
+            "matches": false,
+            "reference_level": "0",
+            "reference_volts": 0.02552166,
+            "switch": "Z",
+            "time_s": 2.8e-08
+          }
+        ]
+      }
+    },
+    {
+      "converged": true,
+      "error": null,
+      "index": 3,
+      "inputs": {
+        "EN": "0",
+        "I": "0"
+      },
+      "observations": {
+        "Z": [
+          {
+            "matches": false,
+            "reference_level": "0",
+            "reference_volts": 0.02554121,
+            "switch": "Z",
+            "time_s": 3.8e-08
+          }
+        ]
+      }
+    },
+    {
+      "converged": true,
+      "error": null,
+      "index": 4,
+      "inputs": {
+        "EN": "1",
+        "I": "0"
+      },
+      "observations": {
+        "Z": [
+          {
+            "matches": true,
+            "reference_level": "0",
+            "reference_volts": 0.0007400889,
+            "switch": "0",
+            "time_s": 4.8e-08
+          }
+        ]
+      }
+    },
+    {
+      "converged": true,
+      "error": null,
+      "index": 5,
+      "inputs": {
+        "EN": "0",
+        "I": "0"
+      },
+      "observations": {
+        "Z": [
+          {
+            "matches": false,
+            "reference_level": "0",
+            "reference_volts": 0.02577332,
+            "switch": "Z",
+            "time_s": 5.7999999999999997e-08
+          }
+        ]
+      }
+    },
+    {
+      "converged": true,
+      "error": null,
+      "index": 6,
+      "inputs": {
+        "EN": "0",
+        "I": "1"
+      },
+      "observations": {
+        "Z": [
+          {
+            "matches": false,
+            "reference_level": "0",
+            "reference_volts": 0.02654613,
+            "switch": "Z",
+            "time_s": 6.800000000000001e-08
+          }
+        ]
+      }
+    }
+  ],
+  "mismatch_count": 5,
+  "mismatches": [
+    {
+      "event": 1,
+      "pin": "Z",
+      "reference_level": "0",
+      "reference_volts": 0.02474772,
+      "switch": "Z",
+      "time_s": 1.8000000000000002e-08
+    },
+    {
+      "event": 2,
+      "pin": "Z",
+      "reference_level": "0",
+      "reference_volts": 0.02552166,
+      "switch": "Z",
+      "time_s": 2.8e-08
+    },
+    {
+      "event": 3,
+      "pin": "Z",
+      "reference_level": "0",
+      "reference_volts": 0.02554121,
+      "switch": "Z",
+      "time_s": 3.8e-08
+    },
+    {
+      "event": 5,
+      "pin": "Z",
+      "reference_level": "0",
+      "reference_volts": 0.02577332,
+      "switch": "Z",
+      "time_s": 5.7999999999999997e-08
+    },
+    {
+      "event": 6,
+      "pin": "Z",
+      "reference_level": "0",
+      "reference_volts": 0.02654613,
+      "switch": "Z",
+      "time_s": 6.800000000000001e-08
+    }
+  ],
+  "sample_count": 7,
+  "schema": "pijl-silicon-independent-transient-level-comparison/1",
+  "thresholds_volts": {
+    "high_above": 1.44,
+    "low_below": 0.36
+  }
+}

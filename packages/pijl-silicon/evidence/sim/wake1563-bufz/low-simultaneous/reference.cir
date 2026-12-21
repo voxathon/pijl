@@ -1,0 +1,38 @@
+* independent ngspice gf180mcu gf180mcu_fd_sc_mcu7t5v0__bufz_1 persistent transient observations
+* ordinary operating-point initialization; no uic or supplied .ic
+* settled logic samples only, not delay or waveform agreement
+.include /opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/ngspice/design.ngspice
+.lib /opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/ngspice/sm141064.ngspice typical
+.include /opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice
+XDUT EN I Z VDD VNW VPW VSS gf180mcu_fd_sc_mcu7t5v0__bufz_1
+VVDD VDD 0 1.8
+VVNW VNW 0 1.8
+VVPW VPW 0 0
+VVSS VSS 0 0
+VEN EN 0 PWL(0 1.8 9.9999999999999995e-08 1.8 1.00001e-07 0 2.9999999999999999e-07 0)
+VI I 0 PWL(0 0 9.9999999999999995e-08 0 1.00001e-07 1.8 1.9999999999999999e-07 1.8 2.0000099999999999e-07 0 2.9999999999999999e-07 0)
+.tran 5.0000000000000001e-09 2.9999999999999999e-07 0 5.0000000000000001e-09
+.control
+set noaskquit
+run
+echo SEQ_0_0_BEGIN
+meas tran M_0_0_0 FIND v(Z) AT=8.0000000000000002e-08
+meas tran M_0_0_1 FIND v(XDUT.NEN) AT=8.0000000000000002e-08
+meas tran M_0_0_2 FIND v(XDUT.NI_N) AT=8.0000000000000002e-08
+meas tran M_0_0_3 FIND v(XDUT.NI_P) AT=8.0000000000000002e-08
+echo SEQ_0_0_END
+echo SEQ_1_0_BEGIN
+meas tran M_1_0_0 FIND v(Z) AT=1.8e-07
+meas tran M_1_0_1 FIND v(XDUT.NEN) AT=1.8e-07
+meas tran M_1_0_2 FIND v(XDUT.NI_N) AT=1.8e-07
+meas tran M_1_0_3 FIND v(XDUT.NI_P) AT=1.8e-07
+echo SEQ_1_0_END
+echo SEQ_2_0_BEGIN
+meas tran M_2_0_0 FIND v(Z) AT=2.7999999999999997e-07
+meas tran M_2_0_1 FIND v(XDUT.NEN) AT=2.7999999999999997e-07
+meas tran M_2_0_2 FIND v(XDUT.NI_N) AT=2.7999999999999997e-07
+meas tran M_2_0_3 FIND v(XDUT.NI_P) AT=2.7999999999999997e-07
+echo SEQ_2_0_END
+quit
+.endc
+.end
