@@ -1849,3 +1849,41 @@ def test_final_gate_complete_set_rejects_coincident_foreign_metal1_candidates():
     with pytest.raises(RouteError, match="emitted-geometry.*metal1_A"):
         validate_candidates([first, second], layers, {}, 1000, die, [],
                             {"metal1_A": [], "metal1_B": []}, {})
+
+def test_negotiated_source_access_emits_real_orthogonal_track_intersections():
+    """A source rectangle exposes exact track pairs, without changing hard mode."""
+    from pijl_silicon.route.geometry import pin_access
+    from pijl_silicon.route import RoutingLayer
+
+    layers = (
+        RoutingLayer("li1", 0, "VERTICAL", 0.46, 0.23, 0.17, 0.17),
+        RoutingLayer("met1", 1, "HORIZONTAL", 0.34, 0.17, 0.14, 0.14),
+        RoutingLayer("met2", 2, "VERTICAL", 0.46, 0.23, 0.14, 0.14),
+    )
+    rectangles = ((0, (640, 2150, 1300, 2630)),
+                  (1, (640, 2150, 1300, 2630)),
+                  (2, (640, 2150, 1300, 2630)))
+    ordinary = pin_access(rectangles, layers, 1000, Point)
+    source = pin_access(rectangles, layers, 1000, Point, source_tracks=True)
+    assert pin_access(rectangles, layers, 1000, Point,
+                      source_tracks=False) == ordinary
+    preferred = ({Point(0, x, 2390) for x in (690, 1150)} |
+                 {Point(1, 970, y) for y in (2210, 2550)} |
+                 {Point(2, x, 2390) for x in (690, 1150)})
+    intersections = {Point(layer, x, y)
+                     for layer, _box in rectangles
+                     for x in (690, 1150) for y in (2210, 2550)}
+    assert {a.point for a in ordinary} == preferred
+    assert {a.point for a in source} == preferred | intersections
+    assert len(source) == 18
+    assert [a.point for a in source] == sorted(a.point for a in source)
+    for access in source:
+        point = access.point
+        x0, y0, x1, y1 = access.box
+        assert x0 <= point.x <= x1 and y0 <= point.y <= y1
+        if point in intersections:
+            assert (point.x - 230) % 460 == 0
+            assert (point.y - 170) % 340 == 0
+    # The rejected generator had only one axis and therefore no pairs.
+    assert Point(1, 690, 2210) not in {a.point for a in ordinary}
+    assert Point(1, 690, 2210) in intersections

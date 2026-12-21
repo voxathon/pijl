@@ -438,7 +438,7 @@ def _candidate(net, points, via_defs, layers):
 def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
               reporter=None, history_factor=3.0, present_growth=1.4,
               physical_history_limit=None, resume_state=None,
-              state_reporter=None):
+              state_reporter=None, source_track_access=False):
     """All-net rip-up/reroute using the complete production terminal model."""
     from . import _route_once, _path_geometry, RouteError
     if max_iterations < 1 or max_iterations > 1000:
