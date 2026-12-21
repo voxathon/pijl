@@ -1588,6 +1588,12 @@ class DerivedLayerResolver:
                 elif name in self.definitions or name in self.magic_type_names:
                     result[name] = tuple(tuple(map(int, rect))
                                          for rect in parse_rects(self.evaluate(name)))
+                elif name in self.contacts and other_selector:
+                    # A contact alias may have no standalone CIF declaration.
+                    # Its selector()/m1 image is still the installed raw cut,
+                    # retained as the metal-plane tile used by DRC spacing.
+                    result[name] = tuple(tuple(map(int, rect))
+                                         for rect in parse_rects(self.selector(name + "/m1")))
         return result
 
     def resolve_deck(self, deck: Any, *, allow_unused: bool = False) -> DrcLayerMapping:
