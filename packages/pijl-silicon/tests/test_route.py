@@ -1006,7 +1006,7 @@ def test_seed_rotated_path_root_is_first_reported_terminal(family, version):
     from pijl_silicon.place import place
     from pijl_silicon.route import _top_pin_geometry
     silicon_pdk = pdk.load(family)
-    design = json.loads((Path("designs") / "nand2" / version).read_text())
+    design = json.loads((Path(__file__).parents[1] / "designs" / "nand2" / version).read_text())
     placed = place(silicon_pdk, design, seed=23, iterations=0).def_document()
     result = route(placed, silicon_pdk, seed=23)
     for net in result.nets:
@@ -1024,7 +1024,7 @@ def test_gf180_nand2_seeded_path_root_strict_gds_rc():
     from pijl_silicon.route.gds import write_routed_gds
     from pijl_silicon.extract.rc import extract_routed_rc
     silicon_pdk = pdk.load("gf180mcu")
-    design = json.loads((Path("designs") / "nand2/v2/gf180mcu.json").read_text())
+    design = json.loads((Path(__file__).parents[1] / "designs/nand2/v2/gf180mcu.json").read_text())
     placed = place(silicon_pdk, design, seed=23, iterations=0).def_document()
     result = route(placed, silicon_pdk, seed=23)
     net = next(net for net in result.nets if net.name == "__port/nand2/1/0")
@@ -1489,7 +1489,7 @@ def test_sky130_composite_supply_uses_exact_source_access_witness():
     from pijl_silicon.route.geometry import source_access_geometry
 
     process = pdk.load("sky130")
-    design = json.loads(Path("designs/inverter/v2/sky130.json").read_text())
+    design = json.loads((Path(__file__).parents[1] / "designs/inverter/v2/sky130.json").read_text())
     document = place(process, design, seed=0, iterations=0).def_document()
     layers = _layer_models(process)
     macros = _macro_geometry(process)
@@ -1523,7 +1523,7 @@ def test_sky130_composite_supply_rejects_missing_or_mislabeled_source(monkeypatc
     from pijl_silicon.route.geometry import source_access_geometry
 
     process = pdk.load("sky130")
-    design = json.loads(Path("designs/inverter/v2/sky130.json").read_text())
+    design = json.loads((Path(__file__).parents[1] / "designs/inverter/v2/sky130.json").read_text())
     document = place(process, design, seed=0, iterations=0).def_document()
     original = gds.flatten_gds(gds.read(process.cell_gds_path),
                                "sky130_fd_sc_hd__inv_1", include_text=True)
@@ -1745,7 +1745,7 @@ def test_negotiated_resume_state_restores_complete_deterministic_inputs():
     from pijl_silicon.route import _layer_models, _via_models
     from pijl_silicon.route.negotiate import _track_axes, negotiate
     layers = _layer_models(silicon_pdk)
-    design = json.loads((Path("designs") / "inverter/v2/gf180mcu.json").read_text())
+    design = json.loads((Path(__file__).parents[1] / "designs/inverter/v2/gf180mcu.json").read_text())
     placed = place(silicon_pdk, design, seed=23, iterations=0).def_document()
     vias = _via_models(silicon_pdk, layers)
     unit = placed.units_per_micron
@@ -1775,7 +1775,7 @@ def test_negotiation_file_checkpoint_runs_without_python_reporter(tmp_path, monk
     from pijl_silicon.route import route
 
     silicon_pdk = pdk.load("gf180mcu")
-    design = json.loads((Path("designs") / "half_adder/v2/gf180mcu.json").read_text())
+    design = json.loads((Path(__file__).parents[1] / "designs/half_adder/v2/gf180mcu.json").read_text())
     placed = place(silicon_pdk, design, seed=23, iterations=0).def_document()
     state = tmp_path / "negotiated.pkl"
     monkeypatch.setenv("PIJL_NEGOTIATION_STATE", str(state))
