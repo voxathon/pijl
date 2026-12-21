@@ -2675,3 +2675,17 @@ def test_evidence_only_20261220_e262_bounded_forward_transport_not_ready():
 # five Magic boxes; met1.6 remains the exact five boxes, both on 8e828cf0ba.
 # The maximal-partition successor must transport distinct contact residues and
 # model all same-plane identities plus TT_SPACE before applying FORWARD masks.
+
+# 2026-12-20 bounded DRCbasic continuation, NOT READY.  Do not mistake the
+# earlier source-tile experiment for Magic's touching_ok cookie construction.
+# Installed Magic 8.3.715 drcMaskSpacing uses setR = ~set1 & ~set2 for the
+# edge residue, target masks plane\\set2 (forward) and plane\\set1 (reverse),
+# and adds reverse+BOTHCORNERS cookies when the sets differ.  DRCbasic then
+# clips each maximal target tile to the edge/corner-extended search rectangle.
+# A local paired-paint prototype incorrectly generated 44 met1.2 boxes on the
+# cached sky130 routed inverter; it was restored, not weakened or filtered to
+# match.  Preserved control remains pijl met1.2=[] against Magic's exact five
+# [1680,4335,1895,4440], [1755,4335,1895,4440], [1680,4505,1695,4580],
+# [1695,4505,1755,4580], [1680,4475,1755,4505]; met1.6 is exactly five.
+# Next implementation must materialize TT_SPACE/plane-residue edges and the
+# four directed cookies, not paired-paint edges or contact-as-metal aliases.
