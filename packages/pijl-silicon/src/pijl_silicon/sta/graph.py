@@ -853,6 +853,7 @@ class _Engine:
             "setup_endpoint_coverage": setup_coverage,
             "timing_assumptions": {
                 "corner_analysis": "nominal_single_corner_no_min_max_derating",
+                "output_slew_measurement": self.library.output_slew_measurement(),
                 "hold_clock_model": "zero_cycle_same_edge_zero_skew_zero_uncertainty",
                 "conditional_arcs": "included_without_boolean_evaluation",
                 "coupling": ("2*abs(C) at each endpoint for conservative opposite switching; aggressor windows, direction correlation and crosstalk waveforms are not resolved"

@@ -315,8 +315,30 @@ class TimingLibrary:
                 return _finite(value, f"{cell}.{pin} {transition}_capacitance") * self.capacitance_unit_f
         return self.pin_capacitance(cell, pin)
 
+    def output_slew_measurement(self) -> dict[str, object]:
+        """Describe the source-declared physical output-slew measurement.
+
+        Liberty transition tables are not universally characterized at 30/70.
+        For example, gf180mcu declares 30/70 and a 0.5 derate while IHP
+        declares 20/80 and a unit derate.  Callers must compare ``slew_s`` in
+        this domain rather than applying another PDK's measurement convention.
+        """
+        lower = _finite(self.thresholds.get("slew_lower_threshold_pct_rise"),
+                        "slew_lower_threshold_pct_rise")
+        upper = _finite(self.thresholds.get("slew_upper_threshold_pct_rise"),
+                        "slew_upper_threshold_pct_rise")
+        derate = _finite(self.thresholds.get("slew_derate_from_library"),
+                         "slew_derate_from_library")
+        if not 0.0 < lower < upper < 100.0:
+            raise TimingError("invalid Liberty output slew thresholds")
+        if not 0.0 < derate <= 1.0:
+            raise TimingError("slew_derate_from_library must be in (0, 1]")
+        return {"domain": "liberty_declared", "lower_pct": lower,
+                "upper_pct": upper, "slew_derate_from_library": derate,
+                "equation": "output_slew_s = transition_table_s * slew_derate_from_library"}
+
     def output_slew_s(self, transition_table_value_s: float) -> float:
-        """Convert a Liberty transition-table value to physical 30--70% slew.
+        """Convert a table value to the library's declared physical slew.
 
         Table indices and constraint lookups remain in Liberty's normalized
         transition domain.  Only cell output/pin reports use this conversion;
