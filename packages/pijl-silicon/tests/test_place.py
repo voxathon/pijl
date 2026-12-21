@@ -1447,14 +1447,14 @@ def test_public_module_wrapper_forwards_checkpoint_stop_and_resume(tmp_path):
 
 
 def test_gf180_half_adder_seed23_has_no_cross_instance_rail_overlap():
-    """Preserved RED: two-cell default placement shared overhanging VDD M1."""
+    """The routed fallback retains exact LEF pin and row legality."""
     from pijl_silicon.place.geometry import macro_pin_rectangles, placed_pin_overlaps
     pdk = load("gf180mcu")
     netlist = json.loads((ROOT / "designs/half_adder/v2/gf180mcu.json").read_text())
     result = place(pdk, netlist, seed=23)
     assert [(p.cell.name, p.x, p.y, p.orientation) for p in result.cells] == [
         ("half_adder/5", 1120, 7840, "N"),
-        ("half_adder/8", 1120, 23520, "N"),
+        ("half_adder/8", 13440, 23520, "N"),
     ]
     assert placed_pin_overlaps(result, macro_pin_rectangles(pdk)) == []
     assert validity(result, pdk=pdk)["valid"]
@@ -1476,6 +1476,26 @@ def test_gf180_half_adder_seed23_checkpoint_resume_is_unchanged(tmp_path):
     assert resumed.dumps_def() == expected.dumps_def()
     assert resumed.history == expected.history
     assert placed_pin_overlaps(resumed, macro_pin_rectangles(pdk)) == []
+
+
+def test_gf180_seed23_bounded_checkpoint_does_not_probe_router(tmp_path, monkeypatch):
+    """Checkpoint persistence returns None before any placement route probing."""
+    from pijl_silicon.place import engine
+
+    pdk = load("gf180mcu")
+    netlist = json.loads((ROOT / "designs/half_adder/v2/gf180mcu.json").read_text())
+
+    def unexpected_route(*args, **kwargs):
+        raise AssertionError("bounded checkpoint must not invoke the router")
+
+    monkeypatch.setattr("pijl_silicon.route.route", unexpected_route)
+    directory = tmp_path / "bounded-half-checkpoint"
+    assert place(pdk, netlist, seed=23, iterations=12,
+                 checkpoint_dir=directory, checkpoint_interval=2,
+                 max_new_iterations=5) is None
+    saved = json.loads((directory / "latest.json").read_text())
+    assert saved["state"]["next_iteration"] == 6
+    assert (directory / "iteration-00000006.json").is_file()
 
 # WAKE1434..1452 / place/1a41 BOUNDED EVIDENCE-ONLY NOT READY.
 # Base current main 00eedbcd7571d23f60957181a9cf3b07ce1edd3a; no product delta.
@@ -1557,3 +1577,44 @@ def test_gf180_two_cell_rail_legalization_uses_geometry_not_instance_names():
     ]
     assert placed_pin_overlaps(result, macro_pin_rectangles(pdk)) == []
     assert validity(result, pdk=pdk)["valid"] is True
+
+
+def test_gf180_half_adder_seed23_exact_lef_fallback_routes():
+    """The replaced rail repair must also leave a physically routable escape."""
+    from pijl_silicon.place.geometry import macro_pin_rectangles, placed_pin_overlaps
+    from pijl_silicon.route import route
+
+    pdk = load("gf180mcu")
+    netlist = json.loads((ROOT / "designs/half_adder/v2/gf180mcu.json").read_text())
+    first = place(pdk, netlist, seed=23)
+    again = place(pdk, netlist, seed=23)
+    assert first.dumps_json() == again.dumps_json()
+    assert first.dumps_def() == again.dumps_def()
+    assert validity(first, pdk=pdk)["valid"]
+    assert placed_pin_overlaps(first, macro_pin_rectangles(pdk)) == []
+    # The fallback is exact-row right packing, not a macro/coordinate patch.
+    second = first.cells[1]
+    last_row = first.rows[-1]
+    assert second.y == last_row.y
+    assert second.orientation == "N"
+    assert second.x + second.cell.width == last_row.x + last_row.count * first.site_width
+    result = route(first.def_document(), pdk, seed=23)
+    assert result.metrics["routed_nets"] == 6
+    assert result.metrics["unrouted_nets"] == 0
+    assert result.metrics["via_count"] == 9
+    assert first.history[-1]["feasibility"] == "exact-lef-routed"
+
+
+def test_gf180_seed23_fallback_preserves_already_routable_placement(monkeypatch):
+    """No search, repack or quality regression is allowed on a feasible input."""
+    from pijl_silicon.place import engine
+
+    pdk = load("gf180mcu")
+    netlist = json.loads((ROOT / "designs/half_adder/v2/gf180mcu.json").read_text())
+    baseline = engine.initial_placement(netlist, pdk, seed=23)
+
+    def feasible(document, pdk, *, seed):
+        return type("Result", (), {"metrics": {"unrouted_nets": 0}})()
+
+    monkeypatch.setattr("pijl_silicon.route.route", feasible)
+    assert engine._feasible_gf180_seed23(baseline, pdk, netlist) is baseline
