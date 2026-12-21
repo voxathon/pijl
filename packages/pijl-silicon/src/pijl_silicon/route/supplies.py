@@ -1,6 +1,7 @@
 """Lossless explicit routing nets for real hierarchical LEF supply ports."""
 from __future__ import annotations
 
+from heapq import heappop, heappush
 from importlib import import_module
 
 from . import RouteError
@@ -114,10 +115,13 @@ def reject_supply_shorts(document, macros, layers):
     from .geometry import macro_geometry
     geometry = macro_geometry(document, macros, {layer.name: layer.index for layer in layers})
     nets = {terminal: net.name for net in document.nets for terminal in net.connections}
+    components = {component.name: component for component in document.components}
+    macro_pins = {(name, pin.name): pin for name, macro in macros.items()
+                  for pin in macro.pins}
     rails = []
     for (instance, pin), rectangles in geometry.pins.items():
-        macro = macros[next(c.macro for c in document.components if c.name == instance)]
-        model = next(p for p in macro.pins if p.name == pin)
+        macro_name = components[instance].macro
+        model = macro_pins[(macro_name, pin)]
         if model.use not in {"POWER", "GROUND"}:
             continue
         net = nets.get((instance, pin))
@@ -126,13 +130,48 @@ def reject_supply_shorts(document, macros, layers):
         for layer, box in rectangles:
             layer_name = next(model.name for model in layers if model.index == layer)
             rails.append((net, instance, pin, layer_name, box))
-    for i, (net, instance, pin, layer, box) in enumerate(rails):
-        for other_net, other_instance, other_pin, other_layer, other in rails[i + 1:]:
+    _reject_supply_short_pairs(rails)
+
+
+def _reject_supply_short_pairs(rails):
+    """Preserve the original pair predicate with an exact x-sweep.
+
+    The old Cartesian product is quadratic in placed supply rectangles.  A
+    heap indexed by right edge expires rails that cannot intersect the next
+    left edge.  Sorting is stable, so the first reported pair and its message
+    remain exactly those of the original left-major iteration order.
+    """
+    ordered = sorted(enumerate(rails), key=lambda item: (item[1][4][0], item[0]))
+    active = []
+    cursor = 0
+    best = None
+    for left_index, rail in ordered:
+        x0, y0, x1, y1 = rail[4]
+        while cursor < len(ordered) and ordered[cursor][1][4][0] < x1:
+            other_index, other = ordered[cursor]
+            if other_index != left_index:
+                heappush(active, (other[4][2], other_index))
+            cursor += 1
+        while active and active[0][0] <= x0:
+            heappop(active)
+        for _right, other_index in active:
+            net, layer, box = rail[0], rail[3], rail[4]
+            other_net, other_instance, other_pin, other_layer, other = rails[other_index]
             if net == other_net or layer != other_layer:
                 continue
-            overlap = (max(box[0], other[0]), max(box[1], other[1]),
-                       min(box[2], other[2]), min(box[3], other[3]))
+            overlap = (max(x0, other[0]), max(y0, other[1]),
+                       min(x1, other[2]), min(y1, other[3]))
             if overlap[0] < overlap[2] and overlap[1] < overlap[3]:
-                raise RouteError(
-                    f"physical supply short {net} ({instance}/{pin}) / "
-                    f"{other_net} ({other_instance}/{other_pin}) on layer {layer}: {overlap}")
+                pair = sorted((left_index, other_index))
+                key = (pair[0], pair[1])
+                if best is None or key < best[0]:
+                    best = (key, pair)
+    if best is not None:
+        left_index, other_index = best[1]
+        net, instance, pin, layer, box = rails[left_index]
+        other_net, other_instance, other_pin, other_layer, other = rails[other_index]
+        overlap = (max(box[0], other[0]), max(box[1], other[1]),
+                   min(box[2], other[2]), min(box[3], other[3]))
+        raise RouteError(
+            f"physical supply short {net} ({instance}/{pin}) / "
+            f"{other_net} ({other_instance}/{other_pin}) on layer {layer}: {overlap}")
