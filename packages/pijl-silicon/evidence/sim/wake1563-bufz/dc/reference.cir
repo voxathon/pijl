@@ -1,0 +1,39 @@
+* independent ngspice gf180mcu gf180mcu_fd_sc_mcu7t5v0__bufz_1 real-cell DC reference
+* independent operating points only; not sequential/dynamic truth
+.include /opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/ngspice/design.ngspice
+.lib /opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/ngspice/sm141064.ngspice typical
+.include /opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice
+XDUT EN I Z VDD VNW VPW VSS gf180mcu_fd_sc_mcu7t5v0__bufz_1
+VVDD VDD 0 1.8
+VVNW VNW 0 1.8
+VVPW VPW 0 0
+VVSS VSS 0 0
+VEN EN 0 0
+VI I 0 0
+.control
+set noaskquit
+alter @VEN[dc]=0
+alter @VI[dc]=0
+op
+echo CELLDC_0_BEGIN
+print v(EN)
+print v(I)
+print v(Z)
+print v(XDUT.NEN)
+print v(XDUT.NI_N)
+print v(XDUT.NI_P)
+echo CELLDC_0_END
+alter @VEN[dc]=0
+alter @VI[dc]=1.8
+op
+echo CELLDC_1_BEGIN
+print v(EN)
+print v(I)
+print v(Z)
+print v(XDUT.NEN)
+print v(XDUT.NI_N)
+print v(XDUT.NI_P)
+echo CELLDC_1_END
+quit
+.endc
+.end

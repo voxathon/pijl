@@ -1,0 +1,9 @@
+{
+  "command": [
+    "ngspice",
+    "-b",
+    "/tmp/pijl-transient-15wg2lcb/reference.cir"
+  ],
+  "cwd": "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/ngspice",
+  "timeout_s": 240.0
+}

@@ -1,0 +1,98 @@
+{
+  "all_levels_match": false,
+  "analysis": "bounded-dc-level-only-not-sequential-switch-or-irsim-agreement",
+  "cell": "gf180mcu_fd_sc_mcu7t5v0__bufz_1",
+  "family": "gf180mcu",
+  "measured": [
+    {
+      "converged": true,
+      "index": 0,
+      "inputs": {
+        "EN": 0,
+        "I": 0
+      },
+      "observations": {
+        "NEN": {
+          "matches": true,
+          "reference_level": "1",
+          "reference_volts": 1.8,
+          "source": "driven",
+          "strength": 1000000.0,
+          "switch": "1"
+        },
+        "NI_N": {
+          "matches": true,
+          "reference_level": "0",
+          "reference_volts": 2.483713e-08,
+          "source": "driven",
+          "strength": 600000.0,
+          "switch": "0"
+        },
+        "NI_P": {
+          "matches": true,
+          "reference_level": "1",
+          "reference_volts": 1.8,
+          "source": "driven",
+          "strength": 1000000.0,
+          "switch": "1"
+        },
+        "Z": {
+          "matches": false,
+          "reference_level": "X",
+          "reference_volts": 0.8993122,
+          "source": "floating",
+          "strength": 0.0,
+          "switch": "Z"
+        }
+      }
+    },
+    {
+      "converged": true,
+      "index": 1,
+      "inputs": {
+        "EN": 0,
+        "I": 1
+      },
+      "observations": {
+        "NEN": {
+          "matches": true,
+          "reference_level": "1",
+          "reference_volts": 1.8,
+          "source": "driven",
+          "strength": 1000000.0,
+          "switch": "1"
+        },
+        "NI_N": {
+          "matches": true,
+          "reference_level": "0",
+          "reference_volts": 1.241857e-08,
+          "source": "driven",
+          "strength": 600000.0,
+          "switch": "0"
+        },
+        "NI_P": {
+          "matches": true,
+          "reference_level": "1",
+          "reference_volts": 1.8,
+          "source": "driven",
+          "strength": 1000000.0,
+          "switch": "1"
+        },
+        "Z": {
+          "matches": false,
+          "reference_level": "X",
+          "reference_volts": 0.8993122,
+          "source": "floating",
+          "strength": 0.0,
+          "switch": "Z"
+        }
+      }
+    }
+  ],
+  "mismatch_count": 2,
+  "schema": "pijl-silicon-independent-dc-level-comparison/1",
+  "thresholds_volts": {
+    "high_above": 1.44,
+    "low_below": 0.36
+  }
+}

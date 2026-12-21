@@ -1,0 +1,174 @@
+{
+  "all_levels_match": false,
+  "analysis": "settled-levels-only-not-delay-or-analog-power-up-agreement",
+  "cell": "gf180mcu_fd_sc_mcu7t5v0__bufz_1",
+  "family": "gf180mcu",
+  "measured": [
+    {
+      "converged": true,
+      "error": null,
+      "index": 0,
+      "inputs": {
+        "EN": "1",
+        "I": "1"
+      },
+      "observations": {
+        "NEN": [
+          {
+            "matches": true,
+            "reference_level": "0",
+            "reference_volts": 2.221825e-08,
+            "switch": "0",
+            "time_s": 8e-08
+          }
+        ],
+        "NI_N": [
+          {
+            "matches": true,
+            "reference_level": "0",
+            "reference_volts": 8.711009e-08,
+            "switch": "0",
+            "time_s": 8e-08
+          }
+        ],
+        "NI_P": [
+          {
+            "matches": true,
+            "reference_level": "0",
+            "reference_volts": 1.528831e-07,
+            "switch": "0",
+            "time_s": 8e-08
+          }
+        ],
+        "Z": [
+          {
+            "matches": true,
+            "reference_level": "1",
+            "reference_volts": 1.8,
+            "switch": "1",
+            "time_s": 8e-08
+          }
+        ]
+      }
+    },
+    {
+      "converged": true,
+      "error": null,
+      "index": 1,
+      "inputs": {
+        "EN": "0",
+        "I": "0"
+      },
+      "observations": {
+        "NEN": [
+          {
+            "matches": true,
+            "reference_level": "1",
+            "reference_volts": 1.800544,
+            "switch": "1",
+            "time_s": 1.8e-07
+          }
+        ],
+        "NI_N": [
+          {
+            "matches": true,
+            "reference_level": "0",
+            "reference_volts": 0.002378406,
+            "switch": "0",
+            "time_s": 1.8e-07
+          }
+        ],
+        "NI_P": [
+          {
+            "matches": true,
+            "reference_level": "1",
+            "reference_volts": 1.800294,
+            "switch": "1",
+            "time_s": 1.8e-07
+          }
+        ],
+        "Z": [
+          {
+            "matches": false,
+            "reference_level": "1",
+            "reference_volts": 2.192828,
+            "switch": "Z",
+            "time_s": 1.8e-07
+          }
+        ]
+      }
+    },
+    {
+      "converged": true,
+      "error": null,
+      "index": 2,
+      "inputs": {
+        "EN": "0",
+        "I": "1"
+      },
+      "observations": {
+        "NEN": [
+          {
+            "matches": true,
+            "reference_level": "1",
+            "reference_volts": 1.800067,
+            "switch": "1",
+            "time_s": 2.7999999999999997e-07
+          }
+        ],
+        "NI_N": [
+          {
+            "matches": true,
+            "reference_level": "0",
+            "reference_volts": 0.0002210786,
+            "switch": "0",
+            "time_s": 2.7999999999999997e-07
+          }
+        ],
+        "NI_P": [
+          {
+            "matches": true,
+            "reference_level": "1",
+            "reference_volts": 1.799996,
+            "switch": "1",
+            "time_s": 2.7999999999999997e-07
+          }
+        ],
+        "Z": [
+          {
+            "matches": false,
+            "reference_level": "1",
+            "reference_volts": 2.169254,
+            "switch": "Z",
+            "time_s": 2.7999999999999997e-07
+          }
+        ]
+      }
+    }
+  ],
+  "mismatch_count": 2,
+  "mismatches": [
+    {
+      "event": 1,
+      "pin": "Z",
+      "reference_level": "1",
+      "reference_volts": 2.192828,
+      "switch": "Z",
+      "time_s": 1.8e-07
+    },
+    {
+      "event": 2,
+      "pin": "Z",
+      "reference_level": "1",
+      "reference_volts": 2.169254,
+      "switch": "Z",
+      "time_s": 2.7999999999999997e-07
+    }
+  ],
+  "sample_count": 12,
+  "schema": "pijl-silicon-independent-transient-level-comparison/1",
+  "thresholds_volts": {
+    "high_above": 1.44,
+    "low_below": 0.36
+  }
+}

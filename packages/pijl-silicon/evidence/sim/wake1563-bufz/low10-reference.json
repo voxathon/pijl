@@ -1,0 +1,191 @@
+{
+  "analysis": "independent-persistent-transient-settled-levels-not-delay-or-waveform",
+  "cell": "gf180mcu_fd_sc_mcu7t5v0__bufz_1",
+  "cell_spice": "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice",
+  "cell_spice_sha256": "0e126c5e10e45e705a83acfa47f6fd2c4ef0357e99c339dec43cdc16bfb13664",
+  "command": [
+    "ngspice",
+    "-b",
+    "/tmp/pijl-transient-35tnt8ub/reference.cir"
+  ],
+  "cwd": "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/ngspice",
+  "deck_sha256": "42eb0156a6e7543d3e960705289d38aaf79b621acfd39cb530ef40205dd3288d",
+  "edge_s": 1e-12,
+  "elapsed_s": 0.6050669240066782,
+  "errors": [],
+  "event_period_s": 1e-08,
+  "events": [
+    {
+      "EN": 1,
+      "I": 0
+    },
+    {
+      "EN": 0,
+      "I": 0
+    },
+    {
+      "EN": 0,
+      "I": 1
+    },
+    {
+      "EN": 0,
+      "I": 0
+    },
+    {
+      "EN": 1,
+      "I": 0
+    },
+    {
+      "EN": 0,
+      "I": 0
+    },
+    {
+      "EN": 0,
+      "I": 1
+    }
+  ],
+  "family": "gf180mcu",
+  "initialization": "ordinary-ngspice-operating-point-no-uic-no-user-ic",
+  "inputs": [
+    "EN",
+    "I"
+  ],
+  "max_step_s": 5e-10,
+  "measured": [
+    {
+      "index": 0,
+      "inputs": {
+        "EN": "1",
+        "I": "0"
+      },
+      "samples": [
+        {
+          "observed_volts": {
+            "Z": 1.079166e-08
+          },
+          "time_s": 8e-09
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "inputs": {
+        "EN": "0",
+        "I": "0"
+      },
+      "samples": [
+        {
+          "observed_volts": {
+            "Z": 0.02474772
+          },
+          "time_s": 1.8000000000000002e-08
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "inputs": {
+        "EN": "0",
+        "I": "1"
+      },
+      "samples": [
+        {
+          "observed_volts": {
+            "Z": 0.02552166
+          },
+          "time_s": 2.8e-08
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "inputs": {
+        "EN": "0",
+        "I": "0"
+      },
+      "samples": [
+        {
+          "observed_volts": {
+            "Z": 0.02554121
+          },
+          "time_s": 3.8e-08
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "inputs": {
+        "EN": "1",
+        "I": "0"
+      },
+      "samples": [
+        {
+          "observed_volts": {
+            "Z": 0.0007400889
+          },
+          "time_s": 4.8e-08
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "inputs": {
+        "EN": "0",
+        "I": "0"
+      },
+      "samples": [
+        {
+          "observed_volts": {
+            "Z": 0.02577332
+          },
+          "time_s": 5.7999999999999997e-08
+        }
+      ]
+    },
+    {
+      "index": 6,
+      "inputs": {
+        "EN": "0",
+        "I": "1"
+      },
+      "samples": [
+        {
+          "observed_volts": {
+            "Z": 0.02654613
+          },
+          "time_s": 6.800000000000001e-08
+        }
+      ]
+    }
+  ],
+  "model_paths": [
+    "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/ngspice/design.ngspice",
+    "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/ngspice/sm141064.ngspice"
+  ],
+  "observations": [
+    {
+      "label": "Z",
+      "node": "Z"
+    }
+  ],
+  "output_sha256": "bd2b7e8823e1771189544c5f1b838ebb8089bf85aa7592db8387d27525d716eb",
+  "output_tail": "\nNote: No compatibility mode selected!\n\n\nCircuit: * independent ngspice gf180mcu gf180mcu_fd_sc_mcu7t5v0__bufz_1 persistent transient observations\n\nDoing analysis at TEMP = 27.000000 and TNOM = 27.000000\n\nUsing SPARSE 1.3 as Direct Linear Solver\n\nInitial Transient Solution\n--------------------------\n\nNode                                   Voltage\n----                                   -------\nvss                                          0\nen                                         1.8\nxdut.nen                           2.22188e-08\nvpw                                          0\nxdut.ni_n                                  1.8\nxdut.ni_p                                  1.8\ni                                            0\nz                                  1.07916e-08\nvdd                                        1.8\nvnw                                        1.8\nvi#branch                                    0\nven#branch                                   0\nvvss#branch                        4.21513e-12\nvvpw#branch                           7.24e-12\nvvnw#branch                       -3.77294e-12\nvvdd#branch                       -7.68218e-12\n\n Reference value :  3.16563e-08\nNo. of Data Rows : 249\nSEQ_0_0_BEGIN\nm_0_0_0             =  1.079166e-08\nSEQ_0_0_END\nSEQ_1_0_BEGIN\nm_1_0_0             =  2.474772e-02\nSEQ_1_0_END\nSEQ_2_0_BEGIN\nm_2_0_0             =  2.552166e-02\nSEQ_2_0_END\nSEQ_3_0_BEGIN\nm_3_0_0             =  2.554121e-02\nSEQ_3_0_END\nSEQ_4_0_BEGIN\nm_4_0_0             =  7.400889e-04\nSEQ_4_0_END\nSEQ_5_0_BEGIN\nm_5_0_0             =  2.577332e-02\nSEQ_5_0_END\nSEQ_6_0_BEGIN\nm_6_0_0             =  2.654613e-02\nSEQ_6_0_END\nngspice-44.2 done\n",
+  "ports": [
+    "EN",
+    "I",
+    "Z",
+    "VDD",
+    "VNW",
+    "VPW",
+    "VSS"
+  ],
+  "returncode": 0,
+  "sample_offsets_s": [
+    8e-09
+  ],
+  "schema": "pijl-silicon-independent-transient-observations/1",
+  "supply_volts": 1.8,
+  "timed_out": false,
+  "timeout_s": 240.0,
+  "valid": true
+}
