@@ -142,7 +142,9 @@ def mapped(generic: dict, pdk_name: str) -> dict:
             expected = "input" if logical in ins else "output"
             if actual.get(pin) != expected:
                 raise ValueError(f"{macro}: {logical}->{pin} is not {expected}")
-        _, drive = split_drive(macro)
+        # GF180 tie-low/tie-high are single, unnumbered variants; retain the
+        # generated part's drive rather than requiring a numeric cell suffix.
+        drive = variant["drive"] if kind == "CONST" else split_drive(macro)[1]
         item = {
             "id": raw["id"],
             "kind": macro,
@@ -183,7 +185,11 @@ def mapped(generic: dict, pdk_name: str) -> dict:
         logical_to_physical = {}
         for raw in expanded["cells"]:
             if raw["kind"] == "REG":
-                physical = mapping_for_sequential(pdk_name, raw["kind"])
+                # Expansion selects reset-capable real variants and adds their
+                # reset pin map (GF180 sdffrnq.RN); do not replace that with
+                # the base enabled-flop map and silently drop reset endpoints.
+                physical = (raw.get("physical") or
+                            mapping_for_sequential(pdk_name, raw["kind"]))
                 part = parts.get("ff:" + physical["family"])
                 if part is None:
                     raise ValueError(f"{pdk_name}: missing FF family {physical['family']}")
@@ -194,6 +200,8 @@ def mapped(generic: dict, pdk_name: str) -> dict:
                     raise ValueError(f"{macro}: missing LEF outline")
                 if pdk_name == "gf180mcu":
                     pin_list = ["D", "SE", "SI", "CLK"]
+                    if "rst" in physical["pin_map"]:
+                        pin_list.append("RN")
                 elif pdk_name == "sky130":
                     pin_list = ["D", "DE", "CLK"]
                 elif pdk_name == "ihp-sg13g2":
