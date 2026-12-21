@@ -1,3 +1,9 @@
+## 2026-12-20 — main 4e514cb532 open-protocol, DRC and simulator freshness (silicon-core/725f)
+
+* Exact main `4e514cb532bea64f887743a132ab43239dc410f8` preserves route/f0c6 strictly as **EVIDENCE-ONLY / NOT READY**; it does not reopen stopped route experiments. **oracle/1d29** owns the open, non-forbidden IHP extracted-STA fixed-30/70-versus-source-threshold protocol review: decide disposition without silently thawing the signed-off frozen oracle or erasing historical REDs.
+* **drc/3f00 is the sole sky130 `met1.2` continuation owner**; the cached routed-inverter RED remains pijl zero versus Magic five, with the `met1.6` assertion preserved. **sim/448c begins a NEW bounded GF180 bufz floating-node charge-model investigation**, retaining output-Z semantics and both release-direction controls; sim/c449's uncommitted raw files are lost and are not cited as available evidence.
+* These live investigations are distinct from parked/stopped GF180 `ripple_adder_4/v2` PhysicalPresent and GF180 `inv_1` `output_slew`/OQ-017 work. Oracle and fixture freeze, the existing outside-proctor RV32E source-validation gate, and all sign-off state remain unchanged. This **DOCS-ONLY READY** prepend changes only `RUN-LOG.md`, preserves every existing entry byte-for-byte, and claims no product correction, stage, parity, convergence, score or new sign-off.
+
 ## 2026-12-20 — main 7b682e019e accepted correction and live-work freshness (silicon-core/462f)
 
 * Main `7b682e019e` includes independently **ACCEPTED** sim/5d46 `920c7dc134` (the 466-line clock-gate correction), published as `7b682e019e`. **audit/3346 ACCEPTs `ddda87bda3`** for the bounded STA metadata/docstring/test delta; its concurrent publication is not presumed by this entry.
