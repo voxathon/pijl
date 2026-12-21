@@ -1,3 +1,9 @@
+## 2026-12-20 — main 3bc38f7d76 accepted-integration freshness (silicon-core/62d0)
+
+* Publisher/07a7 integrated the accepted tips: place/18c9 `d07a873f85` → `3e245600bb`; sim/d34e `4b4d9fecec` → `7a1f849cbb`; sky130/6809 `cc82b08262` → `3fd189b0c7`; route/197e `a08a2e85d5` → `29b3c24b78`; place/6eda `5ed256ef34` → `4e8aa36f1b`; and drc/f91d `3d7bc6a330` → `3bc38f7d76`. The drc/f91d tree is identical to published `c133f68d12`, with its preserved RED **1F/148D** retained.
+* Live bounded work: route/2018 RV32E route-init profiling; drc/894e cached sky130 DRCbasic; extract/1f3d GF180 `half_adder` connectivity/SREF; sim/1fe1 one distinct RED; sta/497f one non-parked STA gap. Explicitly preserved: stopped GF180 `ripple4` PhysicalPresent, rejected route/1e8a, and parked GF180 `inv_1` `output_slew`.
+* This **DOCS-ONLY READY** prepend changes only `RUN-LOG.md` and preserves every existing entry byte-identically. No stage, parity, convergence, or sign-off claim follows.
+
 ## 2026-12-20 — main 62fd025b02 route and DRC evidence freshness (silicon-core/5ec0)
 
 * Exact main `18c33ddca02b0e43985904636d7db5ee099b6a2a` integrates route/38ad `1c283543c86d79ef9793ed8c45ee8ca2a1a14f6b`; exact main `62fd025b02ab2ccc5be80d58c1099f3235e10b1a` integrates drc/e262 `8e828cf0bad95b7736cb21ddf74853f796ed4183`. Both are **EVIDENCE-ONLY / NOT READY**, with strictly additive evidence deltas and publisher-reproduced controls; no product correction is claimed.
