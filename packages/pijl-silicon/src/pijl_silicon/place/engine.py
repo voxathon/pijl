@@ -1293,6 +1293,10 @@ def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
             initial.metrics = metrics(initial)
             initial.history = ({"iteration": 0, "hpwl_2x_dbu": hpwl(initial), **congestion(initial)},)
         result = optimize(initial, iterations=iterations, **optimizer_options)
+        if result is None:
+            # A bounded checkpoint segment has persisted optimizer state, not a
+            # completed placement.  Never invoke route probing on that state.
+            return None
         return _feasible_gf180_seed23(result, pdk, expanded)
     except (ValueError, KeyError) as exc:
         if isinstance(exc, PlacementError):

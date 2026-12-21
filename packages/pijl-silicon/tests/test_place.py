@@ -1477,6 +1477,26 @@ def test_gf180_half_adder_seed23_checkpoint_resume_is_unchanged(tmp_path):
     assert resumed.history == expected.history
     assert placed_pin_overlaps(resumed, macro_pin_rectangles(pdk)) == []
 
+
+def test_gf180_seed23_bounded_checkpoint_does_not_probe_router(tmp_path, monkeypatch):
+    """Checkpoint persistence returns None before any placement route probing."""
+    from pijl_silicon.place import engine
+
+    pdk = load("gf180mcu")
+    netlist = json.loads((ROOT / "designs/half_adder/v2/gf180mcu.json").read_text())
+
+    def unexpected_route(*args, **kwargs):
+        raise AssertionError("bounded checkpoint must not invoke the router")
+
+    monkeypatch.setattr("pijl_silicon.route.route", unexpected_route)
+    directory = tmp_path / "bounded-half-checkpoint"
+    assert place(pdk, netlist, seed=23, iterations=12,
+                 checkpoint_dir=directory, checkpoint_interval=2,
+                 max_new_iterations=5) is None
+    saved = json.loads((directory / "latest.json").read_text())
+    assert saved["state"]["next_iteration"] == 6
+    assert (directory / "iteration-00000006.json").is_file()
+
 # WAKE1434..1452 / place/1a41 BOUNDED EVIDENCE-ONLY NOT READY.
 # Base current main 00eedbcd7571d23f60957181a9cf3b07ce1edd3a; no product delta.
 # Signed designs/rv32e/v3/generic.json + gf180mcu seed 23 expands through
