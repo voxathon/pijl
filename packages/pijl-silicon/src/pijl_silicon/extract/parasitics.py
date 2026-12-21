@@ -184,6 +184,8 @@ def _sidewall_coupling(nets, process):
             # this orientation.  Canonical edge-pair ordering below avoids
             # visiting both directions, including for one physical net.
             for (other, other_axis, other_fixed, other_normal), other_intervals in sorted(edges.items()):
+                if other == net:
+                    continue
                 if other_axis != axis or other_normal != -normal:
                     continue
                 gap_nm = (other_fixed - fixed) * normal

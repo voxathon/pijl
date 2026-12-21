@@ -1506,16 +1506,28 @@ def test_routed_rc_magic_coupling_fails_closed_on_unmapped_or_unknown_nodes():
                              {"a": ("signal", "signal:p0"), "b": ("signal", "signal:p9")})
 
 
-def test_physical_sidewall_coupling_keeps_same_net_boundary_pairs():
+def test_physical_sidewall_coupling_rejects_self_capacitance():
     from pijl_silicon.extract.parasitics import physical_parasitics
 
     model = process("gf180mcu")
     lower = ((0, 0), (0, 2000), (1000, 2000), (1000, 0), (0, 0))
     upper = ((2000, 0), (2000, 2000), (3000, 2000), (3000, 0), (2000, 0))
+    # Two geometric regions assigned one electrical identity still have one
+    # terminal potential.  Magic does not emit a capacitor from that net to
+    # itself; canonical opposite edge pairs must not defeat the distinct-net
+    # guard.  This is whole-layout geometry, not the routed-node RC path.
     report, _ = physical_parasitics((("signal", {"m1": union([lower, upper])}),), model)
+    assert report["coupling_capacitances"] == []
+
+    # The identical geometry under two electrical identities is a positive
+    # control: the same source coefficient and real lateral coupling remain.
+    report, _ = physical_parasitics((
+        ("left", {"m1": union([lower])}),
+        ("right", {"m1": union([upper])}),
+    ), model)
     assert report["coupling_capacitances"] == [{
         "layer": "m1", "kind": "defaultsidewall",
-        "from_net": "signal", "to_net": "signal",
+        "from_net": "left", "to_net": "right",
         "overlap_nm": 2000, "gap_nm": 1000,
         "sidewall_cap_af_um2": pytest.approx(33.896),
         "sidewall_offset_um": pytest.approx(0.034),
