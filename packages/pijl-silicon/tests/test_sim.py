@@ -727,6 +727,54 @@ def test_mapped_self_feedback_ff_publishes_new_q_and_samples_old_q():
     assert all(row["converged"] for row in rows)
 
 
+def test_mapped_shared_q_net_feeding_another_register_is_not_a_cycle():
+    # Regression: a sequential Q net that drives a top output, a combinational
+    # hold path back to its own D, AND another register's D must not raise a
+    # spurious "combinational cycle". The Q net carries registered state; both
+    # the hold path and the second register sample the previously settled Q.
+    from pijl_silicon.sim.mapped import MappedDesignSimulator
+
+    ff = "gf180mcu_fd_sc_mcu7t5v0__sdffq_1"
+    inv = "gf180mcu_fd_sc_mcu7t5v0__inv_1"
+    document = {
+        "design": "mapped-shared-q", "pdk": "gf180mcu",
+        "inputs": [{"name": n, "width": 1} for n in ("si", "se", "clk")],
+        "outputs": [{"name": "q", "width": 1}, {"name": "q2", "width": 1}],
+        "cells": [
+            {"id": "v", "kind": ff,
+             "pins": {"ins": ["D", "SE", "SI", "CLK"], "outs": ["Q"]}},
+            {"id": "u", "kind": ff,
+             "pins": {"ins": ["D", "SE", "SI", "CLK"], "outs": ["Q"]}},
+            {"id": "w", "kind": inv,
+             "pins": {"ins": ["I"], "outs": ["ZN"]}},
+        ],
+        "nets": [
+            {"name": "si", "drivers": [{"pin": "si"}],
+             "loads": [{"cell": "u", "pin": "SI"}, {"cell": "v", "pin": "SI"}]},
+            {"name": "se", "drivers": [{"pin": "se"}],
+             "loads": [{"cell": "u", "pin": "SE"}, {"cell": "v", "pin": "SE"}]},
+            {"name": "clk", "drivers": [{"pin": "clk"}],
+             "loads": [{"cell": "u", "pin": "CLK"}, {"cell": "v", "pin": "CLK"}]},
+            {"name": "q", "drivers": [{"cell": "u", "pin": "Q"}],
+             "loads": [{"pin": "q"}, {"cell": "w", "pin": "I"},
+                       {"cell": "v", "pin": "D"}]},
+            {"name": "qn", "drivers": [{"cell": "w", "pin": "ZN"}],
+             "loads": [{"cell": "u", "pin": "D"}]},
+            {"name": "q2", "drivers": [{"cell": "v", "pin": "Q"}],
+             "loads": [{"pin": "q2"}]},
+        ],
+    }
+    simulator = MappedDesignSimulator(document, pdk_root="/opt/pdks")
+    rows = [simulator.step(event) for event in (
+        {"si": 0, "se": 1, "clk": 0}, {"si": 0, "se": 1, "clk": 1},
+        {"si": 1, "se": 1, "clk": 0}, {"si": 1, "se": 1, "clk": 1},
+    )]
+    # Power-up X, then 0 captured by both registers, then 1 captured by both.
+    assert [row["outputs"]["q"] for row in rows] == ["X", "0", "0", "1"]
+    assert [row["outputs"]["q2"] for row in rows] == ["X", "0", "0", "1"]
+    assert all(row["converged"] for row in rows)
+
+
 @pytest.mark.slow
 def test_real_sky130_metal_delay_output_gate_is_not_extra_input():
     from pijl_silicon.sim.libcheck import check_cell

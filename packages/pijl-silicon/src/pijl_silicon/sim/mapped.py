@@ -176,6 +176,30 @@ class MappedDesignSimulator:
         if name in self._net_values:
             return self._net_values[name]
         if name in self._active:
+            # Re-entering a net that is still being resolved is a genuine
+            # combinational cycle only when some cell driver is combinational.
+            # A net driven solely by sequential cells carries registered state:
+            # its value for this edge is the previously settled Q, never a
+            # combinational cycle. This arises when one sequential instance's
+            # sampled D reads another sequential's shared Q net while that net
+            # is mid-resolution (Q -> combinational -> D hold path).
+            drivers = self.nets[name]["drivers"]
+            cell_drivers = [raw for raw in drivers if "cell" in raw]
+            if cell_drivers and all(raw["cell"] in self.sequential for raw in cell_drivers):
+                values = []
+                for raw in drivers:
+                    if "cell" not in raw:
+                        values.append(self._inputs[_endpoint(raw, self.inputs | self.outputs)])
+                        continue
+                    instance = self.instances[raw["cell"]]
+                    previous = (instance.snapshot.outputs.get(raw["pin"], "X")
+                                if instance.snapshot is not None else "X")
+                    self._cell_values.setdefault((raw["cell"], raw["pin"]), previous)
+                    values.append(self._cell_values[(raw["cell"], raw["pin"])])
+                driven = [item for item in values if item != "Z"]
+                if not driven:
+                    return "Z"
+                return driven[0] if all(item == driven[0] for item in driven) else "X"
             raise NetlistError(f"combinational cycle through mapped net {name}")
         self._active.add(name)
         values = []
@@ -245,13 +269,18 @@ class MappedDesignSimulator:
         # each new Q immediately would both leave its primed net-cache entry
         # stale and make later registers race earlier ones on the same edge.
         pending: dict[str, dict[str, Any]] = {}
-        for name in self.sequential:
-            instance = self.instances[name]
-            self._cell_active.add(name)
-            try:
+        # Mark every sequential cell active for the whole sampling pass. Any
+        # Q read that reaches a sequential cell (directly or through a
+        # combinational chain, including a shared Q net feeding another
+        # register's D) is registered state and must return the previously
+        # settled Q, not trigger a spurious combinational-cycle error. Only
+        # genuinely combinational loops still raise.
+        self._cell_active = set(self.sequential)
+        try:
+            for name in self.sequential:
                 pending[name] = self._cell_inputs(name)
-            finally:
-                self._cell_active.remove(name)
+        finally:
+            self._cell_active = set()
         # Discard combinational/net values derived from the old outputs. Seed
         # the new evaluation only with settled sequential outputs, so no
         # provisional feedback value can leak to a top-level read.
