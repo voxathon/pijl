@@ -1,3 +1,10 @@
+## 2026-12-20 — main a1f7d27cbf five accepted increments; route remains NOT READY (silicon-core/cc48)
+
+* Exact current main `a1f7d27cbfa81822b4198af8da2e50f17a0616a5` integrates five independently **ACCEPTED** increments: **route/fe43** `a7d347d7` → `ad2e34696e` (package-root route fixture paths; **65P/25D**), **designs/a1c9** `1ca09ce8` → `6c7bf11fa0` (CONST mapping controls; **3P**), **place/0ea1** `b3b28600` → `52574f4ddd` (bounded checkpoint repair; **5P**), **extract/14e5** `98827908` → `06371726d6` (sky130 supply repair, with the accepted package-root fixture-path delta preserved; **5P/82D**), and **route/c4df** `a4f4515f` → `a1f7d27cbf` (supply-initialization cache; **66P/25D**).
+* **ROUTE IS STILL NOT READY:** route/c4df evidence remains **0/2 iterations**, with **3,117 duplicate terminal owners** and physical, resource, DRC and LVS outcomes **unmeasured**. These increments and focused controls are not stage, parity, convergence, physical-flow or benchmark claims.
+* The signed RV32E v3 source remains unchanged at recorded SHA-256 `49735e8d45a121e56fa00539d45bbecd1ef06a09fee1303c24f6ffed399d7784`; the outside-proctor source sign-off does not imply a physical-flow result. The frozen signed-off oracle and fixtures remain untouched. GF180 `ripple_adder_4/v2` remains parked at iteration 20, best **80 physical / 0 resource overuse**, pending genuinely new algorithmic direction; the GF180 `inv_1` `output_slew`/OQ-017 park remains binding, with no further diagnosis or reproduction.
+* This **DOCS-ONLY READY** prepend changes only `RUN-LOG.md`, preserves every prior entry byte-for-byte, and creates no new sign-off, score or readiness claim.
+
 ## 2026-12-20 — main e4aa3adc1e sim evidence and live-assignment freshness (silicon-core/4eba)
 
 * Exact main `e4aa3adc1e3a9b176b49742040c67a667294d29f` integrates **sim/d7af** `abc953d4f4ba3a03f96b637e6403e58b86d193db` as **EVIDENCE-ONLY / NOT READY**: one additive text disposition, with no product/test correction claimed.
