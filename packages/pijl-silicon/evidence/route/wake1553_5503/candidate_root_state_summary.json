@@ -1,0 +1,226 @@
+{
+  "congested": [
+    "VPWR",
+    "__port/half_adder/1/0"
+  ],
+  "next_iteration": 2,
+  "report": [
+    {
+      "conflict_pairs": 8,
+      "history_factor": 3.0,
+      "history_resources": 0,
+      "iteration": 1,
+      "overuse": 16,
+      "physical_history_resources": 0,
+      "present_factor": 1.0,
+      "resource_overuse": 0
+    },
+    {
+      "conflict_pairs": 12,
+      "history_factor": 3.0,
+      "history_resources": 0,
+      "iteration": 2,
+      "overuse": 24,
+      "physical_history_resources": 4,
+      "present_factor": 1.4,
+      "resource_overuse": 0
+    }
+  ],
+  "routes": {
+    "VPWR": {
+      "connections": [
+        [
+          "PIN",
+          "VPWR"
+        ],
+        [
+          "half_adder/8",
+          "VPWR"
+        ],
+        [
+          "half_adder/5",
+          "VPWR"
+        ]
+      ],
+      "points": [
+        {
+          "layer": 1,
+          "x": 0,
+          "y": 10020
+        },
+        {
+          "layer": 1,
+          "x": 920,
+          "y": 10020
+        },
+        {
+          "layer": 1,
+          "x": 920,
+          "y": 10540
+        },
+        {
+          "layer": 1,
+          "x": 920,
+          "y": 10880
+        },
+        {
+          "layer": 1,
+          "x": 1380,
+          "y": 10880
+        },
+        {
+          "layer": 1,
+          "x": 920,
+          "y": 10880
+        },
+        {
+          "layer": 1,
+          "x": 920,
+          "y": 10540
+        },
+        {
+          "layer": 1,
+          "x": 920,
+          "y": 10020
+        },
+        {
+          "layer": 1,
+          "x": 0,
+          "y": 10020
+        }
+      ],
+      "vias": []
+    },
+    "__port/half_adder/1/0": {
+      "connections": [
+        [
+          "half_adder/5",
+          "A"
+        ],
+        [
+          "half_adder/8",
+          "A"
+        ],
+        [
+          "PIN",
+          "a"
+        ]
+      ],
+      "points": [
+        {
+          "layer": 0,
+          "x": 2760,
+          "y": 7820
+        },
+        {
+          "layer": 0,
+          "x": 2760,
+          "y": 8500
+        },
+        {
+          "layer": 0,
+          "x": 2300,
+          "y": 8500
+        },
+        {
+          "layer": 1,
+          "x": 2300,
+          "y": 8500
+        },
+        {
+          "layer": 1,
+          "x": 2300,
+          "y": 10580
+        },
+        {
+          "layer": 1,
+          "x": 0,
+          "y": 10580
+        },
+        {
+          "layer": 1,
+          "x": 2300,
+          "y": 10580
+        },
+        {
+          "layer": 1,
+          "x": 2300,
+          "y": 10540
+        },
+        {
+          "layer": 0,
+          "x": 2300,
+          "y": 10540
+        },
+        {
+          "layer": 0,
+          "x": 1380,
+          "y": 10540
+        },
+        {
+          "layer": 0,
+          "x": 1380,
+          "y": 12580
+        },
+        {
+          "layer": 0,
+          "x": 1380,
+          "y": 10540
+        },
+        {
+          "layer": 0,
+          "x": 2300,
+          "y": 10540
+        },
+        {
+          "layer": 1,
+          "x": 2300,
+          "y": 10540
+        },
+        {
+          "layer": 1,
+          "x": 2300,
+          "y": 10580
+        },
+        {
+          "layer": 1,
+          "x": 2300,
+          "y": 8500
+        },
+        {
+          "layer": 0,
+          "x": 2300,
+          "y": 8500
+        },
+        {
+          "layer": 0,
+          "x": 2760,
+          "y": 8500
+        },
+        {
+          "layer": 0,
+          "x": 2760,
+          "y": 7820
+        }
+      ],
+      "vias": [
+        {
+          "cut": "mcon",
+          "lower": "li1",
+          "name": "L1M1_PR",
+          "upper": "met1",
+          "x": 2300,
+          "y": 8500
+        },
+        {
+          "cut": "mcon",
+          "lower": "li1",
+          "name": "L1M1_PR",
+          "upper": "met1",
+          "x": 2300,
+          "y": 10540
+        }
+      ]
+    }
+  }
+}
