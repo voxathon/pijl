@@ -1,0 +1,35 @@
+{
+  "def_nets": 18307,
+  "die_area": [
+    0,
+    0,
+    1413440,
+    1403360
+  ],
+  "elapsed_s": 37.86069968098309,
+  "expanded_cells": 18431,
+  "phase": "placed",
+  "place_seconds": 25.3694075269741,
+  "placed_def": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-route-7306/packages/pijl-silicon/evidence/route/wake1650_7306/baseline/placed.def",
+  "placed_def_bytes": 2765085,
+  "placed_def_sha256": "dcc7423aef787560171ab17d9fdb4a7965f1f4016e16f56db20ee410031b217e",
+  "placement_json_sha256": "a997bf1d4357dfa85c81020a8a3bedbe11bf4f4f4f28db1684e642efa4c1eb88",
+  "placement_validity": {
+    "duplicate_component": 0,
+    "duplicate_pin": 0,
+    "errors": [],
+    "illegal_macro_size": 0,
+    "non_boundary_pin": 0,
+    "off_grid_pin": 0,
+    "off_site": 0,
+    "outside_die": 0,
+    "outside_die_pin": 0,
+    "overlap": 0,
+    "overlaps": 0,
+    "pin_net_membership": 0,
+    "pin_overlap": 0,
+    "unsupported_orientation": 0,
+    "utilization": 0.68379069141781,
+    "valid": true
+  }
+}
