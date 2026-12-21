@@ -130,6 +130,45 @@ def test_gf180_clkinv_lookup_matches_independent_decimal() -> None:
         assert off_grid.extrapolated == ()
 
 
+def test_output_slew_report_names_source_declared_measurement(gf_library) -> None:
+    """Do not mislabel a 20/80 unit-derated result as universal 30/70.
+
+    The independent IHP NAND2 extracted-path source-domain probe preserves the
+    historical 30/70 RED and also compares the same waveform at 20/80.  Only
+    the latter is the installed library's output-slew domain; both path and
+    cell delays are identical between those measurements.  The graph now
+    exports this domain explicitly so clients cannot silently mix them.
+    """
+    ihp = read_timing_library(load("ihp-sg13g2").cell_lib_path)
+    assert gf_library.output_slew_measurement() == {
+        "domain": "liberty_declared", "lower_pct": 30.0, "upper_pct": 70.0,
+        "slew_derate_from_library": 0.5,
+        "equation": "output_slew_s = transition_table_s * slew_derate_from_library"}
+    assert ihp.output_slew_measurement() == {
+        "domain": "liberty_declared", "lower_pct": 20.0, "upper_pct": 80.0,
+        "slew_derate_from_library": 1.0,
+        "equation": "output_slew_s = transition_table_s * slew_derate_from_library"}
+
+    report = analyze(netlist(
+        [("u0", GF)],
+        [net("a", {"pin": "a"}, [endpoint("u0", "I")]),
+         net("z", endpoint("u0", "ZN"), [{"pin": "z"}])],
+        ["a"], ["z"]), "gf180mcu", input_slew_s=20e-12,
+        output_loads_f={"z": 3.743e-15})
+    measurement = report["timing_assumptions"]["output_slew_measurement"]
+    assert measurement == gf_library.output_slew_measurement()
+    assert measurement["lower_pct"] == 30.0
+    assert measurement["upper_pct"] == 70.0
+    # Existing numeric table/derate behavior is unchanged.
+    arc = report["arc_delays"][0]
+    table = next(item for item in gf_library.arcs[(GF, "ZN")]
+                 if item.related_pin == "I").transition[
+                     "rise_transition" if arc["output_transition"] == "rise"
+                     else "fall_transition"]
+    table_value = gf_library.table_seconds(table, 20e-12, 3.743e-15).value
+    assert arc["output_slew_s"] == pytest.approx(table_value * 0.5)
+
+
 def test_gf180_clkinv_graph_boundaries_are_explicit(gf_library) -> None:
     """OQ-017 diagnostic: expose every boundary of the one-cell calculation."""
     design = netlist(
