@@ -1618,3 +1618,75 @@ def test_gf180_seed23_fallback_preserves_already_routable_placement(monkeypatch)
 
     monkeypatch.setattr("pijl_silicon.route.route", feasible)
     assert engine._feasible_gf180_seed23(baseline, pdk, netlist) is baseline
+
+
+def test_electrical_component_normalization_unions_transitive_aliases():
+    """A shared terminal unions whole nets without discarding any endpoint."""
+    from pijl_silicon.place.connectivity import normalize_components
+
+    aliases = [
+        ("__port/source/0", [("gate", "Z"), ("PIN", "out")], [("gate", "Z")]),
+        ("__split/first/0", [("gate", "Z"), ("load", "A")], [("gate", "Z")]),
+        ("__split/second/0", [("load", "Y"), ("leaf", "A")], [("load", "Y")]),
+        ("__port/leaf/0", [("load", "Y"), ("PIN", "second_out")], [("load", "Y")]),
+        ("unrelated", [("other", "Z"), ("other_load", "A")], [("other", "Z")]),
+    ]
+    result = normalize_components(aliases)
+    assert [net["name"] for net in result] == [
+        "__port/leaf/0", "__port/source/0", "unrelated"]
+    by_name = {net["name"]: net for net in result}
+    assert by_name["__port/source/0"]["connections"] == [
+        ("PIN", "out"), ("gate", "Z"), ("load", "A")]
+    assert by_name["__port/leaf/0"]["connections"] == [
+        ("PIN", "second_out"), ("leaf", "A"), ("load", "Y")]
+    assert result == normalize_components(reversed(aliases))
+
+
+def test_electrical_component_normalization_preserves_reg_feedback_self_loop():
+    from pijl_silicon.place.connectivity import normalize_components
+
+    result = normalize_components([
+        ("__port/q/0", [("reg", "Q"), ("PIN", "q")], [("reg", "Q")]),
+        ("__place_q_feedback/reg", [("reg", "Q"), ("reg", "D")], [("reg", "Q")]),
+        ("__split/d/0", [("source", "Z"), ("reg", "SI")], [("source", "Z")]),
+    ])
+    assert [net["name"] for net in result] == ["__place_q_feedback/reg", "__split/d/0"]
+    assert result[0]["connections"] == [("PIN", "q"), ("reg", "D"), ("reg", "Q")]
+    assert result[1]["connections"] == [("reg", "SI"), ("source", "Z")]
+
+
+def test_electrical_component_normalization_rejects_real_multiple_drivers():
+    from pijl_silicon.place.connectivity import normalize_components
+
+    with pytest.raises(ValueError, match="multiple drivers: left/Z, right/Z"):
+        normalize_components([
+            ("left_net", [("left", "Z"), ("load", "A")], [("left", "Z")]),
+            ("right_net", [("right", "Z"), ("load", "A")], [("right", "Z")]),
+        ])
+
+
+def test_bused_scan_register_external_data_uses_scan_pin_not_feedback_d():
+    """The width>1 lane rewrite must match the existing scalar REG rewrite."""
+    from types import SimpleNamespace
+    from pijl_silicon.place.engine import _expand_registers
+
+    design = {
+        "cells": [{"id": "state", "kind": "REG", "width": 2}],
+        "nets": [
+            {"name": f"d{lane}", "drivers": [{"pin": f"d{lane}"}],
+             "loads": [{"cell": "state", "pin": "d", "lane": lane}]}
+            for lane in range(2)
+        ],
+    }
+    expanded = _expand_registers(SimpleNamespace(name="gf180mcu"), design)
+    external = [(net["name"], end) for net in expanded["nets"]
+                for end in net["loads"] if end.get("pin") == "scan_d"]
+    assert [(name, end["cell"], end["lane"]) for name, end in external] == [
+        ("d0", "state[0]", 0), ("d1", "state[1]", 0)]
+    assert not [(net["name"], end) for net in expanded["nets"]
+                for end in net["loads"]
+                if end.get("pin") == "d" and not net["name"].startswith("__place_q_feedback/")]
+    feedback = [net for net in expanded["nets"]
+                if net["name"].startswith("__place_q_feedback/")]
+    assert [(net["loads"][0]["cell"], net["loads"][0]["pin"]) for net in feedback] == [
+        ("state[0]", "d"), ("state[1]", "d")]
