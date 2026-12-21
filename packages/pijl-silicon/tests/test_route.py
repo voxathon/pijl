@@ -1849,3 +1849,66 @@ def test_final_gate_complete_set_rejects_coincident_foreign_metal1_candidates():
     with pytest.raises(RouteError, match="emitted-geometry.*metal1_A"):
         validate_candidates([first, second], layers, {}, 1000, die, [],
                             {"metal1_A": [], "metal1_B": []}, {})
+
+
+def _reference_supply_short_pairs(rails):
+    """Independent, deliberately quadratic specification of the sweep."""
+    from pijl_silicon.route import RouteError
+
+    for i, (net, instance, pin, layer, box) in enumerate(rails):
+        for other_net, other_instance, other_pin, other_layer, other in rails[i + 1:]:
+            if net == other_net or layer != other_layer:
+                continue
+            overlap = (max(box[0], other[0]), max(box[1], other[1]),
+                       min(box[2], other[2]), min(box[3], other[3]))
+            if overlap[0] < overlap[2] and overlap[1] < overlap[3]:
+                raise RouteError(
+                    f"physical supply short {net} ({instance}/{pin}) / "
+                    f"{other_net} ({other_instance}/{other_pin}) on layer {layer}: {overlap}")
+
+
+def test_supply_short_sweep_exactly_matches_pairwise_specification():
+    from pijl_silicon.route.supplies import _reject_supply_short_pairs
+    import numpy as np
+
+    rng = np.random.default_rng(2018)
+    cases = [
+        [("VDD", "a", "VDD", "Metal1", (0, 0, 10, 10)),
+         ("VSS", "b", "VSS", "Metal1", (10, 0, 20, 10))],
+        [("VDD", "a", "VDD", "Metal1", (0, 0, 10, 10)),
+         ("VSS", "b", "VSS", "Metal1", (9, 9, 20, 20))],
+        [("VDD", "a", "VDD", "Metal1", (0, 0, 100, 100)),
+         ("VDD", "b", "VDD", "Metal1", (0, 0, 100, 100)),
+         ("VSS", "c", "VSS", "Metal1", (50, 50, 60, 60))],
+    ]
+    for _ in range(100):
+        rails = []
+        for index in range(30):
+            x0, y0 = (int(value) for value in rng.integers(-50, 51, 2))
+            width, height = (int(value) for value in rng.integers(1, 40, 2))
+            rails.append((f"N{index % 4}", f"u{index}", "P",
+                          "Metal1" if index % 2 else "Metal2",
+                          (x0, y0, x0 + width, y0 + height)))
+        cases.append(rails)
+    for rails in cases:
+        outcomes = []
+        for implementation in (_reference_supply_short_pairs,
+                               _reject_supply_short_pairs):
+            try:
+                implementation(rails)
+            except RouteError as exc:
+                outcomes.append(str(exc))
+            else:
+                outcomes.append(None)
+        assert outcomes[0] == outcomes[1]
+
+
+def test_supply_short_sweep_large_disjoint_case_returns():
+    from pijl_silicon.route.supplies import _reject_supply_short_pairs
+
+    # Equal x ranges force every prior same-layer rail through the active
+    # set; same-net and y-disjoint different-net rectangles must not match.
+    rails = [(f"N{index % 2}", f"u{index}", "P", "Metal1",
+              (0, index * 100, 10, index * 100 + 10))
+             for index in range(2000)]
+    _reject_supply_short_pairs(rails)

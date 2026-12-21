@@ -1,0 +1,8 @@
+BASE=a08a2e85d590f555ac43db9c60daf85810caeaa5
+PLACED_SHA256=320d39e995f646bb7f9e71f4ec6b5567caabd876db7a5509e0bfc7caecec6bad
+ENV=PYTHONDONTWRITEBYTECODE=1 PDK_ROOT=/opt/pdks PYTHONPATH=src OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+FULL_PHASE_COMMAND=timeout --signal=TERM --kill-after=10s 180s uv run --no-project --with numpy --with scipy python -u evidence/route/rv32e_v3_gf180_seed23_init_profile.py evidence/route/rv32e_v3_gf180_seed23_run2018_init/phases.jsonl
+FULL_PHASE_EXIT=124 (supply-short rejection still running at 180 s)
+PREFIX_COMMAND=for n in 64 128 256 512; do timeout 90s uv run --no-project --with numpy --with scipy python -u evidence/route/rv32e_v3_gf180_seed23_supply_prefix_probe.py --prefix $n; done
+PREFIX_EXIT=0
+No route, _route_once, negotiate, Magic, or netgen was invoked.

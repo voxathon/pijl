@@ -1,0 +1,4 @@
+{"components": 18431, "elapsed_s": 5.5443400330259465, "nets": 27143, "phase": "explicit-supplies"}
+{"elapsed_s": 7.860366882989183, "phase": "macro-geometry", "pin_keys": 89335, "rectangles": 164715, "seconds": 2.309083150990773}
+{"elapsed_s": 95.53429873398272, "layer_counts": {"Metal1": 94572, "Metal2": 0, "Metal3": 0}, "nets": {"VDD": 49078, "VSS": 45494}, "phase": "rail-extraction", "rails": 94572, "seconds": 0.23177521902834997}
+{"elapsed_s": 95.53439041599631, "phase": "sweep-start"}
