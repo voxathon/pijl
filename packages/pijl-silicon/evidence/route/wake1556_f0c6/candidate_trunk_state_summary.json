@@ -1,0 +1,250 @@
+{
+  "congested": [
+    "VPWR",
+    "__port/half_adder/1/0",
+    "__port/half_adder/2/0"
+  ],
+  "report": [
+    {
+      "conflict_pairs": 28,
+      "history_factor": 3.0,
+      "history_resources": 0,
+      "iteration": 1,
+      "overuse": 56,
+      "physical_history_resources": 0,
+      "present_factor": 1.0,
+      "resource_overuse": 0
+    },
+    {
+      "conflict_pairs": 23,
+      "history_factor": 3.0,
+      "history_resources": 0,
+      "iteration": 2,
+      "overuse": 46,
+      "physical_history_resources": 7,
+      "present_factor": 1.4,
+      "resource_overuse": 0
+    }
+  ],
+  "routes": {
+    "VPWR": {
+      "connections": [
+        [
+          "PIN",
+          "VPWR"
+        ],
+        [
+          "half_adder/5",
+          "VPWR"
+        ],
+        [
+          "half_adder/8",
+          "VPWR"
+        ]
+      ],
+      "points": [
+        {
+          "layer": 1,
+          "x": 0,
+          "y": 10880
+        },
+        {
+          "layer": 1,
+          "x": 1380,
+          "y": 10880
+        },
+        {
+          "layer": 1,
+          "x": 1380,
+          "y": 10540
+        },
+        {
+          "layer": 1,
+          "x": 1380,
+          "y": 10880
+        },
+        {
+          "layer": 1,
+          "x": 0,
+          "y": 10880
+        }
+      ]
+    },
+    "__port/half_adder/1/0": {
+      "connections": [
+        [
+          "PIN",
+          "a"
+        ],
+        [
+          "half_adder/8",
+          "A"
+        ],
+        [
+          "half_adder/5",
+          "A"
+        ]
+      ],
+      "points": [
+        {
+          "layer": 1,
+          "x": 0,
+          "y": 10580
+        },
+        {
+          "layer": 1,
+          "x": 460,
+          "y": 10580
+        },
+        {
+          "layer": 1,
+          "x": 460,
+          "y": 12580
+        },
+        {
+          "layer": 0,
+          "x": 460,
+          "y": 12580
+        },
+        {
+          "layer": 0,
+          "x": 1380,
+          "y": 12580
+        },
+        {
+          "layer": 0,
+          "x": 1380,
+          "y": 7820
+        },
+        {
+          "layer": 0,
+          "x": 2760,
+          "y": 7820
+        },
+        {
+          "layer": 0,
+          "x": 1380,
+          "y": 7820
+        },
+        {
+          "layer": 0,
+          "x": 1380,
+          "y": 12580
+        },
+        {
+          "layer": 0,
+          "x": 460,
+          "y": 12580
+        },
+        {
+          "layer": 1,
+          "x": 460,
+          "y": 12580
+        },
+        {
+          "layer": 1,
+          "x": 460,
+          "y": 10580
+        },
+        {
+          "layer": 1,
+          "x": 0,
+          "y": 10580
+        }
+      ]
+    },
+    "__port/half_adder/2/0": {
+      "connections": [
+        [
+          "half_adder/5",
+          "B"
+        ],
+        [
+          "half_adder/8",
+          "B"
+        ],
+        [
+          "PIN",
+          "b"
+        ]
+      ],
+      "points": [
+        {
+          "layer": 0,
+          "x": 3220,
+          "y": 8500
+        },
+        {
+          "layer": 0,
+          "x": 3220,
+          "y": 13260
+        },
+        {
+          "layer": 0,
+          "x": 2760,
+          "y": 13260
+        },
+        {
+          "layer": 0,
+          "x": 2760,
+          "y": 11900
+        },
+        {
+          "layer": 0,
+          "x": 460,
+          "y": 11900
+        },
+        {
+          "layer": 1,
+          "x": 460,
+          "y": 11900
+        },
+        {
+          "layer": 1,
+          "x": 0,
+          "y": 11900
+        },
+        {
+          "layer": 1,
+          "x": 0,
+          "y": 11500
+        },
+        {
+          "layer": 1,
+          "x": 0,
+          "y": 11900
+        },
+        {
+          "layer": 1,
+          "x": 460,
+          "y": 11900
+        },
+        {
+          "layer": 0,
+          "x": 460,
+          "y": 11900
+        },
+        {
+          "layer": 0,
+          "x": 2760,
+          "y": 11900
+        },
+        {
+          "layer": 0,
+          "x": 2760,
+          "y": 13260
+        },
+        {
+          "layer": 0,
+          "x": 3220,
+          "y": 13260
+        },
+        {
+          "layer": 0,
+          "x": 3220,
+          "y": 8500
+        }
+      ]
+    }
+  }
+}
