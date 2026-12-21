@@ -2536,3 +2536,57 @@ X and require an explicit pre-roll/reset contract rather than changing the
 engine.  Any proposed source change needs focused negative/positive controls,
 fresh independent observations and different-role review.
 """
+
+
+def test_clock_gate_closing_order_from_statetable_preserves_ff_order():
+    """A zero-capture clock gate closes before enable; enabled FF does not."""
+    from pijl_silicon.sim.event_order import input_ranks, sequential_event_order
+
+    parts = matrix.generated_parts("gf180mcu", pdk_root="/opt/pdks")[1]
+    icgtn = next(part for part in parts if part.family == "icgtn")
+    icgtp = next(part for part in parts if part.family == "icgtp")
+    dff = next(part for part in parts if part.family == "dffq")
+    assert input_ranks(icgtn)["CLKN"] == 0
+    assert input_ranks(icgtp)["CLK"] == 0
+    assert input_ranks(dff)["CLK"] == 2
+    assert sequential_event_order(icgtn)(
+        {"CLKN": "1", "E": "1", "TE": "0"},
+        {"CLKN": "0", "E": "0", "TE": "0"}) == ["CLKN", "E"]
+    assert sequential_event_order(icgtp)(
+        {"CLK": "0", "E": "1", "TE": "0"},
+        {"CLK": "1", "E": "0", "TE": "0"}) == ["CLK", "E"]
+    # Both complementary clock polarities use the same closing-edge rule.
+    assert input_ranks(icgtp)["CLK"] == 0
+    assert input_ranks(dff)["CLK"] == 2
+
+
+@pytest.mark.parametrize("pdk,family,cell,inputs,events,output,expected", [
+    ("gf180mcu", "icgtn", "gf180mcu_fd_sc_mcu7t5v0__icgtn_1",
+     ("CLKN", "E", "TE"),
+     ((1, 0, 0), (1, 1, 0), (0, 0, 0), (1, 0, 0), (0, 0, 0)),
+     "Q", ["1", "1", "0", "1", "1"]),
+    ("gf180mcu", "icgtp", "gf180mcu_fd_sc_mcu7t5v0__icgtp_1",
+     ("CLK", "E", "TE"),
+     ((0, 0, 0), (0, 1, 0), (1, 0, 0), (0, 0, 0), (1, 0, 0)),
+     "Q", ["0", "0", "1", "0", "0"]),
+    ("ihp-sg13g2", "lgcp", "sg13g2_lgcp_1", ("CLK", "GATE"),
+     ((0, 0), (0, 1), (1, 0), (0, 0), (1, 0)),
+     "GCLK", ["0", "0", "1", "0", "0"]),
+    ("ihp-sg13g2", "slgcp", "sg13g2_slgcp_1", ("CLK", "GATE", "SCE"),
+     ((0, 0, 0), (0, 0, 1), (1, 0, 0), (0, 0, 0), (1, 0, 0)),
+     "GCLK", ["0", "0", "1", "0", "0"]),
+    ("sky130", "dlclkp", "sky130_fd_sc_hd__dlclkp_1", ("CLK", "GATE"),
+     ((0, 0), (0, 1), (1, 0), (0, 0), (1, 0)),
+     "GCLK", ["0", "0", "1", "0", "0"]),
+])
+def test_real_clock_gate_persistent_event_levels(pdk, family, cell, inputs,
+                                                 events, output, expected):
+    """Real PDK nets settle to the independently observed closing levels."""
+    from pijl_silicon.sim.transient import sequential_events
+
+    report = sequential_events(
+        pdk, cell, [dict(zip(inputs, event)) for event in events],
+        {output: output}, sample_offsets_s=(8e-9,), event_period_s=10e-9,
+        pdk_root="/opt/pdks")
+    assert report["ok"]
+    assert [row["observed"][output]["value"] for row in report["measured"]] == expected

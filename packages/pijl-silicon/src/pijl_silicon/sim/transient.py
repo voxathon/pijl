@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from .engine import simulate_events
+from .event_order import sequential_event_order
 from .netlist import Netlist, flatten
 
 CANDIDATE_SCHEMA = "pijl-silicon-sequential-events/1"
@@ -47,6 +48,15 @@ def sequential_events(
     if any(a >= b for a, b in zip(offsets, offsets[1:])):
         raise ValueError("sample offsets must be strictly increasing")
     graph = flatten(Netlist.load(family, root=pdk_root), cell)
+    # This is ordering of the same public primary-input event, not analog
+    # history injection.  Use the real cell's Liberty statetable as well as its
+    # optional ff/latch fields; replacing these with ngspice observations would
+    # make the oracle the implementation.
+    from .matrix import generated_parts
+    _, parts = generated_parts(family)
+    part = next((candidate for candidate in parts
+                 if any(variant.cell == cell for variant in candidate.variants)), None)
+    event_order = sequential_event_order(part) if part is not None else None
     if any(set(event) - set(graph.inputs) for event in events):
         raise ValueError("sequential events may contain only transistor signal inputs")
     if any("time" in event or "inputs" in event for event in events):
@@ -54,7 +64,7 @@ def sequential_events(
     missing = sorted(set(observations.values()) - set(graph.nets))
     if missing:
         raise ValueError(f"{cell}: observation nets are absent: {missing}")
-    result = simulate_events(graph, events)
+    result = simulate_events(graph, events, event_order=event_order)
     rows = []
     for index, (event, snapshot) in enumerate(zip(events, result.events)):
         rows.append({
