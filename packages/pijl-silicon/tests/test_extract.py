@@ -737,7 +737,7 @@ def test_real_sky130_routed_inverter_devices_vias_and_rc(tmp_path):
         # against the PDK sheet-resistance and area/fringe equations rather
         # than copied from extractor resistance output.
         ({"PIN/y": "__port/inverter/2/0:p0", "inverter/3/Y": "__port/inverter/2/0:p5"},
-         (0.6428571428571428, 1.9107142857142856,
+         (1.9107142857142856, 0.3214285714285714,
           32.752941176470586, 20.705882352941178, 9.3),
          # Historical centreline-derived total was 3.163481252e-16 F.
          2.832042648e-16),
@@ -757,15 +757,19 @@ def test_real_sky130_routed_inverter_devices_vias_and_rc(tmp_path):
     # rectangle is length 0.36 um and width 0.07 um.  Output historical C was
     # 3.163481252e-16 F versus the rectangle-equation 2.832042648e-16 F.
     wire_dimensions = (
-        # (length um, width um, physical layer, resistance entry)
-        (0.36, 0.07, "m1", 1),
-        (2.14, 0.14, "m1", 0),
-        (0.435, 0.17, "li1", 2),
-        (0.275, 0.17, "li1", 3),
+        # (length um, effective resistance width um, capacitance width um,
+        # physical layer, resistance entry).  At the bend, R uses the
+        # union width while C uses the non-overlapping rectangle width.
+        (2.14, 0.14, 0.14, "m1", 0),
+        (0.36, 0.14, 0.07, "m1", 1),
+        (0.435, 0.17, 0.17, "li1", 2),
+        (0.275, 0.17, 0.17, "li1", 3),
     )
     # Locate the physical output independently of rail-net naming.
     output = next(net for net in rc["nets"] if net["name"] == "__port/inverter/2/0")
     ids = [f"__port/inverter/2/0:p{index}" for index in range(6)]
+    # The old per-segment control still used centreline-derived dimensions;
+    # the physical resistance sequence is checked explicitly below.
     assert [(edge["kind"], edge["from"], edge["to"])
             for edge in output["edges"]] == [
         # Canonical JSON groups the four wires before the explicit via.
@@ -776,13 +780,13 @@ def test_real_sky130_routed_inverter_devices_vias_and_rc(tmp_path):
     from pijl_silicon.extract.process import process as physical_process
     models = physical_process("sky130")
     independent_capacitance = 0.0
-    for length, width, layer, edge_index in wire_dimensions:
-        resistance = models.sheet_resistance_ohm[layer] * length / width
+    for length, resistance_width, capacitance_width, layer, edge_index in wire_dimensions:
+        resistance = models.sheet_resistance_ohm[layer] * length / resistance_width
         assert output["edges"][edge_index]["resistance_ohm"] == pytest.approx(
             resistance, rel=1e-12)
         independent_capacitance += 1e-18 * (
-            models.area_cap_af_um2[layer] * length * width
-            + models.perimeter_cap_af_um[layer] * 2.0 * (length + width))
+            models.area_cap_af_um2[layer] * length * capacitance_width
+            + models.perimeter_cap_af_um[layer] * 2.0 * (length + capacitance_width))
     assert independent_capacitance == pytest.approx(2.832042648e-16, abs=1e-28)
 
     # Exact input GDS rectangles, independent of RouteResult.point.layer's
