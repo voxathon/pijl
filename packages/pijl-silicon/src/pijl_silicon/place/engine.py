@@ -1193,9 +1193,9 @@ def _feasible_gf180_seed23(placement: Placement, pdk, netlist) -> Placement:
 
     The historical row repair removed cross-instance rail intersections but
     left both cells at the leftmost site.  Keep it unless the unchanged router
-    proves it physically infeasible.  The sole alternative is the deterministic
-    full-row right packing of the same cells/orientations: it uses only real
-    sites and regenerates boundary pins from the exact obstruction query.  A
+    proves it physically infeasible.  The sole alternative is deterministic row-edge separation of the same
+    cells/orientations: it uses only real sites and regenerates boundary pins
+    from the exact obstruction query.  A
     candidate is accepted only with complete routing and clean exact pin
     geometry.  Neither a partial route nor relaxed clearance is a feasible
     placement; an infeasible alternative returns the original state.

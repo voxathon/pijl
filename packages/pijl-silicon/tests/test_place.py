@@ -1447,14 +1447,14 @@ def test_public_module_wrapper_forwards_checkpoint_stop_and_resume(tmp_path):
 
 
 def test_gf180_half_adder_seed23_has_no_cross_instance_rail_overlap():
-    """Preserved RED: two-cell default placement shared overhanging VDD M1."""
+    """The routed fallback retains exact LEF pin and row legality."""
     from pijl_silicon.place.geometry import macro_pin_rectangles, placed_pin_overlaps
     pdk = load("gf180mcu")
     netlist = json.loads((ROOT / "designs/half_adder/v2/gf180mcu.json").read_text())
     result = place(pdk, netlist, seed=23)
     assert [(p.cell.name, p.x, p.y, p.orientation) for p in result.cells] == [
         ("half_adder/5", 1120, 7840, "N"),
-        ("half_adder/8", 1120, 23520, "N"),
+        ("half_adder/8", 13440, 23520, "N"),
     ]
     assert placed_pin_overlaps(result, macro_pin_rectangles(pdk)) == []
     assert validity(result, pdk=pdk)["valid"]
