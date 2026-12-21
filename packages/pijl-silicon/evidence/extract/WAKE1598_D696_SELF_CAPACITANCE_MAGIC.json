@@ -1,0 +1,246 @@
+{
+  "baseline_main": "023c9ef26819a6820b515b2660823fb3fe46f615",
+  "candidate": "78b7f9c083",
+  "cases": {
+    "gf180mcu": {
+      "cell": "gf180mcu_fd_sc_mcu7t5v0__inv_1",
+      "gds_sha256": "9555f53bed9df27fb284784c219b5f3af9aef12a3f769971bc73b40cfd76a06d",
+      "magic_distinct_net_caps": [
+        {
+          "capacitance_aF": "137.811",
+          "nodes": [
+            "VNW",
+            "I"
+          ],
+          "raw_capacitance": "137.811",
+          "source_record": "cap \"VNW\" \"I\" 137.811"
+        },
+        {
+          "capacitance_aF": "11.5029",
+          "nodes": [
+            "VNW",
+            "VSS"
+          ],
+          "raw_capacitance": "11.5029",
+          "source_record": "cap \"VNW\" \"VSS\" 11.5029"
+        },
+        {
+          "capacitance_aF": "91.2756",
+          "nodes": [
+            "VNW",
+            "VDD"
+          ],
+          "raw_capacitance": "91.2756",
+          "source_record": "cap \"VNW\" \"VDD\" 91.2756"
+        },
+        {
+          "capacitance_aF": "32.4618",
+          "nodes": [
+            "VNW",
+            "ZN"
+          ],
+          "raw_capacitance": "32.4618",
+          "source_record": "cap \"VNW\" \"ZN\" 32.4618"
+        },
+        {
+          "capacitance_aF": "53.0574",
+          "nodes": [
+            "I",
+            "VSS"
+          ],
+          "raw_capacitance": "53.0574",
+          "source_record": "cap \"I\" \"VSS\" 53.0574"
+        },
+        {
+          "capacitance_aF": "48.9158",
+          "nodes": [
+            "I",
+            "VDD"
+          ],
+          "raw_capacitance": "48.9158",
+          "source_record": "cap \"I\" \"VDD\" 48.9158"
+        },
+        {
+          "capacitance_aF": "165.519",
+          "nodes": [
+            "I",
+            "ZN"
+          ],
+          "raw_capacitance": "165.519",
+          "source_record": "cap \"I\" \"ZN\" 165.519"
+        },
+        {
+          "capacitance_aF": "21.2252",
+          "nodes": [
+            "VSS",
+            "VDD"
+          ],
+          "raw_capacitance": "21.2252",
+          "source_record": "cap \"VSS\" \"VDD\" 21.2252"
+        },
+        {
+          "capacitance_aF": "74.9821",
+          "nodes": [
+            "VSS",
+            "ZN"
+          ],
+          "raw_capacitance": "74.9821",
+          "source_record": "cap \"VSS\" \"ZN\" 74.9821"
+        },
+        {
+          "capacitance_aF": "91.8285",
+          "nodes": [
+            "VDD",
+            "ZN"
+          ],
+          "raw_capacitance": "91.8285",
+          "source_record": "cap \"VDD\" \"ZN\" 91.8285"
+        }
+      ],
+      "magic_self_caps": [],
+      "magic_valid": true,
+      "magic_version": "8.3.715",
+      "pijl_distinct_net_cap_count": 12,
+      "pijl_self_caps": []
+    },
+    "ihp-sg13g2": {
+      "cell": "sg13g2_inv_1",
+      "gds_sha256": "ab9f2802c78935d4463093c24860f9d3f244057a839179fb19fc0243a18cf3f4",
+      "magic_distinct_net_caps": [
+        {
+          "capacitance_aF": "110.758",
+          "nodes": [
+            "VDD",
+            "A"
+          ],
+          "raw_capacitance": "110.758",
+          "source_record": "cap \"VDD\" \"A\" 110.758"
+        },
+        {
+          "capacitance_aF": "180.107",
+          "nodes": [
+            "VDD",
+            "Y"
+          ],
+          "raw_capacitance": "180.107",
+          "source_record": "cap \"VDD\" \"Y\" 180.107"
+        },
+        {
+          "capacitance_aF": "74.4953",
+          "nodes": [
+            "A",
+            "Y"
+          ],
+          "raw_capacitance": "74.4953",
+          "source_record": "cap \"A\" \"Y\" 74.4953"
+        }
+      ],
+      "magic_self_caps": [],
+      "magic_valid": true,
+      "magic_version": "8.3.715",
+      "pijl_distinct_net_cap_count": 14,
+      "pijl_self_caps": []
+    },
+    "sky130": {
+      "cell": "sky130_fd_sc_hd__inv_1",
+      "gds_sha256": "c7a4b86999b812ed88709210d052b91e1842f1db577e54d0974eeface847550d",
+      "magic_distinct_net_caps": [
+        {
+          "capacitance_aF": "39.2371",
+          "nodes": [
+            "VPB",
+            "A"
+          ],
+          "raw_capacitance": "39.2371",
+          "source_record": "cap \"VPB\" \"A\" 39.2371"
+        },
+        {
+          "capacitance_aF": "15.6915",
+          "nodes": [
+            "VPB",
+            "Y"
+          ],
+          "raw_capacitance": "15.6915",
+          "source_record": "cap \"VPB\" \"Y\" 15.6915"
+        },
+        {
+          "capacitance_aF": "11.6038",
+          "nodes": [
+            "VPB",
+            "VGND"
+          ],
+          "raw_capacitance": "11.6038",
+          "source_record": "cap \"VPB\" \"VGND\" 11.6038"
+        },
+        {
+          "capacitance_aF": "60.2544",
+          "nodes": [
+            "VPB",
+            "VPWR"
+          ],
+          "raw_capacitance": "60.2544",
+          "source_record": "cap \"VPB\" \"VPWR\" 60.2544"
+        },
+        {
+          "capacitance_aF": "45.9032",
+          "nodes": [
+            "A",
+            "Y"
+          ],
+          "raw_capacitance": "45.9032",
+          "source_record": "cap \"A\" \"Y\" 45.9032"
+        },
+        {
+          "capacitance_aF": "45.8626",
+          "nodes": [
+            "A",
+            "VGND"
+          ],
+          "raw_capacitance": "45.8626",
+          "source_record": "cap \"A\" \"VGND\" 45.8626"
+        },
+        {
+          "capacitance_aF": "43.3423",
+          "nodes": [
+            "A",
+            "VPWR"
+          ],
+          "raw_capacitance": "43.3423",
+          "source_record": "cap \"A\" \"VPWR\" 43.3423"
+        },
+        {
+          "capacitance_aF": "103.497",
+          "nodes": [
+            "Y",
+            "VGND"
+          ],
+          "raw_capacitance": "103.497",
+          "source_record": "cap \"Y\" \"VGND\" 103.497"
+        },
+        {
+          "capacitance_aF": "132.973",
+          "nodes": [
+            "Y",
+            "VPWR"
+          ],
+          "raw_capacitance": "132.973",
+          "source_record": "cap \"Y\" \"VPWR\" 132.973"
+        },
+        {
+          "capacitance_aF": "32.6799",
+          "nodes": [
+            "VGND",
+            "VPWR"
+          ],
+          "raw_capacitance": "32.6799",
+          "source_record": "cap \"VGND\" \"VPWR\" 32.6799"
+        }
+      ],
+      "magic_self_caps": [],
+      "magic_valid": true,
+      "magic_version": "8.3.715",
+      "pijl_distinct_net_cap_count": 18,
+      "pijl_self_caps": []
+    }
+  }
+}
