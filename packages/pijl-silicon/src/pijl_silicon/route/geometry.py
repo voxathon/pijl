@@ -122,7 +122,7 @@ def macro_geometry(doc, macros: Mapping[str, object], layer_names: Mapping[str, 
 
 
 def pin_access(rects: Sequence[tuple[int, tuple[int, int, int, int]]],
-               layers, unit: int, point_type) -> tuple[PinAccess, ...]:
+               layers, unit: int, point_type, *, source_tracks=False) -> tuple[PinAccess, ...]:
     """Return every usable track/rectangle pair, never a collapsed pin centre.
 
     Keeping the rectangle with the point is important: a candidate can then
@@ -145,6 +145,37 @@ def pin_access(rects: Sequence[tuple[int, tuple[int, int, int, int]]],
             else:
                 point = point_type(layer_index, (box[0] + box[2]) // 2, value)
             out.append(PinAccess(point, box))
+        if source_tracks and first <= last:
+            # A multi-track pin is a continuous source access rectangle, not
+            # only its centre track.  Retain the exact centre as an
+            # electrical entry, and add legal same-layer track projections
+            # only when explicitly requested by negotiated routing.  Via
+            # clearance still independently requires both layers on grid.
+            centre = ((box[0] + box[2]) // 2, (box[1] + box[3]) // 2)
+            preferred = {point_type(layer_index, value, centre[1]) if axis == 0
+                         else point_type(layer_index, centre[0], value)
+                         for value in (int(round(base + track * step))
+                                       for track in range(first, last + 1))}
+            # Also project every *other* source layer's orthogonal tracks
+            # into this rectangle.  These are the via-capable access points;
+            # a horizontal met1 rail need not force its upper-layer route to
+            # remain on the rail's own horizontal track.
+            tracks = {}
+            for other in layers:
+                other_axis = 0 if other.direction == "VERTICAL" else 1
+                if other_axis == axis:
+                    continue
+                other_step = other.pitch * unit
+                other_base = other.offset * unit
+                lo, hi = box[other_axis], box[other_axis + 2]
+                for track in range(ceil((lo - other_base) / other_step),
+                                   floor((hi - other_base) / other_step) + 1):
+                    tracks[other_axis] = tracks.get(other_axis, []) + [int(round(other_base + track * other_step))]
+            for x in tracks.get(0, []):
+                for y in tracks.get(1, []):
+                    point = point_type(layer_index, x, y)
+                    if point not in preferred:
+                        out.append(PinAccess(point, box))
         if first > last:
             # Some real sky130 li1 signal-pin rectangles deliberately lie
             # between preferred-direction tracks.  Retain their exact centre

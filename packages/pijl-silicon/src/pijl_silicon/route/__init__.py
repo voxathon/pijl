@@ -844,7 +844,8 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 routing_cache: dict | None = None,
                 soft_routes: dict[str, list] | None = None,
                 only_net: str | None = None,
-                final_candidates: Sequence[RoutedNet] | None = None) -> RouteResult:
+                final_candidates: Sequence[RoutedNet] | None = None,
+                source_track_access: bool = False) -> RouteResult:
     """Route placed DEF on real LEF tracks, pins, OBS and fixed vias.
 
     Nets are routed in source order.  Every prior net and every non-terminal
@@ -893,7 +894,8 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     for key, rects in pin_rects.items():
         for layer, box in rects:
             blockers.setdefault(layer, []).append(RouteBox(*box, terminal_nets.get(key), layer))
-    accesses = {key: pin_access(rects, layers, unit, Point)
+    accesses = {key: pin_access(rects, layers, unit, Point,
+                                  source_tracks=source_track_access)
                 for key, rects in pin_rects.items()}
     # Replace only the abstract off-path met1 access candidates with the
     # exact same-source path/text witness.  Other layers and ordinary signal
@@ -1333,7 +1335,7 @@ def _route_negotiated(placed, pdk, seed, iterations, reporter):
             resume_state = pickle.load(stream)
     result = negotiate(doc, pdk, seed, layers, _via_models(pdk, layers),
                        doc.units_per_micron, tuple(doc.die_area),
-                       max_iterations=iterations, reporter=reporter,
+                       max_iterations=iterations, reporter=reporter, source_track_access=True,
                        resume_state=resume_state)
     doc = copy.deepcopy(result.document)
     via_defs = _via_models(pdk, layers)
