@@ -552,6 +552,11 @@ def _expand_registers(pdk, netlist: dict) -> dict:
                         new_end = dict(end)
                         new_end["cell"] = identities[(cell, lane)]
                         new_end["lane"] = 0
+                        if end.get("pin") == "d":
+                            # Bused REGs need the same scan-mux mapping as
+                            # scalar REGs: external data is SI; only the
+                            # synthetic hold feedback owns physical D.
+                            new_end["pin"] = "scan_d"
                         ends.append(new_end)
                     elif end.get("pin") in {"en", "clk", "rst"}:
                         for lane in range(width):
@@ -696,23 +701,42 @@ def _nets(netlist, cells, pins):
         duplicate = next(name for i, name in enumerate(names) if name in names[:i])
         raise PlacementError(f"duplicate net name {duplicate!r}")
     valid_pins = {p["name"] for p in pins}
-    result = []
-    for net in sorted(netlist.get("nets", ()), key=lambda n: n["name"]):
-        ends = list(net.get("drivers", ())) + list(net.get("loads", ()))
+    logical = []
+    for net in sorted(raw_nets, key=lambda n: n["name"]):
         connections = []
-        for end in sorted(ends, key=lambda e: (e.get("cell", "PIN"), e.get("pin", ""), e.get("lane", 0))):
+        drivers = []
+        for end in net.get("drivers", ()) + net.get("loads", ()):
             if "cell" in end:
                 if end["cell"] not in by_name:
                     raise ValueError(f"net {net.get('name')}: unknown cell {end['cell']}")
                 c = by_name[end["cell"]]
                 pin = c.pin_map.get(end["pin"], end["pin"])
-                connections.append((c.name, pin))
+                terminal = (c.name, pin)
             elif end["pin"] in valid_pins:
-                connections.append(("PIN", end["pin"]))
+                terminal = ("PIN", end["pin"])
             else:
                 raise ValueError(f"net {net.get('name')}: undeclared top-level pin {end['pin']!r}")
-        result.append({"name": net["name"], "connections": connections})
-    return tuple(result)
+            connections.append(terminal)
+        # A self-loop through a scan-mux REG has its Q on both sides.  It is
+        # one physical driver, not two conflicting sources.
+        for end in net.get("drivers", ()):
+            if "cell" in end:
+                c = by_name[end["cell"]]
+                drivers.append((c.name, c.pin_map.get(end["pin"], end["pin"])))
+            else:
+                drivers.append(("PIN", end["pin"]))
+        logical.append((net["name"], connections, drivers))
+    from .connectivity import normalize_components
+    result = normalize_components(logical)
+    owners = {}
+    for net in result:
+        for terminal in net["connections"]:
+            previous = owners.get(terminal)
+            if previous is not None:
+                raise PlacementError(
+                    f"physical terminal {terminal!r} belongs to nets {previous!r} and {net['name']!r}")
+            owners[terminal] = net["name"]
+    return result
 
 
 def metrics(placement: Placement) -> dict:
