@@ -86,6 +86,23 @@ def magic_contacts(text: str) -> dict[str, tuple[str, ...]]:
     return contacts
 
 
+def _magic_type_planes(text: str) -> dict[str, str]:
+    """Return the installed GDS ``types`` table's physical tile planes.
+
+    Magic's synonym lines are aliases for one tile type, not independent
+    residues.  The first spelling in each line is the canonical CIF name;
+    keep the other names as exact aliases for source paint declarations.
+    """
+    result: dict[str, str] = {}
+    for line in _section(text, "types"):
+        words = shlex.split(line, comments=True)
+        if len(words) < 2 or words[0] == "comment":
+            continue
+        for name in words[1:].copy() if False else words[1].split(","):
+            result[name] = words[0]
+    return result
+
+
 def contact_paint_tiles(
     direct_paint: Mapping[str, Any],
     contacts: Mapping[str, tuple[str, ...]],
@@ -397,6 +414,7 @@ class DerivedLayerResolver:
         self.contacts = magic_contacts(tech_text)
         self.aliases = magic_aliases(tech_text)
         self.magic_type_names = _parse_magic_type_names(tech_text)
+        self.magic_type_planes = _magic_type_planes(spec.calma.read_text(encoding="utf-8"))
         self.output_identities = _parse_calma(calma_text, "cifoutput")
         self.raw_identities = _parse_calma(cifin_text, "cifinput", spec.style)
         self.wildcard_sources = {name for name, identity in self.raw_identities.items()
@@ -737,6 +755,7 @@ class DerivedLayerResolver:
         clone.contact_cif_sources = self.contact_cif_sources
         clone.aliases = self.aliases
         clone.magic_type_names = self.magic_type_names
+        clone.magic_type_planes = self.magic_type_planes
         clone.raw_identities = self.raw_identities
         clone.wildcard_sources = self.wildcard_sources
         clone.gds_type_aliases = self.gds_type_aliases
@@ -1590,6 +1609,93 @@ class DerivedLayerResolver:
                                          for rect in parse_rects(self.evaluate(name)))
         return result
 
+    def _magic_spacing_plane(self, selector: str, other: str) -> dict[str, Any] | None:
+        """Build a source-faithful Magic plane and one operand's set mask.
+
+        ``spacing_paint_tiles`` is the established CIF residue replay.  Group
+        those physical type tiles by the CALMA plane of their CIF declaration;
+        do not substitute selector union geometry for the plane.
+        """
+        def membership(text: str) -> tuple[set[str], set[str], bool]:
+            required: set[str] = set()
+            synthetic: set[str] = set()
+            has_star = False
+            for item in (part.strip() for part in text.split(",") if part.strip()):
+                has_star |= item.startswith("*")
+                names = self.expand(item)
+                if item.startswith("*"):
+                    bases = set(self.expand(item[1:]))
+                    synthetic.update(name for name in names if name not in bases)
+                required.update(name for name in names if name not in synthetic)
+            return required, synthetic, has_star
+
+        required, _, _ = membership(selector)
+        other_required, _, _ = membership(other)
+        shared = required & other_required
+        # Resolve metal1/m1/met1 aliases to their declaration name.
+        canonical: dict[str, str] = {}
+        for name, definition in self.definitions.items():
+            canonical[name] = definition.name
+        for name in shared:
+            canonical.setdefault(name, name)
+        shared_canonical = {canonical[name] for name in shared}
+        if not shared_canonical:
+            return None
+        # Prefer a non-contact, non-star residue with a CALMA source.  Its
+        # physical plane is common to both rule operands by construction.
+        candidates = sorted(shared_canonical, key=lambda name: (
+            name in self.contacts, name not in self.definitions, name))
+        plane = None
+        for name in candidates:
+            definition = self.definitions.get(name)
+            if definition is None:
+                continue
+            planes = {self.magic_type_planes[source] for source in definition.sources
+                      if source in self.magic_type_planes}
+            if len(planes) == 1:
+                plane = next(iter(planes))
+                break
+        if plane is None:
+            return None
+
+        paints = self.spacing_paint_tiles(selector, other)
+        universe = set(paints)
+        def declaration_plane(name: str, seen: frozenset[str] = frozenset()) -> str | None:
+            if name in seen:
+                return None
+            seen = seen | {name}
+            definition = self.definitions.get(name)
+            if definition is not None:
+                planes = {self.magic_type_planes[source] for source in definition.sources
+                          if source in self.magic_type_planes}
+                if len(planes) == 1:
+                    return next(iter(planes))
+            if name in self.contacts:
+                for residue in self.contacts[name][:-1]:
+                    residue_plane = declaration_plane(residue)
+                    if residue_plane == plane:
+                        return plane
+            # A raw logical name can itself be a CALMA plane alias (m1).
+            if self.magic_type_planes.get(name) == plane:
+                return plane
+            return None
+        tiles = {name: parse_rects(rects) for name, rects in paints.items()
+                 if declaration_plane(name) == plane}
+        if not tiles:
+            return None
+        return {"plane": plane, "tiles": tiles, "universe": set(tiles),
+                "sets": membership(selector)}
+
+    def _spacing_cookies(self, selector: str, other: str,
+                         distance: int) -> np.ndarray:
+        """Materialize drcMaskSpacing's four source-plane edge cookies."""
+        from .engine import _magic_touching_ok_diagnostics
+        first = self._magic_spacing_plane(selector, other)
+        second = self._magic_spacing_plane(other, selector)
+        if first is None or second is None:
+            return parse_rects([])
+        return _magic_touching_ok_diagnostics(first, second, distance)
+
     def resolve_deck(self, deck: Any, *, allow_unused: bool = False) -> DrcLayerMapping:
         self._paint_magic_contacts()
         selectors = sorted({selector for rule in deck.rules for selector in rule.layers})
@@ -1614,6 +1720,14 @@ class DerivedLayerResolver:
                     key = "__spacing_paint_tiles__:" + json.dumps(
                         [selector, name], separators=(",", ":"))
                     result.area_tiles[key] = parse_rects(rects)
+        for rule in deck.rules:
+            if (rule.kind == "spacing" and rule.qualifier == "touching_ok"
+                    and len(rule.layers) == 2 and rule.layers[0] != rule.layers[1]):
+                diagnostics = self._spacing_cookies(*rule.layers, rule.value)
+                if len(diagnostics):
+                    key = "__spacing_magic_cookies__:" + json.dumps(
+                        [rule.name, *rule.layers], separators=(",", ":"))
+                    result.area_tiles[key] = diagnostics
         # CIF ``mask-hints NAME`` creates a DRC-visible property plane.  It is
         # not a rule operand, so force evaluation of every CIF declaration.
         # A declared hint must come from its source directive, never from an
