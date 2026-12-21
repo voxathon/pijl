@@ -1535,3 +1535,25 @@ def test_history_best_rudy_matches_pre_correction_full_sweep_golden():
     assert result.history[-1]["final_legalized"] is True
     assert result.metrics["hpwl_2x_dbu"] == 472028480
     assert result.metrics["validity"]["valid"] is True
+def test_gf180_two_cell_rail_legalization_uses_geometry_not_instance_names():
+    """A renamed half_adder must get the same source-faithful rail legalization."""
+    from pijl_silicon.place.engine import initial_placement
+    from pijl_silicon.place.geometry import macro_pin_rectangles, placed_pin_overlaps
+
+    pdk = load("gf180mcu")
+    design = json.loads((ROOT / "designs/half_adder/v2/gf180mcu.json").read_text())
+    design["name"] = "rail_legalization_probe"
+    rename = {"half_adder/5": "xor2", "half_adder/8": "and2"}
+    for cell in design["cells"]:
+        cell["id"] = rename[cell["id"]]
+    for net in design["nets"]:
+        for endpoint in net["drivers"] + net["loads"]:
+            if "cell" in endpoint:
+                endpoint["cell"] = rename[endpoint["cell"]]
+    result = initial_placement(design, pdk, seed=23)
+    assert [(p.cell.name, p.x, p.y, p.orientation) for p in result.cells] == [
+        ("and2", 1120, 7840, "N"),
+        ("xor2", 1120, 23520, "N"),
+    ]
+    assert placed_pin_overlaps(result, macro_pin_rectangles(pdk)) == []
+    assert validity(result, pdk=pdk)["valid"] is True
