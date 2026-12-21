@@ -758,12 +758,13 @@ def test_real_sky130_routed_inverter_devices_vias_and_rc(tmp_path):
     # 3.163481252e-16 F versus the rectangle-equation 2.832042648e-16 F.
     wire_dimensions = (
         # (length um, width um, physical layer, resistance entry)
-        (0.36, 0.07, "m1", 0),
-        (2.14, 0.14, "m1", 1),
+        (0.36, 0.07, "m1", 1),
+        (2.14, 0.14, "m1", 0),
         (0.435, 0.17, "li1", 2),
         (0.275, 0.17, "li1", 3),
     )
-    output = rc["nets"][1]
+    # Locate the physical output independently of rail-net naming.
+    output = next(net for net in rc["nets"] if net["name"] == "__port/inverter/2/0")
     ids = [f"__port/inverter/2/0:p{index}" for index in range(6)]
     assert [(edge["kind"], edge["from"], edge["to"])
             for edge in output["edges"]] == [
@@ -2312,12 +2313,12 @@ def test_routed_supply_binding_requires_one_exact_instance_and_raw_terminals():
 
 
 @pytest.mark.slow
-def test_real_sky130_routed_v2_wrapper_binds_lef_well_supplies(tmp_path):
-    """LEF GROUND/POWER pins share device terminals at a one-cell wrapper.
+def test_real_sky130_routed_v2_wrapper_preserves_physical_well_supplies(tmp_path):
+    """A one-cell wrapper retains the installed cell's rail and well pins.
 
-    Standalone physical-cell extraction still retains VNB/VPB.  The wrapper's
-    source LEF declares VGND/VNB as GROUND and VPWR/VPB as POWER; its four
-    routed public ports therefore match the standard-cell SPICE terminal view.
+    LEF GROUND/POWER classes do not declare an electrical short.  In particular,
+    the installed sky130 SPICE/CDL interface has separate VGND/VNB and VPWR/VPB
+    terminals; only an explicit design.supplies declaration may merge them.
     """
     import importlib
     from pijl_silicon.place import place
@@ -2331,12 +2332,15 @@ def test_real_sky130_routed_v2_wrapper_binds_lef_well_supplies(tmp_path):
     placed = def_io.parse(text(place(process, design, seed=0)))
     routed = route_file(placed, process, seed=0, gds_output=tmp_path / "routed.gds")
     result = extract(tmp_path / "routed.gds", process, top="inverter")
-    assert result.ports == ("VSS", "VDD", "Y", "A")
+    assert result.ports == ("VGND", "VPWR", "Y", "A", "VNB", "VPB")
+    assert not {"VSS", "VDD"} & set(result.ports)
     assert [device.terminals for device in result.devices] == [
-        ("Y", "A", "VSS", "VSS"),
-        ("Y", "A", "VDD", "VDD"),
+        ("Y", "A", "VGND", "VNB"),
+        ("Y", "A", "VPWR", "VPB"),
     ]
-    assert [net["name"] for net in result.nets] == ["VSS", "VDD", "Y", "A"]
+    # As in the v1 physical wrapper, nets carries routed conductor geometry;
+    # the well-only terminals remain explicit in ports and device terminals.
+    assert [net["name"] for net in result.nets] == ["VGND", "VPWR", "Y", "A"]
     assert all("w=0.65 " in line or "w=0.42 " in line
                for line in result.spice().splitlines() if line.startswith("M"))
 
