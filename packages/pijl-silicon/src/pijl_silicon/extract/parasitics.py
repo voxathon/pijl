@@ -181,15 +181,17 @@ def _sidewall_coupling(nets, process):
              for name, layer_regions in nets])
         for (net, axis, fixed, normal), intervals in sorted(edges.items()):
             # Only a reverse-facing edge can have a positive separation in
-            # this orientation.  Canonical edge-pair ordering below avoids
-            # visiting both directions, including for one physical net.
+            # this orientation.  Distinct-net and canonical edge-pair guards
+            # below respectively reject self-capacitance and double counting.
             for (other, other_axis, other_fixed, other_normal), other_intervals in sorted(edges.items()):
+                if other == net:
+                    continue
                 if other_axis != axis or other_normal != -normal:
                     continue
                 gap_nm = (other_fixed - fixed) * normal
                 if gap_nm <= 0:
                     continue
-                # Canonical edge-pair identity also handles the same net.
+                # Canonical edge-pair identity handles separate net pairs.
                 left_edge = (net, axis, fixed, normal)
                 right_edge = (other, axis, other_fixed, -normal)
                 if right_edge <= left_edge:
