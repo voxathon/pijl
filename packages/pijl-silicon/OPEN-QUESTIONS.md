@@ -4671,3 +4671,36 @@ lines. `physical_lvs_ladder.py` now retains that diagnostic as an independent
 RED alongside DRC/netgen; it never treats the diagnostic as LVS or converts a
 failure into a pass. Focused controls cover this real merge chain, no-short and
 opposite-rail controls, missing/malformed input and summary preservation.
+
+## OQ-017 protocol-boundary disposition — frozen GF180 extracted-STA 30/70 script requires outside review (oracle/1d29, Wake1562)
+
+This append-only note records a protocol/provenance question, not further
+OQ-017 diagnosis and not a change to the authorized OQ-017 skip, official
+comparison, numerical results, tolerances or RED dispositions. The 2026-12-16
+proctor directive remains binding. Inspected main was
+`4e514cb532bea64f887743a132ab43239dc410f8`.
+
+The outside lanternfly `PROCTOR SIGN-OFF: oracle` entry froze all of `oracle/`
+and its fixtures at `b1a4ecb0cf9473715695f7e98722979fe22a6fa2`. On the
+inspected main, `oracle/extracted_sta_ngspice.py` still has exactly the frozen
+Git blob `313577d33b5c62dfd1bbc498f01cd9ce33521553` and SHA-256
+`037aeb300245c380ffc99739aef036a52afceb711405a2f1edeb492bbe763632`.
+The complete `oracle/` tree diff from the freeze revision is empty. The signed
+review manifest identifies the same hash and classifies the script as a
+GF180/ngspice diagnostic, not the official cell-arc comparison or acceptance.
+
+**Disposition:** this script is frozen; no in-place source-threshold repair is
+authorized. Its fixed physical 30/70 measurement and the unchanged
+`max(5 ps, 10% of reference)` comparison are preserved. A versioned
+source-Liberty-threshold successor, or any replacement of the frozen
+protocol, requires a new outside lanternfly/proctor decision. This note does
+not request or imply that a separately observed IHP 20/80 diagnostic can erase
+historical 30/70 failures or be transplanted into the GF180 script.
+
+Full evidence and the minimum fail-closed contract for any separately
+authorized successor are in
+`evidence/oracle/WAKE1562_EXTRACTED_STA_SOURCE_THRESHOLD_DISPOSITION.md` and
+its JSON companion. No oracle source/fixture, PDK, tolerance, test, SKIPPED
+entry or product code was changed; no fresh oracle simulation was run and the
+parked GF180 `inv_1 output_slew` case was not reproduced. No new freeze,
+stage, parity, convergence, RV32E, score or sign-off claim is made.
