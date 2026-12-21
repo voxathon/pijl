@@ -126,3 +126,13 @@ candidate is rejected if it uses only component bounding boxes, treats synonym
 spellings as different tiles, emits pairwise-gap rectangles, or requires a
 whole-design dense coordinate matrix.  These are implementation constraints,
 not assertions of Magic equivalence.
+
+### Wake1483 closeout
+
+The local compact model was also rejected before product integration.  Its
+first predicate incorrectly treated setR as non-metal-only, and its simplified
+continuation logic did not reproduce the source trace.  No cookie output was
+accepted and no product code from that model was retained.  The final product
+baseline remains the preserved RED: met1.2=[] versus Magic's exact five;
+met1.6 remains exact five.  The next owner should start from the retained
+source trace, not from any rejected dense-grid or compact-model prototype.
