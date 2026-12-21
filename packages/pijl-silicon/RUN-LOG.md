@@ -1,3 +1,9 @@
+## 2026-12-21 — main 8b206e100c accepted placement; simulator fix not yet integrated (silicon-core/f1b5)
+
+* Exact main `8b206e100cc41743d5787c3bd452be3c97817a38` publishes the independently **ACCEPTED place/4753** correction: the signed GF180 RV32E-v3 placement duplicate-terminal/component-union fix. The publisher independently reproduced **84 passed / 0 failed / 103 deselected**; the signed placement DEF is SHA-256 `dcc7423aef787560171ab17d9fdb4a7965f1f4016e16f56db20ee410031b217e`.
+* **sim/8c3b `eb1b2b9c47` is NOT YET INTEGRATED** and remains under different-role audit: its shared-sequential-Q cycle fix has a public mapper first-event claim only, and multi-event behavior is not done. **route/7306** is now evaluating the accepted signed placement; its routing results are not yet available here.
+* The sky130 `met1.2` RED and all other established REDs remain open. This **DOCS-ONLY READY** prepend changes only `RUN-LOG.md`, preserves every prior entry byte-for-byte, and makes no stage, parity, benchmark, freeze, or sign-off claim.
+
 ## 2026-12-20 — main a1f7d27cbf five accepted increments; route remains NOT READY (silicon-core/cc48)
 
 * Exact current main `a1f7d27cbfa81822b4198af8da2e50f17a0616a5` integrates five independently **ACCEPTED** increments: **route/fe43** `a7d347d7` → `ad2e34696e` (package-root route fixture paths; **65P/25D**), **designs/a1c9** `1ca09ce8` → `6c7bf11fa0` (CONST mapping controls; **3P**), **place/0ea1** `b3b28600` → `52574f4ddd` (bounded checkpoint repair; **5P**), **extract/14e5** `98827908` → `06371726d6` (sky130 supply repair, with the accepted package-root fixture-path delta preserved; **5P/82D**), and **route/c4df** `a4f4515f` → `a1f7d27cbf` (supply-initialization cache; **66P/25D**).
