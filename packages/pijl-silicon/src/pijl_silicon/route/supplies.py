@@ -134,40 +134,47 @@ def reject_supply_shorts(document, macros, layers):
 
 
 def _reject_supply_short_pairs(rails):
-    """Preserve the original pair predicate with an exact x-sweep.
+    """Preserve the original pair predicate with exact per-layer/net sweeps.
 
-    The old Cartesian product is quadratic in placed supply rectangles.  A
-    heap indexed by right edge expires rails that cannot intersect the next
-    left edge.  Sorting is stable, so the first reported pair and its message
-    remain exactly those of the original left-major iteration order.
+    Same-net rectangles can never form a forbidden pair.  Partitioning first
+    prevents tens of thousands of source VDD/VSS rails from entering one
+    irrelevant active set.  Only x/y-overlapping different-net candidates are
+    compared.  The final pair key restores the original left-major ordering,
+    including the exact diagnostic text and overlap rectangle.
     """
-    ordered = sorted(enumerate(rails), key=lambda item: (item[1][4][0], item[0]))
-    active = []
-    cursor = 0
+    groups = {}
+    for index, rail in enumerate(rails):
+        groups.setdefault((rail[0], rail[3]), []).append((index, rail))
     best = None
-    for left_index, rail in ordered:
-        x0, y0, x1, y1 = rail[4]
-        while cursor < len(ordered) and ordered[cursor][1][4][0] < x1:
-            other_index, other = ordered[cursor]
-            if other_index != left_index:
+    names = sorted(groups)
+    for group_index, name in enumerate(names):
+        left = groups[name]
+        right = [item for other in names[group_index + 1:]
+                 if other[1] == name[1] for item in groups[other]]
+        if not right:
+            continue
+        ordered_left = sorted(left, key=lambda item: (item[1][4][0], item[0]))
+        ordered_right = sorted(right, key=lambda item: (item[1][4][0], item[0]))
+        active = []
+        cursor = 0
+        for left_index, rail in ordered_left:
+            x0, y0, x1, y1 = rail[4]
+            while cursor < len(ordered_right) and ordered_right[cursor][1][4][0] < x1:
+                other_index, other = ordered_right[cursor]
                 heappush(active, (other[4][2], other_index))
-            cursor += 1
-        while active and active[0][0] <= x0:
-            heappop(active)
-        for _right, other_index in active:
-            net, layer, box = rail[0], rail[3], rail[4]
-            other_net, other_instance, other_pin, other_layer, other = rails[other_index]
-            if net == other_net or layer != other_layer:
-                continue
-            overlap = (max(x0, other[0]), max(y0, other[1]),
-                       min(x1, other[2]), min(y1, other[3]))
-            if overlap[0] < overlap[2] and overlap[1] < overlap[3]:
-                pair = sorted((left_index, other_index))
-                key = (pair[0], pair[1])
-                if best is None or key < best[0]:
-                    best = (key, pair)
+                cursor += 1
+            while active and active[0][0] <= x0:
+                heappop(active)
+            for _right, other_index in active:
+                other = rails[other_index][4]
+                overlap = (max(x0, other[0]), max(y0, other[1]),
+                           min(x1, other[2]), min(y1, other[3]))
+                if overlap[0] < overlap[2] and overlap[1] < overlap[3]:
+                    pair = tuple(sorted((left_index, other_index)))
+                    if best is None or pair < best:
+                        best = pair
     if best is not None:
-        left_index, other_index = best[1]
+        left_index, other_index = best
         net, instance, pin, layer, box = rails[left_index]
         other_net, other_instance, other_pin, other_layer, other = rails[other_index]
         overlap = (max(box[0], other[0]), max(box[1], other[1]),
