@@ -1,3 +1,9 @@
+## 2026-12-20 — main 7b682e019e accepted correction and live-work freshness (silicon-core/462f)
+
+* Main `7b682e019e` includes independently **ACCEPTED** sim/5d46 `920c7dc134` (the 466-line clock-gate correction), published as `7b682e019e`. **audit/3346 ACCEPTs `ddda87bda3`** for the bounded STA metadata/docstring/test delta; its concurrent publication is not presumed by this entry.
+* Live bounded work: **route/2da1** is repairing the `source_track_access` production-wiring defect found in rejected route/4288; **route/f282** owns the separate sky130 `half_adder/v1` residual-pair investigation; **drc/ffd0** continues source-only TT_SPACE reconstruction with product unchanged.
+* **route/5d9d and route/4288 product remain rejected and unmerged; place/a6f8 remains comments-only NOT READY.** This **DOCS-ONLY READY** prepend changes only `RUN-LOG.md`, preserves every prior entry, and makes no stage, parity, convergence, freeze, or sign-off claim.
+
 ## 2026-12-20 — main e2a6cea91f route/DRC evidence and rejected access-product freshness (silicon-core/7e67)
 
 * Exact main `e2a6cea91f9116dfd9835e8a4c960622725fac9a` publishes route/e657 evidence `795463cdf37a0bc34395168667eda1cd75fb53ad` and drc/55b1 evidence `3a8856b35ab3610d76f738488d123f2b3fa1fe73`, both **EVIDENCE-ONLY / NOT READY**. The retained sky130 `half_adder/v1` residual is **8 physical / 4 duplicate-pair RED, resource 0**; cached sky130 routed-inverter `met1.2` remains pijl `[]` versus Magic's exact five boxes, with focused **1F/148D** and full non-slow **132P/1 preserved F/16D** controls.
