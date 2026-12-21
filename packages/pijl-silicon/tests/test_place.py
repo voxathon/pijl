@@ -1557,3 +1557,44 @@ def test_gf180_two_cell_rail_legalization_uses_geometry_not_instance_names():
     ]
     assert placed_pin_overlaps(result, macro_pin_rectangles(pdk)) == []
     assert validity(result, pdk=pdk)["valid"] is True
+
+
+def test_gf180_half_adder_seed23_exact_lef_fallback_routes():
+    """The replaced rail repair must also leave a physically routable escape."""
+    from pijl_silicon.place.geometry import macro_pin_rectangles, placed_pin_overlaps
+    from pijl_silicon.route import route
+
+    pdk = load("gf180mcu")
+    netlist = json.loads((ROOT / "designs/half_adder/v2/gf180mcu.json").read_text())
+    first = place(pdk, netlist, seed=23)
+    again = place(pdk, netlist, seed=23)
+    assert first.dumps_json() == again.dumps_json()
+    assert first.dumps_def() == again.dumps_def()
+    assert validity(first, pdk=pdk)["valid"]
+    assert placed_pin_overlaps(first, macro_pin_rectangles(pdk)) == []
+    # The fallback is exact-row right packing, not a macro/coordinate patch.
+    second = first.cells[1]
+    last_row = first.rows[-1]
+    assert second.y == last_row.y
+    assert second.orientation == "N"
+    assert second.x + second.cell.width == last_row.x + last_row.count * first.site_width
+    result = route(first.def_document(), pdk, seed=23)
+    assert result.metrics["routed_nets"] == 6
+    assert result.metrics["unrouted_nets"] == 0
+    assert result.metrics["via_count"] == 9
+    assert first.history[-1]["feasibility"] == "exact-lef-routed"
+
+
+def test_gf180_seed23_fallback_preserves_already_routable_placement(monkeypatch):
+    """No search, repack or quality regression is allowed on a feasible input."""
+    from pijl_silicon.place import engine
+
+    pdk = load("gf180mcu")
+    netlist = json.loads((ROOT / "designs/half_adder/v2/gf180mcu.json").read_text())
+    baseline = engine.initial_placement(netlist, pdk, seed=23)
+
+    def feasible(document, pdk, *, seed):
+        return type("Result", (), {"metrics": {"unrouted_nets": 0}})()
+
+    monkeypatch.setattr("pijl_silicon.route.route", feasible)
+    assert engine._feasible_gf180_seed23(baseline, pdk, netlist) is baseline
