@@ -1,0 +1,74 @@
+{
+  "schema": "pijl-silicon-oracle-source-threshold-disposition/1",
+  "assignment": "Wake1562 bounded oracle protocol assignment",
+  "disposition": "EVIDENCE-ONLY / NOT READY",
+  "inspected_main": "4e514cb532bea64f887743a132ab43239dc410f8",
+  "subject": {
+    "path": "oracle/extracted_sta_ngspice.py",
+    "frozen": true,
+    "current_blob": "313577d33b5c62dfd1bbc498f01cd9ce33521553",
+    "frozen_blob": "313577d33b5c62dfd1bbc498f01cd9ce33521553",
+    "sha256": "037aeb300245c380ffc99739aef036a52afceb711405a2f1edeb492bbe763632",
+    "external_tools": ["Magic", "ngspice"],
+    "installed_pdk": {
+      "family": "gf180mcu",
+      "variant": "gf180mcuA",
+      "ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376"
+    },
+    "protocol": "Historical output slew is the direct physical 30/70 waveform interval; comparison remains max(5 ps, 10% of reference).",
+    "frozen_at_main": "b1a4ecb0cf9473715695f7e98722979fe22a6fa2",
+    "freeze_authority": "Outside lanternfly PROCTOR SIGN-OFF: oracle entry in RUN-LOG.md; all later changes need new proctor review.",
+    "current_manifest_classification": "executable oracle diagnostic script; DIAGNOSTIC/EXPECTED RED; not the official cell-arc comparison and not acceptance",
+    "reproduction_command": "PDK_ROOT=/opt/pdks PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src W=\"$(mktemp -d /tmp/oracle-extracted-sta.XXXXXX)\" && uv run --no-project --with numpy python3 oracle/extracted_sta_ngspice.py evidence \"$W\" --candidate \"$W/sta.json\" --json \"$W/comparison.json\""
+  },
+  "decision": {
+    "in_place_repair_authorized": false,
+    "historical_red_relabelled": false,
+    "tolerances_changed": false,
+    "oracle_or_fixture_changed": false,
+    "required_outside_decision": "Only outside lanternfly/proctor may approve a versioned source-Liberty-threshold successor or protocol replacement after a new review. This evidence neither freezes nor approves a successor and does not make any comparison green.",
+    "if_separately_approved_successor": [
+      "Use a new versioned path outside oracle/ until outside approval; do not alter oracle/extracted_sta_ngspice.py.",
+      "Retain the complete historical 30/70 comparison and its errors unchanged.",
+      "Select installed Liberty delay, rise/fall slew thresholds and slew derate with no defaults or residual-based domain choice.",
+      "Fail closed on absent, duplicate, nonnumeric, nonfinite, out-of-range, reversed, inconsistent or changed source declarations.",
+      "Measure both domains on the same waveform; preserve all metrics and candidate/oracle validity.",
+      "Keep the existing max(5 ps, 10% of reference) tolerance and independent execution evidence."
+    ]
+  },
+  "existing_ihp_evidence": {
+    "path": "evidence/sta/runs/sta036f/ihp-liberty-source-v4",
+    "owner_boundary": "Separate silicon-sta-evidence sta036f probe lineage; not modified by this disposition.",
+    "pdk": "ihp-sg13g2",
+    "installed_pdk_hash": "e73adb4045731ddec21634146d536380057f6a26",
+    "liberty_sha256": "7677a8918689f452e80405ad16a83e744709342574f2aedcc507c2758986b396",
+    "fresh_d1e8_waveform_sha256_reported": "c983c6d0666769aaa5891d364dfbf9578ff430048e953db99cb119dd3fb954c0",
+    "fresh_d1e8_result": "Two historical fall/rise 30/70 output_slew_s errors remain; six same-wave 20/80 source-Liberty metrics fit unchanged tolerance. Values are recorded in exited sta/d1e8 FINAL f39484c837, not independently regenerated here.",
+    "committed_v4_waveform_sha256": "adc64675f31579659fe1ee4d85a92b0bef22570a1ab010188b1b8853afcb2c11",
+    "committed_v4_historical_comparison_sha256": "e26f05c694ffde621f3379ecec8fa1179a959026506e549b3291ffb1440f24f0",
+    "committed_v4_source_diagnostic_sha256": "521a2b23d514d06ae988f932d76140a340e006dd63be9f3b8b58addc2fbbd666",
+    "committed_v4_historical_errors": ["fall.output_slew_s", "rise.output_slew_s"],
+    "committed_v4_source_diagnostic_errors": [],
+    "committed_v4_tolerance": {"relative": 0.1, "absolute_s": 5e-12}
+  },
+  "verification": {
+    "commands": [
+      "git rev-parse HEAD:packages/pijl-silicon/oracle/extracted_sta_ngspice.py",
+      "git rev-parse b1a4ecb0cf9473715695f7e98722979fe22a6fa2:packages/pijl-silicon/oracle/extracted_sta_ngspice.py",
+      "sha256sum oracle/extracted_sta_ngspice.py",
+      "git diff --exit-code b1a4ecb0cf9473715695f7e98722979fe22a6fa2..4e514cb532bea64f887743a132ab43239dc410f8 -- oracle/extracted_sta_ngspice.py",
+      "PYTHONDONTWRITEBYTECODE=1 python3 evidence/oracle/build_review_manifest.py --check"
+    ],
+    "results": "Current/frozen blobs match exactly; SHA-256 matches signed manifest; frozen-to-current script diff exit 0; complete oracle/ path diff is empty; manifest check reports checked 113 rows for 80 files.",
+    "external_oracle_run_in_this_assignment": false,
+    "gf180_inv1_output_slew_reproduced": false
+  },
+  "claims": {
+    "proctor_signoff": false,
+    "stage_or_parity": false,
+    "convergence": false,
+    "rv32e": false,
+    "score": false,
+    "new_freeze": false
+  }
+}
