@@ -97,3 +97,32 @@ fixture, oracle script or cached Magic observation. The existing +14-line
 source-trace delta on `tests/test_drc.py` is retained for normal different-role
 review; it is not claimed to be evidence/-fast-path eligible. No PDK file is
 modified and no GF180 `inv_1` `output_slew` investigation is performed.
+
+## Source trace refinement (Wake1415 / installed 8.3.715)
+
+The cached retained-RED trace in `test_drc.py` is more specific than the
+initial FORWARD+REVERSE proposal: all five Magic boxes are FORWARD emissions.
+Magic scans physical edges in both horizontal and vertical directions; the two
+sides of one vertical residue edge account for findings (3) and (4), not a
+second REVERSE cookie.  The maximal corner tile is `[1540,4300,3680,4440]`,
+not a component rectangle split at x=1680.  The implementation will therefore
+replay FORWARD in the four physical scan directions, with DRCbasic's
+endpoint-continuation and corner-mask conditions and maximal-target clipping.
+No REVERSE-only emission or pairwise-gap fallback is justified.
+
+A dense whole-design reconstruction was tried in WIP `4ef3c9d2b9` and rejected
+in `8439a360f8`: it was process-killed by its coordinate grid and its plane
+aliases were unnecessarily fragile.  It is not retained as product code.  The
+local implementation will use the existing per-type paint records and local
+coordinate bounds only.
+
+### Scan invariant
+
+`drcTile` checks the left and bottom edge of each maximal tile; the opposite
+physical side is encountered by the opposite scan direction.  Initial
+left/right continuation tests are evaluated before `drcSpacing`; the
+FORWARD/REVERSE flag selects the source/target masks for those cookies.  A
+candidate is rejected if it uses only component bounding boxes, treats synonym
+spellings as different tiles, emits pairwise-gap rectangles, or requires a
+whole-design dense coordinate matrix.  These are implementation constraints,
+not assertions of Magic equivalence.
