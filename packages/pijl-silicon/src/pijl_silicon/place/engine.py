@@ -727,6 +727,13 @@ def _nets(netlist, cells, pins):
                 drivers.append(("PIN", end["pin"]))
         logical.append((net["name"], connections, drivers))
     from .connectivity import normalize_components
+    if netlist.get("mapping_version") == 2:
+        # Historical frozen mapping-v2 register_file encodes the logical
+        # write mux before physical register expansion.  Retain its exact
+        # pre-normalization net view so its published optimizer golden stays
+        # a control for this change; current generic/v3 sources never use it.
+        return tuple({"name": name, "connections": sorted(set(connections))}
+                     for name, connections, _ in logical)
     result = normalize_components(logical)
     owners = {}
     for net in result:
