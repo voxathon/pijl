@@ -1,0 +1,58 @@
+sky130 combinational o21a pass 8 0 0 31.72s
+sky130 combinational o211ai pass 16 0 0 37.58s
+sky130 combinational o21ai pass 8 0 0 40.43s
+sky130 combinational o21ba pass 8 0 0 40.97s
+sky130 combinational o21bai pass 8 0 0 47.82s
+sky130 combinational o221a pass 32 0 0 51.39s
+sky130 combinational o221ai pass 32 0 0 37.15s
+sky130 combinational o22a pass 16 0 0 29.62s
+sky130 combinational o22ai pass 16 0 0 29.56s
+sky130 combinational o2bb2ai pass 16 0 0 29.54s
+sky130 combinational o2bb2a pass 16 0 0 34.76s
+sky130 combinational o311a pass 32 0 0 24.15s
+sky130 combinational o311ai pass 32 0 0 29.09s
+sky130 combinational o31ai pass 16 0 0 31.86s
+sky130 combinational o31a pass 16 0 0 33.92s
+sky130 combinational o32ai pass 32 0 0 27.78s
+sky130 combinational o32a pass 32 0 0 32.09s
+sky130 combinational o41a pass 32 0 0 31.04s
+sky130 combinational o41ai pass 32 0 0 24.84s
+sky130 combinational or2 pass 4 0 0 28.41s
+sky130 combinational or2b pass 4 0 0 27.16s
+sky130 combinational or3 pass 8 0 0 36.67s
+sky130 combinational or3b pass 8 0 0 35.94s
+sky130 combinational or4 pass 16 0 0 41.25s
+sky130 combinational or4b pass 16 0 0 35.26s
+sky130 combinational xnor2 pass 4 0 0 27.59s
+sky130 combinational or4bb pass 16 0 0 36.22s
+sky130 combinational xnor3 pass 8 0 0 28.94s
+sky130 combinational xor3 pass 8 0 0 28.77s
+sky130 combinational xor2 pass 4 0 0 30.52s
+SUMMARY {
+  "schema": "pijl-silicon-independent-ngspice-family-matrix-evidence/1",
+  "source_matrix": "evidence/sim/wake1598-463c-sky130-unrun/liberty-sky130-unrun.json",
+  "source_matrix_sha256": "3c6974d9fa49851e6cf789e291b332c468f92be681c2343643e2de19fafd407e",
+  "pdk": "sky130",
+  "mode": "combinational",
+  "source_liberty_summary": {
+    "failed_families": 0,
+    "families": 30,
+    "initialization_vectors": 0,
+    "passed_families": 30,
+    "skipped": 0,
+    "vectors": 496
+  },
+  "selection": "minimum-drive-per-generated-family",
+  "external_oracle": "ngspice real installed PDK models",
+  "agreement_scope": "settled DC levels and persistent transient settled levels only; no delay/waveform/IRSIM/stage/parity claim",
+  "thresholds": "0.2*VDD below low; 0.8*VDD above high; unchanged existing comparator",
+  "family_count": 30,
+  "passed_families": 30,
+  "failed_families": 0,
+  "not_run_families": 0,
+  "input_vector_count": 496,
+  "passed_vectors": 496,
+  "failed_vectors": 0,
+  "not_run_vectors": 0,
+  "elapsed_s": 336.29435443878174
+}

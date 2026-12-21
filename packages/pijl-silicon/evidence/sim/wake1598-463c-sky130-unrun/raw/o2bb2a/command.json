@@ -1,0 +1,8 @@
+{
+  "command": [
+    "ngspice",
+    "-b",
+    "/tmp/pijl-celldc-gbzzmsw3/reference.cir"
+  ],
+  "cwd": null
+}

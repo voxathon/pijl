@@ -1,0 +1,5100 @@
+{
+  "agreement_scope": "settled DC levels and persistent transient settled levels only; no delay/waveform/IRSIM/stage/parity claim",
+  "elapsed_s": 336.29435443878174,
+  "external_oracle": "ngspice real installed PDK models",
+  "failed_families": 0,
+  "failed_vectors": 0,
+  "families": [
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 16,
+      "cell": "sky130_fd_sc_hd__o211ai_1",
+      "elapsed_s": 37.580647468566895,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "o211ai",
+      "input_vector_count": 16,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 16,
+      "passed_vectors": 16,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sky130_fd_sc_hd__o211ai_1",
+        "cell_spice": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        "cell_spice_sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-kz88yrex/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "6f0d3c7606fc2bb401b14948aef921389e68a4ffb8d81f6a6b02b5c100382025",
+        "errors": [],
+        "family": "sky130",
+        "inputs": [
+          "A1",
+          "A2",
+          "B1",
+          "C1"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/ngspice/sky130.lib.spice"
+        ],
+        "observations": [
+          {
+            "label": "Y",
+            "node": "Y"
+          }
+        ],
+        "output_sha256": "7e3ffb05e9c08b52ad9d9d82ad893d020841e280e8f556064195922948720577",
+        "ports": [
+          "A1",
+          "A2",
+          "B1",
+          "C1",
+          "VGND",
+          "VNB",
+          "VPB",
+          "VPWR",
+          "Y"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.8,
+        "valid": true,
+        "vectors": [
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 0,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 0,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 1,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 1,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 0,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 0,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 1,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 1,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 0,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 0,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 1,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 1,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 0,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 0,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 1,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 1,
+            "C1": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 8,
+      "cell": "sky130_fd_sc_hd__o21a_1",
+      "elapsed_s": 31.723814010620117,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "o21a",
+      "input_vector_count": 8,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 8,
+      "passed_vectors": 8,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sky130_fd_sc_hd__o21a_1",
+        "cell_spice": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        "cell_spice_sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-45dyqlje/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "c12f48e6682a2ae6cfbc1af0694b43e0bf4cd393862c613915deed86e78528f9",
+        "errors": [],
+        "family": "sky130",
+        "inputs": [
+          "A1",
+          "A2",
+          "B1"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/ngspice/sky130.lib.spice"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "7ffdb549b6f2d72c7325f7a9e658b6264d9a5c6ae10eda2a4f530399795e100a",
+        "ports": [
+          "A1",
+          "A2",
+          "B1",
+          "VGND",
+          "VNB",
+          "VPB",
+          "VPWR",
+          "X"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.8,
+        "valid": true,
+        "vectors": [
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 8,
+      "cell": "sky130_fd_sc_hd__o21ai_0",
+      "elapsed_s": 40.42642521858215,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "o21ai",
+      "input_vector_count": 8,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 8,
+      "passed_vectors": 8,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sky130_fd_sc_hd__o21ai_0",
+        "cell_spice": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        "cell_spice_sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-18h_1hzl/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "22b1432572749087e1a1c5ee104b4e0c6fe60f369df26a7edb51428ac23a1a48",
+        "errors": [],
+        "family": "sky130",
+        "inputs": [
+          "A1",
+          "A2",
+          "B1"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/ngspice/sky130.lib.spice"
+        ],
+        "observations": [
+          {
+            "label": "Y",
+            "node": "Y"
+          }
+        ],
+        "output_sha256": "bcd69b6c4a674d76ff266eade99150b3cac80d2d46458d80ac8390a8096e4601",
+        "ports": [
+          "A1",
+          "A2",
+          "B1",
+          "VGND",
+          "VNB",
+          "VPB",
+          "VPWR",
+          "Y"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.8,
+        "valid": true,
+        "vectors": [
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 8,
+      "cell": "sky130_fd_sc_hd__o21ba_1",
+      "elapsed_s": 40.97308802604675,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "o21ba",
+      "input_vector_count": 8,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 8,
+      "passed_vectors": 8,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sky130_fd_sc_hd__o21ba_1",
+        "cell_spice": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        "cell_spice_sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-9_5fxab7/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "9fcc12c68b2d8102ad5c1301f1843c3afeecfe8f45a0015b1f4c9bf53fd3fb9c",
+        "errors": [],
+        "family": "sky130",
+        "inputs": [
+          "A1",
+          "A2",
+          "B1_N"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/ngspice/sky130.lib.spice"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "6e36abb9a654c04f2ead175badbb62574faeb9229ff242a429a95948bb26e3b2",
+        "ports": [
+          "A1",
+          "A2",
+          "B1_N",
+          "VGND",
+          "VNB",
+          "VPB",
+          "VPWR",
+          "X"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.8,
+        "valid": true,
+        "vectors": [
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1_N": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1_N": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1_N": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1_N": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1_N": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1_N": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1_N": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1_N": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 8,
+      "cell": "sky130_fd_sc_hd__o21bai_1",
+      "elapsed_s": 47.82448768615723,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "o21bai",
+      "input_vector_count": 8,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 8,
+      "passed_vectors": 8,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sky130_fd_sc_hd__o21bai_1",
+        "cell_spice": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        "cell_spice_sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-xoera0vj/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "957cff25c301f4a4cd3cec39ebd81d3d8e1eb4b9543a8e81dbeba12f4226eb82",
+        "errors": [],
+        "family": "sky130",
+        "inputs": [
+          "A1",
+          "A2",
+          "B1_N"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/ngspice/sky130.lib.spice"
+        ],
+        "observations": [
+          {
+            "label": "Y",
+            "node": "Y"
+          }
+        ],
+        "output_sha256": "afed3ca66c5942375a1202d04dda027410a1280a1e6befb9af9b44ccd19cadbd",
+        "ports": [
+          "A1",
+          "A2",
+          "B1_N",
+          "VGND",
+          "VNB",
+          "VPB",
+          "VPWR",
+          "Y"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.8,
+        "valid": true,
+        "vectors": [
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1_N": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1_N": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1_N": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1_N": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1_N": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1_N": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1_N": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1_N": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 32,
+      "cell": "sky130_fd_sc_hd__o221a_1",
+      "elapsed_s": 51.39343047142029,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "o221a",
+      "input_vector_count": 32,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 32,
+      "passed_vectors": 32,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sky130_fd_sc_hd__o221a_1",
+        "cell_spice": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        "cell_spice_sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-1h_roort/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "0690acbb8b0915eb3796ebb4b1e976e840d5553e5b7cd3a0da9c5d08798706ae",
+        "errors": [],
+        "family": "sky130",
+        "inputs": [
+          "A1",
+          "A2",
+          "B1",
+          "B2",
+          "C1"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/ngspice/sky130.lib.spice"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "25da0b55dca0c4f5af826e46b21d473038b9635d4e7f9ae86898dbe44f13ec48",
+        "ports": [
+          "A1",
+          "A2",
+          "B1",
+          "B2",
+          "C1",
+          "VGND",
+          "VNB",
+          "VPB",
+          "VPWR",
+          "X"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.8,
+        "valid": true,
+        "vectors": [
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 0,
+            "B2": 0,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 0,
+            "B2": 0,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 0,
+            "B2": 1,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 0,
+            "B2": 1,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 1,
+            "B2": 0,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 1,
+            "B2": 0,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 1,
+            "B2": 1,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 1,
+            "B2": 1,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 0,
+            "B2": 0,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 0,
+            "B2": 0,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 0,
+            "B2": 1,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 0,
+            "B2": 1,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 1,
+            "B2": 0,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 1,
+            "B2": 0,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 1,
+            "B2": 1,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 1,
+            "B2": 1,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 0,
+            "B2": 0,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 0,
+            "B2": 0,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 0,
+            "B2": 1,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 0,
+            "B2": 1,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 1,
+            "B2": 0,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 1,
+            "B2": 0,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 1,
+            "B2": 1,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 1,
+            "B2": 1,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 0,
+            "B2": 0,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 0,
+            "B2": 0,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 0,
+            "B2": 1,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 0,
+            "B2": 1,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 1,
+            "B2": 0,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 1,
+            "B2": 0,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 1,
+            "B2": 1,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 1,
+            "B2": 1,
+            "C1": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 32,
+      "cell": "sky130_fd_sc_hd__o221ai_1",
+      "elapsed_s": 37.15364336967468,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "o221ai",
+      "input_vector_count": 32,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 32,
+      "passed_vectors": 32,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sky130_fd_sc_hd__o221ai_1",
+        "cell_spice": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        "cell_spice_sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-ar9mgs1l/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "ada3fc370cedda17aeef05246643c7ca5c98e210c7862f9dba8152971fc90fc5",
+        "errors": [],
+        "family": "sky130",
+        "inputs": [
+          "A1",
+          "A2",
+          "B1",
+          "B2",
+          "C1"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/ngspice/sky130.lib.spice"
+        ],
+        "observations": [
+          {
+            "label": "Y",
+            "node": "Y"
+          }
+        ],
+        "output_sha256": "5fef80a9b0ab39c3e1d923df027b6ebac192da17720b3bec791adebb3adee81d",
+        "ports": [
+          "A1",
+          "A2",
+          "B1",
+          "B2",
+          "C1",
+          "VGND",
+          "VNB",
+          "VPB",
+          "VPWR",
+          "Y"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.8,
+        "valid": true,
+        "vectors": [
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 0,
+            "B2": 0,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 0,
+            "B2": 0,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 0,
+            "B2": 1,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 0,
+            "B2": 1,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 1,
+            "B2": 0,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 1,
+            "B2": 0,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 1,
+            "B2": 1,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 1,
+            "B2": 1,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 0,
+            "B2": 0,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 0,
+            "B2": 0,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 0,
+            "B2": 1,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 0,
+            "B2": 1,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 1,
+            "B2": 0,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 1,
+            "B2": 0,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 1,
+            "B2": 1,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 1,
+            "B2": 1,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 0,
+            "B2": 0,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 0,
+            "B2": 0,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 0,
+            "B2": 1,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 0,
+            "B2": 1,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 1,
+            "B2": 0,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 1,
+            "B2": 0,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 1,
+            "B2": 1,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 1,
+            "B2": 1,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 0,
+            "B2": 0,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 0,
+            "B2": 0,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 0,
+            "B2": 1,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 0,
+            "B2": 1,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 1,
+            "B2": 0,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 1,
+            "B2": 0,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 1,
+            "B2": 1,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 1,
+            "B2": 1,
+            "C1": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 16,
+      "cell": "sky130_fd_sc_hd__o22a_1",
+      "elapsed_s": 29.61844301223755,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "o22a",
+      "input_vector_count": 16,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 16,
+      "passed_vectors": 16,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sky130_fd_sc_hd__o22a_1",
+        "cell_spice": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        "cell_spice_sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-uva7rimq/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "865fceaa9bbab2d3ba8ad66ff8cb01446af77c42ac4f4e14e7f1ee0e1703bc44",
+        "errors": [],
+        "family": "sky130",
+        "inputs": [
+          "A1",
+          "A2",
+          "B1",
+          "B2"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/ngspice/sky130.lib.spice"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "525f2da6862be37ea15c37d248ac62363fcad450dc250d9d1dab6f506ff0f0a2",
+        "ports": [
+          "A1",
+          "A2",
+          "B1",
+          "B2",
+          "VGND",
+          "VNB",
+          "VPB",
+          "VPWR",
+          "X"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.8,
+        "valid": true,
+        "vectors": [
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 1,
+            "B2": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 1,
+            "B2": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 1,
+            "B2": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 1,
+            "B2": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 16,
+      "cell": "sky130_fd_sc_hd__o22ai_1",
+      "elapsed_s": 29.55704426765442,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "o22ai",
+      "input_vector_count": 16,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 16,
+      "passed_vectors": 16,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sky130_fd_sc_hd__o22ai_1",
+        "cell_spice": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        "cell_spice_sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-29mile57/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "005a1c832d024173ab6385bdd3decffd8ce4068c2904702be1456c5937fbfa55",
+        "errors": [],
+        "family": "sky130",
+        "inputs": [
+          "A1",
+          "A2",
+          "B1",
+          "B2"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/ngspice/sky130.lib.spice"
+        ],
+        "observations": [
+          {
+            "label": "Y",
+            "node": "Y"
+          }
+        ],
+        "output_sha256": "4f16ae0e781a20ff8d81f5c487a2954fee19a79fefca3ffbe08a001432f19749",
+        "ports": [
+          "A1",
+          "A2",
+          "B1",
+          "B2",
+          "VGND",
+          "VNB",
+          "VPB",
+          "VPWR",
+          "Y"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.8,
+        "valid": true,
+        "vectors": [
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "B1": 1,
+            "B2": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "B1": 1,
+            "B2": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "B1": 1,
+            "B2": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "B1": 1,
+            "B2": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 16,
+      "cell": "sky130_fd_sc_hd__o2bb2a_1",
+      "elapsed_s": 34.7637984752655,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "o2bb2a",
+      "input_vector_count": 16,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 16,
+      "passed_vectors": 16,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sky130_fd_sc_hd__o2bb2a_1",
+        "cell_spice": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        "cell_spice_sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-gbzzmsw3/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "4f9dd8459474045d10b79a195110fd512263dc9ce2ce54fa61aba480f1a29032",
+        "errors": [],
+        "family": "sky130",
+        "inputs": [
+          "A1_N",
+          "A2_N",
+          "B1",
+          "B2"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/ngspice/sky130.lib.spice"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "35df2698a67ed42552bae640cb193cb75a857de78a7d58b12bdcf0eb101c9e54",
+        "ports": [
+          "A1_N",
+          "A2_N",
+          "B1",
+          "B2",
+          "VGND",
+          "VNB",
+          "VPB",
+          "VPWR",
+          "X"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.8,
+        "valid": true,
+        "vectors": [
+          {
+            "A1_N": 0,
+            "A2_N": 0,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1_N": 0,
+            "A2_N": 0,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1_N": 0,
+            "A2_N": 0,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1_N": 0,
+            "A2_N": 0,
+            "B1": 1,
+            "B2": 1
+          },
+          {
+            "A1_N": 0,
+            "A2_N": 1,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1_N": 0,
+            "A2_N": 1,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1_N": 0,
+            "A2_N": 1,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1_N": 0,
+            "A2_N": 1,
+            "B1": 1,
+            "B2": 1
+          },
+          {
+            "A1_N": 1,
+            "A2_N": 0,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1_N": 1,
+            "A2_N": 0,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1_N": 1,
+            "A2_N": 0,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1_N": 1,
+            "A2_N": 0,
+            "B1": 1,
+            "B2": 1
+          },
+          {
+            "A1_N": 1,
+            "A2_N": 1,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1_N": 1,
+            "A2_N": 1,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1_N": 1,
+            "A2_N": 1,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1_N": 1,
+            "A2_N": 1,
+            "B1": 1,
+            "B2": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 16,
+      "cell": "sky130_fd_sc_hd__o2bb2ai_1",
+      "elapsed_s": 29.536700963974,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "o2bb2ai",
+      "input_vector_count": 16,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 16,
+      "passed_vectors": 16,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sky130_fd_sc_hd__o2bb2ai_1",
+        "cell_spice": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        "cell_spice_sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-q7wq0i6m/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "799253ed2228cc9e0b3d05e9422fda2b1810dc099e333112d01560026d74e3f9",
+        "errors": [],
+        "family": "sky130",
+        "inputs": [
+          "A1_N",
+          "A2_N",
+          "B1",
+          "B2"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/ngspice/sky130.lib.spice"
+        ],
+        "observations": [
+          {
+            "label": "Y",
+            "node": "Y"
+          }
+        ],
+        "output_sha256": "62d68bfd348043e930e194b80f9f0ef8fb605cc595a8dfcb5e9e23c6380f7c1d",
+        "ports": [
+          "A1_N",
+          "A2_N",
+          "B1",
+          "B2",
+          "VGND",
+          "VNB",
+          "VPB",
+          "VPWR",
+          "Y"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.8,
+        "valid": true,
+        "vectors": [
+          {
+            "A1_N": 0,
+            "A2_N": 0,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1_N": 0,
+            "A2_N": 0,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1_N": 0,
+            "A2_N": 0,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1_N": 0,
+            "A2_N": 0,
+            "B1": 1,
+            "B2": 1
+          },
+          {
+            "A1_N": 0,
+            "A2_N": 1,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1_N": 0,
+            "A2_N": 1,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1_N": 0,
+            "A2_N": 1,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1_N": 0,
+            "A2_N": 1,
+            "B1": 1,
+            "B2": 1
+          },
+          {
+            "A1_N": 1,
+            "A2_N": 0,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1_N": 1,
+            "A2_N": 0,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1_N": 1,
+            "A2_N": 0,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1_N": 1,
+            "A2_N": 0,
+            "B1": 1,
+            "B2": 1
+          },
+          {
+            "A1_N": 1,
+            "A2_N": 1,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1_N": 1,
+            "A2_N": 1,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1_N": 1,
+            "A2_N": 1,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1_N": 1,
+            "A2_N": 1,
+            "B1": 1,
+            "B2": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 32,
+      "cell": "sky130_fd_sc_hd__o311a_1",
+      "elapsed_s": 24.154313564300537,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "o311a",
+      "input_vector_count": 32,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 32,
+      "passed_vectors": 32,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sky130_fd_sc_hd__o311a_1",
+        "cell_spice": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        "cell_spice_sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-td6ko2u9/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "b3c13a5c8403470e4a4d0b9bab622ae75a31888df820864be644459f662cc019",
+        "errors": [],
+        "family": "sky130",
+        "inputs": [
+          "A1",
+          "A2",
+          "A3",
+          "B1",
+          "C1"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/ngspice/sky130.lib.spice"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "49857dfa29e56429a706967802cc48631cd2e86df39810ed0e5415a2b1daef02",
+        "ports": [
+          "A1",
+          "A2",
+          "A3",
+          "B1",
+          "C1",
+          "VGND",
+          "VNB",
+          "VPB",
+          "VPWR",
+          "X"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.8,
+        "valid": true,
+        "vectors": [
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "B1": 0,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "B1": 0,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "B1": 1,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "B1": 1,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "B1": 0,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "B1": 0,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "B1": 1,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "B1": 1,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "B1": 0,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "B1": 0,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "B1": 1,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "B1": 1,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "B1": 0,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "B1": 0,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "B1": 1,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "B1": 1,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "B1": 0,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "B1": 0,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "B1": 1,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "B1": 1,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "B1": 0,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "B1": 0,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "B1": 1,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "B1": 1,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "B1": 0,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "B1": 0,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "B1": 1,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "B1": 1,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "B1": 0,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "B1": 0,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "B1": 1,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "B1": 1,
+            "C1": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 32,
+      "cell": "sky130_fd_sc_hd__o311ai_0",
+      "elapsed_s": 29.08711004257202,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "o311ai",
+      "input_vector_count": 32,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 32,
+      "passed_vectors": 32,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sky130_fd_sc_hd__o311ai_0",
+        "cell_spice": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        "cell_spice_sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-kpvpxxaf/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "6e477b0be7298be1076414c910d038788d45857ce1727f4aad103082b60ce75e",
+        "errors": [],
+        "family": "sky130",
+        "inputs": [
+          "A1",
+          "A2",
+          "A3",
+          "B1",
+          "C1"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/ngspice/sky130.lib.spice"
+        ],
+        "observations": [
+          {
+            "label": "Y",
+            "node": "Y"
+          }
+        ],
+        "output_sha256": "0454760416c4b86848d33a3a0b15a970570dfff83fa42493772988a0baade665",
+        "ports": [
+          "A1",
+          "A2",
+          "A3",
+          "B1",
+          "C1",
+          "VGND",
+          "VNB",
+          "VPB",
+          "VPWR",
+          "Y"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.8,
+        "valid": true,
+        "vectors": [
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "B1": 0,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "B1": 0,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "B1": 1,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "B1": 1,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "B1": 0,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "B1": 0,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "B1": 1,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "B1": 1,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "B1": 0,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "B1": 0,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "B1": 1,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "B1": 1,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "B1": 0,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "B1": 0,
+            "C1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "B1": 1,
+            "C1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "B1": 1,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "B1": 0,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "B1": 0,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "B1": 1,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "B1": 1,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "B1": 0,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "B1": 0,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "B1": 1,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "B1": 1,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "B1": 0,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "B1": 0,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "B1": 1,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "B1": 1,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "B1": 0,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "B1": 0,
+            "C1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "B1": 1,
+            "C1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "B1": 1,
+            "C1": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 16,
+      "cell": "sky130_fd_sc_hd__o31a_1",
+      "elapsed_s": 33.92401432991028,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "o31a",
+      "input_vector_count": 16,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 16,
+      "passed_vectors": 16,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sky130_fd_sc_hd__o31a_1",
+        "cell_spice": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        "cell_spice_sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-kkmjax3c/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "d886801f02c54a294c6dd84b267cf8b4d7668b9135787bbe1f03117d1f91b7a7",
+        "errors": [],
+        "family": "sky130",
+        "inputs": [
+          "A1",
+          "A2",
+          "A3",
+          "B1"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/ngspice/sky130.lib.spice"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "4747ded1907aa85eb2c120ef1492019b04018f0150d46a7102a53e15f5f63490",
+        "ports": [
+          "A1",
+          "A2",
+          "A3",
+          "B1",
+          "VGND",
+          "VNB",
+          "VPB",
+          "VPWR",
+          "X"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.8,
+        "valid": true,
+        "vectors": [
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "B1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "B1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "B1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "B1": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 16,
+      "cell": "sky130_fd_sc_hd__o31ai_1",
+      "elapsed_s": 31.863420724868774,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "o31ai",
+      "input_vector_count": 16,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 16,
+      "passed_vectors": 16,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sky130_fd_sc_hd__o31ai_1",
+        "cell_spice": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        "cell_spice_sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-2nsuiqv9/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "5d4df1cc57b8d2d330423146bf08b848fdf558a0cf1679f9e7fc28f7af22690a",
+        "errors": [],
+        "family": "sky130",
+        "inputs": [
+          "A1",
+          "A2",
+          "A3",
+          "B1"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/ngspice/sky130.lib.spice"
+        ],
+        "observations": [
+          {
+            "label": "Y",
+            "node": "Y"
+          }
+        ],
+        "output_sha256": "fd0969bdc1ba3ae01d0d9d90cea6d97849278af2342c8eba5780b5876ef84416",
+        "ports": [
+          "A1",
+          "A2",
+          "A3",
+          "B1",
+          "VGND",
+          "VNB",
+          "VPB",
+          "VPWR",
+          "Y"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.8,
+        "valid": true,
+        "vectors": [
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "B1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "B1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "B1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "B1": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 32,
+      "cell": "sky130_fd_sc_hd__o32a_1",
+      "elapsed_s": 32.09332871437073,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "o32a",
+      "input_vector_count": 32,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 32,
+      "passed_vectors": 32,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sky130_fd_sc_hd__o32a_1",
+        "cell_spice": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        "cell_spice_sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-ma64ntst/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "3bcc959139579dca15a749ce5233a73406461a85df64e9f96a40ba42817e77ed",
+        "errors": [],
+        "family": "sky130",
+        "inputs": [
+          "A1",
+          "A2",
+          "A3",
+          "B1",
+          "B2"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/ngspice/sky130.lib.spice"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "e6dda820b7bac636679c328d9acf9087c0dce312d35d6ab5da19ef97b4fde768",
+        "ports": [
+          "A1",
+          "A2",
+          "A3",
+          "B1",
+          "B2",
+          "VGND",
+          "VNB",
+          "VPB",
+          "VPWR",
+          "X"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.8,
+        "valid": true,
+        "vectors": [
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "B1": 1,
+            "B2": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "B1": 1,
+            "B2": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "B1": 1,
+            "B2": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "B1": 1,
+            "B2": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "B1": 1,
+            "B2": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "B1": 1,
+            "B2": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "B1": 1,
+            "B2": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "B1": 1,
+            "B2": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 32,
+      "cell": "sky130_fd_sc_hd__o32ai_1",
+      "elapsed_s": 27.78333353996277,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "o32ai",
+      "input_vector_count": 32,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 32,
+      "passed_vectors": 32,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sky130_fd_sc_hd__o32ai_1",
+        "cell_spice": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        "cell_spice_sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-_8y3289n/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "7cf416643c171f49f38e0c55321edc96086c288e301f2ee687d370d991efc815",
+        "errors": [],
+        "family": "sky130",
+        "inputs": [
+          "A1",
+          "A2",
+          "A3",
+          "B1",
+          "B2"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/ngspice/sky130.lib.spice"
+        ],
+        "observations": [
+          {
+            "label": "Y",
+            "node": "Y"
+          }
+        ],
+        "output_sha256": "283cc21d8ec2c3281bbf6b692fdb7fbc6e0790e86d490c3fb1c45f0aba4d4c61",
+        "ports": [
+          "A1",
+          "A2",
+          "A3",
+          "B1",
+          "B2",
+          "VGND",
+          "VNB",
+          "VPB",
+          "VPWR",
+          "Y"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.8,
+        "valid": true,
+        "vectors": [
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "B1": 1,
+            "B2": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "B1": 1,
+            "B2": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "B1": 1,
+            "B2": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "B1": 1,
+            "B2": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "B1": 1,
+            "B2": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "B1": 1,
+            "B2": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "B1": 1,
+            "B2": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "B1": 0,
+            "B2": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "B1": 0,
+            "B2": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "B1": 1,
+            "B2": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "B1": 1,
+            "B2": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 32,
+      "cell": "sky130_fd_sc_hd__o41a_1",
+      "elapsed_s": 31.035924673080444,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "o41a",
+      "input_vector_count": 32,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 32,
+      "passed_vectors": 32,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sky130_fd_sc_hd__o41a_1",
+        "cell_spice": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        "cell_spice_sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-ea095wfw/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "d525973cfca8b1d5b01fdaa5b10a79ab4c10a49a8f0cac1938fa6bf785baf2f8",
+        "errors": [],
+        "family": "sky130",
+        "inputs": [
+          "A1",
+          "A2",
+          "A3",
+          "A4",
+          "B1"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/ngspice/sky130.lib.spice"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "f3acb8da99aa9bdcbcb3b3cb66448f4212ec7914afa217bbbb68a8f7bea15355",
+        "ports": [
+          "A1",
+          "A2",
+          "A3",
+          "A4",
+          "B1",
+          "VGND",
+          "VNB",
+          "VPB",
+          "VPWR",
+          "X"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.8,
+        "valid": true,
+        "vectors": [
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "A4": 0,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "A4": 0,
+            "B1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "A4": 1,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "A4": 1,
+            "B1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "A4": 0,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "A4": 0,
+            "B1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "A4": 1,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "A4": 1,
+            "B1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "A4": 0,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "A4": 0,
+            "B1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "A4": 1,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "A4": 1,
+            "B1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "A4": 0,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "A4": 0,
+            "B1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "A4": 1,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "A4": 1,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "A4": 0,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "A4": 0,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "A4": 1,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "A4": 1,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "A4": 0,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "A4": 0,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "A4": 1,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "A4": 1,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "A4": 0,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "A4": 0,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "A4": 1,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "A4": 1,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "A4": 0,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "A4": 0,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "A4": 1,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "A4": 1,
+            "B1": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 32,
+      "cell": "sky130_fd_sc_hd__o41ai_1",
+      "elapsed_s": 24.837650537490845,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "o41ai",
+      "input_vector_count": 32,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 32,
+      "passed_vectors": 32,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sky130_fd_sc_hd__o41ai_1",
+        "cell_spice": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        "cell_spice_sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-ljfox53y/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "194e83d61df3dbf3ad2b88f2ee72891230b87d1afd19192b64b608435c359907",
+        "errors": [],
+        "family": "sky130",
+        "inputs": [
+          "A1",
+          "A2",
+          "A3",
+          "A4",
+          "B1"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/ngspice/sky130.lib.spice"
+        ],
+        "observations": [
+          {
+            "label": "Y",
+            "node": "Y"
+          }
+        ],
+        "output_sha256": "9b89c3cc068e935b9d69ecff04240286173885254d4e41dcd44c156f68387ca6",
+        "ports": [
+          "A1",
+          "A2",
+          "A3",
+          "A4",
+          "B1",
+          "VGND",
+          "VNB",
+          "VPB",
+          "VPWR",
+          "Y"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.8,
+        "valid": true,
+        "vectors": [
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "A4": 0,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "A4": 0,
+            "B1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "A4": 1,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 0,
+            "A4": 1,
+            "B1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "A4": 0,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "A4": 0,
+            "B1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "A4": 1,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 0,
+            "A3": 1,
+            "A4": 1,
+            "B1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "A4": 0,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "A4": 0,
+            "B1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "A4": 1,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 0,
+            "A4": 1,
+            "B1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "A4": 0,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "A4": 0,
+            "B1": 1
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "A4": 1,
+            "B1": 0
+          },
+          {
+            "A1": 0,
+            "A2": 1,
+            "A3": 1,
+            "A4": 1,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "A4": 0,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "A4": 0,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "A4": 1,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 0,
+            "A4": 1,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "A4": 0,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "A4": 0,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "A4": 1,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 0,
+            "A3": 1,
+            "A4": 1,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "A4": 0,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "A4": 0,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "A4": 1,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 0,
+            "A4": 1,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "A4": 0,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "A4": 0,
+            "B1": 1
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "A4": 1,
+            "B1": 0
+          },
+          {
+            "A1": 1,
+            "A2": 1,
+            "A3": 1,
+            "A4": 1,
+            "B1": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 4,
+      "cell": "sky130_fd_sc_hd__or2_0",
+      "elapsed_s": 28.40790343284607,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "or2",
+      "input_vector_count": 4,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 4,
+      "passed_vectors": 4,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sky130_fd_sc_hd__or2_0",
+        "cell_spice": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        "cell_spice_sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-8h2gt8it/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "84a4bfd4a80a03150ddadff32539b1b782e7f70662ca7643e6f301be3881a7eb",
+        "errors": [],
+        "family": "sky130",
+        "inputs": [
+          "A",
+          "B"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/ngspice/sky130.lib.spice"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "893e9f79e7c533fab3a10c1a66c68bf6f394a7799a893a4f1658e3ab81b8bef4",
+        "ports": [
+          "A",
+          "B",
+          "VGND",
+          "VNB",
+          "VPB",
+          "VPWR",
+          "X"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.8,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0,
+            "B": 0
+          },
+          {
+            "A": 0,
+            "B": 1
+          },
+          {
+            "A": 1,
+            "B": 0
+          },
+          {
+            "A": 1,
+            "B": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 4,
+      "cell": "sky130_fd_sc_hd__or2b_1",
+      "elapsed_s": 27.15906047821045,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "or2b",
+      "input_vector_count": 4,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 4,
+      "passed_vectors": 4,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sky130_fd_sc_hd__or2b_1",
+        "cell_spice": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        "cell_spice_sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-wvlydeux/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "8f9ee27b1e78e265d985385b63a0564219803fd73b815171ebb2e7a4d1df4788",
+        "errors": [],
+        "family": "sky130",
+        "inputs": [
+          "A",
+          "B_N"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/ngspice/sky130.lib.spice"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "3f9667e4eda6d31df0a3f8fae4f46f817b9a8041bb154c7cb81d1c4fe985d881",
+        "ports": [
+          "A",
+          "B_N",
+          "VGND",
+          "VNB",
+          "VPB",
+          "VPWR",
+          "X"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.8,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0,
+            "B_N": 0
+          },
+          {
+            "A": 0,
+            "B_N": 1
+          },
+          {
+            "A": 1,
+            "B_N": 0
+          },
+          {
+            "A": 1,
+            "B_N": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 8,
+      "cell": "sky130_fd_sc_hd__or3_1",
+      "elapsed_s": 36.67493486404419,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "or3",
+      "input_vector_count": 8,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 8,
+      "passed_vectors": 8,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sky130_fd_sc_hd__or3_1",
+        "cell_spice": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        "cell_spice_sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-dnf7lmvf/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "835d35bdfe8765b30f3899bb97dc39b54b7891687bafac8adf2e1987bbfa47c7",
+        "errors": [],
+        "family": "sky130",
+        "inputs": [
+          "A",
+          "B",
+          "C"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/ngspice/sky130.lib.spice"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "74fbd31795eeb977f83a07b608d647167adf129b72d5983fbd957f2888d2b52a",
+        "ports": [
+          "A",
+          "B",
+          "C",
+          "VGND",
+          "VNB",
+          "VPB",
+          "VPWR",
+          "X"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.8,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0,
+            "B": 0,
+            "C": 0
+          },
+          {
+            "A": 0,
+            "B": 0,
+            "C": 1
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 0
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 1
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 0
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 1
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 0
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 8,
+      "cell": "sky130_fd_sc_hd__or3b_1",
+      "elapsed_s": 35.94076156616211,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "or3b",
+      "input_vector_count": 8,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 8,
+      "passed_vectors": 8,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sky130_fd_sc_hd__or3b_1",
+        "cell_spice": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        "cell_spice_sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-mr054yhy/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "5f3ac8827be1d392257e37d65e818663eeabd5cbc1496694232ab0864ac4c514",
+        "errors": [],
+        "family": "sky130",
+        "inputs": [
+          "A",
+          "B",
+          "C_N"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/ngspice/sky130.lib.spice"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "7a0f80760b7c9149adc988df661466e6cdba373eb0c0170a7df6b9681830ef4e",
+        "ports": [
+          "A",
+          "B",
+          "C_N",
+          "VGND",
+          "VNB",
+          "VPB",
+          "VPWR",
+          "X"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.8,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0,
+            "B": 0,
+            "C_N": 0
+          },
+          {
+            "A": 0,
+            "B": 0,
+            "C_N": 1
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C_N": 0
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C_N": 1
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C_N": 0
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C_N": 1
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C_N": 0
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C_N": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 16,
+      "cell": "sky130_fd_sc_hd__or4_1",
+      "elapsed_s": 41.24864149093628,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "or4",
+      "input_vector_count": 16,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 16,
+      "passed_vectors": 16,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sky130_fd_sc_hd__or4_1",
+        "cell_spice": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        "cell_spice_sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-qz5_ssdd/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "9ed2260b970a29ddde273972cdf3d63ed77762aecbcf8eb7d5fcbfd0a794b74e",
+        "errors": [],
+        "family": "sky130",
+        "inputs": [
+          "A",
+          "B",
+          "C",
+          "D"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/ngspice/sky130.lib.spice"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "e160b68e9845d460cfdf47b1f129cc1eba92cbad64c72d322d1b095f2c4cda49",
+        "ports": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "VGND",
+          "VNB",
+          "VPB",
+          "VPWR",
+          "X"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.8,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0,
+            "B": 0,
+            "C": 0,
+            "D": 0
+          },
+          {
+            "A": 0,
+            "B": 0,
+            "C": 0,
+            "D": 1
+          },
+          {
+            "A": 0,
+            "B": 0,
+            "C": 1,
+            "D": 0
+          },
+          {
+            "A": 0,
+            "B": 0,
+            "C": 1,
+            "D": 1
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 0,
+            "D": 0
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 0,
+            "D": 1
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 1,
+            "D": 0
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 1,
+            "D": 1
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 0,
+            "D": 0
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 0,
+            "D": 1
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 1,
+            "D": 0
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 1,
+            "D": 1
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 0,
+            "D": 0
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 0,
+            "D": 1
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 1,
+            "D": 0
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 1,
+            "D": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 16,
+      "cell": "sky130_fd_sc_hd__or4b_1",
+      "elapsed_s": 35.26091933250427,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "or4b",
+      "input_vector_count": 16,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 16,
+      "passed_vectors": 16,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sky130_fd_sc_hd__or4b_1",
+        "cell_spice": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        "cell_spice_sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-a56j_upj/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "3fa0a45715b209f8f73ba58dcf427114f812dd8c2c30a149403de6bdc5a28f93",
+        "errors": [],
+        "family": "sky130",
+        "inputs": [
+          "A",
+          "B",
+          "C",
+          "D_N"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/ngspice/sky130.lib.spice"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "298eb10ddf90b09e1b52f77e135f27aaecf576c77daa00b53002e1aa49a76da9",
+        "ports": [
+          "A",
+          "B",
+          "C",
+          "D_N",
+          "VGND",
+          "VNB",
+          "VPB",
+          "VPWR",
+          "X"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.8,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0,
+            "B": 0,
+            "C": 0,
+            "D_N": 0
+          },
+          {
+            "A": 0,
+            "B": 0,
+            "C": 0,
+            "D_N": 1
+          },
+          {
+            "A": 0,
+            "B": 0,
+            "C": 1,
+            "D_N": 0
+          },
+          {
+            "A": 0,
+            "B": 0,
+            "C": 1,
+            "D_N": 1
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 0,
+            "D_N": 0
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 0,
+            "D_N": 1
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 1,
+            "D_N": 0
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 1,
+            "D_N": 1
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 0,
+            "D_N": 0
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 0,
+            "D_N": 1
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 1,
+            "D_N": 0
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 1,
+            "D_N": 1
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 0,
+            "D_N": 0
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 0,
+            "D_N": 1
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 1,
+            "D_N": 0
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 1,
+            "D_N": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 16,
+      "cell": "sky130_fd_sc_hd__or4bb_1",
+      "elapsed_s": 36.224517822265625,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "or4bb",
+      "input_vector_count": 16,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 16,
+      "passed_vectors": 16,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sky130_fd_sc_hd__or4bb_1",
+        "cell_spice": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        "cell_spice_sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-zy49bjkp/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "51070593f3f1b87072a3114a92f563960139acbc624d5ce098c47bad5e8d6bf8",
+        "errors": [],
+        "family": "sky130",
+        "inputs": [
+          "A",
+          "B",
+          "C_N",
+          "D_N"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/ngspice/sky130.lib.spice"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "0d843e46242e8768bbb742cf4f0f6056f40617dafe1d86a24ddebd097a1efa33",
+        "ports": [
+          "A",
+          "B",
+          "C_N",
+          "D_N",
+          "VGND",
+          "VNB",
+          "VPB",
+          "VPWR",
+          "X"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.8,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0,
+            "B": 0,
+            "C_N": 0,
+            "D_N": 0
+          },
+          {
+            "A": 0,
+            "B": 0,
+            "C_N": 0,
+            "D_N": 1
+          },
+          {
+            "A": 0,
+            "B": 0,
+            "C_N": 1,
+            "D_N": 0
+          },
+          {
+            "A": 0,
+            "B": 0,
+            "C_N": 1,
+            "D_N": 1
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C_N": 0,
+            "D_N": 0
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C_N": 0,
+            "D_N": 1
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C_N": 1,
+            "D_N": 0
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C_N": 1,
+            "D_N": 1
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C_N": 0,
+            "D_N": 0
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C_N": 0,
+            "D_N": 1
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C_N": 1,
+            "D_N": 0
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C_N": 1,
+            "D_N": 1
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C_N": 0,
+            "D_N": 0
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C_N": 0,
+            "D_N": 1
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C_N": 1,
+            "D_N": 0
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C_N": 1,
+            "D_N": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 4,
+      "cell": "sky130_fd_sc_hd__xnor2_1",
+      "elapsed_s": 27.592085361480713,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "xnor2",
+      "input_vector_count": 4,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 4,
+      "passed_vectors": 4,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sky130_fd_sc_hd__xnor2_1",
+        "cell_spice": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        "cell_spice_sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-t4ikk2es/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "299ca01b8d640a6fc2bad2b62988d2904f0db355534dcf4d14233b411d14e86c",
+        "errors": [],
+        "family": "sky130",
+        "inputs": [
+          "A",
+          "B"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/ngspice/sky130.lib.spice"
+        ],
+        "observations": [
+          {
+            "label": "Y",
+            "node": "Y"
+          }
+        ],
+        "output_sha256": "a7d0112ccede7572e244901f242a0fb6751db6c345c24ea36945df2b103dd65e",
+        "ports": [
+          "A",
+          "B",
+          "VGND",
+          "VNB",
+          "VPB",
+          "VPWR",
+          "Y"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.8,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0,
+            "B": 0
+          },
+          {
+            "A": 0,
+            "B": 1
+          },
+          {
+            "A": 1,
+            "B": 0
+          },
+          {
+            "A": 1,
+            "B": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 8,
+      "cell": "sky130_fd_sc_hd__xnor3_1",
+      "elapsed_s": 28.937361240386963,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "xnor3",
+      "input_vector_count": 8,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 8,
+      "passed_vectors": 8,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sky130_fd_sc_hd__xnor3_1",
+        "cell_spice": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        "cell_spice_sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-mrdo0428/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "3f7273e76044518ae2a434dc6a5f6a15452cb947cbebca1397d581f06478bd60",
+        "errors": [],
+        "family": "sky130",
+        "inputs": [
+          "A",
+          "B",
+          "C"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/ngspice/sky130.lib.spice"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "5160757b6013e64f54893ded3096897e1ea72d45acb0b1e6cf3afd67dba244fe",
+        "ports": [
+          "A",
+          "B",
+          "C",
+          "VGND",
+          "VNB",
+          "VPB",
+          "VPWR",
+          "X"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.8,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0,
+            "B": 0,
+            "C": 0
+          },
+          {
+            "A": 0,
+            "B": 0,
+            "C": 1
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 0
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 1
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 0
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 1
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 0
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 4,
+      "cell": "sky130_fd_sc_hd__xor2_1",
+      "elapsed_s": 30.52358651161194,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "xor2",
+      "input_vector_count": 4,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 4,
+      "passed_vectors": 4,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sky130_fd_sc_hd__xor2_1",
+        "cell_spice": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        "cell_spice_sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-eky3j3m2/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "917833db7336374083c2490fee7deb90ee2c0ebe140e509e4a2dd23dc3ededb1",
+        "errors": [],
+        "family": "sky130",
+        "inputs": [
+          "A",
+          "B"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/ngspice/sky130.lib.spice"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "0ec1031adea1c010bef0b5cd28525053acd95b1204c9845ea69da5cc779d162e",
+        "ports": [
+          "A",
+          "B",
+          "VGND",
+          "VNB",
+          "VPB",
+          "VPWR",
+          "X"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.8,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0,
+            "B": 0
+          },
+          {
+            "A": 0,
+            "B": 1
+          },
+          {
+            "A": 1,
+            "B": 0
+          },
+          {
+            "A": 1,
+            "B": 1
+          }
+        ]
+      },
+      "status": "pass"
+    },
+    {
+      "analysis": "independent-ngspice-dc",
+      "candidate_converged_vectors": 8,
+      "cell": "sky130_fd_sc_hd__xor3_1",
+      "elapsed_s": 28.767325401306152,
+      "errors": [],
+      "failed_vectors": 0,
+      "family": "xor3",
+      "input_vector_count": 8,
+      "kind": "combinational",
+      "mismatch_count": 0,
+      "mismatches": [],
+      "not_run_vectors": 0,
+      "observation_count": 8,
+      "passed_vectors": 8,
+      "reference": {
+        "analysis": "independent-dc-operating-points-not-sequential-or-dynamic-truth",
+        "cell": "sky130_fd_sc_hd__xor3_1",
+        "cell_spice": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        "cell_spice_sha256": "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3",
+        "command": [
+          "ngspice",
+          "-b",
+          "/tmp/pijl-celldc-j4v4j43n/reference.cir"
+        ],
+        "cwd": null,
+        "deck_sha256": "9bdf7df45c2c92113fa04c3b8c98f17fafaf0f1a2de0fa083aec3cc26e300c2e",
+        "errors": [],
+        "family": "sky130",
+        "inputs": [
+          "A",
+          "B",
+          "C"
+        ],
+        "model_paths": [
+          "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/ngspice/sky130.lib.spice"
+        ],
+        "observations": [
+          {
+            "label": "X",
+            "node": "X"
+          }
+        ],
+        "output_sha256": "05ff6a9d8a74e977e5ab5b6ab22187af24f89958b3b7a4785aa32b5f299e8334",
+        "ports": [
+          "A",
+          "B",
+          "C",
+          "VGND",
+          "VNB",
+          "VPB",
+          "VPWR",
+          "X"
+        ],
+        "returncode": 0,
+        "schema": "pijl-silicon-ngspice-real-cell-dc/1",
+        "supply_volts": 1.8,
+        "valid": true,
+        "vectors": [
+          {
+            "A": 0,
+            "B": 0,
+            "C": 0
+          },
+          {
+            "A": 0,
+            "B": 0,
+            "C": 1
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 0
+          },
+          {
+            "A": 0,
+            "B": 1,
+            "C": 1
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 0
+          },
+          {
+            "A": 1,
+            "B": 0,
+            "C": 1
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 0
+          },
+          {
+            "A": 1,
+            "B": 1,
+            "C": 1
+          }
+        ]
+      },
+      "status": "pass"
+    }
+  ],
+  "family_count": 30,
+  "input_vector_count": 496,
+  "mode": "combinational",
+  "not_run_families": 0,
+  "not_run_vectors": 0,
+  "passed_families": 30,
+  "passed_vectors": 496,
+  "pdk": "sky130",
+  "schema": "pijl-silicon-independent-ngspice-family-matrix-evidence/1",
+  "selection": "minimum-drive-per-generated-family",
+  "source_liberty_summary": {
+    "failed_families": 0,
+    "families": 30,
+    "initialization_vectors": 0,
+    "passed_families": 30,
+    "skipped": 0,
+    "vectors": 496
+  },
+  "source_matrix": "evidence/sim/wake1598-463c-sky130-unrun/liberty-sky130-unrun.json",
+  "source_matrix_sha256": "3c6974d9fa49851e6cf789e291b332c468f92be681c2343643e2de19fafd407e",
+  "thresholds": "0.2*VDD below low; 0.8*VDD above high; unchanged existing comparator"
+}
