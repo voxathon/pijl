@@ -99,7 +99,10 @@ def mapped(generic: dict, pdk_name: str) -> dict:
     cells_by_name = {cell.name: cell for cell in liberty_cells}
     library = lef.read(pdk.cell_lef_path)
     # The placement part index parses Liberty once, not once per instance.
-    from pijl_silicon.place.engine import _parts
+    # Reuse its reviewed, Liberty-driven CONST resolution as well: this keeps
+    # tie-low/tie-high family and output-pin selection in one public mapping.
+    from pijl_silicon.place.engine import _expand_constants, _parts
+    generic = _expand_constants(pdk, generic)
     parts = _parts(pdk)
     cells = []
     mapped_cells = cells
@@ -110,11 +113,12 @@ def mapped(generic: dict, pdk_name: str) -> dict:
         kind = raw.get("kind")
         if kind == "REG":
             continue
-        if kind not in LOGICAL:
+        if kind != "CONST" and kind not in LOGICAL:
             raise ValueError(f"{raw.get('id')}: unsupported logical kind {kind!r}")
-        physical = mapping_for(pdk_name, kind)
+        physical = (dict(raw["physical"]) if kind == "CONST"
+                    else mapping_for(pdk_name, kind))
         pins = raw.get("pins", {})
-        ins, outs, _ = LOGICAL[kind]
+        ins, outs = ((), ("out",)) if kind == "CONST" else LOGICAL[kind][:2]
         if tuple(pins.get("ins", ())) != ins or tuple(pins.get("outs", ())) != outs:
             raise ValueError(f"{raw['id']}: unexpected generic pins")
         if set(physical["pin_map"]) != set(ins + outs):
@@ -154,6 +158,10 @@ def mapped(generic: dict, pdk_name: str) -> dict:
             },
             "source_generic_kind": kind,
         }
+        if kind == "CONST":
+            # Keep the source polarity explicit for downstream simulation and
+            # independent Liberty-function validation.
+            item["value"] = raw.get("value", 0)
         cells.append(item)
         logical_to_physical[raw["id"]] = physical["pin_map"]
     if register_sources:
@@ -166,8 +174,11 @@ def mapped(generic: dict, pdk_name: str) -> dict:
         _repair_bused_scan_data(raw_expanded, pdk_name)
         expanded = normalized(raw_expanded,
                               "../v1/generic.json + corrected bused scan-data expansion")
+        reset_inverters = [raw for raw in expanded["cells"]
+                           if raw["id"].startswith("__place_reset_inv/")]
         assert len(expanded["cells"]) == len(generic["cells"]) + sum(
-            int(raw.get("width", 1)) - 1 for raw in register_sources.values())
+            int(raw.get("width", 1)) - 1 for raw in register_sources.values()
+        ) + len(reset_inverters)
         cells = []
         logical_to_physical = {}
         for raw in expanded["cells"]:
@@ -202,8 +213,28 @@ def mapped(generic: dict, pdk_name: str) -> dict:
                 logical_to_physical[raw["id"]] = physical["pin_map"]
             else:
                 source = raw["source_generic_kind"] if "source_generic_kind" in raw else raw["kind"]
-                # Recover the already checked combinational entry by ID.
-                item = next(cell for cell in mapped_cells if cell["id"] == raw["id"])
+                # Recover an original combinational entry by ID.  The reset
+                # expansion may add a real source-faithful inverter, which is
+                # not in that original list and must be mapped normally.
+                item = next((cell for cell in mapped_cells if cell["id"] == raw["id"]), None)
+                if item is None:
+                    if raw["kind"] not in LOGICAL:
+                        raise ValueError(f"{raw['id']}: unsupported expanded kind {raw['kind']!r}")
+                    physical = mapping_for(pdk_name, raw["kind"])
+                    part = parts.get("comb:" + physical["family"])
+                    if part is None:
+                        raise ValueError(f"{pdk_name}: missing family {physical['family']}")
+                    macro = min(part["variants"], key=lambda v: (v["drive"], v["cell"]))["cell"]
+                    if macro not in cells_by_name or library.macro(macro).size is None:
+                        raise ValueError(f"{macro}: missing Liberty or LEF definition")
+                    logical_map = physical["pin_map"]
+                    ins, outs, _ = LOGICAL[raw["kind"]]
+                    item = {"id": raw["id"], "kind": macro, "cell": macro,
+                            "pins": {"ins": [logical_map[p] for p in ins],
+                                     "outs": [logical_map[p] for p in outs]},
+                            "physical": {"family": physical["family"], "drive": 1,
+                                         "pin_map": dict(sorted(logical_map.items()))},
+                            "source_generic_kind": raw["kind"]}
                 cells.append(item)
                 logical_to_physical[raw["id"]] = item["physical"]["pin_map"]
     if register_sources and pdk_name == "ihp-sg13g2":
@@ -325,12 +356,14 @@ def _check_functions(doc: dict, pdk_name: str) -> int:
                 if parse_expression(function).evaluate({}) is not True:
                     raise AssertionError(f"{cell['id']}: reset is not tied inactive high")
             continue
-        if source == "TIEHI":
+        if source in {"CONST", "TIEHI"}:
             lib_cell = cells_by_name[cell["kind"]]
             output = cell["physical"]["pin_map"]["out"]
             function = lib_cell.pins[output].get("function")
-            if not function or parse_expression(function).evaluate({}) is not True:
-                raise AssertionError(f"{cell['kind']}.{output} is not constant high")
+            expected = bool(cell["value"]) if source == "CONST" else True
+            if not function or parse_expression(function).evaluate({}) is not expected:
+                raise AssertionError(
+                    f"{cell['kind']}.{output} is not constant {int(expected)}")
             checks += 1
             continue
         ins, outs, expected = LOGICAL[source]
@@ -393,11 +426,15 @@ def check_structure(doc: dict, generic: dict, pdk_name: str) -> None:
         pin_map = cell["physical"]["pin_map"]
         if generic_by_id[name]["kind"] != cell["source_generic_kind"]:
             raise AssertionError(f"{name}: source kind differs")
-        actual_pins = set(pin_map.values())
+    # Validate every physical endpoint in one net pass.  The former
+    # cell-by-cell full-net scan made the public RV32E validation quadratic.
+    for net in doc["nets"]:
         for side in ("drivers", "loads"):
-            for net in doc["nets"]:
-                for end in net[side]:
-                    if end.get("cell") == name and end["pin"] not in actual_pins:
+            for end in net[side]:
+                name = end.get("cell")
+                if name in cells:
+                    actual_pins = set(cells[name]["physical"]["pin_map"].values())
+                    if end["pin"] not in actual_pins:
                         raise AssertionError(f"{name}: unmapped endpoint {end['pin']}")
 
 
