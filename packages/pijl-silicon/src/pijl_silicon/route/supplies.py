@@ -14,7 +14,7 @@ def _statement(text):
     return document.sections[0].statements[0]
 
 
-def explicit_supply_nets(document, macros, routing_layers):
+def explicit_supply_nets(document, macros, routing_layers, *, cache=None):
     """Append routed-net declarations from source LEF POWER/GROUND ports.
 
     The logical DEF may omit implicit standard-cell supplies.  Physical
@@ -27,9 +27,22 @@ def explicit_supply_nets(document, macros, routing_layers):
     die = document.die_area
     if die is None:
         raise RouteError("explicit supplies require DIEAREA")
-    by_pin = {pin.name: pin for pin in document.pins}
-    nets = {net.name: net for net in document.nets}
-    owned = {terminal for net in document.nets for terminal in net.connections}
+    # Large DEF views are deliberately lossless and reconstruct their semantic
+    # objects on access.  Reuse one snapshot through the two initialization
+    # phases instead of rebuilding every net for every supply component.
+    if cache is not None and "by_pin" not in cache:
+        nets = document.nets
+        cache.update(by_pin={pin.name: pin for pin in document.pins},
+                     nets={net.name: net for net in nets},
+                     owned={terminal for net in nets for terminal in net.connections})
+    if cache is not None:
+        by_pin = cache["by_pin"]
+        nets = cache["nets"]
+        owned = cache["owned"]
+    else:
+        by_pin = {pin.name: pin for pin in document.pins}
+        nets = {net.name: net for net in document.nets}
+        owned = {terminal for net in document.nets for terminal in net.connections}
     candidates = {}
     layer_indices = {layer.name: layer.index for layer in routing_layers}
     layer_indices.update({layer.index: layer.index for layer in routing_layers})
@@ -110,11 +123,15 @@ def explicit_supply_nets(document, macros, routing_layers):
     return document
 
 
-def reject_supply_shorts(document, macros, layers):
+def reject_supply_shorts(document, macros, layers, *, cache=None):
     """Fail closed on physical overlap between distinct supply net classes."""
     from .geometry import macro_geometry
     geometry = macro_geometry(document, macros, {layer.name: layer.index for layer in layers})
-    nets = {terminal: net.name for net in document.nets for terminal in net.connections}
+    if cache is not None:
+        nets = {terminal: net.name for net in cache["nets"].values()
+                for terminal in net.connections}
+    else:
+        nets = {terminal: net.name for net in document.nets for terminal in net.connections}
     components = {component.name: component for component in document.components}
     macro_pins = {(name, pin.name): pin for name, macro in macros.items()
                   for pin in macro.pins}

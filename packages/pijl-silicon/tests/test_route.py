@@ -1867,6 +1867,44 @@ def _reference_supply_short_pairs(rails):
                     f"{other_net} ({other_instance}/{other_pin}) on layer {layer}: {overlap}")
 
 
+def test_explicit_supply_initialization_reuses_semantic_def_views():
+    """Supply validation must not rebuild the whole DEF net view per cell."""
+    routing = import_module("pijl_silicon.route")
+    from pijl_silicon.route.supplies import explicit_supply_nets
+
+    doc = defio.parse(GF180_PLACED)
+    original_nets = type(doc).nets
+    net_reads = 0
+    connection_reads = 0
+
+    def counted_nets(document):
+        nonlocal net_reads
+        net_reads += 1
+        return original_nets.fget(document)
+
+    real_connections = defio.DEFNet.connections
+
+    def connections(net):
+        nonlocal connection_reads
+        connection_reads += 1
+        return real_connections.fget(net)
+
+    try:
+        type(doc).nets = property(counted_nets)
+        defio.DEFNet.connections = property(connections)
+        initial_net_count = len(original_nets.fget(doc))
+        cache = {}
+        silicon_pdk = pdk.load("gf180mcu")
+        explicit_supply_nets(doc, routing._macro_geometry(silicon_pdk),
+                             routing._layer_models(silicon_pdk), cache=cache)
+        assert net_reads == 1
+        assert connection_reads == initial_net_count
+        assert cache["nets"] and cache["owned"]
+    finally:
+        type(doc).nets = original_nets
+        defio.DEFNet.connections = real_connections
+
+
 def test_supply_short_sweep_exactly_matches_pairwise_specification():
     from pijl_silicon.route.supplies import _reject_supply_short_pairs
     import numpy as np

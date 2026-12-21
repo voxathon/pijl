@@ -1,0 +1,742 @@
+{
+  "placed_sha256": "320d39e995f646bb7f9e71f4ec6b5567caabd876db7a5509e0bfc7caecec6bad",
+  "duplicate_terminal_count": 3117,
+  "first_duplicates": [
+    [
+      "('rv32e/1002[0]', 'D')",
+      [
+        "__place_q_feedback/rv32e/1002[0]",
+        "__split/rv32e/48830/0"
+      ]
+    ],
+    [
+      "('rv32e/1002[0]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/1002[0]",
+        "__split/rv32e/1003/0"
+      ]
+    ],
+    [
+      "('rv32e/1002[10]', 'D')",
+      [
+        "__place_q_feedback/rv32e/1002[10]",
+        "__split/rv32e/48830/10"
+      ]
+    ],
+    [
+      "('rv32e/1002[10]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/1002[10]",
+        "__split/rv32e/1003/10"
+      ]
+    ],
+    [
+      "('rv32e/1002[11]', 'D')",
+      [
+        "__place_q_feedback/rv32e/1002[11]",
+        "__split/rv32e/48830/11"
+      ]
+    ],
+    [
+      "('rv32e/1002[11]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/1002[11]",
+        "__split/rv32e/1003/11"
+      ]
+    ],
+    [
+      "('rv32e/1002[12]', 'D')",
+      [
+        "__place_q_feedback/rv32e/1002[12]",
+        "__split/rv32e/48830/12"
+      ]
+    ],
+    [
+      "('rv32e/1002[12]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/1002[12]",
+        "__split/rv32e/1003/12"
+      ]
+    ],
+    [
+      "('rv32e/1002[13]', 'D')",
+      [
+        "__place_q_feedback/rv32e/1002[13]",
+        "__split/rv32e/48830/13"
+      ]
+    ],
+    [
+      "('rv32e/1002[13]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/1002[13]",
+        "__split/rv32e/1003/13"
+      ]
+    ],
+    [
+      "('rv32e/1002[14]', 'D')",
+      [
+        "__place_q_feedback/rv32e/1002[14]",
+        "__split/rv32e/48830/14"
+      ]
+    ],
+    [
+      "('rv32e/1002[14]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/1002[14]",
+        "__split/rv32e/1003/14"
+      ]
+    ],
+    [
+      "('rv32e/1002[15]', 'D')",
+      [
+        "__place_q_feedback/rv32e/1002[15]",
+        "__split/rv32e/48830/15"
+      ]
+    ],
+    [
+      "('rv32e/1002[15]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/1002[15]",
+        "__split/rv32e/1003/15"
+      ]
+    ],
+    [
+      "('rv32e/1002[16]', 'D')",
+      [
+        "__place_q_feedback/rv32e/1002[16]",
+        "__split/rv32e/48830/16"
+      ]
+    ],
+    [
+      "('rv32e/1002[16]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/1002[16]",
+        "__split/rv32e/1003/16"
+      ]
+    ],
+    [
+      "('rv32e/1002[17]', 'D')",
+      [
+        "__place_q_feedback/rv32e/1002[17]",
+        "__split/rv32e/48830/17"
+      ]
+    ],
+    [
+      "('rv32e/1002[17]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/1002[17]",
+        "__split/rv32e/1003/17"
+      ]
+    ],
+    [
+      "('rv32e/1002[18]', 'D')",
+      [
+        "__place_q_feedback/rv32e/1002[18]",
+        "__split/rv32e/48830/18"
+      ]
+    ],
+    [
+      "('rv32e/1002[18]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/1002[18]",
+        "__split/rv32e/1003/18"
+      ]
+    ],
+    [
+      "('rv32e/1002[19]', 'D')",
+      [
+        "__place_q_feedback/rv32e/1002[19]",
+        "__split/rv32e/48830/19"
+      ]
+    ],
+    [
+      "('rv32e/1002[19]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/1002[19]",
+        "__split/rv32e/1003/19"
+      ]
+    ],
+    [
+      "('rv32e/1002[1]', 'D')",
+      [
+        "__place_q_feedback/rv32e/1002[1]",
+        "__split/rv32e/48830/1"
+      ]
+    ],
+    [
+      "('rv32e/1002[1]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/1002[1]",
+        "__split/rv32e/1003/1"
+      ]
+    ],
+    [
+      "('rv32e/1002[20]', 'D')",
+      [
+        "__place_q_feedback/rv32e/1002[20]",
+        "__split/rv32e/48830/20"
+      ]
+    ],
+    [
+      "('rv32e/1002[20]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/1002[20]",
+        "__split/rv32e/1003/20"
+      ]
+    ],
+    [
+      "('rv32e/1002[21]', 'D')",
+      [
+        "__place_q_feedback/rv32e/1002[21]",
+        "__split/rv32e/48830/21"
+      ]
+    ],
+    [
+      "('rv32e/1002[21]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/1002[21]",
+        "__split/rv32e/1003/21"
+      ]
+    ],
+    [
+      "('rv32e/1002[22]', 'D')",
+      [
+        "__place_q_feedback/rv32e/1002[22]",
+        "__split/rv32e/48830/22"
+      ]
+    ],
+    [
+      "('rv32e/1002[22]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/1002[22]",
+        "__split/rv32e/1003/22"
+      ]
+    ],
+    [
+      "('rv32e/1002[23]', 'D')",
+      [
+        "__place_q_feedback/rv32e/1002[23]",
+        "__split/rv32e/48830/23"
+      ]
+    ],
+    [
+      "('rv32e/1002[23]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/1002[23]",
+        "__split/rv32e/1003/23"
+      ]
+    ],
+    [
+      "('rv32e/1002[24]', 'D')",
+      [
+        "__place_q_feedback/rv32e/1002[24]",
+        "__split/rv32e/48830/24"
+      ]
+    ],
+    [
+      "('rv32e/1002[24]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/1002[24]",
+        "__split/rv32e/1003/24"
+      ]
+    ],
+    [
+      "('rv32e/1002[25]', 'D')",
+      [
+        "__place_q_feedback/rv32e/1002[25]",
+        "__split/rv32e/48830/25"
+      ]
+    ],
+    [
+      "('rv32e/1002[25]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/1002[25]",
+        "__split/rv32e/1003/25"
+      ]
+    ],
+    [
+      "('rv32e/1002[26]', 'D')",
+      [
+        "__place_q_feedback/rv32e/1002[26]",
+        "__split/rv32e/48830/26"
+      ]
+    ],
+    [
+      "('rv32e/1002[26]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/1002[26]",
+        "__split/rv32e/1003/26"
+      ]
+    ],
+    [
+      "('rv32e/1002[27]', 'D')",
+      [
+        "__place_q_feedback/rv32e/1002[27]",
+        "__split/rv32e/48830/27"
+      ]
+    ],
+    [
+      "('rv32e/1002[27]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/1002[27]",
+        "__split/rv32e/1003/27"
+      ]
+    ],
+    [
+      "('rv32e/1002[28]', 'D')",
+      [
+        "__place_q_feedback/rv32e/1002[28]",
+        "__split/rv32e/48830/28"
+      ]
+    ],
+    [
+      "('rv32e/1002[28]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/1002[28]",
+        "__split/rv32e/1003/28"
+      ]
+    ],
+    [
+      "('rv32e/1002[29]', 'D')",
+      [
+        "__place_q_feedback/rv32e/1002[29]",
+        "__split/rv32e/48830/29"
+      ]
+    ],
+    [
+      "('rv32e/1002[29]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/1002[29]",
+        "__split/rv32e/1003/29"
+      ]
+    ],
+    [
+      "('rv32e/1002[2]', 'D')",
+      [
+        "__place_q_feedback/rv32e/1002[2]",
+        "__split/rv32e/48830/2"
+      ]
+    ],
+    [
+      "('rv32e/1002[2]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/1002[2]",
+        "__split/rv32e/1003/2"
+      ]
+    ],
+    [
+      "('rv32e/1002[30]', 'D')",
+      [
+        "__place_q_feedback/rv32e/1002[30]",
+        "__split/rv32e/48830/30"
+      ]
+    ],
+    [
+      "('rv32e/1002[30]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/1002[30]",
+        "__split/rv32e/1003/30"
+      ]
+    ],
+    [
+      "('rv32e/1002[31]', 'D')",
+      [
+        "__place_q_feedback/rv32e/1002[31]",
+        "__split/rv32e/48830/31"
+      ]
+    ],
+    [
+      "('rv32e/1002[31]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/1002[31]",
+        "__split/rv32e/1003/31"
+      ]
+    ],
+    [
+      "('rv32e/1002[3]', 'D')",
+      [
+        "__place_q_feedback/rv32e/1002[3]",
+        "__split/rv32e/48830/3"
+      ]
+    ],
+    [
+      "('rv32e/1002[3]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/1002[3]",
+        "__split/rv32e/1003/3"
+      ]
+    ],
+    [
+      "('rv32e/1002[4]', 'D')",
+      [
+        "__place_q_feedback/rv32e/1002[4]",
+        "__split/rv32e/48830/4"
+      ]
+    ],
+    [
+      "('rv32e/1002[4]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/1002[4]",
+        "__split/rv32e/1003/4"
+      ]
+    ],
+    [
+      "('rv32e/1002[5]', 'D')",
+      [
+        "__place_q_feedback/rv32e/1002[5]",
+        "__split/rv32e/48830/5"
+      ]
+    ],
+    [
+      "('rv32e/1002[5]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/1002[5]",
+        "__split/rv32e/1003/5"
+      ]
+    ],
+    [
+      "('rv32e/1002[6]', 'D')",
+      [
+        "__place_q_feedback/rv32e/1002[6]",
+        "__split/rv32e/48830/6"
+      ]
+    ],
+    [
+      "('rv32e/1002[6]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/1002[6]",
+        "__split/rv32e/1003/6"
+      ]
+    ],
+    [
+      "('rv32e/1002[7]', 'D')",
+      [
+        "__place_q_feedback/rv32e/1002[7]",
+        "__split/rv32e/48830/7"
+      ]
+    ],
+    [
+      "('rv32e/1002[7]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/1002[7]",
+        "__split/rv32e/1003/7"
+      ]
+    ],
+    [
+      "('rv32e/1002[8]', 'D')",
+      [
+        "__place_q_feedback/rv32e/1002[8]",
+        "__split/rv32e/48830/8"
+      ]
+    ],
+    [
+      "('rv32e/1002[8]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/1002[8]",
+        "__split/rv32e/1003/8"
+      ]
+    ],
+    [
+      "('rv32e/1002[9]', 'D')",
+      [
+        "__place_q_feedback/rv32e/1002[9]",
+        "__split/rv32e/48830/9"
+      ]
+    ],
+    [
+      "('rv32e/1002[9]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/1002[9]",
+        "__split/rv32e/1003/9"
+      ]
+    ],
+    [
+      "('rv32e/39308', 'Q')",
+      [
+        "__place_q_feedback/rv32e/39308",
+        "__port/rv32e/50207/0",
+        "rv32e/n39310",
+        "rv32e/n39317"
+      ]
+    ],
+    [
+      "('rv32e/445[0]', 'D')",
+      [
+        "__place_q_feedback/rv32e/445[0]",
+        "__split/rv32e/49219/0"
+      ]
+    ],
+    [
+      "('rv32e/445[0]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/445[0]",
+        "__port/rv32e/50035/0",
+        "__port/rv32e/50214/0",
+        "__split/rv32e/446/0"
+      ]
+    ],
+    [
+      "('rv32e/445[10]', 'D')",
+      [
+        "__place_q_feedback/rv32e/445[10]",
+        "__split/rv32e/49219/10"
+      ]
+    ],
+    [
+      "('rv32e/445[10]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/445[10]",
+        "__port/rv32e/50035/10",
+        "__port/rv32e/50214/10",
+        "__split/rv32e/446/10"
+      ]
+    ],
+    [
+      "('rv32e/445[11]', 'D')",
+      [
+        "__place_q_feedback/rv32e/445[11]",
+        "__split/rv32e/49219/11"
+      ]
+    ],
+    [
+      "('rv32e/445[11]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/445[11]",
+        "__port/rv32e/50035/11",
+        "__port/rv32e/50214/11",
+        "__split/rv32e/446/11"
+      ]
+    ],
+    [
+      "('rv32e/445[12]', 'D')",
+      [
+        "__place_q_feedback/rv32e/445[12]",
+        "__split/rv32e/49219/12"
+      ]
+    ],
+    [
+      "('rv32e/445[12]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/445[12]",
+        "__port/rv32e/50035/12",
+        "__port/rv32e/50214/12",
+        "__split/rv32e/446/12"
+      ]
+    ],
+    [
+      "('rv32e/445[13]', 'D')",
+      [
+        "__place_q_feedback/rv32e/445[13]",
+        "__split/rv32e/49219/13"
+      ]
+    ],
+    [
+      "('rv32e/445[13]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/445[13]",
+        "__port/rv32e/50035/13",
+        "__port/rv32e/50214/13",
+        "__split/rv32e/446/13"
+      ]
+    ],
+    [
+      "('rv32e/445[14]', 'D')",
+      [
+        "__place_q_feedback/rv32e/445[14]",
+        "__split/rv32e/49219/14"
+      ]
+    ],
+    [
+      "('rv32e/445[14]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/445[14]",
+        "__port/rv32e/50035/14",
+        "__port/rv32e/50214/14",
+        "__split/rv32e/446/14"
+      ]
+    ],
+    [
+      "('rv32e/445[15]', 'D')",
+      [
+        "__place_q_feedback/rv32e/445[15]",
+        "__split/rv32e/49219/15"
+      ]
+    ],
+    [
+      "('rv32e/445[15]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/445[15]",
+        "__port/rv32e/50035/15",
+        "__port/rv32e/50214/15",
+        "__split/rv32e/446/15"
+      ]
+    ],
+    [
+      "('rv32e/445[16]', 'D')",
+      [
+        "__place_q_feedback/rv32e/445[16]",
+        "__split/rv32e/49219/16"
+      ]
+    ],
+    [
+      "('rv32e/445[16]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/445[16]",
+        "__port/rv32e/50035/16",
+        "__port/rv32e/50214/16",
+        "__split/rv32e/446/16"
+      ]
+    ],
+    [
+      "('rv32e/445[17]', 'D')",
+      [
+        "__place_q_feedback/rv32e/445[17]",
+        "__split/rv32e/49219/17"
+      ]
+    ],
+    [
+      "('rv32e/445[17]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/445[17]",
+        "__port/rv32e/50035/17",
+        "__port/rv32e/50214/17",
+        "__split/rv32e/446/17"
+      ]
+    ],
+    [
+      "('rv32e/445[18]', 'D')",
+      [
+        "__place_q_feedback/rv32e/445[18]",
+        "__split/rv32e/49219/18"
+      ]
+    ],
+    [
+      "('rv32e/445[18]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/445[18]",
+        "__port/rv32e/50035/18",
+        "__port/rv32e/50214/18",
+        "__split/rv32e/446/18"
+      ]
+    ],
+    [
+      "('rv32e/445[19]', 'D')",
+      [
+        "__place_q_feedback/rv32e/445[19]",
+        "__split/rv32e/49219/19"
+      ]
+    ],
+    [
+      "('rv32e/445[19]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/445[19]",
+        "__port/rv32e/50035/19",
+        "__port/rv32e/50214/19",
+        "__split/rv32e/446/19"
+      ]
+    ],
+    [
+      "('rv32e/445[1]', 'D')",
+      [
+        "__place_q_feedback/rv32e/445[1]",
+        "__split/rv32e/49219/1"
+      ]
+    ],
+    [
+      "('rv32e/445[1]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/445[1]",
+        "__port/rv32e/50035/1",
+        "__port/rv32e/50214/1",
+        "__split/rv32e/446/1"
+      ]
+    ],
+    [
+      "('rv32e/445[20]', 'D')",
+      [
+        "__place_q_feedback/rv32e/445[20]",
+        "__split/rv32e/49219/20"
+      ]
+    ],
+    [
+      "('rv32e/445[20]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/445[20]",
+        "__port/rv32e/50035/20",
+        "__port/rv32e/50214/20",
+        "__split/rv32e/446/20"
+      ]
+    ],
+    [
+      "('rv32e/445[21]', 'D')",
+      [
+        "__place_q_feedback/rv32e/445[21]",
+        "__split/rv32e/49219/21"
+      ]
+    ],
+    [
+      "('rv32e/445[21]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/445[21]",
+        "__port/rv32e/50035/21",
+        "__port/rv32e/50214/21",
+        "__split/rv32e/446/21"
+      ]
+    ],
+    [
+      "('rv32e/445[22]', 'D')",
+      [
+        "__place_q_feedback/rv32e/445[22]",
+        "__split/rv32e/49219/22"
+      ]
+    ],
+    [
+      "('rv32e/445[22]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/445[22]",
+        "__port/rv32e/50035/22",
+        "__port/rv32e/50214/22",
+        "__split/rv32e/446/22"
+      ]
+    ],
+    [
+      "('rv32e/445[23]', 'D')",
+      [
+        "__place_q_feedback/rv32e/445[23]",
+        "__split/rv32e/49219/23"
+      ]
+    ],
+    [
+      "('rv32e/445[23]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/445[23]",
+        "__port/rv32e/50035/23",
+        "__port/rv32e/50214/23",
+        "__split/rv32e/446/23"
+      ]
+    ],
+    [
+      "('rv32e/445[24]', 'D')",
+      [
+        "__place_q_feedback/rv32e/445[24]",
+        "__split/rv32e/49219/24"
+      ]
+    ],
+    [
+      "('rv32e/445[24]', 'Q')",
+      [
+        "__place_q_feedback/rv32e/445[24]",
+        "__port/rv32e/50035/24",
+        "__port/rv32e/50214/24",
+        "__split/rv32e/446/24"
+      ]
+    ],
+    [
+      "('rv32e/445[25]', 'D')",
+      [
+        "__place_q_feedback/rv32e/445[25]",
+        "__split/rv32e/49219/25"
+      ]
+    ]
+  ]
+}

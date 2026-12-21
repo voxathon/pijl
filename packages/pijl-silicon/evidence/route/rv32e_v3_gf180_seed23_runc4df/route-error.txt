@@ -1,0 +1,23 @@
+terminal ('rv32e/445[0]', 'Q') belongs to nets __place_q_feedback/rv32e/445[0] and __port/rv32e/50035/0
+
+Traceback (most recent call last):
+  File "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-route-c4df/packages/pijl-silicon/evidence/route/_c4df_route_temp.py", line 148, in main
+    result = route(placed_path, process, seed=args.seed, negotiated=True,
+                   negotiated_force=True, negotiated_iterations=args.iterations,
+                   negotiation_reporter=reporter)
+  File "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-route-c4df/packages/pijl-silicon/src/pijl_silicon/route/__init__.py", line 1292, in route
+    return _route_negotiated(placed, pdk, seed, negotiated_iterations,
+                             negotiation_reporter)
+  File "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-route-c4df/packages/pijl-silicon/src/pijl_silicon/route/__init__.py", line 1335, in _route_negotiated
+    result = negotiate(doc, pdk, seed, layers, _via_models(pdk, layers),
+                       doc.units_per_micron, tuple(doc.die_area),
+                       max_iterations=iterations, reporter=reporter,
+                       resume_state=resume_state, source_track_access=True)
+  File "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-route-c4df/packages/pijl-silicon/src/pijl_silicon/route/negotiate.py", line 531, in negotiate
+    result = _route_once(doc, pdk, seed=seed,
+        negotiation_costs={net.name: costs[net.name]},
+        routing_cache=cache, soft_routes=other_shapes, only_net=net.name,
+        source_track_access=source_track_access)
+  File "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-route-c4df/packages/pijl-silicon/src/pijl_silicon/route/__init__.py", line 887, in _route_once
+    raise RouteError(f"terminal {terminal} belongs to nets {previous} and {routed_net.name}")
+pijl_silicon.route.RouteError: terminal ('rv32e/445[0]', 'Q') belongs to nets __place_q_feedback/rv32e/445[0] and __port/rv32e/50035/0
