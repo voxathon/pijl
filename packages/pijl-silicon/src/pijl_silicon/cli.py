@@ -54,6 +54,9 @@ def _parser() -> argparse.ArgumentParser:
                                  help="write routed DEF here")
             command.add_argument("--gds", dest="gds_output", type=Path,
                                  help="write routed GDS here")
+            command.add_argument("--power-grid", action="store_true", default=None,
+                                 help="pre-route VDD/VSS as rails + straps "
+                                      "(default: PIJL_POWER_GRID)")
             command.add_argument("--global-route", action="store_true", default=None,
                                  help="run the GCell global pass first and limit "
                                       "detailed routing to each net's corridor")
@@ -325,11 +328,15 @@ def main(argv: list[str] | None = None) -> int:
                 if args.json_output is None:
                     _emit(json.dumps(report, indent=2, sort_keys=True))
                 return 0
+            # Only forward opt-in switches that were given, so the backend's
+            # historical call (and its test doubles) stay unchanged.
+            options = {key: value for key, value in (
+                ("global_route", args.global_route), ("power_grid", args.power_grid))
+                if value is not None}
             result = route_file(_route_input(args.design, pdk, args.seed), pdk, seed=args.seed,
                                 def_output=args.def_output,
                                 json_output=args.json_output,
-                                gds_output=args.gds_output,
-                                global_route=args.global_route)
+                                gds_output=args.gds_output, **options)
             if args.json_output is None:
                 _emit(result.json())
         except (OSError, ValueError, KeyError) as exc:

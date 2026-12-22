@@ -981,7 +981,63 @@ class _BlockerBuckets:
         return {layer: [items[k] for k in sorted(items)] for layer, items in found.items()}
 
 
-def _global_pass(doc, layers, unit, blockers, pin_points):
+def _commit_power_grid(doc, macros, layers, unit, pin_rects, pin_points,
+                       blockers, via_defs, nets, terminal_nets):
+    """Pre-route supply nets as row rails + straps (see :mod:`.pdn`)."""
+    from .pdn import PowerGridError, build_power_grid
+    supply_terms = set()
+    for component in doc.components:
+        macro = macros.get(component.macro)
+        for pin in (macro.pins if macro is not None else ()):
+            if pin.use in {"POWER", "GROUND"}:
+                supply_terms.add((component.name, pin.name))
+    views = [(net, net.name, tuple(net.connections)) for net in doc.nets]
+    supplies = [(net, name, conns) for net, name, conns in views
+                if any(c in supply_terms for c in conns)]
+    names, stats, length, via_count = set(), {}, 0, 0
+    for phase, (net, name, conns) in enumerate(sorted(supplies, key=lambda v: v[1])):
+        try:
+            grid = build_power_grid(name, conns, layers, unit, pin_rects, pin_points,
+                                    blockers, via_defs, strap_phase=0.5 * (phase % 2),
+                                    strap_pitch_um=float(os.environ.get("PIJL_STRAP_PITCH_UM", "40")),
+                                    supply_nets=frozenset(v[1] for v in supplies),
+                                    terminal_nets=terminal_nets,
+                                    Point=Point)
+        except PowerGridError as exc:
+            raise RouteError(f"power grid: {exc}") from exc
+        path = grid.path
+        via_models = []
+        for v in sorted(set(grid.vias), key=lambda p: (p.layer, p.x, p.y)):
+            lower, upper = layers[v.layer - 1], layers[v.layer]
+            model = via_defs[(v.layer - 1, v.layer)]
+            via_models.append(Via(model.name, lower.name, upper.name, model.cut, v.x, v.y))
+        for a, b in zip(path, path[1:]):
+            if a.layer == b.layer and a != b:
+                half = max(1, round(layers[a.layer].width * unit)) / 2
+                blockers.setdefault(a.layer, []).append(RouteBox(
+                    int(round(min(a.x, b.x) - half)), int(round(min(a.y, b.y) - half)),
+                    int(round(max(a.x, b.x) + half)), int(round(max(a.y, b.y) + half)), name))
+        by_name = {layer.name.lower(): layer.index for layer in layers}
+        for via in via_models:
+            model = next(m for m in via_defs.values() if m.name == via.name)
+            for layer_name, rect in model.rectangles:
+                if layer_name.lower() in by_name:
+                    x0, y0, x1, y1 = rect
+                    blockers.setdefault(by_name[layer_name.lower()], []).append(RouteBox(
+                        via.x + round(x0 * unit), via.y + round(y0 * unit),
+                        via.x + round(x1 * unit), via.y + round(y1 * unit), name))
+        routed = RoutedNet(name, grid.ordered, tuple(path), tuple(via_models))
+        nets.append(routed)
+        _replace_net(doc, net, path, layers, via_models)
+        length += sum(abs(b.x - a.x) + abs(b.y - a.y)
+                      for a, b in zip(path, path[1:]) if a.layer == b.layer)
+        via_count += len(via_models)
+        names.add(name)
+        stats[name] = grid.stats
+    return names, stats, length, via_count
+
+
+def _global_pass(doc, layers, unit, blockers, pin_points, skip=frozenset()):
     """Build the GCell grid from the static blockers and global-route nets."""
     from .globalroute import build_grid, global_route as run_global
     tracks = int(os.environ.get("PIJL_GCELL_TRACKS", "12"))
@@ -989,6 +1045,8 @@ def _global_pass(doc, layers, unit, blockers, pin_points):
                       tracks_per_gcell=tracks)
     terminals = {}
     for net in doc.nets:
+        if net.name in skip:
+            continue
         points = [(pin_points[c][0].x, pin_points[c][0].y)
                   for c in net.connections if pin_points.get(c)]
         if points:
@@ -1010,6 +1068,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 only_net: str | None = None, source_track_access: bool = False,
                 final_candidates: Sequence[RoutedNet] | None = None,
                 global_route: bool = False, global_only: bool = False,
+                power_grid: bool | None = None,
                 ) -> RouteResult:
     """Route placed DEF on real LEF tracks, pins, OBS and fixed vias.
 
@@ -1100,6 +1159,17 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     total_vias = 0
     from .grid import route_two, route_access
 
+    pdn_names: set[str] = set()
+    pdn_stats = None
+    if power_grid is None:
+        power_grid = os.environ.get("PIJL_POWER_GRID") == "1"
+    if power_grid and final_candidates is None and len(doc.components) > 1:
+        pdn_names, pdn_stats, pdn_length, pdn_vias = _commit_power_grid(
+            doc, macros, layers, unit, pin_rects, pin_points, blockers, via_defs, nets,
+            terminal_nets)
+        total_length += pdn_length
+        total_vias += pdn_vias
+
     corridors = None
     guides = {}
     corridor_counts = {"corridor": 0, "widened": 0, "die": 0}
@@ -1108,7 +1178,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     if (global_route or global_only) and final_candidates is None:
         cached = routing_cache.get("global") if routing_cache is not None else None
         if cached is None:
-            cached = _global_pass(doc, layers, unit, blockers, pin_points)
+            cached = _global_pass(doc, layers, unit, blockers, pin_points, pdn_names)
             if routing_cache is not None:
                 routing_cache["global"] = cached
         if global_only:
@@ -1224,7 +1294,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     # local rip-up: the routed nets crowding its corridor are removed, the
     # failing net goes first, and the removed nets are rerouted after it.
     # Without a global route the queue is exactly the historical net order.
-    queue = list(ordered_nets)
+    queue = [net for net in ordered_nets if net.name not in pdn_names]
     committed: dict[str, tuple[RoutedNet, list, int, int]] = {}
     rip_counts: dict[str, int] = {}
     rip_events = 0
@@ -1540,6 +1610,9 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                                                 if seed23_joint else
                                                 "obstruction-aware-gridded-astar-v2")},
                          physical_pins)
+    if pdn_stats is not None:
+        result.metrics["routing_algorithm"] += "+power-grid-v1"
+        result.metrics["power_grid"] = pdn_stats
     if global_stats is not None:
         result.metrics["routing_algorithm"] += "+gcell-global-v1"
         result.metrics["global_route"] = {
@@ -1554,7 +1627,8 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     _connectivity(result.nets, pin_points)
     return result
 
-def _route_hard(placed, pdk, *, seed: int = 0, global_route: bool = False) -> RouteResult:
+def _route_hard(placed, pdk, *, seed: int = 0, global_route: bool = False,
+                power_grid: bool = False) -> RouteResult:
     """Route in DEF order, retrying only a failed single-cell multi-row case.
 
     A successful single-cell route retains its historical geometry and DEF net
@@ -1564,8 +1638,11 @@ def _route_hard(placed, pdk, *, seed: int = 0, global_route: bool = False) -> Ro
     connectivity checks are relaxed, and a partial route is never returned.
     """
     try:
-        return _route_once(placed, pdk, seed=seed, global_route=global_route)
+        return _route_once(placed, pdk, seed=seed, global_route=global_route,
+                           power_grid=power_grid)
     except RouteError as first_error:
+        if power_grid:
+            raise
         doc = placed if isinstance(placed, def_io.DEFDocument) else def_io.read(placed)
         exact_seed23 = (
             pdk.name == "gf180mcu" and doc.design == "full_adder" and seed == 23
@@ -1597,7 +1674,8 @@ def _route_hard(placed, pdk, *, seed: int = 0, global_route: bool = False) -> Ro
 
 def route(placed, pdk, *, seed: int = 0, negotiated: bool = False,
           negotiated_force: bool = False, negotiated_iterations: int = 30,
-          negotiation_reporter=None, global_route: bool | None = None) -> RouteResult:
+          negotiation_reporter=None, global_route: bool | None = None,
+          power_grid: bool | None = None) -> RouteResult:
     """Route hard-first, then negotiate route geometry if necessary.
 
     Existing hard routes are returned unchanged.  If hard routing fails with
@@ -1614,9 +1692,20 @@ def route(placed, pdk, *, seed: int = 0, negotiated: bool = False,
     left as ``None``) runs the coarse GCell global pass first and limits every
     detailed search to its net's corridor.  It is opt-in until it has been
     checked against the slow PDK suite.
+
+    ``power_grid=True`` (or ``PIJL_POWER_GRID=1``) pre-routes VDD/VSS as row
+    rails plus vertical straps instead of sending them through the signal
+    router; see :mod:`.pdn`.
     """
     if global_route is None:
         global_route = os.environ.get("PIJL_GLOBAL_ROUTE") == "1"
+    if power_grid is None:
+        power_grid = os.environ.get("PIJL_POWER_GRID") == "1"
+    if power_grid:
+        # Supplies are pre-routed as a power grid (see .pdn); the negotiated
+        # fallback does not know that grid, so failures surface directly.
+        return _route_hard(placed, pdk, seed=seed, global_route=global_route,
+                           power_grid=True)
     if negotiated and negotiated_force:
         return _route_negotiated(placed, pdk, seed, negotiated_iterations,
                                  negotiation_reporter, global_route=global_route)
@@ -1689,12 +1778,13 @@ def route_file(placed: os.PathLike[str] | str, pdk, *, seed: int = 0,
                json_output: os.PathLike[str] | str | None = None,
                gds_output: os.PathLike[str] | str | None = None,
                negotiated: bool = False, negotiated_iterations: int = 30,
-               negotiation_reporter=None, global_route: bool | None = None) -> RouteResult:
+               negotiation_reporter=None, global_route: bool | None = None,
+               power_grid: bool | None = None) -> RouteResult:
     """Convenience file adapter used by the CLI owner and integration tests."""
     result = route(placed, pdk, seed=seed, negotiated=negotiated,
                    negotiated_iterations=negotiated_iterations,
                    negotiation_reporter=negotiation_reporter,
-                   global_route=global_route)
+                   global_route=global_route, power_grid=power_grid)
     if def_output is not None:
         def_io.write(result.document, def_output)
     if gds_output is not None:
