@@ -982,42 +982,57 @@ class _BlockerBuckets:
         return {layer: [items[k] for k in sorted(items)] for layer, items in found.items()}
 
 
-def _add_pin_guards(doc, layers, unit, via_defs, pin_points, terminal_nets, blockers,
+def _add_pin_guards(doc, layers, unit, via_defs, pin_rects, terminal_nets, blockers,
                     skip_nets):
     """Reserve one via landing per cell pin for its own net.
 
-    Each signal pin's first via-capable access point gets its upper-layer
-    via pad as a blocker owned by the pin's net: other nets keep spacing
-    from it, so an early net cannot take a later net's last way in.  The
-    owning net ignores its own guard.  Returns the number of guards.
+    For each signal pin, the first on-grid via site whose lower pad fits
+    inside a pin rectangle gets its upper-layer pad as a blocker owned by
+    the pin's net: other nets keep spacing from it, so an early net cannot
+    take a later net's last way in.  The owning net ignores its own guard.
+    Returns the number of guards.
     """
+    from math import ceil, floor
     by_index = {layer.index: layer for layer in layers}
+
+    def track_values(layer, lo, hi):
+        step = round(layer.pitch * unit)
+        base = round(layer.offset * unit)
+        return [base + k * step for k in range(ceil((lo - base) / step),
+                                               floor((hi - base) / step) + 1)]
+
     count = 0
-    for terminal, points in pin_points.items():
-        if terminal[0] == "PIN":
-            continue
+    for terminal, rects in pin_rects.items():
         net = terminal_nets.get(terminal)
         if net is None or net in skip_nets:
             continue
-        for p in points:
-            lower, upper = by_index.get(p.layer), by_index.get(p.layer + 1)
-            model = via_defs.get((p.layer, p.layer + 1))
+        placed = False
+        for layer_index, (rx0, ry0, rx1, ry1) in rects:
+            lower, upper = by_index.get(layer_index), by_index.get(layer_index + 1)
+            model = via_defs.get((layer_index, layer_index + 1))
             if lower is None or upper is None or model is None:
                 continue
-            on_grid = all(
-                ((p.x if l.direction == "VERTICAL" else p.y) - round(l.offset * unit))
-                % round(l.pitch * unit) == 0 for l in (lower, upper))
-            if not on_grid:
+            pads = {name.lower(): tuple(round(v * unit) for v in rect)
+                    for name, rect in model.rectangles}
+            low = pads.get(lower.name.lower())
+            high = pads.get(upper.name.lower())
+            if low is None or high is None:
                 continue
-            for name, rect in model.rectangles:
-                if name.lower() != upper.name.lower():
-                    continue
-                x0, y0, x1, y1 = rect
-                blockers.setdefault(upper.index, []).append(RouteBox(
-                    p.x + round(x0 * unit), p.y + round(y0 * unit),
-                    p.x + round(x1 * unit), p.y + round(y1 * unit), net, upper.index))
-                count += 1
+            vertical = [l for l in (lower, upper) if l.direction == "VERTICAL"]
+            horizontal = [l for l in (lower, upper) if l.direction == "HORIZONTAL"]
+            if not vertical or not horizontal:
+                continue
+            xs = track_values(vertical[0], rx0 - low[0], rx1 - low[2])
+            ys = track_values(horizontal[0], ry0 - low[1], ry1 - low[3])
+            if not xs or not ys:
+                continue
+            x, y = xs[0], ys[0]
+            blockers.setdefault(upper.index, []).append(RouteBox(
+                x + high[0], y + high[1], x + high[2], y + high[3], net, upper.index))
+            count += 1
+            placed = True
             break
+        del placed
     return count
 
 
@@ -1237,7 +1252,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
             global_stats["track_assignment"] = dict(track_stats)
         if os.environ.get("PIJL_PIN_GUARDS") == "1":
             global_stats["pin_guards"] = _add_pin_guards(
-                doc, layers, unit, via_defs, pin_points, terminal_nets, blockers, pdn_names)
+                doc, layers, unit, via_defs, pin_rects, terminal_nets, blockers, pdn_names)
         buckets = _BlockerBuckets(cached.grid)
         clearance_margin = _clearance_margin(layers, via_defs, unit)
     detailed_start = _time.monotonic()
