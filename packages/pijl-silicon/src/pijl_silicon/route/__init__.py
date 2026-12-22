@@ -1291,6 +1291,15 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
              for point in pin_points[connection]), default=-1),
         net.name,
     )) if constrained or len(doc.components) > 1 else list(doc.nets))
+    if corridors is not None and os.environ.get("PIJL_CORRIDOR_ORDER") != "legacy":
+        # Corridor mode routes small nets first: a big early net (RV32E's
+        # 137-pin first net) otherwise wraps around later nets' pins.  The
+        # corridor's GCell count orders by global-route extent; ties keep the
+        # legacy order.
+        rank = {net.name: i for i, net in enumerate(ordered_nets)}
+        ordered_nets = sorted(ordered_nets, key=lambda net: (
+            len(corridors[net.name].cells) if net.name in corridors else 1 << 30,
+            len(net.connections), rank[net.name]))
     # Global-route mode repairs a net that cannot reach its terminals by
     # local rip-up: the routed nets crowding its corridor are removed, the
     # failing net goes first, and the removed nets are rerouted after it.
@@ -1302,7 +1311,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     # Corridor-mode A* budgets (settled vertices): a branch that cannot reach
     # its target otherwise floods its whole region, the die last of all,
     # before rip-up gets a chance.  0 disables a budget.
-    budgets = {"window": 50_000, "corridor": 400_000, "die": 2_000_000}
+    budgets = {"window": 50_000, "corridor": 400_000, "die": 400_000}
     for key in budgets:
         value = os.environ.get(f"PIJL_SEARCH_BUDGET_{key.upper()}")
         if value is not None:
