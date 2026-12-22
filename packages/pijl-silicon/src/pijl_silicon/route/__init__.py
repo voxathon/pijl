@@ -1024,6 +1024,7 @@ class _BlockerBuckets:
 
 
 _SEAL_PROBE = 4000  # expansions for the sealed-pocket probe
+_BUDGET_PER_STEP = 400  # minimum search expansions per track step of a branch
 # Corridor searches walk adjacent tracks to their targets instead of also
 # trying a long direct edge to every target coordinate from every vertex.
 _TARGET_JUMPS = os.environ.get("PIJL_TARGET_JUMPS") == "1"
@@ -1438,7 +1439,11 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         # corridor's GCell count orders by global-route extent; ties keep the
         # legacy order.
         rank = {net.name: i for i, net in enumerate(ordered_nets)}
+        ports_first = os.environ.get("PIJL_PORTS_FIRST") == "1"
         ordered_nets = sorted(ordered_nets, key=lambda net: (
+            # Optionally top-level port nets first: a column of die-edge
+            # pins has few ways out once the cells beside it are wired.
+            not (ports_first and any(c[0] == "PIN" for c in net.connections)),
             len(corridors[net.name].cells) if net.name in corridors else 1 << 30,
             len(net.connections), rank[net.name]))
     # Global-route mode repairs a net that cannot reach its terminals by
@@ -1458,12 +1463,23 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         if value is not None:
             budgets[key] = int(value)
 
-    def search_budget(region):
-        # Uses the current net's ``regions`` (bound when called).
+    step = max(1, min(round(layer.pitch * unit) for layer in layers))
+
+    def search_budget(region, sources=(), targets=()):
+        # Uses the current net's ``regions`` (bound when called).  A long
+        # branch gets at least _BUDGET_PER_STEP expansions per track step of
+        # its Manhattan span: a flat budget made every long port net on
+        # RV32E give up (one needed over 60,000 expansions on an empty die).
         kind = ("die" if region is None else
                 "window" if not hasattr(region, "cells") else
                 "corridor" if region is regions[0] else "widened")
-        return budgets[kind] or None
+        base = budgets[kind]
+        if not base:
+            return None
+        if kind != "window" and sources and targets:
+            span = min(abs(a.x - b.x) + abs(a.y - b.y) for a in sources[:16] for b in targets[:16])
+            base = max(base, _BUDGET_PER_STEP * (span // step))
+        return base
     committed: dict[str, tuple[RoutedNet, list, int, int]] = {}
     rip_counts: dict[str, int] = {}
     rip_events = 0
@@ -1641,7 +1657,8 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                                     doc.die_area, expanded_blockers, access, net=net.name,
                                     negotiated=False, _cache=routing_cache, region=region,
                                     guide=guides.get(net.name) if region is not None else None,
-                                    max_expansions=search_budget(region),
+                                    max_expansions=search_budget(region, usable,
+                                                                 targets_to_try),
                                     anchors=(), target_jumps=_TARGET_JUMPS)
                                 trial = list(trial)
                                 tv = [Point(max(a.layer, b.layer), a.x, a.y)
