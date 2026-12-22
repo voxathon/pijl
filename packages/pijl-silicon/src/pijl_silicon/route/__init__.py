@@ -1343,7 +1343,6 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
             for layer, box in pin_rects.get(connection, top_rects.get(connection, ())):
                 access.append((layer, box))
         start = pin_points[ordered[0]][0]
-        net_access_points = {p for c in ordered for p in pin_points[c]}
         corridor = corridors.get(net.name) if corridors is not None else None
         regions = ([corridor, corridor.widened(_GLOBAL_WIDEN), None]
                    if corridor is not None and not corridor.covers_die() else [None])
@@ -1479,8 +1478,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                                     negotiated=False, _cache=routing_cache, region=region,
                                     guide=guides.get(net.name) if region is not None else None,
                                     max_expansions=search_budget(region),
-                                    anchors=[source for source in usable
-                                             if source in net_access_points])
+                                    anchors=())
                                 trial = list(trial)
                                 tv = [Point(max(a.layer, b.layer), a.x, a.y)
                                       for a, b in zip(trial, trial[1:]) if a.layer != b.layer]
