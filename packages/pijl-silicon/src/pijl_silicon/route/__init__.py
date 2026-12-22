@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 import copy
 import json
 import os
+import sys
 from pathlib import Path
 from typing import Iterable, Mapping, Sequence
 from functools import lru_cache
@@ -1295,6 +1296,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     # failing net goes first, and the removed nets are rerouted after it.
     # Without a global route the queue is exactly the historical net order.
     queue = [net for net in ordered_nets if net.name not in pdn_names]
+    progress_every = int(os.environ.get("PIJL_ROUTE_PROGRESS", "0") or 0)
     committed: dict[str, tuple[RoutedNet, list, int, int]] = {}
     rip_counts: dict[str, int] = {}
     rip_events = 0
@@ -1597,6 +1599,10 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         if corridors is not None:
             committed[net.name] = (routed, added, net_length, len(via_models))
         nets.append(routed)
+        if progress_every and len(nets) % progress_every == 0:
+            print(f"ROUTE_PROGRESS {len(nets)} nets {_time.monotonic() - phase_start:.1f}s "
+                  f"queue={len(queue)} rip={rip_events} {dict(corridor_counts)}",
+                  file=sys.stderr, flush=True)
         _replace_net(doc, net, path, layers, via_models)
     result = RouteResult(doc, pdk.name, seed, tuple(nets), layers,
                          {"wirelength_um": total_length / unit,

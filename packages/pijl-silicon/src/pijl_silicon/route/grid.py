@@ -24,46 +24,71 @@ class _ObstacleIndex:
     """
 
     def __init__(self, obstacles):
-        self._items = sorted(enumerate(obstacles),
-                             key=lambda item: (box(item[1])[0], item[0]))
-        # Bucket positions address this list directly and sorting them gives
-        # precisely the same stable (x0, original position) output order.
-        self._starts = [box(item[1])[0] for item in self._items]
-        self._size = 1
-        while self._size < len(self._items):
-            self._size *= 2
-        self._max_end = [-(10 ** 30)] * (2 * self._size)
-        for i, (_, obstacle) in enumerate(self._items):
-            self._max_end[self._size + i] = box(obstacle)[2]
-        for i in range(self._size - 1, 0, -1):
-            self._max_end[i] = max(self._max_end[2 * i],
-                                   self._max_end[2 * i + 1])
-        self._buckets = {}
-        # Immutable exact boxes for vectorized 2D relevance queries.  The
-        # object list remains authoritative: numpy only selects positions, so
-        # arbitrary box-like objects and stable X ordering are preserved.
-        self._arrays = None
-        if self._items:
-            widths = sorted(box(o)[2] - box(o)[0] for _, o in self._items)
-            heights = sorted(box(o)[3] - box(o)[1] for _, o in self._items)
-            self._cell = max(1, max(widths[len(widths) // 2],
-                                    heights[len(heights) // 2]))
-            for pos, (_, obstacle) in enumerate(self._items):
-                r = box(obstacle)
-                cx0 = int(r[0] // self._cell)
-                cx1 = int(r[2] // self._cell)
-                cy0 = int(r[1] // self._cell)
-                cy1 = int(r[3] // self._cell)
-                for cx in range(cx0, cx1 + 1):
-                    for cy in range(cy0, cy1 + 1):
-                        self._buckets.setdefault((cx, cy), []).append(pos)
+        obstacles = list(obstacles)
+        n = len(obstacles)
+        raw = (np.asarray([tuple(box(o))[:4] for o in obstacles], dtype=np.int64).reshape(-1, 4)
+               if n else np.zeros((0, 4), dtype=np.int64))
+        # Stable (x0, original position) order, as the sorted() it replaces.
+        order = np.lexsort((np.arange(n), raw[:, 0])) if n else np.zeros(0, dtype=np.int64)
+        self._items = [(int(i), obstacles[i]) for i in order]
+        boxes = raw[order]
+        self._arrays = tuple(boxes[:, i].copy() for i in range(4))
+        self._tree = None
+        self._coarse = None
+        if n:
+            widths = np.sort(boxes[:, 2] - boxes[:, 0])
+            heights = np.sort(boxes[:, 3] - boxes[:, 1])
+            self._cell = max(1, int(max(widths[n // 2], heights[n // 2])))
         else:
             self._cell = 1
+        self._buckets = None
+
+    def _bucket(self, cell):
+        """(sorted cell keys, positions): every grid cell a box touches."""
+        x0, y0, x1, y1 = self._arrays
+        if not len(x0):
+            return np.zeros(0, dtype=np.int64), np.zeros(0, dtype=np.int64)
+        cx0, cx1 = x0 // cell, x1 // cell
+        cy0, cy1 = y0 // cell, y1 // cell
+        nx, ny = cx1 - cx0 + 1, cy1 - cy0 + 1
+        counts = nx * ny
+        pos = np.repeat(np.arange(len(x0)), counts)
+        k = np.arange(int(counts.sum())) - np.repeat(np.cumsum(counts) - counts, counts)
+        gx = cx0[pos] + k // ny[pos]
+        gy = cy0[pos] + k % ny[pos]
+        keys = gx * (1 << 31) + gy
+        order = np.lexsort((pos, keys))
+        return keys[order], pos[order]
+
+    def _gather(self, buckets, cell, lo, hi, ylo, yhi):
+        keys, positions = buckets
+        cx0, cx1 = int(lo // cell), int(hi // cell)
+        cy0, cy1 = int(ylo // cell), int(yhi // cell)
+        if (cx1 - cx0 + 1) * (cy1 - cy0 + 1) > 64:
+            return None
+        wanted = np.array([gx * (1 << 31) + gy for gx in range(cx0, cx1 + 1)
+                           for gy in range(cy0, cy1 + 1)], dtype=np.int64)
+        left = np.searchsorted(keys, wanted, side="left")
+        right = np.searchsorted(keys, wanted, side="right")
+        if not np.any(right > left):
+            return np.zeros(0, dtype=np.int64)
+        return np.unique(np.concatenate([positions[a:b] for a, b in zip(left, right) if b > a]))
 
     def candidates(self, lo, hi):
         """Return every obstacle with ``x0 < hi`` and ``x1 > lo``."""
         if not self._items:
             return ()
+        if self._tree is None:
+            self._starts = [int(v) for v in self._arrays[0]]
+            self._size = 1
+            while self._size < len(self._items):
+                self._size *= 2
+            self._max_end = [-(10 ** 30)] * (2 * self._size)
+            for i, end in enumerate(self._arrays[2]):
+                self._max_end[self._size + i] = int(end)
+            for i in range(self._size - 1, 0, -1):
+                self._max_end[i] = max(self._max_end[2 * i], self._max_end[2 * i + 1])
+            self._tree = True
         limit = bisect.bisect_left(self._starts, hi)
         if limit == 0:
             return ()
@@ -91,11 +116,24 @@ class _ObstacleIndex:
         """
         if not self._items:
             return ()
-        if self._arrays is None:
-            boxes = np.asarray([box(obstacle) for _, obstacle in self._items],
-                               dtype=np.int64)
-            self._arrays = tuple(boxes[:, i].copy() for i in range(4))
         x0, y0, x1, y1 = self._arrays
+        if len(x0) <= 4096:
+            # A full vector scan is cheapest for small blocker sets.
+            relevant = ((x0 < hi) & (x1 > lo) & (y0 < yhi) & (y1 > ylo))
+            return [self._items[int(i)][1] for i in np.flatnonzero(relevant)]
+        if self._buckets is None:
+            self._buckets = self._bucket(self._cell)
+        pos = self._gather(self._buckets, self._cell, lo, hi, ylo, yhi)
+        if pos is None:
+            # Long edges: a 16x coarser grid, built on first need.
+            if self._coarse is None:
+                self._coarse = self._bucket(self._cell * 16)
+            pos = self._gather(self._coarse, self._cell * 16, lo, hi, ylo, yhi)
+        if pos is not None:
+            # Same exact predicate; ascending positions keep stable X order.
+            keep = pos[(x0[pos] < hi) & (x1[pos] > lo) & (y0[pos] < yhi) & (y1[pos] > ylo)]
+            items = self._items
+            return [items[int(i)][1] for i in keep]
         relevant = ((x0 < hi) & (x1 > lo) & (y0 < yhi) & (y1 > ylo))
         return [self._items[int(i)][1] for i in np.flatnonzero(relevant)]
 
