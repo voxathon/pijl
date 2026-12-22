@@ -34,14 +34,13 @@ class _ObstacleIndex:
         boxes = raw[order]
         self._arrays = tuple(boxes[:, i].copy() for i in range(4))
         self._tree = None
-        self._coarse = None
         if n:
             widths = np.sort(boxes[:, 2] - boxes[:, 0])
             heights = np.sort(boxes[:, 3] - boxes[:, 1])
             self._cell = max(1, int(max(widths[n // 2], heights[n // 2])))
         else:
             self._cell = 1
-        self._buckets = None
+        self._levels = {}
 
     def _bucket(self, cell):
         """(sorted cell keys, positions): every grid cell a box touches."""
@@ -121,14 +120,20 @@ class _ObstacleIndex:
             # A full vector scan is cheapest for small blocker sets.
             relevant = ((x0 < hi) & (x1 > lo) & (y0 < yhi) & (y1 > ylo))
             return [self._items[int(i)][1] for i in np.flatnonzero(relevant)]
-        if self._buckets is None:
-            self._buckets = self._bucket(self._cell)
-        pos = self._gather(self._buckets, self._cell, lo, hi, ylo, yhi)
-        if pos is None:
-            # Long edges: a 16x coarser grid, built on first need.
-            if self._coarse is None:
-                self._coarse = self._bucket(self._cell * 16)
-            pos = self._gather(self._coarse, self._cell * 16, lo, hi, ylo, yhi)
+        # Pick the finest grid level (1x, 16x, 256x the median box size) on
+        # which the window spans at most 64 cells; levels build on first need.
+        span = max(hi - lo, yhi - ylo)
+        pos = None
+        for level in (1, 16, 256):
+            cell = self._cell * level
+            if span > 8 * cell and level != 256:
+                continue
+            grid = self._levels.get(level)
+            if grid is None:
+                grid = self._levels[level] = self._bucket(cell)
+            pos = self._gather(grid, cell, lo, hi, ylo, yhi)
+            if pos is not None:
+                break
         if pos is not None:
             # Same exact predicate; ascending positions keep stable X order.
             keep = pos[(x0[pos] < hi) & (x1[pos] > lo) & (y0[pos] < yhi) & (y1[pos] > ylo)]

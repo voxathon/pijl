@@ -1529,6 +1529,11 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                                tuple(trial_path))
                 if best_net is None or trial_score < best_net[0]:
                     best_net = (trial_score, trial_path, trial_vias, [root, *remaining])
+                if corridors is not None and not os.environ.get("PIJL_ALL_ROOTS"):
+                    # Corridor mode keeps the first root whose tree completes.
+                    # Re-routing the whole tree from every terminal made a
+                    # K-pin net cost K complete trees (137 on RV32E).
+                    break
         if best_net is None:
             victims = []
             if corridors is not None and rip_events < rip_budget:
