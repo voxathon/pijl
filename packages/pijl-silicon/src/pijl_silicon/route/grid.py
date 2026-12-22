@@ -176,8 +176,11 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
 
 def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), *,
                  net=None, soft_costs=None, negotiated=False, _cache=None,
-                 region=None, guide=None):
+                 region=None, guide=None, max_expansions=None):
     """One shared deterministic A* from every source to every target access.
+
+    ``max_expansions`` (optional) gives up after that many settled vertices,
+    raising ``ValueError`` like an unreachable target.
 
     All sources begin with exact zero cost, and the first popped target gives
     the global deterministic optimum over source/target combinations.  The
@@ -540,6 +543,8 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
             continue
         seen.add(p)
         expansions += 1
+        if max_expansions is not None and expansions > max_expansions:
+            raise ValueError(f"search budget of {max_expansions} expansions exhausted")
         if negotiated and expansions % 25000 == 0 and __import__("os").environ.get("PIJL_ASTAR_LEDGER"):
             print("ASTAR_PROGRESS", {"net": net, "starts": len(starts),
                   "targets": len(targets), "expansions": expansions,

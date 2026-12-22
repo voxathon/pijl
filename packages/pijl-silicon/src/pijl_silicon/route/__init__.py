@@ -1297,6 +1297,21 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     # Without a global route the queue is exactly the historical net order.
     queue = [net for net in ordered_nets if net.name not in pdn_names]
     progress_every = int(os.environ.get("PIJL_ROUTE_PROGRESS", "0") or 0)
+    allow_unrouted = corridors is not None and os.environ.get("PIJL_ALLOW_UNROUTED") == "1"
+    unrouted: list[str] = []
+    # Corridor-mode A* budgets (settled vertices): a branch that cannot reach
+    # its target otherwise floods its whole region, the die last of all,
+    # before rip-up gets a chance.  0 disables a budget.
+    budgets = {"window": 50_000, "corridor": 400_000, "die": 2_000_000}
+    for key in budgets:
+        value = os.environ.get(f"PIJL_SEARCH_BUDGET_{key.upper()}")
+        if value is not None:
+            budgets[key] = int(value)
+
+    def search_budget(region):
+        kind = ("die" if region is None else
+                "window" if not hasattr(region, "cells") else "corridor")
+        return budgets[kind] or None
     committed: dict[str, tuple[RoutedNet, list, int, int]] = {}
     rip_counts: dict[str, int] = {}
     rip_events = 0
@@ -1461,7 +1476,8 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                                     usable, targets_to_try, layers, via_defs, unit,
                                     doc.die_area, expanded_blockers, access, net=net.name,
                                     negotiated=False, _cache=routing_cache, region=region,
-                                    guide=guides.get(net.name) if region is not None else None)
+                                    guide=guides.get(net.name) if region is not None else None,
+                                    max_expansions=search_budget(region))
                                 trial = list(trial)
                                 tv = [Point(max(a.layer, b.layer), a.x, a.y)
                                       for a, b in zip(trial, trial[1:]) if a.layer != b.layer]
@@ -1577,6 +1593,13 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 buckets = _BlockerBuckets(buckets.grid)
                 queue[:0] = [net] + [by_net[name] for name in victims]
                 continue
+            if allow_unrouted:
+                # Diagnostic mode: record the net and keep going, so a large
+                # design reports how far routing gets instead of stopping.
+                unrouted.append(net.name)
+                if progress_every:
+                    print(f"ROUTE_UNROUTED {net.name}", file=sys.stderr, flush=True)
+                continue
             raise RouteError(f"net {net.name} cannot reach its terminals without crossing LEF OBS, another pin, or a prior net")
         path, vias, ordered = best_net[1], best_net[2], best_net[3]
         if negotiation_costs is not None:
@@ -1642,6 +1665,9 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                                                 if seed23_joint else
                                                 "obstruction-aware-gridded-astar-v2")},
                          physical_pins)
+    if unrouted:
+        result.metrics["unrouted_nets"] = len(unrouted)
+        result.metrics["unrouted"] = sorted(unrouted)
     if pdn_stats is not None:
         result.metrics["routing_algorithm"] += "+power-grid-v1"
         result.metrics["power_grid"] = pdn_stats

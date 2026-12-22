@@ -191,6 +191,23 @@ def test_corridor_route_never_leaves_corridor_and_fails_closed():
     assert all(row.widened(1).contains(p.x, p.y) for p in path)
 
 
+def test_search_budget_and_window_limit_the_search():
+    from pijl_silicon.route.globalroute import Window
+    from pijl_silicon.route.grid import route_access
+    start, end = Point(0, 0, 0), Point(0, 3000, 0)
+    die = (0, 0, 3000, 3000)
+    wall = {0: [(1200, -100, 1800, 100)]}
+    with pytest.raises(ValueError, match="search budget"):
+        route_access((start,), (end,), (H,), {}, 1000, die, wall, max_expansions=2)
+    path, _, _ = route_access((start,), (end,), (H,), {}, 1000, die, wall)
+    assert path[-1] == end
+    # A window around the straight line excludes the only detour.
+    narrow = Window(None, (0, -100, 3000, 100))
+    with pytest.raises(ValueError):
+        route_access((start,), (end,), (H,), {}, 1000, die, wall, region=narrow)
+    assert narrow.contains(1500, 0) and not narrow.contains(1500, 1000)
+
+
 @pytest.fixture(scope="module")
 def synthetic_pdk(tmp_path_factory):
     return write_pdk(tmp_path_factory.mktemp("synthetic-pdk"))
