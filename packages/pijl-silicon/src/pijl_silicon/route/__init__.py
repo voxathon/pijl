@@ -1101,6 +1101,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     from .grid import route_two, route_access
 
     corridors = None
+    guides = {}
     corridor_counts = {"corridor": 0, "widened": 0, "die": 0}
     global_stats = None
     setup_seconds = _time.monotonic() - phase_start
@@ -1115,6 +1116,15 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
             return cached
         corridors = cached.corridors(_GLOBAL_MARGIN)
         global_stats = dict(cached.stats)
+        if os.environ.get("PIJL_TRACK_ASSIGN") == "1":
+            if routing_cache is not None and "guides" in routing_cache:
+                guides, track_stats = routing_cache["guides"]
+            else:
+                from .tracks import assign_tracks
+                guides, track_stats = assign_tracks(cached, layers)
+                if routing_cache is not None:
+                    routing_cache["guides"] = (guides, track_stats)
+            global_stats["track_assignment"] = dict(track_stats)
         buckets = _BlockerBuckets(cached.grid)
         clearance_margin = _clearance_margin(layers, via_defs, unit)
     detailed_start = _time.monotonic()
@@ -1333,7 +1343,8 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                                 doc.die_area, expanded_blockers, access, net=net.name,
                                 negotiated=True,
                                 soft_costs=negotiation_costs.get(net.name),
-                                _cache=routing_cache, region=region)
+                                _cache=routing_cache, region=region,
+                                guide=guides.get(net.name) if region is not None else None)
                             trial = list(trial)
                             tv = [Point(max(a.layer, b.layer), a.x, a.y)
                                   for a, b in zip(trial, trial[1:]) if a.layer != b.layer]
@@ -1358,7 +1369,8 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                                 trial, chosen_source, candidate = route_access(
                                     usable, targets_to_try, layers, via_defs, unit,
                                     doc.die_area, expanded_blockers, access, net=net.name,
-                                    negotiated=False, _cache=routing_cache, region=region)
+                                    negotiated=False, _cache=routing_cache, region=region,
+                                    guide=guides.get(net.name) if region is not None else None)
                                 trial = list(trial)
                                 tv = [Point(max(a.layer, b.layer), a.x, a.y)
                                       for a, b in zip(trial, trial[1:]) if a.layer != b.layer]

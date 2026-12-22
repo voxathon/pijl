@@ -133,7 +133,7 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
 
 def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), *,
                  net=None, soft_costs=None, negotiated=False, _cache=None,
-                 region=None):
+                 region=None, guide=None):
     """One shared deterministic A* from every source to every target access.
 
     All sources begin with exact zero cost, and the first popped target gives
@@ -146,6 +146,9 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
     is checked by exactly the same predicates, so a corridor can make a
     route longer or impossible but never illegal.  Sources and targets are
     always kept.  ``None`` searches the whole die as before.
+
+    ``guide`` (a :class:`~.tracks.TrackGuide`) adds cost to same-layer edges
+    off the net's assigned tracks.  It only ever adds cost.
     """
     from . import Point
     starts = tuple(sorted(set(map(_point, starts))))
@@ -605,6 +608,8 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
                 if edge_penalty is None:
                     continue
                 extra = abs(q[1] - x) + abs(q[2] - y) + edge_penalty
+                if guide is not None:
+                    extra += guide.edge_cost(layer, layers[layer].direction == "HORIZONTAL", p, q)
                 if negotiated and hasattr(soft_costs, "path_cost"):
                     extra += soft_costs.path_cost(p, q)
             else:

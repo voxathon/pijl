@@ -195,3 +195,42 @@ def test_global_only_report_has_timings_and_overflow_map(synthetic_pdk, tmp_path
     assert set(report["stats"]["seconds"]) == {"pattern", "negotiate", "total"}
     assert "setup_seconds" in report["stats"]
     assert set(report["overflow_map"]) == {"h", "v"}
+
+
+def test_track_assignment_gives_overlapping_runs_distinct_tracks():
+    from pijl_silicon.route.tracks import assign_tracks
+    die = (0, 0, 24000, 24000)
+    grid = build_grid(die, (H, V), 1000, {}, tracks_per_gcell=12)
+    result = global_route(grid, {"a": [(500, 500), (23500, 500)],
+                                 "b": [(500, 600), (23500, 600)]})
+    guides, stats = assign_tracks(result, (H, V))
+    assert stats["runs"] == stats["assigned"] == 2
+    (ka, spans_a), = guides["a"].spans.items()
+    (kb, spans_b), = guides["b"].spans.items()
+    assert ka[0] == kb[0] == H.index and ka != kb
+    # On its own track the guide is free; one track over costs extra.
+    a = (0, 1000, ka[1])
+    b = (0, 9000, ka[1])
+    assert guides["a"].edge_cost(0, True, a, b) == 0
+    assert guides["a"].edge_cost(0, True, (0, 1000, ka[1] + 1000), (0, 9000, ka[1] + 1000)) > 0
+
+
+def test_rip_candidates_pick_most_crowding_nets_under_limit():
+    from pijl_silicon.route import _rip_candidates
+    box = RouteBox(10, 10, 20, 20, "x")
+    committed = {"busy": (None, [(0, box)] * 3, 0, 0),
+                 "light": (None, [(0, box)], 0, 0),
+                 "far": (None, [(0, RouteBox(500, 500, 510, 510, "far"))], 0, 0),
+                 "tired": (None, [(0, box)] * 9, 0, 0)}
+    assert _rip_candidates((0, 0, 100, 100), committed, {"tired": 3}, "self") == ["busy", "light"]
+
+
+def test_local_rip_up_rescues_a_net_the_plain_corridor_router_cannot_reach(synthetic_pdk, monkeypatch):
+    from pijl_silicon import route as route_pkg
+    doc = defio.parse(placed_def(14, 14, seed=1, max_fanout=2, reach=2))
+    result = route_pkg._route_hard(doc, synthetic_pdk, global_route=True)
+    assert result.metrics["routed_nets"] == len(doc.nets)
+    assert result.metrics["rip_up"]["events"] >= 1
+    monkeypatch.setattr(route_pkg, "_rip_candidates", lambda *a, **k: [])
+    with pytest.raises(route_pkg.RouteError, match="cannot reach"):
+        route_pkg._route_hard(doc, synthetic_pdk, global_route=True)

@@ -55,6 +55,9 @@ class GCellGrid:
     cap_h: np.ndarray
     cap_v: np.ndarray
     layer_cap: Mapping[int, np.ndarray] = field(default_factory=dict)
+    # Per routing layer: (track centres, free fraction per track per GCell
+    # along the layer's preferred axis), for track assignment.
+    layer_free: Mapping[int, tuple] = field(default_factory=dict)
 
     def cell(self, x: int, y: int) -> tuple[int, int]:
         ix = (x - self.x0) // self.gx
@@ -163,6 +166,7 @@ def build_grid(die, layers: Sequence, unit: int, blockers, *,
     cap_h = np.zeros((max(0, nx - 1), ny), dtype=np.float64)
     cap_v = np.zeros((nx, max(0, ny - 1)), dtype=np.float64)
     layer_cap = {}
+    layer_free = {}
     getter = blockers.get if hasattr(blockers, "get") else (lambda *_: ())
     for layer in layers:
         horizontal_layer = layer.direction == "HORIZONTAL"
@@ -170,6 +174,7 @@ def build_grid(die, layers: Sequence, unit: int, blockers, *,
         gcell = gx if horizontal_layer else gy
         tracks, free = layer_free_tracks(layer, unit, (lo_x, lo_y, hi_x, hi_y),
                                          gcell, boxes)
+        layer_free[layer.index] = (tracks, free)
         n_cross = ny if horizontal_layer else nx
         g_cross = gy if horizontal_layer else gx
         cross_lo = lo_y if horizontal_layer else lo_x
@@ -188,7 +193,8 @@ def build_grid(die, layers: Sequence, unit: int, blockers, *,
             if cap.shape == cap_v.shape:
                 cap_v += cap
         layer_cap[layer.index] = cap
-    return GCellGrid(lo_x, lo_y, hi_x, hi_y, gx, gy, nx, ny, cap_h, cap_v, layer_cap)
+    return GCellGrid(lo_x, lo_y, hi_x, hi_y, gx, gy, nx, ny, cap_h, cap_v, layer_cap,
+                     layer_free)
 
 
 # ---------------------------------------------------------------------------
