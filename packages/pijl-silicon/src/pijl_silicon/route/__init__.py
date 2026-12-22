@@ -1250,7 +1250,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 if routing_cache is not None:
                     routing_cache["guides"] = (guides, track_stats)
             global_stats["track_assignment"] = dict(track_stats)
-        if os.environ.get("PIJL_PIN_GUARDS") == "1":
+        if os.environ.get("PIJL_PIN_GUARDS", "1") != "0":
             global_stats["pin_guards"] = _add_pin_guards(
                 doc, layers, unit, via_defs, pin_rects, terminal_nets, blockers, pdn_names)
         buckets = _BlockerBuckets(cached.grid)
@@ -1341,13 +1341,17 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
             for shape in shapes:
                 if shape.layer is not None:
                     blockers.setdefault(shape.layer, []).append(shape)
+    # DEFDocument.components/pins re-parse their section on every access;
+    # read them once, not once per net (10% of a large route's time).
+    multi_cell = len(doc.components) > 1
+    output_pin_names = {pin.name for pin in doc.pins if pin.direction == "OUTPUT"}
     ordered_nets = (sorted(doc.nets, key=lambda net: (
         -max((point.y for connection in net.connections
               for point in pin_points[connection]), default=-1),
         min((point.y for connection in net.connections
              for point in pin_points[connection]), default=-1),
         net.name,
-    )) if constrained or len(doc.components) > 1 else list(doc.nets))
+    )) if constrained or multi_cell else list(doc.nets))
     if corridors is not None and os.environ.get("PIJL_CORRIDOR_ORDER") != "legacy":
         # Corridor mode routes small nets first: a big early net (RV32E's
         # 137-pin first net) otherwise wraps around later nets' pins.  The
@@ -1384,8 +1388,15 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     rip_counts: dict[str, int] = {}
     rip_events = 0
     rip_budget = max(20, 2 * len(ordered_nets))
+    def _slow(name, outcome):
+        # Progress mode names every net that took long, and how it ended.
+        spent = _time.monotonic() - net_start
+        if progress_every and spent > 5.0:
+            print(f"ROUTE_SLOW {name} {spent:.1f}s {outcome}", file=sys.stderr, flush=True)
+
     while queue:
         net = queue.pop(0)
+        net_start = _time.monotonic()
         if net.routed_layers and net.name not in rip_counts:
             raise RouteError(f"net {net.name} already contains routing; route expects placed DEF")
         connections = tuple(net.connections)
@@ -1397,10 +1408,10 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         ordered = list(connections)
         shift = seed % len(ordered)
         ordered = ordered[shift:] + ordered[:shift]
-        if len(doc.components) > 1:
+        if multi_cell:
             # Join every real cell sink before a shared boundary source.  A
             # boundary pin is a single narrow port, not a branching trunk.
-            output_pins = {pin.name for pin in doc.pins if pin.direction == "OUTPUT"}
+            output_pins = output_pin_names
             ordered.sort(key=lambda connection: (
                 connection[0] == "PIN" and connection[1] not in output_pins,
                 connection[0] == "PIN",
@@ -1436,7 +1447,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         roots = ([(0, ordered[1:])] if negotiation_costs is not None else
                  ([(root_index, ordered[:root_index] + ordered[root_index + 1:])
                    for root_index in range(len(ordered))]
-                  if constrained or len(doc.components) > 1 else [(0, ordered[1:])]))
+                  if constrained or multi_cell else [(0, ordered[1:])]))
         for root_index, remaining in roots:
             root = ordered[root_index]
             if root[0] == "PIN" and len(ordered) > 2:
@@ -1661,6 +1672,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 # The append-only bucket index no longer matches: rebuild.
                 buckets = _BlockerBuckets(buckets.grid)
                 queue[:0] = [net] + [by_net[name] for name in victims]
+                _slow(net.name, f"ripped {len(victims)}")
                 continue
             if allow_unrouted:
                 # Diagnostic mode: record the net and keep going, so a large
@@ -1668,6 +1680,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 unrouted.append(net.name)
                 if progress_every:
                     print(f"ROUTE_UNROUTED {net.name}", file=sys.stderr, flush=True)
+                _slow(net.name, "unrouted")
                 continue
             raise RouteError(f"net {net.name} cannot reach its terminals without crossing LEF OBS, another pin, or a prior net")
         path, vias, ordered = best_net[1], best_net[2], best_net[3]
@@ -1717,6 +1730,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         if corridors is not None:
             committed[net.name] = (routed, added, net_length, len(via_models))
         nets.append(routed)
+        _slow(net.name, f"routed {len(ordered)} pins")
         if progress_every and len(nets) % progress_every == 0:
             print(f"ROUTE_PROGRESS {len(nets)} nets {_time.monotonic() - phase_start:.1f}s "
                   f"queue={len(queue)} rip={rip_events} {dict(corridor_counts)}",

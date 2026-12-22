@@ -289,8 +289,10 @@ def test_rip_candidates_pick_most_crowding_nets_under_limit():
 def test_local_rip_up_rescues_a_net_the_plain_corridor_router_cannot_reach(synthetic_pdk, monkeypatch):
     from pijl_silicon import route as route_pkg
     # This case needs rip-up under the legacy net order (small-nets-first
-    # routes it directly), so pin that order.
+    # routes it directly, and so do pin guards), so pin that order and turn
+    # the guards off.
     monkeypatch.setenv("PIJL_CORRIDOR_ORDER", "legacy")
+    monkeypatch.setenv("PIJL_PIN_GUARDS", "0")
     doc = defio.parse(placed_def(14, 14, seed=1, max_fanout=2, reach=2))
     result = route_pkg._route_hard(doc, synthetic_pdk, global_route=True)
     assert result.metrics["routed_nets"] == len(doc.nets)
@@ -347,8 +349,13 @@ def test_small_nets_first_routes_the_rip_up_case_directly(synthetic_pdk, monkeyp
 
 def test_pin_guards_reserve_a_via_per_pin(synthetic_pdk, monkeypatch):
     from pijl_silicon import route as route_pkg
-    monkeypatch.setenv("PIJL_PIN_GUARDS", "1")
+    monkeypatch.delenv("PIJL_PIN_GUARDS", raising=False)  # on by default
     doc = defio.parse(placed_def(8, 8, seed=1, max_fanout=2, reach=2))
     result = route_pkg.route(doc, synthetic_pdk, global_route=True)
     assert result.metrics["routed_nets"] == len(doc.nets)
     assert result.metrics["global_route"]["pin_guards"] > 0
+    monkeypatch.setenv("PIJL_PIN_GUARDS", "0")
+    doc = defio.parse(placed_def(8, 8, seed=1, max_fanout=2, reach=2))
+    off = route_pkg.route(doc, synthetic_pdk, global_route=True)
+    assert off.metrics["routed_nets"] == len(doc.nets)
+    assert "pin_guards" not in off.metrics["global_route"]
