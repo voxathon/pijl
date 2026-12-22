@@ -420,12 +420,18 @@ class _Router:
 def global_route(grid: GCellGrid, nets: Mapping[str, Sequence[tuple[int, int]]], *,
                  max_iterations: int = 20, present_factor: float = 0.5,
                  present_growth: float = 1.5, history_factor: float = 1.0,
-                 maze_margin: int = 3) -> GlobalRoute:
+                 maze_margin: int = 3, stall_iterations: int = 3,
+                 max_seconds: float | None = None, reporter=None) -> GlobalRoute:
     """Route every net on the GCell graph with PathFinder negotiation.
 
     ``nets`` maps a net name to its terminal points in DBU.  Nets are routed
     shortest bounding box first, in name order on ties, so the result is
     deterministic for identical inputs.
+
+    Negotiation reroutes only the two-pin segments that cross an overflowing
+    boundary (a supply tree keeps every other branch), stops after
+    ``stall_iterations`` rounds without a new best overflow, and stops early
+    once ``max_seconds`` is spent.  ``reporter`` receives one dict per round.
     """
     started = time.monotonic()
     router = _Router(grid, present_factor=present_factor, history_factor=history_factor)
@@ -448,51 +454,71 @@ def global_route(grid: GCellGrid, nets: Mapping[str, Sequence[tuple[int, int]]],
                        for i, j in _mst(terminals[name])] for name in order}
     h_edges: dict[str, np.ndarray] = {}
     v_edges: dict[str, np.ndarray] = {}
+    seg_routes: dict[str, list] = {}
     empty = np.zeros(0, dtype=np.int64)
 
-    def commit(name, hs, vs):
+    def commit(name):
+        hs = [e for sh, _ in seg_routes[name] for e in sh]
+        vs = [e for _, sv in seg_routes[name] for e in sv]
         h = np.unique(np.asarray(hs, dtype=np.int64)) if hs else empty
         v = np.unique(np.asarray(vs, dtype=np.int64)) if vs else empty
         h_edges[name], v_edges[name] = h, v
         router.add(h, v, 1)
 
     for name in order:
-        hs, vs = [], []
-        for a, b in segments[name]:
-            sh, sv = router.pattern(a, b)
-            hs.extend(sh)
-            vs.extend(sv)
-        commit(name, hs, vs)
+        seg_routes[name] = [tuple(map(list, router.pattern(a, b)))
+                            for a, b in segments[name]]
+        commit(name)
     pattern_done = time.monotonic()
 
     history = []
     iterations = 0
+    best = None
+    stalled = 0
+    stop_reason = "max_iterations"
     for iteration in range(max_iterations):
         over_h = np.maximum(0.0, router.usage_h - grid.cap_h)
         over_v = np.maximum(0.0, router.usage_v - grid.cap_v)
         total = float(over_h.sum() + over_v.sum())
-        history.append({"iteration": iteration, "overflow": total,
-                        "max_overflow": float(max(over_h.max(initial=0),
-                                                  over_v.max(initial=0)))})
+        entry = {"iteration": iteration, "overflow": total,
+                 "max_overflow": float(max(over_h.max(initial=0), over_v.max(initial=0))),
+                 "elapsed": time.monotonic() - started}
+        history.append(entry)
         if total == 0:
+            stop_reason = "converged"
+            break
+        if best is None or total < best:
+            best, stalled = total, 0
+        else:
+            stalled += 1
+            if stalled >= stall_iterations:
+                stop_reason = "stalled"
+                break
+        if max_seconds is not None and time.monotonic() - started > max_seconds:
+            stop_reason = "time"
             break
         iterations += 1
         router.hist_h += history_factor * over_h
         router.hist_v += history_factor * over_v
-        hot_h = np.flatnonzero(over_h.reshape(-1) > 0)
-        hot_v = np.flatnonzero(over_v.reshape(-1) > 0)
-        victims = [name for name in order
-                   if (h_edges[name].size and np.isin(h_edges[name], hot_h).any())
-                   or (v_edges[name].size and np.isin(v_edges[name], hot_v).any())]
+        hot_h = set(np.flatnonzero(over_h.reshape(-1) > 0).tolist())
+        hot_v = set(np.flatnonzero(over_v.reshape(-1) > 0).tolist())
         margin = maze_margin + iteration
-        for name in victims:
+        rerouted = 0
+        for name in order:
+            if not (any(e in hot_h for e in h_edges[name].tolist())
+                    or any(e in hot_v for e in v_edges[name].tolist())):
+                continue
             router.add(h_edges[name], v_edges[name], -1)
-            hs, vs = [], []
-            for a, b in segments[name]:
-                sh, sv = router.maze(a, b, margin)
-                hs.extend(sh)
-                vs.extend(sv)
-            commit(name, hs, vs)
+            routes = seg_routes[name]
+            for k, (a, b) in enumerate(segments[name]):
+                sh, sv = routes[k]
+                if any(e in hot_h for e in sh) or any(e in hot_v for e in sv):
+                    routes[k] = tuple(map(list, router.maze(a, b, margin)))
+                    rerouted += 1
+            commit(name)
+        entry["rerouted_segments"] = rerouted
+        if reporter is not None:
+            reporter(dict(entry))
         router.pf *= present_growth
 
     over_h = np.maximum(0.0, router.usage_h - grid.cap_h)
@@ -515,6 +541,7 @@ def global_route(grid: GCellGrid, nets: Mapping[str, Sequence[tuple[int, int]]],
         "nets": len(order),
         "segments": sum(len(s) for s in segments.values()),
         "iterations": iterations,
+        "stop": stop_reason,
         "overflow": float(over_h.sum() + over_v.sum()),
         "overflowed_edges": int((over_h > 0).sum() + (over_v > 0).sum()),
         "max_overflow": float(max(over_h.max(initial=0), over_v.max(initial=0))),

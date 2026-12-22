@@ -915,6 +915,24 @@ def _clearance_margin(layers, via_defs, unit) -> int:
     return 2 * (wire + spacing + via) + 2
 
 
+_RIP_LIMIT = 3      # times one net may be ripped up
+_RIP_VICTIMS = 6    # nets ripped per failure
+
+
+def _rip_candidates(area, committed, rip_counts, failing):
+    """Routed nets whose shapes crowd ``area`` most, for local rip-up."""
+    x0, y0, x1, y1 = area
+    scores = []
+    for name, (_routed, added, _length, _vias) in committed.items():
+        if name == failing or rip_counts.get(name, 0) >= _RIP_LIMIT:
+            continue
+        hits = sum(1 for _layer, shape in added
+                   if shape.x0 < x1 and shape.x1 > x0 and shape.y0 < y1 and shape.y1 > y0)
+        if hits:
+            scores.append((-hits, name))
+    return [name for _score, name in sorted(scores)[:_RIP_VICTIMS]]
+
+
 def _grow_box(box, points, margin):
     x0, y0, x1, y1 = box
     for p in points:
@@ -975,7 +993,12 @@ def _global_pass(doc, layers, unit, blockers, pin_points):
                   for c in net.connections if pin_points.get(c)]
         if points:
             terminals[net.name] = points
-    return run_global(grid, terminals)
+    seconds = os.environ.get("PIJL_GLOBAL_SECONDS")
+    reporter = None
+    if os.environ.get("PIJL_GLOBAL_LEDGER"):
+        reporter = lambda entry: print("GLOBAL_ROUND", json.dumps(entry), flush=True)
+    return run_global(grid, terminals, max_seconds=float(seconds) if seconds else None,
+                      reporter=reporter)
 
 
 def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, seed: int = 0,
@@ -1031,15 +1054,16 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     blockers: dict[int, list] = {i: [RouteBox(*box) for box in v]
                                   for i, v in geometry.blockers.items()}
     terminal_nets: dict[tuple[str, str], str] = {}
-    for routed_net in doc.nets:
-        for terminal in routed_net.connections:
+    # DEF net views re-derive ``name`` and ``connections`` from tokens on
+    # every access, so read each once: a supply net with thousands of
+    # terminals otherwise made this loop quadratic.
+    net_views = [(routed_net.name, tuple(routed_net.connections)) for routed_net in doc.nets]
+    for net_name, connections in net_views:
+        for terminal in connections:
             previous = terminal_nets.get(terminal)
-            if previous is not None and previous != routed_net.name:
-                raise RouteError(f"terminal {terminal} belongs to nets {previous} and {routed_net.name}")
-            terminal_nets[terminal] = routed_net.name
-    for net in doc.nets:
-        for terminal in net.connections:
-            terminal_nets[terminal] = net.name
+            if previous is not None and previous != net_name:
+                raise RouteError(f"terminal {terminal} belongs to nets {previous} and {net_name}")
+            terminal_nets[terminal] = net_name
     # Pins of every cell block foreign nets, including pins absent from NETS.
     for key, rects in pin_rects.items():
         for layer, box in rects:
@@ -1186,8 +1210,18 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
              for point in pin_points[connection]), default=-1),
         net.name,
     )) if constrained or len(doc.components) > 1 else list(doc.nets))
-    for net in ordered_nets:
-        if net.routed_layers:
+    # Global-route mode repairs a net that cannot reach its terminals by
+    # local rip-up: the routed nets crowding its corridor are removed, the
+    # failing net goes first, and the removed nets are rerouted after it.
+    # Without a global route the queue is exactly the historical net order.
+    queue = list(ordered_nets)
+    committed: dict[str, tuple[RoutedNet, list, int, int]] = {}
+    rip_counts: dict[str, int] = {}
+    rip_events = 0
+    rip_budget = max(20, 2 * len(ordered_nets))
+    while queue:
+        net = queue.pop(0)
+        if net.routed_layers and net.name not in rip_counts:
             raise RouteError(f"net {net.name} already contains routing; route expects placed DEF")
         connections = tuple(net.connections)
         if len(connections) < 2:
@@ -1412,6 +1446,27 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 if best_net is None or trial_score < best_net[0]:
                     best_net = (trial_score, trial_path, trial_vias, [root, *remaining])
         if best_net is None:
+            victims = []
+            if corridors is not None and rip_events < rip_budget:
+                area = regions[1].bbox if regions[0] is not None else tuple(doc.die_area)
+                victims = _rip_candidates(area, committed, rip_counts, net.name)
+            if victims:
+                rip_events += 1
+                by_net = {n.name: n for n in ordered_nets}
+                drop = {id(obj) for name in victims for _layer, obj in committed[name][1]}
+                for layer in {layer for name in victims for layer, _obj in committed[name][1]}:
+                    blockers[layer] = [obj for obj in blockers[layer] if id(obj) not in drop]
+                for name in victims:
+                    _routed, _added, length, via_count = committed.pop(name)
+                    total_length -= length
+                    total_vias -= via_count
+                    rip_counts[name] = rip_counts.get(name, 0) + 1
+                nets = [item for item in nets if item.name not in victims]
+                rip_counts.setdefault(net.name, 0)
+                # The append-only bucket index no longer matches: rebuild.
+                buckets = _BlockerBuckets(buckets.grid)
+                queue[:0] = [net] + [by_net[name] for name in victims]
+                continue
             raise RouteError(f"net {net.name} cannot reach its terminals without crossing LEF OBS, another pin, or a prior net")
         path, vias, ordered = best_net[1], best_net[2], best_net[3]
         if negotiation_costs is not None:
@@ -1431,16 +1486,20 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         # the same cyclic terminal set in that source-first order so downstream
         # RC extraction can verify the root without guessing by DEF order.
         routed = RoutedNet(net.name, tuple(ordered), tuple(path), tuple(via_models))
+        net_length = sum(abs(b.x - a.x) + abs(b.y - a.y)
+                         for a, b in zip(path, path[1:]) if a.layer == b.layer)
         total_vias += len(via_models)
-        total_length += sum(abs(b.x - a.x) + abs(b.y - a.y)
-                            for a, b in zip(path, path[1:]) if a.layer == b.layer)
+        total_length += net_length
+        added = []
         # Index each wire and via rectangle on its actual routing layer.
         for a, b in zip(path, path[1:]):
             if a.layer == b.layer and a != b:
                 half = max(1, round(layers[a.layer].width * unit)) / 2
-                blockers.setdefault(a.layer, []).append(RouteBox(
+                shape = RouteBox(
                     int(round(min(a.x, b.x) - half)), int(round(min(a.y, b.y) - half)),
-                    int(round(max(a.x, b.x) + half)), int(round(max(a.y, b.y) + half)), net.name))
+                    int(round(max(a.x, b.x) + half)), int(round(max(a.y, b.y) + half)), net.name)
+                blockers.setdefault(a.layer, []).append(shape)
+                added.append((a.layer, shape))
         by_name = {layer.name.lower(): layer.index for layer in layers}
         for via in via_models:
             model = next(m for m in via_defs.values() if m.name == via.name)
@@ -1448,9 +1507,13 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 if name.lower() not in by_name:
                     continue
                 x0, y0, x1, y1 = rect
-                blockers[by_name[name.lower()]].append(RouteBox(
+                shape = RouteBox(
                     via.x + round(x0 * unit), via.y + round(y0 * unit),
-                    via.x + round(x1 * unit), via.y + round(y1 * unit), net.name))
+                    via.x + round(x1 * unit), via.y + round(y1 * unit), net.name)
+                blockers[by_name[name.lower()]].append(shape)
+                added.append((by_name[name.lower()], shape))
+        if corridors is not None:
+            committed[net.name] = (routed, added, net_length, len(via_models))
         nets.append(routed)
         _replace_net(doc, net, path, layers, via_models)
     result = RouteResult(doc, pdk.name, seed, tuple(nets), layers,
@@ -1470,6 +1533,8 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         result.metrics["global_route"] = {
             key: value for key, value in global_stats.items() if key != "history"}
         result.metrics["corridor_searches"] = dict(corridor_counts)
+        result.metrics["rip_up"] = {"events": rip_events,
+                                    "ripped_nets": sum(rip_counts.values())}
         result.metrics["phase_seconds"] = {
             "setup": setup_seconds,
             "global": global_stats["seconds"]["total"],
