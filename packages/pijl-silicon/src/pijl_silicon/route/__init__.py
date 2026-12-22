@@ -1311,7 +1311,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     # Corridor-mode A* budgets (settled vertices): a branch that cannot reach
     # its target otherwise floods its whole region, the die last of all,
     # before rip-up gets a chance.  0 disables a budget.
-    budgets = {"window": 50_000, "corridor": 400_000, "die": 400_000}
+    budgets = {"window": 30_000, "corridor": 150_000, "die": 150_000}
     for key in budgets:
         value = os.environ.get(f"PIJL_SEARCH_BUDGET_{key.upper()}")
         if value is not None:
