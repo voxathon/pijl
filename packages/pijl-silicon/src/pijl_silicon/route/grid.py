@@ -44,12 +44,13 @@ class _ObstacleIndex:
 
     def _build_loose(self):
         """Loose grid: each box stored once, in the cell of its lower-left
-        corner on the finest level whose cell is at least the box's size."""
+        corner on the finest level (1x..1024x the median size, in 4x steps)
+        whose cell is at least the box's size."""
         x0, y0, x1, y1 = self._arrays
         size = np.maximum(x1 - x0, y1 - y0)
         levels = []
         assigned = np.zeros(len(x0), dtype=bool)
-        for factor in (1, 16, 256):
+        for factor in (1, 4, 16, 64, 256, 1024):
             cell = self._cell * factor
             members = np.flatnonzero(~assigned & (size <= cell))
             assigned[members] = True
@@ -71,7 +72,7 @@ class _ObstacleIndex:
             gx0, gx1 = (lo - cell) // cell, hi // cell
             gy0, gy1 = (ylo - cell) // cell, yhi // cell
             ncells = (gx1 - gx0 + 1) * (gy1 - gy0 + 1)
-            if ncells > 512:
+            if ncells > 4096:
                 parts.append(members)
                 continue
             gx = np.arange(gx0, gx1 + 1, dtype=np.int64)
@@ -172,11 +173,12 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
 
 def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), *,
                  net=None, soft_costs=None, negotiated=False, _cache=None,
-                 region=None, guide=None, max_expansions=None):
+                 region=None, guide=None, max_expansions=None, anchors=None):
     """One shared deterministic A* from every source to every target access.
 
     ``max_expansions`` (optional) gives up after that many settled vertices,
-    raising ``ValueError`` like an unreachable target.
+    raising ``ValueError`` like an unreachable target.  ``anchors`` (optional)
+    limits the long direct source edges to those sources.
 
     All sources begin with exact zero cost, and the first popped target gives
     the global deterministic optimum over source/target combinations.  The
@@ -204,6 +206,11 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
     # actual pin rectangles; adjacent preferred-track edges already connect
     # every internal vertex with identical Manhattan cost.
     anchor_points = starts if not negotiated else ()
+    if anchors is not None and not negotiated:
+        # Caller names the sources that are real pin access points; interior
+        # tree vertices sit on tracks and need no long direct edges (each one
+        # adds a long clearance check to every expansion).
+        anchor_points = tuple(sorted(set(map(_point, anchors)) & set(starts)))
     terminal_points = targets
     lo_x, lo_y, hi_x, hi_y = die
     if not all(lo_x <= p[1] <= hi_x and lo_y <= p[2] <= hi_y
