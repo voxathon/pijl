@@ -361,3 +361,20 @@ def test_pin_guards_reserve_a_via_per_pin(synthetic_pdk, monkeypatch):
     off = route_pkg.route(doc, synthetic_pdk, global_route=True)
     assert off.metrics["routed_nets"] == len(doc.nets)
     assert "pin_guards" not in off.metrics["global_route"]
+
+
+def test_sealed_probe_tells_a_closed_pocket_from_an_open_one():
+    from pijl_silicon.route import _sealed
+    die = (0, 0, 10000, 1000)
+    inside, far = Point(0, 2000, 0), Point(0, 8000, 0)
+    walls = {0: [(1500, -100, 1600, 1100), (3400, -100, 3500, 1100)]}
+    # the pocket between the two walls fills before the budget runs out
+    assert _sealed([inside], [far], (H,), {}, 1000, die, walls, (), "n", None)
+    assert _sealed([far], [inside], (H,), {}, 1000, die, walls, (), "n", None)
+    assert not _sealed([inside], [far], (H,), {}, 1000, die, {0: []}, (), "n", None)
+    # running out of budget proves nothing
+    from pijl_silicon import route as route_pkg
+    wide = (0, 0, 10_000_000, 1000)
+    assert not _sealed([Point(0, 0, 0)], [Point(0, 9_000_000, 0)], (H,), {}, 1000, wide,
+                       {0: []}, (), "n", None)
+    assert route_pkg._SEAL_PROBE < 9_000

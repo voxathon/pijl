@@ -985,6 +985,35 @@ class _BlockerBuckets:
         return {layer: [items[k] for k in sorted(items)] for layer, items in found.items()}
 
 
+_SEAL_PROBE = 4000  # expansions for the sealed-pocket probe
+
+
+def _sealed(targets, sources, layers, via_defs, unit, die_area, blockers, access,
+            net_name, cache):
+    """True when the targets or the sources sit in a closed pocket.
+
+    Two small searches, one from each side, without a region.  A search that
+    runs out of space (not out of budget) before reaching the other side
+    proves that no region, however wide, connects them under these blockers.
+    Obstacles missing from a local ``blockers`` view can only make the
+    pocket look open, never closed.
+    """
+    from .grid import route_access
+    if not targets or not sources:
+        return False
+    for a, b in ((list(targets), list(sources)), (list(sources), list(targets))):
+        try:
+            route_access(a, b, layers, via_defs, unit, die_area, blockers, access,
+                         net=net_name, negotiated=False, _cache=cache, region=None,
+                         max_expansions=_SEAL_PROBE, anchors=())
+        except ValueError as exc:
+            if "budget" not in str(exc):
+                return True
+            continue
+        return False
+    return False
+
+
 def _add_pin_guards(doc, layers, unit, via_defs, pin_rects, terminal_nets, blockers,
                     skip_nets, record=None):
     """Reserve one via landing per cell pin for its own net.
@@ -1147,7 +1176,8 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     import time as _time
     phase_start = _time.monotonic()
     guard_shapes: dict[str, list] = {}
-    guard_stats = {"spent": 0, "released": 0}
+    guard_stats = {"spent": 0}
+    sealed_count = [0]
     if not isinstance(placed, def_io.DEFDocument):
         placed = def_io.read(placed)
     doc = copy.deepcopy(placed)
@@ -1399,7 +1429,6 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     rip_budget = max(20, 2 * len(ordered_nets))
     full_root_nets: set[str] = set()
     rip_requests: dict[str, int] = {}
-    guard_freed: set[str] = set()
     def _slow(name, outcome):
         # Progress mode names every net that took long, and how it ended.
         spent = _time.monotonic() - net_start
@@ -1613,6 +1642,17 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                                          source.layer, source.x, source.y)
                                 if best is None or score < best[0]:
                                     best = (score, trial, tv)
+                    if (best is None and level == 0 and corridors is not None
+                            and negotiation_costs is None and len(search_regions) > 1
+                            and os.environ.get("PIJL_SEAL_PROBE", "1") != "0"
+                            and _sealed(targets_to_try, sources_to_try, layers, via_defs,
+                                        unit, doc.die_area, expanded_blockers, access,
+                                        net.name, routing_cache)):
+                        # A pocket that a small search fills completely
+                        # stays closed in every wider region too: skip the
+                        # wider searches and go straight to rip-up.
+                        sealed_count[0] += 1
+                        break
                     if best is not None:
                         if corridors is not None:
                             kind = ("die" if region is None else
@@ -1676,24 +1716,6 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 break
         if best_net is None:
             victims = []
-            if corridors is not None and net.name not in guard_freed:
-                # Other nets' pin guards near a failing net give way first:
-                # they only reserve space, and dropping them moves nothing.
-                area = _grow_box(regions[1].bbox if regions[0] is not None
-                                 else tuple(doc.die_area),
-                                 [p for c in ordered for p in pin_points[c]],
-                                 clearance_margin)
-                spare = [id(g) for owner, shapes in guard_shapes.items() if owner != net.name
-                         for g in shapes if id(g) not in buckets.retired
-                         and g.x0 < area[2] and g.x1 > area[0]
-                         and g.y0 < area[3] and g.y1 > area[1]]
-                if spare:
-                    guard_freed.add(net.name)
-                    buckets.retired.update(spare)
-                    guard_stats["released"] += len(spare)
-                    queue.insert(0, net)
-                    _slow(net.name, f"released {len(spare)} guards")
-                    continue
             if (corridors is not None and rip_events < rip_budget
                     and rip_requests.get(net.name, 0) < _RIP_LIMIT):
                 area = regions[1].bbox if regions[0] is not None else tuple(doc.die_area)
@@ -1815,7 +1837,9 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         result.metrics["corridor_searches"] = dict(corridor_counts)
         result.metrics["rip_up"] = {"events": rip_events,
                                     "ripped_nets": sum(rip_counts.values())}
-        if guard_stats["spent"] or guard_stats["released"]:
+        if sealed_count[0]:
+            result.metrics["sealed_pockets"] = sealed_count[0]
+        if guard_stats["spent"]:
             result.metrics["pin_guard_use"] = dict(guard_stats)
         result.metrics["phase_seconds"] = {
             "setup": setup_seconds,
