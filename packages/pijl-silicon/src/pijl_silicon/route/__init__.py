@@ -1403,7 +1403,23 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                     targets_to_try = sorted(targets_to_try)
                 # Corridor first, then a wider corridor, then the whole die:
                 # the global route only ever narrows the same exact search.
-                for level, region in enumerate([None] if die_only else regions):
+                search_regions = [None] if die_only else list(regions)
+                if (corridors is not None and negotiation_costs is None and not die_only
+                        and regions[0] is not None and len(tree_sources) > 8):
+                    # Large trees: first try a local window around the target
+                    # and the nearest tree points (two GCells of slack).
+                    from .globalroute import Window
+                    tx = sorted(p.x for p in targets_to_try)
+                    ty = sorted(p.y for p in targets_to_try)
+                    cx, cy = tx[len(tx) // 2], ty[len(ty) // 2]
+                    near = sorted(tree_sources, key=lambda p: (abs(p.x - cx) + abs(p.y - cy), p))[:6]
+                    grid = regions[0].grid
+                    slack = 2 * max(grid.gx, grid.gy)
+                    xs = [p.x for p in near] + tx
+                    ys = [p.y for p in near] + ty
+                    search_regions.insert(0, Window(regions[0], (
+                        min(xs) - slack, min(ys) - slack, max(xs) + slack, max(ys) + slack)))
+                for level, region in enumerate(search_regions):
                     if region is None and base_blockers is not blockers:
                         expanded_blockers = _with_tree_wires(
                             _net_view(blockers, net.name, negotiation_costs is not None),
@@ -1436,6 +1452,9 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                         usable = [source for source in sources_to_try
                                   if not trial_path or source in tree_points
                                   or _axis_jump(trial_path[-1], source)]
+                        if region is not None and not hasattr(region, "cells"):
+                            usable = [source for source in usable
+                                      if region.contains(source.x, source.y)]
                         if usable and targets_to_try:
                             try:
                                 trial, chosen_source, candidate = route_access(
@@ -1486,8 +1505,10 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                                     best = (score, trial, tv)
                     if best is not None:
                         if corridors is not None:
-                            corridor_counts[("corridor", "widened", "die")[
-                                level if region is not None else 2]] += 1
+                            kind = ("die" if region is None else
+                                    "window" if not hasattr(region, "cells") else
+                                    "corridor" if region is regions[0] else "widened")
+                            corridor_counts[kind] = corridor_counts.get(kind, 0) + 1
                         if region is None and base_blockers is not blockers:
                             die_only = True
                         break

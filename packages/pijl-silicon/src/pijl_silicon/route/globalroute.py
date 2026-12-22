@@ -251,6 +251,26 @@ class Corridor:
         return len(self.cells) >= self.grid.nx * self.grid.ny
 
 
+@dataclass(frozen=True, eq=False)
+class Window:
+    """A rectangle inside an optional corridor: a branch's local search area."""
+    inner: object
+    box: tuple
+
+    @cached_property
+    def bbox(self) -> tuple[int, int, int, int]:
+        x0, y0, x1, y1 = self.box
+        if self.inner is None:
+            return self.box
+        a = self.inner.bbox
+        return (max(x0, a[0]), max(y0, a[1]), min(x1, a[2]), min(y1, a[3]))
+
+    def contains(self, x: int, y: int) -> bool:
+        x0, y0, x1, y1 = self.box
+        return (x0 <= x <= x1 and y0 <= y <= y1
+                and (self.inner is None or self.inner.contains(x, y)))
+
+
 def _dilate(cells, margin: int, grid: GCellGrid):
     if margin <= 0:
         return set(cells)
