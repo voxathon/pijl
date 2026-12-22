@@ -1469,6 +1469,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     rip_events = 0
     rip_budget = max(20, 2 * len(ordered_nets))
     full_root_nets: set[str] = set()
+    by_net = None
     rip_requests: dict[str, int] = {}
     def _slow(name, outcome):
         # Progress mode names every net that took long, and how it ended.
@@ -1771,7 +1772,9 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 # A net that still fails after clearing its corridor this
                 # many times is blocked by something rip-up cannot move.
                 rip_requests[net.name] = rip_requests.get(net.name, 0) + 1
-                by_net = {n.name: n for n in ordered_nets}
+                if by_net is None:
+                    # DEFNet.name re-parses its tokens: build this once.
+                    by_net = {n.name: n for n in ordered_nets}
                 buckets.sync(blockers)
                 drop = {id(obj) for name in victims for _layer, obj in committed[name][1]}
                 removed: dict[int, list] = {}
