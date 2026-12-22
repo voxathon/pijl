@@ -40,6 +40,9 @@ def _parser() -> argparse.ArgumentParser:
             else "input design file"))
         command.add_argument("--pdk", required=True, choices=available())
         command.add_argument("--seed", type=int, default=0)
+        command.add_argument("--variant", default=None, help=(
+            "installed PDK variant (default: the design's pdks.lock "
+            "design_variants entry, else selected_variant)"))
         if name == "place":
             command.add_argument("--json", dest="json_output", type=Path,
                                  help="write placement report here (otherwise stdout)")
@@ -165,6 +168,26 @@ def _routed_connectivity_oracle(args: argparse.Namespace) -> int:
     return completed.returncode
 
 
+def _design_name(source) -> str | None:
+    """Best-effort design name for the lock's per-design variant choice."""
+    if source is None:
+        return None
+    path = Path(source)
+    try:
+        if path.suffix.lower() == ".json":
+            data = json.loads(path.read_text(encoding="utf-8"))
+            return data.get("name") if isinstance(data, dict) else None
+        if path.suffix.lower() == ".def":
+            with path.open(encoding="utf-8") as stream:
+                for _, line in zip(range(200), stream):
+                    words = line.split()
+                    if words[:1] == ["DESIGN"] and len(words) > 1:
+                        return words[1].rstrip(";")
+    except (OSError, ValueError, UnicodeDecodeError):
+        return None
+    return None
+
+
 def _route_input(source, pdk, seed):
     """Return placed DEF, composing the established placer for netlist JSON."""
     if Path(source).suffix.lower() != ".json":
@@ -271,7 +294,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "oracle-routed-connectivity":
         return _routed_connectivity_oracle(args)
     try:
-        pdk = load(args.pdk)
+        pdk = load(args.pdk, variant=getattr(args, "variant", None),
+                   design=_design_name(getattr(args, "design", None)))
         pdk.require()
     except (OSError, ValueError) as exc:
         print(f"pijl silicon: {exc}", file=sys.stderr)
