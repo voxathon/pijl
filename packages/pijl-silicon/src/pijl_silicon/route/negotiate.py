@@ -438,7 +438,7 @@ def _candidate(net, points, via_defs, layers):
 def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
               reporter=None, history_factor=3.0, present_growth=1.4,
               physical_history_limit=None, resume_state=None,
-              state_reporter=None, source_track_access=False):
+              state_reporter=None, source_track_access=False, global_route=False):
     """All-net rip-up/reroute using the complete production terminal model."""
     from . import _route_once, _path_geometry, RouteError
     if max_iterations < 1 or max_iterations > 1000:
@@ -531,7 +531,7 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
             result = _route_once(doc, pdk, seed=seed,
                 negotiation_costs={net.name: costs[net.name]},
                 routing_cache=cache, soft_routes=other_shapes, only_net=net.name,
-                source_track_access=source_track_access)
+                source_track_access=source_track_access, global_route=global_route)
             if len(result.nets) != 1:
                 raise RouteError("negotiated production route returned partial nets")
             if __import__("os").environ.get("PIJL_NEGOTIATION_NET_LEDGER"):

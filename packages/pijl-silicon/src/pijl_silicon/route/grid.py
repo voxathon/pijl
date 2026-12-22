@@ -122,22 +122,30 @@ def _point(value):
 
 
 def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=None,
-              soft_costs=None, negotiated=False, _cache=None):
+              soft_costs=None, negotiated=False, _cache=None, region=None):
     """Find one shortest deterministic path, raising when none exists."""
     path, _, _ = route_access((start,), (end,), layers, vias, unit, die,
                                    blockers, access, net=net,
                                    soft_costs=soft_costs, negotiated=negotiated,
-                                   _cache=_cache)
+                                   _cache=_cache, region=region)
     return path
 
 
 def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), *,
-                 net=None, soft_costs=None, negotiated=False, _cache=None):
+                 net=None, soft_costs=None, negotiated=False, _cache=None,
+                 region=None):
     """One shared deterministic A* from every source to every target access.
 
     All sources begin with exact zero cost, and the first popped target gives
     the global deterministic optimum over source/target combinations.  The
     two-pin helper above is the one-to-one compatibility wrapper.
+
+    ``region`` (a :class:`~.globalroute.Corridor` or anything with ``bbox``
+    and ``contains(x, y)``) restricts the search to a global-route corridor.
+    It only removes vertices from the graph: every edge and via that remains
+    is checked by exactly the same predicates, so a corridor can make a
+    route longer or impossible but never illegal.  Sources and targets are
+    always kept.  ``None`` searches the whole die as before.
     """
     from . import Point
     starts = tuple(sorted(set(map(_point, starts))))
@@ -164,15 +172,23 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
     # alignments; via_clear below still rejects off-grid via coordinates.
     grid_x = {p[1] for p in (*starts, *targets)}
     grid_y = {p[2] for p in (*starts, *targets)}
+    # A corridor bounds the track coordinates themselves, so the per-call
+    # coordinate lists (and every bisect on them) scale with the corridor
+    # rather than with the die.
+    tx0, ty0, tx1, ty1 = lo_x, lo_y, hi_x, hi_y
+    if region is not None:
+        rx0, ry0, rx1, ry1 = region.bbox
+        tx0, ty0 = max(lo_x, rx0), max(lo_y, ry0)
+        tx1, ty1 = min(hi_x, rx1), min(hi_y, ry1)
     for layer in layers:
         step = round(layer.pitch * unit)
         base = round(layer.offset * unit)
         if step <= 0:
             raise ValueError("nonpositive routing pitch")
         if layer.direction == "VERTICAL":
-            grid_x.update(values(lo_x, hi_x, step, base))
+            grid_x.update(values(tx0, tx1, step, base))
         elif layer.direction == "HORIZONTAL":
-            grid_y.update(values(lo_y, hi_y, step, base))
+            grid_y.update(values(ty0, ty1, step, base))
         else:
             raise ValueError(f"unsupported routing direction {layer.direction}")
     coords = {}
@@ -576,8 +592,13 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
         for q in moves:
             if not 0 <= q[0] < len(layers):
                 continue
-            qxs, qys, _, _ = coords[q[0]]
-            if q[1] not in qxs or q[2] not in qys:
+            # Membership through the coordinate index dicts: identical sets to
+            # the sorted lists, but O(1) instead of a scan of every die track.
+            _, _, qxi, qyi = coords[q[0]]
+            if q[1] not in qxi or q[2] not in qyi:
+                continue
+            if (region is not None and q not in targets_set
+                    and not region.contains(q[1], q[2])):
                 continue
             if q[0] == layer:
                 edge_penalty = edge_clear(p, q)
