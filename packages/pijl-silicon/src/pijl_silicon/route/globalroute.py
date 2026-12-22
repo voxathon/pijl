@@ -95,6 +95,30 @@ def _ranges(starts: np.ndarray, counts: np.ndarray):
     return owner, starts[owner] + offset
 
 
+def _union_blocked(blocked, track, col, lo, hi, n_along, span) -> None:
+    """Add the *union* length of intervals ``[lo, hi)`` to ``blocked[track, col]``.
+
+    Several obstacles often shadow the same stretch of one track (a pin and
+    the obstruction under it, or a duplicated blocker).  Summing their lengths
+    counted that stretch twice and could zero a half-free track, so overlaps
+    are merged per (track, GCell) first.
+    """
+    if not track.size:
+        return
+    key = track.astype(np.int64) * n_along + col.astype(np.int64)
+    order = np.lexsort((lo, key))
+    key, lo, hi = key[order], lo[order], hi[order]
+    # Offset each (track, GCell) group so one running maximum never leaks
+    # across groups: every value in a later group exceeds every earlier one.
+    offset = key * (2 * span + 2)
+    shifted_hi = hi - lo.min() + offset
+    shifted_lo = lo - lo.min() + offset
+    reach = np.maximum.accumulate(shifted_hi)
+    previous = np.concatenate(([np.iinfo(np.int64).min], reach[:-1]))
+    new = np.maximum(0, shifted_hi - np.maximum(shifted_lo, previous))
+    np.add.at(blocked, (key // n_along, key % n_along), new.astype(np.float64))
+
+
 def layer_free_tracks(layer, unit: int, grid_box, gcell: int, boxes: np.ndarray):
     """Free fraction of every track of one layer in every GCell along it.
 
@@ -102,7 +126,7 @@ def layer_free_tracks(layer, unit: int, grid_box, gcell: int, boxes: np.ndarray)
     coordinates on the cross axis and ``free[t, c]`` is the unblocked
     fraction of track ``t`` inside along-axis GCell ``c``.  A track is
     blocked wherever a minimum-width wire on it would come within the
-    layer's spacing of an obstacle.  Overlapping obstacles saturate at 0.
+    layer's spacing of an obstacle.  Overlapping obstacles count once (interval union per track and GCell).
     """
     x0, y0, x1, y1 = grid_box
     horizontal = layer.direction == "HORIZONTAL"
@@ -136,10 +160,11 @@ def layer_free_tracks(layer, unit: int, grid_box, gcell: int, boxes: np.ndarray)
             g0 = (a_lo - along_lo) // gcell
             g1 = np.minimum((a_hi - 1 - along_lo) // gcell, n_along - 1)
             box_of, col = _ranges(g0, g1 - g0 + 1)
-            length = (np.minimum(a_hi[box_of], edges[col + 1])
-                      - np.maximum(a_lo[box_of], edges[col])).astype(np.float64)
+            lo = np.maximum(a_lo[box_of], edges[col]).astype(np.int64)
+            hi = np.minimum(a_hi[box_of], edges[col + 1]).astype(np.int64)
             pair_of, track = _ranges(t_lo[box_of], (t_hi - t_lo)[box_of])
-            np.add.at(blocked, (track, col[pair_of]), length[pair_of])
+            _union_blocked(blocked, track, col[pair_of], lo[pair_of], hi[pair_of],
+                           n_along, int(along_hi - along_lo) + 1)
     with np.errstate(divide="ignore", invalid="ignore"):
         free = np.clip(1.0 - blocked / np.where(col_len > 0, col_len, 1.0), 0.0, 1.0)
     return tracks, free

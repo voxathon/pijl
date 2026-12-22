@@ -44,6 +44,50 @@ def test_free_tracks_apply_spacing_and_width():
     assert free[5, 0] == pytest.approx(1 - 6000 / 12000)
 
 
+def test_free_tracks_count_duplicate_and_overlapping_blockers_once():
+    # One obstacle blocks track y=5000 over x in [2000, 6800): 40% of 12 um.
+    box = [2000, 4900, 6800, 5100]
+    _, once = layer_free_tracks(H, 1000, (0, 0, 12000, 12000), 12000, np.array([box]))
+    _, twice = layer_free_tracks(H, 1000, (0, 0, 12000, 12000), 12000,
+                                 np.array([box, box]))
+    assert once[5, 0] == pytest.approx(0.6)
+    assert twice[5, 0] == pytest.approx(0.6)
+    # Overlap [2000, 6800) with [4000, 8000): union [2000, 8000) is 50%.
+    _, overlap = layer_free_tracks(H, 1000, (0, 0, 12000, 12000), 12000,
+                                   np.array([box, [4000, 4900, 8000, 5100]]))
+    assert overlap[5, 0] == pytest.approx(0.5)
+    # Disjoint pieces still add; a box inside another adds nothing.
+    _, apart = layer_free_tracks(H, 1000, (0, 0, 12000, 12000), 12000,
+                                 np.array([[0, 4900, 3000, 5100], [9000, 4900, 12000, 5100],
+                                           [1000, 4900, 2000, 5100]]))
+    assert apart[5, 0] == pytest.approx(0.5)
+    # Two tracks, each 40% blocked by the same obstacle listed twice: the
+    # boundary capacity is floor(0.6 + 0.6) = 1, not 0.
+    tall = [2000, 4900, 6800, 6100]
+    grid_once = build_grid((0, 0, 24000, 24000), (H, V), 1000,
+                           {0: [RouteBox(*tall)]}, tracks_per_gcell=12)
+    grid_twice = build_grid((0, 0, 24000, 24000), (H, V), 1000,
+                            {0: [RouteBox(*tall), RouteBox(*tall)]}, tracks_per_gcell=12)
+    assert grid_twice.cap_h.tolist() == grid_once.cap_h.tolist()
+
+
+def test_free_tracks_union_matches_brute_force():
+    rng = np.random.default_rng(7)
+    boxes = []
+    for _ in range(60):
+        x0 = int(rng.integers(0, 22000)); y0 = int(rng.integers(0, 22000))
+        boxes.append([x0, y0, x0 + int(rng.integers(100, 9000)), y0 + int(rng.integers(50, 2500))])
+    boxes = np.array(boxes + boxes[:10])
+    tracks, free = layer_free_tracks(H, 1000, (0, 0, 24000, 24000), 12000, boxes)
+    for t_index, t in enumerate(tracks):
+        for c, (c0, c1) in enumerate(((0, 12000), (12000, 24000))):
+            covered = np.zeros(c1 - c0, dtype=bool)
+            for bx0, by0, bx1, by1 in boxes:
+                if by0 - 100 < t < by1 + 100:   # half width 100, spacing 0
+                    covered[max(bx0, c0) - c0:max(min(bx1, c1), c0) - c0] = True
+            assert free[t_index, c] == pytest.approx(1 - covered.mean()), (t, c)
+
+
 def test_grid_capacities_hand_count():
     die = (0, 0, 24000, 24000)
     grid = build_grid(die, (H, V), 1000, {}, tracks_per_gcell=12)
