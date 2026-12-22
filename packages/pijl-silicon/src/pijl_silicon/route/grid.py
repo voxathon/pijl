@@ -6,6 +6,7 @@ exception for every shape on a pin's layer.
 """
 from __future__ import annotations
 import heapq
+import os
 import bisect
 from math import ceil, floor
 import numpy as np
@@ -34,6 +35,7 @@ class _ObstacleIndex:
         boxes = raw[order]
         self._arrays = tuple(boxes[:, i].copy() for i in range(4))
         self._tree = None
+        self._owner_names = None
         if n:
             widths = np.sort(boxes[:, 2] - boxes[:, 0])
             heights = np.sort(boxes[:, 3] - boxes[:, 1])
@@ -41,6 +43,15 @@ class _ObstacleIndex:
         else:
             self._cell = 1
         self._loose = None
+
+    def _owners_not(self, net):
+        """Boolean mask of boxes whose owner is not ``net`` (None counts)."""
+        if self._owner_names is None:
+            self._owner_names = np.array([str(owner(o)) if owner(o) is not None else ""
+                                          for _, o in self._items], dtype=object)
+        if net is None:
+            return np.ones(len(self._owner_names), dtype=bool)
+        return self._owner_names != str(net)
 
     def _build_loose(self):
         """Loose grid: each box stored once, in the cell of its lower-left
@@ -138,6 +149,30 @@ class _ObstacleIndex:
             return [items[int(i)][1] for i in self._loose_query(lo, hi, ylo, yhi)]
         relevant = ((x0 < hi) & (x1 > lo) & (y0 < yhi) & (y1 > ylo))
         return [self._items[int(i)][1] for i in np.flatnonzero(relevant)]
+
+
+def _mark(along, across, a0, a1, c0, c1):
+    """Blocked flags for one-track edges: ``out[t, i]`` is True when some
+    rectangle (open intervals ``(a0, a1)`` along, ``(c0, c1)`` across) meets
+    the edge from ``along[i]`` to ``along[i + 1]`` on track ``across[t]``."""
+    n_along, n_across = len(along), len(across)
+    if n_along < 2 or not n_across or not len(a0):
+        return np.zeros((n_across, max(0, n_along - 1)), dtype=bool)
+    # edge i blocked iff along[i] < a1 and along[i + 1] > a0
+    i_hi = np.searchsorted(along, a1, side="left") - 1          # along[i] < a1
+    i_lo = np.searchsorted(along, a0, side="right") - 1         # along[i+1] > a0
+    i_lo = np.maximum(i_lo, 0)
+    i_hi = np.minimum(i_hi, n_along - 2)
+    t_lo = np.searchsorted(across, c0, side="right")            # across[t] > c0
+    t_hi = np.searchsorted(across, c1, side="left") - 1         # across[t] < c1
+    keep = (i_hi >= i_lo) & (t_hi >= t_lo)
+    i_lo, i_hi, t_lo, t_hi = i_lo[keep], i_hi[keep], t_lo[keep], t_hi[keep]
+    diff = np.zeros((n_across + 1, n_along), dtype=np.int32)
+    np.add.at(diff, (t_lo, i_lo), 1)
+    np.add.at(diff, (t_lo, i_hi + 1), -1)
+    np.add.at(diff, (t_hi + 1, i_lo), -1)
+    np.add.at(diff, (t_hi + 1, i_hi + 1), 1)
+    return (np.cumsum(np.cumsum(diff, axis=0), axis=1) > 0)[:n_across, :n_along - 1]
 
 
 def values(lo, hi, step, base):
@@ -498,7 +533,54 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
                                          local_dynamic_cache, dynamic_indices,
                                          negotiated, soft_costs)
 
+    # Raster pre-check (hard mode only): for every one-track edge, a numpy
+    # grid says whether *any* foreign blocker comes within spacing of the
+    # full wire box.  Exact checks skip only part of a wire (terminal
+    # exemptions) and only some blockers, so "raster clear" implies "exact
+    # clear" with zero penalty; every raster-blocked edge still takes the
+    # exact path.  Built lazily per layer on first use.
+    raster_ok = (not negotiated and soft_costs is None and _cache is None
+                 and os.environ.get("PIJL_NO_RASTER") != "1")
+    rasters = {}
+
+    def raster(layer):
+        found = rasters.get(layer)
+        if found is not None:
+            return found
+        xs, ys, _, _ = coords[layer]
+        found = False
+        if len(xs) * len(ys) <= 6_000_000:
+            index = obstacle_indices[layer]
+            x0, y0, x1, y1 = index._arrays
+            owners = index._owners_not(net)
+            half = max(1, round(layers[layer].width * unit)) / 2
+            c = max(0, round(layers[layer].spacing * unit))
+            ax = np.asarray(xs, dtype=np.float64)
+            ay = np.asarray(ys, dtype=np.float64)
+            ox0 = x0[owners] - c - half
+            ox1 = x1[owners] + c + half
+            oy0 = y0[owners] - c - half
+            oy1 = y1[owners] + c + half
+            # Horizontal edge (xs[i], xs[i+1]) on track ys[j] is blocked when
+            # xs[i] < ox1, xs[i+1] > ox0 and ox0' < ys[j] < oy1 (strict).
+            found = (_mark(ax, ay, ox0, ox1, oy0, oy1),
+                     _mark(ay, ax, oy0, oy1, ox0, ox1))
+        rasters[layer] = found
+        return found
+
     def edge_clear(a, b):
+        if raster_ok and a[0] == b[0]:
+            grids = raster(a[0])
+            if grids:
+                _, _, xi, yi = coords[a[0]]
+                if a[2] == b[2]:
+                    i, k = sorted((xi[a[1]], xi[b[1]]))
+                    if k == i + 1 and not grids[0][yi[a[2]], i]:
+                        return 0
+                elif a[1] == b[1]:
+                    i, k = sorted((yi[a[2]], yi[b[2]]))
+                    if k == i + 1 and not grids[1][xi[a[1]], i]:
+                        return 0
         geometry = wire_box(a, b)
         return clear_on_layer(a[0], geometry, a, b)
 

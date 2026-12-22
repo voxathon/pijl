@@ -318,3 +318,17 @@ def test_loose_grid_obstacle_index_matches_brute_force():
                     if box(item)[0] < hi and box(item)[2] > lo
                     and box(item)[1] < yhi and box(item)[3] > ylo]
         assert index.candidates_2d(lo, hi, ylo, yhi) == expected
+
+
+def test_raster_edge_marks_match_brute_force():
+    from pijl_silicon.route.grid import _mark
+    rng = np.random.default_rng(11)
+    along = np.sort(rng.choice(np.arange(0, 5000, 7), 60, replace=False)).astype(float)
+    across = np.sort(rng.choice(np.arange(0, 5000, 11), 40, replace=False)).astype(float)
+    a0 = rng.uniform(-200, 5000, 80); a1 = a0 + rng.uniform(1, 900, 80)
+    c0 = rng.uniform(-200, 5000, 80); c1 = c0 + rng.uniform(1, 900, 80)
+    got = _mark(along, across, a0, a1, c0, c1)
+    for t, y in enumerate(across):
+        for i in range(len(along) - 1):
+            hit = np.any((along[i] < a1) & (along[i + 1] > a0) & (c0 < y) & (y < c1))
+            assert got[t, i] == hit, (t, i)
