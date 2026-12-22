@@ -44,6 +44,13 @@ class _ObstacleIndex:
             self._cell = 1
         self._loose = None
 
+    def _positions(self, lo, hi, ylo, yhi):
+        """Positions of boxes strictly overlapping the window (sorted)."""
+        x0, y0, x1, y1 = self._arrays
+        if len(x0) > 4096:
+            return self._loose_query(lo, hi, ylo, yhi)
+        return np.flatnonzero((x0 < hi) & (x1 > lo) & (y0 < yhi) & (y1 > ylo))
+
     def _owners_not(self, net):
         """Boolean mask of boxes whose owner is not ``net`` (None counts)."""
         if self._owner_names is None:
@@ -542,31 +549,60 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
     raster_ok = (not negotiated and soft_costs is None and _cache is None
                  and os.environ.get("PIJL_NO_RASTER") != "1")
     rasters = {}
+    tile = 128
 
-    def raster(layer):
+    def raster_layer(layer):
         found = rasters.get(layer)
-        if found is not None:
-            return found
-        xs, ys, _, _ = coords[layer]
-        found = False
-        if len(xs) * len(ys) <= 6_000_000:
+        if found is None:
+            xs, ys, _, _ = coords[layer]
             index = obstacle_indices[layer]
-            x0, y0, x1, y1 = index._arrays
-            owners = index._owners_not(net)
-            half = max(1, round(layers[layer].width * unit)) / 2
-            c = max(0, round(layers[layer].spacing * unit))
-            ax = np.asarray(xs, dtype=np.float64)
-            ay = np.asarray(ys, dtype=np.float64)
-            ox0 = x0[owners] - c - half
-            ox1 = x1[owners] + c + half
-            oy0 = y0[owners] - c - half
-            oy1 = y1[owners] + c + half
-            # Horizontal edge (xs[i], xs[i+1]) on track ys[j] is blocked when
-            # xs[i] < ox1, xs[i+1] > ox0 and ox0' < ys[j] < oy1 (strict).
-            found = (_mark(ax, ay, ox0, ox1, oy0, oy1),
-                     _mark(ay, ax, oy0, oy1, ox0, ox1))
-        rasters[layer] = found
+            found = rasters[layer] = {
+                "ax": np.asarray(xs, dtype=np.float64),
+                "ay": np.asarray(ys, dtype=np.float64),
+                "index": index,
+                "owners": index._owners_not(net) if len(index._items) else None,
+                "half": max(1, round(layers[layer].width * unit)) / 2,
+                "c": max(0, round(layers[layer].spacing * unit)),
+                "tiles": {},
+            }
         return found
+
+    def raster_blocked(layer, horizontal, across_i, along_i):
+        """Raster flag of the one-track edge along[along_i]..along[along_i+1]
+        on track across[across_i]; tiles are built on first use."""
+        info = raster_layer(layer)
+        along = info["ax"] if horizontal else info["ay"]
+        across = info["ay"] if horizontal else info["ax"]
+        key = (horizontal, across_i // tile, along_i // tile)
+        grid = info["tiles"].get(key)
+        if grid is None:
+            t0 = key[1] * tile
+            t1 = min(t0 + tile, len(across))
+            i0 = key[2] * tile
+            i1 = min(i0 + tile, len(along) - 1)          # edge indices [i0, i1)
+            sub_along = along[i0:i1 + 1]
+            sub_across = across[t0:t1]
+            pad = info["c"] + info["half"]
+            lo_a, hi_a = sub_along[0] - pad, sub_along[-1] + pad
+            lo_c, hi_c = sub_across[0] - pad, sub_across[-1] + pad
+            index = info["index"]
+            if len(index._items) == 0:
+                grid = np.zeros((t1 - t0, i1 - i0), dtype=bool)
+            else:
+                if horizontal:
+                    pos = index._positions(lo_a, hi_a, lo_c, hi_c)
+                else:
+                    pos = index._positions(lo_c, hi_c, lo_a, hi_a)
+                pos = pos[info["owners"][pos]]
+                x0, y0, x1, y1 = index._arrays
+                ox0 = x0[pos] - pad; ox1 = x1[pos] + pad
+                oy0 = y0[pos] - pad; oy1 = y1[pos] + pad
+                if horizontal:
+                    grid = _mark(sub_along, sub_across, ox0, ox1, oy0, oy1)
+                else:
+                    grid = _mark(sub_along, sub_across, oy0, oy1, ox0, ox1)
+            info["tiles"][key] = grid
+        return grid[across_i - key[1] * tile, along_i - key[2] * tile]
 
     def terminal_rects_at(terminal):
         cached_terminals = terminal_access_cache.get(terminal)
@@ -580,18 +616,17 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
 
     def edge_clear(a, b):
         if raster_ok and a[0] == b[0]:
-            grids = raster(a[0])
-            if grids:
+            if True:
                 _, _, xi, yi = coords[a[0]]
                 blocked = None
                 if a[2] == b[2]:
                     i, k = sorted((xi[a[1]], xi[b[1]]))
                     if k == i + 1:
-                        blocked = grids[0][yi[a[2]], i]
+                        blocked = raster_blocked(a[0], True, yi[a[2]], i)
                 elif a[1] == b[1]:
                     i, k = sorted((yi[a[2]], yi[b[2]]))
                     if k == i + 1:
-                        blocked = grids[1][xi[a[1]], i]
+                        blocked = raster_blocked(a[0], False, xi[a[1]], i)
                 if blocked is not None:
                     if not blocked:
                         return 0
