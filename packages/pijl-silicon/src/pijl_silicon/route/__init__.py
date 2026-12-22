@@ -982,6 +982,45 @@ class _BlockerBuckets:
         return {layer: [items[k] for k in sorted(items)] for layer, items in found.items()}
 
 
+def _add_pin_guards(doc, layers, unit, via_defs, pin_points, terminal_nets, blockers,
+                    skip_nets):
+    """Reserve one via landing per cell pin for its own net.
+
+    Each signal pin's first via-capable access point gets its upper-layer
+    via pad as a blocker owned by the pin's net: other nets keep spacing
+    from it, so an early net cannot take a later net's last way in.  The
+    owning net ignores its own guard.  Returns the number of guards.
+    """
+    by_index = {layer.index: layer for layer in layers}
+    count = 0
+    for terminal, points in pin_points.items():
+        if terminal[0] == "PIN":
+            continue
+        net = terminal_nets.get(terminal)
+        if net is None or net in skip_nets:
+            continue
+        for p in points:
+            lower, upper = by_index.get(p.layer), by_index.get(p.layer + 1)
+            model = via_defs.get((p.layer, p.layer + 1))
+            if lower is None or upper is None or model is None:
+                continue
+            on_grid = all(
+                ((p.x if l.direction == "VERTICAL" else p.y) - round(l.offset * unit))
+                % round(l.pitch * unit) == 0 for l in (lower, upper))
+            if not on_grid:
+                continue
+            for name, rect in model.rectangles:
+                if name.lower() != upper.name.lower():
+                    continue
+                x0, y0, x1, y1 = rect
+                blockers.setdefault(upper.index, []).append(RouteBox(
+                    p.x + round(x0 * unit), p.y + round(y0 * unit),
+                    p.x + round(x1 * unit), p.y + round(y1 * unit), net, upper.index))
+                count += 1
+            break
+    return count
+
+
 def _commit_power_grid(doc, macros, layers, unit, pin_rects, pin_points,
                        blockers, via_defs, nets, terminal_nets):
     """Pre-route supply nets as row rails + straps (see :mod:`.pdn`)."""
@@ -1196,6 +1235,9 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 if routing_cache is not None:
                     routing_cache["guides"] = (guides, track_stats)
             global_stats["track_assignment"] = dict(track_stats)
+        if os.environ.get("PIJL_PIN_GUARDS") == "1":
+            global_stats["pin_guards"] = _add_pin_guards(
+                doc, layers, unit, via_defs, pin_points, terminal_nets, blockers, pdn_names)
         buckets = _BlockerBuckets(cached.grid)
         clearance_margin = _clearance_margin(layers, via_defs, unit)
     detailed_start = _time.monotonic()

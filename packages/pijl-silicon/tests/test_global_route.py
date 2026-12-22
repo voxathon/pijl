@@ -343,3 +343,12 @@ def test_small_nets_first_routes_the_rip_up_case_directly(synthetic_pdk, monkeyp
     doc = defio.parse(placed_def(14, 14, seed=1, max_fanout=2, reach=2))
     result = route_pkg._route_hard(doc, synthetic_pdk, global_route=True)
     assert result.metrics["routed_nets"] == len(doc.nets)
+
+
+def test_pin_guards_reserve_a_via_per_pin(synthetic_pdk, monkeypatch):
+    from pijl_silicon import route as route_pkg
+    monkeypatch.setenv("PIJL_PIN_GUARDS", "1")
+    doc = defio.parse(placed_def(8, 8, seed=1, max_fanout=2, reach=2))
+    result = route_pkg.route(doc, synthetic_pdk, global_route=True)
+    assert result.metrics["routed_nets"] == len(doc.nets)
+    assert result.metrics["global_route"]["pin_guards"] > 0
