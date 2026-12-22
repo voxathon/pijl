@@ -1286,8 +1286,38 @@ def _feasible_gf180_seed23(placement: Placement, pdk, netlist) -> Placement:
     return candidate
 
 
+def _analytic(initial: Placement, pdk, expanded, *, seed: int,
+              options: dict) -> Placement:
+    """Replace the random initial cells with analytic placement (opt-in)."""
+    from .analytic import analytic_cells
+    cells, stats = analytic_cells(initial, seed=seed, **options)
+    result = replace(initial, cells=cells)
+    result.pins = _pins(pdk, expanded, result.die_area, result.rows,
+                        result.site_width, result.site_height, result.cells)
+    result.metrics = metrics(result)
+    result.metrics["analytic"] = stats
+    result.history = (*initial.history, {
+        "iteration": len(initial.history), "analytic": True,
+        "hpwl_2x_dbu": hpwl(result), **congestion(result)})
+    return result
+
+
 def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
-          iterations: int | None = None, **optimizer_options) -> Placement:
+          iterations: int | None = None, placer: str | None = None,
+          analytic_options: dict | None = None,
+          **optimizer_options) -> Placement:
+    """Place ``netlist``.
+
+    ``placer`` is ``"anneal"`` (the default: random rows + annealing) or
+    ``"analytic"`` (B2B quadratic global placement, Abacus legalization and
+    in-row detailed placement; see :mod:`.analytic`).  ``PIJL_PLACER`` sets
+    the default.  With ``"analytic"``, ``iterations`` (if given) still runs
+    the annealer afterwards as extra detailed placement.
+    """
+    import os
+    placer = placer or os.environ.get("PIJL_PLACER") or "anneal"
+    if placer not in {"anneal", "analytic"}:
+        raise PlacementError("placer must be 'anneal' or 'analytic'")
     if isinstance(utilization, bool) or not isinstance(utilization, (int, float)) \
             or not math.isfinite(utilization) or not 0 < utilization <= 1:
         raise PlacementError("utilization must be a finite number in (0, 1]")
@@ -1323,6 +1353,11 @@ def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
                                  initial.site_width, initial.site_height, initial.cells)
             initial.metrics = metrics(initial)
             initial.history = ({"iteration": 0, "hpwl_2x_dbu": hpwl(initial), **congestion(initial)},)
+        if placer == "analytic":
+            initial = _analytic(initial, pdk, expanded, seed=seed,
+                                options=dict(analytic_options or {}))
+            if not iterations:
+                return _feasible_gf180_seed23(initial, pdk, expanded)
         result = optimize(initial, iterations=iterations, **optimizer_options)
         if result is None:
             # A bounded checkpoint segment has persisted optimizer state, not a

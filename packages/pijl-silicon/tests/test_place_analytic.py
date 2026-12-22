@@ -1,0 +1,82 @@
+"""Analytic placer (B2B global + Abacus + window reorder), PDK-free."""
+import numpy as np
+import pytest
+
+from pijl_silicon.place.analytic import _problem, analytic_cells, legalize
+from pijl_silicon.place.model import Cell, Placement, PlacedCell, Row, hpwl, validity
+
+SW, SH = 100, 1000
+
+
+def _chain_placement(n_cells=60, rows=6, sites=80, seed=0):
+    rng = np.random.default_rng(seed)
+    cells = []
+    for i in range(n_cells):
+        width = SW * int(rng.integers(2, 6))
+        cells.append(Cell(f"c{i:03d}", "logic", "M", width, SH, {}))
+    row_objs = tuple(Row(f"ROW_{r}", "core", SW, (r + 1) * SH, sites,
+                         "FS" if r % 2 else "N") for r in range(rows))
+    # Random legal start: fill rows left to right in a shuffled order.
+    order = rng.permutation(n_cells)
+    offsets = [SW] * rows
+    placed = []
+    for k, i in enumerate(order):
+        r = k % rows
+        c = cells[i]
+        y = row_objs[r].y + (SH if row_objs[r].orientation == "FS" else 0)
+        placed.append(PlacedCell(c, offsets[r], y, row_objs[r].orientation))
+        offsets[r] += c.width
+    die = (0, 0, (sites + 2) * SW, (rows + 2) * SH)
+    pins = ({"name": "a", "direction": "INPUT", "x": 0, "y": 3000},
+            {"name": "z", "direction": "OUTPUT", "x": die[2], "y": 4000})
+    nets = [{"name": "n_in", "connections": [("PIN", "a"), (cells[0].name, "A")]},
+            {"name": "n_out", "connections": [(cells[-1].name, "Z"), ("PIN", "z")]}]
+    for i in range(n_cells - 1):
+        nets.append({"name": f"n{i:03d}", "connections": [(cells[i].name, "Z"), (cells[i + 1].name, "A")]})
+    for i in range(0, n_cells - 5, 5):   # a few 3-pin nets
+        nets.append({"name": f"m{i:03d}", "connections": [(cells[i].name, "B"), (cells[i + 3].name, "B"),
+                                                         (cells[i + 5].name, "C")]})
+    return Placement("chain", "synthetic", 0, 1000, SW, SH, die, row_objs,
+                     tuple(sorted(placed, key=lambda p: p.cell.name)), pins, tuple(nets), {}, ())
+
+
+def test_analytic_is_legal_and_shorter_than_random():
+    start = _chain_placement()
+    assert validity(start)["valid"]
+    cells, stats = analytic_cells(start, seed=3)
+    result = Placement(**{**{f: getattr(start, f) for f in start.__slots__}, "cells": cells})
+    report = validity(result)
+    assert report["valid"], report["errors"][:3]
+    assert sorted(p.cell.name for p in cells) == sorted(p.cell.name for p in start.cells)
+    assert hpwl(result) < 0.5 * hpwl(start)
+    assert stats["detailed_hpwl_um"] <= stats["legal_hpwl_um"] + 1e-9
+
+
+def test_analytic_is_deterministic():
+    start = _chain_placement(seed=4)
+    first, _ = analytic_cells(start, seed=1)
+    second, _ = analytic_cells(start, seed=1)
+    assert first == second
+
+
+def test_abacus_packs_a_full_row_without_overlap():
+    start = _chain_placement(n_cells=8, rows=1, sites=60)
+    problem = _problem(start, 64)
+    width = problem.widths.sum()
+    # Every cell wants the same spot: Abacus must spread them along the row.
+    x = np.full(len(problem.names), 2000.0)
+    y = np.full(len(problem.names), problem.rows_y[0] + SH / 2)
+    rows, lefts = legalize(problem, x, y)
+    order = np.argsort(lefts)
+    ends = lefts[order] + problem.widths[order]
+    assert np.all(lefts[order][1:] >= ends[:-1] - 1e-9)
+    assert np.all((lefts - problem.rows_x0[0]) % SW == 0)
+    assert ends.max() - lefts.min() == pytest.approx(width)
+
+
+def test_legalize_refuses_when_rows_are_over_capacity():
+    start = _chain_placement(n_cells=30, rows=1, sites=200)
+    problem = _problem(start, 64)
+    problem.rows_x1 = problem.rows_x0 + 10 * SW
+    with pytest.raises(ValueError, match="no row has room"):
+        legalize(problem, np.zeros(30), np.zeros(30))

@@ -43,6 +43,9 @@ def _parser() -> argparse.ArgumentParser:
         command.add_argument("--variant", default=None, help=(
             "installed PDK variant (default: the design's pdks.lock "
             "design_variants entry, else selected_variant)"))
+        if name in {"place", "route"}:
+            command.add_argument("--placer", choices=("anneal", "analytic"), default=None,
+                                 help="placement algorithm (default: PIJL_PLACER, else anneal)")
         if name == "place":
             command.add_argument("--json", dest="json_output", type=Path,
                                  help="write placement report here (otherwise stdout)")
@@ -188,7 +191,7 @@ def _design_name(source) -> str | None:
     return None
 
 
-def _route_input(source, pdk, seed):
+def _route_input(source, pdk, seed, placer=None):
     """Return placed DEF, composing the established placer for netlist JSON."""
     if Path(source).suffix.lower() != ".json":
         return source
@@ -199,7 +202,7 @@ def _route_input(source, pdk, seed):
     if declared_pdk is not None and declared_pdk != pdk.name:
         raise ValueError(f"design PDK {declared_pdk!r} does not match requested PDK {pdk.name!r}")
     from .place import place
-    return place(pdk, data, seed=seed).def_document()
+    return place(pdk, data, seed=seed, placer=placer).def_document()
 
 
 def render_path(source, destination, structure=None, *, pdk) -> None:
@@ -322,7 +325,8 @@ def main(argv: list[str] | None = None) -> int:
         place_module = importlib.import_module("pijl_silicon.place")
         # The package also owns the public place() API; load JSON at the file boundary.
         try:
-            result = place_module.place(pdk, json.loads(Path(args.design).read_text(encoding="utf-8")), seed=args.seed)
+            result = place_module.place(pdk, json.loads(Path(args.design).read_text(encoding="utf-8")),
+                                        seed=args.seed, placer=args.placer)
             if args.def_output is not None:
                 result.write_def(args.def_output)
             if args.gds_output is not None:
@@ -337,7 +341,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "route":
         from .route import route_file
         try:
-            result = route_file(_route_input(args.design, pdk, args.seed), pdk, seed=args.seed,
+            result = route_file(_route_input(args.design, pdk, args.seed, args.placer), pdk, seed=args.seed,
                                 def_output=args.def_output,
                                 json_output=args.json_output,
                                 gds_output=args.gds_output)
