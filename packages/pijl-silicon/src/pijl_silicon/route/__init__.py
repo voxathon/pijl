@@ -1388,6 +1388,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     rip_counts: dict[str, int] = {}
     rip_events = 0
     rip_budget = max(20, 2 * len(ordered_nets))
+    full_root_nets: set[str] = set()
     def _slow(name, outcome):
         # Progress mode names every net that took long, and how it ended.
         spent = _time.monotonic() - net_start
@@ -1436,6 +1437,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 regions[1].bbox, [p for c in ordered for p in pin_points[c]],
                 clearance_margin))
         best_net = None
+        fast_failed = False
         # Negotiated trees already revisit every attachment in every global
         # iteration.  Re-routing the *entire* tree once for every possible root
         # adds a factor of terminal count without adding a new centreline
@@ -1462,6 +1464,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
             # Once a branch needed the whole die its path may leave the
             # corridor, so later branches of this tree search the whole die.
             die_only = False
+            root_failed = False
             pending = list(remaining)
             while pending:
                 if negotiation_costs is None:
@@ -1609,6 +1612,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                             die_only = True
                         break
                 if best is None:
+                    root_failed = True
                     break
                 if negotiation_costs is not None:
                     if not negotiated_edges:
@@ -1651,6 +1655,14 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                     # Re-routing the whole tree from every terminal made a
                     # K-pin net cost K complete trees (137 on RV32E).
                     break
+            if (root_failed and corridors is not None and net.name not in full_root_nets
+                    and not os.environ.get("PIJL_ALL_ROOTS")):
+                # A failed first root goes straight to rip-up: every further
+                # root repeats the same exhausted searches (about 30 s per
+                # rip-up on RV32E).  The other roots are tried only once no
+                # rip-up is left for this net.
+                fast_failed = True
+                break
         if best_net is None:
             victims = []
             if corridors is not None and rip_events < rip_budget:
@@ -1673,6 +1685,11 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 buckets = _BlockerBuckets(buckets.grid)
                 queue[:0] = [net] + [by_net[name] for name in victims]
                 _slow(net.name, f"ripped {len(victims)}")
+                continue
+            if fast_failed:
+                full_root_nets.add(net.name)
+                queue.insert(0, net)
+                _slow(net.name, "retry with every root")
                 continue
             if allow_unrouted:
                 # Diagnostic mode: record the net and keep going, so a large
