@@ -1792,6 +1792,8 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 rip_counts.setdefault(net.name, 0)
                 buckets.drop(removed, blockers)
                 queue[:0] = [net] + [by_net[name] for name in victims]
+                if progress_every:
+                    print(f"ROUTE_RIP {net.name} {' '.join(victims)}", file=sys.stderr, flush=True)
                 _slow(net.name, f"ripped {len(victims)}")
                 continue
             if fast_failed:
