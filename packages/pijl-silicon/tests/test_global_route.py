@@ -295,3 +295,26 @@ def test_local_rip_up_rescues_a_net_the_plain_corridor_router_cannot_reach(synth
     monkeypatch.setattr(route_pkg, "_rip_candidates", lambda *a, **k: [])
     with pytest.raises(route_pkg.RouteError, match="cannot reach"):
         route_pkg._route_hard(doc, synthetic_pdk, global_route=True)
+
+
+def test_loose_grid_obstacle_index_matches_brute_force():
+    """Large blocker sets use the loose grid; output must equal a full scan."""
+    from pijl_silicon.route.grid import _ObstacleIndex, box
+    rng = np.random.default_rng(5)
+    obstacles = []
+    for i in range(6000):
+        x, y = (int(v) for v in rng.integers(-50000, 50000, 2))
+        roll = rng.random()
+        w = (int(rng.integers(1, 300)) if roll < .8 else int(rng.integers(300, 20000))
+             if roll < .97 else int(rng.integers(20000, 200000)))
+        h = int(rng.integers(1, 300)) if rng.random() < .9 else int(rng.integers(300, 30000))
+        obstacles.append((x, y, x + w, y + h, i))
+    index = _ObstacleIndex(obstacles)
+    for _ in range(150):
+        lo, ylo = (int(v) for v in rng.integers(-60000, 60000, 2))
+        hi = lo + int(rng.choice([10, 500, 5000, 80000]))
+        yhi = ylo + int(rng.choice([10, 500, 5000, 80000]))
+        expected = [item for _, item in index._items
+                    if box(item)[0] < hi and box(item)[2] > lo
+                    and box(item)[1] < yhi and box(item)[3] > ylo]
+        assert index.candidates_2d(lo, hi, ylo, yhi) == expected

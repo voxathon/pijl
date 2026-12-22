@@ -40,38 +40,54 @@ class _ObstacleIndex:
             self._cell = max(1, int(max(widths[n // 2], heights[n // 2])))
         else:
             self._cell = 1
-        self._levels = {}
+        self._loose = None
 
-    def _bucket(self, cell):
-        """(sorted cell keys, positions): every grid cell a box touches."""
+    def _build_loose(self):
+        """Loose grid: each box stored once, in the cell of its lower-left
+        corner on the finest level whose cell is at least the box's size."""
         x0, y0, x1, y1 = self._arrays
-        if not len(x0):
-            return np.zeros(0, dtype=np.int64), np.zeros(0, dtype=np.int64)
-        cx0, cx1 = x0 // cell, x1 // cell
-        cy0, cy1 = y0 // cell, y1 // cell
-        nx, ny = cx1 - cx0 + 1, cy1 - cy0 + 1
-        counts = nx * ny
-        pos = np.repeat(np.arange(len(x0)), counts)
-        k = np.arange(int(counts.sum())) - np.repeat(np.cumsum(counts) - counts, counts)
-        gx = cx0[pos] + k // ny[pos]
-        gy = cy0[pos] + k % ny[pos]
-        keys = gx * (1 << 31) + gy
-        order = np.lexsort((pos, keys))
-        return keys[order], pos[order]
+        size = np.maximum(x1 - x0, y1 - y0)
+        levels = []
+        assigned = np.zeros(len(x0), dtype=bool)
+        for factor in (1, 16, 256):
+            cell = self._cell * factor
+            members = np.flatnonzero(~assigned & (size <= cell))
+            assigned[members] = True
+            keys = (x0[members] // cell) * (1 << 31) + (y0[members] // cell)
+            order = np.argsort(keys, kind="stable")
+            levels.append((cell, keys[order], members[order]))
+        self._loose = (levels, np.flatnonzero(~assigned))
 
-    def _gather(self, buckets, cell, lo, hi, ylo, yhi):
-        keys, positions = buckets
-        cx0, cx1 = int(lo // cell), int(hi // cell)
-        cy0, cy1 = int(ylo // cell), int(yhi // cell)
-        if (cx1 - cx0 + 1) * (cy1 - cy0 + 1) > 64:
-            return None
-        wanted = np.array([gx * (1 << 31) + gy for gx in range(cx0, cx1 + 1)
-                           for gy in range(cy0, cy1 + 1)], dtype=np.int64)
-        left = np.searchsorted(keys, wanted, side="left")
-        right = np.searchsorted(keys, wanted, side="right")
-        if not np.any(right > left):
-            return np.zeros(0, dtype=np.int64)
-        return np.unique(np.concatenate([positions[a:b] for a, b in zip(left, right) if b > a]))
+    def _loose_query(self, lo, hi, ylo, yhi):
+        if self._loose is None:
+            self._build_loose()
+        levels, huge = self._loose
+        x0, y0, x1, y1 = self._arrays
+        parts = [huge]
+        for cell, keys, members in levels:
+            if not len(members):
+                continue
+            # A box starts at most one cell left of / below the window.
+            gx0, gx1 = (lo - cell) // cell, hi // cell
+            gy0, gy1 = (ylo - cell) // cell, yhi // cell
+            ncells = (gx1 - gx0 + 1) * (gy1 - gy0 + 1)
+            if ncells > 512:
+                parts.append(members)
+                continue
+            gx = np.arange(gx0, gx1 + 1, dtype=np.int64)
+            gy = np.arange(gy0, gy1 + 1, dtype=np.int64)
+            wanted = (gx[:, None] * (1 << 31) + gy[None, :]).ravel()
+            left = np.searchsorted(keys, wanted, side="left")
+            right = np.searchsorted(keys, wanted, side="right")
+            hit = right > left
+            if hit.any():
+                parts.extend(members[a:b] for a, b in zip(left[hit], right[hit]))
+        pos = np.concatenate(parts) if len(parts) > 1 else parts[0]
+        if not len(pos):
+            return pos
+        keep = pos[(x0[pos] < hi) & (x1[pos] > lo) & (y0[pos] < yhi) & (y1[pos] > ylo)]
+        keep.sort()
+        return keep
 
     def candidates(self, lo, hi):
         """Return every obstacle with ``x0 < hi`` and ``x1 > lo``."""
@@ -116,29 +132,9 @@ class _ObstacleIndex:
         if not self._items:
             return ()
         x0, y0, x1, y1 = self._arrays
-        if len(x0) <= 4096:
-            # A full vector scan is cheapest for small blocker sets.
-            relevant = ((x0 < hi) & (x1 > lo) & (y0 < yhi) & (y1 > ylo))
-            return [self._items[int(i)][1] for i in np.flatnonzero(relevant)]
-        # Pick the finest grid level (1x, 16x, 256x the median box size) on
-        # which the window spans at most 64 cells; levels build on first need.
-        span = max(hi - lo, yhi - ylo)
-        pos = None
-        for level in (1, 16, 256):
-            cell = self._cell * level
-            if span > 8 * cell and level != 256:
-                continue
-            grid = self._levels.get(level)
-            if grid is None:
-                grid = self._levels[level] = self._bucket(cell)
-            pos = self._gather(grid, cell, lo, hi, ylo, yhi)
-            if pos is not None:
-                break
-        if pos is not None:
-            # Same exact predicate; ascending positions keep stable X order.
-            keep = pos[(x0[pos] < hi) & (x1[pos] > lo) & (y0[pos] < yhi) & (y1[pos] > ylo)]
+        if len(x0) > 4096:
             items = self._items
-            return [items[int(i)][1] for i in keep]
+            return [items[int(i)][1] for i in self._loose_query(lo, hi, ylo, yhi)]
         relevant = ((x0 < hi) & (x1 > lo) & (y0 < yhi) & (y1 > ylo))
         return [self._items[int(i)][1] for i in np.flatnonzero(relevant)]
 
