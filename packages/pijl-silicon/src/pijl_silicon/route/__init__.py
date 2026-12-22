@@ -949,10 +949,12 @@ class _BlockerBuckets:
     blocker whose rectangle overlaps a DBU box.
     """
 
-    def __init__(self, grid):
+    def __init__(self, grid, retired=None):
         self.grid = grid
         self.cells: dict[tuple[int, int], list] = {}
         self.seen: dict[int, int] = {}
+        # ids of blockers that no longer count (spent pin guards)
+        self.retired: set[int] = set() if retired is None else retired
 
     def sync(self, blockers):
         from .grid import box as box_of
@@ -977,20 +979,22 @@ class _BlockerBuckets:
         for ix in range(ix0, ix1 + 1):
             for iy in range(iy0, iy1 + 1):
                 for layer, k, b, obstacle in self.cells.get((ix, iy), ()):
-                    if b[0] < x1 and b[2] > x0 and b[1] < y1 and b[3] > y0:
+                    if (b[0] < x1 and b[2] > x0 and b[1] < y1 and b[3] > y0
+                            and id(obstacle) not in self.retired):
                         found.setdefault(layer, {})[k] = obstacle
         return {layer: [items[k] for k in sorted(items)] for layer, items in found.items()}
 
 
 def _add_pin_guards(doc, layers, unit, via_defs, pin_rects, terminal_nets, blockers,
-                    skip_nets):
+                    skip_nets, record=None):
     """Reserve one via landing per cell pin for its own net.
 
     For each signal pin, the first on-grid via site whose lower pad fits
     inside a pin rectangle gets its upper-layer pad as a blocker owned by
     the pin's net: other nets keep spacing from it, so an early net cannot
     take a later net's last way in.  The owning net ignores its own guard.
-    Returns the number of guards.
+    Returns the number of guards; ``record`` (if given) collects each
+    net's guard shapes.
     """
     from math import ceil, floor
     by_index = {layer.index: layer for layer in layers}
@@ -1027,8 +1031,10 @@ def _add_pin_guards(doc, layers, unit, via_defs, pin_rects, terminal_nets, block
             if not xs or not ys:
                 continue
             x, y = xs[0], ys[0]
-            blockers.setdefault(upper.index, []).append(RouteBox(
-                x + high[0], y + high[1], x + high[2], y + high[3], net, upper.index))
+            guard = RouteBox(x + high[0], y + high[1], x + high[2], y + high[3], net, upper.index)
+            blockers.setdefault(upper.index, []).append(guard)
+            if record is not None:
+                record.setdefault(net, []).append(guard)
             count += 1
             placed = True
             break
@@ -1140,6 +1146,8 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     """
     import time as _time
     phase_start = _time.monotonic()
+    guard_shapes: dict[str, list] = {}
+    guard_stats = {"spent": 0, "released": 0}
     if not isinstance(placed, def_io.DEFDocument):
         placed = def_io.read(placed)
     doc = copy.deepcopy(placed)
@@ -1252,7 +1260,8 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
             global_stats["track_assignment"] = dict(track_stats)
         if os.environ.get("PIJL_PIN_GUARDS", "1") != "0":
             global_stats["pin_guards"] = _add_pin_guards(
-                doc, layers, unit, via_defs, pin_rects, terminal_nets, blockers, pdn_names)
+                doc, layers, unit, via_defs, pin_rects, terminal_nets, blockers, pdn_names,
+                record=guard_shapes)
         buckets = _BlockerBuckets(cached.grid)
         clearance_margin = _clearance_margin(layers, via_defs, unit)
     detailed_start = _time.monotonic()
@@ -1389,6 +1398,8 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     rip_events = 0
     rip_budget = max(20, 2 * len(ordered_nets))
     full_root_nets: set[str] = set()
+    rip_requests: dict[str, int] = {}
+    guard_freed: set[str] = set()
     def _slow(name, outcome):
         # Progress mode names every net that took long, and how it ended.
         spent = _time.monotonic() - net_start
@@ -1665,11 +1676,33 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 break
         if best_net is None:
             victims = []
-            if corridors is not None and rip_events < rip_budget:
+            if corridors is not None and net.name not in guard_freed:
+                # Other nets' pin guards near a failing net give way first:
+                # they only reserve space, and dropping them moves nothing.
+                area = _grow_box(regions[1].bbox if regions[0] is not None
+                                 else tuple(doc.die_area),
+                                 [p for c in ordered for p in pin_points[c]],
+                                 clearance_margin)
+                spare = [id(g) for owner, shapes in guard_shapes.items() if owner != net.name
+                         for g in shapes if id(g) not in buckets.retired
+                         and g.x0 < area[2] and g.x1 > area[0]
+                         and g.y0 < area[3] and g.y1 > area[1]]
+                if spare:
+                    guard_freed.add(net.name)
+                    buckets.retired.update(spare)
+                    guard_stats["released"] += len(spare)
+                    queue.insert(0, net)
+                    _slow(net.name, f"released {len(spare)} guards")
+                    continue
+            if (corridors is not None and rip_events < rip_budget
+                    and rip_requests.get(net.name, 0) < _RIP_LIMIT):
                 area = regions[1].bbox if regions[0] is not None else tuple(doc.die_area)
                 victims = _rip_candidates(area, committed, rip_counts, net.name)
             if victims:
                 rip_events += 1
+                # A net that still fails after clearing its corridor this
+                # many times is blocked by something rip-up cannot move.
+                rip_requests[net.name] = rip_requests.get(net.name, 0) + 1
                 by_net = {n.name: n for n in ordered_nets}
                 drop = {id(obj) for name in victims for _layer, obj in committed[name][1]}
                 for layer in {layer for name in victims for layer, _obj in committed[name][1]}:
@@ -1682,7 +1715,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 nets = [item for item in nets if item.name not in victims]
                 rip_counts.setdefault(net.name, 0)
                 # The append-only bucket index no longer matches: rebuild.
-                buckets = _BlockerBuckets(buckets.grid)
+                buckets = _BlockerBuckets(buckets.grid, buckets.retired)
                 queue[:0] = [net] + [by_net[name] for name in victims]
                 _slow(net.name, f"ripped {len(victims)}")
                 continue
@@ -1746,6 +1779,10 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 added.append((by_name[name.lower()], shape))
         if corridors is not None:
             committed[net.name] = (routed, added, net_length, len(via_models))
+            # A routed net's own pin guards have done their job.
+            spent = guard_shapes.pop(net.name, ())
+            buckets.retired.update(id(g) for g in spent)
+            guard_stats["spent"] += len(spent)
         nets.append(routed)
         _slow(net.name, f"routed {len(ordered)} pins")
         if progress_every and len(nets) % progress_every == 0:
@@ -1778,6 +1815,8 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         result.metrics["corridor_searches"] = dict(corridor_counts)
         result.metrics["rip_up"] = {"events": rip_events,
                                     "ripped_nets": sum(rip_counts.values())}
+        if guard_stats["spent"] or guard_stats["released"]:
+            result.metrics["pin_guard_use"] = dict(guard_stats)
         result.metrics["phase_seconds"] = {
             "setup": setup_seconds,
             "global": global_stats["seconds"]["total"],

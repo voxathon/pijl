@@ -354,6 +354,8 @@ def test_pin_guards_reserve_a_via_per_pin(synthetic_pdk, monkeypatch):
     result = route_pkg.route(doc, synthetic_pdk, global_route=True)
     assert result.metrics["routed_nets"] == len(doc.nets)
     assert result.metrics["global_route"]["pin_guards"] > 0
+    # each routed net hands its own guards back
+    assert result.metrics["pin_guard_use"]["spent"] > 0
     monkeypatch.setenv("PIJL_PIN_GUARDS", "0")
     doc = defio.parse(placed_def(8, 8, seed=1, max_fanout=2, reach=2))
     off = route_pkg.route(doc, synthetic_pdk, global_route=True)
