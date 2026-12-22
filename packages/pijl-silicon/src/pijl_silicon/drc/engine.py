@@ -626,6 +626,189 @@ def check_area(rule: Rule, layer: np.ndarray, *,
     return out
 
 
+def _typed_strips(material: list, contacts: list) -> list[tuple[int, int, int, int]]:
+    """Maximal horizontal strips of ``material`` with contact paint split out.
+
+    Magic's corner-stitched plane keeps every tile type in maximal
+    horizontal strips; a contact (for example mcon on metal1) is its own
+    type, so the metal around it is cut at the contact's edges.  This is the
+    canonical decomposition: per horizontal band, maximal same-type
+    intervals, merged vertically where the identical interval continues.
+    """
+    rects = [tuple(map(int, r)) for r in material]
+    if not rects:
+        return []
+    xs = sorted({v for r in rects for v in (r[0], r[2])}
+                | {v for r in contacts for v in (int(r[0]), int(r[2]))})
+    ys = sorted({v for r in rects for v in (r[1], r[3])}
+                | {v for r in contacts for v in (int(r[1]), int(r[3]))})
+
+    def covered(cx0, cy0, cx1, cy1, boxes):
+        return any(b[0] <= cx0 and cx1 <= b[2] and b[1] <= cy0 and cy1 <= b[3] for b in boxes)
+
+    open_strips: dict[tuple[int, int, int], int] = {}
+    out = []
+    for y0, y1 in zip(ys, ys[1:]):
+        row = []
+        current = None
+        for x0, x1 in zip(xs, xs[1:]):
+            if not covered(x0, y0, x1, y1, rects):
+                kind = None
+            elif covered(x0, y0, x1, y1, contacts):
+                kind = "contact"
+            else:
+                kind = "paint"
+            if current is not None and current[0] == kind and current[2] == x0:
+                current = (kind, current[1], x1)
+            else:
+                if current is not None and current[0] is not None:
+                    row.append(current)
+                current = (kind, x0, x1)
+        if current is not None and current[0] is not None:
+            row.append(current)
+        keys = {(k, a, b) for k, a, b in row}
+        for key in list(open_strips):
+            if key not in keys:
+                out.append((key[1], open_strips.pop(key), key[2], y0))
+        for key in keys:
+            open_strips.setdefault(key, y0)
+    for key, start in open_strips.items():
+        out.append((key[1], start, key[2], ys[-1]))
+    return sorted(out)
+
+
+def _outline_edges(rects: list) -> list[tuple[str, int, int, int, bool, bool]]:
+    """Maximal boundary edges of a rectilinear region with end convexity.
+
+    Each edge is ``(side, fixed, lo, hi, convex_lo, convex_hi)``: ``side`` is
+    the outward direction (``"L"``, ``"R"``, ``"B"``, ``"T"``), ``fixed`` the
+    edge's coordinate and ``lo..hi`` its extent.  An end is convex when the
+    outline turns back toward the material there (an outside corner).
+    """
+    xs = sorted({v for r in rects for v in (int(r[0]), int(r[2]))})
+    ys = sorted({v for r in rects for v in (int(r[1]), int(r[3]))})
+    xi = {v: i for i, v in enumerate(xs)}
+    yi = {v: i for i, v in enumerate(ys)}
+    occ = np.zeros((len(xs) + 1, len(ys) + 1), dtype=bool)  # padded by one
+    for r in rects:
+        occ[xi[int(r[0])] + 1:xi[int(r[2])] + 1, yi[int(r[1])] + 1:yi[int(r[3])] + 1] = True
+
+    def cell(i, j):
+        return 0 <= i < occ.shape[0] and 0 <= j < occ.shape[1] and bool(occ[i, j])
+
+    edges = []
+    # Horizontal edges: between cell rows j and j+1 (padded indices).
+    for j in range(occ.shape[1] - 1):
+        y = ys[j]  # boundary between padded rows j and j+1 is ys[j]
+        for side, inner, outer in (("B", j + 1, j), ("T", j, j + 1)):
+            i = 1
+            while i < occ.shape[0]:
+                if cell(i, inner) and not cell(i, outer):
+                    start = i
+                    while i < occ.shape[0] and cell(i, inner) and not cell(i, outer):
+                        i += 1
+                    lo, hi = xs[start - 1], xs[i - 1]
+                    convex_lo = not cell(start - 1, inner) and not cell(start - 1, outer)
+                    convex_hi = not cell(i, inner) and not cell(i, outer)
+                    edges.append((side, y, lo, hi, convex_lo, convex_hi))
+                else:
+                    i += 1
+    for i in range(occ.shape[0] - 1):
+        x = xs[i]
+        for side, inner, outer in (("L", i + 1, i), ("R", i, i + 1)):
+            j = 1
+            while j < occ.shape[1]:
+                if cell(inner, j) and not cell(outer, j):
+                    start = j
+                    while j < occ.shape[1] and cell(inner, j) and not cell(outer, j):
+                        j += 1
+                    lo, hi = ys[start - 1], ys[j - 1]
+                    convex_lo = not cell(inner, start - 1) and not cell(outer, start - 1)
+                    convex_hi = not cell(inner, j) and not cell(outer, j)
+                    edges.append((side, x, lo, hi, convex_lo, convex_hi))
+                else:
+                    j += 1
+    return edges
+
+
+def _same_shape_spacing(rule: Rule, a: np.ndarray, b: np.ndarray,
+                        contacts: list) -> list[dict[str, Any]]:
+    """Spacing violations inside one drawn shape (notches and slots).
+
+    Component-pair checks never compare a shape with itself, so a narrow
+    slot between two parts of the same connected metal was invisible.  Each
+    maximal outline edge searches ``rule.value`` outward, extended by the
+    same distance past convex ends (Magic's BOTHCORNERS search), and every
+    piece of the same shape found there is reported clipped to the search
+    area, split at contact paint as Magic's tiles are.
+    """
+    d = int(rule.value)
+    out = []
+    targets_all = [tuple(map(int, r)) for r in parse_rects(b)]
+    for comp in _components(np.vstack([parse_rects(a), parse_rects(b)])
+                            if len(parse_rects(b)) else parse_rects(a)):
+        comp_rects = [tuple(map(int, r)) for r in comp]
+        cx0 = min(r[0] for r in comp_rects); cy0 = min(r[1] for r in comp_rects)
+        cx1 = max(r[2] for r in comp_rects); cy1 = max(r[3] for r in comp_rects)
+        a_rects = [tuple(map(int, r)) for r in parse_rects(a)
+                   if any(_touches(tuple(map(int, r)), c) for c in comp_rects)]
+        b_rects = [r for r in targets_all if any(_touches(r, c) for c in comp_rects)]
+        if not a_rects or not b_rects:
+            continue
+        local_contacts = [tuple(map(int, c)) for c in contacts
+                          if c[0] < cx1 and c[2] > cx0 and c[1] < cy1 and c[3] > cy0]
+        tiles = _typed_strips(b_rects, local_contacts)
+        for side, fixed, lo, hi, convex_lo, convex_hi in _outline_edges(a_rects):
+            lo2 = lo - d if convex_lo else lo
+            hi2 = hi + d if convex_hi else hi
+            if side == "B":
+                area = (lo2, fixed - d, hi2, fixed)
+            elif side == "T":
+                area = (lo2, fixed, hi2, fixed + d)
+            elif side == "L":
+                area = (fixed - d, lo2, fixed, hi2)
+            else:
+                area = (fixed, lo2, fixed + d, hi2)
+            for t in tiles:
+                box = (max(area[0], t[0]), max(area[1], t[1]),
+                       min(area[2], t[2]), min(area[3], t[3]))
+                if box[2] <= box[0] or box[3] <= box[1]:
+                    continue
+                if side == "B":
+                    gap = fixed - box[3]
+                elif side == "T":
+                    gap = box[1] - fixed
+                elif side == "L":
+                    gap = fixed - box[2]
+                else:
+                    gap = box[0] - fixed
+                out.append(_diag(rule, box, max(0, gap)))
+    return out
+
+
+def _contact_paint(paint: Mapping[str, Any]) -> list:
+    """Contact-type paint tiles among a selector's per-type tile groups.
+
+    Type names that alias one tile type carry identical tile lists; the
+    group covering the most area is the plane's wiring paint and every other
+    group is contact paint (for example sky130 mcon on metal1).
+    """
+    groups: dict[tuple, list] = {}
+    for name, rects in paint.items():
+        key = tuple(sorted(tuple(map(int, r)) for r in parse_rects(rects)))
+        groups.setdefault(key, []).append(name)
+    if len(groups) < 2:
+        return []
+    def area(key):
+        return sum((r[2] - r[0]) * (r[3] - r[1]) for r in key)
+    base = max(groups, key=lambda key: (area(key), sorted(groups[key])))
+    return [r for key in groups if key != base for r in key]
+
+
+def _touches(r, c) -> bool:
+    return r[0] <= c[2] and c[0] <= r[2] and r[1] <= c[3] and c[1] <= r[3]
+
+
 def _positive_gap_deficits(a: np.ndarray, b: np.ndarray, limit: int,
                            distance: float) -> list[tuple[int, int, int, int]]:
     """Return target-side spacing deficits for the nearest rectangle pair.
@@ -1494,6 +1677,16 @@ def check(deck: Deck | str, layers: Mapping[str, Any] | Iterable[tuple[str, Any]
             if contact_hierarchy:
                 la = _outside_cross_layer_paint(la, lb)
             found = check_spacing(rule, la, lb, same)
+            if (rule.qualifier == "touching_ok" and isinstance(layers, DrcLayerMapping)
+                    and len(rule.layers) > 1 and rule.layers[1] in layers.paint_tiles):
+                # Same-shape slots and notches: only available where the
+                # derived view supplies Magic's per-type paint tiles.
+                contacts = _contact_paint(layers.paint_tiles[rule.layers[1]])
+                extra = _same_shape_spacing(rule, la, lb, contacts)
+                if extra:
+                    found = sorted({(tuple(f["box"]), f["value"]): f
+                                    for f in [*found, *extra]}.values(),
+                                   key=lambda f: (f["box"], f["value"], f["message"]))
         elif rule.kind == "surround":
             if rule.qualifier == "directional":
                 directional_outer = (_directional_contact_outer(
