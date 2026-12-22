@@ -432,3 +432,33 @@ def test_route_access_without_target_jumps_finds_an_equally_short_path():
     walk, _, _ = route_access((start,), (end,), (H,), {}, 1000, die, wall, target_jumps=False)
     assert walk[0] == start and walk[-1] == end
     assert length(walk) == length(jumps)
+
+
+def test_mark_points_matches_brute_force():
+    import random
+    import numpy as np
+    from pijl_silicon.route.grid import _mark_points
+    rng = random.Random(5)
+    xs = np.array(sorted(rng.sample(range(0, 2000, 7), 40)), dtype=float)
+    ys = np.array(sorted(rng.sample(range(0, 2000, 11), 30)), dtype=float)
+    rects = []
+    for _ in range(25):
+        x, y = rng.randrange(-100, 2000), rng.randrange(-100, 2000)
+        rects.append((x, x + rng.randrange(0, 300), y, y + rng.randrange(0, 300)))
+    a = np.array(rects, dtype=float)
+    got = _mark_points(xs, ys, a[:, 0], a[:, 1], a[:, 2], a[:, 3])
+    for j, y in enumerate(ys):
+        for i, x in enumerate(xs):
+            want = any(x0 < x < x1 and y0 < y < y1 for x0, x1, y0, y1 in rects)
+            assert got[j, i] == want
+
+
+def test_via_raster_keeps_the_exact_geometry(synthetic_pdk, monkeypatch):
+    from pijl_silicon import route as route_pkg
+    doc = defio.parse(placed_def(8, 8, seed=2, max_fanout=3, reach=2))
+    monkeypatch.setenv("PIJL_NO_VIA_RASTER", "1")
+    exact = route_pkg.route(doc, synthetic_pdk, global_route=True)
+    monkeypatch.delenv("PIJL_NO_VIA_RASTER")
+    fast = route_pkg.route(doc, synthetic_pdk, global_route=True)
+    assert [(n.name, n.points, n.vias) for n in fast.nets] == \
+        [(n.name, n.points, n.vias) for n in exact.nets]

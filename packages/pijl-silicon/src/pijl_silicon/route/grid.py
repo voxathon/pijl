@@ -182,6 +182,26 @@ def _mark(along, across, a0, a1, c0, c1):
     return (np.cumsum(np.cumsum(diff, axis=0), axis=1) > 0)[:n_across, :n_along - 1]
 
 
+def _mark_points(xs, ys, x0, x1, y0, y1):
+    """``out[j, i]`` is True when some rectangle (open intervals ``(x0, x1)``
+    and ``(y0, y1)``) contains the point ``(xs[i], ys[j])``."""
+    nx, ny = len(xs), len(ys)
+    if not nx or not ny or not len(x0):
+        return np.zeros((ny, nx), dtype=bool)
+    i_lo = np.searchsorted(xs, x0, side="right")          # xs[i] > x0
+    i_hi = np.searchsorted(xs, x1, side="left") - 1       # xs[i] < x1
+    j_lo = np.searchsorted(ys, y0, side="right")
+    j_hi = np.searchsorted(ys, y1, side="left") - 1
+    keep = (i_hi >= i_lo) & (j_hi >= j_lo)
+    i_lo, i_hi, j_lo, j_hi = i_lo[keep], i_hi[keep], j_lo[keep], j_hi[keep]
+    diff = np.zeros((ny + 1, nx + 1), dtype=np.int32)
+    np.add.at(diff, (j_lo, i_lo), 1)
+    np.add.at(diff, (j_lo, i_hi + 1), -1)
+    np.add.at(diff, (j_hi + 1, i_lo), -1)
+    np.add.at(diff, (j_hi + 1, i_hi + 1), 1)
+    return (np.cumsum(np.cumsum(diff, axis=0), axis=1) > 0)[:ny, :nx]
+
+
 def values(lo, hi, step, base):
     return [base + k * step for k in range(ceil((lo - base) / step),
                                           floor((hi - base) / step) + 1)]
@@ -555,6 +575,7 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
                  and os.environ.get("PIJL_NO_RASTER") != "1")
     rasters = {}
     tile = 128
+    raster_vias = raster_ok and os.environ.get("PIJL_NO_VIA_RASTER") != "1"
 
     def raster_layer(layer):
         found = rasters.get(layer)
@@ -608,6 +629,54 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
                     grid = _mark(sub_along, sub_across, oy0, oy1, ox0, ox1)
             info["tiles"][key] = grid
         return grid[across_i - key[1] * tile, along_i - key[2] * tile]
+
+    def via_pad_blocked(layer, pad, ix, iy):
+        """Raster flag: does any foreign blocker come within spacing of the
+        via pad ``pad`` (offsets) centred on vertex ``(xs[ix], ys[iy])``?"""
+        info = raster_layer(layer)
+        key = ("via", pad, iy // tile, ix // tile)
+        grid = info["tiles"].get(key)
+        if grid is None:
+            ax, ay = info["ax"], info["ay"]
+            j0 = key[2] * tile; j1 = min(j0 + tile, len(ay))
+            i0 = key[3] * tile; i1 = min(i0 + tile, len(ax))
+            sub_x, sub_y = ax[i0:i1], ay[j0:j1]
+            c = info["c"]
+            px0, py0, px1, py1 = pad
+            index = info["index"]
+            if len(index._items) == 0:
+                grid = np.zeros((j1 - j0, i1 - i0), dtype=bool)
+            else:
+                pos = index._positions(sub_x[0] + px0 - c, sub_x[-1] + px1 + c,
+                                       sub_y[0] + py0 - c, sub_y[-1] + py1 + c)
+                pos = pos[info["owners"][pos]]
+                x0, y0, x1, y1 = index._arrays
+                # pad at x overlaps a blocker grown by c: x0-c < x+px1 and x1+c > x+px0
+                grid = _mark_points(sub_x, sub_y,
+                                    x0[pos] - c - px1, x1[pos] + c - px0,
+                                    y0[pos] - c - py1, y1[pos] + c - py0)
+            info["tiles"][key] = grid
+        return grid[iy - key[2] * tile, ix - key[3] * tile]
+
+    def prior_via_clear(layer, geometry, a, b, prior_vias):
+        """The path-dependent part of clear_on_layer alone, for a pad whose
+        static check the raster already passed."""
+        if not any(prior_layer == layer for prior_layer, _raw in prior_vias):
+            return 0
+        own = [raw for terminal in (a, b) if terminal[0] == layer
+               for raw in terminal_rects_at(terminal) if overlap(geometry, raw)]
+        parts = _unexempt_parts(geometry, own)
+        clearance = max(0, round(layers[layer].spacing * unit))
+        for prior_layer, raw in prior_vias:
+            if prior_layer != layer:
+                continue
+            other = (raw[0] - clearance, raw[1] - clearance,
+                     raw[2] + clearance, raw[3] + clearance)
+            if any(raw == own_box and overlap(raw, geometry) for own_box in own):
+                continue
+            if any(overlap(part, other) for part in parts):
+                return None
+        return 0
 
     def terminal_rects_at(terminal):
         cached_terminals = terminal_access_cache.get(terminal)
@@ -668,6 +737,16 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
             if not (lo_x <= geometry[0] < geometry[2] <= hi_x
                     and lo_y <= geometry[1] < geometry[3] <= hi_y):
                 return None
+            if raster_vias:
+                _, _, pxi, pyi = coords[layer]
+                ix, iy = pxi.get(a[1]), pyi.get(a[2])
+                if ix is not None and iy is not None:
+                    pad = (round(x0 * unit), round(y0 * unit),
+                           round(x1 * unit), round(y1 * unit))
+                    if not via_pad_blocked(layer, pad, ix, iy):
+                        if prior_via_clear(layer, geometry, a, b, prior_vias) is None:
+                            return None
+                        continue
             shape_penalty = clear_on_layer(layer, geometry, a, b, via=True, prior_vias=prior_vias)
             if shape_penalty is None:
                 return None
