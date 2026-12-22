@@ -1608,7 +1608,7 @@ def test_magic_node_mapper_uses_exact_gf180_point_layer_and_preserves_partial_fa
     result = route_file(document, pdk, seed=0,
                         gds_output=tmp_path / "inverter.gds",
                         def_output=tmp_path / "inverter.def")
-    real = Path(os.environ["XDG_CACHE_HOME"]) / "extract852b" / "flat_inverter.ext"
+    real = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "extract852b" / "flat_inverter.ext"
     if not real.is_file():
         pytest.skip("developer-only raw Magic transcript is not a test fixture")
     ext = real.read_text()
@@ -2195,7 +2195,7 @@ def test_magic_cached_gf180_nand2_noncentre_supply_source_containment():
     import os, pickle
     from pijl_silicon.extract.magic_nodes import (
         magic_node_points, map_magic_nodes_to_routed_rc, mapping_failures)
-    cache = Path(os.environ["XDG_CACHE_HOME"]) / "extract-ba07/ladder/gf180mcu/nand2"
+    cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "extract-ba07/ladder/gf180mcu/nand2"
     if not cache.is_dir():
         pytest.skip("local committed-observation cache unavailable")
     routed = pickle.loads((cache / "routed.pickle").read_bytes())
