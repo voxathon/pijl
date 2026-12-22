@@ -48,7 +48,7 @@ class _Problem:
     core: tuple[float, float, float, float]
 
 
-def _problem(placement: Placement, max_degree: int) -> _Problem:
+def _problem(placement: Placement, max_degree: int, edge_sites: int = 0) -> _Problem:
     names = [p.cell.name for p in placement.cells]
     index = {name: i for i, name in enumerate(names)}
     widths = np.array([p.cell.width for p in placement.cells], dtype=float)
@@ -76,8 +76,17 @@ def _problem(placement: Placement, max_degree: int) -> _Problem:
         ptr.append(len(nodes))
     rows = tuple(sorted(placement.rows, key=lambda r: r.y))
     sw = placement.site_width
+    # Leave ``edge_sites`` empty sites at both row ends when the row has room:
+    # boundary ports on the left/right die edges need space to via up and
+    # escape, and a cell flush against the halo walls them off.
     rows_x0 = np.array([r.x for r in rows], dtype=float)
     rows_x1 = np.array([r.x + r.count * sw for r in rows], dtype=float)
+    if edge_sites:
+        area = float(np.sum(widths))
+        room = float(np.sum(rows_x1 - rows_x0))
+        keep = min(edge_sites, int(max(0.0, room - area / 0.9) / (2 * sw * max(1, len(rows)))))
+        rows_x0 = rows_x0 + keep * sw
+        rows_x1 = rows_x1 - keep * sw
     rows_y = np.array([r.y for r in rows], dtype=float)
     core = (float(rows_x0.min()), float(rows_y.min()),
             float(rows_x1.max()), float(rows_y.max() + placement.site_height))
@@ -415,10 +424,11 @@ def detailed(problem, row_of, lefts, *, passes=2, window=3, deadline=None):
 def analytic_cells(placement: Placement, *, seed: int = 0, density: float = 1.0,
                    iterations: int = 40, detail_passes: int = 2,
                    max_degree: int = 64, detail_seconds: float | None = 300.0,
+                   edge_sites: int = 4,
                    reporter=None) -> tuple[tuple[PlacedCell, ...], dict]:
     """Place ``placement``'s cells analytically on its own rows and die."""
     started = time.monotonic()
-    problem = _problem(placement, max_degree)
+    problem = _problem(placement, max_degree, edge_sites)
     x, y = global_place(problem, seed=seed, iterations=iterations,
                         density=density, reporter=reporter)
     global_seconds = time.monotonic() - started
@@ -444,6 +454,7 @@ def analytic_cells(placement: Placement, *, seed: int = 0, density: float = 1.0,
         "algorithm": "b2b-quadratic+bisection-spread+abacus+window-reorder",
         "modelled_nets": len(problem.net_ptr) - 1,
         "max_degree": max_degree,
+        "edge_sites": int(round((problem.rows_x0[0] - problem.rows[0].x) / sw)) if problem.rows else 0,
         "global_hpwl_um": _hpwl(problem, x, y) / 2000,
         "legal_hpwl_um": legal_hpwl / 2000,
         "detailed_hpwl_um": final_hpwl / 2000,
