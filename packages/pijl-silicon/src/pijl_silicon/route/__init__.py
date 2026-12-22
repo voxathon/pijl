@@ -1024,6 +1024,9 @@ class _BlockerBuckets:
 
 
 _SEAL_PROBE = 4000  # expansions for the sealed-pocket probe
+# Corridor searches walk adjacent tracks to their targets instead of also
+# trying a long direct edge to every target coordinate from every vertex.
+_TARGET_JUMPS = os.environ.get("PIJL_TARGET_JUMPS") == "1"
 
 
 def _sealed(targets, sources, layers, via_defs, unit, die_area, blockers, access,
@@ -1043,7 +1046,7 @@ def _sealed(targets, sources, layers, via_defs, unit, die_area, blockers, access
         try:
             route_access(a, b, layers, via_defs, unit, die_area, blockers, access,
                          net=net_name, negotiated=False, _cache=cache, region=None,
-                         max_expansions=_SEAL_PROBE, anchors=())
+                         max_expansions=_SEAL_PROBE, anchors=(), target_jumps=_TARGET_JUMPS)
         except ValueError as exc:
             if "budget" not in str(exc):
                 return True
@@ -1638,7 +1641,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                                     negotiated=False, _cache=routing_cache, region=region,
                                     guide=guides.get(net.name) if region is not None else None,
                                     max_expansions=search_budget(region),
-                                    anchors=())
+                                    anchors=(), target_jumps=_TARGET_JUMPS)
                                 trial = list(trial)
                                 tv = [Point(max(a.layer, b.layer), a.x, a.y)
                                       for a, b in zip(trial, trial[1:]) if a.layer != b.layer]

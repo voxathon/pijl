@@ -418,3 +418,17 @@ def test_blocker_buckets_drop_matches_a_rebuild():
         x, y = rng.randrange(-500, 9500), rng.randrange(-500, 9500)
         box = (x, y, x + rng.randrange(1, 3000), y + rng.randrange(1, 3000))
         assert kept.query(box) == fresh.query(box)
+
+
+def test_route_access_without_target_jumps_finds_an_equally_short_path():
+    from pijl_silicon.route.grid import route_access
+    start, end = Point(0, 0, 0), Point(0, 3000, 0)
+    die = (0, 0, 3000, 3000)
+    wall = {0: [(1200, -100, 1800, 100)]}
+
+    def length(path):
+        return sum(abs(b.x - a.x) + abs(b.y - a.y) for a, b in zip(path, path[1:]))
+    jumps, _, _ = route_access((start,), (end,), (H,), {}, 1000, die, wall)
+    walk, _, _ = route_access((start,), (end,), (H,), {}, 1000, die, wall, target_jumps=False)
+    assert walk[0] == start and walk[-1] == end
+    assert length(walk) == length(jumps)

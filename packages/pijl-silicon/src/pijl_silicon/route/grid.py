@@ -215,12 +215,17 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
 
 def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), *,
                  net=None, soft_costs=None, negotiated=False, _cache=None,
-                 region=None, guide=None, max_expansions=None, anchors=None):
+                 region=None, guide=None, max_expansions=None, anchors=None,
+                 target_jumps=True):
     """One shared deterministic A* from every source to every target access.
 
     ``max_expansions`` (optional) gives up after that many settled vertices,
     raising ``ValueError`` like an unreachable target.  ``anchors`` (optional)
-    limits the long direct source edges to those sources.
+    limits the long direct source edges to those sources.  ``target_jumps``
+    False drops the long direct edges toward the targets as well: adjacent
+    track edges reach every target coordinate at the same Manhattan cost,
+    and on a dense die each long edge is a long clearance check made from
+    every visited vertex.
 
     All sources begin with exact zero cost, and the first popped target gives
     the global deterministic optimum over source/target combinations.  The
@@ -253,7 +258,7 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
         # tree vertices sit on tracks and need no long direct edges (each one
         # adds a long clearance check to every expansion).
         anchor_points = tuple(sorted(set(map(_point, anchors)) & set(starts)))
-    terminal_points = targets
+    terminal_points = targets if target_jumps else ()
     lo_x, lo_y, hi_x, hi_y = die
     if not all(lo_x <= p[1] <= hi_x and lo_y <= p[2] <= hi_y
                for p in (*starts, *targets)):
