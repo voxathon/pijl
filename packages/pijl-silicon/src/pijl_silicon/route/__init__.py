@@ -920,8 +920,13 @@ _RIP_LIMIT = 3      # times one net may be ripped up
 _RIP_VICTIMS = 6    # nets ripped per failure
 
 
-def _rip_candidates(area, committed, rip_counts, failing):
-    """Routed nets whose shapes crowd ``area`` most, for local rip-up."""
+def _rip_candidates(area, committed, rip_counts, failing, hot=()):
+    """Routed nets whose shapes crowd ``area`` most, for local rip-up.
+
+    Nets with shapes inside a ``hot`` box (the failing net's pin
+    neighbourhoods) come first: one wire over a pin can seal it while far
+    busier nets elsewhere in the corridor do no harm.
+    """
     x0, y0, x1, y1 = area
     scores = []
     for name, (_routed, added, _length, _vias) in committed.items():
@@ -930,8 +935,11 @@ def _rip_candidates(area, committed, rip_counts, failing):
         hits = sum(1 for _layer, shape in added
                    if shape.x0 < x1 and shape.x1 > x0 and shape.y0 < y1 and shape.y1 > y0)
         if hits:
-            scores.append((-hits, name))
-    return [name for _score, name in sorted(scores)[:_RIP_VICTIMS]]
+            near = sum(1 for _layer, shape in added for hx0, hy0, hx1, hy1 in hot
+                       if shape.x0 < hx1 and shape.x1 > hx0
+                       and shape.y0 < hy1 and shape.y1 > hy0)
+            scores.append((-near, -hits, name))
+    return [item[-1] for item in sorted(scores)[:_RIP_VICTIMS]]
 
 
 def _grow_box(box, points, margin):
@@ -1719,7 +1727,12 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
             if (corridors is not None and rip_events < rip_budget
                     and rip_requests.get(net.name, 0) < _RIP_LIMIT):
                 area = regions[1].bbox if regions[0] is not None else tuple(doc.die_area)
-                victims = _rip_candidates(area, committed, rip_counts, net.name)
+                reach = 2 * max(round(layer.pitch * unit) for layer in layers)
+                hot = [(bx0 - reach, by0 - reach, bx1 + reach, by1 + reach)
+                       for c in ordered
+                       for _layer, (bx0, by0, bx1, by1)
+                       in pin_rects.get(c, top_rects.get(c, ()))]
+                victims = _rip_candidates(area, committed, rip_counts, net.name, hot)
             if victims:
                 rip_events += 1
                 # A net that still fails after clearing its corridor this

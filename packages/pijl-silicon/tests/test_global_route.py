@@ -378,3 +378,14 @@ def test_sealed_probe_tells_a_closed_pocket_from_an_open_one():
     assert not _sealed([Point(0, 0, 0)], [Point(0, 9_000_000, 0)], (H,), {}, 1000, wide,
                        {0: []}, (), "n", None)
     assert route_pkg._SEAL_PROBE < 9_000
+
+
+def test_rip_candidates_put_nets_over_the_failing_pins_first():
+    from pijl_silicon.route import _rip_candidates
+    busy = RouteBox(60, 60, 90, 90, "busy")
+    over_pin = RouteBox(10, 10, 12, 12, "over_pin")
+    committed = {"busy": (None, [(0, busy)] * 5, 0, 0),
+                 "over_pin": (None, [(0, over_pin)], 0, 0)}
+    area = (0, 0, 100, 100)
+    assert _rip_candidates(area, committed, {}, "self")[0] == "busy"
+    assert _rip_candidates(area, committed, {}, "self", [(8, 8, 14, 14)])[0] == "over_pin"
