@@ -963,21 +963,51 @@ class _BlockerBuckets:
         self.seen: dict[int, int] = {}
         # ids of blockers that no longer count (spent pin guards)
         self.retired: set[int] = set() if retired is None else retired
+        # Per-layer insertion serial: query order follows each blocker
+        # list's order even after ``drop`` removed entries from the lists.
+        self.serial: dict[int, int] = {}
 
     def sync(self, blockers):
         from .grid import box as box_of
         cell = self.grid.cell
         for layer, values in blockers.items():
             start = self.seen.get(layer, 0)
+            base = self.serial.get(layer, 0) - start
             for k in range(start, len(values)):
                 obstacle = values[k]
+                key = base + k
                 b = box_of(obstacle)
                 ix0, iy0 = cell(b[0], b[1])
                 ix1, iy1 = cell(b[2], b[3])
                 for ix in range(ix0, ix1 + 1):
                     for iy in range(iy0, iy1 + 1):
-                        self.cells.setdefault((ix, iy), []).append((layer, k, b, obstacle))
+                        self.cells.setdefault((ix, iy), []).append((layer, key, b, obstacle))
+            self.serial[layer] = base + len(values)
             self.seen[layer] = len(values)
+
+    def drop(self, removed, blockers):
+        """Forget ``removed`` (layer -> objects) after the caller took them
+        out of ``blockers``; the same index as rebuilding, without the
+        rebuild (a rebuild per rip-up was a quarter of RV32E route time)."""
+        from .grid import box as box_of
+        cell = self.grid.cell
+        for layer, objects in removed.items():
+            ids = {id(o) for o in objects}
+            touched = set()
+            for obstacle in objects:
+                b = box_of(obstacle)
+                ix0, iy0 = cell(b[0], b[1])
+                ix1, iy1 = cell(b[2], b[3])
+                touched.update((ix, iy) for ix in range(ix0, ix1 + 1)
+                               for iy in range(iy0, iy1 + 1))
+            for key in touched:
+                entries = self.cells.get(key)
+                if entries:
+                    self.cells[key] = [e for e in entries
+                                       if not (e[0] == layer and id(e[3]) in ids)]
+            # The caller synced before removing, so every survivor is
+            # indexed; the serial keeps counting from where it was.
+            self.seen[layer] = len(blockers.get(layer, ()))
 
     def query(self, box):
         x0, y0, x1, y1 = box
@@ -1739,8 +1769,13 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 # many times is blocked by something rip-up cannot move.
                 rip_requests[net.name] = rip_requests.get(net.name, 0) + 1
                 by_net = {n.name: n for n in ordered_nets}
+                buckets.sync(blockers)
                 drop = {id(obj) for name in victims for _layer, obj in committed[name][1]}
-                for layer in {layer for name in victims for layer, _obj in committed[name][1]}:
+                removed: dict[int, list] = {}
+                for name in victims:
+                    for layer, obj in committed[name][1]:
+                        removed.setdefault(layer, []).append(obj)
+                for layer in removed:
                     blockers[layer] = [obj for obj in blockers[layer] if id(obj) not in drop]
                 for name in victims:
                     _routed, _added, length, via_count = committed.pop(name)
@@ -1749,8 +1784,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                     rip_counts[name] = rip_counts.get(name, 0) + 1
                 nets = [item for item in nets if item.name not in victims]
                 rip_counts.setdefault(net.name, 0)
-                # The append-only bucket index no longer matches: rebuild.
-                buckets = _BlockerBuckets(buckets.grid, buckets.retired)
+                buckets.drop(removed, blockers)
                 queue[:0] = [net] + [by_net[name] for name in victims]
                 _slow(net.name, f"ripped {len(victims)}")
                 continue

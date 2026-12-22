@@ -389,3 +389,32 @@ def test_rip_candidates_put_nets_over_the_failing_pins_first():
     area = (0, 0, 100, 100)
     assert _rip_candidates(area, committed, {}, "self")[0] == "busy"
     assert _rip_candidates(area, committed, {}, "self", [(8, 8, 14, 14)])[0] == "over_pin"
+
+
+def test_blocker_buckets_drop_matches_a_rebuild():
+    import random
+    from pijl_silicon.route import _BlockerBuckets
+    from pijl_silicon.route.globalroute import GCellGrid
+    rng = random.Random(3)
+    import numpy as np
+    grid = GCellGrid(0, 0, 10000, 10000, 1000, 1000, 10, 10, np.zeros((9, 10)), np.zeros((10, 9)))
+    shapes = {0: [], 1: []}
+    for k in range(400):
+        x, y = rng.randrange(0, 9000), rng.randrange(0, 9000)
+        shapes[k % 2].append(RouteBox(x, y, x + rng.randrange(1, 2500), y + rng.randrange(1, 300), f"n{k % 7}"))
+    live = {layer: list(v[:300 // 2]) for layer, v in shapes.items()}
+    kept = _BlockerBuckets(grid)
+    kept.sync(live)
+    removed = {layer: [o for o in v if o.net == "n3"] for layer, v in live.items()}
+    for layer in live:
+        live[layer] = [o for o in live[layer] if o.net != "n3"]
+    kept.drop(removed, live)
+    for layer, v in shapes.items():
+        live[layer].extend(v[300 // 2:])
+    kept.sync(live)
+    fresh = _BlockerBuckets(grid)
+    fresh.sync(live)
+    for _ in range(200):
+        x, y = rng.randrange(-500, 9500), rng.randrange(-500, 9500)
+        box = (x, y, x + rng.randrange(1, 3000), y + rng.randrange(1, 3000))
+        assert kept.query(box) == fresh.query(box)
