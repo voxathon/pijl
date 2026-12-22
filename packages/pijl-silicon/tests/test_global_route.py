@@ -1,0 +1,197 @@
+"""GCell global routing and corridor-limited detailed routing (no PDK needed)."""
+from __future__ import annotations
+
+from importlib import import_module
+from pathlib import Path
+import sys
+
+import numpy as np
+import pytest
+
+from pijl_silicon.route import Point, RouteBox, RoutingLayer, route
+from pijl_silicon.route.globalroute import (Corridor, GCellGrid, build_grid,
+                                            global_route, layer_free_tracks)
+from pijl_silicon.route.grid import route_two
+
+sys.path.insert(0, str(Path(__file__).parent))
+from _synthetic_route import placed_def, write_pdk  # noqa: E402
+
+defio = import_module("pijl_silicon.io.def")
+
+H = RoutingLayer("m1", 0, "HORIZONTAL", 1, 0, 0.2, 0)
+V = RoutingLayer("m2", 1, "VERTICAL", 1, 0, 0.2, 0)
+
+
+def test_free_tracks_hand_count():
+    # Tracks at y = 0, 1000, ..., 12000.  A 6 um long obstacle around y=5000
+    # blocks exactly that one track for half of the 12 um GCell.
+    tracks, free = layer_free_tracks(H, 1000, (0, 0, 12000, 12000), 12000,
+                                     np.array([[2000, 4900, 8000, 5100]]))
+    assert tracks.tolist() == list(range(0, 13000, 1000))
+    assert free.shape == (13, 1)
+    assert free[5, 0] == pytest.approx(0.5)
+    assert np.all(np.delete(free[:, 0], 5) == 1.0)
+
+
+def test_free_tracks_apply_spacing_and_width():
+    layer = RoutingLayer("m1", 0, "HORIZONTAL", 1, 0, 0.2, 0.3)
+    # Grown by spacing 300 + half width 100: (4500 - 400, 4700 + 400) holds
+    # tracks 4000? no (4100 > 4000), 5000 yes.  Along X grown by spacing.
+    tracks, free = layer_free_tracks(layer, 1000, (0, 0, 12000, 12000), 12000,
+                                     np.array([[0, 4500, 5700, 4700]]))
+    blocked = [int(t) for t, f in zip(tracks, free[:, 0]) if f < 1]
+    assert blocked == [5000]
+    assert free[5, 0] == pytest.approx(1 - 6000 / 12000)
+
+
+def test_grid_capacities_hand_count():
+    die = (0, 0, 24000, 24000)
+    grid = build_grid(die, (H, V), 1000, {}, tracks_per_gcell=12)
+    assert (grid.nx, grid.ny, grid.gx, grid.gy) == (2, 2, 12000, 12000)
+    # Horizontal tracks y=0..24000: 12 in row 0, 13 in row 1 (the die edge).
+    assert grid.cap_h.tolist() == [[12.0, 13.0]]
+    assert grid.cap_v.tolist() == [[12.0], [13.0]]
+    # A wall across the whole first column on m1 at y=3000 removes one
+    # horizontal track from the row-0 boundary only.
+    blocked = build_grid(die, (H, V), 1000, {0: [RouteBox(0, 2950, 24000, 3050)]},
+                         tracks_per_gcell=12)
+    assert blocked.cap_h.tolist() == [[11.0, 13.0]]
+    assert blocked.cap_v.tolist() == grid.cap_v.tolist()
+
+
+def _grid(nx, ny, cap):
+    return GCellGrid(0, 0, nx * 10, ny * 10, 10, 10, nx, ny,
+                     np.full((nx - 1, ny), float(cap)), np.full((nx, ny - 1), float(cap)))
+
+
+def test_pattern_route_is_manhattan_and_deterministic():
+    grid = _grid(8, 8, 5)
+    nets = {"a": [(5, 5), (65, 45)], "b": [(5, 75), (75, 5), (35, 35)]}
+    first = global_route(grid, nets)
+    second = global_route(grid, nets)
+    assert first.stats["overflow"] == 0
+    assert first.h_edges["a"].size + first.v_edges["a"].size == 6 + 4
+    for name in nets:
+        assert first.h_edges[name].tolist() == second.h_edges[name].tolist()
+        assert first.v_edges[name].tolist() == second.v_edges[name].tolist()
+        assert first.cells[name] == second.cells[name]
+    assert {(0, 0), (6, 4)} <= set(first.cells["a"])
+
+
+def test_negotiation_removes_overflow_by_detouring():
+    # Three parallel nets want the same row; each boundary takes one net.
+    grid = _grid(6, 5, 1)
+    nets = {f"n{i}": [(5, 25), (55, 25)] for i in range(3)}
+    result = global_route(grid, nets)
+    assert result.stats["overflow"] == 0
+    assert result.stats["iterations"] >= 1
+    assert np.all(result.usage_h <= grid.cap_h)
+    rows = {name: {flat % grid.ny for flat in result.h_edges[name].tolist()}
+            for name in nets}
+    assert len({frozenset(r) for r in rows.values()}) == 3
+
+
+def test_unavoidable_overflow_is_reported_not_hidden():
+    grid = _grid(4, 1, 1)
+    result = global_route(grid, {"a": [(5, 5), (35, 5)], "b": [(5, 5), (35, 5)]})
+    assert result.stats["overflow"] == 3
+    assert len(result.overflow_map()["h"]) == 3
+
+
+def test_corridor_contains_widens_and_bbox():
+    grid = _grid(10, 10, 4)
+    corridor = Corridor(grid, frozenset({(2, 2), (3, 2)}))
+    assert corridor.bbox == (20, 20, 40, 30)
+    assert corridor.contains(25, 25) and corridor.contains(39, 29)
+    assert not corridor.contains(45, 25)
+    wide = corridor.widened(1)
+    assert wide.bbox == (10, 10, 50, 40)
+    assert wide.contains(45, 35)
+    assert not corridor.covers_die()
+    assert Corridor(grid, frozenset((x, y) for x in range(10) for y in range(10))).covers_die()
+
+
+def _two_layer_grid():
+    return GCellGrid(0, 0, 6000, 6000, 1000, 1000, 6, 6,
+                     np.zeros((5, 6)), np.zeros((6, 5)))
+
+
+def test_corridor_route_matches_unrestricted_when_path_fits():
+    layers = (H, V)
+    start, end = Point(0, 0, 3000), Point(0, 5000, 3000)
+    obstacle = {0: [(2000, 2900, 3000, 3100)]}
+    free = route_two(start, end, layers, {}, 1000, (0, 0, 6000, 6000), obstacle)
+    grid = _two_layer_grid()
+    corridor = Corridor(grid, frozenset((x, y) for x in range(6) for y in (2, 3, 4)))
+    narrowed = route_two(start, end, layers, {}, 1000, (0, 0, 6000, 6000), obstacle,
+                         region=corridor)
+    assert narrowed == free
+    assert all(corridor.contains(p.x, p.y) for p in narrowed)
+
+
+def test_corridor_route_never_leaves_corridor_and_fails_closed():
+    layer = H
+    start, end = Point(0, 0, 0), Point(0, 3000, 0)
+    die = (0, 0, 3000, 3000)
+    # The only detour around this wall uses row y=1000..; the corridor is
+    # just the first GCell row, so the restricted search must fail, never
+    # step outside, and the unrestricted search still succeeds.
+    wall = {0: [(1200, -100, 1800, 100)]}
+    grid = GCellGrid(0, 0, 3000, 3000, 1000, 1000, 3, 3, np.zeros((2, 3)), np.zeros((3, 2)))
+    row = Corridor(grid, frozenset({(0, 0), (1, 0), (2, 0)}))
+    with pytest.raises(ValueError, match="no obstruction-free route"):
+        route_two(start, end, (layer,), {}, 1000, die, wall, region=row)
+    path = route_two(start, end, (layer,), {}, 1000, die, wall,
+                     region=row.widened(1))
+    assert path[0] == start and path[-1] == end
+    assert all(row.widened(1).contains(p.x, p.y) for p in path)
+
+
+@pytest.fixture(scope="module")
+def synthetic_pdk(tmp_path_factory):
+    return write_pdk(tmp_path_factory.mktemp("synthetic-pdk"))
+
+
+def test_synthetic_design_routes_with_and_without_global_pass(synthetic_pdk):
+    doc = defio.parse(placed_def(4, 4, seed=1, max_fanout=2, reach=2))
+    plain = route(doc, synthetic_pdk)
+    corridor = route(doc, synthetic_pdk, global_route=True)
+    assert corridor.metrics["routed_nets"] == plain.metrics["routed_nets"] == len(doc.nets)
+    assert corridor.metrics["routing_algorithm"].endswith("+gcell-global-v1")
+    assert set(corridor.metrics["phase_seconds"]) == {"setup", "global", "detailed"}
+    assert corridor.metrics["global_route"]["overflow"] == 0
+    assert sum(corridor.metrics["corridor_searches"].values()) > 0
+    # The default stays the legacy router, byte for byte.
+    assert "global_route" not in plain.metrics
+    assert route(doc, synthetic_pdk).json() == plain.json()
+
+
+def test_global_route_env_switch(synthetic_pdk, monkeypatch):
+    doc = defio.parse(placed_def(3, 3, seed=2, max_fanout=2, reach=2))
+    monkeypatch.setenv("PIJL_GLOBAL_ROUTE", "1")
+    assert "global_route" in route(doc, synthetic_pdk).metrics
+    assert "global_route" not in route(doc, synthetic_pdk, global_route=False).metrics
+
+
+def test_multi_pin_branch_off_tree_interior_no_longer_emits_diagonal(synthetic_pdk):
+    # On the untouched router this design failed with "net n63 has a
+    # diagonal route edge": a later branch left the tree away from the last
+    # path point (or from an unused alternate root access).
+    doc = defio.parse(placed_def(10, 10, seed=1, max_fanout=2, reach=2))
+    result = route(doc, synthetic_pdk, global_route=True)
+    assert result.metrics["routed_nets"] == len(doc.nets)
+    for net in result.nets:
+        for a, b in zip(net.points, net.points[1:]):
+            assert a.layer != b.layer or a.x == b.x or a.y == b.y
+
+
+def test_global_only_report_has_timings_and_overflow_map(synthetic_pdk, tmp_path):
+    from pijl_silicon.route import global_route_report
+    doc = defio.parse(placed_def(6, 6, seed=3, max_fanout=2, reach=2))
+    out = tmp_path / "global.json"
+    report = global_route_report(doc, synthetic_pdk, json_output=out)
+    assert out.is_file()
+    assert report["stats"]["nets"] == len(doc.nets)
+    assert set(report["stats"]["seconds"]) == {"pattern", "negotiate", "total"}
+    assert "setup_seconds" in report["stats"]
+    assert set(report["overflow_map"]) == {"h", "v"}

@@ -54,6 +54,12 @@ def _parser() -> argparse.ArgumentParser:
                                  help="write routed DEF here")
             command.add_argument("--gds", dest="gds_output", type=Path,
                                  help="write routed GDS here")
+            command.add_argument("--global-route", action="store_true", default=None,
+                                 help="run the GCell global pass first and limit "
+                                      "detailed routing to each net's corridor")
+            command.add_argument("--global-only", action="store_true",
+                                 help="stop after the global pass; the JSON report "
+                                      "holds timings and the overflow map")
         if name == "extract":
             command.add_argument("--json", dest="json_output", type=Path,
                                  help="write extraction report here (otherwise stdout)")
@@ -311,12 +317,19 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         return 0
     if args.command == "route":
-        from .route import route_file
+        from .route import route_file, global_route_report
         try:
+            if args.global_only:
+                report = global_route_report(_route_input(args.design, pdk, args.seed), pdk,
+                                             json_output=args.json_output)
+                if args.json_output is None:
+                    _emit(json.dumps(report, indent=2, sort_keys=True))
+                return 0
             result = route_file(_route_input(args.design, pdk, args.seed), pdk, seed=args.seed,
                                 def_output=args.def_output,
                                 json_output=args.json_output,
-                                gds_output=args.gds_output)
+                                gds_output=args.gds_output,
+                                global_route=args.global_route)
             if args.json_output is None:
                 _emit(result.json())
         except (OSError, ValueError, KeyError) as exc:

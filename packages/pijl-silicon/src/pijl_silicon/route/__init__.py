@@ -539,6 +539,45 @@ def _serialize_tree(edges: Sequence[tuple[Point, Point]], root: Point) -> list[P
     return out
 
 
+def _axis_jump(a: Point, b: Point) -> bool:
+    """True when ``a -> b`` is a same-layer axis-aligned step."""
+    return a.layer == b.layer and (a.x == b.x or a.y == b.y)
+
+
+def _walk_edges(edges: Sequence[tuple[Point, Point]], root: Point) -> list[Point]:
+    """Walk every distinct edge once (returning through joints) from ``root``.
+
+    Unlike :func:`_serialize_tree` this keeps every edge even when branches
+    overlap and close a cycle, so no via transition can be dropped.
+    """
+    adjacent: dict[Point, list[Point]] = {}
+    for a, b in edges:
+        if a == b:
+            continue
+        adjacent.setdefault(a, []).append(b)
+        adjacent.setdefault(b, []).append(a)
+    for values in adjacent.values():
+        values.sort()
+    used: set[frozenset] = set()
+    out = [root]
+    stack = [(root, iter(adjacent.get(root, ())))]
+    while stack:
+        node, others = stack[-1]
+        for other in others:
+            key = frozenset((node, other))
+            if key in used:
+                continue
+            used.add(key)
+            out.append(other)
+            stack.append((other, iter(adjacent.get(other, ()))))
+            break
+        else:
+            stack.pop()
+            if stack:
+                out.append(stack[-1][0])
+    return out
+
+
 def _route_two(start: Point, end: Point, layers: Sequence[RoutingLayer]) -> tuple[list[Point], list[Point]]:
     path, vias = _orthogonal_path(start, end, layers)
     # Coalesce collinear same-layer runs and remove duplicate points.
@@ -837,6 +876,108 @@ def _seed23_joint_route(doc, pdk, seed: int, layers, via_defs, unit: int,
     return result
 
 
+_GLOBAL_MARGIN = 1
+_GLOBAL_WIDEN = 3
+
+
+def _net_view(blockers, net_name, negotiated):
+    """Per-net copy of the blockers (negotiation drops the net's own shapes)."""
+    if negotiated:
+        return {layer: [b for b in values if getattr(b, "net", None) != net_name]
+                for layer, values in blockers.items()}
+    return {layer: list(values) for layer, values in blockers.items()}
+
+
+def _with_tree_wires(net_blockers, tree_sources, layers, unit, net_name):
+    """Add the current partial tree's own wires as same-net blockers."""
+    expanded = {layer: list(values) for layer, values in net_blockers.items()}
+    for source, prefix in tree_sources.items():
+        for a, b in zip(prefix, prefix[1:]):
+            if a.layer == b.layer and a != b:
+                half = max(1, round(layers[a.layer].width * unit)) / 2
+                expanded.setdefault(a.layer, []).append(RouteBox(
+                    int(round(min(a.x, b.x) - half)), int(round(min(a.y, b.y) - half)),
+                    int(round(max(a.x, b.x) + half)), int(round(max(a.y, b.y) + half)), net_name))
+    return expanded
+
+
+def _clearance_margin(layers, via_defs, unit) -> int:
+    """DBU distance beyond which an obstacle cannot affect a wire or via.
+
+    Any emitted rectangle extends at most half a wire width or one via
+    enclosure from its vertex, and is compared against obstacles grown by
+    the layer spacing.  Twice the sum is a safe bound.
+    """
+    wire = max(max(1, round(l.width * unit)) for l in layers)
+    spacing = max(max(0, round(l.spacing * unit)) for l in layers)
+    via = max((abs(round(v * unit)) for model in via_defs.values()
+               for _name, rect in model.rectangles for v in rect), default=0)
+    return 2 * (wire + spacing + via) + 2
+
+
+def _grow_box(box, points, margin):
+    x0, y0, x1, y1 = box
+    for p in points:
+        x0, y0, x1, y1 = min(x0, p.x), min(y0, p.y), max(x1, p.x), max(y1, p.y)
+    return (x0 - margin, y0 - margin, x1 + margin, y1 + margin)
+
+
+class _BlockerBuckets:
+    """Append-only GCell bucket index over the per-layer blocker lists.
+
+    Routed nets only ever append to ``blockers``; ``sync`` indexes the new
+    tail.  ``query`` returns, per layer and in original list order, every
+    blocker whose rectangle overlaps a DBU box.
+    """
+
+    def __init__(self, grid):
+        self.grid = grid
+        self.cells: dict[tuple[int, int], list] = {}
+        self.seen: dict[int, int] = {}
+
+    def sync(self, blockers):
+        from .grid import box as box_of
+        cell = self.grid.cell
+        for layer, values in blockers.items():
+            start = self.seen.get(layer, 0)
+            for k in range(start, len(values)):
+                obstacle = values[k]
+                b = box_of(obstacle)
+                ix0, iy0 = cell(b[0], b[1])
+                ix1, iy1 = cell(b[2], b[3])
+                for ix in range(ix0, ix1 + 1):
+                    for iy in range(iy0, iy1 + 1):
+                        self.cells.setdefault((ix, iy), []).append((layer, k, b, obstacle))
+            self.seen[layer] = len(values)
+
+    def query(self, box):
+        x0, y0, x1, y1 = box
+        ix0, iy0 = self.grid.cell(x0, y0)
+        ix1, iy1 = self.grid.cell(x1, y1)
+        found: dict[int, dict[int, object]] = {}
+        for ix in range(ix0, ix1 + 1):
+            for iy in range(iy0, iy1 + 1):
+                for layer, k, b, obstacle in self.cells.get((ix, iy), ()):
+                    if b[0] < x1 and b[2] > x0 and b[1] < y1 and b[3] > y0:
+                        found.setdefault(layer, {})[k] = obstacle
+        return {layer: [items[k] for k in sorted(items)] for layer, items in found.items()}
+
+
+def _global_pass(doc, layers, unit, blockers, pin_points):
+    """Build the GCell grid from the static blockers and global-route nets."""
+    from .globalroute import build_grid, global_route as run_global
+    tracks = int(os.environ.get("PIJL_GCELL_TRACKS", "12"))
+    grid = build_grid(tuple(doc.die_area), layers, unit, blockers,
+                      tracks_per_gcell=tracks)
+    terminals = {}
+    for net in doc.nets:
+        points = [(pin_points[c][0].x, pin_points[c][0].y)
+                  for c in net.connections if pin_points.get(c)]
+        if points:
+            terminals[net.name] = points
+    return run_global(grid, terminals)
+
+
 def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, seed: int = 0,
                 constrained: bool = False, seed23_joint: bool = False,
                 net_order: tuple[str, ...] | None = None,
@@ -844,14 +985,24 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 routing_cache: dict | None = None,
                 soft_routes: dict[str, list] | None = None,
                 only_net: str | None = None, source_track_access: bool = False,
-                final_candidates: Sequence[RoutedNet] | None = None) -> RouteResult:
+                final_candidates: Sequence[RoutedNet] | None = None,
+                global_route: bool = False, global_only: bool = False,
+                ) -> RouteResult:
     """Route placed DEF on real LEF tracks, pins, OBS and fixed vias.
 
     Nets are routed in source order.  Every prior net and every non-terminal
     cell rectangle is a spacing-expanded blocker; only the current net's own
     terminal rectangles are whitelisted at its endpoints.  Failure is explicit
     and no partial or electrically shorted route is returned.
+
+    With ``global_route`` a coarse GCell global route (see
+    :mod:`.globalroute`) is computed first and every net's detailed A* is
+    limited to its corridor, widening the corridor and finally dropping it if
+    the restricted search finds nothing.  ``global_only`` stops after the
+    global pass and returns the :class:`~.globalroute.GlobalRoute`.
     """
+    import time as _time
+    phase_start = _time.monotonic()
     if not isinstance(placed, def_io.DEFDocument):
         placed = def_io.read(placed)
     doc = copy.deepcopy(placed)
@@ -924,6 +1075,25 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     total_length = 0
     total_vias = 0
     from .grid import route_two, route_access
+
+    corridors = None
+    corridor_counts = {"corridor": 0, "widened": 0, "die": 0}
+    global_stats = None
+    setup_seconds = _time.monotonic() - phase_start
+    if (global_route or global_only) and final_candidates is None:
+        cached = routing_cache.get("global") if routing_cache is not None else None
+        if cached is None:
+            cached = _global_pass(doc, layers, unit, blockers, pin_points)
+            if routing_cache is not None:
+                routing_cache["global"] = cached
+        if global_only:
+            cached.stats["setup_seconds"] = setup_seconds
+            return cached
+        corridors = cached.corridors(_GLOBAL_MARGIN)
+        global_stats = dict(cached.stats)
+        buckets = _BlockerBuckets(cached.grid)
+        clearance_margin = _clearance_margin(layers, via_defs, unit)
+    detailed_start = _time.monotonic()
 
     if final_candidates is not None:
         # Negotiated convergence is a property of the exact complete
@@ -1042,6 +1212,19 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
             for layer, box in pin_rects.get(connection, top_rects.get(connection, ())):
                 access.append((layer, box))
         start = pin_points[ordered[0]][0]
+        corridor = corridors.get(net.name) if corridors is not None else None
+        regions = ([corridor, corridor.widened(_GLOBAL_WIDEN), None]
+                   if corridor is not None and not corridor.covers_die() else [None])
+        # In corridor mode the A* only ever sees obstacles near the widest
+        # corridor (and this net's terminals): a far obstacle cannot reach any
+        # wire or via whose vertices stay inside it.  The whole-die fallback
+        # below still uses every blocker.
+        base_blockers = blockers
+        if regions[0] is not None:
+            buckets.sync(blockers)
+            base_blockers = buckets.query(_grow_box(
+                regions[1].bbox, [p for c in ordered for p in pin_points[c]],
+                clearance_margin))
         best_net = None
         # Negotiated trees already revisit every attachment in every global
         # iteration.  Re-routing the *entire* tree once for every possible root
@@ -1065,11 +1248,10 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
             if negotiation_costs is not None:
                 tree_sources = {source: [source] for source in pin_points[root]}
             negotiated_edges: list[tuple[Point, Point]] = []
-            net_blockers = ({layer: [b for b in values
-                                  if getattr(b, "net", None) != net.name]
-                         for layer, values in blockers.items()}
-                        if negotiation_costs is not None else
-                        {layer: list(values) for layer, values in blockers.items()})
+            net_blockers = _net_view(base_blockers, net.name, negotiation_costs is not None)
+            # Once a branch needed the whole die its path may leave the
+            # corridor, so later branches of this tree search the whole die.
+            die_only = False
             pending = list(remaining)
             while pending:
                 if negotiation_costs is None:
@@ -1092,14 +1274,8 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 if (not trial_path and not negotiated_edges
                         and negotiation_costs is None):
                     tree_sources = {source: [source] for source in pin_points[root]}
-                expanded_blockers = {layer: list(values) for layer, values in net_blockers.items()}
-                for source, prefix in tree_sources.items():
-                    for a, b in zip(prefix, prefix[1:]):
-                        if a.layer == b.layer and a != b:
-                            half = max(1, round(layers[a.layer].width * unit)) / 2
-                            expanded_blockers.setdefault(a.layer, []).append(RouteBox(
-                                int(round(min(a.x, b.x) - half)), int(round(min(a.y, b.y) - half)),
-                                int(round(max(a.x, b.x) + half)), int(round(max(a.y, b.y) + half)), net.name))
+                expanded_blockers = _with_tree_wires(net_blockers, tree_sources, layers,
+                                                     unit, net.name)
                 sources_to_try = sorted(tree_sources)
                 targets_to_try = list(pin_points[connection])
                 if negotiation_costs is not None:
@@ -1109,47 +1285,94 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                     # made later global iterations fail unpredictably.  Pass
                     # every physical target to the one shared frontier.
                     targets_to_try = sorted(targets_to_try)
-                if negotiation_costs is not None and sources_to_try and targets_to_try:
-                    try:
-                        trial, chosen_source, chosen_target = route_access(
-                            sources_to_try, targets_to_try, layers, via_defs, unit,
-                            doc.die_area, expanded_blockers, access, net=net.name,
-                            negotiated=True,
-                            soft_costs=negotiation_costs.get(net.name),
-                            _cache=routing_cache)
-                        trial = list(trial)
-                        tv = [Point(max(a.layer, b.layer), a.x, a.y)
-                              for a, b in zip(trial, trial[1:]) if a.layer != b.layer]
-                        best = ((sum(abs(b.x - a.x) + abs(b.y - a.y)
-                                     for a, b in zip(trial, trial[1:])), len(tv),
-                                 chosen_target.layer, chosen_target.x, chosen_target.y,
-                                 chosen_source.layer, chosen_source.x, chosen_source.y),
-                                trial, tv)
-                    except ValueError:
-                        pass
-                else:
-                    for source in sources_to_try:
-                        for candidate in targets_to_try:
-                            try:
-                                trial = route_two(source, candidate, layers, via_defs, unit,
-                                                  doc.die_area, expanded_blockers, access, net=net.name,
-                                                  negotiated=False, _cache=routing_cache)
-                            except ValueError:
-                                continue
-                            tv = [Point(max(a.layer, b.layer), a.x, a.y)
-                                  for a, b in zip(trial, trial[1:]) if a.layer != b.layer]
-                            prefix = tree_sources[source]
-                            if trial[0] != source:
-                                continue
+                # Corridor first, then a wider corridor, then the whole die:
+                # the global route only ever narrows the same exact search.
+                for level, region in enumerate([None] if die_only else regions):
+                    if region is None and base_blockers is not blockers:
+                        expanded_blockers = _with_tree_wires(
+                            _net_view(blockers, net.name, negotiation_costs is not None),
+                            tree_sources, layers, unit, net.name)
+                    if negotiation_costs is not None and sources_to_try and targets_to_try:
+                        try:
+                            trial, chosen_source, chosen_target = route_access(
+                                sources_to_try, targets_to_try, layers, via_defs, unit,
+                                doc.die_area, expanded_blockers, access, net=net.name,
+                                negotiated=True,
+                                soft_costs=negotiation_costs.get(net.name),
+                                _cache=routing_cache, region=region)
                             trial = list(trial)
                             tv = [Point(max(a.layer, b.layer), a.x, a.y)
                                   for a, b in zip(trial, trial[1:]) if a.layer != b.layer]
-                            score = (sum(abs(b.x - a.x) + abs(b.y - a.y)
+                            best = ((sum(abs(b.x - a.x) + abs(b.y - a.y)
                                          for a, b in zip(trial, trial[1:])), len(tv),
-                                     candidate.layer, candidate.x, candidate.y,
-                                     source.layer, source.x, source.y)
-                            if best is None or score < best[0]:
-                                best = (score, trial, tv)
+                                     chosen_target.layer, chosen_target.x, chosen_target.y,
+                                     chosen_source.layer, chosen_source.x, chosen_source.y),
+                                    trial, tv)
+                        except ValueError:
+                            pass
+                    elif corridors is not None:
+                        # Global-route mode: one shared multi-source,
+                        # multi-target A* per branch instead of one search per
+                        # source/target pair.  Unreachable pairs no longer
+                        # each flood the search space before failing.
+                        tree_points = set(trial_path)
+                        usable = [source for source in sources_to_try
+                                  if not trial_path or source in tree_points
+                                  or _axis_jump(trial_path[-1], source)]
+                        if usable and targets_to_try:
+                            try:
+                                trial, chosen_source, candidate = route_access(
+                                    usable, targets_to_try, layers, via_defs, unit,
+                                    doc.die_area, expanded_blockers, access, net=net.name,
+                                    negotiated=False, _cache=routing_cache, region=region)
+                                trial = list(trial)
+                                tv = [Point(max(a.layer, b.layer), a.x, a.y)
+                                      for a, b in zip(trial, trial[1:]) if a.layer != b.layer]
+                                best = ((sum(abs(b.x - a.x) + abs(b.y - a.y)
+                                             for a, b in zip(trial, trial[1:])), len(tv),
+                                         candidate.layer, candidate.x, candidate.y,
+                                         chosen_source.layer, chosen_source.x,
+                                         chosen_source.y), trial, tv)
+                            except ValueError:
+                                pass
+                    else:
+                        tree_points = set(trial_path)
+                        for source in sources_to_try:
+                            # An unused alternate access of the root pin is
+                            # not on the tree; starting there would leave a
+                            # jump the connectivity check always rejected.
+                            if (trial_path and source not in tree_points
+                                    and not _axis_jump(trial_path[-1], source)):
+                                continue
+                            for candidate in targets_to_try:
+                                try:
+                                    trial = route_two(source, candidate, layers, via_defs, unit,
+                                                      doc.die_area, expanded_blockers, access, net=net.name,
+                                                      negotiated=False, _cache=routing_cache,
+                                                      region=region)
+                                except ValueError:
+                                    continue
+                                tv = [Point(max(a.layer, b.layer), a.x, a.y)
+                                      for a, b in zip(trial, trial[1:]) if a.layer != b.layer]
+                                prefix = tree_sources[source]
+                                if trial[0] != source:
+                                    continue
+                                trial = list(trial)
+                                tv = [Point(max(a.layer, b.layer), a.x, a.y)
+                                      for a, b in zip(trial, trial[1:]) if a.layer != b.layer]
+                                score = (sum(abs(b.x - a.x) + abs(b.y - a.y)
+                                             for a, b in zip(trial, trial[1:])), len(tv),
+                                         candidate.layer, candidate.x, candidate.y,
+                                         source.layer, source.x, source.y)
+                                if best is None or score < best[0]:
+                                    best = (score, trial, tv)
+                    if best is not None:
+                        if corridors is not None:
+                            corridor_counts[("corridor", "widened", "die")[
+                                level if region is not None else 2]] += 1
+                        if region is None and base_blockers is not blockers:
+                            die_only = True
+                        break
                 if best is None:
                     break
                 if negotiation_costs is not None:
@@ -1161,6 +1384,17 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                         negotiated_edges.extend(zip(best[1], best[1][1:]))
                     tree_sources = {p: [p] for edge in negotiated_edges for p in edge}
                     tree_sources[best[1][-1]] = best[1]
+                elif (trial_path and best[1][0] != trial_path[-1]
+                      and not _axis_jump(trial_path[-1], best[1][0])):
+                    # A branch that leaves the tree away from its last point,
+                    # where plain concatenation would emit a diagonal or
+                    # cross-layer jump (which always failed the connectivity
+                    # check), is walked through the tree joints instead.
+                    # Every case that concatenation already handled keeps
+                    # its historical geometry exactly.
+                    edges = list(zip(trial_path, trial_path[1:]))
+                    edges.extend(zip(best[1], best[1][1:]))
+                    trial_path = _walk_edges(edges, trial_path[0])
                 else:
                     trial_path = _merge_path(trial_path, best[1])
                 trial_vias.extend(best[2])
@@ -1231,10 +1465,19 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                                                 if seed23_joint else
                                                 "obstruction-aware-gridded-astar-v2")},
                          physical_pins)
+    if global_stats is not None:
+        result.metrics["routing_algorithm"] += "+gcell-global-v1"
+        result.metrics["global_route"] = {
+            key: value for key, value in global_stats.items() if key != "history"}
+        result.metrics["corridor_searches"] = dict(corridor_counts)
+        result.metrics["phase_seconds"] = {
+            "setup": setup_seconds,
+            "global": global_stats["seconds"]["total"],
+            "detailed": _time.monotonic() - detailed_start}
     _connectivity(result.nets, pin_points)
     return result
 
-def _route_hard(placed, pdk, *, seed: int = 0) -> RouteResult:
+def _route_hard(placed, pdk, *, seed: int = 0, global_route: bool = False) -> RouteResult:
     """Route in DEF order, retrying only a failed single-cell multi-row case.
 
     A successful single-cell route retains its historical geometry and DEF net
@@ -1244,7 +1487,7 @@ def _route_hard(placed, pdk, *, seed: int = 0) -> RouteResult:
     connectivity checks are relaxed, and a partial route is never returned.
     """
     try:
-        return _route_once(placed, pdk, seed=seed)
+        return _route_once(placed, pdk, seed=seed, global_route=global_route)
     except RouteError as first_error:
         doc = placed if isinstance(placed, def_io.DEFDocument) else def_io.read(placed)
         exact_seed23 = (
@@ -1261,12 +1504,14 @@ def _route_hard(placed, pdk, *, seed: int = 0) -> RouteResult:
         if exact_seed23 and (len(doc.nets) > 2 or str(first_error).startswith(
                 ("net __port/full_adder/1/0 cannot reach ('PIN', 'a')",
                  "net __port/full_adder/2/0 cannot reach ('full_adder/6/5', 'A2')"))):
-            return _route_once(doc, pdk, seed=seed, seed23_joint=True)
+            return _route_once(doc, pdk, seed=seed, seed23_joint=True,
+                               global_route=global_route)
         if (not exact_seed23 and
                 (len(doc.components) != 1 or "cannot reach" not in str(first_error))):
             raise
         try:
-            return _route_once(doc, pdk, seed=seed, constrained=True)
+            return _route_once(doc, pdk, seed=seed, constrained=True,
+                               global_route=global_route)
         except RouteError as retry_error:
             raise RouteError(
                 f"{first_error}; constrained-order retry also failed: {retry_error}"
@@ -1275,7 +1520,7 @@ def _route_hard(placed, pdk, *, seed: int = 0) -> RouteResult:
 
 def route(placed, pdk, *, seed: int = 0, negotiated: bool = False,
           negotiated_force: bool = False, negotiated_iterations: int = 30,
-          negotiation_reporter=None) -> RouteResult:
+          negotiation_reporter=None, global_route: bool | None = None) -> RouteResult:
     """Route hard-first, then negotiate route geometry if necessary.
 
     Existing hard routes are returned unchanged.  If hard routing fails with
@@ -1287,18 +1532,25 @@ def route(placed, pdk, *, seed: int = 0, negotiated: bool = False,
     Input-validation errors (unplaced/invalid DEF) are raised immediately and
     never sent through negotiation.  ``negotiated=True, negotiated_force=True``
     remains an explicit diagnostic that skips only the initial hard attempt.
+
+    ``global_route=True`` (or ``PIJL_GLOBAL_ROUTE=1`` when the argument is
+    left as ``None``) runs the coarse GCell global pass first and limits every
+    detailed search to its net's corridor.  It is opt-in until it has been
+    checked against the slow PDK suite.
     """
+    if global_route is None:
+        global_route = os.environ.get("PIJL_GLOBAL_ROUTE") == "1"
     if negotiated and negotiated_force:
         return _route_negotiated(placed, pdk, seed, negotiated_iterations,
-                                 negotiation_reporter)
+                                 negotiation_reporter, global_route=global_route)
     try:
-        return _route_hard(placed, pdk, seed=seed)
+        return _route_hard(placed, pdk, seed=seed, global_route=global_route)
     except RouteError as original:
         if not _negotiation_eligible(str(original)):
             raise
         try:
             return _route_negotiated(placed, pdk, seed, negotiated_iterations,
-                                     negotiation_reporter)
+                                     negotiation_reporter, global_route=global_route)
         except (RouteError, ValueError) as failure:
             raise RouteError(
                 f"{original}; negotiated route also failed: {failure}"
@@ -1317,7 +1569,7 @@ def _negotiation_eligible(message: str) -> bool:
     ))
 
 
-def _route_negotiated(placed, pdk, seed, iterations, reporter):
+def _route_negotiated(placed, pdk, seed, iterations, reporter, *, global_route=False):
     from .negotiate import negotiate
     doc = placed if isinstance(placed, def_io.DEFDocument) else def_io.read(placed)
     layers = _layer_models(pdk)
@@ -1335,7 +1587,8 @@ def _route_negotiated(placed, pdk, seed, iterations, reporter):
     result = negotiate(doc, pdk, seed, layers, _via_models(pdk, layers),
                        doc.units_per_micron, tuple(doc.die_area),
                        max_iterations=iterations, reporter=reporter,
-                       resume_state=resume_state, source_track_access=True)
+                       resume_state=resume_state, source_track_access=True,
+                       global_route=global_route)
     doc = copy.deepcopy(result.document)
     via_defs = _via_models(pdk, layers)
     for net in result.nets:
@@ -1359,11 +1612,12 @@ def route_file(placed: os.PathLike[str] | str, pdk, *, seed: int = 0,
                json_output: os.PathLike[str] | str | None = None,
                gds_output: os.PathLike[str] | str | None = None,
                negotiated: bool = False, negotiated_iterations: int = 30,
-               negotiation_reporter=None) -> RouteResult:
+               negotiation_reporter=None, global_route: bool | None = None) -> RouteResult:
     """Convenience file adapter used by the CLI owner and integration tests."""
     result = route(placed, pdk, seed=seed, negotiated=negotiated,
                    negotiated_iterations=negotiated_iterations,
-                   negotiation_reporter=negotiation_reporter)
+                   negotiation_reporter=negotiation_reporter,
+                   global_route=global_route)
     if def_output is not None:
         def_io.write(result.document, def_output)
     if gds_output is not None:
@@ -1375,5 +1629,21 @@ def route_file(placed: os.PathLike[str] | str, pdk, *, seed: int = 0,
     return result
 
 
+def global_route_report(placed, pdk, *, json_output=None) -> dict[str, object]:
+    """Run setup plus the GCell global pass only (design note step 6).
+
+    Returns a JSON-ready report with timings, overflow totals and the
+    overflow map; nothing is detailed-routed.
+    """
+    doc = placed if isinstance(placed, def_io.DEFDocument) else def_io.read(placed)
+    result = _route_once(doc, pdk, global_only=True)
+    report = {"design": doc.design, "pdk": pdk.name,
+              "stats": result.stats, "overflow_map": result.overflow_map()}
+    if json_output is not None:
+        Path(json_output).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n",
+                                     encoding="utf-8", newline="\n")
+    return report
+
+
 __all__ = ["RouteError", "RoutingLayer", "Point", "Via", "RoutedNet",
-           "RouteResult", "route", "route_file"]
+           "RouteResult", "route", "route_file", "global_route_report"]
