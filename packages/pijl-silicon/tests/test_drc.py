@@ -2488,9 +2488,14 @@ def test_touching_ok_distinct_paint_tiles_do_not_collapse_into_one_selector():
                                 "mcon": [[1525, 4505, 1695, 4675]]},
         })
     result = drc.check(deck, layers)
-    # The current canonical-only engine intentionally remains RED here: this
-    # test is a source contract, not permission to emit a guessed pair box.
-    assert result["violations"] == []
+    # Same-shape spacing (outline edges searching outward, BOTHCORNERS
+    # extension at convex ends, targets split at MCON paint) now reports the
+    # same five slot findings Magic gives on the cached sky130 inverter.
+    # Before that check existed this control pinned the empty result.
+    assert [v["box"] for v in result["violations"]] == [
+        [1680, 4335, 1895, 4440], [1680, 4475, 1755, 4505],
+        [1680, 4505, 1695, 4580], [1695, 4505, 1755, 4580],
+        [1755, 4335, 1895, 4440]]
 
 
 def test_evidence_only_20261220_forward_corner_source_checkpoint():
