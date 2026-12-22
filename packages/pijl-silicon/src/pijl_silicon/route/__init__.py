@@ -1353,15 +1353,17 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     # Corridor-mode A* budgets (settled vertices): a branch that cannot reach
     # its target otherwise floods its whole region, the die last of all,
     # before rip-up gets a chance.  0 disables a budget.
-    budgets = {"window": 30_000, "corridor": 150_000, "die": 150_000}
+    budgets = {"window": 30_000, "corridor": 150_000, "widened": 60_000, "die": 60_000}
     for key in budgets:
         value = os.environ.get(f"PIJL_SEARCH_BUDGET_{key.upper()}")
         if value is not None:
             budgets[key] = int(value)
 
     def search_budget(region):
+        # Uses the current net's ``regions`` (bound when called).
         kind = ("die" if region is None else
-                "window" if not hasattr(region, "cells") else "corridor")
+                "window" if not hasattr(region, "cells") else
+                "corridor" if region is regions[0] else "widened")
         return budgets[kind] or None
     committed: dict[str, tuple[RoutedNet, list, int, int]] = {}
     rip_counts: dict[str, int] = {}
