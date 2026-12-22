@@ -55,6 +55,9 @@ class GCellGrid:
     cap_h: np.ndarray
     cap_v: np.ndarray
     layer_cap: Mapping[int, np.ndarray] = field(default_factory=dict)
+    # Per routing layer: (track centres, free fraction per track per GCell
+    # along the layer's preferred axis), for track assignment.
+    layer_free: Mapping[int, tuple] = field(default_factory=dict)
 
     def cell(self, x: int, y: int) -> tuple[int, int]:
         ix = (x - self.x0) // self.gx
@@ -92,6 +95,30 @@ def _ranges(starts: np.ndarray, counts: np.ndarray):
     return owner, starts[owner] + offset
 
 
+def _union_blocked(blocked, track, col, lo, hi, n_along, span) -> None:
+    """Add the *union* length of intervals ``[lo, hi)`` to ``blocked[track, col]``.
+
+    Several obstacles often shadow the same stretch of one track (a pin and
+    the obstruction under it, or a duplicated blocker).  Summing their lengths
+    counted that stretch twice and could zero a half-free track, so overlaps
+    are merged per (track, GCell) first.
+    """
+    if not track.size:
+        return
+    key = track.astype(np.int64) * n_along + col.astype(np.int64)
+    order = np.lexsort((lo, key))
+    key, lo, hi = key[order], lo[order], hi[order]
+    # Offset each (track, GCell) group so one running maximum never leaks
+    # across groups: every value in a later group exceeds every earlier one.
+    offset = key * (2 * span + 2)
+    shifted_hi = hi - lo.min() + offset
+    shifted_lo = lo - lo.min() + offset
+    reach = np.maximum.accumulate(shifted_hi)
+    previous = np.concatenate(([np.iinfo(np.int64).min], reach[:-1]))
+    new = np.maximum(0, shifted_hi - np.maximum(shifted_lo, previous))
+    np.add.at(blocked, (key // n_along, key % n_along), new.astype(np.float64))
+
+
 def layer_free_tracks(layer, unit: int, grid_box, gcell: int, boxes: np.ndarray):
     """Free fraction of every track of one layer in every GCell along it.
 
@@ -99,7 +126,7 @@ def layer_free_tracks(layer, unit: int, grid_box, gcell: int, boxes: np.ndarray)
     coordinates on the cross axis and ``free[t, c]`` is the unblocked
     fraction of track ``t`` inside along-axis GCell ``c``.  A track is
     blocked wherever a minimum-width wire on it would come within the
-    layer's spacing of an obstacle.  Overlapping obstacles saturate at 0.
+    layer's spacing of an obstacle.  Overlapping obstacles count once (interval union per track and GCell).
     """
     x0, y0, x1, y1 = grid_box
     horizontal = layer.direction == "HORIZONTAL"
@@ -133,10 +160,11 @@ def layer_free_tracks(layer, unit: int, grid_box, gcell: int, boxes: np.ndarray)
             g0 = (a_lo - along_lo) // gcell
             g1 = np.minimum((a_hi - 1 - along_lo) // gcell, n_along - 1)
             box_of, col = _ranges(g0, g1 - g0 + 1)
-            length = (np.minimum(a_hi[box_of], edges[col + 1])
-                      - np.maximum(a_lo[box_of], edges[col])).astype(np.float64)
+            lo = np.maximum(a_lo[box_of], edges[col]).astype(np.int64)
+            hi = np.minimum(a_hi[box_of], edges[col + 1]).astype(np.int64)
             pair_of, track = _ranges(t_lo[box_of], (t_hi - t_lo)[box_of])
-            np.add.at(blocked, (track, col[pair_of]), length[pair_of])
+            _union_blocked(blocked, track, col[pair_of], lo[pair_of], hi[pair_of],
+                           n_along, int(along_hi - along_lo) + 1)
     with np.errstate(divide="ignore", invalid="ignore"):
         free = np.clip(1.0 - blocked / np.where(col_len > 0, col_len, 1.0), 0.0, 1.0)
     return tracks, free
@@ -163,6 +191,7 @@ def build_grid(die, layers: Sequence, unit: int, blockers, *,
     cap_h = np.zeros((max(0, nx - 1), ny), dtype=np.float64)
     cap_v = np.zeros((nx, max(0, ny - 1)), dtype=np.float64)
     layer_cap = {}
+    layer_free = {}
     getter = blockers.get if hasattr(blockers, "get") else (lambda *_: ())
     for layer in layers:
         horizontal_layer = layer.direction == "HORIZONTAL"
@@ -170,6 +199,7 @@ def build_grid(die, layers: Sequence, unit: int, blockers, *,
         gcell = gx if horizontal_layer else gy
         tracks, free = layer_free_tracks(layer, unit, (lo_x, lo_y, hi_x, hi_y),
                                          gcell, boxes)
+        layer_free[layer.index] = (tracks, free)
         n_cross = ny if horizontal_layer else nx
         g_cross = gy if horizontal_layer else gx
         cross_lo = lo_y if horizontal_layer else lo_x
@@ -188,7 +218,8 @@ def build_grid(die, layers: Sequence, unit: int, blockers, *,
             if cap.shape == cap_v.shape:
                 cap_v += cap
         layer_cap[layer.index] = cap
-    return GCellGrid(lo_x, lo_y, hi_x, hi_y, gx, gy, nx, ny, cap_h, cap_v, layer_cap)
+    return GCellGrid(lo_x, lo_y, hi_x, hi_y, gx, gy, nx, ny, cap_h, cap_v, layer_cap,
+                     layer_free)
 
 
 # ---------------------------------------------------------------------------
@@ -420,12 +451,18 @@ class _Router:
 def global_route(grid: GCellGrid, nets: Mapping[str, Sequence[tuple[int, int]]], *,
                  max_iterations: int = 20, present_factor: float = 0.5,
                  present_growth: float = 1.5, history_factor: float = 1.0,
-                 maze_margin: int = 3) -> GlobalRoute:
+                 maze_margin: int = 3, stall_iterations: int = 3,
+                 max_seconds: float | None = None, reporter=None) -> GlobalRoute:
     """Route every net on the GCell graph with PathFinder negotiation.
 
     ``nets`` maps a net name to its terminal points in DBU.  Nets are routed
     shortest bounding box first, in name order on ties, so the result is
     deterministic for identical inputs.
+
+    Negotiation reroutes only the two-pin segments that cross an overflowing
+    boundary (a supply tree keeps every other branch), stops after
+    ``stall_iterations`` rounds without a new best overflow, and stops early
+    once ``max_seconds`` is spent.  ``reporter`` receives one dict per round.
     """
     started = time.monotonic()
     router = _Router(grid, present_factor=present_factor, history_factor=history_factor)
@@ -448,51 +485,71 @@ def global_route(grid: GCellGrid, nets: Mapping[str, Sequence[tuple[int, int]]],
                        for i, j in _mst(terminals[name])] for name in order}
     h_edges: dict[str, np.ndarray] = {}
     v_edges: dict[str, np.ndarray] = {}
+    seg_routes: dict[str, list] = {}
     empty = np.zeros(0, dtype=np.int64)
 
-    def commit(name, hs, vs):
+    def commit(name):
+        hs = [e for sh, _ in seg_routes[name] for e in sh]
+        vs = [e for _, sv in seg_routes[name] for e in sv]
         h = np.unique(np.asarray(hs, dtype=np.int64)) if hs else empty
         v = np.unique(np.asarray(vs, dtype=np.int64)) if vs else empty
         h_edges[name], v_edges[name] = h, v
         router.add(h, v, 1)
 
     for name in order:
-        hs, vs = [], []
-        for a, b in segments[name]:
-            sh, sv = router.pattern(a, b)
-            hs.extend(sh)
-            vs.extend(sv)
-        commit(name, hs, vs)
+        seg_routes[name] = [tuple(map(list, router.pattern(a, b)))
+                            for a, b in segments[name]]
+        commit(name)
     pattern_done = time.monotonic()
 
     history = []
     iterations = 0
+    best = None
+    stalled = 0
+    stop_reason = "max_iterations"
     for iteration in range(max_iterations):
         over_h = np.maximum(0.0, router.usage_h - grid.cap_h)
         over_v = np.maximum(0.0, router.usage_v - grid.cap_v)
         total = float(over_h.sum() + over_v.sum())
-        history.append({"iteration": iteration, "overflow": total,
-                        "max_overflow": float(max(over_h.max(initial=0),
-                                                  over_v.max(initial=0)))})
+        entry = {"iteration": iteration, "overflow": total,
+                 "max_overflow": float(max(over_h.max(initial=0), over_v.max(initial=0))),
+                 "elapsed": time.monotonic() - started}
+        history.append(entry)
         if total == 0:
+            stop_reason = "converged"
+            break
+        if best is None or total < best:
+            best, stalled = total, 0
+        else:
+            stalled += 1
+            if stalled >= stall_iterations:
+                stop_reason = "stalled"
+                break
+        if max_seconds is not None and time.monotonic() - started > max_seconds:
+            stop_reason = "time"
             break
         iterations += 1
         router.hist_h += history_factor * over_h
         router.hist_v += history_factor * over_v
-        hot_h = np.flatnonzero(over_h.reshape(-1) > 0)
-        hot_v = np.flatnonzero(over_v.reshape(-1) > 0)
-        victims = [name for name in order
-                   if (h_edges[name].size and np.isin(h_edges[name], hot_h).any())
-                   or (v_edges[name].size and np.isin(v_edges[name], hot_v).any())]
+        hot_h = set(np.flatnonzero(over_h.reshape(-1) > 0).tolist())
+        hot_v = set(np.flatnonzero(over_v.reshape(-1) > 0).tolist())
         margin = maze_margin + iteration
-        for name in victims:
+        rerouted = 0
+        for name in order:
+            if not (any(e in hot_h for e in h_edges[name].tolist())
+                    or any(e in hot_v for e in v_edges[name].tolist())):
+                continue
             router.add(h_edges[name], v_edges[name], -1)
-            hs, vs = [], []
-            for a, b in segments[name]:
-                sh, sv = router.maze(a, b, margin)
-                hs.extend(sh)
-                vs.extend(sv)
-            commit(name, hs, vs)
+            routes = seg_routes[name]
+            for k, (a, b) in enumerate(segments[name]):
+                sh, sv = routes[k]
+                if any(e in hot_h for e in sh) or any(e in hot_v for e in sv):
+                    routes[k] = tuple(map(list, router.maze(a, b, margin)))
+                    rerouted += 1
+            commit(name)
+        entry["rerouted_segments"] = rerouted
+        if reporter is not None:
+            reporter(dict(entry))
         router.pf *= present_growth
 
     over_h = np.maximum(0.0, router.usage_h - grid.cap_h)
@@ -515,6 +572,7 @@ def global_route(grid: GCellGrid, nets: Mapping[str, Sequence[tuple[int, int]]],
         "nets": len(order),
         "segments": sum(len(s) for s in segments.values()),
         "iterations": iterations,
+        "stop": stop_reason,
         "overflow": float(over_h.sum() + over_v.sum()),
         "overflowed_edges": int((over_h > 0).sum() + (over_v > 0).sum()),
         "max_overflow": float(max(over_h.max(initial=0), over_v.max(initial=0))),

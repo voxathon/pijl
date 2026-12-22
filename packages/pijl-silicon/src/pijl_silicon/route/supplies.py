@@ -127,11 +127,11 @@ def reject_supply_shorts(document, macros, layers, *, cache=None):
     """Fail closed on physical overlap between distinct supply net classes."""
     from .geometry import macro_geometry
     geometry = macro_geometry(document, macros, {layer.name: layer.index for layer in layers})
-    if cache is not None:
-        nets = {terminal: net.name for net in cache["nets"].values()
-                for terminal in net.connections}
-    else:
-        nets = {terminal: net.name for net in document.nets for terminal in net.connections}
+    # Read each DEF net view's name once: the view re-parses it per access,
+    # which made large supply nets quadratic here.
+    views = cache["nets"].values() if cache is not None else document.nets
+    nets = {terminal: name for net in views for name in (net.name,)
+            for terminal in net.connections}
     components = {component.name: component for component in document.components}
     macro_pins = {(name, pin.name): pin for name, macro in macros.items()
                   for pin in macro.pins}
