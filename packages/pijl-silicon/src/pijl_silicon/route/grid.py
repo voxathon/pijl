@@ -568,19 +568,42 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
         rasters[layer] = found
         return found
 
+    def terminal_rects_at(terminal):
+        cached_terminals = terminal_access_cache.get(terminal)
+        if cached_terminals is None:
+            layer = terminal[0]
+            cached_terminals = tuple(raw for l, raw in access
+                if (l == layer and raw[0] <= terminal[1] <= raw[2]
+                    and raw[1] <= terminal[2] <= raw[3]))
+            terminal_access_cache[terminal] = cached_terminals
+        return cached_terminals
+
     def edge_clear(a, b):
         if raster_ok and a[0] == b[0]:
             grids = raster(a[0])
             if grids:
                 _, _, xi, yi = coords[a[0]]
+                blocked = None
                 if a[2] == b[2]:
                     i, k = sorted((xi[a[1]], xi[b[1]]))
-                    if k == i + 1 and not grids[0][yi[a[2]], i]:
-                        return 0
+                    if k == i + 1:
+                        blocked = grids[0][yi[a[2]], i]
                 elif a[1] == b[1]:
                     i, k = sorted((yi[a[2]], yi[b[2]]))
-                    if k == i + 1 and not grids[1][xi[a[1]], i]:
+                    if k == i + 1:
+                        blocked = grids[1][xi[a[1]], i]
+                if blocked is not None:
+                    if not blocked:
                         return 0
+                    # With no terminal rectangle at either end there is no
+                    # exemption, so the exact check sees the same full wire
+                    # against the same foreign blockers: also blocked.
+                    # A wire touching DIEAREA is clipped there, so it too
+                    # takes the exact path.
+                    if not (terminal_rects_at(a) or terminal_rects_at(b)
+                            or a[1] in (lo_x, hi_x) or b[1] in (lo_x, hi_x)
+                            or a[2] in (lo_y, hi_y) or b[2] in (lo_y, hi_y)):
+                        return None
         geometry = wire_box(a, b)
         return clear_on_layer(a[0], geometry, a, b)
 
