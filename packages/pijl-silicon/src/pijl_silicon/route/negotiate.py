@@ -438,13 +438,14 @@ def _candidate(net, points, via_defs, layers):
 def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
               reporter=None, history_factor=3.0, present_growth=1.4,
               physical_history_limit=None, resume_state=None,
-              state_reporter=None, source_track_access=False):
+              state_reporter=None, source_track_access=False,
+              checkpoint_dir=None):
     """All-net rip-up/reroute using the complete production terminal model."""
     from . import _route_once, _path_geometry, RouteError
     if max_iterations < 1 or max_iterations > 1000:
         raise RouteError("negotiated iterations must be between 1 and 1000")
     import copy
-    import pickle
+    from . import checkpoint as _checkpoint
     axes = _track_axes(layers, unit, die)
     history = {}
     report = []
@@ -458,33 +459,62 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
     previous_routes = {}
     congested = set()
     start_iteration = 0
+    start_iteration = 0
+    resume_next_index = None
+    checkpoint_identity = None
     if resume_state is not None:
-        # Resume the algorithm, not merely its reported overuse.  Every input
-        # to the next deterministic rip-up decision and A* cost is restored;
-        # static geometry caches are deliberately rebuilt from this PDK/doc.
         state = copy.deepcopy(resume_state)
-        if isinstance(state, dict) and "format" not in state:
+        if not isinstance(state, dict) or state.get("format") != _checkpoint.CHECKPOINT_FORMAT:
             raise RouteError("negotiated resume state does not match this route")
-        identity = (doc.design, seed, unit, tuple(die), tuple(axes))
-        if state.get("format") != 1 or state.get("identity") != identity:
+        try:
+            checkpoint_identity = _checkpoint.identity_for(
+                doc, pdk, seed, layers, via_defs, unit, die, history_factor,
+                present_growth, physical_history_limit, source_track_access)
+        except Exception as exc:
+            raise RouteError("negotiated resume state does not match this route") from exc
+        if state.get("identity") != checkpoint_identity:
             raise RouteError("negotiated resume state does not match this route")
-        start_iteration = state["next_iteration"]
+        payload = state.get("payload")
+        if not isinstance(payload, dict):
+            raise RouteError("negotiated resume state does not match this route")
+        try:
+            decoded = _checkpoint.decode_payload(payload)
+        except Exception as exc:
+            raise RouteError("negotiated resume state does not match this route") from exc
+        start_iteration = decoded["iteration"]
+        resume_next_index = decoded["next_net_index"]
         if not 0 <= start_iteration <= max_iterations:
             raise RouteError("negotiated resume iteration is outside the requested bound")
-        history = state["history"]
-        report = state["report"]
-        physical_counts = state["physical_counts"]
+        if not 0 <= resume_next_index <= len(doc.nets):
+            raise RouteError("negotiated resume net index is outside the requested bound")
+        # Per-net checkpoints save the *in-progress* iteration: its report
+        # entry is not yet appended, so report has start_iteration entries
+        # only when the checkpoint is at an iteration boundary; mid-iteration
+        # checkpoints also have exactly start_iteration entries (the entry
+        # for the in-progress iteration is appended at its end).  Both are
+        # accepted; a longer report means the state came from a later run.
+        if len(decoded["report"]) > start_iteration:
+            raise RouteError("negotiated resume state does not match this route")
+        history = decoded["history"]
+        report = decoded["report"]
+        physical_counts = decoded["physical_counts"]
         physical_history = PhysicalHistory(physical_counts)
-        present_factor = state["present_factor"]
-        previous = state["previous"]
-        previous_resources = state["previous_resources"]
-        retained_resources = state["retained_resources"]
-        previous_routes = state["previous_routes"]
-        congested = state["congested"]
+        present_factor = decoded["present_factor"]
+        previous = decoded["previous"]
+        previous_resources = decoded["previous_resources"]
+        retained_resources = decoded["retained_resources"]
+        previous_routes = decoded["previous_routes"]
+        congested = decoded["congested"]
+    if checkpoint_dir is not None and checkpoint_identity is None:
+        checkpoint_identity = _checkpoint.identity_for(
+            doc, pdk, seed, layers, via_defs, unit, die, history_factor,
+            present_growth, physical_history_limit, source_track_access)
     # A separate immutable static blocker cache is built by the production
     # path.  The supplied cache is local to this negotiation and deterministic.
     cache = {"blockers": (), "indices": None, "clear": {}}
     for iteration in range(start_iteration, max_iterations):
+        pending_next_index = resume_next_index if iteration == start_iteration else None
+        resume_next_index = None
         physical_present.present_factor = present_factor
         physical_present.update(previous)
         costs = {}
@@ -509,8 +539,27 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
         candidates = []
         resources = {}
         shapes_by_net = {}
+        if pending_next_index:
+            # previous* maps already hold every net processed before the
+            # checkpoint; rebuild iteration locals from them and skip ahead.
+            for _name in [n.name for n in doc.nets[:pending_next_index]]:
+                if _name in previous_routes:
+                    candidates.append(previous_routes[_name])
+                    # Routed nets carry fresh resources; retained nets kept
+                    # the previous iteration's retained snapshot.
+                    resources[_name] = (previous_resources[_name]
+                                        if _name in previous_resources
+                                        else retained_resources[_name])
+                    shapes_by_net[_name] = previous[_name]
+            occupancy = defaultdict(set)
+            for _name, _vals in previous_resources.items():
+                for _r in _vals:
+                    occupancy[_r].add(_name)
+            physical_present.update(previous)
         net_start = __import__("time").monotonic()
         for net_index, net in enumerate(doc.nets, 1):
+            if pending_next_index is not None and net_index <= pending_next_index:
+                continue
             if iteration and net.name not in congested:
                 chosen = previous_routes[net.name]
                 candidates = [x for x in candidates if x.name != net.name] + [chosen]
@@ -572,6 +621,16 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
             if iteration:
                 for resource in resources[net.name]:
                     occupancy[resource].add(net.name)
+            if checkpoint_dir is not None and checkpoint_identity is not None:
+                try:
+                    _checkpoint.save_per_net_checkpoint(
+                        checkpoint_dir, checkpoint_identity, doc, iteration,
+                        net_index, candidates, resources, shapes_by_net,
+                        previous, previous_resources, previous_routes, history,
+                        physical_counts, present_factor, report, congested,
+                        retained_resources)
+                except Exception as exc:
+                    raise RouteError(f"negotiated checkpoint write failed: {exc}") from exc
         candidates.sort(key=lambda n: next(i for i,x in enumerate(doc.nets)
                                            if x.name == n.name))
         # Retained nets do not rebuild previous_resources above; snapshot the
@@ -633,36 +692,23 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
             if excess:
                 history[resource] = history.get(resource, 0) + history_factor * excess
         present_factor *= present_growth
-        checkpoint = __import__("os").environ.get("PIJL_NEGOTIATION_STATE")
-        if state_reporter is not None or checkpoint:
-            resume_payload = copy.deepcopy({
-                "format": 1,
-                "identity": (doc.design, seed, unit, tuple(die), tuple(axes)),
-                "next_iteration": iteration + 1,
-                "history": history,
-                "report": report,
-                "physical_counts": physical_counts,
-                "present_factor": present_factor,
-                "previous": previous,
-                "previous_resources": previous_resources,
-                "retained_resources": retained_resources,
-                "previous_routes": previous_routes,
-                "congested": congested,
-            })
-            if state_reporter is not None:
-                state_reporter(resume_payload)
-            # Optional machine-owned durable continuation, used by the real
-            # convergence runner.  Atomic replacement prevents a shell timeout
-            # from leaving a partially serialized resume point.
-            if checkpoint:
-                from pathlib import Path
-                destination = Path(checkpoint)
-                temporary = destination.with_name(destination.name + ".tmp")
-                with temporary.open("wb") as stream:
-                    pickle.dump(resume_payload, stream, protocol=5)
-                    stream.flush()
-                    __import__("os").fsync(stream.fileno())
-                __import__("os").replace(temporary, destination)
+        if state_reporter is not None:
+            state_reporter(copy.deepcopy({
+                "format": _checkpoint.CHECKPOINT_FORMAT,
+                "identity": _checkpoint.identity_for(
+                    doc, pdk, seed, layers, via_defs, unit, die, history_factor,
+                    present_growth, physical_history_limit, source_track_access),
+                "payload": _checkpoint.encode_payload({
+                    "iteration": iteration + 1, "next_net_index": 0,
+                    "history": history, "report": report,
+                    "physical_counts": physical_counts,
+                    "present_factor": present_factor, "previous": previous,
+                    "previous_resources": previous_resources,
+                    "retained_resources": retained_resources,
+                    "iteration_start_resources": retained_resources,
+                    "previous_routes": previous_routes,
+                    "congested": congested}),
+            }))
     raise RouteError("negotiated congestion did not converge; iterations="
                      + repr(report))
 

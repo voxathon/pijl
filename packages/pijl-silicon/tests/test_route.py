@@ -1735,60 +1735,174 @@ def test_split_axis_binary_search_matches_sorted_reference():
         assert _split_axis(low, high, axes) == expected
 
 
+
+def _checkpoint_context(design_name, seed=0, design_file=None):
+    from pijl_silicon.place import place
+    from pijl_silicon.route import _layer_models, _via_models
+    from pijl_silicon.route.supplies import explicit_supply_nets, reject_supply_shorts
+    silicon_pdk = pdk.load("gf180mcu")
+    design = json.loads((Path(__file__).parents[1] / (design_file or f"designs/{design_name}/v2/gf180mcu.json")).read_text())
+    placed = place(silicon_pdk, design, seed=seed, iterations=0).def_document()
+    layers = _layer_models(silicon_pdk)
+    doc = explicit_supply_nets(placed, _macro_geometry_of(silicon_pdk), layers)
+    reject_supply_shorts(doc, _macro_geometry_of(silicon_pdk), layers)
+    return silicon_pdk, doc, layers, _via_models(silicon_pdk, layers)
+
+
+def _macro_geometry_of(silicon_pdk):
+    from pijl_silicon.route import _macro_geometry
+    return _macro_geometry(silicon_pdk)
+
 def test_negotiated_resume_state_restores_complete_deterministic_inputs():
     """A saved state carries costs, rip-up sets and geometry, not just metrics."""
     silicon_pdk = pdk.load("gf180mcu")
     from pijl_silicon.route.negotiate import PhysicalHistory
-
-    saved = {}
     from pijl_silicon.place import place
     from pijl_silicon.route import _layer_models, _via_models
-    from pijl_silicon.route.negotiate import _track_axes, negotiate
+    from pijl_silicon.route.negotiate import negotiate
     layers = _layer_models(silicon_pdk)
     design = json.loads((Path(__file__).parents[1] / "designs/inverter/v2/gf180mcu.json").read_text())
     placed = place(silicon_pdk, design, seed=23, iterations=0).def_document()
     vias = _via_models(silicon_pdk, layers)
     unit = placed.units_per_micron
-    axes = _track_axes(layers, unit, tuple(placed.die_area))
-
-    def capture(state):
-        saved.update(state)
-
-    # A zero-iteration resume is rejected rather than silently restarting.
-    state = {"format": 1,
-             "identity": (placed.design, 23, unit, tuple(placed.die_area), tuple(axes)),
-             "next_iteration": 1}
-    with pytest.raises(RouteError, match="resume iteration"):
+    # Legacy pickle-era format-1 state is rejected rather than guessed at.
+    with pytest.raises(RouteError, match="does not match"):
         negotiate(placed, silicon_pdk, 23, layers, vias, unit,
                   tuple(placed.die_area), max_iterations=1,
-                  resume_state={**state, "next_iteration": 2})
+                  resume_state={"format": 1, "identity": (placed.design, 23),
+                                "next_iteration": 1})
     with pytest.raises(RouteError, match="does not match"):
         negotiate(placed, silicon_pdk, 24, layers, vias, unit,
-                  tuple(placed.die_area), max_iterations=1, resume_state=state)
+                  tuple(placed.die_area), max_iterations=1, resume_state={})
     assert PhysicalHistory({}).cost(0, (0, 0, 1, 1), 1, 1) == 0
 
 
 def test_negotiation_file_checkpoint_runs_without_python_reporter(tmp_path, monkeypatch):
-    """The production environment hook writes a complete state on its own."""
-    import pickle
+    """The checkpoint directory hook writes JSON state without a reporter."""
     from pijl_silicon.place import place
     from pijl_silicon.route import route
-
     silicon_pdk = pdk.load("gf180mcu")
     design = json.loads((Path(__file__).parents[1] / "designs/half_adder/v2/gf180mcu.json").read_text())
     placed = place(silicon_pdk, design, seed=23, iterations=0).def_document()
-    state = tmp_path / "negotiated.pkl"
-    monkeypatch.setenv("PIJL_NEGOTIATION_STATE", str(state))
+    monkeypatch.setenv("PIJL_NEGOTIATION_CHECKPOINT_DIR", str(tmp_path))
     with pytest.raises(RouteError, match="did not converge"):
         route(placed, silicon_pdk, seed=23, negotiated=True,
               negotiated_force=True, negotiated_iterations=1)
-    with state.open("rb") as stream:
-        saved = pickle.load(stream)
-    assert saved["format"] == 1
-    assert saved["next_iteration"] == 1
-    assert saved["previous_routes"]
-    assert saved["congested"]
-    assert saved["report"][0]["iteration"] == 1
+    files = sorted(tmp_path.iterdir())
+    assert files and all(f.suffix == ".json" for f in files)
+    envelope = json.loads(files[0].read_text())
+    assert envelope["format"] == 2
+    assert envelope["payload"]["iteration"] == 0
+    assert envelope["payload"]["previous_routes"]
+
+
+def test_checkpoint_per_net_resume_is_deterministic_and_skips_completed_nets(tmp_path):
+    """A bounded first run checkpoints; a second run resumes past it identically.
+
+    Uses the proven GF180_PLACED two-net slice, which converges in iteration
+    0 with zero overuse.  The first process is bounded to one iteration and
+    checkpoints after every net; the second resumes from that checkpoint and
+    reproduces the exact uninterrupted candidate geometry.
+    """
+    from pijl_silicon.route import _layer_models, _via_models
+    from pijl_silicon.route import checkpoint as _checkpoint
+    from pijl_silicon.route.negotiate import negotiate
+    silicon_pdk = pdk.load("gf180mcu")
+    placed = defio.parse(GF180_PLACED)
+    layers = _layer_models(silicon_pdk)
+    from pijl_silicon.route import _macro_geometry
+    from pijl_silicon.route.supplies import explicit_supply_nets, reject_supply_shorts
+    doc = explicit_supply_nets(placed, _macro_geometry(silicon_pdk), layers)
+    reject_supply_shorts(doc, _macro_geometry(silicon_pdk), layers)
+    vias = _via_models(silicon_pdk, layers)
+    unit = doc.units_per_micron
+    die = tuple(doc.die_area)
+    key = _checkpoint.identity_for(doc, silicon_pdk, 0, layers, vias, unit, die, 3.0, 1.4, None, True)
+    reference = negotiate(doc, silicon_pdk, 0, layers, vias, unit, die,
+                          max_iterations=30, source_track_access=True)
+    assert len(reference.nets) == len(doc.nets)
+    assert reference.history[0]["overuse"] == 0
+    # First (bounded) process writes a checkpoint after every net of iter 0.
+    negotiate(doc, silicon_pdk, 0, layers, vias, unit, die,
+              max_iterations=1, source_track_access=True,
+              checkpoint_dir=str(tmp_path))
+    path = _checkpoint.checkpoint_path(tmp_path, key)
+    assert path.exists() and path.suffix == ".json"
+    envelope = _checkpoint.load_checkpoint(tmp_path, key, doc=doc, layers=layers,
+                                           via_defs=vias, unit=unit, die=die)
+    state = _checkpoint.decode_payload(envelope["payload"])
+    assert state["iteration"] == 0
+    assert state["next_net_index"] == len(doc.nets)
+    assert set(state["previous_routes"]) == {n.name for n in doc.nets}
+    # Second process resumes from the checkpoint: every net of iteration 0
+    # is restored from the checkpoint, then the same final gate runs.
+    resumed = negotiate(doc, silicon_pdk, 0, layers, vias, unit, die,
+                        max_iterations=30, source_track_access=True,
+                        resume_state=_checkpoint.load_checkpoint(tmp_path, key),
+                        checkpoint_dir=str(tmp_path))
+    assert [(n.name, n.points, n.vias) for n in resumed.nets] == \
+           [(n.name, n.points, n.vias) for n in reference.nets]
+    assert resumed.history == reference.history and resumed.total_length == reference.total_length
+
+
+def test_checkpoint_is_fail_closed_on_corruption_and_wrong_identity(tmp_path):
+    """Corrupt bytes, a flipped payload, or another seed must never resume."""
+    from pijl_silicon.route import _layer_models, _via_models
+    from pijl_silicon.route import checkpoint as _checkpoint
+    from pijl_silicon.route.negotiate import negotiate
+    silicon_pdk = pdk.load("gf180mcu")
+    placed = defio.parse(GF180_PLACED)
+    layers = _layer_models(silicon_pdk)
+    from pijl_silicon.route import _macro_geometry
+    from pijl_silicon.route.supplies import explicit_supply_nets, reject_supply_shorts
+    doc = explicit_supply_nets(placed, _macro_geometry(silicon_pdk), layers)
+    reject_supply_shorts(doc, _macro_geometry(silicon_pdk), layers)
+    vias = _via_models(silicon_pdk, layers)
+    unit = doc.units_per_micron
+    die = tuple(doc.die_area)
+    key = _checkpoint.identity_for(doc, silicon_pdk, 0, layers, vias, unit, die, 3.0, 1.4, None, True)
+    negotiate(doc, silicon_pdk, 0, layers, vias, unit, die,
+              max_iterations=1, source_track_access=True, checkpoint_dir=str(tmp_path))
+    path = _checkpoint.checkpoint_path(tmp_path, key)
+    original = path.read_bytes()
+    # Truncated / non-JSON file.
+    path.write_bytes(original[:len(original) // 2])
+    with pytest.raises(RouteError, match="checkpoint"):
+        _checkpoint.load_checkpoint(tmp_path, key)
+    # Tampered payload with the original checksum.
+    envelope = json.loads(original)
+    envelope["payload"]["present_factor"] = 999.0
+    path.write_bytes(json.dumps(envelope).encode())
+    with pytest.raises(RouteError, match="checkpoint"):
+        _checkpoint.load_checkpoint(tmp_path, key)
+    # Wrong identity (different seed) for the intact file: negotiate() must
+    # reject the checkpoint when it was computed for another seed.
+    path.write_bytes(original)
+    other = _checkpoint.identity_for(doc, silicon_pdk, 24, layers, vias, unit, die, 3.0, 1.4, None, True)
+    assert _checkpoint.load_checkpoint(tmp_path, other) is None  # no file for that key
+    with pytest.raises(RouteError, match="does not match"):
+        negotiate(doc, silicon_pdk, 24, layers, vias, unit, die,
+                  max_iterations=1, resume_state=_checkpoint.load_checkpoint(tmp_path, key))
+    # Legacy pickle-shaped state is rejected by negotiate, not guessed at.
+    with pytest.raises(RouteError, match="does not match"):
+        negotiate(doc, silicon_pdk, 0, layers, vias, unit, die,
+                  max_iterations=1, resume_state={"format": 1, "identity": None})
+
+
+def test_checkpoint_dir_env_writes_json_only(tmp_path, monkeypatch):
+    """The public route() hook persists JSON checkpoints and resumes from them."""
+    from pijl_silicon.route import route
+    silicon_pdk = pdk.load("gf180mcu")
+    placed = defio.parse(GF180_PLACED)
+    monkeypatch.setenv("PIJL_NEGOTIATION_CHECKPOINT_DIR", str(tmp_path))
+    first = route(placed, silicon_pdk, seed=0, negotiated=True,
+                  negotiated_force=True, negotiated_iterations=2)
+    files = sorted(tmp_path.iterdir())
+    assert files and all(f.suffix == ".json" for f in files)
+    second = route(placed, silicon_pdk, seed=0, negotiated=True,
+                   negotiated_force=True, negotiated_iterations=2)
+    assert [(n.name, n.points, n.vias) for n in first.nets] == \
+           [(n.name, n.points, n.vias) for n in second.nets]
 
 
 def test_negotiation_wire_and_via_pad_share_one_physical_conflict_layer():
