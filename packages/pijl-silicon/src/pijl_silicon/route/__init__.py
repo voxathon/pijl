@@ -1032,6 +1032,13 @@ _BUDGET_PER_STEP = 400  # minimum search expansions per track step of a branch
 _NEGOTIATE = os.environ.get("PIJL_NEGOTIATE", "1") != "0"
 _NEG_COST = int(os.environ.get("PIJL_NEG_COST", "20"))
 _NEG_TRIES = 2      # negotiated attempts per net
+# A priced search pays for every crossing it considers, so it settles more
+# vertices than a hard one before reaching its target.
+_NEG_BUDGET = int(os.environ.get("PIJL_NEG_BUDGET", "4"))
+
+
+def _scaled(budget, factor):
+    return None if budget is None else budget * factor
 # Corridor searches walk adjacent tracks to their targets instead of also
 # trying a long direct edge to every target coordinate from every vertex.
 _TARGET_JUMPS = os.environ.get("PIJL_TARGET_JUMPS") == "1"
@@ -1737,8 +1744,9 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                                     doc.die_area, expanded_blockers, access, net=net.name,
                                     negotiated=False, _cache=routing_cache, region=region,
                                     guide=guides.get(net.name) if region is not None else None,
-                                    max_expansions=search_budget(region, usable,
-                                                                 targets_to_try),
+                                    max_expansions=_scaled(search_budget(
+                                        region, usable, targets_to_try),
+                                        _NEG_BUDGET if soft_costs is not None else 1),
                                     anchors=(), target_jumps=_TARGET_JUMPS,
                                     soft_costs=soft_costs)
                                 trial = list(trial)
