@@ -1814,7 +1814,14 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                     tree_sources = {p: [p] for edge in negotiated_edges for p in edge}
                     tree_sources[best[1][-1]] = best[1]
                 elif (trial_path and best[1][0] != trial_path[-1]
-                      and not _axis_jump(trial_path[-1], best[1][0])):
+                      and (not _axis_jump(trial_path[-1], best[1][0])
+                           or (corridors is not None and best[1][0] in set(trial_path)))):
+                    # Corridor mode also walks an axis-aligned join: the
+                    # straight concatenation became a wire on the joint's
+                    # layer that no search had checked, and on RV32E-sized
+                    # trees it crossed earlier nets (a real short in the
+                    # DEF).  A join at an alternate access of the root pin,
+                    # off the tree, still concatenates inside the pin.
                     # A branch that leaves the tree away from its last point,
                     # where plain concatenation would emit a diagonal or
                     # cross-layer jump (which always failed the connectivity
