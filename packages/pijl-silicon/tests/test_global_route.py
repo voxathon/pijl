@@ -191,6 +191,23 @@ def test_corridor_route_never_leaves_corridor_and_fails_closed():
     assert all(row.widened(1).contains(p.x, p.y) for p in path)
 
 
+def test_search_budget_and_window_limit_the_search():
+    from pijl_silicon.route.globalroute import Window
+    from pijl_silicon.route.grid import route_access
+    start, end = Point(0, 0, 0), Point(0, 3000, 0)
+    die = (0, 0, 3000, 3000)
+    wall = {0: [(1200, -100, 1800, 100)]}
+    with pytest.raises(ValueError, match="search budget"):
+        route_access((start,), (end,), (H,), {}, 1000, die, wall, max_expansions=2)
+    path, _, _ = route_access((start,), (end,), (H,), {}, 1000, die, wall)
+    assert path[-1] == end
+    # A window around the straight line excludes the only detour.
+    narrow = Window(None, (0, -100, 3000, 100))
+    with pytest.raises(ValueError):
+        route_access((start,), (end,), (H,), {}, 1000, die, wall, region=narrow)
+    assert narrow.contains(1500, 0) and not narrow.contains(1500, 1000)
+
+
 @pytest.fixture(scope="module")
 def synthetic_pdk(tmp_path_factory):
     return write_pdk(tmp_path_factory.mktemp("synthetic-pdk"))
@@ -271,6 +288,11 @@ def test_rip_candidates_pick_most_crowding_nets_under_limit():
 
 def test_local_rip_up_rescues_a_net_the_plain_corridor_router_cannot_reach(synthetic_pdk, monkeypatch):
     from pijl_silicon import route as route_pkg
+    # This case needs rip-up under the legacy net order (small-nets-first
+    # routes it directly, and so do pin guards), so pin that order and turn
+    # the guards off.
+    monkeypatch.setenv("PIJL_CORRIDOR_ORDER", "legacy")
+    monkeypatch.setenv("PIJL_PIN_GUARDS", "0")
     doc = defio.parse(placed_def(14, 14, seed=1, max_fanout=2, reach=2))
     result = route_pkg._route_hard(doc, synthetic_pdk, global_route=True)
     assert result.metrics["routed_nets"] == len(doc.nets)
@@ -278,3 +300,196 @@ def test_local_rip_up_rescues_a_net_the_plain_corridor_router_cannot_reach(synth
     monkeypatch.setattr(route_pkg, "_rip_candidates", lambda *a, **k: [])
     with pytest.raises(route_pkg.RouteError, match="cannot reach"):
         route_pkg._route_hard(doc, synthetic_pdk, global_route=True)
+
+
+def test_loose_grid_obstacle_index_matches_brute_force():
+    """Large blocker sets use the loose grid; output must equal a full scan."""
+    from pijl_silicon.route.grid import _ObstacleIndex, box
+    rng = np.random.default_rng(5)
+    obstacles = []
+    for i in range(6000):
+        x, y = (int(v) for v in rng.integers(-50000, 50000, 2))
+        roll = rng.random()
+        w = (int(rng.integers(1, 300)) if roll < .8 else int(rng.integers(300, 20000))
+             if roll < .97 else int(rng.integers(20000, 200000)))
+        h = int(rng.integers(1, 300)) if rng.random() < .9 else int(rng.integers(300, 30000))
+        obstacles.append((x, y, x + w, y + h, i))
+    index = _ObstacleIndex(obstacles)
+    for _ in range(150):
+        lo, ylo = (int(v) for v in rng.integers(-60000, 60000, 2))
+        hi = lo + int(rng.choice([10, 500, 5000, 80000]))
+        yhi = ylo + int(rng.choice([10, 500, 5000, 80000]))
+        expected = [item for _, item in index._items
+                    if box(item)[0] < hi and box(item)[2] > lo
+                    and box(item)[1] < yhi and box(item)[3] > ylo]
+        assert index.candidates_2d(lo, hi, ylo, yhi) == expected
+
+
+def test_raster_edge_marks_match_brute_force():
+    from pijl_silicon.route.grid import _mark
+    rng = np.random.default_rng(11)
+    along = np.sort(rng.choice(np.arange(0, 5000, 7), 60, replace=False)).astype(float)
+    across = np.sort(rng.choice(np.arange(0, 5000, 11), 40, replace=False)).astype(float)
+    a0 = rng.uniform(-200, 5000, 80); a1 = a0 + rng.uniform(1, 900, 80)
+    c0 = rng.uniform(-200, 5000, 80); c1 = c0 + rng.uniform(1, 900, 80)
+    got = _mark(along, across, a0, a1, c0, c1)
+    for t, y in enumerate(across):
+        for i in range(len(along) - 1):
+            hit = np.any((along[i] < a1) & (along[i + 1] > a0) & (c0 < y) & (y < c1))
+            assert got[t, i] == hit, (t, i)
+
+
+def test_small_nets_first_routes_the_rip_up_case_directly(synthetic_pdk, monkeypatch):
+    from pijl_silicon import route as route_pkg
+    monkeypatch.delenv("PIJL_CORRIDOR_ORDER", raising=False)
+    doc = defio.parse(placed_def(14, 14, seed=1, max_fanout=2, reach=2))
+    result = route_pkg._route_hard(doc, synthetic_pdk, global_route=True)
+    assert result.metrics["routed_nets"] == len(doc.nets)
+
+
+def test_pin_guards_reserve_a_via_per_pin(synthetic_pdk, monkeypatch):
+    from pijl_silicon import route as route_pkg
+    monkeypatch.delenv("PIJL_PIN_GUARDS", raising=False)  # on by default
+    doc = defio.parse(placed_def(8, 8, seed=1, max_fanout=2, reach=2))
+    result = route_pkg.route(doc, synthetic_pdk, global_route=True)
+    assert result.metrics["routed_nets"] == len(doc.nets)
+    assert result.metrics["global_route"]["pin_guards"] > 0
+    # each routed net hands its own guards back
+    assert result.metrics["pin_guard_use"]["spent"] > 0
+    monkeypatch.setenv("PIJL_PIN_GUARDS", "0")
+    doc = defio.parse(placed_def(8, 8, seed=1, max_fanout=2, reach=2))
+    off = route_pkg.route(doc, synthetic_pdk, global_route=True)
+    assert off.metrics["routed_nets"] == len(doc.nets)
+    assert "pin_guards" not in off.metrics["global_route"]
+
+
+def test_sealed_probe_tells_a_closed_pocket_from_an_open_one():
+    from pijl_silicon.route import _sealed
+    die = (0, 0, 10000, 1000)
+    inside, far = Point(0, 2000, 0), Point(0, 8000, 0)
+    walls = {0: [(1500, -100, 1600, 1100), (3400, -100, 3500, 1100)]}
+    # the pocket between the two walls fills before the budget runs out
+    assert _sealed([inside], [far], (H,), {}, 1000, die, walls, (), "n", None)
+    assert _sealed([far], [inside], (H,), {}, 1000, die, walls, (), "n", None)
+    assert not _sealed([inside], [far], (H,), {}, 1000, die, {0: []}, (), "n", None)
+    # running out of budget proves nothing
+    from pijl_silicon import route as route_pkg
+    wide = (0, 0, 10_000_000, 1000)
+    assert not _sealed([Point(0, 0, 0)], [Point(0, 9_000_000, 0)], (H,), {}, 1000, wide,
+                       {0: []}, (), "n", None)
+    assert route_pkg._SEAL_PROBE < 9_000
+
+
+def test_rip_candidates_put_nets_over_the_failing_pins_first():
+    from pijl_silicon.route import _rip_candidates
+    busy = RouteBox(60, 60, 90, 90, "busy")
+    over_pin = RouteBox(10, 10, 12, 12, "over_pin")
+    committed = {"busy": (None, [(0, busy)] * 5, 0, 0),
+                 "over_pin": (None, [(0, over_pin)], 0, 0)}
+    area = (0, 0, 100, 100)
+    assert _rip_candidates(area, committed, {}, "self")[0] == "busy"
+    assert _rip_candidates(area, committed, {}, "self", [(8, 8, 14, 14)])[0] == "over_pin"
+
+
+def test_blocker_buckets_drop_matches_a_rebuild():
+    import random
+    from pijl_silicon.route import _BlockerBuckets
+    from pijl_silicon.route.globalroute import GCellGrid
+    rng = random.Random(3)
+    import numpy as np
+    grid = GCellGrid(0, 0, 10000, 10000, 1000, 1000, 10, 10, np.zeros((9, 10)), np.zeros((10, 9)))
+    shapes = {0: [], 1: []}
+    for k in range(400):
+        x, y = rng.randrange(0, 9000), rng.randrange(0, 9000)
+        shapes[k % 2].append(RouteBox(x, y, x + rng.randrange(1, 2500), y + rng.randrange(1, 300), f"n{k % 7}"))
+    live = {layer: list(v[:300 // 2]) for layer, v in shapes.items()}
+    kept = _BlockerBuckets(grid)
+    kept.sync(live)
+    removed = {layer: [o for o in v if o.net == "n3"] for layer, v in live.items()}
+    for layer in live:
+        live[layer] = [o for o in live[layer] if o.net != "n3"]
+    kept.drop(removed, live)
+    for layer, v in shapes.items():
+        live[layer].extend(v[300 // 2:])
+    kept.sync(live)
+    fresh = _BlockerBuckets(grid)
+    fresh.sync(live)
+    for _ in range(200):
+        x, y = rng.randrange(-500, 9500), rng.randrange(-500, 9500)
+        box = (x, y, x + rng.randrange(1, 3000), y + rng.randrange(1, 3000))
+        assert kept.query(box) == fresh.query(box)
+
+
+def test_route_access_without_target_jumps_finds_an_equally_short_path():
+    from pijl_silicon.route.grid import route_access
+    start, end = Point(0, 0, 0), Point(0, 3000, 0)
+    die = (0, 0, 3000, 3000)
+    wall = {0: [(1200, -100, 1800, 100)]}
+
+    def length(path):
+        return sum(abs(b.x - a.x) + abs(b.y - a.y) for a, b in zip(path, path[1:]))
+    jumps, _, _ = route_access((start,), (end,), (H,), {}, 1000, die, wall)
+    walk, _, _ = route_access((start,), (end,), (H,), {}, 1000, die, wall, target_jumps=False)
+    assert walk[0] == start and walk[-1] == end
+    assert length(walk) == length(jumps)
+
+
+def test_mark_points_matches_brute_force():
+    import random
+    import numpy as np
+    from pijl_silicon.route.grid import _mark_points
+    rng = random.Random(5)
+    xs = np.array(sorted(rng.sample(range(0, 2000, 7), 40)), dtype=float)
+    ys = np.array(sorted(rng.sample(range(0, 2000, 11), 30)), dtype=float)
+    rects = []
+    for _ in range(25):
+        x, y = rng.randrange(-100, 2000), rng.randrange(-100, 2000)
+        rects.append((x, x + rng.randrange(0, 300), y, y + rng.randrange(0, 300)))
+    a = np.array(rects, dtype=float)
+    got = _mark_points(xs, ys, a[:, 0], a[:, 1], a[:, 2], a[:, 3])
+    for j, y in enumerate(ys):
+        for i, x in enumerate(xs):
+            want = any(x0 < x < x1 and y0 < y < y1 for x0, x1, y0, y1 in rects)
+            assert got[j, i] == want
+
+
+def test_via_raster_keeps_the_exact_geometry(synthetic_pdk, monkeypatch):
+    from pijl_silicon import route as route_pkg
+    doc = defio.parse(placed_def(8, 8, seed=2, max_fanout=3, reach=2))
+    monkeypatch.setenv("PIJL_NO_VIA_RASTER", "1")
+    exact = route_pkg.route(doc, synthetic_pdk, global_route=True)
+    monkeypatch.delenv("PIJL_NO_VIA_RASTER")
+    fast = route_pkg.route(doc, synthetic_pdk, global_route=True)
+    assert [(n.name, n.points, n.vias) for n in fast.nets] == \
+        [(n.name, n.points, n.vias) for n in exact.nets]
+
+
+def _foreign_centreline_touches(result):
+    """Pairs of same-layer path segments of different nets that touch: each
+    one is a short in the emitted DEF."""
+    import numpy as np
+    segments = {}
+    for k, net in enumerate(result.nets):
+        for a, b in zip(net.points, net.points[1:]):
+            if a.layer == b.layer and a != b:
+                segments.setdefault(a.layer, []).append(
+                    (min(a.x, b.x), min(a.y, b.y), max(a.x, b.x), max(a.y, b.y), k))
+    count = 0
+    for items in segments.values():
+        s = np.asarray(items, dtype=np.int64)
+        touch = ((np.maximum(s[:, None, 0], s[None, :, 0]) <= np.minimum(s[:, None, 2], s[None, :, 2]))
+                 & (np.maximum(s[:, None, 1], s[None, :, 1]) <= np.minimum(s[:, None, 3], s[None, :, 3]))
+                 & (s[:, None, 4] != s[None, :, 4]))
+        count += int(touch.sum()) // 2
+    return count
+
+
+def test_corridor_tree_joins_never_add_unchecked_wires(synthetic_pdk):
+    from pijl_silicon import route as route_pkg
+    # Joining a branch at an axis-aligned tree point used to concatenate a
+    # straight wire on the joint's layer that no search had checked; on this
+    # case three of them crossed other nets.
+    doc = defio.parse(placed_def(10, 10, seed=1, max_fanout=3, reach=2))
+    result = route_pkg.route(doc, synthetic_pdk, global_route=True)
+    assert result.metrics["routed_nets"] == len(doc.nets)
+    assert _foreign_centreline_touches(result) == 0

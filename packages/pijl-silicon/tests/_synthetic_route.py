@@ -113,6 +113,47 @@ MACRO SYN_INV
       RECT 0.14 0.60 0.42 3.30 ;
   END
 END SYN_INV
+MACRO SYN_INVP
+  CLASS CORE ;
+  ORIGIN 0 0 ;
+  SIZE 2.24 BY 3.92 ;
+  PIN A
+    DIRECTION INPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal1 ;
+        RECT 0.70 1.26 0.98 2.10 ;
+    END
+  END A
+  PIN Y
+    DIRECTION OUTPUT ;
+    USE SIGNAL ;
+    PORT
+      LAYER Metal1 ;
+        RECT 1.26 1.26 1.54 2.10 ;
+    END
+  END Y
+  PIN VDD
+    DIRECTION INOUT ;
+    USE POWER ;
+    PORT
+      LAYER Metal1 ;
+        RECT 0.00 3.62 2.24 3.92 ;
+    END
+  END VDD
+  PIN VSS
+    DIRECTION INOUT ;
+    USE GROUND ;
+    PORT
+      LAYER Metal1 ;
+        RECT 0.00 0.00 2.24 0.30 ;
+    END
+  END VSS
+  OBS
+    LAYER Metal1 ;
+      RECT 0.14 0.60 0.42 3.30 ;
+  END
+END SYN_INVP
 END LIBRARY
 """
 
@@ -132,15 +173,25 @@ def write_pdk(directory: Path) -> SimpleNamespace:
 
 
 def placed_def(rows: int, cols: int, *, seed: int = 0, long_fraction: float = 0.05,
-               max_fanout: int = 3, reach: int = 3) -> str:
-    """A rows x cols grid of SYN_INV with mostly local, some long nets."""
+               max_fanout: int = 3, reach: int = 3, supplies: bool = False) -> str:
+    """A rows x cols grid of SYN_INV with mostly local, some long nets.
+
+    ``supplies`` uses SYN_INVP (real VDD/VSS rail pins) in N/FS rows, so the
+    router sees standard-cell supply nets.
+    """
     rng = random.Random(seed)
     names = {(r, c): f"u_{r}_{c}" for r in range(rows) for c in range(cols)}
     lines = ["VERSION 5.8 ;", "DESIGN synthetic ;", f"UNITS DISTANCE MICRONS {UNIT} ;",
              f"DIEAREA ( 0 0 ) ( {cols * SLOT_W + CELL_W} {rows * CELL_H} ) ;",
              f"COMPONENTS {rows * cols} ;"]
     for (r, c), name in names.items():
-        lines.append(f"- {name} SYN_INV + PLACED ( {c * SLOT_W + CELL_W // 2} {r * CELL_H} ) N ;")
+        if supplies:
+            flip = r % 2 == 1
+            y = (r + 1) * CELL_H if flip else r * CELL_H
+            lines.append(f"- {name} SYN_INVP + PLACED ( {c * SLOT_W + CELL_W // 2} {y} ) "
+                         f"{'FS' if flip else 'N'} ;")
+        else:
+            lines.append(f"- {name} SYN_INV + PLACED ( {c * SLOT_W + CELL_W // 2} {r * CELL_H} ) N ;")
     lines.append("END COMPONENTS")
     free_inputs = set(names)
     nets = []
