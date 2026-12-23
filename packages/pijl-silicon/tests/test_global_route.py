@@ -462,3 +462,34 @@ def test_via_raster_keeps_the_exact_geometry(synthetic_pdk, monkeypatch):
     fast = route_pkg.route(doc, synthetic_pdk, global_route=True)
     assert [(n.name, n.points, n.vias) for n in fast.nets] == \
         [(n.name, n.points, n.vias) for n in exact.nets]
+
+
+def _foreign_centreline_touches(result):
+    """Pairs of same-layer path segments of different nets that touch: each
+    one is a short in the emitted DEF."""
+    import numpy as np
+    segments = {}
+    for k, net in enumerate(result.nets):
+        for a, b in zip(net.points, net.points[1:]):
+            if a.layer == b.layer and a != b:
+                segments.setdefault(a.layer, []).append(
+                    (min(a.x, b.x), min(a.y, b.y), max(a.x, b.x), max(a.y, b.y), k))
+    count = 0
+    for items in segments.values():
+        s = np.asarray(items, dtype=np.int64)
+        touch = ((np.maximum(s[:, None, 0], s[None, :, 0]) <= np.minimum(s[:, None, 2], s[None, :, 2]))
+                 & (np.maximum(s[:, None, 1], s[None, :, 1]) <= np.minimum(s[:, None, 3], s[None, :, 3]))
+                 & (s[:, None, 4] != s[None, :, 4]))
+        count += int(touch.sum()) // 2
+    return count
+
+
+def test_corridor_tree_joins_never_add_unchecked_wires(synthetic_pdk):
+    from pijl_silicon import route as route_pkg
+    # Joining a branch at an axis-aligned tree point used to concatenate a
+    # straight wire on the joint's layer that no search had checked; on this
+    # case three of them crossed other nets.
+    doc = defio.parse(placed_def(10, 10, seed=1, max_fanout=3, reach=2))
+    result = route_pkg.route(doc, synthetic_pdk, global_route=True)
+    assert result.metrics["routed_nets"] == len(doc.nets)
+    assert _foreign_centreline_touches(result) == 0
