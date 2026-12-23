@@ -1063,12 +1063,13 @@ def _sealed(targets, sources, layers, via_defs, unit, die_area, blockers, access
     return False
 
 
-def _soften(base_blockers, rippable, cost_of):
+def _soften(base_blockers, shape_net, may_rip, cost_of):
     """Copy of ``base_blockers`` whose rippable routed shapes are soft.
 
-    ``rippable`` maps ``id(shape)`` to its net; each such shape becomes a soft
-    RouteBox priced by ``cost_of(net)`` through the returned cost map.  All
-    other shapes (pins, obstructions, the power grid, guards) stay hard.
+    ``shape_net`` maps ``id(shape)`` of every committed routed shape to its
+    net; a shape whose net passes ``may_rip`` becomes a soft RouteBox priced
+    by ``cost_of(net)`` through the returned cost map.  All other shapes
+    (pins, obstructions, the power grid, guards) stay hard.
     """
     from .grid import box as box_of
     soft_costs: dict = {}
@@ -1076,8 +1077,8 @@ def _soften(base_blockers, rippable, cost_of):
     for layer, values in base_blockers.items():
         out = []
         for obstacle in values:
-            owner = rippable.get(id(obstacle))
-            if owner is None:
+            owner = shape_net.get(id(obstacle))
+            if owner is None or not may_rip(owner):
                 out.append(obstacle)
                 continue
             raw = tuple(box_of(obstacle))
@@ -1604,10 +1605,11 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         soft_costs = None
         if net.name in soft_nets:
             neg_stats["attempts"] += 1
-            rippable = {key: owner for key, owner in shape_net.items()
-                        if owner != net.name and rip_counts.get(owner, 0) < _RIP_LIMIT}
+            this_net = net.name
             base_blockers, soft_costs = _soften(
-                base_blockers, rippable,
+                base_blockers, shape_net,
+                lambda owner: (owner != this_net
+                               and rip_counts.get(owner, 0) < _RIP_LIMIT),
                 lambda owner: neg_unit * (1 + 2 * pushed.get(owner, 0)))
         best_net = None
         fast_failed = False
