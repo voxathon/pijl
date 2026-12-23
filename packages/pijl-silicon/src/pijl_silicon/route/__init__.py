@@ -1325,17 +1325,30 @@ def _route_negotiated(placed, pdk, seed, iterations, reporter):
     doc = explicit_supply_nets(doc, _macro_geometry(pdk), layers)
     reject_supply_shorts(doc, _macro_geometry(pdk), layers)
     import os
-    import pickle
-    resume_path = os.environ.get("PIJL_NEGOTIATION_RESUME")
+    from . import checkpoint as _checkpoint
+    checkpoint_dir = os.environ.get("PIJL_NEGOTIATION_CHECKPOINT_DIR") or None
     resume_state = None
+    resume_path = os.environ.get("PIJL_NEGOTIATION_RESUME")
     if resume_path:
-        from pathlib import Path
-        with Path(resume_path).open("rb") as stream:
-            resume_state = pickle.load(stream)
+        # Explicit single-file resume: load by its stored envelope identity.
+        resume_state = _checkpoint.load_checkpoint_file(resume_path)
+    elif checkpoint_dir:
+        # Resume only from the content-addressed entry for this exact
+        # product/input/placement/net-order identity; never another run's.
+        try:
+            _key = _checkpoint.identity_for(
+                doc, pdk, seed, layers, _via_models(pdk, layers),
+                doc.units_per_micron, tuple(doc.die_area), 3.0, 1.4, None, True)
+            resume_state = _checkpoint.load_checkpoint(checkpoint_dir, _key)
+        except RouteError:
+            raise
+        except Exception:
+            resume_state = None
     result = negotiate(doc, pdk, seed, layers, _via_models(pdk, layers),
                        doc.units_per_micron, tuple(doc.die_area),
                        max_iterations=iterations, reporter=reporter,
-                       resume_state=resume_state, source_track_access=True)
+                       resume_state=resume_state, source_track_access=True,
+                       checkpoint_dir=checkpoint_dir)
     doc = copy.deepcopy(result.document)
     via_defs = _via_models(pdk, layers)
     for net in result.nets:
