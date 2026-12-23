@@ -315,6 +315,11 @@ def test_negotiated_repair_rescues_the_net_without_heuristic_rip_up(synthetic_pd
     assert result.metrics["routed_nets"] == len(doc.nets)
     repair = result.metrics["negotiated_repair"]
     assert repair["repaired"] >= 1 and repair["victims"] >= 1
+    # The raster pre-check stays exact with priced blockers.
+    monkeypatch.setenv("PIJL_NO_RASTER", "1")
+    exact = route_pkg._route_hard(doc, synthetic_pdk, global_route=True)
+    assert [(n.name, n.points, n.vias) for n in exact.nets] == \
+        [(n.name, n.points, n.vias) for n in result.nets]
 
 
 
