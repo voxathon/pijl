@@ -298,8 +298,24 @@ def test_local_rip_up_rescues_a_net_the_plain_corridor_router_cannot_reach(synth
     assert result.metrics["routed_nets"] == len(doc.nets)
     assert result.metrics["rip_up"]["events"] >= 1
     monkeypatch.setattr(route_pkg, "_rip_candidates", lambda *a, **k: [])
+    monkeypatch.setattr(route_pkg, "_NEGOTIATE", False)
     with pytest.raises(route_pkg.RouteError, match="cannot reach"):
         route_pkg._route_hard(doc, synthetic_pdk, global_route=True)
+
+
+def test_negotiated_repair_rescues_the_net_without_heuristic_rip_up(synthetic_pdk, monkeypatch):
+    from pijl_silicon import route as route_pkg
+    # Same case as above with the heuristic victims switched off: the priced
+    # search finds the route and rips exactly the nets it crosses.
+    monkeypatch.setenv("PIJL_CORRIDOR_ORDER", "legacy")
+    monkeypatch.setenv("PIJL_PIN_GUARDS", "0")
+    monkeypatch.setattr(route_pkg, "_rip_candidates", lambda *a, **k: [])
+    doc = defio.parse(placed_def(14, 14, seed=1, max_fanout=2, reach=2))
+    result = route_pkg._route_hard(doc, synthetic_pdk, global_route=True)
+    assert result.metrics["routed_nets"] == len(doc.nets)
+    repair = result.metrics["negotiated_repair"]
+    assert repair["repaired"] >= 1 and repair["victims"] >= 1
+
 
 
 def test_loose_grid_obstacle_index_matches_brute_force():
