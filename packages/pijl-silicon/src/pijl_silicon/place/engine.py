@@ -347,7 +347,22 @@ def _via_models_key(path, layers):
     return _via_models(type("TechnologySource", (), {"tech_lef_path": path})(), layers)
 
 
-def _pins(pdk, netlist, die, rows, site_width, site_height, cells=()):
+def _spread_tracks(candidates, used, count):
+    """Pick ``count`` free candidates spaced evenly over the sorted list
+    (adds them to ``used``)."""
+    free = sorted(y for y in candidates if y not in used)
+    selected = []
+    for k in range(count):
+        start = (2 * k + 1) * len(free) // (2 * count)
+        pick = next((free[j] for j in range(start, len(free)) if free[j] not in used), None)
+        if pick is None:
+            pick = next(y for y in free if y not in used)
+        selected.append(pick)
+        used.add(pick)
+    return selected
+
+
+def _pins(pdk, netlist, die, rows, site_width, site_height, cells=(), spread=False):
     """Assign each top-level port a unique legal routing-track boundary point.
 
     Track selection accounts for actual placed foreign LEF pin geometry.  It
@@ -394,17 +409,23 @@ def _pins(pdk, netlist, die, rows, site_width, site_height, cells=()):
         if len(candidates) < count:
             raise PlacementError(
                 f"die side has {len(candidates)} legal boundary escapes but needs {count}")
-        # Deterministic centre-out assignment avoids clustering unrelated
-        # ports in the first legal channel and is stable under extra margins.
-        centre = (y0 + y1) / 2
-        candidates.sort(key=lambda y: (abs(y - centre), y))
-        selected = []
-        for y in candidates:
-            if y not in used:
-                selected.append(y)
-                used.add(y)
-            if len(selected) == count:
-                break
+        if spread:
+            # Spread the ports evenly over the whole side: packed on
+            # adjacent tracks, a 32-bit bus funnels its nets through a strip
+            # a few microns wide between the die edge and the core.
+            selected = _spread_tracks(candidates, used, count)
+        else:
+            # Deterministic centre-out assignment avoids clustering unrelated
+            # ports in the first legal channel and is stable under extra margins.
+            centre = (y0 + y1) / 2
+            candidates.sort(key=lambda y: (abs(y - centre), y))
+            selected = []
+            for y in candidates:
+                if y not in used:
+                    selected.append(y)
+                    used.add(y)
+                if len(selected) == count:
+                    break
         ys = iter(sorted(selected))
         for name, width in ports:
             for lane in range(width):
@@ -1290,10 +1311,18 @@ def _analytic(initial: Placement, pdk, expanded, *, seed: int,
               options: dict) -> Placement:
     """Replace the random initial cells with analytic placement (opt-in)."""
     from .analytic import analytic_cells
+    options = dict(options)
+    spread = options.pop("spread_pins", True)
+    if spread:
+        # Anchor the analytic placement on ports spread along each side.
+        initial = replace(initial, pins=_pins(
+            pdk, expanded, initial.die_area, initial.rows, initial.site_width,
+            initial.site_height, (), spread=True))
     cells, stats = analytic_cells(initial, seed=seed, **options)
     result = replace(initial, cells=cells)
     result.pins = _pins(pdk, expanded, result.die_area, result.rows,
-                        result.site_width, result.site_height, result.cells)
+                        result.site_width, result.site_height, result.cells,
+                        spread=spread)
     result.metrics = metrics(result)
     result.metrics["analytic"] = stats
     result.history = (*initial.history, {

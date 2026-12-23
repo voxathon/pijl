@@ -80,3 +80,14 @@ def test_legalize_refuses_when_rows_are_over_capacity():
     problem.rows_x1 = problem.rows_x0 + 10 * SW
     with pytest.raises(ValueError, match="no row has room"):
         legalize(problem, np.zeros(30), np.zeros(30))
+
+
+def test_spread_tracks_spaces_ports_evenly_and_skips_used():
+    from pijl_silicon.place.engine import _spread_tracks
+    used = {50}
+    picks = _spread_tracks(list(range(100)), used, 4)
+    assert picks == [12, 37, 62, 87]
+    assert used == {50, 12, 37, 62, 87}
+    # a taken spot moves to the next free track
+    assert _spread_tracks([0, 1, 2, 3], {1}, 3) == [0, 2, 3]
+    assert len(set(_spread_tracks(list(range(10)), set(), 10))) == 10
