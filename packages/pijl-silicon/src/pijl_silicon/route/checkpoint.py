@@ -137,7 +137,7 @@ def encode_payload(state: dict) -> dict:
         "history": sorted([[list(k), v] for k, v in state["history"].items()]),
         "report": state["report"],
         "physical_counts": sorted(
-            [[k[0], k[1], list(k[2]), v] for k, v in state["physical_counts"].items()],
+            [[k[0], k[1], list(k[2]), float(v)] for k, v in state["physical_counts"].items()],
             key=lambda item: (item[0], item[1], item[2])),
         "present_factor": state["present_factor"],
         "previous": {name: [_encode_shape(s) for s in shapes]
@@ -261,7 +261,7 @@ def decode_payload(payload) -> dict:
     if not isinstance(payload["history"], list):
         raise ValueError("checkpoint history must be a list")
     for item in payload["history"]:
-        if not isinstance(item, list) or len(item) != 2 or not isinstance(item[1], int):
+        if not isinstance(item, list) or len(item) != 2 or not isinstance(item[1], (int, float)) or isinstance(item[1], bool):
             raise ValueError("bad history entry")
         history[_decode_resource(item[0], "history")] = item[1]
     physical_counts = {}
@@ -272,7 +272,7 @@ def decode_payload(payload) -> dict:
                 or not isinstance(item[0], int) or not isinstance(item[1], str) \
                 or not isinstance(item[2], list) or len(item[2]) != 4 \
                 or not all(isinstance(x, int) for x in item[2]) \
-                or not isinstance(item[3], int):
+                or not isinstance(item[3], (int, float)) or isinstance(item[3], bool):
             raise ValueError("bad physical_counts entry")
         physical_counts[(item[0], item[1], tuple(item[2]))] = item[3]
 

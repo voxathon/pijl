@@ -1,0 +1,18 @@
+{
+  "checkpoint_files": [
+    "db00358d63f3744207ee6349359c6f77ea7c610605bc40ef4b260616812b6f54.json"
+  ],
+  "checkpoint_iteration": 2,
+  "checkpoint_next_net_index": 2,
+  "checkpoint_previous_routes": [
+    "VDD",
+    "VSS",
+    "__port/half_adder/1/0",
+    "__port/half_adder/2/0",
+    "__port/half_adder/3/0",
+    "__port/half_adder/4/0"
+  ],
+  "checkpoint_sha256": "7e4ced320019f8704615bba33a96753f3b1ae955f0dc360fda81c624564844eb",
+  "first_returncode": 2,
+  "first_timed_out": false
+}

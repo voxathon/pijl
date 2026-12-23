@@ -1,0 +1,15 @@
+{
+  "checkpoint_files": [
+    "ad4c9bd2ea603378984d32d46825d3b1d3db2ccc0055cb26411f6cecdba44334.json"
+  ],
+  "checkpoint_iteration": 0,
+  "checkpoint_next_net_index": 3,
+  "checkpoint_previous_routes": [
+    "VDD",
+    "VSS",
+    "n1"
+  ],
+  "checkpoint_sha256": "da95f16850fe2d94b61f0aac555ddbf861a8cceb93f0a173f940d4f94c001b30",
+  "first_returncode": 0,
+  "first_timed_out": false
+}
