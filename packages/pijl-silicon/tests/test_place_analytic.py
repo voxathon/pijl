@@ -91,3 +91,20 @@ def test_spread_tracks_spaces_ports_evenly_and_skips_used():
     # a taken spot moves to the next free track
     assert _spread_tracks([0, 1, 2, 3], {1}, 3) == [0, 2, 3]
     assert len(set(_spread_tracks(list(range(10)), set(), 10))) == 10
+
+
+def test_edge_sites_never_shrink_a_row_below_the_widest_cell():
+    """half_adder on GF180: 19-site rows, a 12-site xor2.  Four reserved
+    sites at each end would leave 11 and the xor2 could go nowhere."""
+    start = _chain_placement(n_cells=3, rows=3, sites=19, seed=0)
+    wide = Cell("c000", "logic", "M", 12 * SW, SH, {})
+    start = Placement(**{**{f: getattr(start, f) for f in start.__slots__},
+                         "cells": tuple(PlacedCell(wide, SW, p.y, p.orientation)
+                                        if p.cell.name == "c000" else p
+                                        for p in start.cells)})
+    problem = _problem(start, 64, edge_sites=4)
+    assert min(problem.rows_x1 - problem.rows_x0) >= 12 * SW
+    cells, stats = analytic_cells(start, seed=1)
+    result = Placement(**{**{f: getattr(start, f) for f in start.__slots__}, "cells": cells})
+    assert validity(result)["valid"]
+    assert stats["edge_sites"] == 3

@@ -85,6 +85,11 @@ def _problem(placement: Placement, max_degree: int, edge_sites: int = 0) -> _Pro
         area = float(np.sum(widths))
         room = float(np.sum(rows_x1 - rows_x0))
         keep = min(edge_sites, int(max(0.0, room - area / 0.9) / (2 * sw * max(1, len(rows)))))
+        # Never shrink a row below the widest cell (a 12-site xor2 in a
+        # 19-site half_adder row would fit nowhere).
+        widest = float(np.max(widths)) if len(widths) else 0.0
+        narrowest = float(np.min(rows_x1 - rows_x0)) if len(rows) else 0.0
+        keep = max(0, min(keep, int((narrowest - widest) // (2 * sw))))
         rows_x0 = rows_x0 + keep * sw
         rows_x1 = rows_x1 - keep * sw
     rows_y = np.array([r.y for r in rows], dtype=float)
