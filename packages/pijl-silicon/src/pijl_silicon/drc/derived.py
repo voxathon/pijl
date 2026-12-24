@@ -607,8 +607,10 @@ class DerivedLayerResolver:
                         self.definition_sequences[alias] = self.definition_sequences.get("via1", ())
                     self.contact_cif_sources[alias] = "VIA1"
         # CIF contact names can be referenced by Magic's type aliases even
-        # when no standalone CIF layer declaration exists.
-        for alias, target in {"via1": "m1c", "via2": "m2c", "via3": "m3c", "via4": "m4c"}.items():
+        # when no standalone CIF layer declaration exists.  Magic names a
+        # contact after its upper metal: m2c joins metal1 and metal2 (via1),
+        # m3c joins metal2 and metal3 (via2), and so on.
+        for alias, target in {"via1": "m2c", "via2": "m3c", "via3": "m4c", "via4": "m5c"}.items():
             if alias not in self.definitions and target in self.definitions:
                 self.definitions[alias] = self.definitions[target]
         self.operations = sorted({op for d in self.definitions.values() for op, _ in d.operations})
