@@ -121,23 +121,42 @@ def _point(value):
     return (value.layer, value.x, value.y) if hasattr(value, "layer") else value
 
 
+# Extra cost, in routing pitches, of one wire along a DIEAREA edge when it is
+# priced rather than banned.  A negotiated conflict starts at about one pitch,
+# so a larger edge price there would trade a clipped wire for a short.
+EDGE_RUNS = __import__("contextvars").ContextVar("pijl_edge_runs", default="ban")
+EDGE_RUN_COST_PITCHES = 100
+NEGOTIATED_EDGE_RUN_COST_PITCHES = 1
+
+
 def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=None,
-              soft_costs=None, negotiated=False, _cache=None):
+              soft_costs=None, negotiated=False, edge_runs=True, _cache=None):
     """Find one shortest deterministic path, raising when none exists."""
     path, _, _ = route_access((start,), (end,), layers, vias, unit, die,
                                    blockers, access, net=net,
                                    soft_costs=soft_costs, negotiated=negotiated,
-                                   _cache=_cache)
+                                   edge_runs=edge_runs, _cache=_cache)
     return path
 
 
 def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), *,
-                 net=None, soft_costs=None, negotiated=False, _cache=None):
+                 net=None, soft_costs=None, negotiated=False, edge_runs=True,
+                 _cache=None):
     """One shared deterministic A* from every source to every target access.
 
     All sources begin with exact zero cost, and the first popped target gives
     the global deterministic optimum over source/target combinations.  The
     two-pin helper above is the one-to-one compatibility wrapper.
+
+    A wire running along a DIEAREA edge is clipped to half its width by
+    wire_box, which fails minimum width.  ``edge_runs="ban"`` refuses it;
+    ``edge_runs="price"`` keeps it as a last resort at EDGE_RUN_COST_PITCHES
+    extra pitches (NEGOTIATED_EDGE_RUN_COST_PITCHES in negotiated searches),
+    for a die no wider than its cells.  A wire leaving the edge (a centred
+    terminal's access) or lying on the net's own pin metal is never
+    affected.  ``route()`` bans first and prices only on a retry; the
+    default ``True`` keeps the bare grid's historical costs for synthetic
+    callers.
     """
     from . import Point
     starts = tuple(sorted(set(map(_point, starts))))
@@ -432,7 +451,25 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
 
     def edge_clear(a, b):
         geometry = wire_box(a, b)
-        return clear_on_layer(a[0], geometry, a, b)
+        penalty = clear_on_layer(a[0], geometry, a, b)
+        # A wire running along DIEAREA's edge is clipped to half its width
+        # there (wire_box): metal that fails minimum width.  Price it as a
+        # last resort, so it is only used where no other route exists.
+        # A wire lying on the net's own pin metal (a rail centred on the
+        # edge) adds no new metal there and is never refused or priced.
+        if (penalty is not None and edge_runs is not True and a[0] == b[0]
+                and ((a[1] == b[1] and a[1] in (lo_x, hi_x) and a[2] != b[2])
+                     or (a[2] == b[2] and a[2] in (lo_y, hi_y) and a[1] != b[1]))):
+            half = max(1, round(layers[a[0]].width * unit)) / 2
+            full = (min(a[1], b[1]) - half, min(a[2], b[2]) - half,
+                    max(a[1], b[1]) + half, max(a[2], b[2]) + half)
+            if not any(l == a[0] and raw[0] <= full[0] and raw[1] <= full[1]
+                       and full[2] <= raw[2] and full[3] <= raw[3] for l, raw in access):
+                if edge_runs == "ban":
+                    return None
+                pitches = NEGOTIATED_EDGE_RUN_COST_PITCHES if negotiated else EDGE_RUN_COST_PITCHES
+                penalty += pitches * round(layers[a[0]].pitch * unit)
+        return penalty
 
     def via_clear(a, b, prior_vias=()):
         penalty = 0
