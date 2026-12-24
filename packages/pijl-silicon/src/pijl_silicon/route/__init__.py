@@ -758,7 +758,8 @@ def _seed23_joint_route(doc, pdk, seed: int, layers, via_defs, unit: int,
             for candidate in targets:
                 try:
                     trial = route_two(source, candidate, layers, via_defs, unit,
-                                      doc.die_area, blockers, access(net), net=net.name)
+                                      doc.die_area, blockers, access(net), net=net.name,
+                                      edge_runs=_edge_mode())
                 except ValueError:
                     continue
                 tv = [Point(max(a.layer, b.layer), a.x, a.y)
@@ -1114,7 +1115,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                         trial, chosen_source, chosen_target = route_access(
                             sources_to_try, targets_to_try, layers, via_defs, unit,
                             doc.die_area, expanded_blockers, access, net=net.name,
-                            negotiated=True,
+                            negotiated=True, edge_runs=_edge_mode(),
                             soft_costs=negotiation_costs.get(net.name),
                             _cache=routing_cache)
                         trial = list(trial)
@@ -1133,7 +1134,8 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                             try:
                                 trial = route_two(source, candidate, layers, via_defs, unit,
                                                   doc.die_area, expanded_blockers, access, net=net.name,
-                                                  negotiated=False, _cache=routing_cache)
+                                                  negotiated=False, edge_runs=_edge_mode(),
+                                                  _cache=routing_cache)
                             except ValueError:
                                 continue
                             tv = [Point(max(a.layer, b.layer), a.x, a.y)
@@ -1288,6 +1290,34 @@ def route(placed, pdk, *, seed: int = 0, negotiated: bool = False,
     never sent through negotiation.  ``negotiated=True, negotiated_force=True``
     remains an explicit diagnostic that skips only the initial hard attempt.
     """
+    # Wires along DIEAREA's edge are clipped to half width (illegal metal).
+    # Route with them banned; only if that fails, retry pricing them as a
+    # last resort (a die no wider than its cells has no other way).
+    # The forced negotiation diagnostic is one pass: it prices them.
+    from .grid import EDGE_RUNS
+    if negotiated and negotiated_force:
+        token = EDGE_RUNS.set("price")
+        try:
+            return _route_negotiated(placed, pdk, seed, negotiated_iterations,
+                                     negotiation_reporter)
+        finally:
+            EDGE_RUNS.reset(token)
+    token = EDGE_RUNS.set("ban")
+    try:
+        return _route_flow(placed, pdk, seed, negotiated, negotiated_force,
+                           negotiated_iterations, negotiation_reporter)
+    except (RouteError, ValueError) as banned:
+        if isinstance(banned, ValueError) and not isinstance(banned, RouteError):
+            raise
+        EDGE_RUNS.set("price")
+        return _route_flow(placed, pdk, seed, negotiated, negotiated_force,
+                           negotiated_iterations, negotiation_reporter)
+    finally:
+        EDGE_RUNS.reset(token)
+
+
+def _route_flow(placed, pdk, seed, negotiated, negotiated_force,
+                negotiated_iterations, negotiation_reporter):
     if negotiated and negotiated_force:
         return _route_negotiated(placed, pdk, seed, negotiated_iterations,
                                  negotiation_reporter)
@@ -1303,6 +1333,12 @@ def route(placed, pdk, *, seed: int = 0, negotiated: bool = False,
             raise RouteError(
                 f"{original}; negotiated route also failed: {failure}"
             ) from failure
+
+
+def _edge_mode():
+    """How this route() pass treats wires along DIEAREA's edge."""
+    from .grid import EDGE_RUNS
+    return EDGE_RUNS.get()
 
 
 def _negotiation_eligible(message: str) -> bool:
