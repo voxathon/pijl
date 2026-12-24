@@ -1798,3 +1798,35 @@ def test_well_taps_follow_the_environment(monkeypatch):
     assert sum(p.cell.kind == "WELLTAP" for p in place(pdk, netlist, seed=23).cells) == 2
     monkeypatch.setenv("PIJL_WELL_TAPS", "0")
     assert not any(p.cell.kind == "WELLTAP" for p in place(pdk, netlist, seed=23).cells)
+
+
+def _top_labels(path):
+    from pijl_silicon.io import gds
+    library = gds.read(path)
+    names = set()
+    for structure in library.structures:
+        for element in structure.elements:
+            if element.kind == gds.TEXT:
+                names.add((structure.name, element.first(gds.STRING).values()[0]))
+    return names
+
+
+def test_gf180_tapped_gds_labels_no_body_ports(tmp_path):
+    """Taps tie the wells to the rails, so VNW/VPW are not ports of their
+    own: a label on a tied well would rename VDD in Magic's extraction."""
+    from pijl_silicon.route import route
+    from pijl_silicon.route.gds import write_routed_gds
+
+    pdk = load("gf180mcu")
+    netlist = ladder("nand2")
+    for taps in (False, True):
+        placed = place(pdk, netlist, seed=23, well_taps=taps)
+        assert any(p.cell.kind == "WELLTAP" for p in placed.cells) == taps
+        path = tmp_path / f"nand2_{taps}.gds"
+        write_routed_gds(route(placed.def_document(), pdk, seed=23), path, pdk)
+        top = {name for structure, name in _top_labels(path) if structure == placed.design}
+        assert {"VDD", "VSS"} <= top
+        if taps:
+            assert not top & {"VNW", "VPW"}
+        else:
+            assert {"VNW", "VPW"} <= top

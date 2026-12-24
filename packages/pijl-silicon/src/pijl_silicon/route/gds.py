@@ -259,8 +259,14 @@ def write_routed_gds(result, path, pdk):
     # One label per physical supply net, at a connected top-cell rail centre.
     # Well/body supplies have no rail, so their own well PORT is sufficient.
     body_labels = set()
+    # A well-tap cell ties every well to the power rails, so the body
+    # supplies are the rails themselves.  Labelling a tied well as its own
+    # port would give one net two port names (Magic keeps one, VNW, and
+    # VDD loses its port).
+    tapped = any([v.upper() for v in macros[comp.macro]._values("CLASS")[:2]]
+                 == ["CORE", "WELLTAP"] for comp in result.document.components)
     for name,layer_name,box in supply:
-        if name not in {pin.name for pin in result.document.pins}:
+        if name not in {pin.name for pin in result.document.pins} and not tapped:
             if layer_name.lower() in {"nwell","pwell"} and name not in body_labels:
                 # Multiple LEF well rectangles implement one logical body
                 # terminal.  Repeating its text creates duplicate Magic ports
