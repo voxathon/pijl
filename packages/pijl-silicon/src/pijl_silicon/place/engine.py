@@ -1503,6 +1503,42 @@ def _feasible_gf180_seed23(placement: Placement, pdk, netlist) -> Placement:
     return candidate
 
 
+def _order_pins_by_cells(placement: Placement) -> tuple:
+    """Permute each die side's port tracks so ports follow their cells.
+
+    The set of tracks on each side is unchanged; only which port takes which
+    track changes.  A port's key is the mean Y (or X, on the top/bottom
+    sides) of the cells on its net, ties broken by name.
+    """
+    from .model import positions
+    xy = positions(placement)
+    cells_of = {}
+    for net in placement.nets:
+        names = [c for c, _ in net["connections"] if c != "PIN"]
+        for c, terminal in net["connections"]:
+            if c == "PIN":
+                cells_of.setdefault(terminal, []).extend(names)
+    x0, y0, x1, y1 = placement.die_area
+    sides = {}
+    for i, pin in enumerate(placement.pins):
+        vertical = pin["x"] in (x0, x1) or pin["y"] not in (y0, y1)
+        key = ("x", pin["x"]) if vertical else ("y", pin["y"])
+        sides.setdefault(key, []).append(i)
+    pins = [dict(p) for p in placement.pins]
+    for (axis, _), members in sides.items():
+        coord = "y" if axis == "x" else "x"
+        slots = sorted(pins[i][coord] for i in members)
+        def centre(i):
+            points = [xy[c] for c in cells_of.get(pins[i]["name"], ()) if c in xy]
+            if not points:
+                return (float(pins[i][coord]), pins[i]["name"])
+            k = 1 if coord == "y" else 0
+            return (sum(p[k] for p in points) / (2 * len(points)), pins[i]["name"])
+        for i, slot in zip(sorted(members, key=centre), slots):
+            pins[i][coord] = slot
+    return tuple(pins)
+
+
 def _analytic(initial: Placement, pdk, expanded, *, seed: int,
               options: dict) -> Placement:
     """Replace the random initial cells with analytic placement (opt-in)."""
@@ -1519,6 +1555,16 @@ def _analytic(initial: Placement, pdk, expanded, *, seed: int,
     result.pins = _pins(pdk, expanded, result.die_area, result.rows,
                         result.site_width, result.site_height, result.cells,
                         spread=spread)
+    if spread and os.environ.get("PIJL_PIN_ORDER", "1") != "0":
+        # Name order puts a[k] and b[k] half a side apart.  Give each side's
+        # tracks to its ports in the order their cells landed, place again
+        # against those anchors, and order once more for the final cells.
+        result = replace(result, pins=_order_pins_by_cells(result))
+        cells, stats = analytic_cells(result, seed=seed, **options)
+        result = replace(result, cells=cells)
+        result.pins = _order_pins_by_cells(replace(result, pins=_pins(
+            pdk, expanded, result.die_area, result.rows, result.site_width,
+            result.site_height, result.cells, spread=spread)))
     result.metrics = metrics(result)
     result.metrics["analytic"] = stats
     result.history = (*initial.history, {
