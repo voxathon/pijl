@@ -1314,8 +1314,11 @@ def test_real_gf180_routed_seed23_nand2_via1_connects_child_pin_labels(tmp_path)
     # Old exact hash 148b6a649b57acf8893bfffd094155f5eab3892984b75385137a34ce5863b2df
     # predates route 8c98089488.  Its explicit VDD/VSS paths and ports are real
     # source connectivity, so the deterministic artifact hash necessarily moved.
+    # fc58de10bccba749f53c1b4956e64c18059e05fb3c318f584828da2115fa9178 predates
+    # same-net notch fill (route/notch.py), which adds fill rectangles.
     assert hashlib.sha256((tmp_path / "routed.gds").read_bytes()).hexdigest() == (
-        "fc58de10bccba749f53c1b4956e64c18059e05fb3c318f584828da2115fa9178")
+        "ceb55ce3e2118965cba8479847e87006417abb4a87477bd8e3aa36ab76b0233d")
+    assert routed.metrics.get("notch_fills", 0) > 0
 
     result = extract(tmp_path / "routed.gds", process, top=routed.document.design)
     assert [(d.model, d.terminals) for d in result.devices] == [
