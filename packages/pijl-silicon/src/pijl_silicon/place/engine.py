@@ -347,7 +347,22 @@ def _via_models_key(path, layers):
     return _via_models(type("TechnologySource", (), {"tech_lef_path": path})(), layers)
 
 
-def _pins(pdk, netlist, die, rows, site_width, site_height, cells=()):
+def _spread_tracks(candidates, used, count):
+    """Pick ``count`` free candidates spaced evenly over the sorted list
+    (adds them to ``used``)."""
+    free = sorted(y for y in candidates if y not in used)
+    selected = []
+    for k in range(count):
+        start = (2 * k + 1) * len(free) // (2 * count)
+        pick = next((free[j] for j in range(start, len(free)) if free[j] not in used), None)
+        if pick is None:
+            pick = next(y for y in free if y not in used)
+        selected.append(pick)
+        used.add(pick)
+    return selected
+
+
+def _pins(pdk, netlist, die, rows, site_width, site_height, cells=(), spread=False):
     """Assign each top-level port a unique legal routing-track boundary point.
 
     Track selection accounts for actual placed foreign LEF pin geometry.  It
@@ -394,17 +409,29 @@ def _pins(pdk, netlist, die, rows, site_width, site_height, cells=()):
         if len(candidates) < count:
             raise PlacementError(
                 f"die side has {len(candidates)} legal boundary escapes but needs {count}")
-        # Deterministic centre-out assignment avoids clustering unrelated
-        # ports in the first legal channel and is stable under extra margins.
-        centre = (y0 + y1) / 2
-        candidates.sort(key=lambda y: (abs(y - centre), y))
-        selected = []
-        for y in candidates:
-            if y not in used:
-                selected.append(y)
-                used.add(y)
-            if len(selected) == count:
-                break
+        if spread:
+            # Spread the ports evenly over the whole side: packed on
+            # adjacent tracks, a 32-bit bus funnels its nets through a strip
+            # a few microns wide between the die edge and the core.
+            # Keep off the rows' supply-rail lines where there is room: a
+            # port there shares its line with a rail and with the synthetic
+            # supply pin that is drawn to the die edge.
+            rails = {r.y for r in rows} | {r.y + site_height for r in rows}
+            off_rail = [y for y in candidates if y not in rails]
+            selected = _spread_tracks(off_rail if len(off_rail) >= count else candidates,
+                                      used, count)
+        else:
+            # Deterministic centre-out assignment avoids clustering unrelated
+            # ports in the first legal channel and is stable under extra margins.
+            centre = (y0 + y1) / 2
+            candidates.sort(key=lambda y: (abs(y - centre), y))
+            selected = []
+            for y in candidates:
+                if y not in used:
+                    selected.append(y)
+                    used.add(y)
+                if len(selected) == count:
+                    break
         ys = iter(sorted(selected))
         for name, width in ports:
             for lane in range(width):
@@ -1286,8 +1313,46 @@ def _feasible_gf180_seed23(placement: Placement, pdk, netlist) -> Placement:
     return candidate
 
 
+def _analytic(initial: Placement, pdk, expanded, *, seed: int,
+              options: dict) -> Placement:
+    """Replace the random initial cells with analytic placement (opt-in)."""
+    from .analytic import analytic_cells
+    options = dict(options)
+    spread = options.pop("spread_pins", True)
+    if spread:
+        # Anchor the analytic placement on ports spread along each side.
+        initial = replace(initial, pins=_pins(
+            pdk, expanded, initial.die_area, initial.rows, initial.site_width,
+            initial.site_height, (), spread=True))
+    cells, stats = analytic_cells(initial, seed=seed, **options)
+    result = replace(initial, cells=cells)
+    result.pins = _pins(pdk, expanded, result.die_area, result.rows,
+                        result.site_width, result.site_height, result.cells,
+                        spread=spread)
+    result.metrics = metrics(result)
+    result.metrics["analytic"] = stats
+    result.history = (*initial.history, {
+        "iteration": len(initial.history), "analytic": True,
+        "hpwl_2x_dbu": hpwl(result), **congestion(result)})
+    return result
+
+
 def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
-          iterations: int | None = None, **optimizer_options) -> Placement:
+          iterations: int | None = None, placer: str | None = None,
+          analytic_options: dict | None = None,
+          **optimizer_options) -> Placement:
+    """Place ``netlist``.
+
+    ``placer`` is ``"anneal"`` (the default: random rows + annealing) or
+    ``"analytic"`` (B2B quadratic global placement, Abacus legalization and
+    in-row detailed placement; see :mod:`.analytic`).  ``PIJL_PLACER`` sets
+    the default.  With ``"analytic"``, ``iterations`` (if given) still runs
+    the annealer afterwards as extra detailed placement.
+    """
+    import os
+    placer = placer or os.environ.get("PIJL_PLACER") or "anneal"
+    if placer not in {"anneal", "analytic"}:
+        raise PlacementError("placer must be 'anneal' or 'analytic'")
     if isinstance(utilization, bool) or not isinstance(utilization, (int, float)) \
             or not math.isfinite(utilization) or not 0 < utilization <= 1:
         raise PlacementError("utilization must be a finite number in (0, 1]")
@@ -1323,6 +1388,11 @@ def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
                                  initial.site_width, initial.site_height, initial.cells)
             initial.metrics = metrics(initial)
             initial.history = ({"iteration": 0, "hpwl_2x_dbu": hpwl(initial), **congestion(initial)},)
+        if placer == "analytic":
+            initial = _analytic(initial, pdk, expanded, seed=seed,
+                                options=dict(analytic_options or {}))
+            if not iterations:
+                return _feasible_gf180_seed23(initial, pdk, expanded)
         result = optimize(initial, iterations=iterations, **optimizer_options)
         if result is None:
             # A bounded checkpoint segment has persisted optimizer state, not a
