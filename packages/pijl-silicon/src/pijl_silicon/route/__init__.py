@@ -582,6 +582,24 @@ def _axis_jump(a: Point, b: Point) -> bool:
     return a.layer == b.layer and (a.x == b.x or a.y == b.y)
 
 
+def _jump_inside_pin(a: Point, b: Point, access) -> bool:
+    """True when the unchecked straight join ``a -> b`` lies inside one of
+    the net's own pin rectangles on that layer.
+
+    A branch that starts at an alternate access point of the root pin, off
+    the tree, is concatenated onto the path without a search.  That is only
+    safe while the join runs through the pin's own metal: an axis-aligned
+    join alone ran a VSS wire 11 um along a row, straight over another
+    net's output pin (GF180 ripple4), a short that no check saw.
+    """
+    if not _axis_jump(a, b):
+        return False
+    x0, x1 = sorted((a.x, b.x))
+    y0, y1 = sorted((a.y, b.y))
+    return any(layer == a.layer and box[0] <= x0 and x1 <= box[2]
+               and box[1] <= y0 and y1 <= box[3] for layer, box in access)
+
+
 def _walk_edges(edges: Sequence[tuple[Point, Point]], root: Point) -> list[Point]:
     """Walk every distinct edge once (returning through joints) from ``root``.
 
@@ -1773,7 +1791,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                         tree_points = set(trial_path)
                         usable = [source for source in sources_to_try
                                   if not trial_path or source in tree_points
-                                  or _axis_jump(trial_path[-1], source)]
+                                  or _jump_inside_pin(trial_path[-1], source, access)]
                         if region is not None and not hasattr(region, "cells"):
                             usable = [source for source in usable
                                       if region.contains(source.x, source.y)]
@@ -1807,7 +1825,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                             # not on the tree; starting there would leave a
                             # jump the connectivity check always rejected.
                             if (trial_path and source not in tree_points
-                                    and not _axis_jump(trial_path[-1], source)):
+                                    and not _jump_inside_pin(trial_path[-1], source, access)):
                                 continue
                             for candidate in targets_to_try:
                                 try:

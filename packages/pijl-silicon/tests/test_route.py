@@ -2103,3 +2103,17 @@ def test_gf180_via_masters_offer_the_four_single_cut_shapes():
     names = [model.name for model in models.variants[(0, 1)]]
     assert names[0] == models[(0, 1)].name == "Via1_HH"
     assert sorted(names) == ["Via1_HH", "Via1_HV", "Via1_VH", "Via1_VV"]
+
+
+def test_off_tree_root_access_joins_only_through_the_pins_own_metal():
+    """A branch from another access point of the root pin is joined by an
+    unchecked straight wire, so that wire must stay inside the pin."""
+    from pijl_silicon.route import _jump_inside_pin
+
+    rail = [(0, (0, 0, 40000, 900))]
+    assert _jump_inside_pin(Point(0, 1000, 450), Point(0, 30000, 450), rail)
+    # Same axis, but above the rail: the join would cross other metal.
+    assert not _jump_inside_pin(Point(0, 1000, 1400), Point(0, 30000, 1400), rail)
+    # Another layer, or not axis-aligned, is never a join.
+    assert not _jump_inside_pin(Point(1, 1000, 450), Point(1, 30000, 450), rail)
+    assert not _jump_inside_pin(Point(0, 1000, 450), Point(0, 30000, 600), rail)
