@@ -47,6 +47,8 @@ def _parser() -> argparse.ArgumentParser:
                                  help="write placed DEF here")
             command.add_argument("--gds", dest="gds_output", type=Path,
                                  help="write placed GDS here")
+            command.add_argument("--well-taps", action="store_true", default=None,
+                                 help="add well-tap cells (default: PIJL_WELL_TAPS=1)")
         if name == "route":
             command.add_argument("--json", dest="json_output", type=Path,
                                  help="write route report here (otherwise stdout)")
@@ -298,7 +300,8 @@ def main(argv: list[str] | None = None) -> int:
         place_module = importlib.import_module("pijl_silicon.place")
         # The package also owns the public place() API; load JSON at the file boundary.
         try:
-            result = place_module.place(pdk, json.loads(Path(args.design).read_text(encoding="utf-8")), seed=args.seed)
+            result = place_module.place(pdk, json.loads(Path(args.design).read_text(encoding="utf-8")), seed=args.seed,
+                                        well_taps=args.well_taps)
             if args.def_output is not None:
                 result.write_def(args.def_output)
             if args.gds_output is not None:

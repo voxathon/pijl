@@ -1718,3 +1718,83 @@ def test_gf180_ripple4_seed23_ports_escape_past_final_cells():
     assert validity(result, pdk=pdk)["valid"]
     repair = result.history[-1].get("port_escape_repair")
     assert repair and {name for name, _, _ in repair} >= {"a[1]"}
+
+
+def _tap_runs(result):
+    """Per row: runs of abutting cells as lists of PlacedCell, left to right."""
+    from pijl_silicon.place.geometry import corner_for_origin
+    rows = {}
+    for p in result.cells:
+        box = corner_for_origin(p.x, p.y, p.cell.width, p.cell.height, p.orientation)
+        rows.setdefault(box[1], []).append((box[0], box[2], p))
+    runs = []
+    for cells in rows.values():
+        cells.sort(key=lambda item: item[0])
+        for left, right, p in cells:
+            if runs and runs[-1][-1][1] == left and runs[-1][-1][3] == p.y:
+                runs[-1].append((left, right, p, p.y))
+            else:
+                runs.append([(left, right, p, p.y)])
+    return [[p for _, _, p, _ in run] for run in runs]
+
+
+def _assert_every_well_is_tapped(result, span=20 * 2000):
+    for run in _tap_runs(result):
+        kinds = [p.cell.kind for p in run]
+        assert "WELLTAP" in kinds, [p.cell.name for p in run]
+        stretch = 0
+        for p in run:
+            if p.cell.kind == "WELLTAP":
+                stretch = 0
+            else:
+                stretch += p.cell.width
+                assert stretch <= span, p.cell.name
+
+
+def test_gf180_half_adder_well_taps_tie_every_cell_run():
+    """GF180 7-track cells have no well contacts: with well_taps each run of
+    abutting cells gets the library's filltie, and nothing else moves rows."""
+    pdk = load("gf180mcu")
+    netlist = json.loads((ROOT / "designs/half_adder/v2/gf180mcu.json").read_text())
+    plain = place(pdk, netlist, seed=23)
+    tapped = place(pdk, netlist, seed=23, well_taps=True)
+    taps = [p for p in tapped.cells if p.cell.kind == "WELLTAP"]
+    assert len(taps) == 2
+    assert {p.cell.macro for p in taps} == {"gf180mcu_fd_sc_mcu7t5v0__filltie"}
+    assert all(p.cell.name.startswith("__tap/") and p.cell.pin_map == {} for p in taps)
+    assert validity(tapped, pdk=pdk)["valid"]
+    _assert_every_well_is_tapped(tapped)
+    logic = {p.cell.name: p.y for p in tapped.cells if p.cell.kind != "WELLTAP"}
+    assert logic == {p.cell.name: p.y for p in plain.cells}
+    assert tapped.history[-1]["well_taps"] == 2
+    assert "well_tap_row_moves" not in tapped.history[-1]
+    assert not any(p.cell.kind == "WELLTAP" for p in plain.cells)
+    # Taps are components only: no net names them, and the DEF carries them.
+    assert all(cell != p.cell.name for net in tapped.nets
+               for cell, _ in net["connections"] for p in taps)
+    placed_def = tapped.dumps_def()
+    assert all(f"- {p.cell.name} gf180mcu_fd_sc_mcu7t5v0__filltie" in placed_def for p in taps)
+
+
+def test_gf180_ripple4_seed23_well_taps_make_room_in_a_full_row():
+    """ROW_4 of the seed-23 ripple4 is too full for its taps; one cell moves to
+    the nearest row with room, and every well still ends up tapped."""
+    pdk = load("gf180mcu")
+    netlist = json.loads((ROOT / "designs/ripple_adder_4/v2/gf180mcu.json").read_text())
+    tapped = place(pdk, netlist, seed=23, well_taps=True)
+    assert validity(tapped, pdk=pdk)["valid"]
+    _assert_every_well_is_tapped(tapped)
+    entry = next(h for h in reversed(tapped.history) if "well_taps" in h)
+    assert entry["well_taps"] == 8
+    assert entry["well_tap_row_moves"] == [["ripple_adder_4/12/7/5", "ROW_4", "ROW_3"]]
+    logic = [p for p in tapped.cells if p.cell.kind != "WELLTAP"]
+    assert len(logic) == 20
+
+
+def test_well_taps_follow_the_environment(monkeypatch):
+    pdk = load("gf180mcu")
+    netlist = json.loads((ROOT / "designs/half_adder/v2/gf180mcu.json").read_text())
+    monkeypatch.setenv("PIJL_WELL_TAPS", "1")
+    assert sum(p.cell.kind == "WELLTAP" for p in place(pdk, netlist, seed=23).cells) == 2
+    monkeypatch.setenv("PIJL_WELL_TAPS", "0")
+    assert not any(p.cell.kind == "WELLTAP" for p in place(pdk, netlist, seed=23).cells)
