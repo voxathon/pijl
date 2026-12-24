@@ -290,7 +290,7 @@ def write_routed_gds(result, path, pdk):
         # Well text does not require a routing-layer mapping.  Metal names
         # are canonicalized through the exact source-backed alias table.
         pdk_layer=layer_name.lower()
-        if pdk_layer in {"metal1","met1"}:
+        if pdk_layer in {"metal1","met1"} or pdk_layer not in text_layers:
             canonical=resolve(layer_name)
             pdk_layer={v.key:v.name for v in pdk.gds_layers()}[canonical]
         if pdk_layer not in text_layers:
@@ -309,7 +309,7 @@ def write_routed_gds(result, path, pdk):
     layer_ids={v.key:v.name for v in pdk.gds_layers()}
     for name,layer_name,x,y in labels:
         pdk_layer=layer_name.lower()
-        if pdk_layer in {"metal1","met1"}:
+        if pdk_layer in {"metal1","met1"} or pdk_layer not in text_layers:
             pdk_layer=layer_ids[resolve(layer_name)]
         lid,dt=text_layers[pdk_layer]
         elements.append(label(lid,dt,coord(x),coord(y),name))
