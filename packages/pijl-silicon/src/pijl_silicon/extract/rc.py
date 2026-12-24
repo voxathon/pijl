@@ -475,6 +475,12 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
                 segment_seen.add(key)
                 segments.append((key, resistance, capacitance))
                 wire_rectangles.append((routed.name, key, segment_key, box_nm))
+        # Same-net notch fills (route/notch.py) close sub-spacing gaps
+        # between this net's own shapes and add no new conductor path.  The
+        # route geometry emits them last, after every wire and via box.
+        for item in boxes[len(boxes) - len(getattr(routed, "patches", ())):]:
+            if item in unused:
+                unused.remove(item)
         if unused:
             raise RcExtractionError(f"net {routed.name}: canonical rectangles are not attributed to segments/vias")
         for identity_key, box_gds in boxes:

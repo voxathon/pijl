@@ -1314,8 +1314,11 @@ def test_real_gf180_routed_seed23_nand2_via1_connects_child_pin_labels(tmp_path)
     # Old exact hash 148b6a649b57acf8893bfffd094155f5eab3892984b75385137a34ce5863b2df
     # predates route 8c98089488.  Its explicit VDD/VSS paths and ports are real
     # source connectivity, so the deterministic artifact hash necessarily moved.
+    # fc58de10bccba749f53c1b4956e64c18059e05fb3c318f584828da2115fa9178 predates
+    # same-net notch fill (route/notch.py), which adds fill rectangles.
     assert hashlib.sha256((tmp_path / "routed.gds").read_bytes()).hexdigest() == (
-        "fc58de10bccba749f53c1b4956e64c18059e05fb3c318f584828da2115fa9178")
+        "ceb55ce3e2118965cba8479847e87006417abb4a87477bd8e3aa36ab76b0233d")
+    assert routed.metrics.get("notch_fills", 0) > 0
 
     result = extract(tmp_path / "routed.gds", process, top=routed.document.design)
     assert [(d.model, d.terminals) for d in result.devices] == [
@@ -1608,7 +1611,7 @@ def test_magic_node_mapper_uses_exact_gf180_point_layer_and_preserves_partial_fa
     result = route_file(document, pdk, seed=0,
                         gds_output=tmp_path / "inverter.gds",
                         def_output=tmp_path / "inverter.def")
-    real = Path(os.environ["XDG_CACHE_HOME"]) / "extract852b" / "flat_inverter.ext"
+    real = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "extract852b" / "flat_inverter.ext"
     if not real.is_file():
         pytest.skip("developer-only raw Magic transcript is not a test fixture")
     ext = real.read_text()
@@ -2195,7 +2198,7 @@ def test_magic_cached_gf180_nand2_noncentre_supply_source_containment():
     import os, pickle
     from pijl_silicon.extract.magic_nodes import (
         magic_node_points, map_magic_nodes_to_routed_rc, mapping_failures)
-    cache = Path(os.environ["XDG_CACHE_HOME"]) / "extract-ba07/ladder/gf180mcu/nand2"
+    cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "extract-ba07/ladder/gf180mcu/nand2"
     if not cache.is_dir():
         pytest.skip("local committed-observation cache unavailable")
     routed = pickle.loads((cache / "routed.pickle").read_bytes())
