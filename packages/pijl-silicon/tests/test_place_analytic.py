@@ -124,3 +124,44 @@ def test_gf180_full_adder_spread_ports_keep_off_supply_rail_lines():
     rails = {r.y for r in result.rows} | {r.y + result.site_height for r in result.rows}
     assert not [p["name"] for p in result.pins if p["y"] in rails]
     assert validity(result)["valid"]
+
+
+def test_order_pins_by_cells_permutes_each_side_by_where_cells_sit():
+    from pijl_silicon.place.engine import _order_pins_by_cells
+    start = _chain_placement(n_cells=4, rows=4, sites=20, seed=0)
+    low, high = sorted(start.cells, key=lambda p: p.y)[0], sorted(start.cells, key=lambda p: p.y)[-1]
+    pins = ({"name": "p0", "direction": "INPUT", "x": 0, "y": 1000},
+            {"name": "p1", "direction": "INPUT", "x": 0, "y": 4000},
+            {"name": "z", "direction": "OUTPUT", "x": start.die_area[2], "y": 2000})
+    # p0 drives the highest cell and p1 the lowest: they should trade tracks.
+    nets = ({"name": "a", "connections": [("PIN", "p0"), (high.cell.name, "A")]},
+            {"name": "b", "connections": [("PIN", "p1"), (low.cell.name, "A")]},
+            {"name": "c", "connections": [("PIN", "z"), (low.cell.name, "Z")]})
+    placement = Placement(**{**{f: getattr(start, f) for f in start.__slots__},
+                             "pins": pins, "nets": nets})
+    ordered = {p["name"]: (p["x"], p["y"]) for p in _order_pins_by_cells(placement)}
+    assert ordered == {"p0": (0, 4000), "p1": (0, 1000), "z": (start.die_area[2], 2000)}
+
+
+def test_gf180_ripple8_edge_pins_follow_their_cells(monkeypatch):
+    """Spread in name order, a[k] and b[k] sat half the left edge apart from
+    each other and from bit k's cells; ripple8 then did not route."""
+    import json
+    from pathlib import Path
+    from pijl_silicon.pdk import load
+    from pijl_silicon.place import place
+
+    root = Path(__file__).parents[1]
+    netlist = json.loads((root / "designs/ripple_adder_8/v2/gf180mcu.json").read_text())
+    pdk = load("gf180mcu")
+    monkeypatch.setenv("PIJL_PIN_ORDER", "0")
+    by_name = place(pdk, netlist, seed=1, placer="analytic")
+    monkeypatch.setenv("PIJL_PIN_ORDER", "1")
+    ordered = place(pdk, netlist, seed=1, placer="analytic")
+    assert validity(ordered)["valid"]
+    assert hpwl(ordered) < 0.9 * hpwl(by_name)
+    # The same tracks, given to different ports.
+    side = lambda result: sorted(p["y"] for p in result.pins if p["x"] == 0)
+    assert side(ordered) == side(by_name)
+    assert [p["name"] for p in sorted(ordered.pins, key=lambda p: (p["x"], p["y"]))] != \
+        [p["name"] for p in sorted(by_name.pins, key=lambda p: (p["x"], p["y"]))]
