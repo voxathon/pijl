@@ -1349,12 +1349,69 @@ def _order_pins_by_cells(placement: Placement) -> tuple:
     return tuple(pins)
 
 
+def _south_inputs(placement: Placement, pdk, fraction: float = 0.5) -> dict:
+    """South-edge slots for the west inputs whose cells sit lowest.
+
+    A narrow die with many inputs funnels every input net through the west
+    edge; on GF180's three metals ripple8's 17 inputs cannot all get from
+    the west edge into the core.  The ``fraction`` of west inputs whose cells
+    have the lowest mean Y move to the south edge, on the vertical routing
+    layer, at the vertical track nearest their cells' mean X, two pitches
+    apart and four pitches clear of the corners.  Returns {name: (x, layer)}.
+    """
+    from .model import positions
+    layers = _layer_models(pdk)
+    vertical = next(layer for layer in layers if layer.direction == "VERTICAL")
+    pitch = round(vertical.pitch * 2000)
+    offset = round(vertical.offset * 2000)
+    x0, y0, x1, y1 = placement.die_area
+    xy = positions(placement)
+    cells_of = {}
+    for net in placement.nets:
+        names = [c for c, _ in net["connections"] if c != "PIN"]
+        for c, terminal in net["connections"]:
+            if c == "PIN":
+                cells_of[terminal] = names
+    west = [p for p in placement.pins if p["x"] == x0 and p["direction"] == "INPUT"]
+
+    def centre(pin, k):
+        points = [xy[c] for c in cells_of.get(pin["name"], ()) if c in xy]
+        if not points:
+            return float(pin["y"] if k else x0)
+        return sum(p[k] for p in points) / (2 * len(points))
+    chosen = sorted(west, key=lambda p: (centre(p, 1), p["name"]))[:int(len(west) * fraction)]
+    slots = list(range(_first_track(x0 + 4 * pitch, pitch, offset), x1 - 4 * pitch + 1, pitch))
+    used, south = [], {}
+    for pin in sorted(chosen, key=lambda p: (centre(p, 0), p["name"])):
+        free = [x for x in slots if all(abs(x - u) >= 2 * pitch for u in used)]
+        if not free:
+            break
+        x = min(free, key=lambda v: (abs(v - centre(pin, 0)), v))
+        used.append(x)
+        south[pin["name"]] = (x, vertical.name)
+    return south
+
+
+def _with_south(pins, south: dict, y0: int) -> tuple:
+    """``pins`` with the named ports moved to their south-edge slots."""
+    out = []
+    for pin in pins:
+        if pin["name"] in south:
+            x, layer = south[pin["name"]]
+            pin = {**pin, "x": x, "y": y0, "layer": layer}
+        out.append(pin)
+    return tuple(out)
+
+
 def _analytic(initial: Placement, pdk, expanded, *, seed: int,
               options: dict) -> Placement:
     """Replace the random initial cells with analytic placement (opt-in)."""
     from .analytic import analytic_cells
     options = dict(options)
     spread = options.pop("spread_pins", True)
+    split = options.pop("split_inputs", None)
+    if split is None:
+        split = os.environ.get("PIJL_SPLIT_INPUTS", "0") not in {"", "0"}
     if spread:
         # Anchor the analytic placement on ports spread along each side.
         initial = replace(initial, pins=_pins(
@@ -1375,6 +1432,19 @@ def _analytic(initial: Placement, pdk, expanded, *, seed: int,
         result.pins = _order_pins_by_cells(replace(result, pins=_pins(
             pdk, expanded, result.die_area, result.rows, result.site_width,
             result.site_height, result.cells, spread=spread)))
+    if spread and split:
+        # Move the inputs whose cells sit lowest to the south edge, place
+        # again against them, then let both edges follow the final cells.
+        south = _south_inputs(result, pdk)
+        y0 = result.die_area[1]
+        result = replace(result, pins=_order_pins_by_cells(replace(
+            result, pins=_with_south(result.pins, south, y0))))
+        cells, stats = analytic_cells(result, seed=seed, **options)
+        result = replace(result, cells=cells)
+        result.pins = _order_pins_by_cells(replace(result, pins=_with_south(_pins(
+            pdk, expanded, result.die_area, result.rows, result.site_width,
+            result.site_height, result.cells, spread=spread), south, y0)))
+        stats = {**stats, "south_inputs": sorted(south)}
     result.metrics = metrics(result)
     result.metrics["analytic"] = stats
     result.history = (*initial.history, {
