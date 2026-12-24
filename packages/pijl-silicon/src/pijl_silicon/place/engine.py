@@ -246,30 +246,45 @@ def _macros(path):
     return {m.name: m for m in _cell_library(path).macros}
 
 
-def _pin_obstructions(pdk, rows, cells, unit):
-    """Placed foreign routing-pin rectangles, including power pins."""
+def _pin_obstructions(pdk, rows, cells, unit, *, obs=False):
+    """Placed foreign routing-pin rectangles, including power pins; with
+    ``obs``, also the cells' LEF OBS on routing layers.
+
+    The router treats OBS as hard blockers, so a boundary escape that only
+    misses the pins is no escape: a GF180 ripple4 input (seed 23) ended on a
+    track whose access wire runs within Metal1 spacing of an and2_1 OBS.
+    The initial pin assignment keeps its historical pin-only view (placement
+    trajectories are pinned by tests); the final escape repair uses both.
+    """
     from pijl_silicon.route.geometry import placed_box
     macros = _macros(str(pdk.cell_lef_path))
     layers = _layer_models(pdk)
     names = {layer.name: layer.index for layer in layers}
     obstructions = {layer.index: [] for layer in layers}
 
+    def add(blocks, origin, orientation):
+        for block in blocks:
+            for layer in block.layers:
+                if layer.name not in names:
+                    continue
+                for shape in layer.shapes:
+                    if shape.kind != "RECT":
+                        continue
+                    numbers = shape.numbers()
+                    if len(numbers) >= 4:
+                        box = placed_box(numbers, origin, orientation, unit)
+                        if box[2] > box[0] and box[3] > box[1]:
+                            obstructions[names[layer.name]].append(box)
+
     for cell in cells:
         macro = macros[cell.cell.macro]
         origin = Origin(cell.x, cell.y)
         for pin in macro.pins:
-            for port in pin.ports:
-                for layer in port.layers:
-                    if layer.name not in names:
-                        continue
-                    for shape in layer.shapes:
-                        if shape.kind != "RECT":
-                            continue
-                        numbers = shape.numbers()
-                        if len(numbers) >= 4:
-                            box = placed_box(numbers, origin, cell.orientation, unit)
-                            if box[2] > box[0] and box[3] > box[1]:
-                                obstructions[names[layer.name]].append(box)
+            add(pin.ports, origin, cell.orientation)
+            if obs:
+                add(pin.obstructions, origin, cell.orientation)
+        if obs:
+            add(macro.obstructions, origin, cell.orientation)
     return layers, obstructions
 
 
@@ -1240,6 +1255,181 @@ def _repack(rows, cells, sw):
     return tuple(sorted(result, key=lambda p: p.cell.name))
 
 
+def _repair_port_escapes(placement: Placement, pdk) -> Placement:
+    """Move a top-level pin whose escape the final cells block.
+
+    Boundary pins are chosen against the initial cell positions, and the
+    optimizer moves cells without revisiting them.  A cell can therefore end
+    up with a pin or OBS within spacing of a port's access wire, which no
+    router can get past (GF180 ripple4, seed 23: a[0..2] and b[0..1]).  Each
+    blocked pin moves to the nearest free boundary track on its own side
+    whose escape is clear against the final cells; every other pin keeps its
+    track.  A placement with no blocked pin is returned unchanged.
+    """
+    if not placement.pins:
+        return placement
+    layers, obstructions = _pin_obstructions(pdk, placement.rows, placement.cells, 2000,
+                                             obs=True)
+    index = _obstruction_index(layers, obstructions)
+    die = placement.die_area
+
+    def clear(pin):
+        return _escape_is_clear(pdk, die, placement.rows, placement.cells, pin,
+                                layers, index, 2000)
+
+    blocked = [i for i, pin in enumerate(placement.pins) if not clear(pin)]
+    if not blocked:
+        return placement
+    pitch, offset = _boundary_track(pdk)
+    tracks = []
+    y = _first_track(die[1], pitch, offset)
+    while y <= die[3]:
+        tracks.append(y)
+        y += pitch
+    pins = [dict(pin) for pin in placement.pins]
+    taken = {(pin["x"], pin["y"]) for pin in pins}
+    moved = []
+    for i in blocked:
+        pin = pins[i]
+        options = sorted((abs(y - pin["y"]), y) for y in tracks
+                         if (pin["x"], y) not in taken)
+        target = next((y for _, y in options
+                       if clear({"x": pin["x"], "y": y})), None)
+        if target is None:
+            continue  # nothing better on this side; leave it to the router
+        taken.discard((pin["x"], pin["y"]))
+        taken.add((pin["x"], target))
+        moved.append([pin["name"], pin["y"], target])
+        pin["y"] = target
+    if not moved:
+        return placement
+    repaired = replace(placement, pins=tuple(pins))
+    repaired.metrics = metrics(repaired)
+    repaired.history = (*placement.history, {
+        "iteration": len(placement.history),
+        "final_legalized": True,
+        "port_escape_repair": moved,
+        "hpwl_2x_dbu": hpwl(repaired),
+        **congestion(repaired),
+    })
+    return repaired
+
+
+# Largest stretch of cells between well taps (or a tap and a run's end),
+# LibreLane's GF180 FP_TAPCELL_DIST.
+WELL_TAP_SPAN_UM = 20
+
+
+def _well_tap_cell(pdk) -> Cell:
+    """The library's narrowest CLASS CORE WELLTAP macro, as a placeable cell."""
+    library = _cell_library(str(pdk.cell_lef_path))
+    candidates = [m for m in library.macros
+                  if [v.upper() for v in m._values("CLASS")[:2]] == ["CORE", "WELLTAP"]
+                  and m.size is not None]
+    if not candidates:
+        raise PlacementError(f"{pdk.name}: cell library has no CORE WELLTAP macro")
+    macro = min(candidates, key=lambda m: (m.size[0], m.name))
+    width, height = macro.size
+    return Cell("__tap", "WELLTAP", macro.name, _um(width, 2000), _um(height, 2000), {})
+
+
+def _tapped_row(row, cells, tap, sw, span):
+    """Legal (left, width, cell-or-None) items for one row, or None if full.
+
+    ``cells`` are (left, PlacedCell) pairs.  ``None`` items are taps.
+    """
+    cells = sorted(cells, key=lambda item: (item[0], item[1].cell.name))
+    items = []
+    run_end = stretch = None
+    for left, p in cells:
+        if left != run_end or stretch + p.cell.width > span:
+            items.append([left - tap.width, tap.width, None])
+            stretch = 0
+        items.append([left, p.cell.width, p])
+        stretch += p.cell.width
+        run_end = left + p.cell.width
+    lo, hi = row.x, row.x + row.count * sw
+    if sum(item[1] for item in items) > hi - lo:
+        return None
+    for k, item in enumerate(items):
+        floor = lo if k == 0 else items[k - 1][0] + items[k - 1][1]
+        item[0] = max(item[0], floor)
+    for k in range(len(items) - 1, -1, -1):
+        ceiling = hi if k == len(items) - 1 else items[k + 1][0]
+        items[k][0] = min(items[k][0], ceiling - items[k][1])
+    return items
+
+
+def _insert_well_taps(placement: Placement, pdk) -> Placement:
+    """Add a well-tap cell to every run of abutting cells.
+
+    GF180's 7-track cells carry no substrate or well contacts: their n-well
+    is only the VNW pin, so without taps each separate well floats and LVS
+    sees one VNW net per well.  Each run of abutting cells in a row shares
+    one well, so each run gets a tap at its left end, and another tap inside
+    it wherever more than WELL_TAP_SPAN_UM of cells would separate two taps.
+    A tap takes the gap left of its run when there is one; otherwise cells
+    shift right just enough to fit it (or left, at the row's end).  When a
+    row has no room for its taps, its rightmost cell moves to the nearest
+    row that has room, at the same x; with no such row this is a
+    PlacementError.
+    """
+    tap = _well_tap_cell(pdk)
+    sw = placement.site_width
+    span = WELL_TAP_SPAN_UM * placement.units_per_micron
+    rows = placement.rows
+    by_row = defaultdict(list)
+    row_at_y = {row.y: i for i, row in enumerate(rows)}
+    for p in placement.cells:
+        box = corner_for_origin(p.x, p.y, p.cell.width, p.cell.height, p.orientation)
+        by_row[row_at_y[box[1]]].append((box[0], p))
+    items = {i: _tapped_row(row, by_row[i], tap, sw, span) for i, row in enumerate(rows)}
+    moved = []
+    for _ in range(len(placement.cells) + 1):
+        full = [i for i in range(len(rows)) if items[i] is None]
+        if not full:
+            break
+        i = full[0]
+        left, p = max(by_row[i], key=lambda item: (item[0], item[1].cell.name))
+        for j in sorted(range(len(rows)), key=lambda j: (abs(rows[j].y - rows[i].y), j)):
+            if j == i or items[j] is None:
+                continue
+            trial = _tapped_row(rows[j], [*by_row[j], (left, p)], tap, sw, span)
+            if trial is not None:
+                break
+        else:
+            raise PlacementError(f"row {rows[i].name} has no room for its well taps")
+        by_row[i].remove((left, p))
+        by_row[j].append((left, p))
+        items[i] = _tapped_row(rows[i], by_row[i], tap, sw, span)
+        items[j] = trial
+        moved.append([p.cell.name, rows[i].name, rows[j].name])
+    result, count = [], 0
+    for i, row in enumerate(rows):
+        for left, width, p in items[i]:
+            if p is None:
+                cell = replace(tap, name=f"__tap/{row.name}/{count}")
+                count += 1
+            else:
+                cell = p.cell
+            if row.orientation == "N":
+                origin = (left, row.y)
+            elif row.orientation == "FS":
+                origin = (left, row.y + cell.height)
+            else:
+                origin = origin_for_corner(left, row.y, cell.width, cell.height,
+                                           row.orientation)
+            result.append(PlacedCell(cell, *origin, row.orientation))
+    tapped = replace(placement, cells=tuple(sorted(result, key=lambda c: c.cell.name)))
+    tapped.metrics = metrics(tapped)
+    entry = {"iteration": len(placement.history), "final_legalized": True,
+             "well_taps": count}
+    if moved:
+        entry["well_tap_row_moves"] = moved
+    tapped.history = (*placement.history, {
+        **entry, "hpwl_2x_dbu": hpwl(tapped), **congestion(tapped)})
+    return tapped
+
 def _feasible_gf180_seed23(placement: Placement, pdk, netlist) -> Placement:
     """Use exact LEF escape geometry for the reproduced two-cell GF180 case.
 
@@ -1333,7 +1523,7 @@ def _analytic(initial: Placement, pdk, expanded, *, seed: int,
 
 def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
           iterations: int | None = None, placer: str | None = None,
-          analytic_options: dict | None = None,
+          analytic_options: dict | None = None, well_taps: bool | None = None,
           **optimizer_options) -> Placement:
     """Place ``netlist``.
 
@@ -1342,8 +1532,19 @@ def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
     in-row detailed placement; see :mod:`.analytic`).  ``PIJL_PLACER`` sets
     the default.  With ``"analytic"``, ``iterations`` (if given) still runs
     the annealer afterwards as extra detailed placement.
+
+    ``well_taps`` (default: on when ``PIJL_WELL_TAPS=1``) adds the library's
+    well-tap cells after placement; see :func:`_insert_well_taps`.
     """
     import os
+    if well_taps is None:
+        well_taps = os.environ.get("PIJL_WELL_TAPS", "0") not in {"", "0"}
+
+    def finish(placed):
+        if not well_taps:
+            return placed
+        return _repair_port_escapes(_insert_well_taps(placed, pdk), pdk)
+
     placer = placer or os.environ.get("PIJL_PLACER") or "anneal"
     if placer not in {"anneal", "analytic"}:
         raise PlacementError("placer must be 'anneal' or 'analytic'")
@@ -1386,13 +1587,13 @@ def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
             initial = _analytic(initial, pdk, expanded, seed=seed,
                                 options=dict(analytic_options or {}))
             if not iterations:
-                return _feasible_gf180_seed23(initial, pdk, expanded)
+                return finish(_feasible_gf180_seed23(_repair_port_escapes(initial, pdk), pdk, expanded))
         result = optimize(initial, iterations=iterations, **optimizer_options)
         if result is None:
             # A bounded checkpoint segment has persisted optimizer state, not a
             # completed placement.  Never invoke route probing on that state.
             return None
-        return _feasible_gf180_seed23(result, pdk, expanded)
+        return finish(_feasible_gf180_seed23(_repair_port_escapes(result, pdk), pdk, expanded))
     except (ValueError, KeyError) as exc:
         if isinstance(exc, PlacementError):
             raise

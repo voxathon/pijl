@@ -1550,10 +1550,18 @@ def test_history_best_rudy_matches_pre_correction_full_sweep_golden():
         (36, 472581760, 4055, 1441),
         (40, 472028480, 4070, 1439),
         (40, 472028480, 4070, 1439),
+        # The final cells block nine ports' escapes (cell LEF OBS within
+        # spacing of the access wire), so the escape repair moves them to
+        # free tracks.  Every one stays inside its nets' cell bounding
+        # boxes, so HPWL and RUDY are unchanged.
+        (13, 472028480, 4070, 1439),
     ]
     actual = [(h["iteration"], h["hpwl_2x_dbu"], h["estimated_max"],
                h["estimated_mean"]) for h in result.history]
     assert actual == expected
+    assert [name for name, _, _ in result.history[-1]["port_escape_repair"]] == [
+        "wa[1]", "wa[2]", "wd[2]", "wd[5]", "ra0[0]", "ra0[1]", "ra0[2]", "ra0[3]",
+        "ra1[0]"]
     assert result.history[-1]["final_legalized"] is True
     assert result.metrics["hpwl_2x_dbu"] == 472028480
     assert result.metrics["validity"]["valid"] is True
@@ -1693,3 +1701,135 @@ def test_bused_scan_register_external_data_uses_scan_pin_not_feedback_d():
                 if net["name"].startswith("__place_q_feedback/")]
     assert [(net["loads"][0]["cell"], net["loads"][0]["pin"]) for net in feedback] == [
         ("state[0]", "d"), ("state[1]", "d")]
+
+
+def test_gf180_ripple4_seed23_ports_escape_past_final_cells():
+    """Every port of the annealed ripple4 escapes past the final cells' pins
+    and LEF OBS; seed 23 used to leave a[0..2] and b[0..1] boxed in."""
+    from pijl_silicon.place import engine
+
+    pdk = load("gf180mcu")
+    netlist = json.loads((ROOT / "designs/ripple_adder_4/v2/gf180mcu.json").read_text())
+    result = place(pdk, netlist, seed=23)
+    layers, obstructions = engine._pin_obstructions(
+        pdk, result.rows, result.cells, 2000, obs=True)
+    index = engine._obstruction_index(layers, obstructions)
+    assert all(engine._escape_is_clear(pdk, result.die_area, result.rows, result.cells,
+                                       pin, layers, index, 2000)
+               for pin in result.pins)
+    assert len({(pin["x"], pin["y"]) for pin in result.pins}) == len(result.pins)
+    assert validity(result, pdk=pdk)["valid"]
+    repair = result.history[-1].get("port_escape_repair")
+    assert repair and {name for name, _, _ in repair} >= {"a[1]"}
+
+
+def _tap_runs(result):
+    """Per row: runs of abutting cells as lists of PlacedCell, left to right."""
+    from pijl_silicon.place.geometry import corner_for_origin
+    rows = {}
+    for p in result.cells:
+        box = corner_for_origin(p.x, p.y, p.cell.width, p.cell.height, p.orientation)
+        rows.setdefault(box[1], []).append((box[0], box[2], p))
+    runs = []
+    for cells in rows.values():
+        cells.sort(key=lambda item: item[0])
+        for left, right, p in cells:
+            if runs and runs[-1][-1][1] == left and runs[-1][-1][3] == p.y:
+                runs[-1].append((left, right, p, p.y))
+            else:
+                runs.append([(left, right, p, p.y)])
+    return [[p for _, _, p, _ in run] for run in runs]
+
+
+def _assert_every_well_is_tapped(result, span=20 * 2000):
+    for run in _tap_runs(result):
+        kinds = [p.cell.kind for p in run]
+        assert "WELLTAP" in kinds, [p.cell.name for p in run]
+        stretch = 0
+        for p in run:
+            if p.cell.kind == "WELLTAP":
+                stretch = 0
+            else:
+                stretch += p.cell.width
+                assert stretch <= span, p.cell.name
+
+
+def test_gf180_half_adder_well_taps_tie_every_cell_run():
+    """GF180 7-track cells have no well contacts: with well_taps each run of
+    abutting cells gets the library's filltie, and nothing else moves rows."""
+    pdk = load("gf180mcu")
+    netlist = json.loads((ROOT / "designs/half_adder/v2/gf180mcu.json").read_text())
+    plain = place(pdk, netlist, seed=23)
+    tapped = place(pdk, netlist, seed=23, well_taps=True)
+    taps = [p for p in tapped.cells if p.cell.kind == "WELLTAP"]
+    assert len(taps) == 2
+    assert {p.cell.macro for p in taps} == {"gf180mcu_fd_sc_mcu7t5v0__filltie"}
+    assert all(p.cell.name.startswith("__tap/") and p.cell.pin_map == {} for p in taps)
+    assert validity(tapped, pdk=pdk)["valid"]
+    _assert_every_well_is_tapped(tapped)
+    logic = {p.cell.name: p.y for p in tapped.cells if p.cell.kind != "WELLTAP"}
+    assert logic == {p.cell.name: p.y for p in plain.cells}
+    assert tapped.history[-1]["well_taps"] == 2
+    assert "well_tap_row_moves" not in tapped.history[-1]
+    assert not any(p.cell.kind == "WELLTAP" for p in plain.cells)
+    # Taps are components only: no net names them, and the DEF carries them.
+    assert all(cell != p.cell.name for net in tapped.nets
+               for cell, _ in net["connections"] for p in taps)
+    placed_def = tapped.dumps_def()
+    assert all(f"- {p.cell.name} gf180mcu_fd_sc_mcu7t5v0__filltie" in placed_def for p in taps)
+
+
+def test_gf180_ripple4_seed23_well_taps_make_room_in_a_full_row():
+    """ROW_4 of the seed-23 ripple4 is too full for its taps; one cell moves to
+    the nearest row with room, and every well still ends up tapped."""
+    pdk = load("gf180mcu")
+    netlist = json.loads((ROOT / "designs/ripple_adder_4/v2/gf180mcu.json").read_text())
+    tapped = place(pdk, netlist, seed=23, well_taps=True)
+    assert validity(tapped, pdk=pdk)["valid"]
+    _assert_every_well_is_tapped(tapped)
+    entry = next(h for h in reversed(tapped.history) if "well_taps" in h)
+    assert entry["well_taps"] == 8
+    assert entry["well_tap_row_moves"] == [["ripple_adder_4/12/7/5", "ROW_4", "ROW_3"]]
+    logic = [p for p in tapped.cells if p.cell.kind != "WELLTAP"]
+    assert len(logic) == 20
+
+
+def test_well_taps_follow_the_environment(monkeypatch):
+    pdk = load("gf180mcu")
+    netlist = json.loads((ROOT / "designs/half_adder/v2/gf180mcu.json").read_text())
+    monkeypatch.setenv("PIJL_WELL_TAPS", "1")
+    assert sum(p.cell.kind == "WELLTAP" for p in place(pdk, netlist, seed=23).cells) == 2
+    monkeypatch.setenv("PIJL_WELL_TAPS", "0")
+    assert not any(p.cell.kind == "WELLTAP" for p in place(pdk, netlist, seed=23).cells)
+
+
+def _top_labels(path):
+    from pijl_silicon.io import gds
+    library = gds.read(path)
+    names = set()
+    for structure in library.structures:
+        for element in structure.elements:
+            if element.kind == gds.TEXT:
+                names.add((structure.name, element.first(gds.STRING).values()[0]))
+    return names
+
+
+def test_gf180_tapped_gds_labels_no_body_ports(tmp_path):
+    """Taps tie the wells to the rails, so VNW/VPW are not ports of their
+    own: a label on a tied well would rename VDD in Magic's extraction."""
+    from pijl_silicon.route import route
+    from pijl_silicon.route.gds import write_routed_gds
+
+    pdk = load("gf180mcu")
+    netlist = ladder("nand2")
+    for taps in (False, True):
+        placed = place(pdk, netlist, seed=23, well_taps=taps)
+        assert any(p.cell.kind == "WELLTAP" for p in placed.cells) == taps
+        path = tmp_path / f"nand2_{taps}.gds"
+        write_routed_gds(route(placed.def_document(), pdk, seed=23), path, pdk)
+        top = {name for structure, name in _top_labels(path) if structure == placed.design}
+        assert {"VDD", "VSS"} <= top
+        if taps:
+            assert not top & {"VNW", "VPW"}
+        else:
+            assert {"VNW", "VPW"} <= top
