@@ -1294,6 +1294,121 @@ def _repair_port_escapes(placement: Placement, pdk) -> Placement:
     return repaired
 
 
+# Largest stretch of cells between well taps (or a tap and a run's end),
+# LibreLane's GF180 FP_TAPCELL_DIST.
+WELL_TAP_SPAN_UM = 20
+
+
+def _well_tap_cell(pdk) -> Cell:
+    """The library's narrowest CLASS CORE WELLTAP macro, as a placeable cell."""
+    library = _cell_library(str(pdk.cell_lef_path))
+    candidates = [m for m in library.macros
+                  if [v.upper() for v in m._values("CLASS")[:2]] == ["CORE", "WELLTAP"]
+                  and m.size is not None]
+    if not candidates:
+        raise PlacementError(f"{pdk.name}: cell library has no CORE WELLTAP macro")
+    macro = min(candidates, key=lambda m: (m.size[0], m.name))
+    width, height = macro.size
+    return Cell("__tap", "WELLTAP", macro.name, _um(width, 2000), _um(height, 2000), {})
+
+
+def _tapped_row(row, cells, tap, sw, span):
+    """Legal (left, width, cell-or-None) items for one row, or None if full.
+
+    ``cells`` are (left, PlacedCell) pairs.  ``None`` items are taps.
+    """
+    cells = sorted(cells, key=lambda item: (item[0], item[1].cell.name))
+    items = []
+    run_end = stretch = None
+    for left, p in cells:
+        if left != run_end or stretch + p.cell.width > span:
+            items.append([left - tap.width, tap.width, None])
+            stretch = 0
+        items.append([left, p.cell.width, p])
+        stretch += p.cell.width
+        run_end = left + p.cell.width
+    lo, hi = row.x, row.x + row.count * sw
+    if sum(item[1] for item in items) > hi - lo:
+        return None
+    for k, item in enumerate(items):
+        floor = lo if k == 0 else items[k - 1][0] + items[k - 1][1]
+        item[0] = max(item[0], floor)
+    for k in range(len(items) - 1, -1, -1):
+        ceiling = hi if k == len(items) - 1 else items[k + 1][0]
+        items[k][0] = min(items[k][0], ceiling - items[k][1])
+    return items
+
+
+def _insert_well_taps(placement: Placement, pdk) -> Placement:
+    """Add a well-tap cell to every run of abutting cells.
+
+    GF180's 7-track cells carry no substrate or well contacts: their n-well
+    is only the VNW pin, so without taps each separate well floats and LVS
+    sees one VNW net per well.  Each run of abutting cells in a row shares
+    one well, so each run gets a tap at its left end, and another tap inside
+    it wherever more than WELL_TAP_SPAN_UM of cells would separate two taps.
+    A tap takes the gap left of its run when there is one; otherwise cells
+    shift right just enough to fit it (or left, at the row's end).  When a
+    row has no room for its taps, its rightmost cell moves to the nearest
+    row that has room, at the same x; with no such row this is a
+    PlacementError.
+    """
+    tap = _well_tap_cell(pdk)
+    sw = placement.site_width
+    span = WELL_TAP_SPAN_UM * placement.units_per_micron
+    rows = placement.rows
+    by_row = defaultdict(list)
+    row_at_y = {row.y: i for i, row in enumerate(rows)}
+    for p in placement.cells:
+        box = corner_for_origin(p.x, p.y, p.cell.width, p.cell.height, p.orientation)
+        by_row[row_at_y[box[1]]].append((box[0], p))
+    items = {i: _tapped_row(row, by_row[i], tap, sw, span) for i, row in enumerate(rows)}
+    moved = []
+    for _ in range(len(placement.cells) + 1):
+        full = [i for i in range(len(rows)) if items[i] is None]
+        if not full:
+            break
+        i = full[0]
+        left, p = max(by_row[i], key=lambda item: (item[0], item[1].cell.name))
+        for j in sorted(range(len(rows)), key=lambda j: (abs(rows[j].y - rows[i].y), j)):
+            if j == i or items[j] is None:
+                continue
+            trial = _tapped_row(rows[j], [*by_row[j], (left, p)], tap, sw, span)
+            if trial is not None:
+                break
+        else:
+            raise PlacementError(f"row {rows[i].name} has no room for its well taps")
+        by_row[i].remove((left, p))
+        by_row[j].append((left, p))
+        items[i] = _tapped_row(rows[i], by_row[i], tap, sw, span)
+        items[j] = trial
+        moved.append([p.cell.name, rows[i].name, rows[j].name])
+    result, count = [], 0
+    for i, row in enumerate(rows):
+        for left, width, p in items[i]:
+            if p is None:
+                cell = replace(tap, name=f"__tap/{row.name}/{count}")
+                count += 1
+            else:
+                cell = p.cell
+            if row.orientation == "N":
+                origin = (left, row.y)
+            elif row.orientation == "FS":
+                origin = (left, row.y + cell.height)
+            else:
+                origin = origin_for_corner(left, row.y, cell.width, cell.height,
+                                           row.orientation)
+            result.append(PlacedCell(cell, *origin, row.orientation))
+    tapped = replace(placement, cells=tuple(sorted(result, key=lambda c: c.cell.name)))
+    tapped.metrics = metrics(tapped)
+    entry = {"iteration": len(placement.history), "final_legalized": True,
+             "well_taps": count}
+    if moved:
+        entry["well_tap_row_moves"] = moved
+    tapped.history = (*placement.history, {
+        **entry, "hpwl_2x_dbu": hpwl(tapped), **congestion(tapped)})
+    return tapped
+
 def _feasible_gf180_seed23(placement: Placement, pdk, netlist) -> Placement:
     """Use exact LEF escape geometry for the reproduced two-cell GF180 case.
 
@@ -1362,7 +1477,21 @@ def _feasible_gf180_seed23(placement: Placement, pdk, netlist) -> Placement:
 
 
 def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
-          iterations: int | None = None, **optimizer_options) -> Placement:
+          iterations: int | None = None, well_taps: bool | None = None,
+          **optimizer_options) -> Placement:
+    """Place ``netlist``.
+
+    ``well_taps`` (default: on when ``PIJL_WELL_TAPS=1``) adds the library's
+    well-tap cells after placement; see :func:`_insert_well_taps`.
+    """
+    if well_taps is None:
+        well_taps = os.environ.get("PIJL_WELL_TAPS", "0") not in {"", "0"}
+
+    def finish(placed):
+        if not well_taps:
+            return placed
+        return _repair_port_escapes(_insert_well_taps(placed, pdk), pdk)
+
     if isinstance(utilization, bool) or not isinstance(utilization, (int, float)) \
             or not math.isfinite(utilization) or not 0 < utilization <= 1:
         raise PlacementError("utilization must be a finite number in (0, 1]")
@@ -1403,7 +1532,7 @@ def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
             # A bounded checkpoint segment has persisted optimizer state, not a
             # completed placement.  Never invoke route probing on that state.
             return None
-        return _feasible_gf180_seed23(_repair_port_escapes(result, pdk), pdk, expanded)
+        return finish(_feasible_gf180_seed23(_repair_port_escapes(result, pdk), pdk, expanded))
     except (ValueError, KeyError) as exc:
         if isinstance(exc, PlacementError):
             raise
