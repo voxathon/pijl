@@ -282,21 +282,23 @@ def test_current_cached_inverter_met1_2_requires_distinct_paint_type_residues():
         assert layers.polygons[first] == layers.polygons[second]
         violations = check(Deck("met1.2 residue probe", [alternative]), layers.polygons)["violations"]
         assert violations == []
-    # Direct production deck: 13/15 and five one-sided met1.2 locations.
+    # Direct production deck: all 15 Magic findings, met1.2 included.  The
+    # residue probes above still collapse (they carry no per-type paint);
+    # the production mapping's MCON paint tiles give the same-shape check
+    # its tile splits.
     geometry = gds_polygons(
         load("sky130", root="/opt/pdks"), source, translated, top="inverter")
     from pijl_silicon.drc.engine import DrcLayerMapping
     layers = DrcLayerMapping(geometry.polygons, area_tiles=geometry.area_tiles)
     ours = check(translated, layers, contact_images=geometry.contact_images)
     assert Counter(v["rule"] for v in ours["violations"]) == Counter({
-        "LU.2": 2, "LU.3": 2, "met1.6": 5, "nwell.4": 1})
-    # Oracle comparison normalizes the two inherited LU pairs: 8/15 retained.
+        "LU.2": 2, "LU.3": 2, "met1.2": 5, "met1.6": 5, "nwell.4": 1})
+    assert sorted(v["box"] for v in ours["violations"] if v["rule"] == "met1.2") == sorted(expected)
     compare, _ = _oracle()
     magic_events, our_events, error = compare.location_events(
         translated, cached, {"valid": True, "violations": ours["violations"]})
     assert error is None
-    assert magic_events - our_events == Counter(
-        ("met1.2", tuple(box)) for box in expected)
+    assert magic_events - our_events == Counter()
     assert our_events - magic_events == Counter()
     assert sorted(v["box"] for v in ours["violations"] if v["rule"] == "met1.6") == [
         [0, 3840, 145, 3980], [85, 3795, 375, 3825],
@@ -692,7 +694,9 @@ def test_sky130_current_routed_inverter_cached_magic_mismatch_is_red():
     b0f67561 and legitimately changed seed0 GDS from e2008dbc to 76c3da.
     The preserved route/0cc5 Magic observation is on that exact current GDS.
     This cached-only guard does not turn the new artifact into a clean golden:
-    all five route met1.2 and five met1.6 Magic findings remain RED.  The
+    the layout itself still has Magic's five met1.2 and five met1.6 findings.
+    pijl now reports all of them (the met1.2 slot findings come from the
+    same-shape spacing check), so the comparison agrees.  The
     oracle caller's canonical layer mapping retains the GDS adapter's source
     paint tiles, which are required for Magic's exact area error locations.
     Only the remaining shared spacing behavior needs its owning role.
@@ -723,22 +727,19 @@ def test_sky130_current_routed_inverter_cached_magic_mismatch_is_red():
         "unsupported_rules": [m for m in result["metrics"] if "unsupported" in m],
     }
     assert ours["by_rule"] == {
-        "LU.2": 2, "LU.3": 2, "met1.6": 5, "nwell.4": 1}
+        "LU.2": 2, "LU.3": 2, "met1.2": 5, "met1.6": 5, "nwell.4": 1}
     assert len(ours["executed_rules"]) == 193
     assert ours["unsupported_rules"] == []
     compare, _ = _oracle()
-    assert compare.agreement(translated, magic, ours)[0] is False
-    assert compare.location_agreement(translated, magic, ours)[0] is False
+    # The five met1.2 slot findings were the whole disagreement; with the
+    # same-shape spacing check the full deck agrees with Magic on counts and
+    # on exact-nm locations.
+    assert compare.agreement(translated, magic, ours)[0] is True
+    assert compare.location_agreement(translated, magic, ours)[0] is True
     magic_events, our_events, error = compare.location_events(
         translated, magic, ours)
     assert error is None
-    assert magic_events - our_events == Counter({
-        ("met1.2", (1680, 4335, 1895, 4440)): 1,
-        ("met1.2", (1755, 4335, 1895, 4440)): 1,
-        ("met1.2", (1680, 4505, 1695, 4580)): 1,
-        ("met1.2", (1695, 4505, 1755, 4580)): 1,
-        ("met1.2", (1680, 4475, 1755, 4505)): 1,
-    })
+    assert magic_events - our_events == Counter()
     assert Counter(
         (v["rule"], tuple(v["box"])) for v in ours["violations"]
         if v["rule"] == "met1.6") == Counter({
@@ -797,12 +798,16 @@ def test_sky130_met1_2_reverse_cookie_source_witness():
                         (1695, 4505, 1755, 4580): 1,
                         (1680, 4475, 1755, 4505): 1})
     assert actual == expected
-    # The cached control is unchanged: pijl still has no met1.2 findings.
+    # The cached control now matches Magic: five met1.2 findings, all on the
+    # x=1755 / y=4475 edges named above, and met1.6 unchanged.
     from pijl_silicon.drc.engine import DrcLayerMapping
     result = check(deck(), DrcLayerMapping(
         geometry.polygons, area_tiles=geometry.area_tiles),
         contact_images=geometry.contact_images)
-    assert not [v for v in result["violations"] if v["rule"] == "met1.2"]
+    assert sorted(v["box"] for v in result["violations"] if v["rule"] == "met1.2") == sorted([
+        [1680, 4335, 1895, 4440], [1755, 4335, 1895, 4440],
+        [1680, 4505, 1695, 4580], [1695, 4505, 1755, 4580],
+        [1680, 4475, 1755, 4505]])
     assert len([v for v in result["violations"] if v["rule"] == "met1.6"]) == 5
 
 
@@ -850,6 +855,7 @@ def test_sky130_met1_2_same_paint_masks_are_not_independent_targets():
         "metal1", "m1", "met1", "mcon"}
     assert set(mapping.paint_tiles["allm1,*obsm1,m1fill"]) == {
         "metal1", "m1", "met1", "mcon"}
-    assert not [v for v in check(deck(), mapping,
-                                contact_images=geometry.contact_images)["violations"]
-                if v["rule"] == "met1.2"]
+    # Same-paint masks still create no extra targets: exactly Magic's five.
+    assert len([v for v in check(deck(), mapping,
+                                 contact_images=geometry.contact_images)["violations"]
+                if v["rule"] == "met1.2"]) == 5
