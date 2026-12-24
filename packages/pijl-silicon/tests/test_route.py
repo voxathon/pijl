@@ -2041,3 +2041,17 @@ def test_synthetic_supply_pin_avoids_an_existing_port():
     assert _supply_pin_spot(rails, die, [(0, 23520)], 2240) == (0, 39200)
     # every left-edge row taken: the right edge
     assert _supply_pin_spot(rails, die, [(0, 23520), (0, 39200)], 2240) == (54880, 23520)
+
+
+def test_off_tree_root_access_joins_only_through_the_pins_own_metal():
+    """A branch from another access point of the root pin is joined by an
+    unchecked straight wire, so that wire must stay inside the pin."""
+    from pijl_silicon.route import _jump_inside_pin
+
+    rail = [(0, (0, 0, 40000, 900))]
+    assert _jump_inside_pin(Point(0, 1000, 450), Point(0, 30000, 450), rail)
+    # Same axis, but above the rail: the join would cross other metal.
+    assert not _jump_inside_pin(Point(0, 1000, 1400), Point(0, 30000, 1400), rail)
+    # Another layer, or not axis-aligned, is never a join.
+    assert not _jump_inside_pin(Point(1, 1000, 450), Point(1, 30000, 450), rail)
+    assert not _jump_inside_pin(Point(0, 1000, 450), Point(0, 30000, 600), rail)
