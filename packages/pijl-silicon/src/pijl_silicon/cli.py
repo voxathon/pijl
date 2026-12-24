@@ -40,6 +40,12 @@ def _parser() -> argparse.ArgumentParser:
             else "input design file"))
         command.add_argument("--pdk", required=True, choices=available())
         command.add_argument("--seed", type=int, default=0)
+        command.add_argument("--variant", default=None, help=(
+            "installed PDK variant (default: the design's pdks.lock "
+            "design_variants entry, else selected_variant)"))
+        if name in {"place", "route"}:
+            command.add_argument("--placer", choices=("anneal", "analytic"), default=None,
+                                 help="placement algorithm (default: PIJL_PLACER, else anneal)")
         if name == "place":
             command.add_argument("--json", dest="json_output", type=Path,
                                  help="write placement report here (otherwise stdout)")
@@ -174,7 +180,27 @@ def _routed_connectivity_oracle(args: argparse.Namespace) -> int:
     return completed.returncode
 
 
-def _route_input(source, pdk, seed):
+def _design_name(source) -> str | None:
+    """Best-effort design name for the lock's per-design variant choice."""
+    if source is None:
+        return None
+    path = Path(source)
+    try:
+        if path.suffix.lower() == ".json":
+            data = json.loads(path.read_text(encoding="utf-8"))
+            return data.get("name") if isinstance(data, dict) else None
+        if path.suffix.lower() == ".def":
+            with path.open(encoding="utf-8") as stream:
+                for _, line in zip(range(200), stream):
+                    words = line.split()
+                    if words[:1] == ["DESIGN"] and len(words) > 1:
+                        return words[1].rstrip(";")
+    except (OSError, ValueError, UnicodeDecodeError):
+        return None
+    return None
+
+
+def _route_input(source, pdk, seed, placer=None):
     """Return placed DEF, composing the established placer for netlist JSON."""
     if Path(source).suffix.lower() != ".json":
         return source
@@ -185,7 +211,7 @@ def _route_input(source, pdk, seed):
     if declared_pdk is not None and declared_pdk != pdk.name:
         raise ValueError(f"design PDK {declared_pdk!r} does not match requested PDK {pdk.name!r}")
     from .place import place
-    return place(pdk, data, seed=seed).def_document()
+    return place(pdk, data, seed=seed, placer=placer).def_document()
 
 
 def render_path(source, destination, structure=None, *, pdk) -> None:
@@ -280,7 +306,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "oracle-routed-connectivity":
         return _routed_connectivity_oracle(args)
     try:
-        pdk = load(args.pdk)
+        pdk = load(args.pdk, variant=getattr(args, "variant", None),
+                   design=_design_name(getattr(args, "design", None)))
         pdk.require()
     except (OSError, ValueError) as exc:
         print(f"pijl silicon: {exc}", file=sys.stderr)
@@ -307,7 +334,8 @@ def main(argv: list[str] | None = None) -> int:
         place_module = importlib.import_module("pijl_silicon.place")
         # The package also owns the public place() API; load JSON at the file boundary.
         try:
-            result = place_module.place(pdk, json.loads(Path(args.design).read_text(encoding="utf-8")), seed=args.seed)
+            result = place_module.place(pdk, json.loads(Path(args.design).read_text(encoding="utf-8")),
+                                        seed=args.seed, placer=args.placer)
             if args.def_output is not None:
                 result.write_def(args.def_output)
             if args.gds_output is not None:
@@ -323,7 +351,7 @@ def main(argv: list[str] | None = None) -> int:
         from .route import route_file, global_route_report
         try:
             if args.global_only:
-                report = global_route_report(_route_input(args.design, pdk, args.seed), pdk,
+                report = global_route_report(_route_input(args.design, pdk, args.seed, args.placer), pdk,
                                              json_output=args.json_output)
                 if args.json_output is None:
                     _emit(json.dumps(report, indent=2, sort_keys=True))
@@ -333,7 +361,7 @@ def main(argv: list[str] | None = None) -> int:
             options = {key: value for key, value in (
                 ("global_route", args.global_route), ("power_grid", args.power_grid))
                 if value is not None}
-            result = route_file(_route_input(args.design, pdk, args.seed), pdk, seed=args.seed,
+            result = route_file(_route_input(args.design, pdk, args.seed, args.placer), pdk, seed=args.seed,
                                 def_output=args.def_output,
                                 json_output=args.json_output,
                                 gds_output=args.gds_output, **options)
