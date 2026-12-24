@@ -80,6 +80,56 @@ def retain_ext_observations(work: Path, destination: Path,
         artifacts[source.name] = _record_path(target)
     return artifacts
 
+# Well-tap cells of the installed standard-cell libraries.  GF180 logic cells
+# have no well or substrate contacts: their n-well and p-well are the VNW and
+# VPW pins.  A placed tap ties every well to the rails, so in a tapped layout
+# VNW *is* VDD and VPW *is* VSS, and a reference that keeps them as separate
+# nets can never match it.  Untapped layouts keep the reference unchanged.
+WELL_TAP_CELLS = {
+    "gf180mcu": ("gf180mcu_fd_sc_mcu7t5v0__filltie", "gf180mcu_fd_sc_mcu9t5v0__filltie"),
+}
+WELL_TIES = {"gf180mcu": {"VNW": "VDD", "VPW": "VSS"}}
+
+
+def tie_wells(reference_text: str, cell: str, ties: dict[str, str]) -> str:
+    """Join each body supply to its rail in the top ``.subckt`` only.
+
+    The body ports leave the top port list and every device terminal on a
+    body net is renamed to its rail.  Nothing else changes: devices, their
+    order and all other nets are the adapter's exact bytes.
+    """
+    lines = reference_text.splitlines(keepends=True)
+    out, inside, seen, in_header = [], False, False, False
+    header = re.compile(r"(?i)^\s*\.subckt\s+" + re.escape(cell) + r"(?:\s|$)")
+    for line in lines:
+        tokens = line.split()
+        if header.match(line):
+            if seen:
+                raise ValueError(f"reference has more than one .subckt {cell}")
+            seen = inside = in_header = True
+            kept = [t for t in tokens if t not in ties]
+            out.append(" ".join(kept) + "\n")
+            continue
+        if in_header and tokens and tokens[0] == "+":
+            out.append(" ".join(t for t in tokens if t not in ties) + "\n")
+            continue
+        in_header = False
+        if inside and tokens and tokens[0].lower() == ".ends":
+            inside = False
+        elif inside and tokens and not tokens[0].startswith("*"):
+            line = " ".join(ties.get(t, t) for t in tokens) + "\n"
+        out.append(line)
+    if not seen:
+        raise ValueError(f"reference does not contain .subckt {cell}")
+    return "".join(out)
+
+
+def tapped_cells(work: Path, family: str) -> list[str]:
+    """Well-tap cells that Magic actually extracted from the routed GDS."""
+    return sorted(name for name in WELL_TAP_CELLS.get(family, ())
+                  if (work / f"{name}.ext").is_file())
+
+
 def verify_physical(gds: Path, design: Path, evidence: Path, *,
                     cell: str | None = None, routed_def: Path | None = None,
                     pdk_root: Path = Path("/opt/pdks"),
@@ -139,6 +189,14 @@ def verify_physical(gds: Path, design: Path, evidence: Path, *,
         report.update(lvs_match=False, negative_control_detected=None, valid=False,
                       failure="Magic extraction did not complete with a subcircuit")
         return report
+    taps = tapped_cells(work, family)
+    report["well_ties"] = {"tap_cells": taps, "applied": bool(taps),
+                           "ties": WELL_TIES.get(family, {}) if taps else {}}
+    if taps:
+        reference_text = tie_wells(reference_text, cell, WELL_TIES[family])
+        reference = work / "mapped_flattened_well_tied.spc"
+        reference.write_text(reference_text, encoding="utf-8")
+        report["mapped_reference_well_tied"] = _record_path(reference)
     extracted = Path(magic_result["extraction"]["netlist"])
     _validate_identity(reference, extracted, cell, design, family)
     report["magic_extraction_netlist"] = _record_path(extracted)
