@@ -108,3 +108,19 @@ def test_edge_sites_never_shrink_a_row_below_the_widest_cell():
     result = Placement(**{**{f: getattr(start, f) for f in start.__slots__}, "cells": cells})
     assert validity(result)["valid"]
     assert stats["edge_sites"] == 3
+
+
+def test_gf180_full_adder_spread_ports_keep_off_supply_rail_lines():
+    """Spread evenly, full_adder's three inputs landed exactly on the row
+    boundaries (y = 7840, 23520, 39200: rail lines) and could not route."""
+    import json
+    from pathlib import Path
+    from pijl_silicon.pdk import load
+    from pijl_silicon.place import place
+
+    root = Path(__file__).parents[1]
+    netlist = json.loads((root / "designs/full_adder/v2/gf180mcu.json").read_text())
+    result = place(load("gf180mcu"), netlist, seed=1, placer="analytic")
+    rails = {r.y for r in result.rows} | {r.y + result.site_height for r in result.rows}
+    assert not [p["name"] for p in result.pins if p["y"] in rails]
+    assert validity(result)["valid"]

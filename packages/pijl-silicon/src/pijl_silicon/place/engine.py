@@ -413,7 +413,13 @@ def _pins(pdk, netlist, die, rows, site_width, site_height, cells=(), spread=Fal
             # Spread the ports evenly over the whole side: packed on
             # adjacent tracks, a 32-bit bus funnels its nets through a strip
             # a few microns wide between the die edge and the core.
-            selected = _spread_tracks(candidates, used, count)
+            # Keep off the rows' supply-rail lines where there is room: a
+            # port there shares its line with a rail and with the synthetic
+            # supply pin that is drawn to the die edge.
+            rails = {r.y for r in rows} | {r.y + site_height for r in rows}
+            off_rail = [y for y in candidates if y not in rails]
+            selected = _spread_tracks(off_rail if len(off_rail) >= count else candidates,
+                                      used, count)
         else:
             # Deterministic centre-out assignment avoids clustering unrelated
             # ports in the first legal channel and is stable under extra margins.
