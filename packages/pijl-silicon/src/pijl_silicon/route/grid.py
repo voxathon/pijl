@@ -223,6 +223,22 @@ def _point(value):
     return (value.layer, value.x, value.y) if hasattr(value, "layer") else value
 
 
+# Extra search cost of an alternative via master, in pitches.
+_VARIANT_COST = float(os.environ.get("PIJL_VIA_VARIANT_COST", "2"))
+
+
+class PickedPath(list):
+    """A routed path plus the via master chosen at each of its vias.
+
+    ``via_picks`` maps ``(lower layer, x, y)`` to the master.  It is a plain
+    list otherwise, so callers that only read the points are unchanged.
+    """
+
+    def __init__(self, points=(), via_picks=None):
+        super().__init__(points)
+        self.via_picks = dict(via_picks or {})
+
+
 def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=None,
               soft_costs=None, negotiated=False, _cache=None, region=None):
     """Find one shortest deterministic path, raising when none exists."""
@@ -374,8 +390,9 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
     complete_limit = _cache.get("dynamic_complete_limit", 0) if _cache is not None else 0
     terminal_access_cache = work.setdefault("terminals", {})
 
-    def via_geometry(a):
-        model = vias.get(tuple(sorted((a[0], a[0] + 1))))
+    def via_geometry(a, model=None):
+        if model is None:
+            model = vias.get(tuple(sorted((a[0], a[0] + 1))))
         if model is None:
             return ()
         shapes = []
@@ -721,11 +738,137 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
         geometry = wire_box(a, b)
         return clear_on_layer(a[0], geometry, a, b)
 
+    variants = getattr(vias, "variants", {})
+    static_via = {}  # (master, site, other layer) -> penalty against blockers alone
+    tall_masters = {model.name for masters in variants.values() for model in masters
+                    if any(name.lower() in by_name and r[3] - r[1] > r[2] - r[0]
+                           for name, r in model.rectangles)}
+
     def via_clear(a, b, prior_vias=()):
-        penalty = 0
-        model = vias.get(tuple(sorted((a[0], b[0]))))
-        if model is None:
+        """Penalty of the first via master that fits here, else None.
+
+        The pair's default master is tried first; another single-cut
+        master (e.g. GF180's Via1_VV) only where the default does not fit.
+        """
+        chosen = via_choice(a, b, prior_vias)
+        return None if chosen is None else chosen[0]
+
+    def via_choice(a, b, prior_vias=(), wires=None):
+        pair = tuple(sorted((a[0], b[0])))
+        default = vias.get(pair)
+        if default is None:
             return None
+        masters = variants.get(pair, (default,))
+        if len(masters) == 1:
+            penalty = via_model_clear(default, a, b, prior_vias)
+            return None if penalty is None else (penalty, default)
+        for model in masters:
+            if model is not default and wires and model.name in tall_masters \
+                    and splits(model, a, wires):
+                continue
+            # Prior pads only add constraints, so a master that fails
+            # against the fixed blockers alone fails on every path.
+            key = (model.name, a, b[0])
+            static = static_via.get(key, False)
+            if static is False:
+                static = static_via[key] = via_model_clear(model, a, b, ())
+            if static is None:
+                continue
+            penalty = (static if not prior_vias
+                       else via_model_clear(model, a, b, prior_vias))
+            if penalty is not None:
+                if model is not default:
+                    # An alternative pad reaches further across a track
+                    # than the default does; make the search prefer a
+                    # default site a little further on when there is one.
+                    penalty += _VARIANT_COST * round(max(
+                        layers[a[0]].pitch, layers[b[0]].pitch) * unit)
+                return penalty, model
+        return None
+
+    def splits(candidate, at, wires):
+        """Would these same-net wire boxes split ``candidate``'s pad at via
+        site ``at`` so that no single metal strip spans its overhang?
+
+        DRC reads metal as maximal horizontal strips (Magic's tiles).  A pad
+        taller than it is wide keeps its overhang above and below the cut
+        only while no touching shape of another width starts or ends inside
+        those bands.  Vertical wires of the pad's own width never split it,
+        and a wide pad's left/right overhang is never split, which is why the
+        default (wide) masters are never affected.  ``wires`` maps a routing
+        layer to boxes on it.
+        """
+        cut = next((r for name, r in candidate.rectangles if name == candidate.cut), None)
+        if cut is None:
+            return False
+        cy0, cy1 = at[2] + round(cut[1] * unit), at[2] + round(cut[3] * unit)
+        for name, rect in candidate.rectangles:
+            layer = by_name.get(name.lower())
+            if layer is None or not wires.get(layer):
+                continue
+            if rect[3] - rect[1] <= rect[2] - rect[0]:
+                continue  # wide pad: its left/right overhang survives strips
+            px0, py0 = at[1] + round(rect[0] * unit), at[2] + round(rect[1] * unit)
+            px1, py1 = at[1] + round(rect[2] * unit), at[2] + round(rect[3] * unit)
+            for wx0, wy0, wx1, wy1 in wires[layer]:
+                if wx0 > px1 or wx1 < px0 or wy0 >= py1 or wy1 <= py0:
+                    continue
+                if wx0 >= px0 and wx1 <= px1:
+                    continue  # no wider than the pad: the strip keeps its width
+                if any(py0 < edge < cy0 or cy1 < edge < py1 for edge in (wy0, wy1)):
+                    return True
+        return False
+
+    def tall_pads(model, at):
+        cut = next((r for name, r in model.rectangles if name == model.cut), None)
+        if cut is None:
+            return ()
+        cy0, cy1 = at[2] + round(cut[1] * unit), at[2] + round(cut[3] * unit)
+        out = []
+        for name, rect in model.rectangles:
+            layer = by_name.get(name.lower())
+            if layer is None or rect[3] - rect[1] <= rect[2] - rect[0]:
+                continue
+            out.append((layer, (at[1] + round(rect[0] * unit), at[2] + round(rect[1] * unit),
+                                at[1] + round(rect[2] * unit), at[2] + round(rect[3] * unit)),
+                        cy0, cy1))
+        return tuple(out)
+
+    def fragile_split(pads, layer, wire):
+        wx0, wy0, wx1, wy1 = wire
+        for pad_layer, (px0, py0, px1, py1), cy0, cy1 in pads:
+            if pad_layer != layer:
+                continue
+            if wx0 > px1 or wx1 < px0 or wy0 >= py1 or wy1 <= py0:
+                continue
+            if wx0 >= px0 and wx1 <= px1:
+                continue
+            if any(py0 < edge < cy0 or cy1 < edge < py1 for edge in (wy0, wy1)):
+                return True
+        return False
+
+    def path_wires(path):
+        out = {}
+        for u, v in zip(path, path[1:]):
+            if u[0] == v[0] and u != v:
+                out.setdefault(u[0], []).append(wire_box(u, v))
+        return out
+
+    def settled_variant(a, b, prior, model, wires):
+        """Among the alternative masters that fit at via ``a``-``b``, keep
+        one whose pads the path's own wires do not split (see ``splits``)."""
+        if not splits(model, a, wires):
+            return model
+        pair = tuple(sorted((a[0], b[0])))
+        for candidate in variants.get(pair, ()):
+            if candidate is model or candidate is vias.get(pair) or splits(candidate, a, wires):
+                continue
+            if via_model_clear(candidate, a, b, prior) is not None:
+                return candidate
+        return model
+
+    def via_model_clear(model, a, b, prior_vias):
+        penalty = 0
         for layer in (layers[a[0]], layers[b[0]]):
             step = round(layer.pitch * unit)
             base = round(layer.offset * unit)
@@ -765,6 +908,9 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
     cost = {source: 0 for source in starts}
     parent = {source: None for source in starts}
     path_vias = {source: () for source in starts}
+    # vertex -> tall pads of alternative via masters on its path so far,
+    # which a later wire of the same path must not split (see ``splits``)
+    fragile = {}
     queue = [(0, 0, 0, source) for source in starts]
     heapq.heapify(queue)
     seen = set()
@@ -845,7 +991,25 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
                 print("ASTAR_SUCCESS", {"net": net, "starts": len(starts),
                       "targets": len(targets), "expansions": expansions,
                       "elapsed": __import__("time").monotonic()}, flush=True)
-            return [Point(*v) for v in result], Point(*start), Point(*goal)
+            # The bend repair above can move a via's neighbours, so choose
+            # each master again along the final path, in path order, with
+            # that path's own earlier via pads.
+            picks = {}
+            prior = ()
+            own_wires = path_wires(result)
+            for k, (a, b) in enumerate(zip(result, result[1:])):
+                if a[0] == b[0]:
+                    continue
+                chosen_via = via_choice(a, b, prior)
+                model = chosen_via[1] if chosen_via is not None else vias.get(
+                    tuple(sorted((a[0], b[0]))))
+                default = vias.get(tuple(sorted((a[0], b[0]))))
+                if model is not default and model is not None:
+                    model = settled_variant(a, b, prior, model, own_wires)
+                picks[(min(a[0], b[0]), a[1], a[2])] = model
+                prior = prior + via_geometry((min(a[0], b[0]), a[1], a[2]), model)
+            return (PickedPath([Point(*v) for v in result], picks),
+                    Point(*start), Point(*goal))
         layer, x, y = p
         xs, ys, xi, yi = coords[layer]
         moves = []
@@ -884,6 +1048,8 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
                     and not region.contains(q[1], q[2])):
                 continue
             if q[0] == layer:
+                if fragile.get(p) and fragile_split(fragile[p], layer, wire_box(p, q)):
+                    continue
                 edge_penalty = edge_clear(p, q)
                 if edge_penalty is None:
                     continue
@@ -893,9 +1059,14 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
                 if negotiated and hasattr(soft_costs, "path_cost"):
                     extra += soft_costs.path_cost(p, q)
             else:
-                via_penalty = via_clear(p, q, path_vias[p])
-                if via_penalty is None:
+                before = parent.get(p)
+                arriving = ({layer: [wire_box(before, p)]}
+                            if before is not None and before[0] == layer and before != p
+                            else None)
+                chosen_via = via_choice(p, q, path_vias[p], arriving)
+                if chosen_via is None:
                     continue
+                via_penalty, via_model = chosen_via
                 extra = round(2 * layers[layer].pitch * unit) + via_penalty
                 if negotiated and hasattr(soft_costs, "via_cost"):
                     extra += soft_costs.via_cost(p, q)
@@ -903,7 +1074,10 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
             if new < cost.get(q, 10**30):
                 cost[q] = new
                 parent[q] = p
-                path_vias[q] = path_vias[p] + (via_geometry(p) if q[0] != layer else ())
+                path_vias[q] = path_vias[p] + (via_geometry(p, via_model) if q[0] != layer else ())
+                fragile[q] = fragile.get(p, ()) + (
+                    tall_pads(via_model, p) if q[0] != layer
+                    and via_model is not vias.get(tuple(sorted((layer, q[0])))) else ())
                 serial += 1
                 # Preserve the layer-transition lower bound when access
                 # searches have more than one target.  Omitting it makes

@@ -2041,3 +2041,65 @@ def test_synthetic_supply_pin_avoids_an_existing_port():
     assert _supply_pin_spot(rails, die, [(0, 23520)], 2240) == (0, 39200)
     # every left-edge row taken: the right edge
     assert _supply_pin_spot(rails, die, [(0, 23520), (0, 39200)], 2240) == (54880, 23520)
+
+
+def _via_variant_case():
+    from pijl_silicon.route import ViaGeometry, ViaModels
+
+    layers = (
+        RoutingLayer("li1", 0, "VERTICAL", 1.0, 0.0, 0.1, 0.1),
+        RoutingLayer("met1", 1, "HORIZONTAL", 1.0, 0.0, 0.1, 0.1),
+    )
+    wide = ViaGeometry("V_HH", "li1", "met1", "cut", (
+        ("cut", (-0.05, -0.05, 0.05, 0.05)),
+        ("li1", (-0.3, -0.1, 0.3, 0.1)), ("met1", (-0.3, -0.1, 0.3, 0.1))))
+    narrow = ViaGeometry("V_VV", "li1", "met1", "cut", (
+        ("cut", (-0.05, -0.05, 0.05, 0.05)),
+        ("li1", (-0.1, -0.3, 0.1, 0.3)), ("met1", (-0.1, -0.3, 0.1, 0.3))))
+    models = ViaModels({(0, 1): wide})
+    models.variants[(0, 1)] = (wide, narrow)
+    models.by_name.update({"V_HH": wide, "V_VV": narrow})
+    return layers, models, wide, narrow
+
+
+def test_router_uses_a_narrower_via_only_where_the_default_does_not_fit():
+    from pijl_silicon.route.grid import route_two
+
+    layers, models, wide, narrow = _via_variant_case()
+    start, end = Point(1, 0, 0), Point(0, 0, 2000)
+    die = (-1000, -1000, 3000, 3000)
+    # A foreign li1 strap 0.35 um from the only li1 track: the default
+    # pad (0.3 wide each side, plus 0.1 spacing) cannot sit on that track.
+    wall = {0: [RouteBox(350, -1000, 450, 3000, "other")]}
+    with pytest.raises(ValueError):
+        route_two(start, end, layers, {(0, 1): wide}, 1000, die, wall, net="n")
+    path = route_two(start, end, layers, models, 1000, die, wall, net="n")
+    assert path[0] == start and path[-1] == end
+    assert set(path.via_picks.values()) == {narrow}
+    # With nothing in the way the default master is kept.
+    clear = route_two(start, end, layers, models, 1000, die, {}, net="n")
+    assert set(clear.via_picks.values()) == {wide}
+
+
+def test_chosen_via_master_reaches_route_geometry():
+    from pijl_silicon.route import RoutedNet, Via, _path_geometry
+
+    layers, models, wide, narrow = _via_variant_case()
+    net = RoutedNet("n", (), (Point(1, 0, 0), Point(0, 0, 0)),
+                    (Via("V_VV", "li1", "met1", "cut", 0, 0),))
+    boxes = {(box.layer, (box.x0, box.y0, box.x1, box.y1))
+             for box in _path_geometry(net, layers, models, 1000)}
+    assert (0, (-100, -300, 100, 300)) in boxes
+    assert (0, (-300, -100, 300, 100)) not in boxes
+
+
+@pytest.mark.slow
+def test_gf180_via_masters_offer_the_four_single_cut_shapes():
+    from pijl_silicon.route import _layer_models, _via_models
+
+    silicon_pdk = pdk.load("gf180mcu")
+    layers = _layer_models(silicon_pdk)
+    models = _via_models(silicon_pdk, layers)
+    names = [model.name for model in models.variants[(0, 1)]]
+    assert names[0] == models[(0, 1)].name == "Via1_HH"
+    assert sorted(names) == ["Via1_HH", "Via1_HV", "Via1_VH", "Via1_VV"]

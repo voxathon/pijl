@@ -462,10 +462,47 @@ def _via_models(pdk, layers: Sequence[RoutingLayer]) -> dict[tuple[int, int], Vi
             model = ViaGeometry(name, low, high, next(iter(cuts)), tuple(rects))
             found.setdefault(key, []).append((area, model))  # type: ignore[arg-type]
         i = j + 1
-    result = {}
+    result = ViaModels()
     for key, candidates in found.items():
-        result[key] = min(candidates, key=lambda item: (item[0], item[1].name))[1]
+        ranked = sorted(candidates, key=lambda item: (item[0], item[1].name))
+        result[key] = ranked[0][1]
+        # Other single-cut DEFAULT masters for the same pair (GF180's
+        # Via1_HV/VH/VV beside Via1_HH): the router tries them, in this
+        # order, only at a site where the default's enclosure does not fit.
+        cut_count = lambda model: sum(1 for name, _ in model.rectangles if name == model.cut)
+        result.variants[key] = tuple(
+            model for _, model in ranked
+            if cut_count(model) == cut_count(ranked[0][1]))
+        for _, model in ranked:
+            result.by_name.setdefault(model.name, model)
     return result
+
+
+class ViaModels(dict):
+    """Default via per layer pair, plus that pair's alternative masters.
+
+    Indexing works as before (``models[pair]`` is the default master), so
+    every caller that ignores alternatives keeps its exact behaviour.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.variants: dict[tuple[int, int], tuple[ViaGeometry, ...]] = {}
+        self.by_name: dict[str, ViaGeometry] = {}
+
+
+def _via_named(via_defs, name: str) -> ViaGeometry | None:
+    """The via master called ``name``: a default or one of its alternatives."""
+    named = getattr(via_defs, "by_name", None)
+    if named and name in named:
+        return named[name]
+    return next((m for m in via_defs.values() if m.name == name), None)
+
+
+def _via_pick(via_defs, picks, lower: int, x: int, y: int) -> ViaGeometry:
+    """The master a search chose at this site, else the pair's default."""
+    model = picks.get((lower, x, y)) if picks else None
+    return model if model is not None else via_defs[(lower, lower + 1)]
 
 
 def _orthogonal_path(start: Point, end: Point, layers: Sequence[RoutingLayer],
@@ -756,7 +793,7 @@ def _path_geometry(net: RoutedNet, layers: Sequence[RoutingLayer],
         out.append(RouteBox(int(round(x0)), int(round(y0)),
                             int(round(x1)), int(round(y1)), net.name, a.layer))
     for via in net.vias:
-        model = next((m for m in via_defs.values() if m.name == via.name), None)
+        model = _via_named(via_defs, via.name)
         if model is None:
             raise RouteError(f"no unique geometry for via {via.name}")
         for name, rect in model.rectangles:
@@ -818,8 +855,9 @@ def _seed23_joint_route(doc, pdk, seed: int, layers, via_defs, unit: int,
                          for a, b in zip(path, path[1:]) if a.layer != b.layer},
                         key=lambda p: (p.layer, p.x, p.y))
         out = []
+        picks = getattr(path, "via_picks", {})
         for point in points:
-            model = via_defs[(point.layer - 1, point.layer)]
+            model = _via_pick(via_defs, picks, point.layer - 1, point.x, point.y)
             out.append(Via(model.name, layers[point.layer - 1].name,
                            layers[point.layer].name, model.cut, point.x, point.y))
         return out
@@ -1191,7 +1229,7 @@ def _commit_power_grid(doc, macros, layers, unit, pin_rects, pin_points,
                     int(round(max(a.x, b.x) + half)), int(round(max(a.y, b.y) + half)), name))
         by_name = {layer.name.lower(): layer.index for layer in layers}
         for via in via_models:
-            model = next(m for m in via_defs.values() if m.name == via.name)
+            model = _via_named(via_defs, via.name)
             for layer_name, rect in model.rectangles:
                 if layer_name.lower() in by_name:
                     x0, y0, x1, y1 = rect
@@ -1638,6 +1676,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 continue
             trial_path: list[Point] = []
             trial_vias: list[Point] = []
+            trial_picks: dict = {}
             tree_sources: dict[Point, list[Point]] = {}
             if negotiation_costs is not None:
                 tree_sources = {source: [source] for source in pin_points[root]}
@@ -1715,6 +1754,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                                 soft_costs=negotiation_costs.get(net.name),
                                 _cache=routing_cache, region=region,
                                 guide=guides.get(net.name) if region is not None else None)
+                            picks = getattr(trial, "via_picks", {})
                             trial = list(trial)
                             tv = [Point(max(a.layer, b.layer), a.x, a.y)
                                   for a, b in zip(trial, trial[1:]) if a.layer != b.layer]
@@ -1722,7 +1762,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                                          for a, b in zip(trial, trial[1:])), len(tv),
                                      chosen_target.layer, chosen_target.x, chosen_target.y,
                                      chosen_source.layer, chosen_source.x, chosen_source.y),
-                                    trial, tv)
+                                    trial, tv, picks)
                         except ValueError:
                             pass
                     elif corridors is not None:
@@ -1749,6 +1789,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                                         _NEG_BUDGET if soft_costs is not None else 1),
                                     anchors=(), target_jumps=_TARGET_JUMPS,
                                     soft_costs=soft_costs)
+                                picks = getattr(trial, "via_picks", {})
                                 trial = list(trial)
                                 tv = [Point(max(a.layer, b.layer), a.x, a.y)
                                       for a, b in zip(trial, trial[1:]) if a.layer != b.layer]
@@ -1756,7 +1797,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                                              for a, b in zip(trial, trial[1:])), len(tv),
                                          candidate.layer, candidate.x, candidate.y,
                                          chosen_source.layer, chosen_source.x,
-                                         chosen_source.y), trial, tv)
+                                         chosen_source.y), trial, tv, picks)
                             except ValueError:
                                 pass
                     else:
@@ -1781,6 +1822,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                                 prefix = tree_sources[source]
                                 if trial[0] != source:
                                     continue
+                                picks = getattr(trial, "via_picks", {})
                                 trial = list(trial)
                                 tv = [Point(max(a.layer, b.layer), a.x, a.y)
                                       for a, b in zip(trial, trial[1:]) if a.layer != b.layer]
@@ -1789,7 +1831,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                                          candidate.layer, candidate.x, candidate.y,
                                          source.layer, source.x, source.y)
                                 if best is None or score < best[0]:
-                                    best = (score, trial, tv)
+                                    best = (score, trial, tv, picks)
                     if (best is None and level == 0 and corridors is not None
                             and negotiation_costs is None and len(search_regions) > 1
                             and soft_costs is None
@@ -1844,6 +1886,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 else:
                     trial_path = _merge_path(trial_path, best[1])
                 trial_vias.extend(best[2])
+                trial_picks.update(best[3] if len(best) > 3 else {})
                 if negotiation_costs is None:
                     tree_sources[best[1][-1]] = best[1]
             else:
@@ -1856,7 +1899,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                                len(trial_vias), root_index,
                                tuple(trial_path))
                 if best_net is None or trial_score < best_net[0]:
-                    best_net = (trial_score, trial_path, trial_vias, [root, *remaining])
+                    best_net = (trial_score, trial_path, trial_vias, [root, *remaining], dict(trial_picks))
                 if corridors is not None and not os.environ.get("PIJL_ALL_ROOTS"):
                     # Corridor mode keeps the first root whose tree completes.
                     # Re-routing the whole tree from every terminal made a
@@ -1917,6 +1960,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 continue
             raise RouteError(f"net {net.name} cannot reach its terminals without crossing LEF OBS, another pin, or a prior net")
         path, vias, ordered = best_net[1], best_net[2], best_net[3]
+        net_picks = best_net[4] if len(best_net) > 4 else {}
         if negotiation_costs is not None:
             path = _serialize_tree(list(zip(path, path[1:])), path[0])
         via_models: list[Via] = []
@@ -1926,7 +1970,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         for v in sorted(set(vias), key=lambda p: (p.layer, p.x, p.y)):
             lower, upper = layers[v.layer - 1], layers[v.layer]
             try:
-                via_def = via_defs[(v.layer - 1, v.layer)]
+                via_def = _via_pick(via_defs, net_picks, v.layer - 1, v.x, v.y)
             except KeyError as exc:
                 raise RouteError(f"no fixed DEFAULT via for {lower.name}/{upper.name}") from exc
             via_models.append(Via(via_def.name, lower.name, upper.name, via_def.cut, v.x, v.y))
@@ -1950,7 +1994,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 added.append((a.layer, shape))
         by_name = {layer.name.lower(): layer.index for layer in layers}
         for via in via_models:
-            model = next(m for m in via_defs.values() if m.name == via.name)
+            model = _via_named(via_defs, via.name)
             for name, rect in model.rectangles:
                 if name.lower() not in by_name:
                     continue
