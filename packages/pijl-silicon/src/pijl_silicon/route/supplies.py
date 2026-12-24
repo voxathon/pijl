@@ -14,6 +14,33 @@ def _statement(text):
     return document.sections[0].statements[0]
 
 
+def _signal_pin_points(by_pin, routing_layers, unit):
+    """(x, y) of every placed top-level pin."""
+    from . import _top_pin_geometry
+    points = []
+    for pin in by_pin.values():
+        try:
+            point, _rect = _top_pin_geometry(pin, routing_layers, unit)
+        except RouteError:
+            continue
+        points.append((point.x, point.y))
+    return points
+
+
+def _supply_pin_spot(rail_boxes, die, taken, keep):
+    """Edge point for a synthetic supply pin: the widest rail row's centre on
+    the left edge, else the next rows, else the right edge, avoiding any
+    existing pin within ``keep`` on that edge.  Falls back to the first."""
+    x_left, _y0, x_right, _y1 = die
+    ranked = sorted(rail_boxes, key=lambda b: ((b[2] - b[0]) * (b[3] - b[1]), b), reverse=True)
+    rows = list(dict.fromkeys((b[1] + b[3]) // 2 for b in ranked))
+    for edge in (x_left, x_right):
+        for y in rows:
+            if not any(x == edge and abs(py - y) < keep for x, py in taken):
+                return edge, y
+    return x_left, rows[0]
+
+
 def explicit_supply_nets(document, macros, routing_layers, *, cache=None):
     """Append routed-net declarations from source LEF POWER/GROUND ports.
 
@@ -98,9 +125,14 @@ def explicit_supply_nets(document, macros, routing_layers, *, cache=None):
             rail_boxes = [box for terminal in info["terminals"]
                           for layer, box in geometry.pins[terminal]
                           if next(model.name for model in routing_layers if model.index == layer) == info["layer"]]
-            # Use the widest source rail as the natural external access row.
-            rail = max(rail_boxes, key=lambda b: ((b[2]-b[0])*(b[3]-b[1]), b))
-            y0 = (rail[1] + rail[3]) // 2
+            # Use the widest source rail as the natural external access row,
+            # on the left edge, unless a signal port already sits there: the
+            # two pins would overlap and seal the port.  Then the next widest
+            # rail row, then the right edge.
+            x0, y0 = _supply_pin_spot(rail_boxes, die, _signal_pin_points(
+                by_pin, routing_layers, document.units_per_micron),
+                2 * max(round(layer.pitch * document.units_per_micron)
+                        for layer in routing_layers))
             if not _die_y0 <= y0 <= die_y1:
                 raise RouteError(f"supply {name} access lies outside DIEAREA")
             pin = def_io.DEFPin(_statement(
