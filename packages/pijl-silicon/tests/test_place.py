@@ -1454,7 +1454,9 @@ def test_gf180_half_adder_seed23_has_no_cross_instance_rail_overlap():
     result = place(pdk, netlist, seed=23)
     assert [(p.cell.name, p.x, p.y, p.orientation) for p in result.cells] == [
         ("half_adder/5", 1120, 7840, "N"),
-        ("half_adder/8", 13440, 23520, "N"),
+        # The router can route the annealed placement (alternative via
+        # masters), so the row-edge fallback no longer moves this cell.
+        ("half_adder/8", 1120, 23520, "N"),
     ]
     assert placed_pin_overlaps(result, macro_pin_rectangles(pdk)) == []
     assert validity(result, pdk=pdk)["valid"]
@@ -1579,8 +1581,8 @@ def test_gf180_two_cell_rail_legalization_uses_geometry_not_instance_names():
     assert validity(result, pdk=pdk)["valid"] is True
 
 
-def test_gf180_half_adder_seed23_exact_lef_fallback_routes():
-    """The replaced rail repair must also leave a physically routable escape."""
+def test_gf180_half_adder_seed23_annealed_placement_routes_without_fallback():
+    """The annealed placement routes as is, so no rail-repair fallback runs."""
     from pijl_silicon.place.geometry import macro_pin_rectangles, placed_pin_overlaps
     from pijl_silicon.route import route
 
@@ -1592,17 +1594,18 @@ def test_gf180_half_adder_seed23_exact_lef_fallback_routes():
     assert first.dumps_def() == again.dumps_def()
     assert validity(first, pdk=pdk)["valid"]
     assert placed_pin_overlaps(first, macro_pin_rectangles(pdk)) == []
-    # The fallback is exact-row right packing, not a macro/coordinate patch.
-    second = first.cells[1]
-    last_row = first.rows[-1]
-    assert second.y == last_row.y
-    assert second.orientation == "N"
-    assert second.x + second.cell.width == last_row.x + last_row.count * first.site_width
+    # Both cells keep their annealed left-edge sites on distinct rows.
+    assert [(c.cell.name, c.x, c.y, c.orientation) for c in first.cells] == [
+        ("half_adder/5", 1120, 7840, "N"),
+        ("half_adder/8", 1120, 23520, "N"),
+    ]
+    assert all(entry.get("feasibility") != "exact-lef-routed" for entry in first.history)
     result = route(first.def_document(), pdk, seed=23)
     assert result.metrics["routed_nets"] == 6
     assert result.metrics["unrouted_nets"] == 0
-    assert result.metrics["via_count"] == 9
-    assert first.history[-1]["feasibility"] == "exact-lef-routed"
+    assert result.metrics["via_count"] == 11
+    # The default Via1 does not fit at least one site; an alternative does.
+    assert {via.name for net in result.nets for via in net.vias} == {"Via1_HH", "Via1_HV"}
 
 
 def test_gf180_seed23_fallback_preserves_already_routable_placement(monkeypatch):

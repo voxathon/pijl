@@ -365,7 +365,9 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
         unused = list(boxes)
         via_at = {}
         for via in routed.vias:
-            matches = [model for (lo, hi), model in via_geometry.items()
+            masters = getattr(via_geometry, "by_name", None) or {
+                model.name: model for model in via_geometry.values()}
+            matches = [model for model in masters.values()
                        if model.name == via.name and model.cut == via.cut]
             if len(matches) != 1:
                 raise RcExtractionError(f"net {routed.name}: unknown via master {via.name}")
