@@ -860,7 +860,8 @@ def _seed23_joint_route(doc, pdk, seed: int, layers, via_defs, unit: int,
             for candidate in targets:
                 try:
                     trial = route_two(source, candidate, layers, via_defs, unit,
-                                      doc.die_area, blockers, access(net), net=net.name)
+                                      doc.die_area, blockers, access(net), net=net.name,
+                                      edge_runs=_edge_mode())
                 except ValueError:
                     continue
                 tv = [Point(max(a.layer, b.layer), a.x, a.y)
@@ -1775,7 +1776,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                             trial, chosen_source, chosen_target = route_access(
                                 sources_to_try, targets_to_try, layers, via_defs, unit,
                                 doc.die_area, expanded_blockers, access, net=net.name,
-                                negotiated=True,
+                                negotiated=True, edge_runs=_edge_mode(),
                                 soft_costs=negotiation_costs.get(net.name),
                                 _cache=routing_cache, region=region,
                                 guide=guides.get(net.name) if region is not None else None)
@@ -1808,6 +1809,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                                     usable, targets_to_try, layers, via_defs, unit,
                                     doc.die_area, expanded_blockers, access, net=net.name,
                                     negotiated=False, _cache=routing_cache, region=region,
+                                    edge_runs=_edge_mode(),
                                     guide=guides.get(net.name) if region is not None else None,
                                     max_expansions=_scaled(search_budget(
                                         region, usable, targets_to_try),
@@ -1839,7 +1841,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                                     trial = route_two(source, candidate, layers, via_defs, unit,
                                                       doc.die_area, expanded_blockers, access, net=net.name,
                                                       negotiated=False, _cache=routing_cache,
-                                                      region=region)
+                                                      region=region, edge_runs=_edge_mode())
                                 except ValueError:
                                     continue
                                 tv = [Point(max(a.layer, b.layer), a.x, a.y)
@@ -2178,6 +2180,40 @@ def route(placed, pdk, *, seed: int = 0, negotiated: bool = False,
     rails plus vertical straps instead of sending them through the signal
     router; see :mod:`.pdn`.
     """
+    # Wires along DIEAREA's edge are clipped to half width (illegal metal).
+    # Route with them banned; only if that fails, retry pricing them as a
+    # last resort.  The forced negotiation diagnostic is one priced pass.
+    from .grid import EDGE_RUNS
+    kwargs = dict(seed=seed, negotiated=negotiated, negotiated_force=negotiated_force,
+                  negotiated_iterations=negotiated_iterations,
+                  negotiation_reporter=negotiation_reporter,
+                  global_route=global_route, power_grid=power_grid)
+    if negotiated and negotiated_force:
+        token = EDGE_RUNS.set("price")
+        try:
+            return _route_flow(placed, pdk, **kwargs)
+        finally:
+            EDGE_RUNS.reset(token)
+    token = EDGE_RUNS.set("ban")
+    try:
+        return _route_flow(placed, pdk, **kwargs)
+    except RouteError:
+        EDGE_RUNS.set("price")
+        return _route_flow(placed, pdk, **kwargs)
+    finally:
+        EDGE_RUNS.reset(token)
+
+
+def _edge_mode():
+    """How this route() pass treats wires along DIEAREA's edge."""
+    from .grid import EDGE_RUNS
+    return EDGE_RUNS.get()
+
+
+def _route_flow(placed, pdk, *, seed: int = 0, negotiated: bool = False,
+                negotiated_force: bool = False, negotiated_iterations: int = 30,
+                negotiation_reporter=None, global_route: bool | None = None,
+                power_grid: bool | None = None) -> RouteResult:
     if global_route is None:
         global_route = os.environ.get("PIJL_GLOBAL_ROUTE") == "1"
     if power_grid is None:

@@ -239,21 +239,36 @@ class PickedPath(list):
         self.via_picks = dict(via_picks or {})
 
 
+# Wires along a DIEAREA edge: "ban" refuses them, "price" adds these pitches
+# (NEGOTIATED_... in negotiated searches, where a conflict starts at about one
+# pitch).  route() sets the mode per pass; see route_access.
+EDGE_RUNS = __import__("contextvars").ContextVar("pijl_edge_runs", default="ban")
+EDGE_RUN_COST_PITCHES = 100
+NEGOTIATED_EDGE_RUN_COST_PITCHES = 1
+
+
 def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=None,
-              soft_costs=None, negotiated=False, _cache=None, region=None):
+              soft_costs=None, negotiated=False, _cache=None, region=None,
+              edge_runs=True):
     """Find one shortest deterministic path, raising when none exists."""
     path, _, _ = route_access((start,), (end,), layers, vias, unit, die,
                                    blockers, access, net=net,
                                    soft_costs=soft_costs, negotiated=negotiated,
-                                   _cache=_cache, region=region)
+                                   _cache=_cache, region=region, edge_runs=edge_runs)
     return path
 
 
 def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), *,
                  net=None, soft_costs=None, negotiated=False, _cache=None,
                  region=None, guide=None, max_expansions=None, anchors=None,
-                 target_jumps=True):
+                 target_jumps=True, edge_runs=True):
     """One shared deterministic A* from every source to every target access.
+
+    A wire running along a DIEAREA edge is clipped to half its width by
+    wire_box, which fails minimum width.  ``edge_runs="ban"`` refuses it;
+    ``edge_runs="price"`` keeps it as a last resort.  A wire leaving the edge
+    or lying on the net's own pin metal is never affected.  The default
+    ``True`` keeps the bare grid's historical costs.
 
     ``max_expansions`` (optional) gives up after that many settled vertices,
     raising ``ValueError`` like an unreachable target.  ``anchors`` (optional)
@@ -710,7 +725,7 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
             terminal_access_cache[terminal] = cached_terminals
         return cached_terminals
 
-    def edge_clear(a, b):
+    def base_edge_clear(a, b):
         if raster_ok and a[0] == b[0]:
             if True:
                 _, _, xi, yi = coords[a[0]]
@@ -737,6 +752,22 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
                         return None
         geometry = wire_box(a, b)
         return clear_on_layer(a[0], geometry, a, b)
+
+    def edge_clear(a, b):
+        penalty = base_edge_clear(a, b)
+        if (penalty is not None and edge_runs is not True and a[0] == b[0]
+                and ((a[1] == b[1] and a[1] in (lo_x, hi_x) and a[2] != b[2])
+                     or (a[2] == b[2] and a[2] in (lo_y, hi_y) and a[1] != b[1]))):
+            half = max(1, round(layers[a[0]].width * unit)) / 2
+            full = (min(a[1], b[1]) - half, min(a[2], b[2]) - half,
+                    max(a[1], b[1]) + half, max(a[2], b[2]) + half)
+            if not any(l == a[0] and raw[0] <= full[0] and raw[1] <= full[1]
+                       and full[2] <= raw[2] and full[3] <= raw[3] for l, raw in access):
+                if edge_runs == "ban":
+                    return None
+                pitches = NEGOTIATED_EDGE_RUN_COST_PITCHES if negotiated else EDGE_RUN_COST_PITCHES
+                penalty += pitches * round(layers[a[0]].pitch * unit)
+        return penalty
 
     variants = getattr(vias, "variants", {})
     static_via = {}  # (master, site, other layer) -> penalty against blockers alone

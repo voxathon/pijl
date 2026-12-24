@@ -2150,3 +2150,49 @@ def test_notch_fill_patches_reach_route_geometry():
     boxes = _path_geometry(net, layers, {}, 1000)
     assert boxes[-1].box == (10, 100, 20, 110) and boxes[-1].layer == 0
 
+
+
+def test_router_keeps_wires_off_the_die_edge_where_a_detour_exists():
+    """A wire along DIEAREA's edge is clipped to half its width (illegal
+    metal).  "ban" refuses it, "price" keeps it as a last resort, and the
+    bare grid's default keeps its historical costs."""
+    from pijl_silicon.route.grid import route_access
+    layer = RoutingLayer("m1", 0, "HORIZONTAL", 1, 0, 0.2, 0)
+    start, end = Point(0, 1000, 0), Point(0, 2000, 0)
+    die = (0, 0, 3000, 3000)
+    along = route_two(start, end, (layer,), {}, 1000, die, {})
+    assert {p.y for p in along} == {0}
+    for mode in ("ban", "price"):
+        inside = route_two(start, end, (layer,), {}, 1000, die, {}, edge_runs=mode)
+        assert inside[0] == start and inside[-1] == end
+        # The only wires left on y=0 leave the edge: none runs along it.
+        for a, b in zip(inside, inside[1:]):
+            assert not (a.y == b.y == 0 and a.x != b.x)
+    # Where no detour exists (one track), only "price" still routes.
+    narrow = (0, 0, 3000, 0)
+    assert route_two(start, end, (layer,), {}, 1000, narrow, {}, edge_runs="price")
+    with pytest.raises(ValueError, match="no obstruction-free route"):
+        route_two(start, end, (layer,), {}, 1000, narrow, {}, edge_runs="ban")
+    # A wire lying on the net's own edge-centred pin metal is never refused.
+    rail = (0, (800, -200, 2200, 200))
+    on_rail, _, _ = route_access((start,), (end,), (layer,), {}, 1000, die, {},
+                                 {rail}, edge_runs="ban")
+    assert {p.y for p in on_rail} == {0}
+
+
+def test_route_bans_die_edge_runs_first_and_prices_them_only_on_retry(monkeypatch):
+    grid = import_module("pijl_silicon.route.grid")
+    real = grid.route_access
+    seen = []
+
+    def recording(*args, **kwargs):
+        seen.append(kwargs.get("edge_runs", True))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(grid, "route_access", recording)
+    result = route(defio.parse(GF180_PLACED), pdk.load("gf180mcu"))
+    assert result.metrics["unrouted_nets"] == 0
+    # This slice's cells sit on the die's bottom edge, so the banned pass
+    # fails and the retry prices edge runs; nothing is ever unrestricted.
+    assert seen[0] == "ban" and set(seen) == {"ban", "price"}
+    assert seen == sorted(seen)  # every banned search precedes the retry

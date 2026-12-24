@@ -1614,6 +1614,10 @@ def test_gf180_half_adder_seed23_annealed_placement_routes_without_fallback():
     assert result.metrics["via_count"] == 11
     # The default Via1 does not fit at least one site; an alternative does.
     assert {via.name for net in result.nets for via in net.vias} == {"Via1_HH", "Via1_HV"}
+    x0, y0, x1, y1 = first.die_area
+    assert not [(a, b) for net in result.nets for a, b in zip(net.points, net.points[1:])
+                if a.layer == b.layer and ((a.x == b.x and a.x in (x0, x1) and a.y != b.y)
+                                           or (a.y == b.y and a.y in (y0, y1) and a.x != b.x))]
 
 
 def test_gf180_seed23_fallback_preserves_already_routable_placement(monkeypatch):
