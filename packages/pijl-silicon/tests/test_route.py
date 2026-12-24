@@ -2028,3 +2028,16 @@ def test_negotiated_source_access_reaches_iteration_and_final_gate_pin_access(mo
     assert route_calls[-1]["only_net"] is None
     assert route_calls[-1]["final_candidates"] is not None
     assert pin_calls and all(flag is True for flag in pin_calls)
+    assert pin_calls and all(flag is True for flag in pin_calls)
+
+
+def test_synthetic_supply_pin_avoids_an_existing_port():
+    from pijl_silicon.route.supplies import _supply_pin_spot
+    rails = [(1120, 38970, 5830, 39430), (1120, 22920, 14560, 24120)]
+    die = (0, 0, 54880, 70560)
+    # widest rail row on the left edge when it is free
+    assert _supply_pin_spot(rails, die, [(0, 26880)], 2240) == (0, 23520)
+    # a signal port on that row: the next rail row
+    assert _supply_pin_spot(rails, die, [(0, 23520)], 2240) == (0, 39200)
+    # every left-edge row taken: the right edge
+    assert _supply_pin_spot(rails, die, [(0, 23520), (0, 39200)], 2240) == (54880, 23520)

@@ -571,8 +571,13 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
     # exemptions) and only some blockers, so "raster clear" implies "exact
     # clear" with zero penalty; every raster-blocked edge still takes the
     # exact path.  Built lazily per layer on first use.
-    raster_ok = (not negotiated and soft_costs is None and _cache is None
+    # Priced (soft) blockers are in the raster too, so "raster clear" still
+    # means no blocker of any kind and zero penalty; a raster-blocked edge
+    # may only be priced, so with soft costs it always takes the exact path.
+    raster_ok = (not negotiated and _cache is None
+                 and (soft_costs is None or isinstance(soft_costs, dict))
                  and os.environ.get("PIJL_NO_RASTER") != "1")
+    priced = soft_costs is not None
     rasters = {}
     tile = 128
     raster_vias = raster_ok and os.environ.get("PIJL_NO_VIA_RASTER") != "1"
@@ -709,7 +714,7 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
                     # against the same foreign blockers: also blocked.
                     # A wire touching DIEAREA is clipped there, so it too
                     # takes the exact path.
-                    if not (terminal_rects_at(a) or terminal_rects_at(b)
+                    if not (priced or terminal_rects_at(a) or terminal_rects_at(b)
                             or a[1] in (lo_x, hi_x) or b[1] in (lo_x, hi_x)
                             or a[2] in (lo_y, hi_y) or b[2] in (lo_y, hi_y)):
                         return None
