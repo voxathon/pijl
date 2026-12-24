@@ -333,7 +333,9 @@ def test_area_deficient_rectangle_retains_its_tile_and_component_area():
 
 def test_gf180mcu_source_deck_has_core_rules():
     from pijl_silicon.drc import GF180MCU_DECK, gf180mcu_deck
-    assert len(GF180MCU_DECK.rules) == 58
+    # 51: the via block follows gf180mcuD-drc.tech (five Via1 rules, four
+    # each for Via2..Via4); it used to carry 24 rules, seven of them invented.
+    assert len(GF180MCU_DECK.rules) == 51
     assert GF180MCU_DECK.rules[0].name == "NW.1a"
     assert gf180mcu_deck().as_dict() == GF180MCU_DECK.as_dict()
     r = drc.check(GF180MCU_DECK, {"m1": [[0, 0, 200, 500]]})
@@ -2689,3 +2691,28 @@ def test_evidence_only_20261220_e262_bounded_forward_transport_not_ready():
 # [1695,4505,1755,4580], [1680,4475,1755,4505]; met1.6 is exactly five.
 # Next implementation must materialize TT_SPACE/plane-residue edges and the
 # four directed cookies, not paired-paint edges or contact-as-metal aliases.
+
+
+def test_gf180_core_via_rules_match_installed_magic_deck():
+    """Width, spacing and enclosure of every via match the PDK's Magic deck."""
+    core = [r for r in drc.gf180mcu.deck().rules if r.name[:2] in {"V1", "V2", "V3", "V4"}]
+    magic = [r for r in drc.gf180mcu.magic_deck().rules
+             if r.layers[0].split("/")[0] in {"v1", "v2", "v3", "v4"}]
+    assert [(r.kind, r.value, r.value2, r.qualifier) for r in core] == \
+        [(r.kind, r.value, r.value2, r.qualifier) for r in magic]
+    # No via rule asks for the directional distance on all four sides.
+    assert all(r.qualifier in {"directional", "absence_illegal"}
+               for r in core if r.kind == "surround")
+
+
+def test_gf180_via_aliases_name_the_contact_above_them():
+    """via1 is Magic's m2c (metal1-metal2), via2 is m3c, never one below."""
+    from pijl_silicon.drc.derived import DerivedLayerResolver, source_spec
+
+    raw = {"VIA1": [(0, 0, 260, 260)], "VIA2": [(1000, 0, 1260, 260)]}
+    resolver = DerivedLayerResolver(source_spec("gf180mcu", "/opt/pdks"), raw)
+    via1 = resolver.selector("via1").tolist()
+    via2 = resolver.selector("via2").tolist()
+    assert via1 == [[0, 0, 260, 260]]
+    # Magic's CIF input grows a Via2 cut by 10 nm per side (m3c).
+    assert via2 == [[990, -10, 1270, 270]]
