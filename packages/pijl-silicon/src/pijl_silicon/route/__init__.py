@@ -67,6 +67,8 @@ class RoutedNet:
     connections: tuple[tuple[str, str], ...]
     points: tuple[Point, ...] = ()
     vias: tuple[Via, ...] = ()
+    # Same-net notch fills (routing layer index, box); see route/notch.py.
+    patches: tuple[tuple[int, tuple[int, int, int, int]], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,7 +134,10 @@ class RouteResult:
                                   "x": p.x, "y": p.y} for p in n.points],
                       "vias": [{"name": v.name, "x": v.x, "y": v.y,
                                 "lower": v.lower, "upper": v.upper,
-                                "cut": v.cut} for v in n.vias]}
+                                "cut": v.cut} for v in n.vias],
+                      **({"patches": [{"layer": layer_by_index(self.layers, layer).name,
+                                       "box": list(box)} for layer, box in n.patches]}
+                         if n.patches else {})}
                      for n in self.nets],
             # Source-backed instance physical terminals are deliberately
             # separate from routed DEF NETS: no one-terminal nets or global
@@ -822,6 +827,8 @@ def _path_geometry(net: RoutedNet, layers: Sequence[RoutingLayer],
             out.append(RouteBox(via.x + round(x0 * unit), via.y + round(y0 * unit),
                                 via.x + round(x1 * unit), via.y + round(y1 * unit), net.name,
                                 layer_index, name))
+    for layer_index, (x0, y0, x1, y1) in getattr(net, "patches", ()):
+        out.append(RouteBox(x0, y0, x1, y1, net.name, layer_index))
     return out
 
 
@@ -2175,26 +2182,28 @@ def route(placed, pdk, *, seed: int = 0, negotiated: bool = False,
         global_route = os.environ.get("PIJL_GLOBAL_ROUTE") == "1"
     if power_grid is None:
         power_grid = os.environ.get("PIJL_POWER_GRID") == "1"
+    from .notch import fill_notches
     if power_grid:
         # Supplies are pre-routed as a power grid (see .pdn); the negotiated
         # fallback does not know that grid, so failures surface directly.
-        return _route_hard(placed, pdk, seed=seed, global_route=global_route,
-                           power_grid=True)
+        return fill_notches(_route_hard(placed, pdk, seed=seed, global_route=global_route,
+                                        power_grid=True), pdk)
     if negotiated and negotiated_force:
-        return _route_negotiated(placed, pdk, seed, negotiated_iterations,
-                                 negotiation_reporter, global_route=global_route)
+        return fill_notches(_route_negotiated(placed, pdk, seed, negotiated_iterations,
+                                              negotiation_reporter, global_route=global_route), pdk)
     try:
-        return _route_hard(placed, pdk, seed=seed, global_route=global_route)
+        return fill_notches(_route_hard(placed, pdk, seed=seed, global_route=global_route), pdk)
     except RouteError as original:
         if not _negotiation_eligible(str(original)):
             raise
         try:
-            return _route_negotiated(placed, pdk, seed, negotiated_iterations,
-                                     negotiation_reporter, global_route=global_route)
+            result = _route_negotiated(placed, pdk, seed, negotiated_iterations,
+                                       negotiation_reporter, global_route=global_route)
         except (RouteError, ValueError) as failure:
             raise RouteError(
                 f"{original}; negotiated route also failed: {failure}"
             ) from failure
+        return fill_notches(result, pdk)
 
 
 def _negotiation_eligible(message: str) -> bool:

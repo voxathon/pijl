@@ -2117,3 +2117,36 @@ def test_off_tree_root_access_joins_only_through_the_pins_own_metal():
     # Another layer, or not axis-aligned, is never a join.
     assert not _jump_inside_pin(Point(1, 1000, 450), Point(1, 30000, 450), rail)
     assert not _jump_inside_pin(Point(0, 1000, 450), Point(0, 30000, 600), rail)
+
+
+
+
+def test_notch_fill_closes_a_same_net_gap_under_spacing():
+    import numpy as np
+    from pijl_silicon.route.notch import _clear, _gap_fills, _touching
+
+    # A via pad (380 x 260) 20 dbu under its own pin bar, joined by a strip.
+    pad = (0, 0, 380, 260)
+    bar = (-200, 280, 600, 560)
+    strip = (75, 260, 305, 280)
+    own = np.array([pad, bar, strip])
+    assert _gap_fills(own, 460) == [(0, 260, 380, 280)]
+    # Gaps at or beyond the spacing are left alone.
+    assert _gap_fills(np.array([(0, 0, 10, 10), (0, 470, 10, 480)]), 460) == []
+    # A fill must keep the full spacing from other nets' metal.
+    assert _clear((0, 260, 380, 280), np.array([(900, 0, 1000, 600)]), 460)
+    assert not _clear((0, 260, 380, 280), np.array([(700, 0, 800, 600)]), 460)
+    # Unowned metal drawn over a net's own shape is part of that shape.
+    assert _touching(np.array([(0, 0, 5, 5), (50, 50, 60, 60)]),
+                     np.array([(4, 4, 20, 20)])).tolist() == [True, False]
+
+
+def test_notch_fill_patches_reach_route_geometry():
+    from pijl_silicon.route import RoutedNet, _path_geometry
+
+    layers = (RoutingLayer("met1", 0, "HORIZONTAL", 1.0, 0.0, 0.2, 0.2),)
+    net = RoutedNet("n", (), (Point(0, 0, 0), Point(0, 1000, 0)), (),
+                    patches=((0, (10, 100, 20, 110)),))
+    boxes = _path_geometry(net, layers, {}, 1000)
+    assert boxes[-1].box == (10, 100, 20, 110) and boxes[-1].layer == 0
+
