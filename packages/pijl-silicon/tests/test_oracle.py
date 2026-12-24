@@ -3391,6 +3391,37 @@ class PhysicalLvsLadderTests(unittest.TestCase):
                 self.module.retain_ext_observations(
                     work, work / "missing", ["top", "child"])
 
+    def test_tapped_layout_ties_wells_to_rails_in_the_top_subckt_only(self):
+        reference = (
+            "* Flattened from mapped JSON\n"
+            ".subckt half_adder a b sum VDD VSS VNW VPW\n"
+            "X_p0 sum a VDD VNW pfet_05v0 W=1e-06 L=5e-07\n"
+            "X_n0 sum a VSS VPW nfet_05v0 W=1e-06 L=6e-07\n"
+            ".ends\n")
+        tied = self.module.tie_wells(reference, "half_adder", {"VNW": "VDD", "VPW": "VSS"})
+        self.assertEqual(tied, (
+            "* Flattened from mapped JSON\n"
+            ".subckt half_adder a b sum VDD VSS\n"
+            "X_p0 sum a VDD VDD pfet_05v0 W=1e-06 L=5e-07\n"
+            "X_n0 sum a VSS VSS nfet_05v0 W=1e-06 L=6e-07\n"
+            ".ends\n"))
+        continued = self.module.tie_wells(
+            ".subckt top a VDD\n+ VSS VNW VPW\nX0 a a VDD VNW pfet\n.ends\n",
+            "top", {"VNW": "VDD", "VPW": "VSS"})
+        self.assertEqual(continued, ".subckt top a VDD\n+ VSS\nX0 a a VDD VDD pfet\n.ends\n")
+        with self.assertRaisesRegex(ValueError, "does not contain"):
+            self.module.tie_wells(reference, "other", {"VNW": "VDD"})
+
+    def test_well_ties_apply_only_when_magic_extracted_a_tap_cell(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            work = Path(temporary)
+            (work / "gf180mcu_fd_sc_mcu7t5v0__xor2_1.ext").write_text("")
+            self.assertEqual(self.module.tapped_cells(work, "gf180mcu"), [])
+            (work / "gf180mcu_fd_sc_mcu7t5v0__filltie.ext").write_text("")
+            self.assertEqual(self.module.tapped_cells(work, "gf180mcu"),
+                             ["gf180mcu_fd_sc_mcu7t5v0__filltie"])
+            self.assertEqual(self.module.tapped_cells(work, "sky130"), [])
+
 
 class GF180LibertyPexControlTests(unittest.TestCase):
     def test_complete_subckt_and_port_order(self):
