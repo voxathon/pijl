@@ -246,30 +246,45 @@ def _macros(path):
     return {m.name: m for m in _cell_library(path).macros}
 
 
-def _pin_obstructions(pdk, rows, cells, unit):
-    """Placed foreign routing-pin rectangles, including power pins."""
+def _pin_obstructions(pdk, rows, cells, unit, *, obs=False):
+    """Placed foreign routing-pin rectangles, including power pins; with
+    ``obs``, also the cells' LEF OBS on routing layers.
+
+    The router treats OBS as hard blockers, so a boundary escape that only
+    misses the pins is no escape: a GF180 ripple4 input (seed 23) ended on a
+    track whose access wire runs within Metal1 spacing of an and2_1 OBS.
+    The initial pin assignment keeps its historical pin-only view (placement
+    trajectories are pinned by tests); the final escape repair uses both.
+    """
     from pijl_silicon.route.geometry import placed_box
     macros = _macros(str(pdk.cell_lef_path))
     layers = _layer_models(pdk)
     names = {layer.name: layer.index for layer in layers}
     obstructions = {layer.index: [] for layer in layers}
 
+    def add(blocks, origin, orientation):
+        for block in blocks:
+            for layer in block.layers:
+                if layer.name not in names:
+                    continue
+                for shape in layer.shapes:
+                    if shape.kind != "RECT":
+                        continue
+                    numbers = shape.numbers()
+                    if len(numbers) >= 4:
+                        box = placed_box(numbers, origin, orientation, unit)
+                        if box[2] > box[0] and box[3] > box[1]:
+                            obstructions[names[layer.name]].append(box)
+
     for cell in cells:
         macro = macros[cell.cell.macro]
         origin = Origin(cell.x, cell.y)
         for pin in macro.pins:
-            for port in pin.ports:
-                for layer in port.layers:
-                    if layer.name not in names:
-                        continue
-                    for shape in layer.shapes:
-                        if shape.kind != "RECT":
-                            continue
-                        numbers = shape.numbers()
-                        if len(numbers) >= 4:
-                            box = placed_box(numbers, origin, cell.orientation, unit)
-                            if box[2] > box[0] and box[3] > box[1]:
-                                obstructions[names[layer.name]].append(box)
+            add(pin.ports, origin, cell.orientation)
+            if obs:
+                add(pin.obstructions, origin, cell.orientation)
+        if obs:
+            add(macro.obstructions, origin, cell.orientation)
     return layers, obstructions
 
 
@@ -1219,6 +1234,66 @@ def _repack(rows, cells, sw):
     return tuple(sorted(result, key=lambda p: p.cell.name))
 
 
+def _repair_port_escapes(placement: Placement, pdk) -> Placement:
+    """Move a top-level pin whose escape the final cells block.
+
+    Boundary pins are chosen against the initial cell positions, and the
+    optimizer moves cells without revisiting them.  A cell can therefore end
+    up with a pin or OBS within spacing of a port's access wire, which no
+    router can get past (GF180 ripple4, seed 23: a[0..2] and b[0..1]).  Each
+    blocked pin moves to the nearest free boundary track on its own side
+    whose escape is clear against the final cells; every other pin keeps its
+    track.  A placement with no blocked pin is returned unchanged.
+    """
+    if not placement.pins:
+        return placement
+    layers, obstructions = _pin_obstructions(pdk, placement.rows, placement.cells, 2000,
+                                             obs=True)
+    index = _obstruction_index(layers, obstructions)
+    die = placement.die_area
+
+    def clear(pin):
+        return _escape_is_clear(pdk, die, placement.rows, placement.cells, pin,
+                                layers, index, 2000)
+
+    blocked = [i for i, pin in enumerate(placement.pins) if not clear(pin)]
+    if not blocked:
+        return placement
+    pitch, offset = _boundary_track(pdk)
+    tracks = []
+    y = _first_track(die[1], pitch, offset)
+    while y <= die[3]:
+        tracks.append(y)
+        y += pitch
+    pins = [dict(pin) for pin in placement.pins]
+    taken = {(pin["x"], pin["y"]) for pin in pins}
+    moved = []
+    for i in blocked:
+        pin = pins[i]
+        options = sorted((abs(y - pin["y"]), y) for y in tracks
+                         if (pin["x"], y) not in taken)
+        target = next((y for _, y in options
+                       if clear({"x": pin["x"], "y": y})), None)
+        if target is None:
+            continue  # nothing better on this side; leave it to the router
+        taken.discard((pin["x"], pin["y"]))
+        taken.add((pin["x"], target))
+        moved.append([pin["name"], pin["y"], target])
+        pin["y"] = target
+    if not moved:
+        return placement
+    repaired = replace(placement, pins=tuple(pins))
+    repaired.metrics = metrics(repaired)
+    repaired.history = (*placement.history, {
+        "iteration": len(placement.history),
+        "final_legalized": True,
+        "port_escape_repair": moved,
+        "hpwl_2x_dbu": hpwl(repaired),
+        **congestion(repaired),
+    })
+    return repaired
+
+
 def _feasible_gf180_seed23(placement: Placement, pdk, netlist) -> Placement:
     """Use exact LEF escape geometry for the reproduced two-cell GF180 case.
 
@@ -1328,7 +1403,7 @@ def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
             # A bounded checkpoint segment has persisted optimizer state, not a
             # completed placement.  Never invoke route probing on that state.
             return None
-        return _feasible_gf180_seed23(result, pdk, expanded)
+        return _feasible_gf180_seed23(_repair_port_escapes(result, pdk), pdk, expanded)
     except (ValueError, KeyError) as exc:
         if isinstance(exc, PlacementError):
             raise
