@@ -2056,3 +2056,32 @@ def test_negotiated_static_clearance_memo_is_bounded_and_changes_nothing(monkeyp
     bounded = route(placed, process, **options)
     assert seen and max(seen) == 0
     assert bounded.json() == reference.json()
+
+
+@slow
+def test_negotiated_net_cost_memo_is_dropped_once_its_net_is_routed(monkeypatch):
+    """Each net's TrackCosts memo only serves that net's search; kept until
+    the iteration ended, ripple32 held every rerouted net's memo at once.
+    By the time the next net is routed, the previous net's memo is empty."""
+    from pijl_silicon import route as route_module
+    process = pdk.load("gf180mcu")
+    placed = defio.parse(GF180_PLACED)
+    options = dict(negotiated=True, negotiated_force=True, negotiated_iterations=2)
+    reference = route(placed, process, **options)
+
+    used, leftover = [], []
+    original = route_module._route_once
+    def spy(*args, **kwargs):
+        if used:
+            leftover.append(len(used[-1].cache))
+        costs = kwargs.get("negotiation_costs")
+        result = original(*args, **kwargs)
+        if costs:
+            item, = costs.values()
+            if item.cache:
+                used.append(item)
+        return result
+    monkeypatch.setattr(route_module, "_route_once", spy)
+    again = route(placed, process, **options)
+    assert used and leftover and max(leftover) == 0
+    assert again.json() == reference.json()

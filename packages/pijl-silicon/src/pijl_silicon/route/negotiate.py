@@ -543,6 +543,10 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
                 negotiation_costs={net.name: costs[net.name]},
                 routing_cache=cache, soft_routes=other_shapes, only_net=net.name,
                 source_track_access=source_track_access)
+            # Each net's TrackCosts memo serves only its own search above.
+            # Kept until the iteration ended, every rerouted net's memo stayed
+            # alive at once (ripple32: GBs by the second iteration).
+            costs.pop(net.name).cache.clear()
             if len(result.nets) != 1:
                 raise RouteError("negotiated production route returned partial nets")
             if __import__("os").environ.get("PIJL_NEGOTIATION_NET_LEDGER"):
