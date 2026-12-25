@@ -124,3 +124,18 @@ def test_gf180_full_adder_spread_ports_keep_off_supply_rail_lines():
     rails = {r.y for r in result.rows} | {r.y + result.site_height for r in result.rows}
     assert not [p["name"] for p in result.pins if p["y"] in rails]
     assert validity(result)["valid"]
+
+
+def test_gf180_mux_tree_gives_back_row_halo_when_cells_do_not_pack():
+    """mux_tree's 8-site cells did not pack into 18-site rows once three
+    sites at each end were kept empty; the halo now shrinks until they do."""
+    import json
+    from pathlib import Path
+    from pijl_silicon.pdk import load
+    from pijl_silicon.place import place
+
+    root = Path(__file__).parents[1]
+    netlist = json.loads((root / "designs/mux_tree/v3/gf180mcu.json").read_text())
+    result = place(load("gf180mcu"), netlist, seed=1, placer="analytic")
+    assert validity(result)["valid"]
+    assert result.metrics["analytic"]["edge_sites"] == 2
