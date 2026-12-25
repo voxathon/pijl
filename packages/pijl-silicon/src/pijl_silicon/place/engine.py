@@ -1552,11 +1552,25 @@ def _south_inputs(placement: Placement, pdk, fraction: float = 0.5) -> dict:
     layer, at the vertical track nearest their cells' mean X, two pitches
     apart and four pitches clear of the corners.  Returns {name: (x, layer)}.
     """
+    return _edge_slots(placement, pdk, placement.die_area[0], "INPUT",
+                       highest=False, fraction=fraction)
+
+
+def _north_outputs(placement: Placement, pdk, fraction: float = 0.5) -> dict:
+    """North-edge slots for the east outputs whose cells sit highest
+    (the mirror of :func:`_south_inputs`)."""
+    return _edge_slots(placement, pdk, placement.die_area[2], "OUTPUT",
+                       highest=True, fraction=fraction)
+
+
+def _edge_slots(placement: Placement, pdk, side_x: int, direction: str, *,
+                highest: bool, fraction: float) -> dict:
     from .model import positions
     layers = _layer_models(pdk)
     vertical = next(layer for layer in layers if layer.direction == "VERTICAL")
-    pitch = round(vertical.pitch * 2000)
-    offset = round(vertical.offset * 2000)
+    unit = placement.units_per_micron
+    pitch = round(vertical.pitch * unit)
+    offset = round(vertical.offset * unit)
     x0, y0, x1, y1 = placement.die_area
     xy = positions(placement)
     cells_of = {}
@@ -1565,24 +1579,25 @@ def _south_inputs(placement: Placement, pdk, fraction: float = 0.5) -> dict:
         for c, terminal in net["connections"]:
             if c == "PIN":
                 cells_of[terminal] = names
-    west = [p for p in placement.pins if p["x"] == x0 and p["direction"] == "INPUT"]
+    side = [p for p in placement.pins if p["x"] == side_x and p["direction"] == direction]
 
     def centre(pin, k):
         points = [xy[c] for c in cells_of.get(pin["name"], ()) if c in xy]
         if not points:
-            return float(pin["y"] if k else x0)
+            return float(pin["y"] if k else side_x)
         return sum(p[k] for p in points) / (2 * len(points))
-    chosen = sorted(west, key=lambda p: (centre(p, 1), p["name"]))[:int(len(west) * fraction)]
+    sign = -1 if highest else 1
+    chosen = sorted(side, key=lambda p: (sign * centre(p, 1), p["name"]))[:int(len(side) * fraction)]
     slots = list(range(_first_track(x0 + 4 * pitch, pitch, offset), x1 - 4 * pitch + 1, pitch))
-    used, south = [], {}
+    used, moved = [], {}
     for pin in sorted(chosen, key=lambda p: (centre(p, 0), p["name"])):
         free = [x for x in slots if all(abs(x - u) >= 2 * pitch for u in used)]
         if not free:
             break
         x = min(free, key=lambda v: (abs(v - centre(pin, 0)), v))
         used.append(x)
-        south[pin["name"]] = (x, vertical.name)
-    return south
+        moved[pin["name"]] = (x, vertical.name)
+    return moved
 
 
 # Split the inputs automatically when the west edge carries more than this
@@ -1594,18 +1609,28 @@ SPLIT_INPUTS_PER_TRACK_PER_LAYER = 0.06
 
 def _west_inputs_crowded(placement: Placement, pdk) -> bool:
     """True when the west edge's inputs crowd its tracks for this stack."""
+    return _edge_crowded(placement, pdk, placement.die_area[0], "INPUT")
+
+
+def _east_outputs_crowded(placement: Placement, pdk) -> bool:
+    """True when the east edge's outputs crowd its tracks (same rule)."""
+    return _edge_crowded(placement, pdk, placement.die_area[2], "OUTPUT")
+
+
+def _edge_crowded(placement: Placement, pdk, side_x: int, direction: str) -> bool:
     layers = _layer_models(pdk)
     horizontal = next((layer for layer in layers if layer.direction == "HORIZONTAL"), None)
     if horizontal is None:
         return False
     x0, y0, x1, y1 = placement.die_area
     tracks = (y1 - y0) // max(1, round(horizontal.pitch * placement.units_per_micron))
-    west = sum(1 for p in placement.pins if p["x"] == x0 and p["direction"] == "INPUT")
-    return tracks > 0 and west / tracks > SPLIT_INPUTS_PER_TRACK_PER_LAYER * len(layers)
+    count = sum(1 for p in placement.pins if p["x"] == side_x and p["direction"] == direction)
+    return tracks > 0 and count / tracks > SPLIT_INPUTS_PER_TRACK_PER_LAYER * len(layers)
 
 
 def _with_south(pins, south: dict, y0: int) -> tuple:
-    """``pins`` with the named ports moved to their south-edge slots."""
+    """``pins`` with the named ports moved to their slots on the edge at
+    ``y0`` (south, or north when given the die's top)."""
     out = []
     for pin in pins:
         if pin["name"] in south:
@@ -1624,6 +1649,9 @@ def _analytic(initial: Placement, pdk, expanded, *, seed: int,
     split = options.pop("split_inputs", None)
     if split is None and os.environ.get("PIJL_SPLIT_INPUTS", "") != "":
         split = os.environ["PIJL_SPLIT_INPUTS"] != "0"
+    split_out = options.pop("split_outputs", None)
+    if split_out is None and os.environ.get("PIJL_SPLIT_OUTPUTS", "") != "":
+        split_out = os.environ["PIJL_SPLIT_OUTPUTS"] != "0"
     if spread:
         # Anchor the analytic placement on ports spread along each side.
         initial = replace(initial, pins=_pins(
@@ -1655,6 +1683,15 @@ def _analytic(initial: Placement, pdk, expanded, *, seed: int,
         result.pins = _order_pins_by_cells(replace(
             result, pins=_with_south(result.pins, south, result.die_area[1])))
         stats = {**stats, "south_inputs": sorted(south)}
+    if spread and split_out is None:
+        split_out = _east_outputs_crowded(result, pdk)
+    if spread and split_out:
+        # The same for a crowded east edge: the outputs whose cells sit
+        # highest move north, beside those cells.
+        north = _north_outputs(result, pdk)
+        result.pins = _order_pins_by_cells(replace(
+            result, pins=_with_south(result.pins, north, result.die_area[3])))
+        stats = {**stats, "north_outputs": sorted(north)}
     result.metrics = metrics(result)
     result.metrics["analytic"] = stats
     result.history = (*initial.history, {
