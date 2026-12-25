@@ -435,6 +435,11 @@ def _candidate(net, points, via_defs, layers):
               for a, b in zip(points, points[1:]) if a.layer != b.layer))
 
 
+# Entries kept in negotiate()'s shared static-clearance memo before it is
+# dropped at the next net boundary (about 1.3 KB per entry).
+STATIC_CLEAR_CACHE_LIMIT = 200_000
+
+
 def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
               reporter=None, history_factor=3.0, present_growth=1.4,
               physical_history_limit=None, resume_state=None,
@@ -524,6 +529,12 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
             # exact occupancy snapshot.  Shared static indices/clears survive;
             # the bounded dynamic cache does not cross a net boundary.
             cache["work"] = {}
+            # The shared static-clearance memo is pure (LEF geometry only),
+            # so dropping it changes no result.  Unbounded it grew to millions
+            # of entries (~1.3 KB each) on ripple32 and the route was killed
+            # for memory; few of them are ever reused.
+            if len(cache["clear"]) > STATIC_CLEAR_CACHE_LIMIT:
+                cache["clear"].clear()
             cache["dynamic_complete"] = {}
             cache["dynamic_complete_limit"] = 200000
             other_shapes = {name: shapes for name, shapes in previous.items()
@@ -532,6 +543,10 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
                 negotiation_costs={net.name: costs[net.name]},
                 routing_cache=cache, soft_routes=other_shapes, only_net=net.name,
                 source_track_access=source_track_access)
+            # Each net's TrackCosts memo serves only its own search above.
+            # Kept until the iteration ended, every rerouted net's memo stayed
+            # alive at once (ripple32: GBs by the second iteration).
+            costs.pop(net.name).cache.clear()
             if len(result.nets) != 1:
                 raise RouteError("negotiated production route returned partial nets")
             if __import__("os").environ.get("PIJL_NEGOTIATION_NET_LEDGER"):
