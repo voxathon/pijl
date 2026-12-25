@@ -1218,6 +1218,76 @@ def _add_pin_guards(doc, layers, unit, via_defs, pin_rects, terminal_nets, block
     return count
 
 
+
+
+def _pin_accesses(pin_rects, layers, unit, source_track_access, source_witnesses):
+    """Every pin's access candidates, with same-source met1 witnesses."""
+    from .geometry import pin_access
+    accesses = {key: pin_access(rects, layers, unit, Point,
+                                source_tracks=source_track_access)
+                for key, rects in pin_rects.items()}
+    # Replace only the abstract off-path met1 access candidates with the
+    # exact same-source path/text witness.  Other layers and ordinary signal
+    # pin access keep their existing track-based behavior.
+    for key, value in tuple(accesses.items()):
+        layer_names = {index: layers[index].name for index, _box in pin_rects.get(key, ())}
+        witnesses = {layer: (point, box) for (instance, pin, layer), (point, box)
+                     in source_witnesses.items() if (instance, pin) == key}
+        if witnesses:
+            corrected = [PinAccess(Point(layer_index, *point), box)
+                         for layer_index, layer_name in layer_names.items()
+                         for name, (point, box) in witnesses.items()
+                         if name == layer_name]
+            other = [access for access in value
+                     if layers[access.point.layer].name not in witnesses]
+            accesses[key] = tuple(sorted(other + corrected, key=lambda item: item.point))
+    return accesses
+
+
+# Reuse _route_once's per-document setup across negotiated per-net calls.
+_REUSE_SETUP = True
+
+
+def _copy_doc_nets(doc):
+    """A copy of ``doc`` whose NETS can be rewritten without touching ``doc``.
+
+    Routing only reassigns the NETS statement list and each routed net's
+    ``statement.items``; every other section is shared read-only.
+    """
+    out = copy.copy(doc)
+    out.sections = []
+    for section in doc.sections:
+        if section.name == "NETS":
+            section = copy.copy(section)
+            section.statements = [copy.copy(st) for st in section.statements]
+        out.sections.append(section)
+    return out
+
+
+def _snapshot_setup(state):
+    """Freeze _route_once's per-document setup for reuse across nets.
+
+    The caller keeps mutating its own lists after this, so the snapshot takes
+    the same private copies that _restore_setup hands out.
+    """
+    return _restore_setup(state)
+
+
+def _restore_setup(state):
+    """Fresh mutable views of a setup snapshot (see _snapshot_setup)."""
+    (doc, unit, layers, macros, physical_pins, pin_rects, blockers, accesses,
+     pin_points, top_rects, via_defs, nets, total_length, total_vias, pdn_names,
+     pdn_stats, power_grid, corridors, guides, corridor_counts, global_stats,
+     guard_shapes, setup_seconds, cached, source_witnesses) = state
+    return (_copy_doc_nets(doc), unit, layers, macros, physical_pins, pin_rects,
+            {layer: list(values) for layer, values in blockers.items()}, accesses,
+            {key: list(points) for key, points in pin_points.items()}, top_rects,
+            via_defs, list(nets), total_length, total_vias, set(pdn_names),
+            pdn_stats, power_grid, corridors, guides, dict(corridor_counts),
+            dict(global_stats) if global_stats is not None else None,
+            {name: list(shapes) for name, shapes in guard_shapes.items()},
+            setup_seconds, cached, source_witnesses)
+
 def _supply_net_names(doc, pdk) -> frozenset:
     """Nets that connect a POWER or GROUND macro pin (the power grid's)."""
     macros = _macro_geometry(pdk)
@@ -1340,120 +1410,140 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     sealed_count = [0]
     if not isinstance(placed, def_io.DEFDocument):
         placed = def_io.read(placed)
-    doc = copy.deepcopy(placed)
-    if doc.design is None:
-        raise RouteError("placed DEF has no DESIGN statement")
-    if not doc.components:
-        raise RouteError("placed DEF has no COMPONENTS")
-    unit = doc.units_per_micron
-    if not unit or doc.die_area is None:
-        raise RouteError("placed DEF requires distance units and DIEAREA")
-    layers = _layer_models(pdk)
-    macros = _macro_geometry(pdk)
-    from .supplies import explicit_supply_nets, reject_supply_shorts
-    try:
-        from .geometry import (macro_geometry, pin_access, physical_pin_geometry,
-                               source_access_geometry)
+    # Negotiation reroutes one net per call on the same placed document.
+    # Everything up to here (document copy, LEF geometry, pin access, the
+    # power grid, global corridors, pin guards) is identical for every such
+    # call, so it is built once per negotiation and restored from a snapshot.
+    setup_key = None
+    setup = None
+    if (_REUSE_SETUP and routing_cache is not None and negotiation_costs is not None
+            and only_net is not None and final_candidates is None
+            and not global_only and not seed23_joint and net_order is None):
+        setup_key = (placed, bool(power_grid) if power_grid is not None
+                     else os.environ.get("PIJL_POWER_GRID") == "1",
+                     source_track_access, bool(global_route))
+        stored = routing_cache.get("setup")
+        if stored is not None and stored[0][0] is placed and stored[0][1:] == setup_key[1:]:
+            setup = stored[1]
+    if setup is not None:
+        (doc, unit, layers, macros, physical_pins, pin_rects, blockers, accesses,
+         pin_points, top_rects, via_defs, nets, total_length, total_vias, pdn_names,
+         pdn_stats, power_grid, corridors, guides, corridor_counts, global_stats,
+         guard_shapes, setup_seconds, cached, source_witnesses) = _restore_setup(setup)
+        # Pin access is cheap and stays computed on every pass.
+        accesses = _pin_accesses(pin_rects, layers, unit, source_track_access,
+                                 source_witnesses)
+        if corridors is not None:
+            buckets = _BlockerBuckets(cached.grid)
+            clearance_margin = _clearance_margin(layers, via_defs, unit)
+        from .grid import route_two, route_access
+    else:
+        doc = copy.deepcopy(placed)
+        if doc.design is None:
+            raise RouteError("placed DEF has no DESIGN statement")
+        if not doc.components:
+            raise RouteError("placed DEF has no COMPONENTS")
+        unit = doc.units_per_micron
+        if not unit or doc.die_area is None:
+            raise RouteError("placed DEF requires distance units and DIEAREA")
+        layers = _layer_models(pdk)
+        macros = _macro_geometry(pdk)
+        from .supplies import explicit_supply_nets, reject_supply_shorts
+        try:
+            from .geometry import (macro_geometry, pin_access, physical_pin_geometry,
+                                   source_access_geometry)
+            geometry = macro_geometry(doc, macros, {x.name: x.index for x in layers})
+            source_witnesses = source_access_geometry(pdk, doc, macros, layers)
+            physical_pins = physical_pin_geometry(doc, macros, layers, source_witnesses)
+        except ValueError as exc:
+            raise RouteError(str(exc)) from exc
+        doc = explicit_supply_nets(doc, macros, layers)
         geometry = macro_geometry(doc, macros, {x.name: x.index for x in layers})
-        source_witnesses = source_access_geometry(pdk, doc, macros, layers)
-        physical_pins = physical_pin_geometry(doc, macros, layers, source_witnesses)
-    except ValueError as exc:
-        raise RouteError(str(exc)) from exc
-    doc = explicit_supply_nets(doc, macros, layers)
-    geometry = macro_geometry(doc, macros, {x.name: x.index for x in layers})
-    reject_supply_shorts(doc, macros, layers)
-    pin_rects = geometry.pins
-    blockers: dict[int, list] = {i: [RouteBox(*box) for box in v]
-                                  for i, v in geometry.blockers.items()}
-    terminal_nets: dict[tuple[str, str], str] = {}
-    # DEF net views re-derive ``name`` and ``connections`` from tokens on
-    # every access, so read each once: a supply net with thousands of
-    # terminals otherwise made this loop quadratic.
-    net_views = [(routed_net.name, tuple(routed_net.connections)) for routed_net in doc.nets]
-    for net_name, connections in net_views:
-        for terminal in connections:
-            previous = terminal_nets.get(terminal)
-            if previous is not None and previous != net_name:
-                raise RouteError(f"terminal {terminal} belongs to nets {previous} and {net_name}")
-            terminal_nets[terminal] = net_name
-    # Pins of every cell block foreign nets, including pins absent from NETS.
-    for key, rects in pin_rects.items():
-        for layer, box in rects:
-            blockers.setdefault(layer, []).append(RouteBox(*box, terminal_nets.get(key), layer))
-    accesses = {key: pin_access(rects, layers, unit, Point,
-                                  source_tracks=source_track_access)
-                for key, rects in pin_rects.items()}
-    # Replace only the abstract off-path met1 access candidates with the
-    # exact same-source path/text witness.  Other layers and ordinary signal
-    # pin access keep their existing track-based behavior.
-    for key, value in tuple(accesses.items()):
-        layer_names = {index: layers[index].name for index, _box in pin_rects.get(key, ())}
-        witnesses = {layer: (point, box) for (instance, pin, layer), (point, box)
-                     in source_witnesses.items() if (instance, pin) == key}
-        if witnesses:
-            corrected = [PinAccess(Point(layer_index, *point), box)
-                         for layer_index, layer_name in layer_names.items()
-                         for name, (point, box) in witnesses.items()
-                         if name == layer_name]
-            other = [access for access in value
-                     if layers[access.point.layer].name not in witnesses]
-            accesses[key] = tuple(sorted(other + corrected, key=lambda item: item.point))
-    pin_points = {key: [a.point for a in value] for key, value in accesses.items() if value}
-    top_rects: dict[tuple[str, str], list[tuple[int, tuple[int, int, int, int]]]] = {}
-    for pin in doc.pins:
-        point, rect = _top_pin_geometry(pin, layers, unit)
-        key = ("PIN", pin.name)
-        pin_points[key] = [point]
-        top_rects[key] = [(point.layer, rect)]
-        blockers.setdefault(point.layer, []).append(RouteBox(*rect, terminal_nets.get(key), point.layer))
-    via_defs = _via_models(pdk, layers)
-    nets: list[RoutedNet] = []
-    total_length = 0
-    total_vias = 0
-    from .grid import route_two, route_access
+        reject_supply_shorts(doc, macros, layers)
+        pin_rects = geometry.pins
+        blockers: dict[int, list] = {i: [RouteBox(*box) for box in v]
+                                      for i, v in geometry.blockers.items()}
+        terminal_nets: dict[tuple[str, str], str] = {}
+        # DEF net views re-derive ``name`` and ``connections`` from tokens on
+        # every access, so read each once: a supply net with thousands of
+        # terminals otherwise made this loop quadratic.
+        net_views = [(routed_net.name, tuple(routed_net.connections)) for routed_net in doc.nets]
+        for net_name, connections in net_views:
+            for terminal in connections:
+                previous = terminal_nets.get(terminal)
+                if previous is not None and previous != net_name:
+                    raise RouteError(f"terminal {terminal} belongs to nets {previous} and {net_name}")
+                terminal_nets[terminal] = net_name
+        # Pins of every cell block foreign nets, including pins absent from NETS.
+        for key, rects in pin_rects.items():
+            for layer, box in rects:
+                blockers.setdefault(layer, []).append(RouteBox(*box, terminal_nets.get(key), layer))
+        accesses = _pin_accesses(pin_rects, layers, unit, source_track_access,
+                                 source_witnesses)
+        pin_points = {key: [a.point for a in value] for key, value in accesses.items() if value}
+        top_rects: dict[tuple[str, str], list[tuple[int, tuple[int, int, int, int]]]] = {}
+        for pin in doc.pins:
+            point, rect = _top_pin_geometry(pin, layers, unit)
+            key = ("PIN", pin.name)
+            pin_points[key] = [point]
+            top_rects[key] = [(point.layer, rect)]
+            blockers.setdefault(point.layer, []).append(RouteBox(*rect, terminal_nets.get(key), point.layer))
+        via_defs = _via_models(pdk, layers)
+        nets: list[RoutedNet] = []
+        total_length = 0
+        total_vias = 0
+        from .grid import route_two, route_access
 
-    pdn_names: set[str] = set()
-    pdn_stats = None
-    if power_grid is None:
-        power_grid = os.environ.get("PIJL_POWER_GRID") == "1"
-    if power_grid and len(doc.components) > 1:
-        pdn_names, pdn_stats, pdn_length, pdn_vias = _commit_power_grid(
-            doc, macros, layers, unit, pin_rects, pin_points, blockers, via_defs, nets,
-            terminal_nets)
-        total_length += pdn_length
-        total_vias += pdn_vias
+        pdn_names: set[str] = set()
+        pdn_stats = None
+        if power_grid is None:
+            power_grid = os.environ.get("PIJL_POWER_GRID") == "1"
+        if power_grid and len(doc.components) > 1:
+            pdn_names, pdn_stats, pdn_length, pdn_vias = _commit_power_grid(
+                doc, macros, layers, unit, pin_rects, pin_points, blockers, via_defs, nets,
+                terminal_nets)
+            total_length += pdn_length
+            total_vias += pdn_vias
 
-    corridors = None
-    guides = {}
-    corridor_counts = {"corridor": 0, "widened": 0, "die": 0}
-    global_stats = None
-    setup_seconds = _time.monotonic() - phase_start
-    if (global_route or global_only) and final_candidates is None:
-        cached = routing_cache.get("global") if routing_cache is not None else None
-        if cached is None:
-            cached = _global_pass(doc, layers, unit, blockers, pin_points, pdn_names)
-            if routing_cache is not None:
-                routing_cache["global"] = cached
-        if global_only:
-            cached.stats["setup_seconds"] = setup_seconds
-            return cached
-        corridors = cached.corridors(_GLOBAL_MARGIN)
-        global_stats = dict(cached.stats)
-        if os.environ.get("PIJL_TRACK_ASSIGN") == "1":
-            if routing_cache is not None and "guides" in routing_cache:
-                guides, track_stats = routing_cache["guides"]
-            else:
-                from .tracks import assign_tracks
-                guides, track_stats = assign_tracks(cached, layers)
+        corridors = None
+        guides = {}
+        corridor_counts = {"corridor": 0, "widened": 0, "die": 0}
+        global_stats = None
+        setup_seconds = _time.monotonic() - phase_start
+        if (global_route or global_only) and final_candidates is None:
+            cached = routing_cache.get("global") if routing_cache is not None else None
+            if cached is None:
+                cached = _global_pass(doc, layers, unit, blockers, pin_points, pdn_names)
                 if routing_cache is not None:
-                    routing_cache["guides"] = (guides, track_stats)
-            global_stats["track_assignment"] = dict(track_stats)
-        if os.environ.get("PIJL_PIN_GUARDS", "1") != "0":
-            global_stats["pin_guards"] = _add_pin_guards(
-                doc, layers, unit, via_defs, pin_rects, terminal_nets, blockers, pdn_names,
-                record=guard_shapes)
-        buckets = _BlockerBuckets(cached.grid)
-        clearance_margin = _clearance_margin(layers, via_defs, unit)
+                    routing_cache["global"] = cached
+            if global_only:
+                cached.stats["setup_seconds"] = setup_seconds
+                return cached
+            corridors = cached.corridors(_GLOBAL_MARGIN)
+            global_stats = dict(cached.stats)
+            if os.environ.get("PIJL_TRACK_ASSIGN") == "1":
+                if routing_cache is not None and "guides" in routing_cache:
+                    guides, track_stats = routing_cache["guides"]
+                else:
+                    from .tracks import assign_tracks
+                    guides, track_stats = assign_tracks(cached, layers)
+                    if routing_cache is not None:
+                        routing_cache["guides"] = (guides, track_stats)
+                global_stats["track_assignment"] = dict(track_stats)
+            if os.environ.get("PIJL_PIN_GUARDS", "1") != "0":
+                global_stats["pin_guards"] = _add_pin_guards(
+                    doc, layers, unit, via_defs, pin_rects, terminal_nets, blockers, pdn_names,
+                    record=guard_shapes)
+            buckets = _BlockerBuckets(cached.grid)
+            clearance_margin = _clearance_margin(layers, via_defs, unit)
+        if setup_key is not None:
+            routing_cache["setup"] = (setup_key, _snapshot_setup((
+                doc, unit, layers, macros, physical_pins, pin_rects, blockers, accesses,
+                pin_points, top_rects, via_defs, nets, total_length, total_vias, pdn_names,
+                pdn_stats, power_grid, corridors, guides, corridor_counts, global_stats,
+                guard_shapes, setup_seconds,
+                cached if (global_route or global_only) and final_candidates is None else None,
+                source_witnesses)))
     detailed_start = _time.monotonic()
 
     if final_candidates is not None:
