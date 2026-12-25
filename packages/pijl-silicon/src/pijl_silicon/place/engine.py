@@ -1585,6 +1585,25 @@ def _south_inputs(placement: Placement, pdk, fraction: float = 0.5) -> dict:
     return south
 
 
+# Split the inputs automatically when the west edge carries more than this
+# many inputs per horizontal track, per routing layer of the PDK variant.
+# GF180: on 3 metals ripple4 (0.14) routes with every input west and ripple8
+# (0.22) does not; on 5 metals ripple8 routes west-only.
+SPLIT_INPUTS_PER_TRACK_PER_LAYER = 0.06
+
+
+def _west_inputs_crowded(placement: Placement, pdk) -> bool:
+    """True when the west edge's inputs crowd its tracks for this stack."""
+    layers = _layer_models(pdk)
+    horizontal = next((layer for layer in layers if layer.direction == "HORIZONTAL"), None)
+    if horizontal is None:
+        return False
+    x0, y0, x1, y1 = placement.die_area
+    tracks = (y1 - y0) // max(1, round(horizontal.pitch * placement.units_per_micron))
+    west = sum(1 for p in placement.pins if p["x"] == x0 and p["direction"] == "INPUT")
+    return tracks > 0 and west / tracks > SPLIT_INPUTS_PER_TRACK_PER_LAYER * len(layers)
+
+
 def _with_south(pins, south: dict, y0: int) -> tuple:
     """``pins`` with the named ports moved to their south-edge slots."""
     out = []
@@ -1603,8 +1622,8 @@ def _analytic(initial: Placement, pdk, expanded, *, seed: int,
     options = dict(options)
     spread = options.pop("spread_pins", True)
     split = options.pop("split_inputs", None)
-    if split is None:
-        split = os.environ.get("PIJL_SPLIT_INPUTS", "0") not in {"", "0"}
+    if split is None and os.environ.get("PIJL_SPLIT_INPUTS", "") != "":
+        split = os.environ["PIJL_SPLIT_INPUTS"] != "0"
     if spread:
         # Anchor the analytic placement on ports spread along each side.
         initial = replace(initial, pins=_pins(
@@ -1625,6 +1644,8 @@ def _analytic(initial: Placement, pdk, expanded, *, seed: int,
         result.pins = _order_pins_by_cells(replace(result, pins=_pins(
             pdk, expanded, result.die_area, result.rows, result.site_width,
             result.site_height, result.cells, spread=spread)))
+    if spread and split is None:
+        split = _west_inputs_crowded(result, pdk)
     if spread and split:
         # Move the inputs whose cells sit lowest to the south edge, beside
         # those cells, and let each edge's ports follow their cells.  The
