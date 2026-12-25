@@ -441,6 +441,48 @@ def test_blocker_buckets_drop_matches_a_rebuild():
         assert kept.query(box) == fresh.query(box)
 
 
+def test_blocker_buckets_over_a_shared_base_match_a_rebuild():
+    """Negotiation reads one shared index of the setup's fixed geometry on
+    every net; a per-net view over it answers exactly as a fresh index."""
+    import random
+    from pijl_silicon.route import _BlockerBuckets
+    from pijl_silicon.route.globalroute import GCellGrid
+    import numpy as np
+    rng = random.Random(5)
+    grid = GCellGrid(0, 0, 10000, 10000, 1000, 1000, 10, 10, np.zeros((9, 10)), np.zeros((10, 9)))
+    shapes = {0: [], 1: []}
+    for k in range(400):
+        x, y = rng.randrange(0, 9000), rng.randrange(0, 9000)
+        shapes[k % 2].append(RouteBox(x, y, x + rng.randrange(1, 2500), y + rng.randrange(1, 300), f"n{k % 7}"))
+    setup = {layer: list(v[:200 // 2]) for layer, v in shapes.items()}
+    base = _BlockerBuckets(grid)
+    base.sync(setup)
+    snapshot = {key: list(entries) for key, entries in base.cells.items()}
+    for dropped_net in ("n3", "n5"):
+        live = {layer: list(v) for layer, v in setup.items()}
+        view = _BlockerBuckets(grid, base=base)
+        for layer, v in shapes.items():
+            live[layer].extend(v[200 // 2:300 // 2])
+        view.sync(live)
+        removed = {layer: [o for o in v if o.net == dropped_net] for layer, v in live.items()}
+        for layer in live:
+            live[layer] = [o for o in live[layer] if o.net != dropped_net]
+        view.drop(removed, live)
+        for layer, v in shapes.items():
+            live[layer].extend(v[300 // 2:])
+        view.sync(live)
+        view.retired.add(id(live[0][0]))
+        fresh = _BlockerBuckets(grid)
+        fresh.sync(live)
+        fresh.retired.add(id(live[0][0]))
+        for _ in range(200):
+            x, y = rng.randrange(-500, 9500), rng.randrange(-500, 9500)
+            box = (x, y, x + rng.randrange(1, 3000), y + rng.randrange(1, 3000))
+            assert view.query(box) == fresh.query(box)
+        # The shared base is read, never written.
+        assert base.cells == snapshot
+
+
 def test_route_access_without_target_jumps_finds_an_equally_short_path():
     from pijl_silicon.route.grid import route_access
     start, end = Point(0, 0, 0), Point(0, 3000, 0)

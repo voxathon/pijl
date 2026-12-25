@@ -1022,7 +1022,7 @@ class _BlockerBuckets:
     blocker whose rectangle overlaps a DBU box.
     """
 
-    def __init__(self, grid, retired=None):
+    def __init__(self, grid, retired=None, base=None):
         self.grid = grid
         self.cells: dict[tuple[int, int], list] = {}
         self.seen: dict[int, int] = {}
@@ -1031,6 +1031,14 @@ class _BlockerBuckets:
         # Per-layer insertion serial: query order follows each blocker
         # list's order even after ``drop`` removed entries from the lists.
         self.serial: dict[int, int] = {}
+        # ``base``: a read-only index already synced to the head of the same
+        # blocker lists (negotiation's shared per-net setup).  Its entries are
+        # read through, never copied; ``dropped`` hides the ones removed since.
+        self.base = base
+        self.dropped: set[int] = set()
+        if base is not None:
+            self.seen = dict(base.seen)
+            self.serial = dict(base.serial)
 
     def sync(self, blockers):
         from .grid import box as box_of
@@ -1070,6 +1078,8 @@ class _BlockerBuckets:
                 if entries:
                     self.cells[key] = [e for e in entries
                                        if not (e[0] == layer and id(e[3]) in ids)]
+            if self.base is not None:
+                self.dropped.update(ids)
             # The caller synced before removing, so every survivor is
             # indexed; the serial keeps counting from where it was.
             self.seen[layer] = len(blockers.get(layer, ()))
@@ -1079,8 +1089,16 @@ class _BlockerBuckets:
         ix0, iy0 = self.grid.cell(x0, y0)
         ix1, iy1 = self.grid.cell(x1, y1)
         found: dict[int, dict[int, object]] = {}
+        base = None if self.base is None else self.base.cells
+        hidden = self.dropped
         for ix in range(ix0, ix1 + 1):
             for iy in range(iy0, iy1 + 1):
+                if base is not None:
+                    for layer, k, b, obstacle in base.get((ix, iy), ()):
+                        if (b[0] < x1 and b[2] > x0 and b[1] < y1 and b[3] > y0
+                                and id(obstacle) not in self.retired
+                                and id(obstacle) not in hidden):
+                            found.setdefault(layer, {})[k] = obstacle
                 for layer, k, b, obstacle in self.cells.get((ix, iy), ()):
                     if (b[0] < x1 and b[2] > x0 and b[1] < y1 and b[3] > y0
                             and id(obstacle) not in self.retired):
@@ -1430,11 +1448,28 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
          pin_points, top_rects, via_defs, nets, total_length, total_vias, pdn_names,
          pdn_stats, power_grid, corridors, guides, corridor_counts, global_stats,
          guard_shapes, setup_seconds, cached, source_witnesses) = _restore_setup(setup)
-        # Pin access is cheap and stays computed on every pass.
-        accesses = _pin_accesses(pin_rects, layers, unit, source_track_access,
-                                 source_witnesses)
+        # The snapshot already holds every pin's access, computed with this
+        # pass's source-track setting (part of the setup key).  Recompute only
+        # the routed net's own pins: recomputing all of them per net was a
+        # fifth of negotiation time, and the results were discarded.
+        own_pins = next((tuple(routed.connections) for routed in doc.nets
+                         if routed.name == only_net), ())
+        accesses = _pin_accesses({key: pin_rects[key] for key in own_pins if key in pin_rects},
+                                 layers, unit, source_track_access, source_witnesses)
+        for key, value in accesses.items():
+            if value:
+                pin_points[key] = [a.point for a in value]
+            else:
+                pin_points.pop(key, None)
         if corridors is not None:
-            buckets = _BlockerBuckets(cached.grid)
+            # Index the setup's fixed geometry once and read it through on
+            # every net, instead of re-bucketing all of it per net.
+            shared = routing_cache.get("setup_buckets")
+            if shared is None or shared[0] is not setup:
+                base = _BlockerBuckets(cached.grid)
+                base.sync(blockers)
+                shared = routing_cache["setup_buckets"] = (setup, base)
+            buckets = _BlockerBuckets(cached.grid, base=shared[1])
             clearance_margin = _clearance_margin(layers, via_defs, unit)
         from .grid import route_two, route_access
     else:
