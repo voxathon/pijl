@@ -2175,3 +2175,45 @@ def test_power_grid_route_falls_back_to_negotiating_only_signal_nets(monkeypatch
     assert set(rerouted) == {"n1"}
     assert {net.name for net in result.nets} == {"n1", "VDD", "VSS"}
     assert result.metrics["unrouted_nets"] == 0
+
+
+@slow
+def test_negotiation_reuses_setup_across_nets_with_identical_routes(monkeypatch):
+    """Each negotiated per-net call used to redo the whole document setup
+    (copy, LEF geometry, pin access, supplies, power grid).  It is now built
+    once per negotiation and restored; routes must come out identical."""
+    from pijl_silicon import route as route_module
+    from pijl_silicon.route import supplies
+    process = pdk.load("gf180mcu")
+    placed = defio.parse(GF180_PLACED)
+    options = dict(negotiated=True, negotiated_force=True, negotiated_iterations=2)
+    monkeypatch.setattr(route_module, "_REUSE_SETUP", False)
+    reference = route(placed, process, **options)
+    assert reference.metrics["routing_algorithm"] == "pathfinder-negotiated-v1"
+
+    monkeypatch.setattr(route_module, "_REUSE_SETUP", True)
+    current = []
+    setups = []
+    original = supplies.explicit_supply_nets
+    def counted(*args, **kwargs):
+        if current:
+            setups.append(current[-1])
+        return original(*args, **kwargs)
+    monkeypatch.setattr(supplies, "explicit_supply_nets", counted)
+    negotiated_calls = []
+    original_once = route_module._route_once
+    def spy(*args, **kwargs):
+        if kwargs.get("only_net"):
+            negotiated_calls.append(kwargs["only_net"])
+            current.append(kwargs["only_net"])
+        try:
+            return original_once(*args, **kwargs)
+        finally:
+            if kwargs.get("only_net"):
+                current.pop()
+    monkeypatch.setattr(route_module, "_route_once", spy)
+    reused = route(placed, process, **options)
+    assert reused.json() == reference.json()
+    assert len(negotiated_calls) > 1
+    # The setup ran for the first negotiated net only.
+    assert setups == negotiated_calls[:1]
