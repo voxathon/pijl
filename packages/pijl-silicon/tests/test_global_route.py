@@ -481,6 +481,34 @@ def test_blocker_buckets_over_a_shared_base_match_a_rebuild():
             assert view.query(box) == fresh.query(box)
         # The shared base is read, never written.
         assert base.cells == snapshot
+def test_route_access_retries_a_failed_search_from_the_targets(monkeypatch):
+    """A route the A* finds only from one end is not reported missing: the
+    failed search is rerun from the targets and returned in caller order."""
+    from pijl_silicon.route import grid
+    calls = []
+
+    def one_way(starts, targets, *args, **kwargs):
+        calls.append((tuple(starts), tuple(targets), kwargs.get("max_expansions")))
+        if tuple(starts) == ((0, 0, 0),):
+            raise ValueError("no obstruction-free route from a to b")
+        path = grid.PickedPath([Point(0, 900, 0), Point(1, 900, 0), Point(1, 0, 0), Point(0, 0, 0)],
+                               {(0, 900, 0): "via"})
+        return path, Point(0, 900, 0), Point(0, 0, 0)
+
+    monkeypatch.setattr(grid, "_route_access_search", one_way)
+    path, source, target = grid.route_access([(0, 0, 0)], [(0, 900, 0)], [], {}, 2000,
+                                             (0, 0, 1000, 1000), {})
+    assert list(path) == [Point(0, 0, 0), Point(1, 0, 0), Point(1, 900, 0), Point(0, 900, 0)]
+    assert path.via_picks == {(0, 900, 0): "via"}
+    assert (source, target) == (Point(0, 0, 0), Point(0, 900, 0))
+    assert [c[:2] for c in calls] == [(((0, 0, 0),), ((0, 900, 0),)), (((0, 900, 0),), ((0, 0, 0),))]
+    # A budgeted probe is a deliberate give-up: no retry.
+    calls.clear()
+    import pytest
+    with pytest.raises(ValueError):
+        grid.route_access([(0, 0, 0)], [(0, 900, 0)], [], {}, 2000, (0, 0, 1000, 1000), {},
+                          max_expansions=10)
+    assert len(calls) == 1
 
 
 def test_route_access_without_target_jumps_finds_an_equally_short_path():
