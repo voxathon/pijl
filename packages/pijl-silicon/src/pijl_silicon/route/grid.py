@@ -349,6 +349,24 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
                 for layer in coords
             }
             _cache["indices"] = obstacle_indices
+        # The production negotiation passes the fixed geometry (LEF pins and
+        # OBS, the power grid, pin guards, this net's own tree) as ordinary
+        # non-soft blockers, not through ``_cache["blockers"]``.  Index those
+        # too: without them every negotiated search ignored fixed geometry and
+        # only the final emitted-geometry gate caught the shorts.
+        hard = {layer: [obstacle for obstacle in blockers.get(layer, ())
+                        if not getattr(obstacle, "soft", False)]
+                for layer in coords}
+        if any(hard.values()):
+            work_indices = _cache.setdefault("work", {}).setdefault("hard_indices", {})
+            entry = work_indices.get(id(blockers))
+            if entry is None or entry[0] is not blockers:
+                entry = (blockers, {
+                    layer: _ObstacleIndex([o for _, o in obstacle_indices[layer]._items]
+                                          + hard[layer])
+                    for layer in coords})
+                work_indices[id(blockers)] = entry
+            obstacle_indices = entry[1]
         dynamic_indices = {
             layer: _ObstacleIndex([
                 obstacle for obstacle in blockers.get(layer, ())
@@ -519,6 +537,7 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
 
     def _clear_static(layer, geometry, terminal_rects, *, indices=None, own=None):
         # Only the part of a wire/via actually inside its terminal is exempt.
+        owners = _clear_static.owners = set()
         if own is None:
             own = [raw for raw in terminal_rects if overlap(geometry, raw)]
         parts = _unexempt_parts(geometry, own)
@@ -531,8 +550,6 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
                 part[0] - clearance, part[2] + clearance,
                 part[1] - clearance, part[3] + clearance)
             for obstacle in candidates:
-                if owner(obstacle) is not None and owner(obstacle) == net:
-                    continue
                 raw = box(obstacle)
                 # The X-index already established the X comparisons.  Apply
                 # the exact same strict Y-spacing predicate before allocating
@@ -541,6 +558,11 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
                 if (part[1] >= raw[3] + clearance
                         or raw[1] - clearance >= part[3]):
                     continue
+                if owner(obstacle) is not None:
+                    # The answer differs for the net owning this shape.
+                    owners.add(owner(obstacle))
+                    if owner(obstacle) == net:
+                        continue
                 if any(raw == own_box for own_box in own):
                     if overlap(raw, geometry):
                         continue
@@ -925,10 +947,19 @@ def _clear_with_shared_static(layer, geometry, terminal_rects, key, cache, layer
                               clear_static, local_dynamic_cache, dynamic_indices,
                               negotiated, soft_costs):
     static_key = key[:-1]  # shared LEF geometry is ownerless; net is irrelevant
-    cached = cache.setdefault("clear", {}).get(static_key, False)
-    if cached is False:
+    # The memo is shared by every net.  An answer holds for any net that owns
+    # none of the shapes near the query (owned shapes are passable only for
+    # their owner), so each entry keeps those owners and serves only others.
+    net = key[-1]
+    memo = cache.setdefault("clear", {})
+    entry = memo.get(static_key)
+    if entry is not None and net not in entry[1]:
+        cached = entry[0]
+    else:
         cached = clear_static(layer, geometry, terminal_rects)
-        cache.setdefault("clear", {})[static_key] = cached
+        owners = frozenset(getattr(clear_static, "owners", ()))
+        if net not in owners:
+            memo[static_key] = (cached, owners)
     if cached is None:
         return None
     own, penalty = cached

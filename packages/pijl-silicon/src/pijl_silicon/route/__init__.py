@@ -20,6 +20,7 @@ import os
 import sys
 from pathlib import Path
 from typing import Iterable, Mapping, Sequence
+import dataclasses
 from functools import lru_cache
 
 from importlib import import_module
@@ -1153,6 +1154,19 @@ def _add_pin_guards(doc, layers, unit, via_defs, pin_rects, terminal_nets, block
     return count
 
 
+def _supply_net_names(doc, pdk) -> frozenset:
+    """Nets that connect a POWER or GROUND macro pin (the power grid's)."""
+    macros = _macro_geometry(pdk)
+    supply_terms = set()
+    for component in doc.components:
+        macro = macros.get(component.macro)
+        for pin in (macro.pins if macro is not None else ()):
+            if pin.use in {"POWER", "GROUND"}:
+                supply_terms.add((component.name, pin.name))
+    return frozenset(net.name for net in doc.nets
+                     if any(c in supply_terms for c in net.connections))
+
+
 def _commit_power_grid(doc, macros, layers, unit, pin_rects, pin_points,
                        blockers, via_defs, nets, terminal_nets):
     """Pre-route supply nets as row rails + straps (see :mod:`.pdn`)."""
@@ -1338,7 +1352,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     pdn_stats = None
     if power_grid is None:
         power_grid = os.environ.get("PIJL_POWER_GRID") == "1"
-    if power_grid and final_candidates is None and len(doc.components) > 1:
+    if power_grid and len(doc.components) > 1:
         pdn_names, pdn_stats, pdn_length, pdn_vias = _commit_power_grid(
             doc, macros, layers, unit, pin_rects, pin_points, blockers, via_defs, nets,
             terminal_nets)
@@ -1387,7 +1401,10 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         # hard blockers, using this same pin/access model.
         from .negotiate import validate_candidates
         candidates = list(final_candidates)
-        if {net.name for net in candidates} != {net.name for net in doc.nets}:
+        # With a power grid the supplies were laid down above, exactly as
+        # in every negotiated call; the candidates are the signal nets.
+        if {net.name for net in candidates} != {net.name for net in doc.nets
+                                                if net.name not in pdn_names}:
             raise RouteError("final negotiated candidates do not match DEF nets")
         static = [shape for values in blockers.values() for shape in values]
         # Only terminal-access exemptions are net-specific.  Keep the exact
@@ -1405,6 +1422,8 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         validate_candidates(candidates, layers, via_defs, unit, doc.die_area,
                             static, access_by_net, pin_points)
         for net in doc.nets:
+            if net.name in pdn_names:
+                continue
             chosen = next(item for item in candidates if item.name == net.name)
             nets.append(chosen)
             total_vias += len(chosen.vias)
@@ -1458,9 +1477,13 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     # neighbouring instance.  Single-cell vertical slices retain DEF order.
     # This is deterministic constrained-net ordering, not altered connectivity.
     if soft_routes:
+        # Other nets' current geometry is negotiable: priced, never a wall.
+        # (Fixed geometry stays hard in the negotiated search; see grid.)
         for name, shapes in soft_routes.items():
             for shape in shapes:
                 if shape.layer is not None:
+                    if not getattr(shape, "soft", False):
+                        shape = dataclasses.replace(shape, soft=True)
                     blockers.setdefault(shape.layer, []).append(shape)
     # DEFDocument.components/pins re-parse their section on every access;
     # read them once, not once per net (10% of a large route's time).
@@ -2114,10 +2137,22 @@ def route(placed, pdk, *, seed: int = 0, negotiated: bool = False,
     if power_grid is None:
         power_grid = os.environ.get("PIJL_POWER_GRID") == "1"
     if power_grid:
-        # Supplies are pre-routed as a power grid (see .pdn); the negotiated
-        # fallback does not know that grid, so failures surface directly.
-        return _route_hard(placed, pdk, seed=seed, global_route=global_route,
-                           power_grid=True)
+        # Supplies are pre-routed as a power grid (see .pdn).  If the signal
+        # nets then conflict, they negotiate against that fixed grid.
+        try:
+            return _route_hard(placed, pdk, seed=seed, global_route=global_route,
+                               power_grid=True)
+        except RouteError as original:
+            if not _negotiation_eligible(str(original)):
+                raise
+            try:
+                return _route_negotiated(placed, pdk, seed, negotiated_iterations,
+                                         negotiation_reporter, global_route=global_route,
+                                         power_grid=True)
+            except (RouteError, ValueError) as failure:
+                raise RouteError(
+                    f"{original}; negotiated route also failed: {failure}"
+                ) from failure
     if negotiated and negotiated_force:
         return _route_negotiated(placed, pdk, seed, negotiated_iterations,
                                  negotiation_reporter, global_route=global_route)
@@ -2147,7 +2182,8 @@ def _negotiation_eligible(message: str) -> bool:
     ))
 
 
-def _route_negotiated(placed, pdk, seed, iterations, reporter, *, global_route=False):
+def _route_negotiated(placed, pdk, seed, iterations, reporter, *, global_route=False,
+                      power_grid=False):
     from .negotiate import negotiate
     doc = placed if isinstance(placed, def_io.DEFDocument) else def_io.read(placed)
     layers = _layer_models(pdk)
@@ -2166,7 +2202,7 @@ def _route_negotiated(placed, pdk, seed, iterations, reporter, *, global_route=F
                        doc.units_per_micron, tuple(doc.die_area),
                        max_iterations=iterations, reporter=reporter,
                        resume_state=resume_state, source_track_access=True,
-                       global_route=global_route)
+                       global_route=global_route, power_grid=power_grid)
     doc = copy.deepcopy(result.document)
     via_defs = _via_models(pdk, layers)
     for net in result.nets:
