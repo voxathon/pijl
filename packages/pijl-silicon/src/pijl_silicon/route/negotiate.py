@@ -63,6 +63,11 @@ class PhysicalHistory:
         return int(pitch * counts[relevant].sum(dtype=np.int64))
 
 
+# Pitches charged for each foreign shape an edge would touch, before the
+# per-iteration present factor (PIJL_PRESENT_PITCHES, default 1).
+PRESENT_CONFLICT_PITCHES = float(__import__("os").environ.get("PIJL_PRESENT_PITCHES", "1"))
+
+
 class PhysicalPresent:
     """Mutable current-route physical congestion with exact net exclusion.
 
@@ -104,7 +109,7 @@ class PhysicalPresent:
                     & (y1 > raw[1] - spacing) & (y0 < raw[3] + spacing)
                     & (names != net))
         present = int(relevant.sum())
-        return int(pitch * self.present_factor * present)
+        return int(pitch * PRESENT_CONFLICT_PITCHES * self.present_factor * present)
 
 
 def resource_key(layer, layer_name, box):
@@ -435,6 +440,11 @@ def _candidate(net, points, via_defs, layers):
               for a, b in zip(points, points[1:]) if a.layer != b.layer))
 
 
+# Entries kept in negotiate()'s shared static-clearance memo before it is
+# dropped at the next net boundary (about 1.3 KB per entry).
+STATIC_CLEAR_CACHE_LIMIT = 200_000
+
+
 def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
               reporter=None, history_factor=3.0, present_growth=1.4,
               physical_history_limit=None, resume_state=None,
@@ -485,6 +495,7 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
     # path.  The supplied cache is local to this negotiation and deterministic.
     cache = {"blockers": (), "indices": None, "clear": {}}
     for iteration in range(start_iteration, max_iterations):
+        neutral_retries = 0
         physical_present.present_factor = present_factor
         physical_present.update(previous)
         costs = {}
@@ -524,14 +535,40 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
             # exact occupancy snapshot.  Shared static indices/clears survive;
             # the bounded dynamic cache does not cross a net boundary.
             cache["work"] = {}
+            # The shared static-clearance memo is pure (LEF geometry only),
+            # so dropping it changes no result.  Unbounded it grew to millions
+            # of entries (~1.3 KB each) on ripple32 and the route was killed
+            # for memory; few of them are ever reused.
+            if len(cache["clear"]) > STATIC_CLEAR_CACHE_LIMIT:
+                cache["clear"].clear()
             cache["dynamic_complete"] = {}
             cache["dynamic_complete_limit"] = 200000
             other_shapes = {name: shapes for name, shapes in previous.items()
                             if name != net.name}
-            result = _route_once(doc, pdk, seed=seed,
-                negotiation_costs={net.name: costs[net.name]},
-                routing_cache=cache, soft_routes=other_shapes, only_net=net.name,
-                source_track_access=source_track_access, global_route=global_route)
+            route_kwargs = dict(routing_cache=cache, soft_routes=other_shapes,
+                                only_net=net.name, source_track_access=source_track_access,
+                                global_route=global_route)
+            try:
+                result = _route_once(doc, pdk, seed=seed,
+                                     negotiation_costs={net.name: costs[net.name]},
+                                     **route_kwargs)
+            except RouteError:
+                # Steep congestion prices can lead a net's tree to wall off its
+                # own last terminal although a legal route exists.  Rebuild
+                # this net with neutral prices (other nets' wires still
+                # priced as soft); the next iteration negotiates its conflicts.
+                neutral = TrackCosts(defaultdict(set), {}, axes, layers, unit, None, 1.0,
+                                     PhysicalPresent(layers, unit))
+                neutral.net = net.name
+                cache["work"] = {}
+                cache["dynamic_complete"] = {}
+                result = _route_once(doc, pdk, seed=seed,
+                                     negotiation_costs={net.name: neutral}, **route_kwargs)
+                neutral_retries += 1
+            # Each net's TrackCosts memo serves only its own search above.
+            # Kept until the iteration ended, every rerouted net's memo stayed
+            # alive at once (ripple32: GBs by the second iteration).
+            costs.pop(net.name).cache.clear()
             if len(result.nets) != 1:
                 raise RouteError("negotiated production route returned partial nets")
             if __import__("os").environ.get("PIJL_NEGOTIATION_NET_LEDGER"):
@@ -607,6 +644,8 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
                  "physical_history_resources": len(physical_history),
                  "history_factor": history_factor,
                  "present_factor": present_factor}
+        if neutral_retries:
+            entry["neutral_retries"] = neutral_retries
         report.append(entry)
         if reporter is not None:
             reporter(dict(entry))
