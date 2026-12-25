@@ -1256,7 +1256,10 @@ def _repair_port_escapes(placement: Placement, pdk) -> Placement:
         return _escape_is_clear(pdk, die, placement.rows, placement.cells, pin,
                                 layers, index, 2000)
 
-    blocked = [i for i, pin in enumerate(placement.pins) if not clear(pin)]
+    # Only west/east ports are checked and moved: the check and the move are
+    # both along a vertical die edge.
+    blocked = [i for i, pin in enumerate(placement.pins)
+               if pin["x"] in (die[0], die[2]) and not clear(pin)]
     if not blocked:
         return placement
     pitch, offset = _boundary_track(pdk)
