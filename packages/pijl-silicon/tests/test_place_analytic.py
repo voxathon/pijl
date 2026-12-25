@@ -154,6 +154,9 @@ def test_gf180_ripple8_edge_pins_follow_their_cells(monkeypatch):
     root = Path(__file__).parents[1]
     netlist = json.loads((root / "designs/ripple_adder_8/v2/gf180mcu.json").read_text())
     pdk = load("gf180mcu")
+    # On GF180's 3 metals ripple8's inputs are split west/south by default;
+    # this test is about the order along one edge, so keep them all west.
+    monkeypatch.setenv("PIJL_SPLIT_INPUTS", "0")
     monkeypatch.setenv("PIJL_PIN_ORDER", "0")
     by_name = place(pdk, netlist, seed=1, placer="analytic")
     monkeypatch.setenv("PIJL_PIN_ORDER", "1")
@@ -178,7 +181,8 @@ def test_gf180_ripple8_split_inputs_put_the_low_half_on_the_south_edge():
     root = Path(__file__).parents[1]
     netlist = json.loads((root / "designs/ripple_adder_8/v2/gf180mcu.json").read_text())
     pdk = load("gf180mcu")
-    plain = place(pdk, netlist, seed=1, placer="analytic")
+    plain = place(pdk, netlist, seed=1, placer="analytic",
+                  analytic_options={"split_inputs": False})
     split = place(pdk, netlist, seed=1, placer="analytic",
                   analytic_options={"split_inputs": True})
     assert validity(split)["valid"]
@@ -223,3 +227,33 @@ def test_gf180_south_edge_input_gets_a_metal2_port_label(tmp_path):
              if el.kind == gds.TEXT}
     assert ("a", 36) in texts      # Metal2 port text
     assert ("b", 34) in texts      # the west input keeps Metal1
+
+
+def test_gf180_inputs_split_by_themselves_only_where_the_west_edge_is_crowded(monkeypatch):
+    """West inputs per track, against 0.06 per routing layer: ripple8 (0.22)
+    splits on 3 metals but not on 5; ripple4 (0.14) never splits."""
+    import json
+    from pathlib import Path
+    from pijl_silicon.pdk import load
+    from pijl_silicon.place import place
+
+    monkeypatch.delenv("PIJL_SPLIT_INPUTS", raising=False)
+    root = Path(__file__).parents[1]
+
+    def south(design, variant, **kwargs):
+        netlist = json.loads((root / f"designs/{design}/v2/gf180mcu.json").read_text())
+        result = place(load("gf180mcu", variant=variant), netlist, seed=1,
+                       placer="analytic", **kwargs)
+        return sorted(p["name"] for p in result.pins if p["y"] == result.die_area[1])
+
+    assert len(south("ripple_adder_8", "gf180mcuA")) == 8
+    assert south("ripple_adder_8", "gf180mcuD") == []
+    assert south("ripple_adder_4", "gf180mcuA") == []
+    # The environment still forces it either way.
+    monkeypatch.setenv("PIJL_SPLIT_INPUTS", "0")
+    assert south("ripple_adder_8", "gf180mcuA") == []
+    monkeypatch.setenv("PIJL_SPLIT_INPUTS", "1")
+    assert len(south("ripple_adder_4", "gf180mcuA")) == 4
+    # An explicit option wins over the environment.
+    assert south("ripple_adder_4", "gf180mcuA",
+                 analytic_options={"split_inputs": False}) == []
