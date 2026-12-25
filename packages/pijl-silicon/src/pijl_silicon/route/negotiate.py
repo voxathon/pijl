@@ -64,7 +64,7 @@ class PhysicalHistory:
 
 
 # Pitches charged for each foreign shape an edge would touch, before the
-# per-iteration present factor.
+# per-iteration present factor (PIJL_PRESENT_PITCHES, default 1).
 PRESENT_CONFLICT_PITCHES = float(__import__("os").environ.get("PIJL_PRESENT_PITCHES", "1"))
 
 

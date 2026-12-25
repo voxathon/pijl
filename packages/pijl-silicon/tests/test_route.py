@@ -2302,3 +2302,31 @@ def test_negotiated_static_memo_is_not_shared_with_a_shape_owner():
     assert query("a") == ((), 0)       # ... but not for its owner
     assert query("c") is None
     assert query("a") == ((), 0)
+
+
+@slow
+def test_power_grid_route_falls_back_to_negotiating_only_signal_nets(monkeypatch):
+    """With a power grid a failed hard route used to stop there.  It now
+    negotiates, with the grid laid down by every call as fixed geometry and
+    only the signal nets rerouted."""
+    from pijl_silicon import route as route_module
+    from pijl_silicon.route import RouteError
+    placed = defio.parse(GF180_PLACED)
+    process = pdk.load("gf180mcu")
+
+    def hard_fails(*args, **kwargs):
+        raise RouteError("net n1 cannot reach its terminals without crossing LEF OBS")
+    monkeypatch.setattr(route_module, "_route_hard", hard_fails)
+    rerouted = []
+    original = route_module._route_once
+    def spy(*args, **kwargs):
+        if kwargs.get("only_net"):
+            rerouted.append(kwargs["only_net"])
+            assert kwargs.get("power_grid") is True
+        return original(*args, **kwargs)
+    monkeypatch.setattr(route_module, "_route_once", spy)
+    result = route(placed, process, power_grid=True, negotiated_iterations=4)
+    assert result.metrics["routing_algorithm"] == "pathfinder-negotiated-v1"
+    assert set(rerouted) == {"n1"}
+    assert {net.name for net in result.nets} == {"n1", "VDD", "VSS"}
+    assert result.metrics["unrouted_nets"] == 0
