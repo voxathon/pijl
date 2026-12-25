@@ -146,6 +146,11 @@ def test_order_pins_by_cells_permutes_each_side_by_where_cells_sit():
 def test_gf180_ripple8_edge_pins_follow_their_cells(monkeypatch):
     """Spread in name order, a[k] and b[k] sat half the left edge apart from
     each other and from bit k's cells; ripple8 then did not route."""
+
+
+def test_gf180_mux_tree_gives_back_row_halo_when_cells_do_not_pack():
+    """mux_tree's 8-site cells did not pack into 18-site rows once three
+    sites at each end were kept empty; the halo now shrinks until they do."""
     import json
     from pathlib import Path
     from pijl_silicon.pdk import load
@@ -257,3 +262,9 @@ def test_gf180_inputs_split_by_themselves_only_where_the_west_edge_is_crowded(mo
     # An explicit option wins over the environment.
     assert south("ripple_adder_4", "gf180mcuA",
                  analytic_options={"split_inputs": False}) == []
+
+
+    netlist = json.loads((root / "designs/mux_tree/v2/gf180mcu.json").read_text())
+    result = place(load("gf180mcu"), netlist, seed=1, placer="analytic")
+    assert validity(result)["valid"]
+    assert result.metrics["analytic"]["edge_sites"] == 2
