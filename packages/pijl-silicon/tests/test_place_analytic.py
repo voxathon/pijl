@@ -257,3 +257,41 @@ def test_gf180_inputs_split_by_themselves_only_where_the_west_edge_is_crowded(mo
     # An explicit option wins over the environment.
     assert south("ripple_adder_4", "gf180mcuA",
                  analytic_options={"split_inputs": False}) == []
+
+
+def test_gf180_crowded_east_outputs_split_onto_the_north_edge(monkeypatch):
+    """ripple32 has 33 outputs on a narrow die's east edge; on GF180's three
+    metals the half whose cells sit highest move north, on Metal2, beside
+    their cells.  On five metals the east edge is not crowded."""
+    import json
+    from pathlib import Path
+    from pijl_silicon.pdk import load
+    from pijl_silicon.place import place
+
+    monkeypatch.delenv("PIJL_SPLIT_OUTPUTS", raising=False)
+    root = Path(__file__).parents[1]
+    netlist = json.loads((root / "designs/ripple_adder_32/v2/gf180mcu.json").read_text())
+    three = place(load("gf180mcu", variant="gf180mcuA"), netlist, seed=1, placer="analytic")
+    assert validity(three)["valid"]
+    x0, y0, x1, y1 = three.die_area
+    north = [p for p in three.pins if p["y"] == y1 and p["x"] not in (x0, x1)]
+    east = [p for p in three.pins if p["x"] == x1]
+    assert len(north) == 16 and len(east) == 17
+    assert all(p["direction"] == "OUTPUT" and p["layer"] == "Metal2" for p in north)
+    assert sorted(p["name"] for p in north) == three.metrics["analytic"]["north_outputs"]
+    xs = sorted(p["x"] for p in north)
+    assert all(b - a >= 2 * 1120 for a, b in zip(xs, xs[1:]))
+    # The outputs that moved are the ones whose cells sit highest.
+    from pijl_silicon.place.model import positions
+    xy = positions(three)
+    def cell_y(pin):
+        ys = [xy[c][1] for net in three.nets for c, t in net["connections"]
+              if (("PIN", pin["name"]) in net["connections"]) and c != "PIN"]
+        return sum(ys) / len(ys)
+    assert min(cell_y(p) for p in north) >= max(cell_y(p) for p in east)
+
+    five = place(load("gf180mcu", variant="gf180mcuD"), netlist, seed=1, placer="analytic")
+    assert "north_outputs" not in five.metrics["analytic"]
+    monkeypatch.setenv("PIJL_SPLIT_OUTPUTS", "0")
+    off = place(load("gf180mcu", variant="gf180mcuA"), netlist, seed=1, placer="analytic")
+    assert not any(p["y"] == y1 and p["x"] not in (x0, x1) for p in off.pins)
