@@ -63,6 +63,11 @@ class PhysicalHistory:
         return int(pitch * counts[relevant].sum(dtype=np.int64))
 
 
+# Pitches charged for each foreign shape an edge would touch, before the
+# per-iteration present factor (PIJL_PRESENT_PITCHES, default 1).
+PRESENT_CONFLICT_PITCHES = float(__import__("os").environ.get("PIJL_PRESENT_PITCHES", "1"))
+
+
 class PhysicalPresent:
     """Mutable current-route physical congestion with exact net exclusion.
 
@@ -104,7 +109,7 @@ class PhysicalPresent:
                     & (y1 > raw[1] - spacing) & (y0 < raw[3] + spacing)
                     & (names != net))
         present = int(relevant.sum())
-        return int(pitch * self.present_factor * present)
+        return int(pitch * PRESENT_CONFLICT_PITCHES * self.present_factor * present)
 
 
 def resource_key(layer, layer_name, box):
@@ -490,6 +495,7 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
     # path.  The supplied cache is local to this negotiation and deterministic.
     cache = {"blockers": (), "indices": None, "clear": {}}
     for iteration in range(start_iteration, max_iterations):
+        neutral_retries = 0
         physical_present.present_factor = present_factor
         physical_present.update(previous)
         costs = {}
@@ -539,10 +545,25 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
             cache["dynamic_complete_limit"] = 200000
             other_shapes = {name: shapes for name, shapes in previous.items()
                             if name != net.name}
-            result = _route_once(doc, pdk, seed=seed,
-                negotiation_costs={net.name: costs[net.name]},
-                routing_cache=cache, soft_routes=other_shapes, only_net=net.name,
-                source_track_access=source_track_access)
+            route_kwargs = dict(routing_cache=cache, soft_routes=other_shapes,
+                                only_net=net.name, source_track_access=source_track_access)
+            try:
+                result = _route_once(doc, pdk, seed=seed,
+                                     negotiation_costs={net.name: costs[net.name]},
+                                     **route_kwargs)
+            except RouteError:
+                # Steep congestion prices can lead a net's tree to wall off its
+                # own last terminal although a legal route exists.  Rebuild
+                # this net with neutral prices (other nets' wires still
+                # priced as soft); the next iteration negotiates its conflicts.
+                neutral = TrackCosts(defaultdict(set), {}, axes, layers, unit, None, 1.0,
+                                     PhysicalPresent(layers, unit))
+                neutral.net = net.name
+                cache["work"] = {}
+                cache["dynamic_complete"] = {}
+                result = _route_once(doc, pdk, seed=seed,
+                                     negotiation_costs={net.name: neutral}, **route_kwargs)
+                neutral_retries += 1
             # Each net's TrackCosts memo serves only its own search above.
             # Kept until the iteration ended, every rerouted net's memo stayed
             # alive at once (ripple32: GBs by the second iteration).
@@ -622,6 +643,8 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
                  "physical_history_resources": len(physical_history),
                  "history_factor": history_factor,
                  "present_factor": present_factor}
+        if neutral_retries:
+            entry["neutral_retries"] = neutral_retries
         report.append(entry)
         if reporter is not None:
             reporter(dict(entry))

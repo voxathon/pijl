@@ -2085,3 +2085,50 @@ def test_negotiated_net_cost_memo_is_dropped_once_its_net_is_routed(monkeypatch)
     again = route(placed, process, **options)
     assert used and leftover and max(leftover) == 0
     assert again.json() == reference.json()
+
+
+def test_negotiated_search_honors_fixed_geometry_passed_as_blockers():
+    """Production negotiation passes LEF pins, OBS and other fixed geometry
+    as ordinary (non-soft) blockers while ``_cache["blockers"]`` stays empty.
+    The negotiated search used to index only ``_cache["blockers"]`` and soft
+    shapes, so it walked straight through fixed geometry (ripple32: a wire
+    across a well tap's VDD pin, caught only by the final gate)."""
+    layer = RoutingLayer("Metal1", 0, "HORIZONTAL", 0.28, 0, 0.14, 0.24)
+    wall = RouteBox(4000, -200, 5000, 200, "VDD", 0)
+    args = ((0, 0, 0), (0, 10000, 0), (layer,), {}, 1000,
+            (0, -1000, 12000, 5000))
+    plain = route_two(*args, [wall])
+    cache = {"blockers": (), "indices": None, "clear": {}}
+    negotiated = route_two(*args, [wall], negotiated=True, _cache=cache)
+    assert all(p.y == 0 for p in plain) is False
+    assert all(p.y == 0 for p in negotiated) is False
+    assert negotiated == route_two(*args, [wall], negotiated=True)
+
+
+def test_negotiated_static_memo_is_not_shared_with_a_shape_owner():
+    """The shared static-clearance memo serves every net.  A shape owned by
+    net "a" is passable for "a" only, so an answer computed near it must not
+    reach "a" from another net, nor reach another net from "a"."""
+    from pijl_silicon.route.grid import _ObstacleIndex, _clear_with_shared_static
+    pin = RouteBox(1000, 400, 1100, 600, "a", 0)
+    static = _ObstacleIndex((pin,))
+    def clear_static(layer, geometry, terminals, *, indices=None, own=None):
+        owners = clear_static.owners = set()
+        for _, obstacle in (indices[layer] if indices is not None else static)._items:
+            if obstacle.net is not None:
+                owners.add(obstacle.net)
+                if obstacle.net == clear_static.net:
+                    continue
+            return None
+        return ((), 0)
+    empty = _ObstacleIndex(())
+    def query(net):
+        clear_static.net = net
+        return _clear_with_shared_static(0, (500, 450, 1500, 550), (),
+                                         (0, (500, 450, 1500, 550), (), net), cache,
+                                         0.2, clear_static, {}, {0: empty}, True, None)
+    cache = {"clear": {}}
+    assert query("b") is None          # someone else's pin is a wall
+    assert query("a") == ((), 0)       # ... but not for its owner
+    assert query("c") is None
+    assert query("a") == ((), 0)
