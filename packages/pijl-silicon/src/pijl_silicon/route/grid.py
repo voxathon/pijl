@@ -249,10 +249,45 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
     return path
 
 
-def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), *,
-                 net=None, soft_costs=None, negotiated=False, _cache=None,
-                 region=None, guide=None, max_expansions=None, anchors=None,
-                 target_jumps=True):
+# A search that fails one way is retried from the targets back to the sources
+# (PIJL_REVERSE_SEARCH=0 turns this off).  The A* keeps one state per vertex,
+# and a via master picked before the next wire is known can refuse the only
+# legal continuation onto a pin.  Searching from the other end picks that via
+# with the wire already known, so a route that exists one way is not
+# reported missing.
+REVERSE_SEARCH = __import__("os").environ.get("PIJL_REVERSE_SEARCH", "1") != "0"
+
+
+def route_access(starts, targets, *args, max_expansions=None, anchors=None, **kwargs):
+    """One shared deterministic A* from every source to every target access.
+
+    See :func:`_route_access_search`.  If no route exists from the sources
+    and the search had no expansion budget, the same search is run from the
+    targets back to the sources; its path is returned reversed, with the
+    chosen source and target in the caller's order.  A search that succeeds
+    the first time is returned unchanged.
+    """
+    try:
+        return _route_access_search(starts, targets, *args, max_expansions=max_expansions,
+                                    anchors=anchors, **kwargs)
+    except ValueError as error:
+        if (not REVERSE_SEARCH or max_expansions is not None
+                or not str(error).startswith("no obstruction-free route")):
+            raise
+        try:
+            path, start, goal = _route_access_search(targets, starts, *args, **kwargs)
+        except ValueError:
+            raise error from None
+        points = list(reversed(path))
+        if hasattr(path, "via_picks"):
+            points = type(path)(points, path.via_picks)
+        return points, goal, start
+
+
+def _route_access_search(starts, targets, layers, vias, unit, die, blockers, access=(), *,
+                         net=None, soft_costs=None, negotiated=False, _cache=None,
+                         region=None, guide=None, max_expansions=None, anchors=None,
+                         target_jumps=True):
     """One shared deterministic A* from every source to every target access.
 
     ``max_expansions`` (optional) gives up after that many settled vertices,
