@@ -154,6 +154,9 @@ def test_gf180_ripple8_edge_pins_follow_their_cells(monkeypatch):
     root = Path(__file__).parents[1]
     netlist = json.loads((root / "designs/ripple_adder_8/v2/gf180mcu.json").read_text())
     pdk = load("gf180mcu")
+    # On GF180's 3 metals ripple8's inputs are split west/south by default;
+    # this test is about the order along one edge, so keep them all west.
+    monkeypatch.setenv("PIJL_SPLIT_INPUTS", "0")
     monkeypatch.setenv("PIJL_PIN_ORDER", "0")
     by_name = place(pdk, netlist, seed=1, placer="analytic")
     monkeypatch.setenv("PIJL_PIN_ORDER", "1")
@@ -165,3 +168,92 @@ def test_gf180_ripple8_edge_pins_follow_their_cells(monkeypatch):
     assert side(ordered) == side(by_name)
     assert [p["name"] for p in sorted(ordered.pins, key=lambda p: (p["x"], p["y"]))] != \
         [p["name"] for p in sorted(by_name.pins, key=lambda p: (p["x"], p["y"]))]
+
+
+def test_gf180_ripple8_split_inputs_put_the_low_half_on_the_south_edge():
+    """17 inputs on the west edge cannot all reach the core on GF180's three
+    metals; split_inputs moves the half whose cells sit lowest south."""
+    import json
+    from pathlib import Path
+    from pijl_silicon.pdk import load
+    from pijl_silicon.place import place
+
+    root = Path(__file__).parents[1]
+    netlist = json.loads((root / "designs/ripple_adder_8/v2/gf180mcu.json").read_text())
+    pdk = load("gf180mcu")
+    plain = place(pdk, netlist, seed=1, placer="analytic",
+                  analytic_options={"split_inputs": False})
+    split = place(pdk, netlist, seed=1, placer="analytic",
+                  analytic_options={"split_inputs": True})
+    assert validity(split)["valid"]
+    x0, y0, x1, y1 = split.die_area
+    south = sorted((p for p in split.pins if p["y"] == y0), key=lambda p: p["x"])
+    west = [p for p in split.pins if p["x"] == x0]
+    assert len(south) == 8 and len(west) == 9
+    assert all(p["direction"] == "INPUT" and p["layer"] == "Metal2" for p in south)
+    assert all(p["x"] % 1120 == 0 and x0 + 4 * 1120 <= p["x"] <= x1 - 4 * 1120 for p in south)
+    assert all(b["x"] - a["x"] >= 2 * 1120 for a, b in zip(south, south[1:]))
+    assert sorted(split.metrics["analytic"]["south_inputs"]) == sorted(p["name"] for p in south)
+    # The cells do not move; only the pins do.
+    assert [(c.cell.name, c.x, c.y) for c in split.cells] == \
+        [(c.cell.name, c.x, c.y) for c in plain.cells]
+    placed_def = split.dumps_def()
+    assert all(f"- {p['name']} + NET" in placed_def for p in south)
+    assert placed_def.count("LAYER Metal2") == 8
+    assert not any(p.get("layer") for p in plain.pins)
+
+
+def test_gf180_south_edge_input_gets_a_metal2_port_label(tmp_path):
+    from pathlib import Path
+    import json
+    from pijl_silicon.io import gds
+    from pijl_silicon.pdk import load
+    from pijl_silicon.place import place
+    from pijl_silicon.route import route
+    from pijl_silicon.route.gds import write_routed_gds
+
+    root = Path(__file__).parents[1]
+    netlist = json.loads((root / "designs/nand2/v1/generic.json").read_text())
+    pdk = load("gf180mcu")
+    placed = place(pdk, netlist, seed=1, placer="analytic",
+                   analytic_options={"split_inputs": True})
+    south = [p["name"] for p in placed.pins if p["y"] == placed.die_area[1]]
+    assert south == ["a"]
+    path = tmp_path / "nand2.gds"
+    write_routed_gds(route(placed.def_document(), pdk, seed=1), path, pdk)
+    library = gds.read(path)
+    top = next(s for s in library.structures if s.name == placed.design)
+    texts = {(el.first(gds.STRING).values()[0], el.layer) for el in top.elements
+             if el.kind == gds.TEXT}
+    assert ("a", 36) in texts      # Metal2 port text
+    assert ("b", 34) in texts      # the west input keeps Metal1
+
+
+def test_gf180_inputs_split_by_themselves_only_where_the_west_edge_is_crowded(monkeypatch):
+    """West inputs per track, against 0.06 per routing layer: ripple8 (0.22)
+    splits on 3 metals but not on 5; ripple4 (0.14) never splits."""
+    import json
+    from pathlib import Path
+    from pijl_silicon.pdk import load
+    from pijl_silicon.place import place
+
+    monkeypatch.delenv("PIJL_SPLIT_INPUTS", raising=False)
+    root = Path(__file__).parents[1]
+
+    def south(design, variant, **kwargs):
+        netlist = json.loads((root / f"designs/{design}/v2/gf180mcu.json").read_text())
+        result = place(load("gf180mcu", variant=variant), netlist, seed=1,
+                       placer="analytic", **kwargs)
+        return sorted(p["name"] for p in result.pins if p["y"] == result.die_area[1])
+
+    assert len(south("ripple_adder_8", "gf180mcuA")) == 8
+    assert south("ripple_adder_8", "gf180mcuD") == []
+    assert south("ripple_adder_4", "gf180mcuA") == []
+    # The environment still forces it either way.
+    monkeypatch.setenv("PIJL_SPLIT_INPUTS", "0")
+    assert south("ripple_adder_8", "gf180mcuA") == []
+    monkeypatch.setenv("PIJL_SPLIT_INPUTS", "1")
+    assert len(south("ripple_adder_4", "gf180mcuA")) == 4
+    # An explicit option wins over the environment.
+    assert south("ripple_adder_4", "gf180mcuA",
+                 analytic_options={"split_inputs": False}) == []
