@@ -1433,17 +1433,13 @@ def _analytic(initial: Placement, pdk, expanded, *, seed: int,
             pdk, expanded, result.die_area, result.rows, result.site_width,
             result.site_height, result.cells, spread=spread)))
     if spread and split:
-        # Move the inputs whose cells sit lowest to the south edge, place
-        # again against them, then let both edges follow the final cells.
+        # Move the inputs whose cells sit lowest to the south edge, beside
+        # those cells, and let each edge's ports follow their cells.  The
+        # cells stay put: placing again against the new pins pulled them
+        # into a layout that no longer routed (ripple8, GF180 3-metal).
         south = _south_inputs(result, pdk)
-        y0 = result.die_area[1]
-        result = replace(result, pins=_order_pins_by_cells(replace(
-            result, pins=_with_south(result.pins, south, y0))))
-        cells, stats = analytic_cells(result, seed=seed, **options)
-        result = replace(result, cells=cells)
-        result.pins = _order_pins_by_cells(replace(result, pins=_with_south(_pins(
-            pdk, expanded, result.die_area, result.rows, result.site_width,
-            result.site_height, result.cells, spread=spread), south, y0)))
+        result.pins = _order_pins_by_cells(replace(
+            result, pins=_with_south(result.pins, south, result.die_area[1])))
         stats = {**stats, "south_inputs": sorted(south)}
     result.metrics = metrics(result)
     result.metrics["analytic"] = stats
