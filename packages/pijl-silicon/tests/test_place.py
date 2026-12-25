@@ -1548,10 +1548,18 @@ def test_history_best_rudy_matches_pre_correction_full_sweep_golden():
         (36, 472581760, 4055, 1441),
         (40, 472028480, 4070, 1439),
         (40, 472028480, 4070, 1439),
+        # The final cells block nine ports' escapes (cell LEF OBS within
+        # spacing of the access wire), so the escape repair moves them to
+        # free tracks.  Every one stays inside its nets' cell bounding
+        # boxes, so HPWL and RUDY are unchanged.
+        (13, 472028480, 4070, 1439),
     ]
     actual = [(h["iteration"], h["hpwl_2x_dbu"], h["estimated_max"],
                h["estimated_mean"]) for h in result.history]
     assert actual == expected
+    assert [name for name, _, _ in result.history[-1]["port_escape_repair"]] == [
+        "wa[1]", "wa[2]", "wd[2]", "wd[5]", "ra0[0]", "ra0[1]", "ra0[2]", "ra0[3]",
+        "ra1[0]"]
     assert result.history[-1]["final_legalized"] is True
     assert result.metrics["hpwl_2x_dbu"] == 472028480
     assert result.metrics["validity"]["valid"] is True
@@ -1690,3 +1698,23 @@ def test_bused_scan_register_external_data_uses_scan_pin_not_feedback_d():
                 if net["name"].startswith("__place_q_feedback/")]
     assert [(net["loads"][0]["cell"], net["loads"][0]["pin"]) for net in feedback] == [
         ("state[0]", "d"), ("state[1]", "d")]
+
+
+def test_gf180_ripple4_seed23_ports_escape_past_final_cells():
+    """Every port of the annealed ripple4 escapes past the final cells' pins
+    and LEF OBS; seed 23 used to leave a[0..2] and b[0..1] boxed in."""
+    from pijl_silicon.place import engine
+
+    pdk = load("gf180mcu")
+    netlist = json.loads((ROOT / "designs/ripple_adder_4/v2/gf180mcu.json").read_text())
+    result = place(pdk, netlist, seed=23)
+    layers, obstructions = engine._pin_obstructions(
+        pdk, result.rows, result.cells, 2000, obs=True)
+    index = engine._obstruction_index(layers, obstructions)
+    assert all(engine._escape_is_clear(pdk, result.die_area, result.rows, result.cells,
+                                       pin, layers, index, 2000)
+               for pin in result.pins)
+    assert len({(pin["x"], pin["y"]) for pin in result.pins}) == len(result.pins)
+    assert validity(result, pdk=pdk)["valid"]
+    repair = result.history[-1].get("port_escape_repair")
+    assert repair and {name for name, _, _ in repair} >= {"a[1]"}
