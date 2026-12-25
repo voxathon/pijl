@@ -63,6 +63,11 @@ class PhysicalHistory:
         return int(pitch * counts[relevant].sum(dtype=np.int64))
 
 
+# Pitches charged for each foreign shape an edge would touch, before the
+# per-iteration present factor.
+PRESENT_CONFLICT_PITCHES = float(__import__("os").environ.get("PIJL_PRESENT_PITCHES", "1"))
+
+
 class PhysicalPresent:
     """Mutable current-route physical congestion with exact net exclusion.
 
@@ -104,7 +109,7 @@ class PhysicalPresent:
                     & (y1 > raw[1] - spacing) & (y0 < raw[3] + spacing)
                     & (names != net))
         present = int(relevant.sum())
-        return int(pitch * self.present_factor * present)
+        return int(pitch * PRESENT_CONFLICT_PITCHES * self.present_factor * present)
 
 
 def resource_key(layer, layer_name, box):
@@ -443,9 +448,15 @@ STATIC_CLEAR_CACHE_LIMIT = 200_000
 def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
               reporter=None, history_factor=3.0, present_growth=1.4,
               physical_history_limit=None, resume_state=None,
-              state_reporter=None, source_track_access=False, global_route=False):
-    """All-net rip-up/reroute using the complete production terminal model."""
-    from . import _route_once, _path_geometry, RouteError
+              state_reporter=None, source_track_access=False, global_route=False,
+              power_grid=False):
+    """All-net rip-up/reroute using the complete production terminal model.
+
+    With ``power_grid`` the supplies are the fixed power grid of
+    :mod:`.pdn`, laid down by every production call as hard geometry; only
+    the signal nets negotiate, against it and against each other.
+    """
+    from . import _route_once, _path_geometry, RouteError, _supply_net_names
     if max_iterations < 1 or max_iterations > 1000:
         raise RouteError("negotiated iterations must be between 1 and 1000")
     import copy
@@ -489,7 +500,11 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
     # A separate immutable static blocker cache is built by the production
     # path.  The supplied cache is local to this negotiation and deterministic.
     cache = {"blockers": (), "indices": None, "clear": {}}
+    fixed = _supply_net_names(doc, pdk) if power_grid else frozenset()
+    neutral_retries = 0
+    routed_nets = [net for net in doc.nets if net.name not in fixed]
     for iteration in range(start_iteration, max_iterations):
+        neutral_retries = 0
         physical_present.present_factor = present_factor
         physical_present.update(previous)
         costs = {}
@@ -515,7 +530,7 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
         resources = {}
         shapes_by_net = {}
         net_start = __import__("time").monotonic()
-        for net_index, net in enumerate(doc.nets, 1):
+        for net_index, net in enumerate(routed_nets, 1):
             if iteration and net.name not in congested:
                 chosen = previous_routes[net.name]
                 candidates = [x for x in candidates if x.name != net.name] + [chosen]
@@ -539,15 +554,31 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
             cache["dynamic_complete_limit"] = 200000
             other_shapes = {name: shapes for name, shapes in previous.items()
                             if name != net.name}
-            result = _route_once(doc, pdk, seed=seed,
-                negotiation_costs={net.name: costs[net.name]},
-                routing_cache=cache, soft_routes=other_shapes, only_net=net.name,
-                source_track_access=source_track_access, global_route=global_route)
+            route_kwargs = dict(routing_cache=cache, soft_routes=other_shapes,
+                                only_net=net.name, source_track_access=source_track_access,
+                                global_route=global_route, power_grid=power_grid)
+            try:
+                result = _route_once(doc, pdk, seed=seed,
+                                     negotiation_costs={net.name: costs[net.name]},
+                                     **route_kwargs)
+            except RouteError:
+                # Steep congestion prices can lead a net's tree to wall off its
+                # own last terminal although a legal route exists.  Rebuild
+                # this net with neutral prices (other nets' wires still
+                # priced as soft); the next iteration negotiates its conflicts.
+                neutral = TrackCosts(defaultdict(set), {}, axes, layers, unit, None, 1.0,
+                                     PhysicalPresent(layers, unit))
+                neutral.net = net.name
+                cache["work"] = {}
+                cache["dynamic_complete"] = {}
+                result = _route_once(doc, pdk, seed=seed,
+                                     negotiation_costs={net.name: neutral}, **route_kwargs)
+                neutral_retries += 1
             # Each net's TrackCosts memo serves only its own search above.
             # Kept until the iteration ended, every rerouted net's memo stayed
             # alive at once (ripple32: GBs by the second iteration).
             costs.pop(net.name).cache.clear()
-            if len(result.nets) != 1:
+            if len([x for x in result.nets if x.name not in fixed]) != 1:
                 raise RouteError("negotiated production route returned partial nets")
             if __import__("os").environ.get("PIJL_NEGOTIATION_NET_LEDGER"):
                 import json
@@ -622,6 +653,8 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
                  "physical_history_resources": len(physical_history),
                  "history_factor": history_factor,
                  "present_factor": present_factor}
+        if neutral_retries:
+            entry["neutral_retries"] = neutral_retries
         report.append(entry)
         if reporter is not None:
             reporter(dict(entry))
@@ -630,7 +663,8 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
             # no soft candidate is emitted merely because graph demand is 1.
             hard = _route_once(doc, pdk, seed=seed,
                                final_candidates=candidates,
-                               source_track_access=source_track_access)
+                               source_track_access=source_track_access,
+                               power_grid=power_grid)
             return Result(doc, list(hard.nets), layers,
                           hard.metrics["wirelength_dbu"],
                           hard.metrics["via_count"], report)

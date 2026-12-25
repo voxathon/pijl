@@ -20,6 +20,7 @@ import os
 import sys
 from pathlib import Path
 from typing import Iterable, Mapping, Sequence
+import dataclasses
 from functools import lru_cache
 
 from importlib import import_module
@@ -1522,9 +1523,13 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     # neighbouring instance.  Single-cell vertical slices retain DEF order.
     # This is deterministic constrained-net ordering, not altered connectivity.
     if soft_routes:
+        # Other nets' current geometry is negotiable: priced, never a wall.
+        # (Fixed geometry stays hard in the negotiated search; see grid.)
         for name, shapes in soft_routes.items():
             for shape in shapes:
                 if shape.layer is not None:
+                    if not getattr(shape, "soft", False):
+                        shape = dataclasses.replace(shape, soft=True)
                     blockers.setdefault(shape.layer, []).append(shape)
     # DEFDocument.components/pins re-parse their section on every access;
     # read them once, not once per net (10% of a large route's time).
