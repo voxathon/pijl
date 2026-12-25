@@ -435,6 +435,11 @@ def _candidate(net, points, via_defs, layers):
               for a, b in zip(points, points[1:]) if a.layer != b.layer))
 
 
+# Entries kept in negotiate()'s shared static-clearance memo before it is
+# dropped at the next net boundary (about 1.3 KB per entry).
+STATIC_CLEAR_CACHE_LIMIT = 200_000
+
+
 def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
               reporter=None, history_factor=3.0, present_growth=1.4,
               physical_history_limit=None, resume_state=None,
@@ -524,6 +529,12 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
             # exact occupancy snapshot.  Shared static indices/clears survive;
             # the bounded dynamic cache does not cross a net boundary.
             cache["work"] = {}
+            # The shared static-clearance memo is pure (LEF geometry only),
+            # so dropping it changes no result.  Unbounded it grew to millions
+            # of entries (~1.3 KB each) on ripple32 and the route was killed
+            # for memory; few of them are ever reused.
+            if len(cache["clear"]) > STATIC_CLEAR_CACHE_LIMIT:
+                cache["clear"].clear()
             cache["dynamic_complete"] = {}
             cache["dynamic_complete_limit"] = 200000
             other_shapes = {name: shapes for name, shapes in previous.items()

@@ -2196,3 +2196,33 @@ def test_route_bans_die_edge_runs_first_and_prices_them_only_on_retry(monkeypatc
     # fails and the retry prices edge runs; nothing is ever unrestricted.
     assert seen[0] == "ban" and set(seen) == {"ban", "price"}
     assert seen == sorted(seen)  # every banned search precedes the retry
+
+
+
+
+@slow
+def test_negotiated_static_clearance_memo_is_bounded_and_changes_nothing(monkeypatch):
+    """ripple32's negotiation grew the shared static-clearance memo to
+    millions of entries and was killed for memory.  The memo is now dropped
+    at a net boundary past STATIC_CLEAR_CACHE_LIMIT; being pure, dropping it
+    every time gives the same route."""
+    from pijl_silicon import route as route_module
+    from pijl_silicon.route import negotiate as negotiate_module
+    process = pdk.load("gf180mcu")
+    placed = defio.parse(GF180_PLACED)
+    options = dict(negotiated=True, negotiated_force=True, negotiated_iterations=2)
+    reference = route(placed, process, **options)
+    assert reference.metrics["routing_algorithm"] == "pathfinder-negotiated-v1"
+
+    seen = []
+    original = route_module._route_once
+    def spy(*args, **kwargs):
+        cache = kwargs.get("routing_cache")
+        if cache is not None:
+            seen.append(len(cache["clear"]))
+        return original(*args, **kwargs)
+    monkeypatch.setattr(route_module, "_route_once", spy)
+    monkeypatch.setattr(negotiate_module, "STATIC_CLEAR_CACHE_LIMIT", 0)
+    bounded = route(placed, process, **options)
+    assert seen and max(seen) == 0
+    assert bounded.json() == reference.json()
