@@ -1,0 +1,5602 @@
+{
+  "base_commit": "0a36e5ccb3e0fcbf5bbd2b9373b8f5dd21ce38b9",
+  "cases": [
+    {
+      "cells": 1,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 503,
+            "estimated_mean": 47,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 6.90776721900329,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 22400,
+          "iteration": 0
+        }
+      ],
+      "design": "inverter",
+      "initial_final": {
+        "estimated_max_decreased": false,
+        "estimated_mean_decreased": false,
+        "hpwl_decreased": false
+      },
+      "iterations": 200,
+      "pdk": "gf180mcu",
+      "recomputed_final": {
+        "estimated_max": 503,
+        "estimated_mean": 47,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 22400,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 6.90776721900329
+      },
+      "seed": 23,
+      "sha256": "6ef4e3b69f5d260f2021144a128213f555cfe6fcc5354f208aefacdf545db39c",
+      "source": "designs/inverter/v2/gf180mcu.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.5714285714285714,
+        "valid": true
+      }
+    },
+    {
+      "cells": 1,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 735,
+            "estimated_mean": 68,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 6.2133010150137125,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 16560,
+          "iteration": 0
+        }
+      ],
+      "design": "inverter",
+      "initial_final": {
+        "estimated_max_decreased": false,
+        "estimated_mean_decreased": false,
+        "hpwl_decreased": false
+      },
+      "iterations": 200,
+      "pdk": "sky130",
+      "recomputed_final": {
+        "estimated_max": 735,
+        "estimated_mean": 68,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 16560,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 6.2133010150137125
+      },
+      "seed": 23,
+      "sha256": "6a1a638f51c2f8b50a35a3036e3c56b176e6e824f39eeb763eb9e9929d81a911",
+      "source": "designs/inverter/v3/sky130.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.5,
+        "valid": true
+      }
+    },
+    {
+      "cells": 1,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 501,
+            "estimated_mean": 49,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.5839809589961078,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 17280,
+          "iteration": 0
+        }
+      ],
+      "design": "inverter",
+      "initial_final": {
+        "estimated_max_decreased": false,
+        "estimated_mean_decreased": false,
+        "hpwl_decreased": false
+      },
+      "iterations": 200,
+      "pdk": "ihp-sg13g2",
+      "recomputed_final": {
+        "estimated_max": 501,
+        "estimated_mean": 49,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 17280,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 0.5839809589961078
+      },
+      "seed": 23,
+      "sha256": "dabd48cf9e26f06b02e4b1dd1be74e8bced1fdb9379975e3cb4c0cc5731a5ffd",
+      "source": "designs/inverter/v3/ihp-sg13g2.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.5,
+        "valid": true
+      }
+    },
+    {
+      "cells": 1,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 757,
+            "estimated_mean": 86,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.0023206339974422008,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 67200,
+          "iteration": 0
+        }
+      ],
+      "design": "nand2",
+      "initial_final": {
+        "estimated_max_decreased": false,
+        "estimated_mean_decreased": false,
+        "hpwl_decreased": false
+      },
+      "iterations": 200,
+      "pdk": "gf180mcu",
+      "recomputed_final": {
+        "estimated_max": 757,
+        "estimated_mean": 86,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 67200,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 0.0023206339974422008
+      },
+      "seed": 23,
+      "sha256": "d432e7cd28484faf3c1af416538c9d7189ebe0b22c003a32ce424e024287b23a",
+      "source": "designs/nand2/v2/gf180mcu.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.2777777777777778,
+        "valid": true
+      }
+    },
+    {
+      "cells": 1,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 1026,
+            "estimated_mean": 98,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.0011295189906377345,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 23680,
+          "iteration": 0
+        }
+      ],
+      "design": "nand2",
+      "initial_final": {
+        "estimated_max_decreased": false,
+        "estimated_mean_decreased": false,
+        "hpwl_decreased": false
+      },
+      "iterations": 200,
+      "pdk": "sky130",
+      "recomputed_final": {
+        "estimated_max": 1026,
+        "estimated_mean": 98,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 23680,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 0.0011295189906377345
+      },
+      "seed": 23,
+      "sha256": "1953bb8541935a51b0477b1a9521d043f5d26c621521417a367c38703aac0161",
+      "source": "designs/nand2/v3/sky130.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.5,
+        "valid": true
+      }
+    },
+    {
+      "cells": 1,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 907,
+            "estimated_mean": 69,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.0021091499947942793,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 27240,
+          "iteration": 0
+        }
+      ],
+      "design": "nand2",
+      "initial_final": {
+        "estimated_max_decreased": false,
+        "estimated_mean_decreased": false,
+        "hpwl_decreased": false
+      },
+      "iterations": 200,
+      "pdk": "ihp-sg13g2",
+      "recomputed_final": {
+        "estimated_max": 907,
+        "estimated_mean": 69,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 27240,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 0.0021091499947942793
+      },
+      "seed": 23,
+      "sha256": "5687ad968bdb4a1c0dae1f920a7a77581bb2c807d132a029c38c3595bba6b6d3",
+      "source": "designs/nand2/v3/ihp-sg13g2.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.5714285714285714,
+        "valid": true
+      }
+    },
+    {
+      "cells": 2,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 437,
+            "estimated_mean": 83,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.004759242001455277,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 153440,
+          "iteration": 0
+        },
+        {
+          "congestion": {
+            "estimated_max": 437,
+            "estimated_mean": 83,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.005353422995540313,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 153440,
+          "iteration": 1
+        },
+        {
+          "congestion": {
+            "estimated_max": 437,
+            "estimated_mean": 83,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.013008882000576705,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 153440,
+          "iteration": 40
+        },
+        {
+          "congestion": {
+            "estimated_max": 437,
+            "estimated_mean": 83,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.020307218001107685,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 153440,
+          "iteration": 60
+        },
+        {
+          "congestion": {
+            "estimated_max": 437,
+            "estimated_mean": 83,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.02417724599945359,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 153440,
+          "iteration": 80
+        },
+        {
+          "congestion": {
+            "estimated_max": 437,
+            "estimated_mean": 83,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.029490912987967022,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 153440,
+          "iteration": 100
+        },
+        {
+          "congestion": {
+            "estimated_max": 437,
+            "estimated_mean": 83,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.041890401000273414,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 153440,
+          "iteration": 160
+        },
+        {
+          "congestion": {
+            "estimated_max": 437,
+            "estimated_mean": 83,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.04937199399864767,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 153440,
+          "iteration": 200
+        },
+        {
+          "congestion": {
+            "estimated_max": 437,
+            "estimated_mean": 83,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.049904792991583236,
+          "final_legalized": true,
+          "hpwl_2x_dbu": 153440,
+          "iteration": 200
+        }
+      ],
+      "design": "half_adder",
+      "initial_final": {
+        "estimated_max_decreased": false,
+        "estimated_mean_decreased": false,
+        "hpwl_decreased": false
+      },
+      "iterations": 200,
+      "pdk": "gf180mcu",
+      "recomputed_final": {
+        "estimated_max": 437,
+        "estimated_mean": 83,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 153440,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 0.04993315599858761
+      },
+      "seed": 23,
+      "sha256": "cf81182b7fa9175b4f66ecdbec6f6c5ae6afa3d8931f56057185bcf7abc32992",
+      "source": "designs/half_adder/v2/gf180mcu.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.3508771929824561,
+        "valid": true
+      }
+    },
+    {
+      "cells": 2,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 950,
+            "estimated_mean": 168,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.002024777000769973,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 87840,
+          "iteration": 0
+        },
+        {
+          "congestion": {
+            "estimated_max": 905,
+            "estimated_mean": 147,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.0030899120029062033,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 76800,
+          "iteration": 1
+        },
+        {
+          "congestion": {
+            "estimated_max": 905,
+            "estimated_mean": 147,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.011331715009873733,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 76800,
+          "iteration": 40
+        },
+        {
+          "congestion": {
+            "estimated_max": 905,
+            "estimated_mean": 147,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.023619404004421085,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 76800,
+          "iteration": 100
+        },
+        {
+          "congestion": {
+            "estimated_max": 905,
+            "estimated_mean": 147,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.02790257601009216,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 76800,
+          "iteration": 120
+        },
+        {
+          "congestion": {
+            "estimated_max": 905,
+            "estimated_mean": 147,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.035821319004753605,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 76800,
+          "iteration": 160
+        },
+        {
+          "congestion": {
+            "estimated_max": 905,
+            "estimated_mean": 147,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.03978359900065698,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 76800,
+          "iteration": 180
+        },
+        {
+          "congestion": {
+            "estimated_max": 905,
+            "estimated_mean": 147,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.04437985700496938,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 76800,
+          "iteration": 200
+        },
+        {
+          "congestion": {
+            "estimated_max": 905,
+            "estimated_mean": 147,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.04489340500731487,
+          "final_legalized": true,
+          "hpwl_2x_dbu": 76800,
+          "iteration": 200
+        }
+      ],
+      "design": "half_adder",
+      "initial_final": {
+        "estimated_max_decreased": true,
+        "estimated_mean_decreased": true,
+        "hpwl_decreased": true
+      },
+      "iterations": 200,
+      "pdk": "sky130",
+      "recomputed_final": {
+        "estimated_max": 905,
+        "estimated_mean": 147,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 76800,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 0.044927041002665646
+      },
+      "seed": 23,
+      "sha256": "50d956d9acdb423ba9592e28b3dfebdd0e19128250959e1fa519df0a1dd6fc54",
+      "source": "designs/half_adder/v3/sky130.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.5454545454545454,
+        "valid": true
+      }
+    },
+    {
+      "cells": 2,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 636,
+            "estimated_mean": 125,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.003245726999011822,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 109320,
+          "iteration": 0
+        },
+        {
+          "congestion": {
+            "estimated_max": 636,
+            "estimated_mean": 125,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.004336912999860942,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 109320,
+          "iteration": 1
+        },
+        {
+          "congestion": {
+            "estimated_max": 636,
+            "estimated_mean": 125,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.008680963001097552,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 109320,
+          "iteration": 20
+        },
+        {
+          "congestion": {
+            "estimated_max": 636,
+            "estimated_mean": 125,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.013352893001865596,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 109320,
+          "iteration": 40
+        },
+        {
+          "congestion": {
+            "estimated_max": 636,
+            "estimated_mean": 125,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.01806956400105264,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 109320,
+          "iteration": 60
+        },
+        {
+          "congestion": {
+            "estimated_max": 636,
+            "estimated_mean": 125,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.02156010600447189,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 109320,
+          "iteration": 80
+        },
+        {
+          "congestion": {
+            "estimated_max": 636,
+            "estimated_mean": 125,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.02615804500237573,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 109320,
+          "iteration": 100
+        },
+        {
+          "congestion": {
+            "estimated_max": 636,
+            "estimated_mean": 125,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.030216789004043676,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 109320,
+          "iteration": 120
+        },
+        {
+          "congestion": {
+            "estimated_max": 636,
+            "estimated_mean": 125,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.034051185997668654,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 109320,
+          "iteration": 140
+        },
+        {
+          "congestion": {
+            "estimated_max": 636,
+            "estimated_mean": 125,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.03904762299498543,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 109320,
+          "iteration": 160
+        },
+        {
+          "congestion": {
+            "estimated_max": 636,
+            "estimated_mean": 125,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.04280274600023404,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 109320,
+          "iteration": 180
+        },
+        {
+          "congestion": {
+            "estimated_max": 636,
+            "estimated_mean": 125,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.046867173005011864,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 109320,
+          "iteration": 200
+        },
+        {
+          "congestion": {
+            "estimated_max": 636,
+            "estimated_mean": 125,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.04737166900304146,
+          "final_legalized": true,
+          "hpwl_2x_dbu": 109320,
+          "iteration": 200
+        }
+      ],
+      "design": "half_adder",
+      "initial_final": {
+        "estimated_max_decreased": false,
+        "estimated_mean_decreased": false,
+        "hpwl_decreased": false
+      },
+      "iterations": 200,
+      "pdk": "ihp-sg13g2",
+      "recomputed_final": {
+        "estimated_max": 636,
+        "estimated_mean": 125,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 109320,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 0.047396138004842214
+      },
+      "seed": 23,
+      "sha256": "45a1ce4c6cdd3ae9ed5c302c15eddb74a6d2fd303ab23957b2dbede2621f0591",
+      "source": "designs/half_adder/v3/ihp-sg13g2.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.5,
+        "valid": true
+      }
+    },
+    {
+      "cells": 5,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 688,
+            "estimated_mean": 147,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.006561048998264596,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 403200,
+          "iteration": 0
+        },
+        {
+          "congestion": {
+            "estimated_max": 688,
+            "estimated_mean": 147,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.007356242989771999,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 403200,
+          "iteration": 1
+        },
+        {
+          "congestion": {
+            "estimated_max": 645,
+            "estimated_mean": 116,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.01765148199046962,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 318080,
+          "iteration": 20
+        },
+        {
+          "congestion": {
+            "estimated_max": 645,
+            "estimated_mean": 116,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.023374122989480384,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 318080,
+          "iteration": 40
+        },
+        {
+          "congestion": {
+            "estimated_max": 528,
+            "estimated_mean": 113,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.030332098991493694,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 310240,
+          "iteration": 60
+        },
+        {
+          "congestion": {
+            "estimated_max": 638,
+            "estimated_mean": 105,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.03755263998755254,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 288960,
+          "iteration": 80
+        },
+        {
+          "congestion": {
+            "estimated_max": 584,
+            "estimated_mean": 102,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.04355137799575459,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 281120,
+          "iteration": 100
+        },
+        {
+          "congestion": {
+            "estimated_max": 584,
+            "estimated_mean": 102,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.04909950599540025,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 281120,
+          "iteration": 120
+        },
+        {
+          "congestion": {
+            "estimated_max": 584,
+            "estimated_mean": 102,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.06176345898711588,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 281120,
+          "iteration": 180
+        },
+        {
+          "congestion": {
+            "estimated_max": 584,
+            "estimated_mean": 102,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.06485721499484498,
+          "final_legalized": true,
+          "hpwl_2x_dbu": 281120,
+          "iteration": 200
+        }
+      ],
+      "design": "full_adder",
+      "initial_final": {
+        "estimated_max_decreased": true,
+        "estimated_mean_decreased": true,
+        "hpwl_decreased": true
+      },
+      "iterations": 200,
+      "pdk": "gf180mcu",
+      "recomputed_final": {
+        "estimated_max": 584,
+        "estimated_mean": 102,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 281120,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 0.06488397099019494
+      },
+      "seed": 23,
+      "sha256": "2baddac35815869a935bc113a32d6df92d3ef6ce4a50b6980546a51229cd41d4",
+      "source": "designs/full_adder/v2/gf180mcu.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.5,
+        "valid": true
+      }
+    },
+    {
+      "cells": 5,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 1480,
+            "estimated_mean": 194,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.002637655008584261,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 204000,
+          "iteration": 0
+        },
+        {
+          "congestion": {
+            "estimated_max": 1480,
+            "estimated_mean": 194,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.0033277370093856007,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 204000,
+          "iteration": 1
+        },
+        {
+          "congestion": {
+            "estimated_max": 1057,
+            "estimated_mean": 177,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.010748302011052147,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 186960,
+          "iteration": 20
+        },
+        {
+          "congestion": {
+            "estimated_max": 1018,
+            "estimated_mean": 165,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.01773149899963755,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 174120,
+          "iteration": 40
+        },
+        {
+          "congestion": {
+            "estimated_max": 1018,
+            "estimated_mean": 165,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.02338962600333616,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 174120,
+          "iteration": 60
+        },
+        {
+          "congestion": {
+            "estimated_max": 1018,
+            "estimated_mean": 165,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.030355014008819126,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 174120,
+          "iteration": 80
+        },
+        {
+          "congestion": {
+            "estimated_max": 1018,
+            "estimated_mean": 165,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.04175893700448796,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 174120,
+          "iteration": 100
+        },
+        {
+          "congestion": {
+            "estimated_max": 1018,
+            "estimated_mean": 165,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.05219095900247339,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 174120,
+          "iteration": 120
+        },
+        {
+          "congestion": {
+            "estimated_max": 1018,
+            "estimated_mean": 165,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.05871027499961201,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 174120,
+          "iteration": 140
+        },
+        {
+          "congestion": {
+            "estimated_max": 1018,
+            "estimated_mean": 165,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.06525566100026481,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 174120,
+          "iteration": 160
+        },
+        {
+          "congestion": {
+            "estimated_max": 1018,
+            "estimated_mean": 165,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.07246582300285809,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 174120,
+          "iteration": 180
+        },
+        {
+          "congestion": {
+            "estimated_max": 1018,
+            "estimated_mean": 165,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.07919470900378656,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 174120,
+          "iteration": 200
+        },
+        {
+          "congestion": {
+            "estimated_max": 1018,
+            "estimated_mean": 165,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.07993598500615917,
+          "final_legalized": true,
+          "hpwl_2x_dbu": 174120,
+          "iteration": 200
+        }
+      ],
+      "design": "full_adder",
+      "initial_final": {
+        "estimated_max_decreased": true,
+        "estimated_mean_decreased": true,
+        "hpwl_decreased": true
+      },
+      "iterations": 200,
+      "pdk": "sky130",
+      "recomputed_final": {
+        "estimated_max": 1018,
+        "estimated_mean": 165,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 174120,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 0.07996843500586692
+      },
+      "seed": 23,
+      "sha256": "8682091d384619b8691fb9735574a16aadae42780873e35dc506e86478eea10f",
+      "source": "designs/full_adder/v3/sky130.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.5087719298245614,
+        "valid": true
+      }
+    },
+    {
+      "cells": 5,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 1185,
+            "estimated_mean": 165,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.006079448008676991,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 263640,
+          "iteration": 0
+        },
+        {
+          "congestion": {
+            "estimated_max": 1185,
+            "estimated_mean": 165,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.006828937999671325,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 263640,
+          "iteration": 1
+        },
+        {
+          "congestion": {
+            "estimated_max": 896,
+            "estimated_mean": 146,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.012917234998894855,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 233760,
+          "iteration": 20
+        },
+        {
+          "congestion": {
+            "estimated_max": 770,
+            "estimated_mean": 137,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.019071750008151866,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 220200,
+          "iteration": 40
+        },
+        {
+          "congestion": {
+            "estimated_max": 770,
+            "estimated_mean": 137,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.024071428008028306,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 220200,
+          "iteration": 60
+        },
+        {
+          "congestion": {
+            "estimated_max": 770,
+            "estimated_mean": 137,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.03631902900815476,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 220200,
+          "iteration": 100
+        },
+        {
+          "congestion": {
+            "estimated_max": 980,
+            "estimated_mean": 134,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.04874264799582306,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 214200,
+          "iteration": 140
+        },
+        {
+          "congestion": {
+            "estimated_max": 980,
+            "estimated_mean": 134,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.0556198700069217,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 214200,
+          "iteration": 160
+        },
+        {
+          "congestion": {
+            "estimated_max": 980,
+            "estimated_mean": 134,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.0637872579973191,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 214200,
+          "iteration": 180
+        },
+        {
+          "congestion": {
+            "estimated_max": 980,
+            "estimated_mean": 134,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.06925020900962409,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 214200,
+          "iteration": 200
+        },
+        {
+          "congestion": {
+            "estimated_max": 980,
+            "estimated_mean": 134,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.07059993900475092,
+          "final_legalized": true,
+          "hpwl_2x_dbu": 214200,
+          "iteration": 200
+        }
+      ],
+      "design": "full_adder",
+      "initial_final": {
+        "estimated_max_decreased": true,
+        "estimated_mean_decreased": true,
+        "hpwl_decreased": true
+      },
+      "iterations": 200,
+      "pdk": "ihp-sg13g2",
+      "recomputed_final": {
+        "estimated_max": 980,
+        "estimated_mean": 134,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 214200,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 0.07064618500589859
+      },
+      "seed": 23,
+      "sha256": "e0dcdc8921ad8dde7c82de817e90d8c52e795990855508f0ddb6e23d60898765",
+      "source": "designs/full_adder/v3/ihp-sg13g2.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.5166666666666667,
+        "valid": true
+      }
+    },
+    {
+      "cells": 20,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 1162,
+            "estimated_mean": 300,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.016952132995356806,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 2325120,
+          "iteration": 0
+        },
+        {
+          "congestion": {
+            "estimated_max": 1162,
+            "estimated_mean": 300,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.018633037005201913,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 2325120,
+          "iteration": 1
+        },
+        {
+          "congestion": {
+            "estimated_max": 1019,
+            "estimated_mean": 273,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.029235188994789496,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 2115680,
+          "iteration": 20
+        },
+        {
+          "congestion": {
+            "estimated_max": 1019,
+            "estimated_mean": 270,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.04263814499427099,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 2093280,
+          "iteration": 40
+        },
+        {
+          "congestion": {
+            "estimated_max": 1027,
+            "estimated_mean": 263,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.054878872993867844,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 2039520,
+          "iteration": 60
+        },
+        {
+          "congestion": {
+            "estimated_max": 1118,
+            "estimated_mean": 245,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.06457792599394452,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1901760,
+          "iteration": 80
+        },
+        {
+          "congestion": {
+            "estimated_max": 1016,
+            "estimated_mean": 234,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.07462472400220577,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1815520,
+          "iteration": 100
+        },
+        {
+          "congestion": {
+            "estimated_max": 999,
+            "estimated_mean": 227,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.10615240600600373,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1759520,
+          "iteration": 140
+        },
+        {
+          "congestion": {
+            "estimated_max": 971,
+            "estimated_mean": 225,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.1495425479952246,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1746080,
+          "iteration": 160
+        },
+        {
+          "congestion": {
+            "estimated_max": 971,
+            "estimated_mean": 225,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.160948520002421,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1746080,
+          "iteration": 180
+        },
+        {
+          "congestion": {
+            "estimated_max": 1085,
+            "estimated_mean": 220,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.17067681399930734,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1706880,
+          "iteration": 200
+        },
+        {
+          "congestion": {
+            "estimated_max": 1085,
+            "estimated_mean": 220,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.1746294409967959,
+          "final_legalized": true,
+          "hpwl_2x_dbu": 1706880,
+          "iteration": 200
+        }
+      ],
+      "design": "ripple_adder_4",
+      "initial_final": {
+        "estimated_max_decreased": true,
+        "estimated_mean_decreased": true,
+        "hpwl_decreased": true
+      },
+      "iterations": 200,
+      "pdk": "gf180mcu",
+      "recomputed_final": {
+        "estimated_max": 1085,
+        "estimated_mean": 220,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 1706880,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 0.1746957180002937
+      },
+      "seed": 23,
+      "sha256": "d18e48befa46d6209b79e59cf1dc8581d42ccce453de6f7630f1bc4b451718e1",
+      "source": "designs/ripple_adder_4/v2/gf180mcu.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.5835866261398176,
+        "valid": true
+      }
+    },
+    {
+      "cells": 20,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 1900,
+            "estimated_mean": 525,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.009613924994482659,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1471480,
+          "iteration": 0
+        },
+        {
+          "congestion": {
+            "estimated_max": 1900,
+            "estimated_mean": 525,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.012012916995445266,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1471480,
+          "iteration": 1
+        },
+        {
+          "congestion": {
+            "estimated_max": 1678,
+            "estimated_mean": 461,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.026595060000545345,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1293200,
+          "iteration": 20
+        },
+        {
+          "congestion": {
+            "estimated_max": 1440,
+            "estimated_mean": 394,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.04259747099422384,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1104920,
+          "iteration": 40
+        },
+        {
+          "congestion": {
+            "estimated_max": 1424,
+            "estimated_mean": 382,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.056602131997351535,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1072120,
+          "iteration": 60
+        },
+        {
+          "congestion": {
+            "estimated_max": 1424,
+            "estimated_mean": 382,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.07366245200682897,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1072120,
+          "iteration": 80
+        },
+        {
+          "congestion": {
+            "estimated_max": 1342,
+            "estimated_mean": 368,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.09181943800649606,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1033640,
+          "iteration": 100
+        },
+        {
+          "congestion": {
+            "estimated_max": 1342,
+            "estimated_mean": 368,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.10705774099915288,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1033640,
+          "iteration": 120
+        },
+        {
+          "congestion": {
+            "estimated_max": 1478,
+            "estimated_mean": 360,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.1328604870068375,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1010440,
+          "iteration": 140
+        },
+        {
+          "congestion": {
+            "estimated_max": 1478,
+            "estimated_mean": 360,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.15418066100392025,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1010440,
+          "iteration": 160
+        },
+        {
+          "congestion": {
+            "estimated_max": 1478,
+            "estimated_mean": 360,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.19016633099818137,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1010440,
+          "iteration": 180
+        },
+        {
+          "congestion": {
+            "estimated_max": 1478,
+            "estimated_mean": 360,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.20675657399988268,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1010440,
+          "iteration": 200
+        },
+        {
+          "congestion": {
+            "estimated_max": 1478,
+            "estimated_mean": 360,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.2127112979942467,
+          "final_legalized": true,
+          "hpwl_2x_dbu": 1010440,
+          "iteration": 200
+        }
+      ],
+      "design": "ripple_adder_4",
+      "initial_final": {
+        "estimated_max_decreased": true,
+        "estimated_mean_decreased": true,
+        "hpwl_decreased": true
+      },
+      "iterations": 200,
+      "pdk": "sky130",
+      "recomputed_final": {
+        "estimated_max": 1478,
+        "estimated_mean": 360,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 1010440,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 0.212799407003331
+      },
+      "seed": 23,
+      "sha256": "3861f033cbbfc55346bbcead5ab83cea4f3152e44f76175c27fc5f3e1b961e0e",
+      "source": "designs/ripple_adder_4/v3/sky130.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.5858585858585859,
+        "valid": true
+      }
+    },
+    {
+      "cells": 20,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 1137,
+            "estimated_mean": 390,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.02655054398928769,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1704360,
+          "iteration": 0
+        },
+        {
+          "congestion": {
+            "estimated_max": 1137,
+            "estimated_mean": 390,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.02898979299061466,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1704360,
+          "iteration": 1
+        },
+        {
+          "congestion": {
+            "estimated_max": 1134,
+            "estimated_mean": 363,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.06417450899607502,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1588920,
+          "iteration": 20
+        },
+        {
+          "congestion": {
+            "estimated_max": 1134,
+            "estimated_mean": 363,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.0918434229970444,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1588920,
+          "iteration": 40
+        },
+        {
+          "congestion": {
+            "estimated_max": 1134,
+            "estimated_mean": 363,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.1179816569929244,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1588920,
+          "iteration": 60
+        },
+        {
+          "congestion": {
+            "estimated_max": 854,
+            "estimated_mean": 312,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.1355311169900233,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1363920,
+          "iteration": 80
+        },
+        {
+          "congestion": {
+            "estimated_max": 880,
+            "estimated_mean": 305,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.1492714889900526,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1335720,
+          "iteration": 100
+        },
+        {
+          "congestion": {
+            "estimated_max": 880,
+            "estimated_mean": 305,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.1624907119985437,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1335720,
+          "iteration": 120
+        },
+        {
+          "congestion": {
+            "estimated_max": 982,
+            "estimated_mean": 299,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.17514277699228842,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1308480,
+          "iteration": 140
+        },
+        {
+          "congestion": {
+            "estimated_max": 895,
+            "estimated_mean": 296,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.18916948499099817,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1293600,
+          "iteration": 160
+        },
+        {
+          "congestion": {
+            "estimated_max": 854,
+            "estimated_mean": 292,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.20280705598997883,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1279680,
+          "iteration": 180
+        },
+        {
+          "congestion": {
+            "estimated_max": 854,
+            "estimated_mean": 288,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.21477666500140913,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1261440,
+          "iteration": 200
+        },
+        {
+          "congestion": {
+            "estimated_max": 854,
+            "estimated_mean": 288,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.21691548899980262,
+          "final_legalized": true,
+          "hpwl_2x_dbu": 1261440,
+          "iteration": 200
+        }
+      ],
+      "design": "ripple_adder_4",
+      "initial_final": {
+        "estimated_max_decreased": true,
+        "estimated_mean_decreased": true,
+        "hpwl_decreased": true
+      },
+      "iterations": 200,
+      "pdk": "ihp-sg13g2",
+      "recomputed_final": {
+        "estimated_max": 854,
+        "estimated_mean": 288,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 1261440,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 0.2169628669944359
+      },
+      "seed": 23,
+      "sha256": "2aa23fb428d294bfcc6046d24bc5a3120bcc666bf9f401cdcf6f549badb0f38d",
+      "source": "designs/ripple_adder_4/v3/ihp-sg13g2.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.6048780487804878,
+        "valid": true
+      }
+    },
+    {
+      "cells": 40,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 1832,
+            "estimated_mean": 506,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.036438912007724866,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 7041440,
+          "iteration": 0
+        },
+        {
+          "congestion": {
+            "estimated_max": 1775,
+            "estimated_mean": 491,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.03940835200774018,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 6842080,
+          "iteration": 1
+        },
+        {
+          "congestion": {
+            "estimated_max": 1352,
+            "estimated_mean": 455,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.057807468008832075,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 6341440,
+          "iteration": 20
+        },
+        {
+          "congestion": {
+            "estimated_max": 1322,
+            "estimated_mean": 419,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.07611825100320857,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 5838560,
+          "iteration": 40
+        },
+        {
+          "congestion": {
+            "estimated_max": 1323,
+            "estimated_mean": 410,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.09564337501069531,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 5704160,
+          "iteration": 60
+        },
+        {
+          "congestion": {
+            "estimated_max": 1311,
+            "estimated_mean": 383,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.1192319610127015,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 5327840,
+          "iteration": 80
+        },
+        {
+          "congestion": {
+            "estimated_max": 1242,
+            "estimated_mean": 369,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.14241154699993785,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 5144160,
+          "iteration": 100
+        },
+        {
+          "congestion": {
+            "estimated_max": 1367,
+            "estimated_mean": 356,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.15950969701225404,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 4956000,
+          "iteration": 120
+        },
+        {
+          "congestion": {
+            "estimated_max": 1325,
+            "estimated_mean": 345,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.17929018300492316,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 4799200,
+          "iteration": 140
+        },
+        {
+          "congestion": {
+            "estimated_max": 1243,
+            "estimated_mean": 341,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.19924031400296371,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 4753280,
+          "iteration": 160
+        },
+        {
+          "congestion": {
+            "estimated_max": 1237,
+            "estimated_mean": 336,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.2142542549991049,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 4679360,
+          "iteration": 180
+        },
+        {
+          "congestion": {
+            "estimated_max": 1237,
+            "estimated_mean": 336,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.22979948700231034,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 4679360,
+          "iteration": 200
+        },
+        {
+          "congestion": {
+            "estimated_max": 1237,
+            "estimated_mean": 336,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.2340789890004089,
+          "final_legalized": true,
+          "hpwl_2x_dbu": 4679360,
+          "iteration": 200
+        }
+      ],
+      "design": "ripple_adder_8",
+      "initial_final": {
+        "estimated_max_decreased": true,
+        "estimated_mean_decreased": true,
+        "hpwl_decreased": true
+      },
+      "iterations": 200,
+      "pdk": "gf180mcu",
+      "recomputed_final": {
+        "estimated_max": 1237,
+        "estimated_mean": 336,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 4679360,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 0.2341560900094919
+      },
+      "seed": 23,
+      "sha256": "4f8ebbf16fca61ff61213ed63768570c1861cfd1cbf92cee817bb769f1edacb4",
+      "source": "designs/ripple_adder_8/v2/gf180mcu.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.6095238095238096,
+        "valid": true
+      }
+    },
+    {
+      "cells": 40,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 2923,
+            "estimated_mean": 841,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.016647008000290953,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 4042680,
+          "iteration": 0
+        },
+        {
+          "congestion": {
+            "estimated_max": 2923,
+            "estimated_mean": 841,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.021223144998657517,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 4042680,
+          "iteration": 1
+        },
+        {
+          "congestion": {
+            "estimated_max": 2194,
+            "estimated_mean": 771,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.04181723500369117,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 3707040,
+          "iteration": 20
+        },
+        {
+          "congestion": {
+            "estimated_max": 2201,
+            "estimated_mean": 746,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.0631229179998627,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 3584520,
+          "iteration": 40
+        },
+        {
+          "congestion": {
+            "estimated_max": 2204,
+            "estimated_mean": 724,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.0821987349918345,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 3478600,
+          "iteration": 60
+        },
+        {
+          "congestion": {
+            "estimated_max": 2023,
+            "estimated_mean": 704,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.10227977500471752,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 3384080,
+          "iteration": 80
+        },
+        {
+          "congestion": {
+            "estimated_max": 2140,
+            "estimated_mean": 700,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.13250243999937084,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 3366120,
+          "iteration": 100
+        },
+        {
+          "congestion": {
+            "estimated_max": 1964,
+            "estimated_mean": 663,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.18372876099601854,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 3186720,
+          "iteration": 120
+        },
+        {
+          "congestion": {
+            "estimated_max": 1937,
+            "estimated_mean": 655,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.213989568001125,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 3148640,
+          "iteration": 140
+        },
+        {
+          "congestion": {
+            "estimated_max": 1895,
+            "estimated_mean": 647,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.23286588599148672,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 3111320,
+          "iteration": 160
+        },
+        {
+          "congestion": {
+            "estimated_max": 1809,
+            "estimated_mean": 641,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.250334769996698,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 3081240,
+          "iteration": 180
+        },
+        {
+          "congestion": {
+            "estimated_max": 1892,
+            "estimated_mean": 638,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.27004233800107613,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 3068360,
+          "iteration": 200
+        },
+        {
+          "congestion": {
+            "estimated_max": 1892,
+            "estimated_mean": 638,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.2755392590042902,
+          "final_legalized": true,
+          "hpwl_2x_dbu": 3068360,
+          "iteration": 200
+        }
+      ],
+      "design": "ripple_adder_8",
+      "initial_final": {
+        "estimated_max_decreased": true,
+        "estimated_mean_decreased": true,
+        "hpwl_decreased": true
+      },
+      "iterations": 200,
+      "pdk": "sky130",
+      "recomputed_final": {
+        "estimated_max": 1892,
+        "estimated_mean": 638,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 3068360,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 0.27562154800398275
+      },
+      "seed": 23,
+      "sha256": "28d3e68862e751f2cd0791b7de956cc7ae98942f8169f76ae94cf9a956c333d1",
+      "source": "designs/ripple_adder_8/v3/sky130.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.6304347826086957,
+        "valid": true
+      }
+    },
+    {
+      "cells": 40,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 2733,
+            "estimated_mean": 683,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.03421692899428308,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 5269680,
+          "iteration": 0
+        },
+        {
+          "congestion": {
+            "estimated_max": 2733,
+            "estimated_mean": 683,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.0372691520024091,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 5269680,
+          "iteration": 1
+        },
+        {
+          "congestion": {
+            "estimated_max": 2263,
+            "estimated_mean": 618,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.05391529000189621,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 4763760,
+          "iteration": 20
+        },
+        {
+          "congestion": {
+            "estimated_max": 1925,
+            "estimated_mean": 556,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.0737231189996237,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 4287960,
+          "iteration": 40
+        },
+        {
+          "congestion": {
+            "estimated_max": 1777,
+            "estimated_mean": 529,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.09683107999444474,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 4082640,
+          "iteration": 60
+        },
+        {
+          "congestion": {
+            "estimated_max": 1707,
+            "estimated_mean": 513,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.11521606700262055,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 3957600,
+          "iteration": 80
+        },
+        {
+          "congestion": {
+            "estimated_max": 1795,
+            "estimated_mean": 502,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.13217734699719585,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 3875040,
+          "iteration": 100
+        },
+        {
+          "congestion": {
+            "estimated_max": 1795,
+            "estimated_mean": 502,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.15182398600154556,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 3875040,
+          "iteration": 120
+        },
+        {
+          "congestion": {
+            "estimated_max": 1737,
+            "estimated_mean": 499,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.1710433199914405,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 3853080,
+          "iteration": 140
+        },
+        {
+          "congestion": {
+            "estimated_max": 1654,
+            "estimated_mean": 492,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.18680022399348672,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 3798720,
+          "iteration": 160
+        },
+        {
+          "congestion": {
+            "estimated_max": 1737,
+            "estimated_mean": 484,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.20871265199093614,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 3732360,
+          "iteration": 180
+        },
+        {
+          "congestion": {
+            "estimated_max": 1816,
+            "estimated_mean": 482,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.22742975599248894,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 3717480,
+          "iteration": 200
+        },
+        {
+          "congestion": {
+            "estimated_max": 1816,
+            "estimated_mean": 482,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.2325786680012243,
+          "final_legalized": true,
+          "hpwl_2x_dbu": 3717480,
+          "iteration": 200
+        }
+      ],
+      "design": "ripple_adder_8",
+      "initial_final": {
+        "estimated_max_decreased": true,
+        "estimated_mean_decreased": true,
+        "hpwl_decreased": true
+      },
+      "iterations": 200,
+      "pdk": "ihp-sg13g2",
+      "recomputed_final": {
+        "estimated_max": 1816,
+        "estimated_mean": 482,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 3717480,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 0.23266683299152646
+      },
+      "seed": 23,
+      "sha256": "b19c7cb6b84c12f174d39b39835153be691f770d091e4872574d6c85025ee551",
+      "source": "designs/ripple_adder_8/v3/ihp-sg13g2.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.6215538847117794,
+        "valid": true
+      }
+    },
+    {
+      "cells": 160,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 3140,
+            "estimated_mean": 1133,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.43704115600849036,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 53763360,
+          "iteration": 0
+        },
+        {
+          "congestion": {
+            "estimated_max": 3140,
+            "estimated_mean": 1133,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.4515982690063538,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 53763360,
+          "iteration": 1
+        },
+        {
+          "congestion": {
+            "estimated_max": 3076,
+            "estimated_mean": 1109,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.5035567200102378,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 52617600,
+          "iteration": 20
+        },
+        {
+          "congestion": {
+            "estimated_max": 2860,
+            "estimated_mean": 1072,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.5476274600077886,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 50854720,
+          "iteration": 40
+        },
+        {
+          "congestion": {
+            "estimated_max": 2833,
+            "estimated_mean": 1033,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.6576075600023614,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 49013440,
+          "iteration": 60
+        },
+        {
+          "congestion": {
+            "estimated_max": 2682,
+            "estimated_mean": 1025,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.7024770870048087,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 48634880,
+          "iteration": 80
+        },
+        {
+          "congestion": {
+            "estimated_max": 2623,
+            "estimated_mean": 1013,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.7537493140116567,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 48051360,
+          "iteration": 100
+        },
+        {
+          "congestion": {
+            "estimated_max": 2572,
+            "estimated_mean": 1006,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.8131382179999491,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 47719840,
+          "iteration": 120
+        },
+        {
+          "congestion": {
+            "estimated_max": 2553,
+            "estimated_mean": 1000,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.8652892100071767,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 47452160,
+          "iteration": 140
+        },
+        {
+          "congestion": {
+            "estimated_max": 2370,
+            "estimated_mean": 975,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.9100230050098617,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 46240320,
+          "iteration": 160
+        },
+        {
+          "congestion": {
+            "estimated_max": 2372,
+            "estimated_mean": 970,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.95519428300031,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 46016320,
+          "iteration": 180
+        },
+        {
+          "congestion": {
+            "estimated_max": 2336,
+            "estimated_mean": 949,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.9958986840065336,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 45002720,
+          "iteration": 200
+        },
+        {
+          "congestion": {
+            "estimated_max": 2336,
+            "estimated_mean": 949,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 1.022179549006978,
+          "final_legalized": true,
+          "hpwl_2x_dbu": 45002720,
+          "iteration": 200
+        }
+      ],
+      "design": "ripple_adder_32",
+      "initial_final": {
+        "estimated_max_decreased": true,
+        "estimated_mean_decreased": true,
+        "hpwl_decreased": true
+      },
+      "iterations": 200,
+      "pdk": "gf180mcu",
+      "recomputed_final": {
+        "estimated_max": 2336,
+        "estimated_mean": 949,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 45002720,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 1.0224273210042156
+      },
+      "seed": 23,
+      "sha256": "083bbac50009b86290f400211b6300df3eed48dc1cf199ae0a68f6817a038fa0",
+      "source": "designs/ripple_adder_32/v2/gf180mcu.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.6416040100250626,
+        "valid": true
+      }
+    },
+    {
+      "cells": 160,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 5440,
+            "estimated_mean": 1901,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.06939928900101222,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 31066160,
+          "iteration": 0
+        },
+        {
+          "congestion": {
+            "estimated_max": 5440,
+            "estimated_mean": 1901,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.08219613099936396,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 31066160,
+          "iteration": 1
+        },
+        {
+          "congestion": {
+            "estimated_max": 4933,
+            "estimated_mean": 1854,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.12877975500305183,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 30289600,
+          "iteration": 20
+        },
+        {
+          "congestion": {
+            "estimated_max": 4777,
+            "estimated_mean": 1838,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.19132228200032841,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 30028880,
+          "iteration": 40
+        },
+        {
+          "congestion": {
+            "estimated_max": 4555,
+            "estimated_mean": 1811,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.2521025199966971,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 29586960,
+          "iteration": 60
+        },
+        {
+          "congestion": {
+            "estimated_max": 4440,
+            "estimated_mean": 1779,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.30248474099789746,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 29062680,
+          "iteration": 80
+        },
+        {
+          "congestion": {
+            "estimated_max": 4418,
+            "estimated_mean": 1761,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.3550256220041774,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 28778120,
+          "iteration": 100
+        },
+        {
+          "congestion": {
+            "estimated_max": 4667,
+            "estimated_mean": 1740,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.4428424299985636,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 28432480,
+          "iteration": 120
+        },
+        {
+          "congestion": {
+            "estimated_max": 4462,
+            "estimated_mean": 1717,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.492796032995102,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 28057680,
+          "iteration": 140
+        },
+        {
+          "congestion": {
+            "estimated_max": 4290,
+            "estimated_mean": 1710,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.5460416209971299,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 27935520,
+          "iteration": 160
+        },
+        {
+          "congestion": {
+            "estimated_max": 4434,
+            "estimated_mean": 1687,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.6111994239909109,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 27564720,
+          "iteration": 180
+        },
+        {
+          "congestion": {
+            "estimated_max": 4167,
+            "estimated_mean": 1660,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.6658162779931445,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 27120280,
+          "iteration": 200
+        },
+        {
+          "congestion": {
+            "estimated_max": 4167,
+            "estimated_mean": 1660,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.6949235200008843,
+          "final_legalized": true,
+          "hpwl_2x_dbu": 27120280,
+          "iteration": 200
+        }
+      ],
+      "design": "ripple_adder_32",
+      "initial_final": {
+        "estimated_max_decreased": true,
+        "estimated_mean_decreased": true,
+        "hpwl_decreased": true
+      },
+      "iterations": 200,
+      "pdk": "sky130",
+      "recomputed_final": {
+        "estimated_max": 4167,
+        "estimated_mean": 1660,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 27120280,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 0.6954891389905242
+      },
+      "seed": 23,
+      "sha256": "3a00cdf3610022596c9b7f80059b6fac86d192516e1eeab110f3992c34e78f0d",
+      "source": "designs/ripple_adder_32/v3/sky130.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.6581560283687943,
+        "valid": true
+      }
+    },
+    {
+      "cells": 160,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 3719,
+            "estimated_mean": 1477,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.5099351410026429,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 38436840,
+          "iteration": 0
+        },
+        {
+          "congestion": {
+            "estimated_max": 3692,
+            "estimated_mean": 1472,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.5339735180023126,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 38304000,
+          "iteration": 1
+        },
+        {
+          "congestion": {
+            "estimated_max": 3642,
+            "estimated_mean": 1439,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.659197419998236,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 37453920,
+          "iteration": 20
+        },
+        {
+          "congestion": {
+            "estimated_max": 3463,
+            "estimated_mean": 1395,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.7245233110006666,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 36310200,
+          "iteration": 40
+        },
+        {
+          "congestion": {
+            "estimated_max": 3344,
+            "estimated_mean": 1366,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.8132935089961393,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 35535840,
+          "iteration": 60
+        },
+        {
+          "congestion": {
+            "estimated_max": 3264,
+            "estimated_mean": 1340,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.8866540469898609,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 34856040,
+          "iteration": 80
+        },
+        {
+          "congestion": {
+            "estimated_max": 3305,
+            "estimated_mean": 1312,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.9358181099960348,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 34151880,
+          "iteration": 100
+        },
+        {
+          "congestion": {
+            "estimated_max": 3305,
+            "estimated_mean": 1298,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 1.0059907769900747,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 33762600,
+          "iteration": 120
+        },
+        {
+          "congestion": {
+            "estimated_max": 3291,
+            "estimated_mean": 1281,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 1.077418752000085,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 33331560,
+          "iteration": 140
+        },
+        {
+          "congestion": {
+            "estimated_max": 3227,
+            "estimated_mean": 1251,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 1.1291267209890066,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 32564400,
+          "iteration": 160
+        },
+        {
+          "congestion": {
+            "estimated_max": 3243,
+            "estimated_mean": 1238,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 1.2008478959905915,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 32219040,
+          "iteration": 180
+        },
+        {
+          "congestion": {
+            "estimated_max": 3081,
+            "estimated_mean": 1225,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 1.269027169997571,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 31876080,
+          "iteration": 200
+        },
+        {
+          "congestion": {
+            "estimated_max": 3081,
+            "estimated_mean": 1225,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 1.2937833729956765,
+          "final_legalized": true,
+          "hpwl_2x_dbu": 31876080,
+          "iteration": 200
+        }
+      ],
+      "design": "ripple_adder_32",
+      "initial_final": {
+        "estimated_max_decreased": true,
+        "estimated_mean_decreased": true,
+        "hpwl_decreased": true
+      },
+      "iterations": 200,
+      "pdk": "ihp-sg13g2",
+      "recomputed_final": {
+        "estimated_max": 3081,
+        "estimated_mean": 1225,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 31876080,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 1.2940371769946069
+      },
+      "seed": 23,
+      "sha256": "9ab9717cdc91cf65bc86e244b6780da704071489bece861a0e10ef9787e49b95",
+      "source": "designs/ripple_adder_32/v3/ihp-sg13g2.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.6500655307994757,
+        "valid": true
+      }
+    },
+    {
+      "cells": 11,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 1070,
+            "estimated_mean": 228,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.009244691013009287,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 729120,
+          "iteration": 0
+        },
+        {
+          "congestion": {
+            "estimated_max": 1018,
+            "estimated_mean": 227,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.010410578004666604,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 726880,
+          "iteration": 1
+        },
+        {
+          "congestion": {
+            "estimated_max": 1013,
+            "estimated_mean": 220,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.017070354006136768,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 704480,
+          "iteration": 20
+        },
+        {
+          "congestion": {
+            "estimated_max": 882,
+            "estimated_mean": 210,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.025806424004258588,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 672000,
+          "iteration": 40
+        },
+        {
+          "congestion": {
+            "estimated_max": 882,
+            "estimated_mean": 210,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.03493249500752427,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 672000,
+          "iteration": 60
+        },
+        {
+          "congestion": {
+            "estimated_max": 733,
+            "estimated_mean": 197,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.041801493003731593,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 630560,
+          "iteration": 80
+        },
+        {
+          "congestion": {
+            "estimated_max": 743,
+            "estimated_mean": 192,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.05032854599994607,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 614880,
+          "iteration": 100
+        },
+        {
+          "congestion": {
+            "estimated_max": 897,
+            "estimated_mean": 180,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.05732701400120277,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 576800,
+          "iteration": 120
+        },
+        {
+          "congestion": {
+            "estimated_max": 749,
+            "estimated_mean": 170,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.06575076200533658,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 545440,
+          "iteration": 140
+        },
+        {
+          "congestion": {
+            "estimated_max": 749,
+            "estimated_mean": 170,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.0748992560111219,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 545440,
+          "iteration": 160
+        },
+        {
+          "congestion": {
+            "estimated_max": 749,
+            "estimated_mean": 170,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.08391010100604035,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 545440,
+          "iteration": 180
+        },
+        {
+          "congestion": {
+            "estimated_max": 749,
+            "estimated_mean": 170,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.10323395200248342,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 545440,
+          "iteration": 200
+        },
+        {
+          "congestion": {
+            "estimated_max": 749,
+            "estimated_mean": 170,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.10449143301229924,
+          "final_legalized": true,
+          "hpwl_2x_dbu": 545440,
+          "iteration": 200
+        }
+      ],
+      "design": "mux_tree",
+      "initial_final": {
+        "estimated_max_decreased": true,
+        "estimated_mean_decreased": true,
+        "hpwl_decreased": true
+      },
+      "iterations": 200,
+      "pdk": "gf180mcu",
+      "recomputed_final": {
+        "estimated_max": 749,
+        "estimated_mean": 170,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 545440,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 0.10452507500303909
+      },
+      "seed": 23,
+      "sha256": "32145615f285e55e9bbd7b7c862fc510eb50328986923ee99746fa603f3be1c6",
+      "source": "designs/mux_tree/v3/gf180mcu.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.6666666666666666,
+        "valid": true
+      }
+    },
+    {
+      "cells": 11,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 2278,
+            "estimated_mean": 304,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.004205151999485679,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 457080,
+          "iteration": 0
+        },
+        {
+          "congestion": {
+            "estimated_max": 2224,
+            "estimated_mean": 295,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.005382854011259042,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 444320,
+          "iteration": 1
+        },
+        {
+          "congestion": {
+            "estimated_max": 1839,
+            "estimated_mean": 248,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.02450908100581728,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 372880,
+          "iteration": 20
+        },
+        {
+          "congestion": {
+            "estimated_max": 1365,
+            "estimated_mean": 241,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.04432142700534314,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 362160,
+          "iteration": 40
+        },
+        {
+          "congestion": {
+            "estimated_max": 1232,
+            "estimated_mean": 229,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.05305755299923476,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 345320,
+          "iteration": 60
+        },
+        {
+          "congestion": {
+            "estimated_max": 1200,
+            "estimated_mean": 214,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.06209152399969753,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 321400,
+          "iteration": 80
+        },
+        {
+          "congestion": {
+            "estimated_max": 1200,
+            "estimated_mean": 214,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.06792935200792272,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 321400,
+          "iteration": 100
+        },
+        {
+          "congestion": {
+            "estimated_max": 1200,
+            "estimated_mean": 214,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.07625487900804728,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 321400,
+          "iteration": 120
+        },
+        {
+          "congestion": {
+            "estimated_max": 1213,
+            "estimated_mean": 208,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.08309035700222012,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 313080,
+          "iteration": 140
+        },
+        {
+          "congestion": {
+            "estimated_max": 1213,
+            "estimated_mean": 208,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.09193829901050776,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 313080,
+          "iteration": 160
+        },
+        {
+          "congestion": {
+            "estimated_max": 1164,
+            "estimated_mean": 208,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.09949212100764271,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 313080,
+          "iteration": 180
+        },
+        {
+          "congestion": {
+            "estimated_max": 1164,
+            "estimated_mean": 208,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.10796530100924429,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 313080,
+          "iteration": 200
+        },
+        {
+          "congestion": {
+            "estimated_max": 1164,
+            "estimated_mean": 208,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.10922742300317623,
+          "final_legalized": true,
+          "hpwl_2x_dbu": 313080,
+          "iteration": 200
+        }
+      ],
+      "design": "mux_tree",
+      "initial_final": {
+        "estimated_max_decreased": true,
+        "estimated_mean_decreased": true,
+        "hpwl_decreased": true
+      },
+      "iterations": 200,
+      "pdk": "sky130",
+      "recomputed_final": {
+        "estimated_max": 1164,
+        "estimated_mean": 208,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 313080,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 0.10926965301041491
+      },
+      "seed": 23,
+      "sha256": "20251859bea397809b4f7ab9143332ed4e50d480f7159b8331374bae2e42d739",
+      "source": "designs/mux_tree/v3/sky130.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.5543478260869565,
+        "valid": true
+      }
+    },
+    {
+      "cells": 11,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 1772,
+            "estimated_mean": 270,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.011354643997037783,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 588600,
+          "iteration": 0
+        },
+        {
+          "congestion": {
+            "estimated_max": 1701,
+            "estimated_mean": 261,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.012549090999527834,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 569040,
+          "iteration": 1
+        },
+        {
+          "congestion": {
+            "estimated_max": 1498,
+            "estimated_mean": 222,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.020056681998539716,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 483720,
+          "iteration": 20
+        },
+        {
+          "congestion": {
+            "estimated_max": 965,
+            "estimated_mean": 196,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.029418464997434057,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 427680,
+          "iteration": 40
+        },
+        {
+          "congestion": {
+            "estimated_max": 965,
+            "estimated_mean": 196,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.03827281000849325,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 427680,
+          "iteration": 60
+        },
+        {
+          "congestion": {
+            "estimated_max": 965,
+            "estimated_mean": 196,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.04652855200401973,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 427680,
+          "iteration": 80
+        },
+        {
+          "congestion": {
+            "estimated_max": 995,
+            "estimated_mean": 184,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.05379279200860765,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 400800,
+          "iteration": 100
+        },
+        {
+          "congestion": {
+            "estimated_max": 995,
+            "estimated_mean": 184,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.06255869600863662,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 400800,
+          "iteration": 120
+        },
+        {
+          "congestion": {
+            "estimated_max": 995,
+            "estimated_mean": 184,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.0707507839979371,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 400800,
+          "iteration": 140
+        },
+        {
+          "congestion": {
+            "estimated_max": 995,
+            "estimated_mean": 184,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.08034361500176601,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 400800,
+          "iteration": 160
+        },
+        {
+          "congestion": {
+            "estimated_max": 991,
+            "estimated_mean": 179,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.08873475200380199,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 391200,
+          "iteration": 180
+        },
+        {
+          "congestion": {
+            "estimated_max": 991,
+            "estimated_mean": 179,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.09565612900769338,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 391200,
+          "iteration": 200
+        },
+        {
+          "congestion": {
+            "estimated_max": 991,
+            "estimated_mean": 179,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.09787662600865588,
+          "final_legalized": true,
+          "hpwl_2x_dbu": 391200,
+          "iteration": 200
+        }
+      ],
+      "design": "mux_tree",
+      "initial_final": {
+        "estimated_max_decreased": true,
+        "estimated_mean_decreased": true,
+        "hpwl_decreased": true
+      },
+      "iterations": 200,
+      "pdk": "ihp-sg13g2",
+      "recomputed_final": {
+        "estimated_max": 991,
+        "estimated_mean": 179,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 391200,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 0.09793609000917058
+      },
+      "seed": 23,
+      "sha256": "f25db8302a61981726cfe603215a0734c221bc20340bca24807bbfae05c16921",
+      "source": "designs/mux_tree/v3/ihp-sg13g2.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.5543478260869565,
+        "valid": true
+      }
+    },
+    {
+      "cells": 19,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 875,
+            "estimated_mean": 268,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.11550345699652098,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1621760,
+          "iteration": 0
+        },
+        {
+          "congestion": {
+            "estimated_max": 875,
+            "estimated_mean": 268,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.13445973499619868,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1621760,
+          "iteration": 1
+        },
+        {
+          "congestion": {
+            "estimated_max": 751,
+            "estimated_mean": 253,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.15052010699582752,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1529920,
+          "iteration": 20
+        },
+        {
+          "congestion": {
+            "estimated_max": 695,
+            "estimated_mean": 245,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.16481496700725984,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1482880,
+          "iteration": 40
+        },
+        {
+          "congestion": {
+            "estimated_max": 720,
+            "estimated_mean": 236,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.17582745300023817,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1431360,
+          "iteration": 60
+        },
+        {
+          "congestion": {
+            "estimated_max": 676,
+            "estimated_mean": 234,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.18646770699706394,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1417920,
+          "iteration": 80
+        },
+        {
+          "congestion": {
+            "estimated_max": 736,
+            "estimated_mean": 232,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.19826663100684527,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1405600,
+          "iteration": 100
+        },
+        {
+          "congestion": {
+            "estimated_max": 769,
+            "estimated_mean": 230,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.22054822099744342,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1392160,
+          "iteration": 120
+        },
+        {
+          "congestion": {
+            "estimated_max": 764,
+            "estimated_mean": 225,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.24178356499760412,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1365280,
+          "iteration": 140
+        },
+        {
+          "congestion": {
+            "estimated_max": 820,
+            "estimated_mean": 224,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.26279184099985287,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1358560,
+          "iteration": 160
+        },
+        {
+          "congestion": {
+            "estimated_max": 677,
+            "estimated_mean": 218,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.2973978329973761,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1322720,
+          "iteration": 180
+        },
+        {
+          "congestion": {
+            "estimated_max": 677,
+            "estimated_mean": 218,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.31927311900653876,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1322720,
+          "iteration": 200
+        },
+        {
+          "congestion": {
+            "estimated_max": 677,
+            "estimated_mean": 218,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.3210881760023767,
+          "final_legalized": true,
+          "hpwl_2x_dbu": 1322720,
+          "iteration": 200
+        }
+      ],
+      "design": "decoder",
+      "initial_final": {
+        "estimated_max_decreased": true,
+        "estimated_mean_decreased": true,
+        "hpwl_decreased": true
+      },
+      "iterations": 200,
+      "pdk": "gf180mcu",
+      "recomputed_final": {
+        "estimated_max": 677,
+        "estimated_mean": 218,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 1322720,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 0.32114892300160136
+      },
+      "seed": 23,
+      "sha256": "730515020735552547d07e427cfb63540fdfb741900160defbd585d3f3ff4d2e",
+      "source": "designs/decoder/v3/gf180mcu.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.5691056910569106,
+        "valid": true
+      }
+    },
+    {
+      "cells": 19,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 1356,
+            "estimated_mean": 470,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.01499783199687954,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1055960,
+          "iteration": 0
+        },
+        {
+          "congestion": {
+            "estimated_max": 1356,
+            "estimated_mean": 470,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.027765338993049227,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1055960,
+          "iteration": 1
+        },
+        {
+          "congestion": {
+            "estimated_max": 1164,
+            "estimated_mean": 406,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.04936038199230097,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 911040,
+          "iteration": 20
+        },
+        {
+          "congestion": {
+            "estimated_max": 1088,
+            "estimated_mean": 404,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.07312842299870681,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 907520,
+          "iteration": 40
+        },
+        {
+          "congestion": {
+            "estimated_max": 1207,
+            "estimated_mean": 391,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.09671969599730801,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 878200,
+          "iteration": 60
+        },
+        {
+          "congestion": {
+            "estimated_max": 1104,
+            "estimated_mean": 378,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.1192065100040054,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 848040,
+          "iteration": 80
+        },
+        {
+          "congestion": {
+            "estimated_max": 1073,
+            "estimated_mean": 359,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.14025654600118287,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 805160,
+          "iteration": 100
+        },
+        {
+          "congestion": {
+            "estimated_max": 962,
+            "estimated_mean": 353,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.16198436000559013,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 791480,
+          "iteration": 120
+        },
+        {
+          "congestion": {
+            "estimated_max": 990,
+            "estimated_mean": 347,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.18376114800048526,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 778040,
+          "iteration": 140
+        },
+        {
+          "congestion": {
+            "estimated_max": 1070,
+            "estimated_mean": 338,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.22479308900074102,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 758120,
+          "iteration": 180
+        },
+        {
+          "congestion": {
+            "estimated_max": 1070,
+            "estimated_mean": 338,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.23559999000281096,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 758120,
+          "iteration": 200
+        },
+        {
+          "congestion": {
+            "estimated_max": 1070,
+            "estimated_mean": 338,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.2374683840025682,
+          "final_legalized": true,
+          "hpwl_2x_dbu": 758120,
+          "iteration": 200
+        }
+      ],
+      "design": "decoder",
+      "initial_final": {
+        "estimated_max_decreased": true,
+        "estimated_mean_decreased": true,
+        "hpwl_decreased": true
+      },
+      "iterations": 200,
+      "pdk": "sky130",
+      "recomputed_final": {
+        "estimated_max": 1070,
+        "estimated_mean": 338,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 758120,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 0.23753707599826157
+      },
+      "seed": 23,
+      "sha256": "16cd114b76fcc957a00a83ad6ec8bd4afb6b78be1e73ef734be9468de6a98b92",
+      "source": "designs/decoder/v3/sky130.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.5933333333333334,
+        "valid": true
+      }
+    },
+    {
+      "cells": 19,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 1163,
+            "estimated_mean": 391,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.014012889005243778,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1272720,
+          "iteration": 0
+        },
+        {
+          "congestion": {
+            "estimated_max": 1163,
+            "estimated_mean": 391,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.015588295995257795,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1272720,
+          "iteration": 1
+        },
+        {
+          "congestion": {
+            "estimated_max": 965,
+            "estimated_mean": 327,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.026471053992281668,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1064400,
+          "iteration": 20
+        },
+        {
+          "congestion": {
+            "estimated_max": 1074,
+            "estimated_mean": 320,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.038183352997293696,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1043040,
+          "iteration": 40
+        },
+        {
+          "congestion": {
+            "estimated_max": 1037,
+            "estimated_mean": 316,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.04965904899290763,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1028400,
+          "iteration": 60
+        },
+        {
+          "congestion": {
+            "estimated_max": 1070,
+            "estimated_mean": 310,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.07238703100301791,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 1011120,
+          "iteration": 80
+        },
+        {
+          "congestion": {
+            "estimated_max": 816,
+            "estimated_mean": 290,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.10622249399602879,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 946080,
+          "iteration": 100
+        },
+        {
+          "congestion": {
+            "estimated_max": 816,
+            "estimated_mean": 290,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.12768601400603075,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 946080,
+          "iteration": 120
+        },
+        {
+          "congestion": {
+            "estimated_max": 719,
+            "estimated_mean": 279,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.14858251900295727,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 907920,
+          "iteration": 140
+        },
+        {
+          "congestion": {
+            "estimated_max": 719,
+            "estimated_mean": 279,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.15740363199438434,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 907920,
+          "iteration": 160
+        },
+        {
+          "congestion": {
+            "estimated_max": 719,
+            "estimated_mean": 279,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.16803236499254126,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 907920,
+          "iteration": 180
+        },
+        {
+          "congestion": {
+            "estimated_max": 719,
+            "estimated_mean": 279,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.17760230500425678,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 907920,
+          "iteration": 200
+        },
+        {
+          "congestion": {
+            "estimated_max": 719,
+            "estimated_mean": 279,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.17956981199677102,
+          "final_legalized": true,
+          "hpwl_2x_dbu": 907920,
+          "iteration": 200
+        }
+      ],
+      "design": "decoder",
+      "initial_final": {
+        "estimated_max_decreased": true,
+        "estimated_mean_decreased": true,
+        "hpwl_decreased": true
+      },
+      "iterations": 200,
+      "pdk": "ihp-sg13g2",
+      "recomputed_final": {
+        "estimated_max": 719,
+        "estimated_mean": 279,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 907920,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 0.17967808499815874
+      },
+      "seed": 23,
+      "sha256": "21b4a9bca8be5f431649840ba307bf589d73a7634665cbf086c8e0e686aaf6d4",
+      "source": "designs/decoder/v3/ihp-sg13g2.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.5933333333333334,
+        "valid": true
+      }
+    },
+    {
+      "cells": 242,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 2643,
+            "estimated_mean": 931,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.47603853400505614,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 50752800,
+          "iteration": 0
+        },
+        {
+          "congestion": {
+            "estimated_max": 2569,
+            "estimated_mean": 927,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.5081553479976719,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 50546720,
+          "iteration": 1
+        },
+        {
+          "congestion": {
+            "estimated_max": 2416,
+            "estimated_mean": 903,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.5774825739936205,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 49231840,
+          "iteration": 20
+        },
+        {
+          "congestion": {
+            "estimated_max": 2341,
+            "estimated_mean": 890,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.7240267650049645,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 48511680,
+          "iteration": 40
+        },
+        {
+          "congestion": {
+            "estimated_max": 2384,
+            "estimated_mean": 867,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.7869959380041109,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 47261760,
+          "iteration": 60
+        },
+        {
+          "congestion": {
+            "estimated_max": 2392,
+            "estimated_mean": 851,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.8925434499979019,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 46394880,
+          "iteration": 80
+        },
+        {
+          "congestion": {
+            "estimated_max": 2339,
+            "estimated_mean": 849,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 1.0063571109931218,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 46258240,
+          "iteration": 100
+        },
+        {
+          "congestion": {
+            "estimated_max": 2514,
+            "estimated_mean": 830,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 1.1062423690018477,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 45256960,
+          "iteration": 120
+        },
+        {
+          "congestion": {
+            "estimated_max": 2322,
+            "estimated_mean": 817,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 1.2343522589944769,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 44555840,
+          "iteration": 140
+        },
+        {
+          "congestion": {
+            "estimated_max": 2315,
+            "estimated_mean": 809,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 1.3580031839956064,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 44115680,
+          "iteration": 160
+        },
+        {
+          "congestion": {
+            "estimated_max": 2182,
+            "estimated_mean": 805,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 1.4457668800023384,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 43863680,
+          "iteration": 180
+        },
+        {
+          "congestion": {
+            "estimated_max": 2023,
+            "estimated_mean": 800,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 1.5709767009975621,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 43621760,
+          "iteration": 200
+        },
+        {
+          "congestion": {
+            "estimated_max": 2023,
+            "estimated_mean": 800,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 1.5932377190038096,
+          "final_legalized": true,
+          "hpwl_2x_dbu": 43621760,
+          "iteration": 200
+        }
+      ],
+      "design": "alu",
+      "initial_final": {
+        "estimated_max_decreased": true,
+        "estimated_mean_decreased": true,
+        "hpwl_decreased": true
+      },
+      "iterations": 200,
+      "pdk": "gf180mcu",
+      "recomputed_final": {
+        "estimated_max": 2023,
+        "estimated_mean": 800,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 43621760,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 1.5941804180038162
+      },
+      "seed": 23,
+      "sha256": "f5fe0f5aec2fbab94ffe5ff3f6c8866ee5d384266cd2e8f5dbb3d606c35ab697",
+      "source": "designs/alu/v4/gf180mcu.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.6503597122302158,
+        "valid": true
+      }
+    },
+    {
+      "cells": 242,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 4430,
+            "estimated_mean": 1626,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.07605155700002797,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 31864880,
+          "iteration": 0
+        },
+        {
+          "congestion": {
+            "estimated_max": 4430,
+            "estimated_mean": 1626,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.08784865400230046,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 31864880,
+          "iteration": 1
+        },
+        {
+          "congestion": {
+            "estimated_max": 4295,
+            "estimated_mean": 1605,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.1394594209996285,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 31453000,
+          "iteration": 20
+        },
+        {
+          "congestion": {
+            "estimated_max": 4416,
+            "estimated_mean": 1600,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.19904353300807998,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 31350200,
+          "iteration": 40
+        },
+        {
+          "congestion": {
+            "estimated_max": 4232,
+            "estimated_mean": 1530,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.25315636400773656,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 29977960,
+          "iteration": 60
+        },
+        {
+          "congestion": {
+            "estimated_max": 4303,
+            "estimated_mean": 1512,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.37313774799986277,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 29627720,
+          "iteration": 80
+        },
+        {
+          "congestion": {
+            "estimated_max": 4352,
+            "estimated_mean": 1511,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.5082804109988501,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 29607720,
+          "iteration": 100
+        },
+        {
+          "congestion": {
+            "estimated_max": 4373,
+            "estimated_mean": 1473,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.631444206010201,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 28860040,
+          "iteration": 120
+        },
+        {
+          "congestion": {
+            "estimated_max": 4061,
+            "estimated_mean": 1449,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.7564795170037542,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 28403400,
+          "iteration": 140
+        },
+        {
+          "congestion": {
+            "estimated_max": 3930,
+            "estimated_mean": 1439,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.862947941001039,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 28207160,
+          "iteration": 160
+        },
+        {
+          "congestion": {
+            "estimated_max": 3649,
+            "estimated_mean": 1417,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.9518096450046869,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 27775240,
+          "iteration": 180
+        },
+        {
+          "congestion": {
+            "estimated_max": 3541,
+            "estimated_mean": 1395,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 1.005521063998458,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 27329200,
+          "iteration": 200
+        },
+        {
+          "congestion": {
+            "estimated_max": 3541,
+            "estimated_mean": 1395,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 1.047354020003695,
+          "final_legalized": true,
+          "hpwl_2x_dbu": 27329200,
+          "iteration": 200
+        }
+      ],
+      "design": "alu",
+      "initial_final": {
+        "estimated_max_decreased": true,
+        "estimated_mean_decreased": true,
+        "hpwl_decreased": true
+      },
+      "iterations": 200,
+      "pdk": "sky130",
+      "recomputed_final": {
+        "estimated_max": 3541,
+        "estimated_mean": 1395,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 27329200,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 1.0478160700004082
+      },
+      "seed": 23,
+      "sha256": "99b9aea6e46421450a95d8c1c1990f246f68022e5f63b11e85047aae341494df",
+      "source": "designs/alu/v3/sky130.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.6674432149097262,
+        "valid": true
+      }
+    },
+    {
+      "cells": 242,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 4077,
+            "estimated_mean": 1284,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.3430189189966768,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 37706760,
+          "iteration": 0
+        },
+        {
+          "congestion": {
+            "estimated_max": 4077,
+            "estimated_mean": 1284,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.35518646899436135,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 37706760,
+          "iteration": 1
+        },
+        {
+          "congestion": {
+            "estimated_max": 3941,
+            "estimated_mean": 1257,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.4131488309940323,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 36926280,
+          "iteration": 20
+        },
+        {
+          "congestion": {
+            "estimated_max": 3895,
+            "estimated_mean": 1223,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.47725883999373764,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 35936640,
+          "iteration": 40
+        },
+        {
+          "congestion": {
+            "estimated_max": 3762,
+            "estimated_mean": 1189,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.537876589994994,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 34917240,
+          "iteration": 60
+        },
+        {
+          "congestion": {
+            "estimated_max": 3595,
+            "estimated_mean": 1180,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.6156566010031383,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 34667880,
+          "iteration": 80
+        },
+        {
+          "congestion": {
+            "estimated_max": 3545,
+            "estimated_mean": 1168,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.6811745949962642,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 34316160,
+          "iteration": 100
+        },
+        {
+          "congestion": {
+            "estimated_max": 3488,
+            "estimated_mean": 1152,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.7467503419902641,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 33844560,
+          "iteration": 120
+        },
+        {
+          "congestion": {
+            "estimated_max": 3341,
+            "estimated_mean": 1134,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.8204523489985149,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 33325680,
+          "iteration": 140
+        },
+        {
+          "congestion": {
+            "estimated_max": 3271,
+            "estimated_mean": 1117,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.8784690030006459,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 32815920,
+          "iteration": 160
+        },
+        {
+          "congestion": {
+            "estimated_max": 3425,
+            "estimated_mean": 1096,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.9486651000042912,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 32191200,
+          "iteration": 180
+        },
+        {
+          "congestion": {
+            "estimated_max": 3437,
+            "estimated_mean": 1080,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 1.0819761140010087,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 31733040,
+          "iteration": 200
+        },
+        {
+          "congestion": {
+            "estimated_max": 3437,
+            "estimated_mean": 1080,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 1.1355978709907504,
+          "final_legalized": true,
+          "hpwl_2x_dbu": 31733040,
+          "iteration": 200
+        }
+      ],
+      "design": "alu",
+      "initial_final": {
+        "estimated_max_decreased": true,
+        "estimated_mean_decreased": true,
+        "hpwl_decreased": true
+      },
+      "iterations": 200,
+      "pdk": "ihp-sg13g2",
+      "recomputed_final": {
+        "estimated_max": 3437,
+        "estimated_mean": 1080,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 31733040,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 1.1358713959925808
+      },
+      "seed": 23,
+      "sha256": "4a82886faa637808a3bc14ccbc6e90c8a47af0d2583249c1ff7799719e296ed3",
+      "source": "designs/alu/v3/ihp-sg13g2.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.6666666666666666,
+        "valid": true
+      }
+    },
+    {
+      "cells": 952,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 4247,
+            "estimated_mean": 1465,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 3.7012516209942987,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 480260480,
+          "iteration": 0
+        },
+        {
+          "congestion": {
+            "estimated_max": 4247,
+            "estimated_mean": 1465,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 3.759080327989068,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 480260480,
+          "iteration": 1
+        },
+        {
+          "congestion": {
+            "estimated_max": 4203,
+            "estimated_mean": 1455,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 3.8689402289892314,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 477106560,
+          "iteration": 20
+        },
+        {
+          "congestion": {
+            "estimated_max": 4159,
+            "estimated_mean": 1442,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 4.0490820959967095,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 472736320,
+          "iteration": 40
+        },
+        {
+          "congestion": {
+            "estimated_max": 4079,
+            "estimated_mean": 1430,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 4.583472330996301,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 469035840,
+          "iteration": 60
+        },
+        {
+          "congestion": {
+            "estimated_max": 4072,
+            "estimated_mean": 1423,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 4.723340073993313,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 466724160,
+          "iteration": 80
+        },
+        {
+          "congestion": {
+            "estimated_max": 4032,
+            "estimated_mean": 1419,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 4.915921364998212,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 465445120,
+          "iteration": 100
+        },
+        {
+          "congestion": {
+            "estimated_max": 3975,
+            "estimated_mean": 1408,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 5.083128996993764,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 461825280,
+          "iteration": 120
+        },
+        {
+          "congestion": {
+            "estimated_max": 4016,
+            "estimated_mean": 1397,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 5.407448770987685,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 457968000,
+          "iteration": 140
+        },
+        {
+          "congestion": {
+            "estimated_max": 4049,
+            "estimated_mean": 1387,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 5.742877026001224,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 454688640,
+          "iteration": 160
+        },
+        {
+          "congestion": {
+            "estimated_max": 3965,
+            "estimated_mean": 1379,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 5.944123340988881,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 452204480,
+          "iteration": 180
+        },
+        {
+          "congestion": {
+            "estimated_max": 3882,
+            "estimated_mean": 1369,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 6.086144710992812,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 448851200,
+          "iteration": 200
+        },
+        {
+          "congestion": {
+            "estimated_max": 3882,
+            "estimated_mean": 1369,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 6.18659109500004,
+          "final_legalized": true,
+          "hpwl_2x_dbu": 448851200,
+          "iteration": 200
+        }
+      ],
+      "design": "register_file",
+      "initial_final": {
+        "estimated_max_decreased": true,
+        "estimated_mean_decreased": true,
+        "hpwl_decreased": true
+      },
+      "iterations": 200,
+      "pdk": "gf180mcu",
+      "recomputed_final": {
+        "estimated_max": 3882,
+        "estimated_mean": 1369,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 448851200,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 6.187552930001402
+      },
+      "seed": 23,
+      "sha256": "83f8cf3adaebf5d9fe7f3aabdbdc96c08de7b7c9fec42d989186884c9b388826",
+      "source": "designs/register_file/v3/gf180mcu.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.6333258578156538,
+        "valid": true
+      }
+    },
+    {
+      "cells": 952,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 7397,
+            "estimated_mean": 2453,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.47698548100015614,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 287458280,
+          "iteration": 0
+        },
+        {
+          "congestion": {
+            "estimated_max": 7397,
+            "estimated_mean": 2453,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.5535844279947923,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 287458280,
+          "iteration": 1
+        },
+        {
+          "congestion": {
+            "estimated_max": 7290,
+            "estimated_mean": 2431,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 0.9090400639979634,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 284839600,
+          "iteration": 20
+        },
+        {
+          "congestion": {
+            "estimated_max": 7140,
+            "estimated_mean": 2405,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 1.2488005140039604,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 281842320,
+          "iteration": 40
+        },
+        {
+          "congestion": {
+            "estimated_max": 6890,
+            "estimated_mean": 2378,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 1.513406940997811,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 278669880,
+          "iteration": 60
+        },
+        {
+          "congestion": {
+            "estimated_max": 6872,
+            "estimated_mean": 2371,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 1.854555893005454,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 277832360,
+          "iteration": 80
+        },
+        {
+          "congestion": {
+            "estimated_max": 6758,
+            "estimated_mean": 2357,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 2.1819848110026214,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 276210440,
+          "iteration": 100
+        },
+        {
+          "congestion": {
+            "estimated_max": 6638,
+            "estimated_mean": 2344,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 2.3552595189976273,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 274640960,
+          "iteration": 120
+        },
+        {
+          "congestion": {
+            "estimated_max": 6447,
+            "estimated_mean": 2316,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 2.732165327994153,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 271408480,
+          "iteration": 140
+        },
+        {
+          "congestion": {
+            "estimated_max": 6484,
+            "estimated_mean": 2304,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 3.149469683994539,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 270000240,
+          "iteration": 160
+        },
+        {
+          "congestion": {
+            "estimated_max": 6489,
+            "estimated_mean": 2287,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 3.4766997749975417,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 268013000,
+          "iteration": 180
+        },
+        {
+          "congestion": {
+            "estimated_max": 6325,
+            "estimated_mean": 2273,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 3.6979494349943707,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 266328200,
+          "iteration": 200
+        },
+        {
+          "congestion": {
+            "estimated_max": 6325,
+            "estimated_mean": 2273,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 3.865146177005954,
+          "final_legalized": true,
+          "hpwl_2x_dbu": 266328200,
+          "iteration": 200
+        }
+      ],
+      "design": "register_file",
+      "initial_final": {
+        "estimated_max_decreased": true,
+        "estimated_mean_decreased": true,
+        "hpwl_decreased": true
+      },
+      "iterations": 200,
+      "pdk": "sky130",
+      "recomputed_final": {
+        "estimated_max": 6325,
+        "estimated_mean": 2273,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 266328200,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 3.866576846994576
+      },
+      "seed": 23,
+      "sha256": "ec6012f828efdbfa5c5ec2440dacdf473ad1fb8ed6956c8b44064380108c74c1",
+      "source": "designs/register_file/v3/sky130.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.6414141414141414,
+        "valid": true
+      }
+    },
+    {
+      "cells": 1080,
+      "checkpoints": [
+        {
+          "congestion": {
+            "estimated_max": 5686,
+            "estimated_mean": 2031,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 4.323026992002269,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 438629520,
+          "iteration": 0
+        },
+        {
+          "congestion": {
+            "estimated_max": 5686,
+            "estimated_mean": 2031,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 4.433494035009062,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 438629520,
+          "iteration": 1
+        },
+        {
+          "congestion": {
+            "estimated_max": 5629,
+            "estimated_mean": 2026,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 4.586901286005741,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 437587200,
+          "iteration": 20
+        },
+        {
+          "congestion": {
+            "estimated_max": 5542,
+            "estimated_mean": 2016,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 4.904638738007634,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 435445680,
+          "iteration": 40
+        },
+        {
+          "congestion": {
+            "estimated_max": 5461,
+            "estimated_mean": 2003,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 5.254312858000048,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 432699840,
+          "iteration": 60
+        },
+        {
+          "congestion": {
+            "estimated_max": 5420,
+            "estimated_mean": 1987,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 5.497740468999837,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 429112080,
+          "iteration": 80
+        },
+        {
+          "congestion": {
+            "estimated_max": 5359,
+            "estimated_mean": 1978,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 5.836743912004749,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 427201680,
+          "iteration": 100
+        },
+        {
+          "congestion": {
+            "estimated_max": 5328,
+            "estimated_mean": 1968,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 6.021621742998832,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 425004960,
+          "iteration": 120
+        },
+        {
+          "congestion": {
+            "estimated_max": 5307,
+            "estimated_mean": 1952,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 6.210239154010196,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 421590240,
+          "iteration": 140
+        },
+        {
+          "congestion": {
+            "estimated_max": 5197,
+            "estimated_mean": 1938,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 6.385405171007733,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 418536480,
+          "iteration": 160
+        },
+        {
+          "congestion": {
+            "estimated_max": 5186,
+            "estimated_mean": 1936,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 6.552470760012511,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 418308480,
+          "iteration": 180
+        },
+        {
+          "congestion": {
+            "estimated_max": 5171,
+            "estimated_mean": 1929,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 6.89166129300429,
+          "final_legalized": false,
+          "hpwl_2x_dbu": 416584320,
+          "iteration": 200
+        },
+        {
+          "congestion": {
+            "estimated_max": 5171,
+            "estimated_mean": 1929,
+            "fixed_point_scale": 1000000,
+            "method": "pin_bbox_rudy_8x8"
+          },
+          "elapsed_s": 7.1019363020022865,
+          "final_legalized": true,
+          "hpwl_2x_dbu": 416584320,
+          "iteration": 200
+        }
+      ],
+      "design": "register_file",
+      "initial_final": {
+        "estimated_max_decreased": true,
+        "estimated_mean_decreased": true,
+        "hpwl_decreased": true
+      },
+      "iterations": 200,
+      "pdk": "ihp-sg13g2",
+      "recomputed_final": {
+        "estimated_max": 5171,
+        "estimated_mean": 1929,
+        "fixed_point_scale": 1000000,
+        "hpwl_2x_dbu": 416584320,
+        "method": "pin_bbox_rudy_8x8"
+      },
+      "runtime_s": {
+        "placement": 7.103298532005283
+      },
+      "seed": 23,
+      "sha256": "41805bb24ce89e7d3cab976cfb12c30555f53b5913b307052e2b6c161e5cc297",
+      "source": "designs/register_file/v3/ihp-sg13g2.json",
+      "validity": {
+        "duplicate_component": 0,
+        "duplicate_pin": 0,
+        "errors": [],
+        "illegal_macro_size": 0,
+        "non_boundary_pin": 0,
+        "off_grid_pin": 0,
+        "off_site": 0,
+        "outside_die": 0,
+        "outside_die_pin": 0,
+        "overlap": 0,
+        "overlaps": 0,
+        "pin_net_membership": 0,
+        "pin_overlap": 0,
+        "unsupported_orientation": 0,
+        "utilization": 0.6403857061826432,
+        "valid": true
+      }
+    }
+  ],
+  "command": "PYTHONPATH=packages/pijl-silicon/src:src PDK_ROOT=/opt/pdks python -m pijl_silicon.place.evidence.matrix --output packages/pijl-silicon/src/pijl_silicon/place/evidence/seed23_matrix.json --base 0a36e5ccb3e0fcbf5bbd2b9373b8f5dd21ce38b9",
+  "complete": true,
+  "environment": {
+    "python": "3.13.5"
+  },
+  "format": "pijl-silicon-placement-evidence",
+  "iterations": 200,
+  "seed": 23,
+  "started_utc": "2026-12-18T02:31:24.139348+00:00",
+  "summary": {
+    "all_metrics_decreased": 25,
+    "cases": 33,
+    "completed": 33,
+    "errors": 0,
+    "estimated_max_decreased": 25,
+    "estimated_mean_decreased": 25,
+    "failed_cases": [
+      "inverter/gf180mcu",
+      "inverter/sky130",
+      "inverter/ihp-sg13g2",
+      "nand2/gf180mcu",
+      "nand2/sky130",
+      "nand2/ihp-sg13g2",
+      "half_adder/gf180mcu",
+      "half_adder/ihp-sg13g2"
+    ],
+    "hpwl_decreased": 25,
+    "unchanged_or_regressed": [
+      "inverter/gf180mcu",
+      "inverter/sky130",
+      "inverter/ihp-sg13g2",
+      "nand2/gf180mcu",
+      "nand2/sky130",
+      "nand2/ihp-sg13g2",
+      "half_adder/gf180mcu",
+      "half_adder/ihp-sg13g2"
+    ],
+    "valid": 33
+  },
+  "timing_note": "Checkpoint elapsed_s values are observed when the optimizer emits history; runtime is host-dependent and excluded from deterministic placement outputs.",
+  "version": 1
+}

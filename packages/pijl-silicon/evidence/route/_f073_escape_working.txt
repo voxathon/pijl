@@ -1,0 +1,115 @@
+"""Deterministic bounded vertical-first two-net escape search."""
+from __future__ import annotations
+from collections import defaultdict
+from . import Point, RoutedNet, RouteError, Via, _merge_path, _path_geometry, _serialize_tree
+
+
+def _vias(points, layers, models):
+    out = []
+    transitions = sorted({Point(max(a.layer, b.layer), a.x, a.y)
+                          for a, b in zip(points, points[1:]) if a.layer != b.layer})
+    for point in transitions:
+        model = models[(point.layer - 1, point.layer)]
+        out.append(Via(model.name, layers[point.layer - 1].name,
+                       layers[point.layer].name, model.cut, point.x, point.y))
+    return tuple(out)
+
+
+def _candidate(route, port, x, via_layer, direction, joint, route_two,
+               layers, models, unit, die, static, access, counter):
+    if direction == 0:
+        landing = Point(via_layer, x, port.y)
+        segment = [port, Point(1, x, port.y), landing]
+    else:
+        landing = Point(via_layer, x, port.y + direction)
+        segment = [port, Point(1, 0, landing.y), Point(1, x, landing.y), landing]
+    try:
+        tail = route_two(landing, joint, layers, models, unit, die,
+                         static, access, net=route.name)
+        counter["route_two"] += 1
+    except (ValueError, RouteError) as exc:
+        return str(exc)
+    branch = _merge_path(segment, tail)
+    points = _merge_path(branch, list(reversed(branch[:-1])))
+    points = _serialize_tree(list(zip(points, points[1:])), points[0])
+    return RoutedNet(route.name, route.connections, tuple(points),
+                     _vias(points, layers, models))
+
+
+def solve(routes, pair, layers, models, unit, die, static, access,
+          pin_points, route_two, validate, *, max_x=5, max_plans=4):
+    from .negotiate import _track_axes, overuse, path_resources, shapes_for
+    a_name = next(name for name in pair if name != "VPWR")
+    ports = {}
+    for key, values in pin_points.items():
+        if key == ("PIN", "a"):
+            ports[a_name] = values[0]
+        elif key == ("PIN", "VPWR"):
+            ports["VPWR"] = values[0]
+    if len(ports) != 2:
+        raise ValueError("escape requires the retained a and VPWR ports")
+    vertical = next(layer for layer in layers if layer.direction == "VERTICAL")
+    tracks = [x for x in range(round(vertical.offset * unit), die[2] + 1,
+                               round(vertical.pitch * unit)) if x > 0]
+    tracks = tracks[:max_x]
+    plans = [(x, layer, a_stem, v_stem)
+             for x in tracks for layer in (2, 3)
+             for a_stem, v_stem in ((-300, 300), (-300, 0), (300, -300))][:max_plans]
+    counter = {"route_two": 0, "candidates": 0, "strict_attempts": 0,
+               "strict_clean": 0, "records": [], "accepted": None}
+    def score(state):
+        shapes = [shapes_for(box, layers, unit) for net in state.values()
+                  for box in _path_geometry(net, layers, models, unit, die)]
+        counts, pairs = overuse(shapes)
+        axes = _track_axes(layers, unit, die)
+        occupancy = defaultdict(set)
+        for name, net in state.items():
+            for resource in path_resources(net.points, axes):
+                occupancy[resource].add(name)
+        return (len(pairs), sum(counts.values()),
+                sum(max(0, len(users) - 1) for users in occupancy.values()))
+    counter["best"] = score(routes)
+    for x, via_layer, a_stem, v_stem in plans:
+        for order in ((a_name, "VPWR"), ("VPWR", a_name)):
+            state = dict(routes)
+            failure = None
+            for name in order:
+                net = state[name]
+                port = ports[name]
+                joints = sorted(set(net.points), key=lambda p: (
+                    abs(p.x - x) + abs(p.y - port.y), p.layer, p.x, p.y))[:3]
+                made = "no legal attachment"
+                for joint in joints:
+                    made = _candidate(net, port, x, via_layer,
+                                      a_stem if name == a_name else v_stem,
+                                      joint, route_two, layers, models, unit, die,
+                                      static, access, counter)
+                    if not isinstance(made, str):
+                        break
+                if isinstance(made, str):
+                    failure = made
+                    break
+                state[name] = made
+            counter["candidates"] += 1
+            record = {"plan": [x, via_layer, a_stem, v_stem], "order": order}
+            if failure:
+                record.update(status="NO_ROUTE", reason=failure)
+                counter["records"].append(record)
+                continue
+            value = score(state)
+            record.update(status="SCORED", score=value)
+            counter["records"].append(record)
+            if value < counter["best"]:
+                counter["best"] = value
+            if value[0] or value[2]:
+                continue
+            counter["strict_attempts"] += 1
+            try:
+                validate(list(state.values()))
+            except (RouteError, ValueError) as exc:
+                record["strict"] = str(exc)
+                continue
+            counter["strict_clean"] += 1
+            counter["accepted"] = state
+            return counter
+    return counter

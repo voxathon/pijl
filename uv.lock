@@ -2,6 +2,12 @@ version = 1
 revision = 3
 requires-python = ">=3.12"
 
+[manifest]
+members = [
+    "pijl",
+    "pijl-silicon",
+]
+
 [[package]]
 name = "colorama"
 version = "0.4.6"
@@ -104,7 +110,7 @@ wheels = [
 
 [[package]]
 name = "pijl"
-version = "0.4.1"
+version = "0.6.6"
 source = { editable = "." }
 dependencies = [
     { name = "numpy" },
@@ -113,21 +119,43 @@ dependencies = [
     { name = "scipy" },
 ]
 
+[package.optional-dependencies]
+silicon = [
+    { name = "pijl-silicon" },
+]
+
 [package.dev-dependencies]
 dev = [
+    { name = "pijl-silicon" },
     { name = "pytest" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "numpy", specifier = ">=2.5.3" },
+    { name = "pijl-silicon", marker = "extra == 'silicon'", editable = "packages/pijl-silicon" },
     { name = "pyglet", specifier = ">=2.1.16" },
     { name = "ruff", specifier = ">=0.16.9" },
     { name = "scipy", specifier = ">=1.17.0" },
 ]
+provides-extras = ["silicon"]
 
 [package.metadata.requires-dev]
-dev = [{ name = "pytest", specifier = ">=9.1.1" }]
+dev = [
+    { name = "pijl-silicon", editable = "packages/pijl-silicon" },
+    { name = "pytest", specifier = ">=9.1.1" },
+]
+
+[[package]]
+name = "pijl-silicon"
+version = "0.1.0"
+source = { editable = "packages/pijl-silicon" }
+dependencies = [
+    { name = "numpy" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "numpy", specifier = ">=2.5.3" }]
 
 [[package]]
 name = "pluggy"

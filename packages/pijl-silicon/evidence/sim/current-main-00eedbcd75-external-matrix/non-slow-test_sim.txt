@@ -1,0 +1,9 @@
+warning: `VIRTUAL_ENV=/home/agent/.venvs/gek` does not match the project environment path `/tmp/pijl-sim-venv` and will be ignored; use `--active` to target the active environment instead
+Using CPython 3.13.5 interpreter at: /usr/bin/python3.13
+Creating virtual environment at: /tmp/pijl-sim-venv
+warning: Failed to hardlink files; falling back to full copy. This may lead to degraded performance.
+         If the cache and target directories are on different filesystems, hardlinking may not be supported.
+         If this is intentional, set `export UV_LINK_MODE=copy` or use `--link-mode=copy` to suppress this warning.
+Installed 11 packages in 571ms
+...................................................................      [100%]
+67 passed, 64 deselected in 120.64s (0:02:00)

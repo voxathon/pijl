@@ -1,0 +1,222 @@
+{
+  "design": "inverter",
+  "layers": [
+    {
+      "direction": "HORIZONTAL",
+      "index": 0,
+      "name": "Metal1",
+      "offset_um": 0.0,
+      "pitch_um": 0.56,
+      "spacing_um": 0.23,
+      "width_um": 0.23
+    },
+    {
+      "direction": "VERTICAL",
+      "index": 1,
+      "name": "Metal2",
+      "offset_um": 0.0,
+      "pitch_um": 0.56,
+      "spacing_um": 0.28,
+      "width_um": 0.28
+    },
+    {
+      "direction": "HORIZONTAL",
+      "index": 2,
+      "name": "Metal3",
+      "offset_um": 0.0,
+      "pitch_um": 4.0,
+      "spacing_um": 1.8,
+      "width_um": 2.2
+    }
+  ],
+  "metrics": {
+    "drc": {
+      "agree": null,
+      "oracle": null,
+      "ours": null
+    },
+    "gds_output": "inverter.gds",
+    "lvs": {
+      "pass": null
+    },
+    "routed_nets": 2,
+    "routing_algorithm": "obstruction-aware-gridded-astar-v2",
+    "unrouted_nets": 0,
+    "via_count": 0,
+    "wirelength_dbu": 8965,
+    "wirelength_um": 4.4825
+  },
+  "nets": [
+    {
+      "connections": [
+        [
+          "PIN",
+          "a"
+        ],
+        [
+          "inverter/3",
+          "I"
+        ]
+      ],
+      "name": "__port/inverter/1/0",
+      "points": [
+        {
+          "layer": "Metal1",
+          "x": 0,
+          "y": 11200
+        },
+        {
+          "layer": "Metal1",
+          "x": 2865,
+          "y": 11200
+        }
+      ],
+      "vias": []
+    },
+    {
+      "connections": [
+        [
+          "PIN",
+          "y"
+        ],
+        [
+          "inverter/3",
+          "ZN"
+        ]
+      ],
+      "name": "__port/inverter/2/0",
+      "points": [
+        {
+          "layer": "Metal1",
+          "x": 10080,
+          "y": 12320
+        },
+        {
+          "layer": "Metal1",
+          "x": 3980,
+          "y": 12320
+        }
+      ],
+      "vias": []
+    }
+  ],
+  "pdk": "gf180mcu",
+  "physical_pins": [
+    {
+      "box": [
+        1120,
+        15080,
+        5600,
+        16280
+      ],
+      "instance": "inverter/3",
+      "layer": "Metal1",
+      "net": "VDD",
+      "pin": "VDD",
+      "point": {
+        "x": 3360,
+        "y": 15680
+      },
+      "scope": "instance",
+      "source": "placed_lef_port_rect",
+      "vertex": "inverter/3/VDD:Metal1:0"
+    },
+    {
+      "box": [
+        1810,
+        12900,
+        2270,
+        15080
+      ],
+      "instance": "inverter/3",
+      "layer": "Metal1",
+      "net": "VDD",
+      "pin": "VDD",
+      "point": {
+        "x": 2040,
+        "y": 13990
+      },
+      "scope": "instance",
+      "source": "placed_lef_port_rect",
+      "vertex": "inverter/3/VDD:Metal1:1"
+    },
+    {
+      "box": [
+        260,
+        11360,
+        6460,
+        16540
+      ],
+      "instance": "inverter/3",
+      "layer": "Nwell",
+      "net": "VNW",
+      "pin": "VNW",
+      "point": {
+        "x": 3360,
+        "y": 13950
+      },
+      "scope": "instance",
+      "source": "placed_lef_port_rect",
+      "vertex": "inverter/3/VNW:Nwell:0"
+    },
+    {
+      "box": [
+        260,
+        6980,
+        6460,
+        11360
+      ],
+      "instance": "inverter/3",
+      "layer": "Pwell",
+      "net": "VPW",
+      "pin": "VPW",
+      "point": {
+        "x": 3360,
+        "y": 9170
+      },
+      "scope": "instance",
+      "source": "placed_lef_port_rect",
+      "vertex": "inverter/3/VPW:Pwell:0"
+    },
+    {
+      "box": [
+        1610,
+        8440,
+        2070,
+        10160
+      ],
+      "instance": "inverter/3",
+      "layer": "Metal1",
+      "net": "VSS",
+      "pin": "VSS",
+      "point": {
+        "x": 1840,
+        "y": 9300
+      },
+      "scope": "instance",
+      "source": "placed_lef_port_rect",
+      "vertex": "inverter/3/VSS:Metal1:0"
+    },
+    {
+      "box": [
+        1120,
+        7240,
+        5600,
+        8440
+      ],
+      "instance": "inverter/3",
+      "layer": "Metal1",
+      "net": "VSS",
+      "pin": "VSS",
+      "point": {
+        "x": 3360,
+        "y": 7840
+      },
+      "scope": "instance",
+      "source": "placed_lef_port_rect",
+      "vertex": "inverter/3/VSS:Metal1:1"
+    }
+  ],
+  "seed": 0,
+  "units_per_micron": 2000
+}

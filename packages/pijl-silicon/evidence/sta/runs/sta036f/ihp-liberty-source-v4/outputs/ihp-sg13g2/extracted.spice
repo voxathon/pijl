@@ -1,0 +1,8 @@
+* pijl-silicon deterministic GDS extraction: nand2
+* PDK: ihp-sg13g2; coordinates: integer nm
+.subckt nand2 VSS VDD y b a
+XM0 __net_2 b VSS VSS sg13_lv_nmos ad=0.1406p pd=1.12u as=0.2516p ps=2.16u w=0.74u l=0.13u
+XM1 y b VDD VDD sg13_lv_pmos ad=0.2128p pd=1.5u as=0.3808p ps=2.92u w=1.12u l=0.13u
+XM2 __net_2 a y VSS sg13_lv_nmos ad=0.1406p pd=1.12u as=0.2516p ps=2.16u w=0.74u l=0.13u
+XM3 y a VDD VDD sg13_lv_pmos ad=0.2128p pd=1.5u as=0.3808p ps=2.92u w=1.12u l=0.13u
+.ends

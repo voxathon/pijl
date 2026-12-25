@@ -1,0 +1,7 @@
+{"event": "input", "state": "baseline_iter2.pkl", "ledger": {"iteration": 2, "overuse": 8, "conflict_pairs": 4, "resource_overuse": 0, "history_resources": 0, "physical_history_resources": 4, "history_factor": 3.0, "present_factor": 1.4}, "neighborhood": ["__port/half_adder/1/0", "__port/half_adder/2/0", "VPWR"]}
+{"event": "baseline", "overuse": 8, "pairs": 4, "resource_overuse": 0, "elapsed_s": 7.307948631001636, "conflicts": [{"a_net": "__port/half_adder/1/0", "b_net": "VPWR", "a_key": "(1, '', (0, 7680, 140, 10720))", "b_key": "(1, '', (0, 10740, 1520, 11020))"}, {"a_net": "__port/half_adder/1/0", "b_net": "VPWR", "a_key": "(1, '', (0, 7680, 140, 10720))", "b_key": "(1, '', (0, 10740, 1520, 11020))"}, {"a_net": "__port/half_adder/1/0", "b_net": "VPWR", "a_key": "(1, '', (0, 7680, 140, 10720))", "b_key": "(1, '', (0, 10740, 1520, 11020))"}, {"a_net": "__port/half_adder/1/0", "b_net": "VPWR", "a_key": "(1, '', (0, 7680, 140, 10720))", "b_key": "(1, '', (0, 10740, 1520, 11020))"}]}
+{"event": "third-net-b-before-a-final", "status": "FAIL", "error": "explicit routing order does not match DEF nets", "elapsed_s": 9.945261510962155}
+{"event": "third-net-b-before-a-timing", "seconds": 2.6366392099880613}
+{"event": "pair-control-a-before-b-final", "status": "FAIL", "error": "explicit routing order does not match DEF nets", "elapsed_s": 11.484975086990744}
+{"event": "pair-control-a-before-b-timing", "seconds": 1.5396553939790465}
+{"event": "complete", "elapsed_s": 11.485073835996445}

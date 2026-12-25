@@ -1,0 +1,247 @@
+{
+  "append_only_of": "ihp-sg13g2-v2-topmetal",
+  "batch": "ihp-sg13g2-v2-top-metal-fill",
+  "family_counts": {
+    "ihp-sg13g2": 6
+  },
+  "fixture_count": 6,
+  "fixtures": [
+    {
+      "description": "TopMetal1 fill is 4000 nm wide; minimum width is 5000 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_TM1FIL_A_WIDTH_V2_TOPMETALFILL",
+      "gds": "ihp_tm1fil_a_width_v2_topmetalfill.gds",
+      "gds_identities": [
+        [
+          126,
+          22
+        ]
+      ],
+      "gds_sha256": "73ae1bf0c56919c8172347e91e4ccc32410a1ca8d784e11aa22cc5ff61be5656",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            4000,
+            10000
+          ],
+          "layer": "m6fill"
+        }
+      ],
+      "rule": "TM1Fil.a",
+      "source_rule": "TM1Fil.a",
+      "top": "ihp_tm1fil_a_width_v2_topmetalfill",
+      "version": 2
+    },
+    {
+      "description": "Two legal TopMetal1 fill rectangles are 2000 nm apart; minimum spacing is 3000 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_TM1FIL_B_SPACING_V2_TOPMETALFILL",
+      "gds": "ihp_tm1fil_b_spacing_v2_topmetalfill.gds",
+      "gds_identities": [
+        [
+          126,
+          22
+        ],
+        [
+          126,
+          22
+        ]
+      ],
+      "gds_sha256": "0408ca2626c96dbd890d202f72c66d13aef7886561cefb7b765fcb7d79cb53e8",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            6000,
+            10000
+          ],
+          "layer": "m6fill"
+        },
+        {
+          "box_nm": [
+            8000,
+            0,
+            14000,
+            10000
+          ],
+          "layer": "m6fill"
+        }
+      ],
+      "rule": "TM1Fil.b",
+      "source_rule": "TM1Fil.b",
+      "top": "ihp_tm1fil_b_spacing_v2_topmetalfill",
+      "version": 2
+    },
+    {
+      "description": "Legal TopMetal1 fill is 2000 nm from legal TopMetal1; minimum spacing is 3000 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_TM1FIL_C_SPACING_V2_TOPMETALFILL",
+      "gds": "ihp_tm1fil_c_spacing_v2_topmetalfill.gds",
+      "gds_identities": [
+        [
+          126,
+          22
+        ],
+        [
+          126,
+          0
+        ]
+      ],
+      "gds_sha256": "530711d5e02c96b477248a65785b0afcbe8765f234ddbbfe4de3bd43e7eb01ac",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            6000,
+            10000
+          ],
+          "layer": "m6fill"
+        },
+        {
+          "box_nm": [
+            8000,
+            0,
+            10000,
+            10000
+          ],
+          "layer": "m6"
+        }
+      ],
+      "rule": "TM1Fil.c",
+      "source_rule": "TM1Fil.c",
+      "top": "ihp_tm1fil_c_spacing_v2_topmetalfill",
+      "version": 2
+    },
+    {
+      "description": "TopMetal2 fill is 4000 nm wide; minimum width is 5000 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_TM2FIL_A_WIDTH_V2_TOPMETALFILL",
+      "gds": "ihp_tm2fil_a_width_v2_topmetalfill.gds",
+      "gds_identities": [
+        [
+          134,
+          22
+        ]
+      ],
+      "gds_sha256": "ae085a7fdfa3494cb21247ac89e0e95f5cb7a77a29eb8bccb835803f141747db",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            4000,
+            10000
+          ],
+          "layer": "m7fill"
+        }
+      ],
+      "rule": "TM2Fil.a",
+      "source_rule": "TM2Fil.a",
+      "top": "ihp_tm2fil_a_width_v2_topmetalfill",
+      "version": 2
+    },
+    {
+      "description": "Two legal TopMetal2 fill rectangles are 2000 nm apart; minimum spacing is 3000 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_TM2FIL_B_SPACING_V2_TOPMETALFILL",
+      "gds": "ihp_tm2fil_b_spacing_v2_topmetalfill.gds",
+      "gds_identities": [
+        [
+          134,
+          22
+        ],
+        [
+          134,
+          22
+        ]
+      ],
+      "gds_sha256": "540e9993f8786c39f520bcb15a13f1fd98113a0c5e4b9afee329cea2c9cf5acd",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            6000,
+            10000
+          ],
+          "layer": "m7fill"
+        },
+        {
+          "box_nm": [
+            8000,
+            0,
+            14000,
+            10000
+          ],
+          "layer": "m7fill"
+        }
+      ],
+      "rule": "TM2Fil.b",
+      "source_rule": "TM2Fil.b",
+      "top": "ihp_tm2fil_b_spacing_v2_topmetalfill",
+      "version": 2
+    },
+    {
+      "description": "Legal TopMetal2 fill is 2000 nm from legal TopMetal2; minimum spacing is 3000 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_TM2FIL_C_SPACING_V2_TOPMETALFILL",
+      "gds": "ihp_tm2fil_c_spacing_v2_topmetalfill.gds",
+      "gds_identities": [
+        [
+          134,
+          22
+        ],
+        [
+          134,
+          0
+        ]
+      ],
+      "gds_sha256": "dc7081baeaf9ec8778762fec4ccfb860e33a3d422e47172e1eb535e34bdb15dd",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            6000,
+            10000
+          ],
+          "layer": "m7fill"
+        },
+        {
+          "box_nm": [
+            8000,
+            0,
+            10000,
+            10000
+          ],
+          "layer": "m7"
+        }
+      ],
+      "rule": "TM2Fil.c",
+      "source_rule": "TM2Fil.c",
+      "top": "ihp_tm2fil_c_spacing_v2_topmetalfill",
+      "version": 2
+    }
+  ],
+  "generator": "designs/drc_negative/ihp_sg13g2_v2/topmetalfill/generate_ihp_sg13g2_v2_topmetalfill.py",
+  "grid": {
+    "coordinate_unit": "nm",
+    "dbu_per_um": 1000,
+    "integer_coordinates": true
+  },
+  "policy": {
+    "acceptance": "fresh pijl and fresh Magic have exactly the same nonzero source-rule records and integer-nm boxes, and no other rule class",
+    "evidence_only": true,
+    "geometry_changes_require_new_version": true,
+    "magic_observation": "fresh sequential bounded Magic slot 2",
+    "magic_style": "drc(full)",
+    "magic_variant": "ihp-sg13g2",
+    "one_intended_rule_per_fixture": true,
+    "proctor_signoff": false
+  },
+  "schema": "pijl-silicon-drc-negative-manifest/1"
+}

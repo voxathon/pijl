@@ -1,0 +1,610 @@
+{
+  "deck": {
+    "gf180mcu.py_sha256": "68c61988582e6099711fd73ba23b275294c11c715fcdf3871d1ff5e66c216de1",
+    "name": "gf180mcuD.magic.core"
+  },
+  "evidence_only": true,
+  "family": "gf180mcu",
+  "fixture_count": 8,
+  "fixtures": [
+    {
+      "family": "gf180mcu",
+      "fixture_id": "GF180_NW_1A_WIDTH_V1",
+      "gds": "gf180_nw_1a_width_v1.gds",
+      "gds_sha256": "7b8a25b2ea06f88a3d563ed776a7aeebb879bd1ea5abbaec5f99374168ff0c20",
+      "intended_magic_source_rule": "NW.1a",
+      "intended_pijl_rule": "NW.1a",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 160 400",
+        "gds_sha256": "7b8a25b2ea06f88a3d563ed776a7aeebb879bd1ea5abbaec5f99374168ff0c20",
+        "loaded_cell": "gf180_nw_1a_width_v1",
+        "log": "evidence/drc_negative/logs/gf180mcu-v1/gf180_nw_1a_width_v1.magic.log",
+        "log_sha256": "b964f62851e967c9d1a61ecef437c6b8f67ad01c1793498323cb65865ea42950",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-100000 -100000 100160 100400",
+        "returncode": 0,
+        "technology": "gf180mcuA",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "800",
+              "0",
+              "860",
+              "2000"
+            ],
+            "internal_box": [
+              160,
+              0,
+              172,
+              400
+            ],
+            "message": "N-well width < 172 (NW.1a)",
+            "reason_id": "NW.1a"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "NW.1a": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "NW.1a": 1
+        },
+        "error": null,
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              0,
+              0,
+              800,
+              2000
+            ],
+            "kind": "width",
+            "layers": [
+              "nwell"
+            ],
+            "limit": 860,
+            "message": "N-well width < %d (NW.1a)",
+            "rule": "NW.1a",
+            "value": 800
+          }
+        ]
+      }
+    },
+    {
+      "family": "gf180mcu",
+      "fixture_id": "GF180_NW_2A_SPACING_V1",
+      "gds": "gf180_nw_2a_spacing_v1.gds",
+      "gds_sha256": "22cfbd7c3f840497e88b4b85bfc3df0cafd343dbe1f7de0ad1d57f597f5f4ec1",
+      "intended_magic_source_rule": "NW.2a",
+      "intended_pijl_rule": "NW.2a",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 500 400",
+        "gds_sha256": "22cfbd7c3f840497e88b4b85bfc3df0cafd343dbe1f7de0ad1d57f597f5f4ec1",
+        "loaded_cell": "gf180_nw_2a_spacing_v1",
+        "log": "evidence/drc_negative/logs/gf180mcu-v1/gf180_nw_2a_spacing_v1.magic.log",
+        "log_sha256": "94c601dbab2071f25e4dfb88003f3105673e86333b9265072f4cc017bb4316cc",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-100000 -100000 100500 100400",
+        "returncode": 0,
+        "technology": "gf180mcuA",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "1500",
+              "0",
+              "1600",
+              "2000"
+            ],
+            "internal_box": [
+              300,
+              0,
+              320,
+              400
+            ],
+            "message": "N-well spacing < 120 (NW.2a)",
+            "reason_id": "NW.2a"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "NW.2a": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "NW.2a": 1
+        },
+        "error": null,
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              0,
+              0,
+              2500,
+              2000
+            ],
+            "kind": "spacing",
+            "layers": [
+              "nwell",
+              "nwell"
+            ],
+            "limit": 600,
+            "message": "N-well spacing < %d (NW.2a)",
+            "rule": "NW.2a",
+            "value": 500
+          }
+        ]
+      }
+    },
+    {
+      "family": "gf180mcu",
+      "fixture_id": "GF180_PL_1_WIDTH_V1",
+      "gds": "gf180_pl_1_width_v1.gds",
+      "gds_sha256": "c0b557821d276e51ffbf12ddab50f0721420c9e8ed1d6d094a7655807d93b04d",
+      "intended_magic_source_rule": "PL.1",
+      "intended_pijl_rule": "PL.1",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 32 400",
+        "gds_sha256": "c0b557821d276e51ffbf12ddab50f0721420c9e8ed1d6d094a7655807d93b04d",
+        "loaded_cell": "gf180_pl_1_width_v1",
+        "log": "evidence/drc_negative/logs/gf180mcu-v1/gf180_pl_1_width_v1.magic.log",
+        "log_sha256": "3d4fa3eef90fc3d09e0638debd9b92b95570be2ae6122dd870414ae0c133c412",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-100000 -100000 100032 100400",
+        "returncode": 0,
+        "technology": "gf180mcuA",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "160",
+              "0",
+              "180",
+              "2000"
+            ],
+            "internal_box": [
+              32,
+              0,
+              36,
+              400
+            ],
+            "message": "Poly width < 36 (PL.1)",
+            "reason_id": "PL.1"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "PL.1": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "PL.1": 1
+        },
+        "error": null,
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              0,
+              0,
+              160,
+              2000
+            ],
+            "kind": "width",
+            "layers": [
+              "poly"
+            ],
+            "limit": 180,
+            "message": "Poly width < %d (PL.1)",
+            "rule": "PL.1",
+            "value": 160
+          }
+        ]
+      }
+    },
+    {
+      "family": "gf180mcu",
+      "fixture_id": "GF180_PL_3A_SPACING_V1",
+      "gds": "gf180_pl_3a_spacing_v1.gds",
+      "gds_sha256": "e02034b712ba89cdcfa7eecc68b39cedcb3775ef7b2eabe974d35e1c42d21d3e",
+      "intended_magic_source_rule": "PL.3a",
+      "intended_pijl_rule": "PL.3a",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 160 400",
+        "gds_sha256": "e02034b712ba89cdcfa7eecc68b39cedcb3775ef7b2eabe974d35e1c42d21d3e",
+        "loaded_cell": "gf180_pl_3a_spacing_v1",
+        "log": "evidence/drc_negative/logs/gf180mcu-v1/gf180_pl_3a_spacing_v1.magic.log",
+        "log_sha256": "84c533743f1e8ad43131f422a6c0b57e80e336c18bab1beb4aa299131d11efc0",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-100000 -100000 100160 100400",
+        "returncode": 0,
+        "technology": "gf180mcuA",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "500",
+              "0",
+              "540",
+              "2000"
+            ],
+            "internal_box": [
+              100,
+              0,
+              108,
+              400
+            ],
+            "message": "Poly spacing < 48 (PL.3a)",
+            "reason_id": "PL.3a"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "PL.3a": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "PL.3a": 1
+        },
+        "error": null,
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              0,
+              0,
+              800,
+              2000
+            ],
+            "kind": "spacing",
+            "layers": [
+              "poly",
+              "poly"
+            ],
+            "limit": 240,
+            "message": "Poly spacing < %d (PL.3a)",
+            "rule": "PL.3a",
+            "value": 200
+          }
+        ]
+      }
+    },
+    {
+      "family": "gf180mcu",
+      "fixture_id": "GF180_M1_1_WIDTH_V1",
+      "gds": "gf180_m1_1_width_v1.gds",
+      "gds_sha256": "743d801351ef59a49b9f0fef41273159ffe7fba0426b75bce4ae7b7709603b4e",
+      "intended_magic_source_rule": "M1.1",
+      "intended_pijl_rule": "M1.1",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 40 200",
+        "gds_sha256": "743d801351ef59a49b9f0fef41273159ffe7fba0426b75bce4ae7b7709603b4e",
+        "loaded_cell": "gf180_m1_1_width_v1",
+        "log": "evidence/drc_negative/logs/gf180mcu-v1/gf180_m1_1_width_v1.magic.log",
+        "log_sha256": "a660588529c2d55c31103896446c5ade546c0f14f4241e06fdadc72328603667",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-100000 -100000 100040 100200",
+        "returncode": 0,
+        "technology": "gf180mcuA",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "200",
+              "0",
+              "230",
+              "1000"
+            ],
+            "internal_box": [
+              40,
+              0,
+              46,
+              200
+            ],
+            "message": "Metal1 width < 46 (M1.1)",
+            "reason_id": "M1.1"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "M1.1": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "M1.1": 1
+        },
+        "error": null,
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              0,
+              0,
+              200,
+              1000
+            ],
+            "kind": "width",
+            "layers": [
+              "m1"
+            ],
+            "limit": 230,
+            "message": "Metal1 width < %d (M1.1)",
+            "rule": "M1.1",
+            "value": 200
+          }
+        ]
+      }
+    },
+    {
+      "family": "gf180mcu",
+      "fixture_id": "GF180_M1_2A_SPACING_V1",
+      "gds": "gf180_m1_2a_spacing_v1.gds",
+      "gds_sha256": "6f3a0c7ac66b1a7aa3e26a2122cf4982d5411b0a4c0a10b319056e5b42926b3b",
+      "intended_magic_source_rule": "M1.2a",
+      "intended_pijl_rule": "M1.2",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 240 100",
+        "gds_sha256": "6f3a0c7ac66b1a7aa3e26a2122cf4982d5411b0a4c0a10b319056e5b42926b3b",
+        "loaded_cell": "gf180_m1_2a_spacing_v1",
+        "log": "evidence/drc_negative/logs/gf180mcu-v1/gf180_m1_2a_spacing_v1.magic.log",
+        "log_sha256": "8bf2f340c9d2e543d0b7ccdcb4dd3a014e910420d0088737e93ddc960a36a083",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-100000 -100000 100240 100100",
+        "returncode": 0,
+        "technology": "gf180mcuA",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "700",
+              "0",
+              "730",
+              "500"
+            ],
+            "internal_box": [
+              140,
+              0,
+              146,
+              100
+            ],
+            "message": "Metal1 spacing < 46 (M1.2a)",
+            "reason_id": "M1.2a"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "M1.2a": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "M1.2": 1
+        },
+        "error": null,
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              0,
+              0,
+              1200,
+              500
+            ],
+            "kind": "spacing",
+            "layers": [
+              "m1",
+              "m1"
+            ],
+            "limit": 230,
+            "message": "Metal1 spacing < %d (M1.2a)",
+            "rule": "M1.2",
+            "value": 200
+          }
+        ]
+      }
+    },
+    {
+      "family": "gf180mcu",
+      "fixture_id": "GF180_M2_1_WIDTH_V1",
+      "gds": "gf180_m2_1_width_v1.gds",
+      "gds_sha256": "c1707d19aa10a02126771e50afd9d7a01485d23b748c5a3ee439d6d4700d8e39",
+      "intended_magic_source_rule": "M2.1",
+      "intended_pijl_rule": "M2.1",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 48 200",
+        "gds_sha256": "c1707d19aa10a02126771e50afd9d7a01485d23b748c5a3ee439d6d4700d8e39",
+        "loaded_cell": "gf180_m2_1_width_v1",
+        "log": "evidence/drc_negative/logs/gf180mcu-v1/gf180_m2_1_width_v1.magic.log",
+        "log_sha256": "b07721f22cc31c90f47b7cb4855c113d030341caf7a2de86e8eeeb7705d333c1",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-100000 -100000 100048 100200",
+        "returncode": 0,
+        "technology": "gf180mcuA",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "240",
+              "0",
+              "280",
+              "1000"
+            ],
+            "internal_box": [
+              48,
+              0,
+              56,
+              200
+            ],
+            "message": "Metal2 width < 56 (M2.1)",
+            "reason_id": "M2.1"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "M2.1": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "M2.1": 1
+        },
+        "error": null,
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              0,
+              0,
+              240,
+              1000
+            ],
+            "kind": "width",
+            "layers": [
+              "m2"
+            ],
+            "limit": 280,
+            "message": "Metal2 width < %d (M2.1)",
+            "rule": "M2.1",
+            "value": 240
+          }
+        ]
+      }
+    },
+    {
+      "family": "gf180mcu",
+      "fixture_id": "GF180_M2_2A_SPACING_V1",
+      "gds": "gf180_m2_2a_spacing_v1.gds",
+      "gds_sha256": "fe417aa9b6f07f4df3126ca2ce40142a8757c17580a62de62457da02ece49bfe",
+      "intended_magic_source_rule": "M2.2a",
+      "intended_pijl_rule": "M2.2",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 248 100",
+        "gds_sha256": "fe417aa9b6f07f4df3126ca2ce40142a8757c17580a62de62457da02ece49bfe",
+        "loaded_cell": "gf180_m2_2a_spacing_v1",
+        "log": "evidence/drc_negative/logs/gf180mcu-v1/gf180_m2_2a_spacing_v1.magic.log",
+        "log_sha256": "09477726769ec06f536f5a490c51a772c8ee280cf20a6efe6724c5d3fe3dbd95",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-100000 -100000 100248 100100",
+        "returncode": 0,
+        "technology": "gf180mcuA",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "740",
+              "0",
+              "780",
+              "500"
+            ],
+            "internal_box": [
+              148,
+              0,
+              156,
+              100
+            ],
+            "message": "Metal2 spacing < 56 (M2.2a)",
+            "reason_id": "M2.2a"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "M2.2a": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "M2.2": 1
+        },
+        "error": null,
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              0,
+              0,
+              1240,
+              500
+            ],
+            "kind": "spacing",
+            "layers": [
+              "m2",
+              "m2"
+            ],
+            "limit": 280,
+            "message": "Metal2 spacing < %d (M2.2a)",
+            "rule": "M2.2",
+            "value": 240
+          }
+        ]
+      }
+    }
+  ],
+  "installed_pdk": {
+    "family": "gf180mcu",
+    "lock_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+    "magic_drc_sha256": "7a09c56d780b8d838e6832317637e28e5cf751a226f3f9fd4588ea61d4919cee",
+    "magic_tech_sha256": "17a61a4763e8051f2c4f92d39ec553a8c8b7045310cc68a8f1d2d0dd966f8ce8",
+    "variant": "gf180mcuA"
+  },
+  "passed": true,
+  "pdk_root": "/opt/pdks",
+  "proctor_signoff": false,
+  "schema": "pijl-silicon-drc-negative-evidence/1"
+}

@@ -1,0 +1,65 @@
+* Extracted ihp-sg13g2 selected single-input path; no candidate fitting.
+.temp 25
+.include /opt/pdks/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib
+.lib /opt/pdks/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib mos_tt
+.include evidence/sta/runs/sta036f/liberty-thresholds-v2/outputs/ihp-sg13g2/extracted.spice
+V_vdd vdd 0 1.2
+V_vnb vnb 0 0
+V_vnw vnw 0 1.2
+V_vpb vpb 0 1.2
+V_vpw vpw 0 0
+V_vss vss 0 0
+C_n0 n0 0 1.2183632000000002e-17
+C_n1 n1 0 8.2944255999999991e-17
+C_n2 n2 0 7.0760623999999994e-17
+C_n3 n3 0 6.7009840000000007e-17
+C_n4 n4 0 6.7009840000000007e-17
+R_ALL___port_nand2_3_0_0 n0 n1 0.30249999999999999
+R_ALL___port_nand2_3_0_1 n1 n2 1.0450000000000002
+R_ALL___port_nand2_3_0_2 n3 n4 0.7215999999999998
+R_ALL___port_nand2_3_0_3 n2 n3 9
+R_ALL___port_nand2_3_0_4 n4 n5 9
+C_n6 n6 0 3.0069872000000008e-17
+C_n7 n7 0 5.5901124000000006e-17
+C_n8 n8 0 5.9080089000000004e-17
+C_n9 n9 0 3.3248837000000006e-17
+R_ALL___port_nand2_2_0_0 n6 n7 0.38500000000000006
+R_ALL___port_nand2_2_0_1 n7 n8 0.31624999999999998
+R_ALL___port_nand2_2_0_2 n8 n9 0.43656249999999996
+C_n10 n10 0 1.0563080000000001e-16
+C_n11 n11 0 1.9673680000000003e-16
+C_n12 n12 0 9.110600000000002e-17
+C_n13 n13 0 1.0655512000000003e-16
+C_n14 n14 0 1.0655512000000003e-16
+C_n15 n15 0 1.3327323000000003e-17
+C_n16 n16 0 1.3327323000000003e-17
+R_ALL___port_nand2_1_0_0 n10 n11 3.4375
+R_ALL___port_nand2_1_0_1 n11 n12 1.375
+R_ALL___port_nand2_1_0_2 n13 n14 1.1967999999999999
+R_ALL___port_nand2_1_0_3 n15 n16 0.1134375
+R_ALL___port_nand2_1_0_4 n12 n13 9
+R_ALL___port_nand2_1_0_5 n14 n15 9
+VIN n10 0 PWL(0 0 1e-10 0 1.4650000000000001e-10 1.2 1.0000000000000001e-09 1.2 1.0465000000000001e-09 0 2n 0)
+VSTATIC_b n6 0 1.2
+XDUT vss vdd n0 n6 n10 nand2
+CLOAD_y n0 0 1.0000000000000001e-15
+C_COUPLE_0 n3 n13 1.3502800658978587e-17
+C_COUPLE_1 n6 n10 8.7406844106463884e-18
+C_COUPLE_2 n6 n11 6.1819439108720701e-18
+C_COUPLE_3 n7 n11 1.9963525835866266e-18
+C_COUPLE_4 n7 n15 3.7747126436781615e-18
+C_COUPLE_5 n8 n11 7.923024316109423e-18
+C_COUPLE_6 n8 n15 6.1878869448183047e-18
+.control
+set wr_singlescale
+set wr_vecnames
+pre_osdi /opt/ihp-osdi/psp103.osdi
+pre_osdi /opt/ihp-osdi/psp103_nqs.osdi
+pre_osdi /opt/ihp-osdi/r3_cmc.osdi
+pre_osdi /opt/ihp-osdi/mosvar.osdi
+pre_osdi /opt/ihp-osdi/cap_cmomi.osdi
+pre_osdi /opt/ihp-osdi/cap_cmomf.osdi
+tran 0.05p 2n 0 0.05p
+wrdata evidence/sta/runs/sta036f/liberty-thresholds-v2/outputs/ihp-sg13g2/wave.dat v(n10) v(n16) v(n5) v(n0)
+.endc
+.end

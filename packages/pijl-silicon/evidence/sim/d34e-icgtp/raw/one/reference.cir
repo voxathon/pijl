@@ -1,0 +1,26 @@
+* independent ngspice gf180mcu gf180mcu_fd_sc_mcu7t5v0__icgtp_1 persistent transient observations
+* ordinary operating-point initialization; no uic or supplied .ic
+* settled logic samples only, not delay or waveform agreement
+.include /opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/ngspice/design.ngspice
+.lib /opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/ngspice/sm141064.ngspice typical
+.include /opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice
+XDUT CLK E TE Q VDD VNW VPW VSS gf180mcu_fd_sc_mcu7t5v0__icgtp_1
+VVDD VDD 0 1.8
+VVNW VNW 0 1.8
+VVPW VPW 0 0
+VVSS VSS 0 0
+VCLK CLK 0 PWL(0 1.8 9.9999999999999995e-08 1.8)
+VE E 0 PWL(0 0 9.9999999999999995e-08 0)
+VTE TE 0 PWL(0 0 9.9999999999999995e-08 0)
+.tran 5.0000000000000001e-09 9.9999999999999995e-08 0 5.0000000000000001e-09
+.ic v(xdut.net53)=1.8
+.control
+set noaskquit
+run
+meas tran M0 FIND v(Q) AT=8e-8
+meas tran M1 FIND v(xdut.net53) AT=8e-8
+meas tran M2 FIND v(xdut.QD) AT=8e-8
+meas tran M3 FIND v(xdut.d3) AT=8e-8
+quit
+.endc
+.end

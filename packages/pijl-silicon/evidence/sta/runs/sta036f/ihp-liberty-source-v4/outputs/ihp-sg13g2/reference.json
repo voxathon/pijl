@@ -1,0 +1,309 @@
+{
+  "binding": {
+    "VDD": "vdd",
+    "VSS": "vss",
+    "a": "n0",
+    "b": "n8",
+    "y": "n14"
+  },
+  "cell": "sg13g2_nand2_1",
+  "cell_id": "nand2/4",
+  "command": [
+    "/usr/bin/ngspice",
+    "-b",
+    "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/sta33f8/v4/run/ihp-sg13g2/reference.cir"
+  ],
+  "cwd": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/sta33f8/v4/run/ihp-sg13g2",
+  "derate": 1.0,
+  "design": "nand2",
+  "fall_s": [
+    1e-09,
+    1.0465e-09
+  ],
+  "family": "ihp-sg13g2",
+  "input_slew_s": 1.86e-11,
+  "inputs": {
+    "aligned-rc.json": "3f8439a8f49df0c4c1e4561c44f88503b3d8920a4f2c35dbfe67fd8012fafd0b",
+    "extracted.spice": "f2996d0ea70cf93db2cac825a1e9acc76c065a29af0fdad5a2417c2ea4b70ae1",
+    "rc.json": "d11cdd3af429c5b733106fe37fdc98e37a58ca9023d2f5e0d1b390ae0d9351f9",
+    "routed.gds": "2a4d7bc76e7bb9e4e8ede05c4b9db64d2ac5ac4f38c470234bd6456da811603b",
+    "sta.json": "2d77cd322c4f7faec407ae20e41fc8cb8ea061a3eaeef13bc37056d7a8493f7b"
+  },
+  "liberty_declared_references": {
+    "fall": {
+      "cell_delay_s": 2.614443464047389e-11,
+      "cell_input50_s": 1.0232533731607248e-09,
+      "cell_output50_s": 1.0493978078011987e-09,
+      "crossings_s": {
+        "a": {
+          "20.0": 1.0372e-09,
+          "30.0": 1.0325500000000001e-09,
+          "50.0": 1.0232500000000002e-09,
+          "70.0": 1.01395e-09,
+          "80.0": 1.0092999999999998e-09
+        },
+        "i": {
+          "20.0": 1.0372035240587088e-09,
+          "30.0": 1.0325534541859903e-09,
+          "50.0": 1.0232533731607248e-09,
+          "70.0": 1.0139533585415113e-09,
+          "80.0": 1.0093033550811853e-09
+        },
+        "y": {
+          "20.0": 1.0424405451414018e-09,
+          "30.0": 1.0450690084707982e-09,
+          "50.0": 1.0493960171023623e-09,
+          "70.0": 1.0543032075667971e-09,
+          "80.0": 1.0575910739713552e-09
+        },
+        "zn": {
+          "20.0": 1.0424424189317982e-09,
+          "30.0": 1.0450708736898405e-09,
+          "50.0": 1.0493978078011987e-09,
+          "70.0": 1.0543049975419965e-09,
+          "80.0": 1.0575928660208977e-09
+        }
+      },
+      "input50_s": 1.0232500000000002e-09,
+      "input_rc_delay_s": 3.3731607246587865e-15,
+      "measurement_thresholds_pct": {
+        "input_delay": 50.0,
+        "output_delay": 50.0,
+        "output_slew_lower": 20.0,
+        "output_slew_upper": 80.0
+      },
+      "output_rc_delay_s": -1.7906988364183363e-15,
+      "output_slew_s": 1.5150528829953414e-11,
+      "path_delay_s": 2.614601710236213e-11,
+      "port_output50_s": 1.0493960171023623e-09
+    },
+    "rise": {
+      "cell_delay_s": 3.2492622628468704e-11,
+      "cell_input50_s": 1.2325336422621073e-10,
+      "cell_output50_s": 1.5574598685467943e-10,
+      "crossings_s": {
+        "a": {
+          "20.0": 1.093e-10,
+          "30.0": 1.1395e-10,
+          "50.0": 1.2325000000000001e-10,
+          "70.0": 1.3255e-10,
+          "80.0": 1.372e-10
+        },
+        "i": {
+          "20.0": 1.0930335742296484e-10,
+          "30.0": 1.1395335902328331e-10,
+          "50.0": 1.2325336422621073e-10,
+          "70.0": 1.3255341452829166e-10,
+          "80.0": 1.3720346581710271e-10
+        },
+        "y": {
+          "20.0": 1.664714433711156e-10,
+          "30.0": 1.6228987658020286e-10,
+          "50.0": 1.5574419628839144e-10,
+          "70.0": 1.498555718597296e-10,
+          "80.0": 1.4699442143449302e-10
+        },
+        "zn": {
+          "20.0": 1.6647323071559272e-10,
+          "30.0": 1.6229166791762847e-10,
+          "50.0": 1.5574598685467943e-10,
+          "70.0": 1.4985736222624933e-10,
+          "80.0": 1.469962114758818e-10
+        }
+      },
+      "input50_s": 1.2325000000000001e-10,
+      "input_rc_delay_s": 3.3642262107138423e-15,
+      "measurement_thresholds_pct": {
+        "input_delay": 50.0,
+        "output_delay": 50.0,
+        "output_slew_lower": 20.0,
+        "output_slew_upper": 80.0
+      },
+      "output_rc_delay_s": -1.7905662879888544e-15,
+      "output_slew_s": 1.9477021936622578e-11,
+      "path_delay_s": 3.249419628839143e-11,
+      "port_output50_s": 1.5574419628839144e-10
+    }
+  },
+  "liberty_measurement": {
+    "delay_pair_pct": {
+      "input": 50.0,
+      "output": 50.0
+    },
+    "path": "/opt/pdks/ihp-sg13g2/libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_typ_1p20V_25C.lib",
+    "pdk_ciel_hash": "e73adb4045731ddec21634146d536380057f6a26",
+    "selection": "installed_liberty_header_exactly_once_no_defaults",
+    "sha256": "7677a8918689f452e80405ad16a83e744709342574f2aedcc507c2758986b396",
+    "slew_pair_pct": {
+      "lower": 20.0,
+      "upper": 80.0
+    },
+    "thresholds": {
+      "input_threshold_pct_fall": 50.0,
+      "input_threshold_pct_rise": 50.0,
+      "output_threshold_pct_fall": 50.0,
+      "output_threshold_pct_rise": 50.0,
+      "slew_derate_from_library": 1.0,
+      "slew_lower_threshold_pct_fall": 20.0,
+      "slew_lower_threshold_pct_rise": 20.0,
+      "slew_upper_threshold_pct_fall": 80.0,
+      "slew_upper_threshold_pct_rise": 80.0
+    }
+  },
+  "observed_nodes": {
+    "a": "n0",
+    "i": "n7",
+    "y": "n14",
+    "zn": "n19"
+  },
+  "output_load_f": 1e-15,
+  "output_loads_f": {
+    "y": 1e-15
+  },
+  "output_pin": "Y",
+  "pin_map": {
+    "a": "A",
+    "b": "B",
+    "out": "Y"
+  },
+  "ports": [
+    "VSS",
+    "VDD",
+    "y",
+    "b",
+    "a"
+  ],
+  "protocols": {
+    "historical_30_70": {
+      "slew_pct": [
+        30,
+        70
+      ],
+      "status": "preserved_RED_evidence"
+    },
+    "liberty_declared": {
+      "selection": "source_library_header",
+      "status": "diagnostic_only_not_acceptance"
+    }
+  },
+  "reference_inputs": {
+    "aligned-rc.json": "3f8439a8f49df0c4c1e4561c44f88503b3d8920a4f2c35dbfe67fd8012fafd0b",
+    "extract.json": "09fde3d6511711b1de9a2abcec3cd8b4228533de6440b0d5c3a38bd67daa5e6f",
+    "meta.json": "6d79623c9ee6e679aaffee2f80cd9bc80f1faeb84448965cf4d1f518c0bbc07b",
+    "reference.cir": "0fcf4b94430cfb5f6b7c927383b10ad21364fc2ac46d124ca4bfd7e22283f09a",
+    "routed.gds": "2a4d7bc76e7bb9e4e8ede05c4b9db64d2ac5ac4f38c470234bd6456da811603b",
+    "wave.dat": "adc64675f31579659fe1ee4d85a92b0bef22570a1ab010188b1b8853afcb2c11"
+  },
+  "references": {
+    "fall": {
+      "cell_delay_s": 2.614443464047389e-11,
+      "cell_input50_s": 1.0232533731607248e-09,
+      "cell_output50_s": 1.0493978078011987e-09,
+      "crossings_s": {
+        "a": {
+          "30.0": 1.0325500000000001e-09,
+          "50.0": 1.0232500000000002e-09,
+          "70.0": 1.01395e-09
+        },
+        "i": {
+          "30.0": 1.0325534541859903e-09,
+          "50.0": 1.0232533731607248e-09,
+          "70.0": 1.0139533585415113e-09
+        },
+        "y": {
+          "30.0": 1.0450690084707982e-09,
+          "50.0": 1.0493960171023623e-09,
+          "70.0": 1.0543032075667971e-09
+        },
+        "zn": {
+          "30.0": 1.0450708736898405e-09,
+          "50.0": 1.0493978078011987e-09,
+          "70.0": 1.0543049975419965e-09
+        }
+      },
+      "input50_s": 1.0232500000000002e-09,
+      "input_rc_delay_s": 3.3731607246587865e-15,
+      "measurement_thresholds_pct": {
+        "input_delay": 50.0,
+        "output_delay": 50.0,
+        "output_slew_lower": 30.0,
+        "output_slew_upper": 70.0
+      },
+      "output_rc_delay_s": -1.7906988364183363e-15,
+      "output_slew_s": 9.234199095998993e-12,
+      "path_delay_s": 2.614601710236213e-11,
+      "port_output50_s": 1.0493960171023623e-09
+    },
+    "rise": {
+      "cell_delay_s": 3.2492622628468704e-11,
+      "cell_input50_s": 1.2325336422621073e-10,
+      "cell_output50_s": 1.5574598685467943e-10,
+      "crossings_s": {
+        "a": {
+          "30.0": 1.1395e-10,
+          "50.0": 1.2325000000000001e-10,
+          "70.0": 1.3255e-10
+        },
+        "i": {
+          "30.0": 1.1395335902328331e-10,
+          "50.0": 1.2325336422621073e-10,
+          "70.0": 1.3255341452829166e-10
+        },
+        "y": {
+          "30.0": 1.6228987658020286e-10,
+          "50.0": 1.5574419628839144e-10,
+          "70.0": 1.498555718597296e-10
+        },
+        "zn": {
+          "30.0": 1.6229166791762847e-10,
+          "50.0": 1.5574598685467943e-10,
+          "70.0": 1.4985736222624933e-10
+        }
+      },
+      "input50_s": 1.2325000000000001e-10,
+      "input_rc_delay_s": 3.3642262107138423e-15,
+      "measurement_thresholds_pct": {
+        "input_delay": 50.0,
+        "output_delay": 50.0,
+        "output_slew_lower": 30.0,
+        "output_slew_upper": 70.0
+      },
+      "output_rc_delay_s": -1.7905662879888544e-15,
+      "output_slew_s": 1.243430472047326e-11,
+      "path_delay_s": 3.249419628839143e-11,
+      "port_output50_s": 1.5574419628839144e-10
+    }
+  },
+  "returncode": 0,
+  "rise_s": [
+    1e-10,
+    1.465e-10
+  ],
+  "route_metrics": {
+    "drc": {
+      "agree": null,
+      "oracle": null,
+      "ours": null
+    },
+    "gds_output": "routed.gds",
+    "lvs": {
+      "pass": null
+    },
+    "routed_nets": 5,
+    "routing_algorithm": "obstruction-aware-gridded-astar-v2",
+    "unrouted_nets": 0,
+    "via_count": 6,
+    "wirelength_dbu": 24960,
+    "wirelength_um": 12.48
+  },
+  "schema": "pijl-silicon-nonforbidden-extracted-ngspice-dual-source-protocols/4",
+  "selected_input": "a",
+  "selected_output": "y",
+  "source": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-sta-evidence-33f8/packages/pijl-silicon/designs/nand2/v2/ihp-sg13g2.json",
+  "source_revision": "5c7da44c585d3a982812d4c289dc7d974af8e8d3",
+  "source_sha256": "1b9331ace5eddb1ae62bea031c094c7c353ac28e14bedb1a467f7bbb2a4e3aea",
+  "status": "complete",
+  "top": "nand2",
+  "vdd": 1.2,
+  "version": "v2"
+}

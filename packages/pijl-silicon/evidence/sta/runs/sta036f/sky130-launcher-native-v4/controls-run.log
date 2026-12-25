@@ -1,0 +1,36 @@
+{
+  "controls": 10,
+  "status": "pass"
+}
+{
+  "schema": "sta036f-native-launcher-controls/4",
+  "source_revision": "0921676cf0bae71292b33f2c4e7d574e29ee86a2",
+  "pass": true,
+  "counts": {
+    "threshold_declaration": 23,
+    "published_native_resolver": 10,
+    "wrapper_bin_scope": 11
+  },
+  "artifacts": {
+    "threshold": "threshold-controls.json",
+    "published_native_resolver": "native-resolver-controls.json",
+    "wrapper_bin_scope": "model-scope-controls.json"
+  },
+  "acceptance_policy": "controls validate construction only; physical REDs remain unchanged"
+}
+{
+  "schema": "sta036f-native-launcher-controls/4",
+  "source_revision": "0921676cf0bae71292b33f2c4e7d574e29ee86a2",
+  "pass": true,
+  "counts": {
+    "threshold_declaration": 23,
+    "published_native_resolver": 10,
+    "wrapper_bin_scope": 11
+  },
+  "artifacts": {
+    "threshold": "threshold-controls.json",
+    "published_native_resolver": "native-resolver-controls.json",
+    "wrapper_bin_scope": "model-scope-controls.json"
+  },
+  "acceptance_policy": "controls validate construction only; physical REDs remain unchanged"
+}

@@ -1,0 +1,165 @@
+{
+  "binding": {
+    "A1": "n0",
+    "VDD": "vdd",
+    "VNW": "vnw",
+    "VPW": "vpw",
+    "VSS": "vss",
+    "ZN": "n12",
+    "a": "n0",
+    "b": "n6",
+    "y": "n12"
+  },
+  "cell": "gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+  "cell_id": "nand2/4",
+  "command": [
+    "/usr/bin/ngspice",
+    "-b",
+    "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/sta036f/evidence/gf180mcu/reference.cir"
+  ],
+  "cwd": "/opt/pdks/gf180mcuA/libs.tech/ngspice",
+  "derate": 0.5,
+  "design": "nand2",
+  "fall_s": [
+    1e-09,
+    1.1000000000000001e-09
+  ],
+  "family": "gf180mcu",
+  "input_slew_s": 2.0000000000000002e-11,
+  "inputs": {
+    "aligned-rc.json": "8eb13a5b7ae14ac02578a40ced1498c9171d9d25f42d75d40a5d168d09e44925",
+    "extracted.spice": "4f1ea80d2002d8fc471eb99390fb8f7ea6d5c607b3f8516473e6a499c1101851",
+    "rc.json": "d150afb53d150d987268ec4c9bf5c6ee03dbb43c5c2448734399852df097813d",
+    "routed.gds": "148b6a649b57acf8893bfffd094155f5eab3892984b75385137a34ce5863b2df",
+    "sta.json": "9d695a23e36c5e9e6dcbe7c4e1a74963a24091f88895c59f2e72f3c27af691cc"
+  },
+  "ngspice_log_sha256": "8856c67567852e0bb1759238c73df172b5333b2754c250dab979d2fcca250c41",
+  "observed_nodes": {
+    "a": "n5",
+    "i": "n0",
+    "y": "n14",
+    "zn": "n12"
+  },
+  "other_inputs_high": [],
+  "output_load_f": 1e-15,
+  "output_pin": "ZN",
+  "pin_map": {
+    "a": "A1",
+    "b": "A2",
+    "out": "ZN"
+  },
+  "ports": [
+    "VSS",
+    "VDD",
+    "y",
+    "b",
+    "a",
+    "VNW",
+    "VPW"
+  ],
+  "reference_inputs": {
+    "extracted.spice": "4f1ea80d2002d8fc471eb99390fb8f7ea6d5c607b3f8516473e6a499c1101851",
+    "rc.json": "d150afb53d150d987268ec4c9bf5c6ee03dbb43c5c2448734399852df097813d",
+    "reference.cir": "9e32a7d67392669e1cb77944103f39423ebbacce9a22ddca1a6734db39fa2af7",
+    "routed.gds": "148b6a649b57acf8893bfffd094155f5eab3892984b75385137a34ce5863b2df",
+    "wave.dat": "b79e5da062590d776c98d969ec1cf3c0b86706e24c013716438196288eea54f8"
+  },
+  "references": {
+    "fall": {
+      "cell_delay_s": 2.130683936702184e-10,
+      "cell_input50_s": 1.0500303565673157e-09,
+      "cell_output50_s": 1.2630987502375341e-09,
+      "crossings_s": {
+        "a": {
+          "30": 1.0699999999999998e-09,
+          "50": 1.0499999999999999e-09,
+          "70": 1.03e-09
+        },
+        "i": {
+          "30": 1.0700301709235538e-09,
+          "50": 1.0500303565673157e-09,
+          "70": 1.0300250900010001e-09
+        },
+        "y": {
+          "30": 1.2048719081202319e-09,
+          "50": 1.2631026206081498e-09,
+          "70": 1.3279586660541263e-09
+        },
+        "zn": {
+          "30": 1.2048680378607192e-09,
+          "50": 1.2630987502375341e-09,
+          "70": 1.3279547957649418e-09
+        }
+      },
+      "input50_s": 1.0499999999999999e-09,
+      "input_rc_delay_s": 3.035656731584948e-14,
+      "output_rc_delay_s": 3.870370615660709e-15,
+      "output_slew_s": 1.230867579338944e-10,
+      "path_delay_s": 2.1310262060814991e-10,
+      "port_output50_s": 1.2631026206081498e-09
+    },
+    "rise": {
+      "cell_delay_s": 1.6014668494125115e-10,
+      "cell_input50_s": 1.5002745666505942e-10,
+      "cell_output50_s": 3.1017414160631057e-10,
+      "crossings_s": {
+        "a": {
+          "30": 1.3000000000000002e-10,
+          "50": 1.5e-10,
+          "70": 1.6999999999999998e-10
+        },
+        "i": {
+          "30": 1.3002722278887755e-10,
+          "50": 1.5002745666505942e-10,
+          "70": 1.7002500166594474e-10
+        },
+        "y": {
+          "30": 3.5594500339503436e-10,
+          "50": 3.101780120284679e-10,
+          "70": 2.689250521022109e-10
+        },
+        "zn": {
+          "30": 3.55941132841677e-10,
+          "50": 3.1017414160631057e-10,
+          "70": 2.6892118181406304e-10
+        }
+      },
+      "input50_s": 1.5e-10,
+      "input_rc_delay_s": 2.7456665059420062e-14,
+      "output_rc_delay_s": 3.870422157336376e-15,
+      "output_slew_s": 8.701995129282344e-11,
+      "path_delay_s": 1.601780120284679e-10,
+      "port_output50_s": 3.101780120284679e-10
+    }
+  },
+  "returncode": 0,
+  "rise_s": [
+    1e-10,
+    2e-10
+  ],
+  "route_metrics": {
+    "drc": {
+      "agree": null,
+      "oracle": null,
+      "ours": null
+    },
+    "gds_output": "routed.gds",
+    "lvs": {
+      "pass": null
+    },
+    "routed_nets": 3,
+    "routing_algorithm": "obstruction-aware-gridded-astar-v2",
+    "unrouted_nets": 0,
+    "via_count": 4,
+    "wirelength_dbu": 32570,
+    "wirelength_um": 16.285
+  },
+  "schema": "pijl-silicon-nonforbidden-extracted-ngspice/1",
+  "source": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-sta-036f/packages/pijl-silicon/designs/nand2/v2/gf180mcu.json",
+  "source_revision": "0aba6bbcc2393e869843b77ceae393646fd7c002",
+  "source_sha256": "d432e7cd28484faf3c1af416538c9d7189ebe0b22c003a32ce424e024287b23a",
+  "status": "complete",
+  "top": "nand2",
+  "vdd": 1.8,
+  "version": "v2"
+}

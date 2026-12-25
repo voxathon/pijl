@@ -1,0 +1,45 @@
+{
+  "base_commit": "0eed8047ef1743d8a447a1dbbce77cf53b7d0f5b",
+  "branch": "role/silicon-designs/0ee8",
+  "design_bytes_modified": false,
+  "evidence_only": true,
+  "format": "pijl-silicon-design-validation-sharded-report",
+  "integrity": {
+    "command": "cd packages/pijl-silicon/designs && sha256sum -c manifest.sha256",
+    "passed": 22,
+    "failed": 0,
+    "scope": "original v1 generic and macro artifacts"
+  },
+  "mapped_whole_design": {
+    "command_template": "cd packages/pijl-silicon && export UV_PROJECT_ENVIRONMENT=/tmp/pijl-designs-0ee8-map PDK_ROOT=/opt/pdks PYTHONPATH=src && timeout 240s uv run --no-project --with numpy --with scipy python designs/tools/validate_design.py ARTIFACT",
+    "sky130": {
+      "passed": 10,
+      "failed": 0,
+      "pending": 1,
+      "artifacts_passed": ["inverter/v2/sky130.json", "nand2/v2/sky130.json", "half_adder/v2/sky130.json", "full_adder/v2/sky130.json", "ripple_adder_4/v2/sky130.json", "ripple_adder_8/v2/sky130.json", "ripple_adder_32/v2/sky130.json", "mux_tree/v3/sky130.json", "decoder/v3/sky130.json", "register_file/v3/sky130.json"],
+      "whole_design_vectors": 131808,
+      "register_file": {"cycles": 72, "whole_design_vectors": 144, "state_bit_transitions_checked": 9216, "architectural_writes": 34, "initial_state": "all 128 mapped flip-flops zero"},
+      "notes": ["ripple_adder_32 has 65 inputs and received structural/Liberty-cell validation only under the unchanged 20-input limit; its null vector count contributes zero.", "register_file/v3/sky130.json passed on a separate retry with timeout 900s after its first bounded 240s invocation returned timeout exit 124; no artifact or check changed.", "alu remains pending; an attempted alu/v4/sky130.json path does not exist. The latest sky130 ALU is alu/v3/sky130.json."]
+    },
+    "ihp-sg13g2": {
+      "passed": 2,
+      "failed": 0,
+      "pending": 9,
+      "artifacts_passed": ["inverter/v2/ihp-sg13g2.json", "nand2/v2/ihp-sg13g2.json"],
+      "whole_design_vectors": 6
+    }
+  },
+  "failures_and_timeouts": [
+    {"artifact": "register_file/v3/sky130.json", "first_attempt_timeout_s": 240, "exit": 124, "retry_timeout_s": 900, "retry_status": "passed"},
+    {"artifact": "alu/v4/sky130.json", "status": "invocation_error", "error": "FileNotFoundError", "note": "wrong selected path; alu/v3/sky130.json is the existing latest artifact and was not run in this checkpoint"}
+  ],
+  "prior_report": "designs/validation/v2/a3d453e709.partial.json",
+  "notes": [
+    "Every validation attempt was a separate bounded invocation; no combined 1800-second run was used.",
+    "This report is an interim evidence checkpoint. It does not change design bytes, input limits, fixtures or expectations.",
+    "Logical/export validation only: not physical DRC/LVS, placement/routing, extraction, timing, transistor-level, stage-green, score, oracle-freeze or proctor-sign-off evidence.",
+    "No RV32E artifact, reference, benchmark or score is included."
+  ],
+  "status": "partial",
+  "version": 3
+}

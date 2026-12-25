@@ -1,0 +1,5 @@
+{"source":"fresh_control","elapsed_s":131.623779,"physical_overuse":[72,28,16,24,28,16,16,16,16,16,16,8],"resource_overuse":[0,1,2,0,0,0,0,0,0,0,0,0],"final_pairs":4,"final_overuse":8}
+{"source":"state12_legalize","event":"before","pairs":4,"overuse":8,"resource_overuse":0,"nets":[["__port/half_adder/1/0","VPWR"]]}
+{"source":"state12_legalize","round":1,"order":["VPWR","__port/half_adder/1/0"],"rerouted":"VPWR","hard_obstacles":4,"before_pairs":4,"after_pairs":12,"overuse":24,"elapsed_s":2.0454912160057575}
+{"source":"state12_legalize","round":1,"order":["VPWR","__port/half_adder/1/0"],"rerouted":"__port/half_adder/1/0","status":"terminal_routing_failure","elapsed_to_failure_s":7.978042815986555,"accepted":false}
+{"source":"focused_restored","passed":60,"deselected":25,"failed":0,"elapsed_s":22.58,"command":"python -m pytest -q -p no:cacheprovider tests/test_route.py -m 'not slow'"}

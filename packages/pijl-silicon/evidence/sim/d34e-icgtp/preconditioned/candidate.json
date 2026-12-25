@@ -1,0 +1,428 @@
+{
+  "schema": "pijl-silicon-sequential-events/1",
+  "analysis": "persistent-switch-history-not-analog-delay",
+  "family": "gf180mcu",
+  "cell": "gf180mcu_fd_sc_mcu7t5v0__icgtp_1",
+  "inputs": [
+    "CLK",
+    "E",
+    "TE"
+  ],
+  "observations": [
+    {
+      "label": "Q",
+      "node": "Q"
+    },
+    {
+      "label": "net53",
+      "node": "net53"
+    },
+    {
+      "label": "QD",
+      "node": "QD"
+    },
+    {
+      "label": "d3",
+      "node": "d3"
+    },
+    {
+      "label": "net50",
+      "node": "net50"
+    },
+    {
+      "label": "net61",
+      "node": "net61"
+    },
+    {
+      "label": "net58",
+      "node": "net58"
+    },
+    {
+      "label": "net033",
+      "node": "net033"
+    },
+    {
+      "label": "net062",
+      "node": "net062"
+    }
+  ],
+  "event_period_s": 1e-07,
+  "sample_offsets_s": [
+    8e-08
+  ],
+  "measured": [
+    {
+      "index": 0,
+      "inputs": {
+        "CLK": "0",
+        "E": "0",
+        "TE": "0"
+      },
+      "converged": true,
+      "error": null,
+      "observed": {
+        "Q": {
+          "value": "0",
+          "strength": 1000000.0,
+          "source": "driven"
+        },
+        "net53": {
+          "value": "1",
+          "strength": 1000000.0,
+          "source": "driven"
+        },
+        "QD": {
+          "value": "0",
+          "strength": 658333.3333333334,
+          "source": "driven"
+        },
+        "d3": {
+          "value": "1",
+          "strength": 1000000.0,
+          "source": "driven"
+        },
+        "net50": {
+          "value": "1",
+          "strength": 658333.3333333334,
+          "source": "driven"
+        },
+        "net61": {
+          "value": "1",
+          "strength": 1000000.0,
+          "source": "driven"
+        },
+        "net58": {
+          "value": "1",
+          "strength": 1000000.0,
+          "source": "driven"
+        },
+        "net033": {
+          "value": "Z",
+          "strength": 0.0,
+          "source": "floating"
+        },
+        "net062": {
+          "value": "1",
+          "strength": 1000000.0,
+          "source": "driven"
+        }
+      },
+      "samples": [
+        {
+          "time_s": 8e-08
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "inputs": {
+        "CLK": "1",
+        "E": "0",
+        "TE": "0"
+      },
+      "converged": true,
+      "error": null,
+      "observed": {
+        "Q": {
+          "value": "0",
+          "strength": 1000000.0,
+          "source": "driven"
+        },
+        "net53": {
+          "value": "1",
+          "strength": 1000000.0,
+          "source": "driven"
+        },
+        "QD": {
+          "value": "0",
+          "strength": 658333.3333333334,
+          "source": "driven"
+        },
+        "d3": {
+          "value": "1",
+          "strength": 1000000.0,
+          "source": "driven"
+        },
+        "net50": {
+          "value": "Z",
+          "strength": 0.0,
+          "source": "floating"
+        },
+        "net61": {
+          "value": "1",
+          "strength": 1000000.0,
+          "source": "driven"
+        },
+        "net58": {
+          "value": "1",
+          "strength": 1000000.0,
+          "source": "driven"
+        },
+        "net033": {
+          "value": "1",
+          "strength": 658333.3333333334,
+          "source": "driven"
+        },
+        "net062": {
+          "value": "1",
+          "strength": 1000000.0,
+          "source": "driven"
+        }
+      },
+      "samples": [
+        {
+          "time_s": 1.8e-07
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "inputs": {
+        "CLK": "1",
+        "E": "1",
+        "TE": "0"
+      },
+      "converged": true,
+      "error": null,
+      "observed": {
+        "Q": {
+          "value": "0",
+          "strength": 1000000.0,
+          "source": "driven"
+        },
+        "net53": {
+          "value": "1",
+          "strength": 1000000.0,
+          "source": "driven"
+        },
+        "QD": {
+          "value": "0",
+          "strength": 658333.3333333334,
+          "source": "driven"
+        },
+        "d3": {
+          "value": "1",
+          "strength": 1000000.0,
+          "source": "driven"
+        },
+        "net50": {
+          "value": "0",
+          "strength": 658333.3333333334,
+          "source": "driven"
+        },
+        "net61": {
+          "value": "Z",
+          "strength": 0.0,
+          "source": "floating"
+        },
+        "net58": {
+          "value": "1",
+          "strength": 1000000.0,
+          "source": "driven"
+        },
+        "net033": {
+          "value": "1",
+          "strength": 658333.3333333334,
+          "source": "driven"
+        },
+        "net062": {
+          "value": "1",
+          "strength": 1000000.0,
+          "source": "driven"
+        }
+      },
+      "samples": [
+        {
+          "time_s": 2.7999999999999997e-07
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "inputs": {
+        "CLK": "0",
+        "E": "0",
+        "TE": "0"
+      },
+      "converged": true,
+      "error": null,
+      "observed": {
+        "Q": {
+          "value": "0",
+          "strength": 1000000.0,
+          "source": "driven"
+        },
+        "net53": {
+          "value": "1",
+          "strength": 1000000.0,
+          "source": "driven"
+        },
+        "QD": {
+          "value": "0",
+          "strength": 658333.3333333334,
+          "source": "driven"
+        },
+        "d3": {
+          "value": "1",
+          "strength": 1000000.0,
+          "source": "driven"
+        },
+        "net50": {
+          "value": "1",
+          "strength": 658333.3333333334,
+          "source": "driven"
+        },
+        "net61": {
+          "value": "1",
+          "strength": 1000000.0,
+          "source": "driven"
+        },
+        "net58": {
+          "value": "1",
+          "strength": 1000000.0,
+          "source": "driven"
+        },
+        "net033": {
+          "value": "Z",
+          "strength": 0.0,
+          "source": "floating"
+        },
+        "net062": {
+          "value": "1",
+          "strength": 1000000.0,
+          "source": "driven"
+        }
+      },
+      "samples": [
+        {
+          "time_s": 3.7999999999999996e-07
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "inputs": {
+        "CLK": "1",
+        "E": "0",
+        "TE": "0"
+      },
+      "converged": true,
+      "error": null,
+      "observed": {
+        "Q": {
+          "value": "0",
+          "strength": 1000000.0,
+          "source": "driven"
+        },
+        "net53": {
+          "value": "1",
+          "strength": 1000000.0,
+          "source": "driven"
+        },
+        "QD": {
+          "value": "0",
+          "strength": 658333.3333333334,
+          "source": "driven"
+        },
+        "d3": {
+          "value": "1",
+          "strength": 1000000.0,
+          "source": "driven"
+        },
+        "net50": {
+          "value": "Z",
+          "strength": 0.0,
+          "source": "floating"
+        },
+        "net61": {
+          "value": "1",
+          "strength": 1000000.0,
+          "source": "driven"
+        },
+        "net58": {
+          "value": "1",
+          "strength": 1000000.0,
+          "source": "driven"
+        },
+        "net033": {
+          "value": "1",
+          "strength": 658333.3333333334,
+          "source": "driven"
+        },
+        "net062": {
+          "value": "1",
+          "strength": 1000000.0,
+          "source": "driven"
+        }
+      },
+      "samples": [
+        {
+          "time_s": 4.8e-07
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "inputs": {
+        "CLK": "0",
+        "E": "0",
+        "TE": "0"
+      },
+      "converged": true,
+      "error": null,
+      "observed": {
+        "Q": {
+          "value": "0",
+          "strength": 1000000.0,
+          "source": "driven"
+        },
+        "net53": {
+          "value": "1",
+          "strength": 1000000.0,
+          "source": "driven"
+        },
+        "QD": {
+          "value": "0",
+          "strength": 658333.3333333334,
+          "source": "driven"
+        },
+        "d3": {
+          "value": "1",
+          "strength": 1000000.0,
+          "source": "driven"
+        },
+        "net50": {
+          "value": "1",
+          "strength": 658333.3333333334,
+          "source": "driven"
+        },
+        "net61": {
+          "value": "1",
+          "strength": 1000000.0,
+          "source": "driven"
+        },
+        "net58": {
+          "value": "1",
+          "strength": 1000000.0,
+          "source": "driven"
+        },
+        "net033": {
+          "value": "Z",
+          "strength": 0.0,
+          "source": "floating"
+        },
+        "net062": {
+          "value": "1",
+          "strength": 1000000.0,
+          "source": "driven"
+        }
+      },
+      "samples": [
+        {
+          "time_s": 5.8e-07
+        }
+      ]
+    }
+  ],
+  "ok": true
+}

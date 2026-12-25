@@ -1,0 +1,178 @@
+{
+  "append_only_of": "ihp-sg13g2-v2-metal2-4",
+  "batch": "ihp-sg13g2-v2-fill-spacing",
+  "family_counts": {
+    "ihp-sg13g2": 4
+  },
+  "fixture_count": 4,
+  "fixtures": [
+    {
+      "description": "Legal diffusion fill is 1000 nm from legal poly; minimum spacing is 1100 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_AFIL_C_POLY_SPACING_V2_FILLSPACING",
+      "gds": "ihp_afil_c_poly_spacing_v2_fillspacing.gds",
+      "gds_identities": [
+        [
+          1,
+          22
+        ],
+        [
+          5,
+          0
+        ]
+      ],
+      "gds_sha256": "88b3bea7cf4418077a02582a7826b45907897ca4107d99888fc6f4f72bc5688e",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            1000,
+            1000
+          ],
+          "layer": "difffill"
+        },
+        {
+          "box_nm": [
+            2000,
+            0,
+            3000,
+            1000
+          ],
+          "layer": "poly"
+        }
+      ],
+      "rule": "AFil.c",
+      "source_rule": "AFil.c",
+      "top": "ihp_afil_c_poly_spacing_v2_fillspacing",
+      "version": 2
+    },
+    {
+      "description": "Legal poly fill is 1000 nm from legal poly; minimum spacing is 1100 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_GFIL_D_POLY_SPACING_V2_FILLSPACING",
+      "gds": "ihp_gfil_d_poly_spacing_v2_fillspacing.gds",
+      "gds_identities": [
+        [
+          5,
+          22
+        ],
+        [
+          5,
+          0
+        ]
+      ],
+      "gds_sha256": "67e3847b72bc3f5ff791803452fb97a1825147e37beb30695b02c969e3e8ae79",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            1000,
+            1000
+          ],
+          "layer": "polyfill"
+        },
+        {
+          "box_nm": [
+            2000,
+            0,
+            3000,
+            1000
+          ],
+          "layer": "poly"
+        }
+      ],
+      "rule": "GFil.d",
+      "source_rule": "GFil.d",
+      "top": "ihp_gfil_d_poly_spacing_v2_fillspacing",
+      "version": 2
+    },
+    {
+      "description": "Metal2 fill is 800 nm wide; minimum width is 1000 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_M2FIL_A1_WIDTH_V2_FILLSPACING",
+      "gds": "ihp_m2fil_a1_width_v2_fillspacing.gds",
+      "gds_identities": [
+        [
+          10,
+          22
+        ]
+      ],
+      "gds_sha256": "acbadb2731b6089bf6cb638b5c6fab14c1407c8a392d3f628c9bca0d1ea8cb71",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            800,
+            2000
+          ],
+          "layer": "m2fill"
+        }
+      ],
+      "rule": "MFil.a1#2",
+      "source_rule": "MFil.a1",
+      "top": "ihp_m2fil_a1_width_v2_fillspacing",
+      "version": 2
+    },
+    {
+      "description": "Two legal Metal2 fill rectangles are 300 nm apart; minimum spacing is 420 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_M2FIL_B_SPACING_V2_FILLSPACING",
+      "gds": "ihp_m2fil_b_spacing_v2_fillspacing.gds",
+      "gds_identities": [
+        [
+          10,
+          22
+        ],
+        [
+          10,
+          22
+        ]
+      ],
+      "gds_sha256": "8a67b620d7bc38ebd243660509f9257fde1dab47552183cd2b8a72619242be24",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            1000,
+            1000
+          ],
+          "layer": "m2fill"
+        },
+        {
+          "box_nm": [
+            1300,
+            0,
+            2300,
+            1000
+          ],
+          "layer": "m2fill"
+        }
+      ],
+      "rule": "MFil.b#2",
+      "source_rule": "MFil.b",
+      "top": "ihp_m2fil_b_spacing_v2_fillspacing",
+      "version": 2
+    }
+  ],
+  "generator": "designs/drc_negative/ihp_sg13g2_v2/fillspacing/generate_ihp_sg13g2_v2_fillspacing.py",
+  "grid": {
+    "coordinate_unit": "nm",
+    "dbu_per_um": 1000,
+    "integer_coordinates": true
+  },
+  "policy": {
+    "acceptance": "fresh pijl and fresh Magic have exactly the same nonzero source-rule records and integer-nm boxes, and no other rule class",
+    "evidence_only": true,
+    "geometry_changes_require_new_version": true,
+    "magic_observation": "fresh sequential bounded Magic slot 2",
+    "magic_style": "drc(full)",
+    "magic_variant": "ihp-sg13g2",
+    "one_intended_rule_per_fixture": true,
+    "proctor_signoff": false
+  },
+  "schema": "pijl-silicon-drc-negative-manifest/1"
+}

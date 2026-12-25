@@ -1,0 +1,465 @@
+* independent ngspice sky130 sky130_fd_sc_hd__o32ai_1 real-cell DC reference
+* independent operating points only; not sequential/dynamic truth
+.lib /opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/ngspice/sky130.lib.spice tt
+.include /opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice
+XDUT A1 A2 A3 B1 B2 VSS VSS VDD VDD Y sky130_fd_sc_hd__o32ai_1
+VVDD VDD 0 1.8
+VVSS VSS 0 0
+VA1 A1 0 0
+VA2 A2 0 0
+VA3 A3 0 0
+VB1 B1 0 0
+VB2 B2 0 0
+.control
+set noaskquit
+alter @VA1[dc]=0
+alter @VA2[dc]=0
+alter @VA3[dc]=0
+alter @VB1[dc]=0
+alter @VB2[dc]=0
+op
+echo CELLDC_0_BEGIN
+print v(A1)
+print v(A2)
+print v(A3)
+print v(B1)
+print v(B2)
+print v(Y)
+echo CELLDC_0_END
+alter @VA1[dc]=0
+alter @VA2[dc]=0
+alter @VA3[dc]=0
+alter @VB1[dc]=0
+alter @VB2[dc]=1.8
+op
+echo CELLDC_1_BEGIN
+print v(A1)
+print v(A2)
+print v(A3)
+print v(B1)
+print v(B2)
+print v(Y)
+echo CELLDC_1_END
+alter @VA1[dc]=0
+alter @VA2[dc]=0
+alter @VA3[dc]=0
+alter @VB1[dc]=1.8
+alter @VB2[dc]=0
+op
+echo CELLDC_2_BEGIN
+print v(A1)
+print v(A2)
+print v(A3)
+print v(B1)
+print v(B2)
+print v(Y)
+echo CELLDC_2_END
+alter @VA1[dc]=0
+alter @VA2[dc]=0
+alter @VA3[dc]=0
+alter @VB1[dc]=1.8
+alter @VB2[dc]=1.8
+op
+echo CELLDC_3_BEGIN
+print v(A1)
+print v(A2)
+print v(A3)
+print v(B1)
+print v(B2)
+print v(Y)
+echo CELLDC_3_END
+alter @VA1[dc]=0
+alter @VA2[dc]=0
+alter @VA3[dc]=1.8
+alter @VB1[dc]=0
+alter @VB2[dc]=0
+op
+echo CELLDC_4_BEGIN
+print v(A1)
+print v(A2)
+print v(A3)
+print v(B1)
+print v(B2)
+print v(Y)
+echo CELLDC_4_END
+alter @VA1[dc]=0
+alter @VA2[dc]=0
+alter @VA3[dc]=1.8
+alter @VB1[dc]=0
+alter @VB2[dc]=1.8
+op
+echo CELLDC_5_BEGIN
+print v(A1)
+print v(A2)
+print v(A3)
+print v(B1)
+print v(B2)
+print v(Y)
+echo CELLDC_5_END
+alter @VA1[dc]=0
+alter @VA2[dc]=0
+alter @VA3[dc]=1.8
+alter @VB1[dc]=1.8
+alter @VB2[dc]=0
+op
+echo CELLDC_6_BEGIN
+print v(A1)
+print v(A2)
+print v(A3)
+print v(B1)
+print v(B2)
+print v(Y)
+echo CELLDC_6_END
+alter @VA1[dc]=0
+alter @VA2[dc]=0
+alter @VA3[dc]=1.8
+alter @VB1[dc]=1.8
+alter @VB2[dc]=1.8
+op
+echo CELLDC_7_BEGIN
+print v(A1)
+print v(A2)
+print v(A3)
+print v(B1)
+print v(B2)
+print v(Y)
+echo CELLDC_7_END
+alter @VA1[dc]=0
+alter @VA2[dc]=1.8
+alter @VA3[dc]=0
+alter @VB1[dc]=0
+alter @VB2[dc]=0
+op
+echo CELLDC_8_BEGIN
+print v(A1)
+print v(A2)
+print v(A3)
+print v(B1)
+print v(B2)
+print v(Y)
+echo CELLDC_8_END
+alter @VA1[dc]=0
+alter @VA2[dc]=1.8
+alter @VA3[dc]=0
+alter @VB1[dc]=0
+alter @VB2[dc]=1.8
+op
+echo CELLDC_9_BEGIN
+print v(A1)
+print v(A2)
+print v(A3)
+print v(B1)
+print v(B2)
+print v(Y)
+echo CELLDC_9_END
+alter @VA1[dc]=0
+alter @VA2[dc]=1.8
+alter @VA3[dc]=0
+alter @VB1[dc]=1.8
+alter @VB2[dc]=0
+op
+echo CELLDC_10_BEGIN
+print v(A1)
+print v(A2)
+print v(A3)
+print v(B1)
+print v(B2)
+print v(Y)
+echo CELLDC_10_END
+alter @VA1[dc]=0
+alter @VA2[dc]=1.8
+alter @VA3[dc]=0
+alter @VB1[dc]=1.8
+alter @VB2[dc]=1.8
+op
+echo CELLDC_11_BEGIN
+print v(A1)
+print v(A2)
+print v(A3)
+print v(B1)
+print v(B2)
+print v(Y)
+echo CELLDC_11_END
+alter @VA1[dc]=0
+alter @VA2[dc]=1.8
+alter @VA3[dc]=1.8
+alter @VB1[dc]=0
+alter @VB2[dc]=0
+op
+echo CELLDC_12_BEGIN
+print v(A1)
+print v(A2)
+print v(A3)
+print v(B1)
+print v(B2)
+print v(Y)
+echo CELLDC_12_END
+alter @VA1[dc]=0
+alter @VA2[dc]=1.8
+alter @VA3[dc]=1.8
+alter @VB1[dc]=0
+alter @VB2[dc]=1.8
+op
+echo CELLDC_13_BEGIN
+print v(A1)
+print v(A2)
+print v(A3)
+print v(B1)
+print v(B2)
+print v(Y)
+echo CELLDC_13_END
+alter @VA1[dc]=0
+alter @VA2[dc]=1.8
+alter @VA3[dc]=1.8
+alter @VB1[dc]=1.8
+alter @VB2[dc]=0
+op
+echo CELLDC_14_BEGIN
+print v(A1)
+print v(A2)
+print v(A3)
+print v(B1)
+print v(B2)
+print v(Y)
+echo CELLDC_14_END
+alter @VA1[dc]=0
+alter @VA2[dc]=1.8
+alter @VA3[dc]=1.8
+alter @VB1[dc]=1.8
+alter @VB2[dc]=1.8
+op
+echo CELLDC_15_BEGIN
+print v(A1)
+print v(A2)
+print v(A3)
+print v(B1)
+print v(B2)
+print v(Y)
+echo CELLDC_15_END
+alter @VA1[dc]=1.8
+alter @VA2[dc]=0
+alter @VA3[dc]=0
+alter @VB1[dc]=0
+alter @VB2[dc]=0
+op
+echo CELLDC_16_BEGIN
+print v(A1)
+print v(A2)
+print v(A3)
+print v(B1)
+print v(B2)
+print v(Y)
+echo CELLDC_16_END
+alter @VA1[dc]=1.8
+alter @VA2[dc]=0
+alter @VA3[dc]=0
+alter @VB1[dc]=0
+alter @VB2[dc]=1.8
+op
+echo CELLDC_17_BEGIN
+print v(A1)
+print v(A2)
+print v(A3)
+print v(B1)
+print v(B2)
+print v(Y)
+echo CELLDC_17_END
+alter @VA1[dc]=1.8
+alter @VA2[dc]=0
+alter @VA3[dc]=0
+alter @VB1[dc]=1.8
+alter @VB2[dc]=0
+op
+echo CELLDC_18_BEGIN
+print v(A1)
+print v(A2)
+print v(A3)
+print v(B1)
+print v(B2)
+print v(Y)
+echo CELLDC_18_END
+alter @VA1[dc]=1.8
+alter @VA2[dc]=0
+alter @VA3[dc]=0
+alter @VB1[dc]=1.8
+alter @VB2[dc]=1.8
+op
+echo CELLDC_19_BEGIN
+print v(A1)
+print v(A2)
+print v(A3)
+print v(B1)
+print v(B2)
+print v(Y)
+echo CELLDC_19_END
+alter @VA1[dc]=1.8
+alter @VA2[dc]=0
+alter @VA3[dc]=1.8
+alter @VB1[dc]=0
+alter @VB2[dc]=0
+op
+echo CELLDC_20_BEGIN
+print v(A1)
+print v(A2)
+print v(A3)
+print v(B1)
+print v(B2)
+print v(Y)
+echo CELLDC_20_END
+alter @VA1[dc]=1.8
+alter @VA2[dc]=0
+alter @VA3[dc]=1.8
+alter @VB1[dc]=0
+alter @VB2[dc]=1.8
+op
+echo CELLDC_21_BEGIN
+print v(A1)
+print v(A2)
+print v(A3)
+print v(B1)
+print v(B2)
+print v(Y)
+echo CELLDC_21_END
+alter @VA1[dc]=1.8
+alter @VA2[dc]=0
+alter @VA3[dc]=1.8
+alter @VB1[dc]=1.8
+alter @VB2[dc]=0
+op
+echo CELLDC_22_BEGIN
+print v(A1)
+print v(A2)
+print v(A3)
+print v(B1)
+print v(B2)
+print v(Y)
+echo CELLDC_22_END
+alter @VA1[dc]=1.8
+alter @VA2[dc]=0
+alter @VA3[dc]=1.8
+alter @VB1[dc]=1.8
+alter @VB2[dc]=1.8
+op
+echo CELLDC_23_BEGIN
+print v(A1)
+print v(A2)
+print v(A3)
+print v(B1)
+print v(B2)
+print v(Y)
+echo CELLDC_23_END
+alter @VA1[dc]=1.8
+alter @VA2[dc]=1.8
+alter @VA3[dc]=0
+alter @VB1[dc]=0
+alter @VB2[dc]=0
+op
+echo CELLDC_24_BEGIN
+print v(A1)
+print v(A2)
+print v(A3)
+print v(B1)
+print v(B2)
+print v(Y)
+echo CELLDC_24_END
+alter @VA1[dc]=1.8
+alter @VA2[dc]=1.8
+alter @VA3[dc]=0
+alter @VB1[dc]=0
+alter @VB2[dc]=1.8
+op
+echo CELLDC_25_BEGIN
+print v(A1)
+print v(A2)
+print v(A3)
+print v(B1)
+print v(B2)
+print v(Y)
+echo CELLDC_25_END
+alter @VA1[dc]=1.8
+alter @VA2[dc]=1.8
+alter @VA3[dc]=0
+alter @VB1[dc]=1.8
+alter @VB2[dc]=0
+op
+echo CELLDC_26_BEGIN
+print v(A1)
+print v(A2)
+print v(A3)
+print v(B1)
+print v(B2)
+print v(Y)
+echo CELLDC_26_END
+alter @VA1[dc]=1.8
+alter @VA2[dc]=1.8
+alter @VA3[dc]=0
+alter @VB1[dc]=1.8
+alter @VB2[dc]=1.8
+op
+echo CELLDC_27_BEGIN
+print v(A1)
+print v(A2)
+print v(A3)
+print v(B1)
+print v(B2)
+print v(Y)
+echo CELLDC_27_END
+alter @VA1[dc]=1.8
+alter @VA2[dc]=1.8
+alter @VA3[dc]=1.8
+alter @VB1[dc]=0
+alter @VB2[dc]=0
+op
+echo CELLDC_28_BEGIN
+print v(A1)
+print v(A2)
+print v(A3)
+print v(B1)
+print v(B2)
+print v(Y)
+echo CELLDC_28_END
+alter @VA1[dc]=1.8
+alter @VA2[dc]=1.8
+alter @VA3[dc]=1.8
+alter @VB1[dc]=0
+alter @VB2[dc]=1.8
+op
+echo CELLDC_29_BEGIN
+print v(A1)
+print v(A2)
+print v(A3)
+print v(B1)
+print v(B2)
+print v(Y)
+echo CELLDC_29_END
+alter @VA1[dc]=1.8
+alter @VA2[dc]=1.8
+alter @VA3[dc]=1.8
+alter @VB1[dc]=1.8
+alter @VB2[dc]=0
+op
+echo CELLDC_30_BEGIN
+print v(A1)
+print v(A2)
+print v(A3)
+print v(B1)
+print v(B2)
+print v(Y)
+echo CELLDC_30_END
+alter @VA1[dc]=1.8
+alter @VA2[dc]=1.8
+alter @VA3[dc]=1.8
+alter @VB1[dc]=1.8
+alter @VB2[dc]=1.8
+op
+echo CELLDC_31_BEGIN
+print v(A1)
+print v(A2)
+print v(A3)
+print v(B1)
+print v(B2)
+print v(Y)
+echo CELLDC_31_END
+quit
+.endc
+.end

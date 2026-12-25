@@ -1,0 +1,88 @@
+{
+  "analysis": "independent-fresh-dc-runs-not-sequential-or-dynamic-truth",
+  "cell": "gf180mcu_fd_sc_mcu7t5v0__bufz_1",
+  "family": "gf180mcu",
+  "measured": [
+    {
+      "converged": true,
+      "error": null,
+      "index": 0,
+      "inputs": {
+        "EN": "0",
+        "I": "0"
+      },
+      "observed": {
+        "NEN": {
+          "source": "driven",
+          "strength": 1000000.0,
+          "value": "1"
+        },
+        "NI_N": {
+          "source": "driven",
+          "strength": 600000.0,
+          "value": "0"
+        },
+        "NI_P": {
+          "source": "driven",
+          "strength": 1000000.0,
+          "value": "1"
+        },
+        "Z": {
+          "source": "floating",
+          "strength": 0.0,
+          "value": "Z"
+        }
+      }
+    },
+    {
+      "converged": true,
+      "error": null,
+      "index": 1,
+      "inputs": {
+        "EN": "0",
+        "I": "1"
+      },
+      "observed": {
+        "NEN": {
+          "source": "driven",
+          "strength": 1000000.0,
+          "value": "1"
+        },
+        "NI_N": {
+          "source": "driven",
+          "strength": 600000.0,
+          "value": "0"
+        },
+        "NI_P": {
+          "source": "driven",
+          "strength": 1000000.0,
+          "value": "1"
+        },
+        "Z": {
+          "source": "floating",
+          "strength": 0.0,
+          "value": "Z"
+        }
+      }
+    }
+  ],
+  "observations": [
+    {
+      "label": "Z",
+      "node": "Z"
+    },
+    {
+      "label": "NEN",
+      "node": "NEN"
+    },
+    {
+      "label": "NI_N",
+      "node": "NI_N"
+    },
+    {
+      "label": "NI_P",
+      "node": "NI_P"
+    }
+  ],
+  "schema": "pijl-silicon-real-cell-dc-diagnosis/1"
+}

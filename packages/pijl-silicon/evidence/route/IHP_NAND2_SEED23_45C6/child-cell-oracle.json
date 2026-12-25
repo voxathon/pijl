@@ -1,0 +1,1996 @@
+{
+  "cell": "sg13g2_nand2_1",
+  "controls": {
+    "self_match": {
+      "circuits_match_uniquely": true,
+      "command": [
+        "netgen-lvs",
+        "-batch",
+        "lvs",
+        "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/route45c6/baseline-oracle/work/installed_reference.spice sg13g2_nand2_1",
+        "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/route45c6/baseline-oracle/work/top_magic_extract.spice sg13g2_nand2_1",
+        "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/netgen/ihp-sg13g2_setup.tcl",
+        "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/route45c6/baseline-oracle/self_match/comp.out"
+      ],
+      "comparison_log_present": true,
+      "explicit_mismatch": false,
+      "invocation_inputs": null,
+      "log": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/route45c6/baseline-oracle/self_match/comp.out",
+      "log_explicit_mismatch": false,
+      "log_sha256": "0e117032d28c7e381af1062eec8d3a2d6c5ba7fb9a6d2afe9588ee447b704ff8",
+      "lvs_done": true,
+      "mismatch_valid": false,
+      "missing_pin_reported": false,
+      "netlists_match_uniquely": true,
+      "not_checked_reported": false,
+      "pin_lists_equivalent_reported": false,
+      "pin_mismatch_reported": false,
+      "returncode": 0,
+      "setup": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/netgen/ihp-sg13g2_setup.tcl",
+      "valid": true
+    }
+  },
+  "drc": {
+    "cif_scale_um_per_internal_unit": "0.004999999888241291",
+    "clean": true,
+    "command": [
+      "/usr/local/bin/magic",
+      "-dnull",
+      "-noconsole",
+      "-rcfile",
+      "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/magic/ihp-sg13g2.magicrc"
+    ],
+    "control": "real_cell",
+    "drc_count": 0,
+    "drc_style": "drc(fast)",
+    "expected_clean": true,
+    "extent_internal": [
+      -48,
+      -56,
+      432,
+      834
+    ],
+    "family": "ihp-sg13g2",
+    "gds": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/route45c6/baseline.gds",
+    "loaded_marker": "sg13g2_nand2_1",
+    "magicrc": "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/magic/ihp-sg13g2.magicrc",
+    "passed": true,
+    "returncode": 0,
+    "technology": "ihp-sg13g2",
+    "top": "sg13g2_nand2_1",
+    "violations": []
+  },
+  "drc_clean": true,
+  "extraction": {
+    "command": [
+      "/usr/local/bin/magic",
+      "-dnull",
+      "-noconsole",
+      "-rcfile",
+      "/opt/pdks/ciel/ihp-sg13/versions/e73adb4045731ddec21634146d536380057f6a26/ihp-sg13g2/libs.tech/magic/ihp-sg13g2.magicrc"
+    ],
+    "explicit_finish": true,
+    "explicit_write": true,
+    "extracted_subcircuit": true,
+    "log": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/route45c6/baseline-oracle/work/extract.log",
+    "log_sha256": "459dd8444e9ee1fda9720b0be6bc4f41a91e856ea11a09bd6f7ae2d68c3ce9a2",
+    "netlist": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/route45c6/baseline-oracle/work/top_magic_extract.spice",
+    "netlist_sha256": "d54b18c0471d70f4ced675970e7b522c6de715ad170e41fc10a42b78c988dd22",
+    "returncode": 0,
+    "valid": true
+  },
+  "family": "ihp-sg13g2",
+  "gds": {
+    "path": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/route45c6/baseline.gds",
+    "sha256": "d650a4794aaaa93082a35890d57de486592b49c23c61ff936849969117d6c897"
+  },
+  "layout_text_diagnostic": {
+    "accepted_port_text_layers": {
+      "m1": [
+        8,
+        2
+      ],
+      "m2": [
+        10,
+        2
+      ],
+      "m3": [
+        30,
+        2
+      ],
+      "m4": [
+        50,
+        2
+      ],
+      "m5": [
+        67,
+        2
+      ]
+    },
+    "boundaries": [
+      {
+        "datatype": 0,
+        "layer": 5,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            770,
+            3360
+          ],
+          [
+            640,
+            3360
+          ],
+          [
+            640,
+            1755
+          ],
+          [
+            330,
+            1755
+          ],
+          [
+            330,
+            1455
+          ],
+          [
+            640,
+            1455
+          ],
+          [
+            640,
+            410
+          ],
+          [
+            770,
+            410
+          ],
+          [
+            770,
+            3360
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 5,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            1560,
+            1755
+          ],
+          [
+            1280,
+            1755
+          ],
+          [
+            1280,
+            3360
+          ],
+          [
+            1150,
+            3360
+          ],
+          [
+            1150,
+            410
+          ],
+          [
+            1280,
+            410
+          ],
+          [
+            1280,
+            1455
+          ],
+          [
+            1560,
+            1455
+          ],
+          [
+            1560,
+            1755
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 14,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            -70,
+            1760
+          ],
+          [
+            1990,
+            1760
+          ],
+          [
+            1990,
+            3600
+          ],
+          [
+            -70,
+            3600
+          ],
+          [
+            -70,
+            1760
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 14,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            -70,
+            -180
+          ],
+          [
+            1990,
+            -180
+          ],
+          [
+            1990,
+            180
+          ],
+          [
+            -70,
+            180
+          ],
+          [
+            -70,
+            -180
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 1,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            300,
+            590
+          ],
+          [
+            1620,
+            590
+          ],
+          [
+            1620,
+            1330
+          ],
+          [
+            300,
+            1330
+          ],
+          [
+            300,
+            590
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 1,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            300,
+            2060
+          ],
+          [
+            1620,
+            2060
+          ],
+          [
+            1620,
+            3180
+          ],
+          [
+            300,
+            3180
+          ],
+          [
+            300,
+            2060
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 1,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            0,
+            3630
+          ],
+          [
+            1920,
+            3630
+          ],
+          [
+            1920,
+            3930
+          ],
+          [
+            0,
+            3930
+          ],
+          [
+            0,
+            3630
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 1,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            0,
+            -150
+          ],
+          [
+            1920,
+            -150
+          ],
+          [
+            1920,
+            150
+          ],
+          [
+            0,
+            150
+          ],
+          [
+            0,
+            -150
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 31,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            -240,
+            1750
+          ],
+          [
+            2160,
+            1750
+          ],
+          [
+            2160,
+            4170
+          ],
+          [
+            -240,
+            4170
+          ],
+          [
+            -240,
+            1750
+          ]
+        ]
+      },
+      {
+        "datatype": 2,
+        "layer": 8,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            1270,
+            1470
+          ],
+          [
+            1600,
+            1470
+          ],
+          [
+            1600,
+            1900
+          ],
+          [
+            1270,
+            1900
+          ],
+          [
+            1270,
+            1470
+          ]
+        ]
+      },
+      {
+        "datatype": 2,
+        "layer": 8,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            0,
+            -220
+          ],
+          [
+            1920,
+            -220
+          ],
+          [
+            1920,
+            220
+          ],
+          [
+            0,
+            220
+          ],
+          [
+            0,
+            -220
+          ]
+        ]
+      },
+      {
+        "datatype": 2,
+        "layer": 8,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            0,
+            3560
+          ],
+          [
+            1920,
+            3560
+          ],
+          [
+            1920,
+            4000
+          ],
+          [
+            0,
+            4000
+          ],
+          [
+            0,
+            3560
+          ]
+        ]
+      },
+      {
+        "datatype": 2,
+        "layer": 8,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            830,
+            1365
+          ],
+          [
+            1090,
+            1365
+          ],
+          [
+            1090,
+            3160
+          ],
+          [
+            830,
+            3160
+          ],
+          [
+            830,
+            1365
+          ]
+        ]
+      },
+      {
+        "datatype": 2,
+        "layer": 8,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            330,
+            1470
+          ],
+          [
+            620,
+            1470
+          ],
+          [
+            620,
+            1900
+          ],
+          [
+            330,
+            1900
+          ],
+          [
+            330,
+            1470
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 8,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            1270,
+            1470
+          ],
+          [
+            1600,
+            1470
+          ],
+          [
+            1600,
+            1900
+          ],
+          [
+            1270,
+            1900
+          ],
+          [
+            1270,
+            1470
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 8,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            330,
+            1470
+          ],
+          [
+            620,
+            1470
+          ],
+          [
+            620,
+            1900
+          ],
+          [
+            330,
+            1900
+          ],
+          [
+            330,
+            1470
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 8,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            0,
+            3560
+          ],
+          [
+            0,
+            4000
+          ],
+          [
+            1920,
+            4000
+          ],
+          [
+            1920,
+            3560
+          ],
+          [
+            1600,
+            3560
+          ],
+          [
+            1600,
+            2080
+          ],
+          [
+            1340,
+            2080
+          ],
+          [
+            1340,
+            3560
+          ],
+          [
+            580,
+            3560
+          ],
+          [
+            580,
+            2080
+          ],
+          [
+            320,
+            2080
+          ],
+          [
+            320,
+            3560
+          ],
+          [
+            0,
+            3560
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 8,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            0,
+            -220
+          ],
+          [
+            0,
+            220
+          ],
+          [
+            320,
+            220
+          ],
+          [
+            320,
+            1275
+          ],
+          [
+            580,
+            1275
+          ],
+          [
+            580,
+            220
+          ],
+          [
+            1920,
+            220
+          ],
+          [
+            1920,
+            -220
+          ],
+          [
+            0,
+            -220
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 8,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            1600,
+            1245
+          ],
+          [
+            1090,
+            1245
+          ],
+          [
+            1090,
+            3160
+          ],
+          [
+            830,
+            3160
+          ],
+          [
+            830,
+            1060
+          ],
+          [
+            1340,
+            1060
+          ],
+          [
+            1340,
+            620
+          ],
+          [
+            1600,
+            620
+          ],
+          [
+            1600,
+            1245
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 6,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            1600,
+            3700
+          ],
+          [
+            1760,
+            3700
+          ],
+          [
+            1760,
+            3860
+          ],
+          [
+            1600,
+            3860
+          ],
+          [
+            1600,
+            3700
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 6,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            1600,
+            -80
+          ],
+          [
+            1760,
+            -80
+          ],
+          [
+            1760,
+            80
+          ],
+          [
+            1600,
+            80
+          ],
+          [
+            1600,
+            -80
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 6,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            1120,
+            3700
+          ],
+          [
+            1280,
+            3700
+          ],
+          [
+            1280,
+            3860
+          ],
+          [
+            1120,
+            3860
+          ],
+          [
+            1120,
+            3700
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 6,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            370,
+            1065
+          ],
+          [
+            530,
+            1065
+          ],
+          [
+            530,
+            1225
+          ],
+          [
+            370,
+            1225
+          ],
+          [
+            370,
+            1065
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 6,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            1390,
+            1065
+          ],
+          [
+            1550,
+            1065
+          ],
+          [
+            1550,
+            1225
+          ],
+          [
+            1390,
+            1225
+          ],
+          [
+            1390,
+            1065
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 6,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            1330,
+            1525
+          ],
+          [
+            1490,
+            1525
+          ],
+          [
+            1490,
+            1685
+          ],
+          [
+            1330,
+            1685
+          ],
+          [
+            1330,
+            1525
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 6,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            400,
+            1525
+          ],
+          [
+            560,
+            1525
+          ],
+          [
+            560,
+            1685
+          ],
+          [
+            400,
+            1685
+          ],
+          [
+            400,
+            1525
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 6,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            880,
+            2950
+          ],
+          [
+            1040,
+            2950
+          ],
+          [
+            1040,
+            3110
+          ],
+          [
+            880,
+            3110
+          ],
+          [
+            880,
+            2950
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 6,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            880,
+            2540
+          ],
+          [
+            1040,
+            2540
+          ],
+          [
+            1040,
+            2700
+          ],
+          [
+            880,
+            2700
+          ],
+          [
+            880,
+            2540
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 6,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            880,
+            2130
+          ],
+          [
+            1040,
+            2130
+          ],
+          [
+            1040,
+            2290
+          ],
+          [
+            880,
+            2290
+          ],
+          [
+            880,
+            2130
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 6,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            1390,
+            670
+          ],
+          [
+            1550,
+            670
+          ],
+          [
+            1550,
+            830
+          ],
+          [
+            1390,
+            830
+          ],
+          [
+            1390,
+            670
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 6,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            370,
+            670
+          ],
+          [
+            530,
+            670
+          ],
+          [
+            530,
+            830
+          ],
+          [
+            370,
+            830
+          ],
+          [
+            370,
+            670
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 6,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            370,
+            2950
+          ],
+          [
+            530,
+            2950
+          ],
+          [
+            530,
+            3110
+          ],
+          [
+            370,
+            3110
+          ],
+          [
+            370,
+            2950
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 6,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            370,
+            2540
+          ],
+          [
+            530,
+            2540
+          ],
+          [
+            530,
+            2700
+          ],
+          [
+            370,
+            2700
+          ],
+          [
+            370,
+            2540
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 6,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            370,
+            2130
+          ],
+          [
+            530,
+            2130
+          ],
+          [
+            530,
+            2290
+          ],
+          [
+            370,
+            2290
+          ],
+          [
+            370,
+            2130
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 6,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            1390,
+            2950
+          ],
+          [
+            1550,
+            2950
+          ],
+          [
+            1550,
+            3110
+          ],
+          [
+            1390,
+            3110
+          ],
+          [
+            1390,
+            2950
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 6,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            1390,
+            2540
+          ],
+          [
+            1550,
+            2540
+          ],
+          [
+            1550,
+            2700
+          ],
+          [
+            1390,
+            2700
+          ],
+          [
+            1390,
+            2540
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 6,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            1390,
+            2130
+          ],
+          [
+            1550,
+            2130
+          ],
+          [
+            1550,
+            2290
+          ],
+          [
+            1390,
+            2290
+          ],
+          [
+            1390,
+            2130
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 6,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            640,
+            -80
+          ],
+          [
+            800,
+            -80
+          ],
+          [
+            800,
+            80
+          ],
+          [
+            640,
+            80
+          ],
+          [
+            640,
+            -80
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 6,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            1120,
+            3700
+          ],
+          [
+            1280,
+            3700
+          ],
+          [
+            1280,
+            3860
+          ],
+          [
+            1120,
+            3860
+          ],
+          [
+            1120,
+            3700
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 6,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            1600,
+            -80
+          ],
+          [
+            1760,
+            -80
+          ],
+          [
+            1760,
+            80
+          ],
+          [
+            1600,
+            80
+          ],
+          [
+            1600,
+            -80
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 6,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            1600,
+            3700
+          ],
+          [
+            1760,
+            3700
+          ],
+          [
+            1760,
+            3860
+          ],
+          [
+            1600,
+            3860
+          ],
+          [
+            1600,
+            3700
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 6,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            160,
+            3700
+          ],
+          [
+            320,
+            3700
+          ],
+          [
+            320,
+            3860
+          ],
+          [
+            160,
+            3860
+          ],
+          [
+            160,
+            3700
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 6,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            640,
+            -80
+          ],
+          [
+            800,
+            -80
+          ],
+          [
+            800,
+            80
+          ],
+          [
+            640,
+            80
+          ],
+          [
+            640,
+            -80
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 6,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            640,
+            3700
+          ],
+          [
+            800,
+            3700
+          ],
+          [
+            800,
+            3860
+          ],
+          [
+            640,
+            3860
+          ],
+          [
+            640,
+            3700
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 6,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            1120,
+            -80
+          ],
+          [
+            1280,
+            -80
+          ],
+          [
+            1280,
+            80
+          ],
+          [
+            1120,
+            80
+          ],
+          [
+            1120,
+            -80
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 6,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            160,
+            3700
+          ],
+          [
+            320,
+            3700
+          ],
+          [
+            320,
+            3860
+          ],
+          [
+            160,
+            3860
+          ],
+          [
+            160,
+            3700
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 6,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            160,
+            -80
+          ],
+          [
+            320,
+            -80
+          ],
+          [
+            320,
+            80
+          ],
+          [
+            160,
+            80
+          ],
+          [
+            160,
+            -80
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 6,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            1120,
+            -80
+          ],
+          [
+            1280,
+            -80
+          ],
+          [
+            1280,
+            80
+          ],
+          [
+            1120,
+            80
+          ],
+          [
+            1120,
+            -80
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 6,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            640,
+            3700
+          ],
+          [
+            800,
+            3700
+          ],
+          [
+            800,
+            3860
+          ],
+          [
+            640,
+            3860
+          ],
+          [
+            640,
+            3700
+          ]
+        ]
+      },
+      {
+        "datatype": 0,
+        "layer": 6,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            160,
+            -80
+          ],
+          [
+            320,
+            -80
+          ],
+          [
+            320,
+            80
+          ],
+          [
+            160,
+            80
+          ],
+          [
+            160,
+            -80
+          ]
+        ]
+      },
+      {
+        "datatype": 4,
+        "layer": 189,
+        "structure": "sg13g2_nand2_1",
+        "xy_dbu": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            3780
+          ],
+          [
+            1920,
+            3780
+          ],
+          [
+            1920,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      }
+    ],
+    "cell": "sg13g2_nand2_1",
+    "duplicate_importable_ports": [],
+    "family": "ihp-sg13g2",
+    "importable_top_texts": [],
+    "missing_ports": [
+      "Y",
+      "A",
+      "B",
+      "VDD",
+      "VSS"
+    ],
+    "non_importable_top_texts": [
+      {
+        "layer": 8,
+        "structure": "sg13g2_nand2_1",
+        "text": "Y",
+        "texttype": 25,
+        "xy_dbu": [
+          970,
+          2210
+        ]
+      },
+      {
+        "layer": 8,
+        "structure": "sg13g2_nand2_1",
+        "text": "VDD",
+        "texttype": 25,
+        "xy_dbu": [
+          970,
+          3780
+        ]
+      },
+      {
+        "layer": 8,
+        "structure": "sg13g2_nand2_1",
+        "text": "A",
+        "texttype": 25,
+        "xy_dbu": [
+          1435,
+          1630
+        ]
+      },
+      {
+        "layer": 8,
+        "structure": "sg13g2_nand2_1",
+        "text": "VSS",
+        "texttype": 25,
+        "xy_dbu": [
+          990,
+          0
+        ]
+      },
+      {
+        "layer": 8,
+        "structure": "sg13g2_nand2_1",
+        "text": "B",
+        "texttype": 25,
+        "xy_dbu": [
+          450,
+          1620
+        ]
+      }
+    ],
+    "path": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/route45c6/baseline.gds",
+    "port_contract_met": false,
+    "references": [],
+    "required_ports": [
+      "Y",
+      "A",
+      "B",
+      "VDD",
+      "VSS"
+    ],
+    "structures": [
+      "nand2",
+      "sg13g2_a21o_1",
+      "sg13g2_a21o_2",
+      "sg13g2_a21oi_1",
+      "sg13g2_a21oi_2",
+      "sg13g2_a221oi_1",
+      "sg13g2_a22oi_1",
+      "sg13g2_and2_1",
+      "sg13g2_and2_2",
+      "sg13g2_and3_1",
+      "sg13g2_and3_2",
+      "sg13g2_and4_1",
+      "sg13g2_and4_2",
+      "sg13g2_antennanp",
+      "sg13g2_buf_1",
+      "sg13g2_buf_16",
+      "sg13g2_buf_2",
+      "sg13g2_buf_4",
+      "sg13g2_buf_8",
+      "sg13g2_decap_4",
+      "sg13g2_decap_8",
+      "sg13g2_dfrbp_1",
+      "sg13g2_dfrbp_2",
+      "sg13g2_dfrbpq_1",
+      "sg13g2_dfrbpq_2",
+      "sg13g2_dlhq_1",
+      "sg13g2_dlhr_1",
+      "sg13g2_dlhrq_1",
+      "sg13g2_dllr_1",
+      "sg13g2_dllrq_1",
+      "sg13g2_dlygate4sd1_1",
+      "sg13g2_dlygate4sd2_1",
+      "sg13g2_dlygate4sd3_1",
+      "sg13g2_ebufn_2",
+      "sg13g2_ebufn_4",
+      "sg13g2_ebufn_8",
+      "sg13g2_einvn_2",
+      "sg13g2_einvn_4",
+      "sg13g2_einvn_8",
+      "sg13g2_fill_1",
+      "sg13g2_fill_2",
+      "sg13g2_fill_4",
+      "sg13g2_fill_8",
+      "sg13g2_inv_1",
+      "sg13g2_inv_16",
+      "sg13g2_inv_2",
+      "sg13g2_inv_4",
+      "sg13g2_inv_8",
+      "sg13g2_lgcp_1",
+      "sg13g2_mux2_1",
+      "sg13g2_mux2_2",
+      "sg13g2_mux4_1",
+      "sg13g2_nand2_1",
+      "sg13g2_nand2_2",
+      "sg13g2_nand2b_1",
+      "sg13g2_nand2b_2",
+      "sg13g2_nand3_1",
+      "sg13g2_nand3b_1",
+      "sg13g2_nand4_1",
+      "sg13g2_nor2_1",
+      "sg13g2_nor2_2",
+      "sg13g2_nor2b_1",
+      "sg13g2_nor2b_2",
+      "sg13g2_nor3_1",
+      "sg13g2_nor3_2",
+      "sg13g2_nor4_1",
+      "sg13g2_nor4_2",
+      "sg13g2_o21ai_1",
+      "sg13g2_or2_1",
+      "sg13g2_or2_2",
+      "sg13g2_or3_1",
+      "sg13g2_or3_2",
+      "sg13g2_or4_1",
+      "sg13g2_or4_2",
+      "sg13g2_sdfbbp_1",
+      "sg13g2_sdfrbp_1",
+      "sg13g2_sdfrbp_2",
+      "sg13g2_sdfrbpq_1",
+      "sg13g2_sdfrbpq_2",
+      "sg13g2_sighold",
+      "sg13g2_slgcp_1",
+      "sg13g2_tiehi",
+      "sg13g2_tielo",
+      "sg13g2_xnor2_1",
+      "sg13g2_xor2_1"
+    ],
+    "texts": [
+      {
+        "layer": 8,
+        "structure": "sg13g2_nand2_1",
+        "text": "Y",
+        "texttype": 25,
+        "xy_dbu": [
+          970,
+          2210
+        ]
+      },
+      {
+        "layer": 8,
+        "structure": "sg13g2_nand2_1",
+        "text": "VDD",
+        "texttype": 25,
+        "xy_dbu": [
+          970,
+          3780
+        ]
+      },
+      {
+        "layer": 8,
+        "structure": "sg13g2_nand2_1",
+        "text": "A",
+        "texttype": 25,
+        "xy_dbu": [
+          1435,
+          1630
+        ]
+      },
+      {
+        "layer": 8,
+        "structure": "sg13g2_nand2_1",
+        "text": "VSS",
+        "texttype": 25,
+        "xy_dbu": [
+          990,
+          0
+        ]
+      },
+      {
+        "layer": 8,
+        "structure": "sg13g2_nand2_1",
+        "text": "B",
+        "texttype": 25,
+        "xy_dbu": [
+          450,
+          1620
+        ]
+      }
+    ],
+    "top_element_counts": {
+      "sg13g2_nand2_1:08": 51,
+      "sg13g2_nand2_1:0c": 5
+    },
+    "top_text_count": 5
+  },
+  "lvs_match": true,
+  "negative_control_detected": null,
+  "reference": {
+    "path": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/route45c6/baseline-oracle/work/installed_reference.spice",
+    "sha256": "e9d9d5f58f118326588323dbb7a0c669ddfc19af700d838d0772e0e31f0841ac"
+  },
+  "reference_topology_diagnostic": {
+    "instance_nets_not_top_ports": [],
+    "instances": [
+      {
+        "name": "XP1",
+        "nets": [
+          "Y",
+          "B",
+          "VDD",
+          "VDD",
+          "sg13_lv_pmos",
+          "w=1.12u",
+          "l=130.00n",
+          "ng=1",
+          "ad=3.808e-13",
+          "as=3.808e-13",
+          "pd=2.92e-06",
+          "ps=2.92e-06"
+        ],
+        "subckt": "m=1"
+      },
+      {
+        "name": "XP0",
+        "nets": [
+          "Y",
+          "A",
+          "VDD",
+          "VDD",
+          "sg13_lv_pmos",
+          "w=1.12u",
+          "l=130.00n",
+          "ng=1",
+          "ad=3.808e-13",
+          "as=3.808e-13",
+          "pd=2.92e-06",
+          "ps=2.92e-06"
+        ],
+        "subckt": "m=1"
+      },
+      {
+        "name": "XN1",
+        "nets": [
+          "net1",
+          "B",
+          "VSS",
+          "VSS",
+          "sg13_lv_nmos",
+          "w=740.00n",
+          "l=130.00n",
+          "ng=1",
+          "ad=2.516e-13",
+          "as=2.516e-13",
+          "pd=2.16e-06",
+          "ps=2.16e-06"
+        ],
+        "subckt": "m=1"
+      },
+      {
+        "name": "XN0",
+        "nets": [
+          "Y",
+          "A",
+          "net1",
+          "VSS",
+          "sg13_lv_nmos",
+          "w=740.00n",
+          "l=130.00n",
+          "ng=1",
+          "ad=2.516e-13",
+          "as=2.516e-13",
+          "pd=2.16e-06",
+          "ps=2.16e-06"
+        ],
+        "subckt": "m=1"
+      }
+    ],
+    "missing_ports": [],
+    "path": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/route45c6/baseline-oracle/work/installed_reference.spice",
+    "ports": [
+      "Y",
+      "A",
+      "B",
+      "VDD",
+      "VSS"
+    ],
+    "required_ports": [
+      "Y",
+      "A",
+      "B",
+      "VDD",
+      "VSS"
+    ],
+    "subcircuit_names": [
+      "sg13g2_a21o_1",
+      "sg13g2_a21o_2",
+      "sg13g2_a21oi_1",
+      "sg13g2_a21oi_2",
+      "sg13g2_a221oi_1",
+      "sg13g2_a22oi_1",
+      "sg13g2_and2_1",
+      "sg13g2_and2_2",
+      "sg13g2_and3_1",
+      "sg13g2_and3_2",
+      "sg13g2_and4_1",
+      "sg13g2_and4_2",
+      "sg13g2_antennanp",
+      "sg13g2_buf_1",
+      "sg13g2_buf_16",
+      "sg13g2_buf_2",
+      "sg13g2_buf_4",
+      "sg13g2_buf_8",
+      "sg13g2_decap_4",
+      "sg13g2_decap_8",
+      "sg13g2_dfrbp_1",
+      "sg13g2_dfrbp_2",
+      "sg13g2_dfrbpq_1",
+      "sg13g2_dfrbpq_2",
+      "sg13g2_dlhq_1",
+      "sg13g2_dlhr_1",
+      "sg13g2_dlhrq_1",
+      "sg13g2_dllr_1",
+      "sg13g2_dllrq_1",
+      "sg13g2_dlygate4sd1_1",
+      "sg13g2_dlygate4sd2_1",
+      "sg13g2_dlygate4sd3_1",
+      "sg13g2_ebufn_2",
+      "sg13g2_ebufn_4",
+      "sg13g2_ebufn_8",
+      "sg13g2_einvn_2",
+      "sg13g2_einvn_4",
+      "sg13g2_einvn_8",
+      "sg13g2_fill_1",
+      "sg13g2_fill_2",
+      "sg13g2_fill_4",
+      "sg13g2_fill_8",
+      "sg13g2_inv_1",
+      "sg13g2_inv_16",
+      "sg13g2_inv_2",
+      "sg13g2_inv_4",
+      "sg13g2_inv_8",
+      "sg13g2_lgcp_1",
+      "sg13g2_mux2_1",
+      "sg13g2_mux2_2",
+      "sg13g2_mux4_1",
+      "sg13g2_nand2_1",
+      "sg13g2_nand2_2",
+      "sg13g2_nand2b_1",
+      "sg13g2_nand2b_2",
+      "sg13g2_nand3_1",
+      "sg13g2_nand3b_1",
+      "sg13g2_nand4_1",
+      "sg13g2_nor2_1",
+      "sg13g2_nor2_2",
+      "sg13g2_nor2b_1",
+      "sg13g2_nor2b_2",
+      "sg13g2_nor3_1",
+      "sg13g2_nor3_2",
+      "sg13g2_nor4_1",
+      "sg13g2_nor4_2",
+      "sg13g2_o21ai_1",
+      "sg13g2_or2_1",
+      "sg13g2_or2_2",
+      "sg13g2_or3_1",
+      "sg13g2_or3_2",
+      "sg13g2_or4_1",
+      "sg13g2_or4_2",
+      "sg13g2_sdfbbp_1",
+      "sg13g2_sdfrbp_1",
+      "sg13g2_sdfrbp_2",
+      "sg13g2_sdfrbpq_1",
+      "sg13g2_sdfrbpq_2",
+      "sg13g2_sighold",
+      "sg13g2_slgcp_1",
+      "sg13g2_tiehi",
+      "sg13g2_tielo",
+      "sg13g2_xnor2_1",
+      "sg13g2_xor2_1"
+    ],
+    "top": "sg13g2_nand2_1",
+    "top_found": true,
+    "unresolved_instance_subcircuits": [
+      "m=1"
+    ]
+  },
+  "schema": "pijl-silicon-layout-oracle/1",
+  "status": "compatibility-and-comparison-not-fixture",
+  "valid": true
+}

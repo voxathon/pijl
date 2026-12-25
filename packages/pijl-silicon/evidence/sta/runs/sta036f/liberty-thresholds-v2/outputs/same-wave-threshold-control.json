@@ -1,0 +1,16 @@
+{
+  "controls": {
+    "fall": {
+      "fresh_wave_20_80_s": 1.5069483651673177e-11,
+      "fresh_wave_30_70_s": 9.184223724801892e-12
+    },
+    "rise": {
+      "fresh_wave_20_80_s": 1.9341152053527504e-11,
+      "fresh_wave_30_70_s": 1.2346553819079964e-11
+    }
+  },
+  "note": "Exact STA/081e fresh-wave 30/70 control values reproduced; the historical artifact is a separately preserved older wave and remains RED.",
+  "pass": true,
+  "schema": "pijl-silicon-sta036f-same-wave-threshold-control/2",
+  "wave_sha256": "ff6ecdfb8bbc3d7ce9f8b4c9fe05c392538f0a7c3d4866f5fa28efc1b785eaac"
+}

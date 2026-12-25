@@ -1,0 +1,53 @@
+[
+  {
+    "initialization": "ordinary",
+    "command": [
+      "ngspice",
+      "-b",
+      "evidence-root/raw/ordinary/reference.cir"
+    ],
+    "returncode": 0,
+    "values": {
+      "Q": 1.393122e-08,
+      "xdut.net53": 1.8,
+      "xdut.QD": 2.07963e-08,
+      "xdut.d3": 1.8
+    },
+    "deck_sha256": "4f62b641915706e6c85f207693a8f63ada664b0591ce711f904207e5b57df3e0",
+    "output_sha256": "273ea7e622842ef258c4b2ad47cc4022790fdc4a8a323e6e5d0bfdac34cd5e64"
+  },
+  {
+    "initialization": ".ic net53=0.0",
+    "command": [
+      "ngspice",
+      "-b",
+      "evidence-root/raw/zero/reference.cir"
+    ],
+    "returncode": 0,
+    "values": {
+      "Q": 1.8,
+      "xdut.net53": 1.284855e-07,
+      "xdut.QD": 1.8,
+      "xdut.d3": 8.428277e-08
+    },
+    "deck_sha256": "564e306037f9b9ef51f54122c89629c0317899c9262d7373eea5db9f0e8587ea",
+    "output_sha256": "67d52cb893280bb40ad5fa1282f1657775886ed051297ee611d5dafba8fb930e"
+  },
+  {
+    "initialization": ".ic net53=1.8",
+    "command": [
+      "ngspice",
+      "-b",
+      "evidence-root/raw/one/reference.cir"
+    ],
+    "returncode": 0,
+    "values": {
+      "Q": 1.392962e-08,
+      "xdut.net53": 1.8,
+      "xdut.QD": 2.079443e-08,
+      "xdut.d3": 1.8
+    },
+    "deck_sha256": "44dd9ca565b90bbc6b3d17152ac7f0d755e67e1f3460c5ebd1cd57909d758825",
+    "output_sha256": "fd83554ddd37eda07f8323b67d70b0518a937bddcddcb7d8ee525cda4914ae8d"
+  }
+]

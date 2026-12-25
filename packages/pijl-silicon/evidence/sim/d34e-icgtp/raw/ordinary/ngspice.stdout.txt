@@ -1,0 +1,49 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: * independent ngspice gf180mcu gf180mcu_fd_sc_mcu7t5v0__icgtp_1 persistent transient observations
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+xdut.net50                           0.0132195
+te                                           0
+vss                                          0
+vpw                                          0
+e                                            0
+xdut.nck                           2.10724e-08
+clk                                        1.8
+q                                  1.39312e-08
+xdut.d3                                    1.8
+vdd                                        1.8
+xdut.net58                                 1.8
+vnw                                        1.8
+xdut.net61                                 1.8
+xdut.ck                                    1.8
+xdut.net53                                 1.8
+xdut.net033                            1.26639
+xdut.qd                            2.07963e-08
+xdut.xi85-net6                         1.26893
+xdut.net062                                1.8
+vte#branch                                   0
+ve#branch                                    0
+vclk#branch                                  0
+vvss#branch                        6.01979e-12
+vvpw#branch                        1.24018e-11
+vvnw#branch                       -5.66561e-12
+vvdd#branch                        -1.2756e-11
+
+
+No. of Data Rows : 30
+m0                  =  1.393122e-08
+m1                  =  1.800000e+00
+m2                  =  2.079630e-08
+m3                  =  1.800000e+00
+ngspice-44.2 done

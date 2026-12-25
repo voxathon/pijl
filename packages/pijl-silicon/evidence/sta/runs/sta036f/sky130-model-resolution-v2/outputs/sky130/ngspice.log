@@ -1,0 +1,69 @@
+
+Note: Compatibility modes selected: hs a
+
+
+Circuit: * extracted sky130 selected single-input path; no candidate fitting.
+
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+Doing analysis at TEMP = 25.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        1.8
+vnb                                          0
+vnw                                        1.8
+vpb                                        1.8
+vpw                                          0
+vss                                          0
+n0                                           0
+n1                                           0
+n2                                           0
+n3                                           0
+n4                                           0
+n5                                         1.8
+n6                                         1.8
+n7                                         1.8
+n8                                         1.8
+n9                                         1.8
+n10                                        1.8
+vin#branch                                   0
+v_vss#branch                        9.9948e-14
+v_vpw#branch                                 0
+v_vpb#branch                       1.38778e-17
+v_vnw#branch                                 0
+v_vnb#branch                       1.80007e-12
+v_vdd#branch                      -1.89984e-12
+
+ Reference value :  0.00000e+00
+ Reference value :  8.63140e-11
+ Reference value :  2.76175e-10
+ Reference value :  4.69775e-10
+ Reference value :  6.46075e-10
+ Reference value :  8.29975e-10
+ Reference value :  1.00378e-09
+ Reference value :  1.09543e-09
+ Reference value :  1.13718e-09
+ Reference value :  1.19578e-09
+ Reference value :  1.25473e-09
+ Reference value :  1.31948e-09
+ Reference value :  1.38973e-09
+ Reference value :  1.44743e-09
+ Reference value :  1.50298e-09
+ Reference value :  1.56143e-09
+ Reference value :  1.61388e-09
+ Reference value :  1.67058e-09
+ Reference value :  1.72928e-09
+ Reference value :  1.78348e-09
+ Reference value :  1.83928e-09
+ Reference value :  1.89608e-09
+ Reference value :  1.94947e-09
+ Reference value :  1.98917e-09
+No. of Data Rows : 40020
+Note: Simulation executed from .control section 
+Warning: m=xx on .subckt line will override multiplier m hierarchy!
+

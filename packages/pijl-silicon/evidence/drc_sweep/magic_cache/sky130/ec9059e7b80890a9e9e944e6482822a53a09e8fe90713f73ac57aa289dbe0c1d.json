@@ -1,0 +1,862 @@
+{
+  "cell": "sky130_fd_sc_hd__xor2_4",
+  "evidence_only": true,
+  "family": "sky130",
+  "frozen_oracle": false,
+  "identity": {
+    "comparison_semantics": {
+      "oracle_compare_sha256": "b9cad59475249d5dde14486c3c4a32d17d719033f4a87b638e000e2ff5ed9423",
+      "script": "drc(full); exact source reason + exact integer-nm box multisets",
+      "sweep_core_sha256": "a27ef84c4a520a32ee4b54cf96af931b5f9ed32bb1ee02a68f7a17724aa81673",
+      "translated_deck_sha256": "8eb95bb62b88a27afea17407376abb2189e393a38b1ef0f7e7c25bfdcb6262b4",
+      "translated_rule_count": 193
+    },
+    "evidence_only": true,
+    "family": "sky130",
+    "frozen_oracle_fixture": false,
+    "gds_path": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/gds/sky130_fd_sc_hd.gds",
+    "gds_sha256": "c7a4b86999b812ed88709210d052b91e1842f1db577e54d0974eeface847550d",
+    "library": "sky130_fd_sc_hd",
+    "magic_executable": "/usr/local/bin/magic",
+    "magic_sources_sha256": {
+      "libs.tech/magic/check_antenna.py": "1bbccfe41517ad64a6916f345da812e07d36000bbb9a072188382e94d40f440f",
+      "libs.tech/magic/check_density.py": "9ef4c226f45014d20419f38388a205a55ff40589cddd1f97ffb5c6a1e0ab0a1a",
+      "libs.tech/magic/generate_fill.py": "4be7806c1192225e28ff11d3cc52734dac1c2c0f5229379653de482ac809f0b4",
+      "libs.tech/magic/run_standard_drc.py": "33b045c668064d65fc91e48e39c2e62c6a549e2f4b1d294734e83f60041ba1ab",
+      "libs.tech/magic/sky130A-BindKeys": "1bdcb070f04fb313a108cbeb3a4c1b65080f4244cd6fbbc9ff7b6064f1da4167",
+      "libs.tech/magic/sky130A-GDS.tech": "ae686d8debec3f8ef1134fc862b54d932d4954d2c3af1eabce5cf4e9ddd06c79",
+      "libs.tech/magic/sky130A-cap.tcl": "348c50043ff312b9bff4a9db88a0e06e8bef425eef1638009a4698e567bc14b8",
+      "libs.tech/magic/sky130A-cifin.tech": "40f66da5cd9513f94ec9d9f9ad3f31f1b73f3672be61a0967dcb494cee865c99",
+      "libs.tech/magic/sky130A-cifout.tech": "283b4e0ce512518d4c1bcfacb967f08d6ed5d266ce4afa3463c52ea86521d3b5",
+      "libs.tech/magic/sky130A-dio.tcl": "c91324fbd70739d241cf6138cb3f600b4ee1bef215c6211dc42ae9ae21f6c3b1",
+      "libs.tech/magic/sky130A-drc.tech": "4497b06a8cdae7ce41b3c996fde8154ef82067c2e705031f581d2fa8be0f4d01",
+      "libs.tech/magic/sky130A-extract.tech": "b276dcdf0e381434bd6a6bdf72027551f3cc7f6fc69a9d0f7d6dc44fda91fe99",
+      "libs.tech/magic/sky130A-fet.tcl": "eeafb6c8254c7ccace1cb5deb47e3d4f63b7f46b7a3e605efdeff66c96055f40",
+      "libs.tech/magic/sky130A-fix.tcl": "f7425e4cf5c29fdadbc40b7bdf0dd65a2091b9913b8b8ffb1a90672a79cdfecf",
+      "libs.tech/magic/sky130A-misc.tcl": "08433286540566e39584904a2ef4bf6e79d6186d8d07824b5fcc4775422c6ecb",
+      "libs.tech/magic/sky130A-res.tcl": "226517d2faac63cf58057acdc36c22ee0cf7c40d25a6ca81a56f4dacc5c8abf0",
+      "libs.tech/magic/sky130A-util.tcl": "dc65b96c0109a154f8bec95f1c0f2f06e1d3166e85e3053c77c3ae60b33159e5",
+      "libs.tech/magic/sky130A-via.tcl": "d8dc0951be13531c7ab05fbf71274da2446dbf5bc80e46e18b5804e78f76b66a",
+      "libs.tech/magic/sky130A.magicrc": "8e9015078a91fa2a33b86f0983eb3e1f53d51655d8779adbdc3ec851d905590f",
+      "libs.tech/magic/sky130A.tcl": "2ca1101bed3468791c1270c8673ebc3b083d2f6aee6da4548249c1823808d705",
+      "libs.tech/magic/sky130A.tech": "bcae555a410e4a15c0eedecec1f1c9498137e6ec0a85384b39d3482e929aa0f3"
+    },
+    "magic_version": "8.3.715",
+    "magicrc_path": "/opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/magic/sky130A.magicrc",
+    "magicrc_sha256": "8e9015078a91fa2a33b86f0983eb3e1f53d51655d8779adbdc3ec851d905590f",
+    "pdk_lock_hash": "e0edd0c38e2deff5b5c24c2f0e8327339326d68282dbae81756f1db58d008d11",
+    "schema": "pijl-silicon-magic-evidence-cache/1",
+    "variant": "sky130A"
+  },
+  "key": "ec9059e7b80890a9e9e944e6482822a53a09e8fe90713f73ac57aa289dbe0c1d",
+  "magic": {
+    "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+    "drc_count": 49,
+    "internal_nm_per_unit": 5,
+    "loaded_cell": "sky130_fd_sc_hd__xor2_4",
+    "magic_reason_total": 24,
+    "output_tail": null,
+    "reason_ids": [
+      "LU.2",
+      "LU.3",
+      "nwell.4"
+    ],
+    "reasons": [
+      "All nwells must contain metal-connected N+ taps (nwell.4)",
+      "P-diff distance to N-tap must be < 15.0um (LU.3)",
+      "N-diff distance to P-tap must be < 15.0um (LU.2)"
+    ],
+    "record_error": null,
+    "returncode": 0,
+    "tech": "sky130A",
+    "valid": true,
+    "violations": [
+      {
+        "box_nm": [
+          "-190",
+          "1305",
+          "10310",
+          "2910"
+        ],
+        "internal_box": [
+          -38,
+          261,
+          2062,
+          582
+        ],
+        "message": "All nwells must contain metal-connected N+ taps (nwell.4)",
+        "reason_id": "nwell.4"
+      },
+      {
+        "box_nm": [
+          "135",
+          "1485",
+          "410",
+          "2485"
+        ],
+        "internal_box": [
+          27,
+          297,
+          82,
+          497
+        ],
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "reason_id": "LU.3"
+      },
+      {
+        "box_nm": [
+          "560",
+          "1485",
+          "830",
+          "2485"
+        ],
+        "internal_box": [
+          112,
+          297,
+          166,
+          497
+        ],
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "reason_id": "LU.3"
+      },
+      {
+        "box_nm": [
+          "980",
+          "1485",
+          "1250",
+          "2485"
+        ],
+        "internal_box": [
+          196,
+          297,
+          250,
+          497
+        ],
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "reason_id": "LU.3"
+      },
+      {
+        "box_nm": [
+          "1400",
+          "1485",
+          "1670",
+          "2485"
+        ],
+        "internal_box": [
+          280,
+          297,
+          334,
+          497
+        ],
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "reason_id": "LU.3"
+      },
+      {
+        "box_nm": [
+          "1820",
+          "1485",
+          "2090",
+          "2485"
+        ],
+        "internal_box": [
+          364,
+          297,
+          418,
+          497
+        ],
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "reason_id": "LU.3"
+      },
+      {
+        "box_nm": [
+          "2240",
+          "1485",
+          "2510",
+          "2485"
+        ],
+        "internal_box": [
+          448,
+          297,
+          502,
+          497
+        ],
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "reason_id": "LU.3"
+      },
+      {
+        "box_nm": [
+          "2660",
+          "1485",
+          "2930",
+          "2485"
+        ],
+        "internal_box": [
+          532,
+          297,
+          586,
+          497
+        ],
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "reason_id": "LU.3"
+      },
+      {
+        "box_nm": [
+          "3080",
+          "1485",
+          "3350",
+          "2485"
+        ],
+        "internal_box": [
+          616,
+          297,
+          670,
+          497
+        ],
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "reason_id": "LU.3"
+      },
+      {
+        "box_nm": [
+          "3500",
+          "1485",
+          "3760",
+          "2485"
+        ],
+        "internal_box": [
+          700,
+          297,
+          752,
+          497
+        ],
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "reason_id": "LU.3"
+      },
+      {
+        "box_nm": [
+          "4030",
+          "1485",
+          "4290",
+          "2485"
+        ],
+        "internal_box": [
+          806,
+          297,
+          858,
+          497
+        ],
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "reason_id": "LU.3"
+      },
+      {
+        "box_nm": [
+          "4440",
+          "1485",
+          "4710",
+          "2485"
+        ],
+        "internal_box": [
+          888,
+          297,
+          942,
+          497
+        ],
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "reason_id": "LU.3"
+      },
+      {
+        "box_nm": [
+          "4860",
+          "1485",
+          "5130",
+          "2485"
+        ],
+        "internal_box": [
+          972,
+          297,
+          1026,
+          497
+        ],
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "reason_id": "LU.3"
+      },
+      {
+        "box_nm": [
+          "5280",
+          "1485",
+          "5550",
+          "2485"
+        ],
+        "internal_box": [
+          1056,
+          297,
+          1110,
+          497
+        ],
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "reason_id": "LU.3"
+      },
+      {
+        "box_nm": [
+          "5700",
+          "1485",
+          "5970",
+          "2485"
+        ],
+        "internal_box": [
+          1140,
+          297,
+          1194,
+          497
+        ],
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "reason_id": "LU.3"
+      },
+      {
+        "box_nm": [
+          "6120",
+          "1485",
+          "6390",
+          "2485"
+        ],
+        "internal_box": [
+          1224,
+          297,
+          1278,
+          497
+        ],
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "reason_id": "LU.3"
+      },
+      {
+        "box_nm": [
+          "6540",
+          "1485",
+          "6810",
+          "2485"
+        ],
+        "internal_box": [
+          1308,
+          297,
+          1362,
+          497
+        ],
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "reason_id": "LU.3"
+      },
+      {
+        "box_nm": [
+          "6960",
+          "1485",
+          "7230",
+          "2485"
+        ],
+        "internal_box": [
+          1392,
+          297,
+          1446,
+          497
+        ],
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "reason_id": "LU.3"
+      },
+      {
+        "box_nm": [
+          "7380",
+          "1805",
+          "7640",
+          "2485"
+        ],
+        "internal_box": [
+          1476,
+          361,
+          1528,
+          497
+        ],
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "reason_id": "LU.3"
+      },
+      {
+        "box_nm": [
+          "7380",
+          "1485",
+          "7630",
+          "1805"
+        ],
+        "internal_box": [
+          1476,
+          297,
+          1526,
+          361
+        ],
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "reason_id": "LU.3"
+      },
+      {
+        "box_nm": [
+          "7910",
+          "1730",
+          "8180",
+          "2485"
+        ],
+        "internal_box": [
+          1582,
+          346,
+          1636,
+          497
+        ],
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "reason_id": "LU.3"
+      },
+      {
+        "box_nm": [
+          "7900",
+          "1485",
+          "8180",
+          "1730"
+        ],
+        "internal_box": [
+          1580,
+          297,
+          1636,
+          346
+        ],
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "reason_id": "LU.3"
+      },
+      {
+        "box_nm": [
+          "8330",
+          "1485",
+          "8600",
+          "2485"
+        ],
+        "internal_box": [
+          1666,
+          297,
+          1720,
+          497
+        ],
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "reason_id": "LU.3"
+      },
+      {
+        "box_nm": [
+          "8750",
+          "1485",
+          "9020",
+          "2485"
+        ],
+        "internal_box": [
+          1750,
+          297,
+          1804,
+          497
+        ],
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "reason_id": "LU.3"
+      },
+      {
+        "box_nm": [
+          "9170",
+          "1485",
+          "9440",
+          "2485"
+        ],
+        "internal_box": [
+          1834,
+          297,
+          1888,
+          497
+        ],
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "reason_id": "LU.3"
+      },
+      {
+        "box_nm": [
+          "9590",
+          "1485",
+          "9870",
+          "2485"
+        ],
+        "internal_box": [
+          1918,
+          297,
+          1974,
+          497
+        ],
+        "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "reason_id": "LU.3"
+      },
+      {
+        "box_nm": [
+          "135",
+          "235",
+          "410",
+          "885"
+        ],
+        "internal_box": [
+          27,
+          47,
+          82,
+          177
+        ],
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "reason_id": "LU.2"
+      },
+      {
+        "box_nm": [
+          "560",
+          "235",
+          "830",
+          "885"
+        ],
+        "internal_box": [
+          112,
+          47,
+          166,
+          177
+        ],
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "reason_id": "LU.2"
+      },
+      {
+        "box_nm": [
+          "980",
+          "235",
+          "1250",
+          "885"
+        ],
+        "internal_box": [
+          196,
+          47,
+          250,
+          177
+        ],
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "reason_id": "LU.2"
+      },
+      {
+        "box_nm": [
+          "1400",
+          "235",
+          "1670",
+          "885"
+        ],
+        "internal_box": [
+          280,
+          47,
+          334,
+          177
+        ],
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "reason_id": "LU.2"
+      },
+      {
+        "box_nm": [
+          "1820",
+          "235",
+          "2090",
+          "885"
+        ],
+        "internal_box": [
+          364,
+          47,
+          418,
+          177
+        ],
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "reason_id": "LU.2"
+      },
+      {
+        "box_nm": [
+          "2240",
+          "235",
+          "2510",
+          "885"
+        ],
+        "internal_box": [
+          448,
+          47,
+          502,
+          177
+        ],
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "reason_id": "LU.2"
+      },
+      {
+        "box_nm": [
+          "2660",
+          "235",
+          "2930",
+          "885"
+        ],
+        "internal_box": [
+          532,
+          47,
+          586,
+          177
+        ],
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "reason_id": "LU.2"
+      },
+      {
+        "box_nm": [
+          "3080",
+          "235",
+          "3350",
+          "885"
+        ],
+        "internal_box": [
+          616,
+          47,
+          670,
+          177
+        ],
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "reason_id": "LU.2"
+      },
+      {
+        "box_nm": [
+          "3500",
+          "235",
+          "3760",
+          "885"
+        ],
+        "internal_box": [
+          700,
+          47,
+          752,
+          177
+        ],
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "reason_id": "LU.2"
+      },
+      {
+        "box_nm": [
+          "4030",
+          "235",
+          "4290",
+          "885"
+        ],
+        "internal_box": [
+          806,
+          47,
+          858,
+          177
+        ],
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "reason_id": "LU.2"
+      },
+      {
+        "box_nm": [
+          "4440",
+          "235",
+          "4710",
+          "885"
+        ],
+        "internal_box": [
+          888,
+          47,
+          942,
+          177
+        ],
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "reason_id": "LU.2"
+      },
+      {
+        "box_nm": [
+          "4860",
+          "235",
+          "5130",
+          "885"
+        ],
+        "internal_box": [
+          972,
+          47,
+          1026,
+          177
+        ],
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "reason_id": "LU.2"
+      },
+      {
+        "box_nm": [
+          "5280",
+          "235",
+          "5550",
+          "885"
+        ],
+        "internal_box": [
+          1056,
+          47,
+          1110,
+          177
+        ],
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "reason_id": "LU.2"
+      },
+      {
+        "box_nm": [
+          "5700",
+          "235",
+          "5970",
+          "885"
+        ],
+        "internal_box": [
+          1140,
+          47,
+          1194,
+          177
+        ],
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "reason_id": "LU.2"
+      },
+      {
+        "box_nm": [
+          "6120",
+          "235",
+          "6390",
+          "885"
+        ],
+        "internal_box": [
+          1224,
+          47,
+          1278,
+          177
+        ],
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "reason_id": "LU.2"
+      },
+      {
+        "box_nm": [
+          "6540",
+          "235",
+          "6810",
+          "885"
+        ],
+        "internal_box": [
+          1308,
+          47,
+          1362,
+          177
+        ],
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "reason_id": "LU.2"
+      },
+      {
+        "box_nm": [
+          "6960",
+          "235",
+          "7230",
+          "885"
+        ],
+        "internal_box": [
+          1392,
+          47,
+          1446,
+          177
+        ],
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "reason_id": "LU.2"
+      },
+      {
+        "box_nm": [
+          "7380",
+          "235",
+          "7640",
+          "885"
+        ],
+        "internal_box": [
+          1476,
+          47,
+          1528,
+          177
+        ],
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "reason_id": "LU.2"
+      },
+      {
+        "box_nm": [
+          "7920",
+          "235",
+          "8180",
+          "885"
+        ],
+        "internal_box": [
+          1584,
+          47,
+          1636,
+          177
+        ],
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "reason_id": "LU.2"
+      },
+      {
+        "box_nm": [
+          "8330",
+          "235",
+          "8600",
+          "885"
+        ],
+        "internal_box": [
+          1666,
+          47,
+          1720,
+          177
+        ],
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "reason_id": "LU.2"
+      },
+      {
+        "box_nm": [
+          "8750",
+          "235",
+          "9020",
+          "885"
+        ],
+        "internal_box": [
+          1750,
+          47,
+          1804,
+          177
+        ],
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "reason_id": "LU.2"
+      },
+      {
+        "box_nm": [
+          "9170",
+          "235",
+          "9440",
+          "885"
+        ],
+        "internal_box": [
+          1834,
+          47,
+          1888,
+          177
+        ],
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "reason_id": "LU.2"
+      },
+      {
+        "box_nm": [
+          "9590",
+          "235",
+          "9870",
+          "885"
+        ],
+        "internal_box": [
+          1918,
+          47,
+          1974,
+          177
+        ],
+        "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "reason_id": "LU.2"
+      }
+    ]
+  },
+  "magic_sha256": "37b936666e162d106e50862239b4344d0256fa5e2b7cd63b9c9852fb292c3140",
+  "schema": "pijl-silicon-magic-evidence-cache/1"
+}

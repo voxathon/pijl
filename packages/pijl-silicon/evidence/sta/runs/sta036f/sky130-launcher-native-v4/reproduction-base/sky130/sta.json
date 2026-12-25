@@ -1,0 +1,514 @@
+{
+  "arc_delays": [
+    {
+      "cell": "sky130_fd_sc_hd__nand2_1",
+      "conditional": false,
+      "delay_s": 2.2079824802588066e-11,
+      "extrapolated": [],
+      "from": "nand2/4.A",
+      "input_transition": "rise",
+      "output_slew_s": 1.614031336726222e-11,
+      "output_transition": "fall",
+      "slew_s": 1.614031336726222e-11,
+      "timing_type": "combinational",
+      "to": "nand2/4.Y"
+    },
+    {
+      "cell": null,
+      "delay_s": 2.291147933789729e-13,
+      "driver_slew_s": 1.0000000000000001e-11,
+      "driver_table_slew_s": null,
+      "from": "b",
+      "input_transition": "fall",
+      "output_slew_s": 1.031762054611042e-11,
+      "output_transition": "fall",
+      "rc_slew_s": 3.1762054611041897e-13,
+      "slew_s": 1.031762054611042e-11,
+      "timing_type": "distributed_elmore_wire",
+      "to": "nand2/4.B"
+    },
+    {
+      "cell": null,
+      "delay_s": 2.291147933789729e-13,
+      "driver_slew_s": 1.0000000000000001e-11,
+      "driver_table_slew_s": null,
+      "from": "b",
+      "input_transition": "rise",
+      "output_slew_s": 1.031762054611042e-11,
+      "output_transition": "rise",
+      "rc_slew_s": 3.1762054611041897e-13,
+      "slew_s": 1.031762054611042e-11,
+      "timing_type": "distributed_elmore_wire",
+      "to": "nand2/4.B"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__nand2_1",
+      "conditional": false,
+      "delay_s": 2.587834155334791e-11,
+      "extrapolated": [],
+      "from": "nand2/4.A",
+      "input_transition": "fall",
+      "output_slew_s": 2.008455541528036e-11,
+      "output_transition": "rise",
+      "slew_s": 2.008455541528036e-11,
+      "timing_type": "combinational",
+      "to": "nand2/4.Y"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__nand2_1",
+      "conditional": false,
+      "delay_s": 2.643166287671134e-11,
+      "extrapolated": [],
+      "from": "nand2/4.B",
+      "input_transition": "rise",
+      "output_slew_s": 1.6159379108155344e-11,
+      "output_transition": "fall",
+      "slew_s": 1.6159379108155344e-11,
+      "timing_type": "combinational",
+      "to": "nand2/4.Y"
+    },
+    {
+      "cell": "sky130_fd_sc_hd__nand2_1",
+      "conditional": false,
+      "delay_s": 3.327263563000645e-11,
+      "extrapolated": [],
+      "from": "nand2/4.B",
+      "input_transition": "fall",
+      "output_slew_s": 2.6503565342077352e-11,
+      "output_transition": "rise",
+      "slew_s": 2.6503565342077352e-11,
+      "timing_type": "combinational",
+      "to": "nand2/4.Y"
+    },
+    {
+      "cell": null,
+      "delay_s": 5.721127999237185e-14,
+      "driver_slew_s": 1.0000000000000001e-11,
+      "driver_table_slew_s": null,
+      "from": "a",
+      "input_transition": "fall",
+      "output_slew_s": 1.0079311674845878e-11,
+      "output_transition": "fall",
+      "rc_slew_s": 7.931167484587632e-14,
+      "slew_s": 1.0079311674845878e-11,
+      "timing_type": "distributed_elmore_wire",
+      "to": "nand2/4.A"
+    },
+    {
+      "cell": null,
+      "delay_s": 5.721127999237185e-14,
+      "driver_slew_s": 1.0000000000000001e-11,
+      "driver_table_slew_s": null,
+      "from": "a",
+      "input_transition": "rise",
+      "output_slew_s": 1.0079311674845878e-11,
+      "output_transition": "rise",
+      "rc_slew_s": 7.931167484587632e-14,
+      "slew_s": 1.0079311674845878e-11,
+      "timing_type": "distributed_elmore_wire",
+      "to": "nand2/4.A"
+    }
+  ],
+  "arcs": [
+    {
+      "arrival_s": 2.2137036082580438e-11,
+      "cell": "sky130_fd_sc_hd__nand2_1",
+      "conditional": false,
+      "delay_s": 2.2079824802588066e-11,
+      "extrapolated": [],
+      "from": "nand2/4.A",
+      "input_transition": "rise",
+      "output_transition": "fall",
+      "slew_s": 1.614031336726222e-11,
+      "table_slew_s": 1.614031336726222e-11,
+      "timing_type": "combinational",
+      "to": "nand2/4.Y"
+    },
+    {
+      "arrival_s": 2.291147933789729e-13,
+      "cell": null,
+      "delay_s": 2.291147933789729e-13,
+      "driver_slew_s": 1.0000000000000001e-11,
+      "driver_table_slew_s": null,
+      "from": "b",
+      "input_transition": "fall",
+      "output_slew_s": 1.031762054611042e-11,
+      "output_transition": "fall",
+      "rc_slew_s": 3.1762054611041897e-13,
+      "slew_s": 1.031762054611042e-11,
+      "timing_type": "distributed_elmore_wire",
+      "to": "nand2/4.B"
+    },
+    {
+      "arrival_s": 2.291147933789729e-13,
+      "cell": null,
+      "delay_s": 2.291147933789729e-13,
+      "driver_slew_s": 1.0000000000000001e-11,
+      "driver_table_slew_s": null,
+      "from": "b",
+      "input_transition": "rise",
+      "output_slew_s": 1.031762054611042e-11,
+      "output_transition": "rise",
+      "rc_slew_s": 3.1762054611041897e-13,
+      "slew_s": 1.031762054611042e-11,
+      "timing_type": "distributed_elmore_wire",
+      "to": "nand2/4.B"
+    },
+    {
+      "arrival_s": 2.5935552833340282e-11,
+      "cell": "sky130_fd_sc_hd__nand2_1",
+      "conditional": false,
+      "delay_s": 2.587834155334791e-11,
+      "extrapolated": [],
+      "from": "nand2/4.A",
+      "input_transition": "fall",
+      "output_transition": "rise",
+      "slew_s": 2.008455541528036e-11,
+      "table_slew_s": 2.008455541528036e-11,
+      "timing_type": "combinational",
+      "to": "nand2/4.Y"
+    },
+    {
+      "arrival_s": 2.6660777670090314e-11,
+      "cell": "sky130_fd_sc_hd__nand2_1",
+      "conditional": false,
+      "delay_s": 2.643166287671134e-11,
+      "extrapolated": [],
+      "from": "nand2/4.B",
+      "input_transition": "rise",
+      "output_transition": "fall",
+      "slew_s": 1.6159379108155344e-11,
+      "table_slew_s": 1.6159379108155344e-11,
+      "timing_type": "combinational",
+      "to": "nand2/4.Y"
+    },
+    {
+      "arrival_s": 3.350175042338542e-11,
+      "cell": "sky130_fd_sc_hd__nand2_1",
+      "conditional": false,
+      "delay_s": 3.327263563000645e-11,
+      "extrapolated": [],
+      "from": "nand2/4.B",
+      "input_transition": "fall",
+      "output_transition": "rise",
+      "slew_s": 2.6503565342077352e-11,
+      "table_slew_s": 2.6503565342077352e-11,
+      "timing_type": "combinational",
+      "to": "nand2/4.Y"
+    },
+    {
+      "arrival_s": 5.721127999237185e-14,
+      "cell": null,
+      "delay_s": 5.721127999237185e-14,
+      "driver_slew_s": 1.0000000000000001e-11,
+      "driver_table_slew_s": null,
+      "from": "a",
+      "input_transition": "fall",
+      "output_slew_s": 1.0079311674845878e-11,
+      "output_transition": "fall",
+      "rc_slew_s": 7.931167484587632e-14,
+      "slew_s": 1.0079311674845878e-11,
+      "timing_type": "distributed_elmore_wire",
+      "to": "nand2/4.A"
+    },
+    {
+      "arrival_s": 5.721127999237185e-14,
+      "cell": null,
+      "delay_s": 5.721127999237185e-14,
+      "driver_slew_s": 1.0000000000000001e-11,
+      "driver_table_slew_s": null,
+      "from": "a",
+      "input_transition": "rise",
+      "output_slew_s": 1.0079311674845878e-11,
+      "output_transition": "rise",
+      "rc_slew_s": 7.931167484587632e-14,
+      "slew_s": 1.0079311674845878e-11,
+      "timing_type": "distributed_elmore_wire",
+      "to": "nand2/4.A"
+    }
+  ],
+  "cartoon_cells": [],
+  "cartoon_paths": [],
+  "clock_period_s": null,
+  "combinational_loops": [],
+  "corner": "sky130_fd_sc_hd__tt_025C_1v80",
+  "coupling_capacitor_count": 6,
+  "coupling_model": "worst_case_opposite_switching_miller_2x_at_both_endpoints",
+  "critical_path": {
+    "arcs": [
+      {
+        "cell": null,
+        "conditional": false,
+        "delay_s": 2.291147933789729e-13,
+        "driver_slew_s": 1.0000000000000001e-11,
+        "driver_table_slew_s": null,
+        "extrapolated": [],
+        "from": "b",
+        "input_transition": "fall",
+        "output_slew_s": 1.031762054611042e-11,
+        "output_transition": "fall",
+        "rc_slew_s": 3.1762054611041897e-13,
+        "slew_s": 1.031762054611042e-11,
+        "timing_type": "distributed_elmore_wire",
+        "to": "nand2/4.B"
+      },
+      {
+        "cell": "sky130_fd_sc_hd__nand2_1",
+        "conditional": false,
+        "delay_s": 3.327263563000645e-11,
+        "extrapolated": [],
+        "from": "nand2/4.B",
+        "input_transition": "fall",
+        "output_transition": "rise",
+        "table_slew_s": 2.6503565342077352e-11,
+        "timing_type": "combinational",
+        "to": "nand2/4.Y"
+      }
+    ],
+    "arrival_s": 3.350175042338542e-11,
+    "cartoon": false,
+    "contains_cartoon": false,
+    "endpoint": "y",
+    "launch_delay_s": 0,
+    "slew_s": 2.6503565342077352e-11,
+    "startpoint": "b",
+    "table_slew_s": 2.6503565342077352e-11,
+    "transition": "rise"
+  },
+  "design": "nand2",
+  "diagnostics": [
+    {
+      "capacitor_count": 6,
+      "code": "coupling_worst_case_miller",
+      "message": "Extracted coupling capacitors use conservative opposite-switching 2*abs(C) at both endpoints"
+    }
+  ],
+  "format": "pijl-silicon-sta",
+  "hold_analysis": {
+    "analysis": "minimum",
+    "clock_period_s": null,
+    "diagnostics": [],
+    "format": "pijl-silicon-sta-hold",
+    "hold_checks": [],
+    "version": 1,
+    "worst_hold_slack_s": null
+  },
+  "liberty_interpolation": "bilinear_in_table_order_with_explicit_extrapolation",
+  "library": "/opt/pdks/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib",
+  "load_model": "extracted_distributed_elmore_rc",
+  "longest_paths": [
+    {
+      "arcs": [
+        {
+          "cell": null,
+          "conditional": false,
+          "delay_s": 2.291147933789729e-13,
+          "driver_slew_s": 1.0000000000000001e-11,
+          "driver_table_slew_s": null,
+          "extrapolated": [],
+          "from": "b",
+          "input_transition": "fall",
+          "output_slew_s": 1.031762054611042e-11,
+          "output_transition": "fall",
+          "rc_slew_s": 3.1762054611041897e-13,
+          "slew_s": 1.031762054611042e-11,
+          "timing_type": "distributed_elmore_wire",
+          "to": "nand2/4.B"
+        },
+        {
+          "cell": "sky130_fd_sc_hd__nand2_1",
+          "conditional": false,
+          "delay_s": 3.327263563000645e-11,
+          "extrapolated": [],
+          "from": "nand2/4.B",
+          "input_transition": "fall",
+          "output_transition": "rise",
+          "table_slew_s": 2.6503565342077352e-11,
+          "timing_type": "combinational",
+          "to": "nand2/4.Y"
+        }
+      ],
+      "arrival_s": 3.350175042338542e-11,
+      "cartoon": false,
+      "contains_cartoon": false,
+      "endpoint": "y",
+      "launch_delay_s": 0,
+      "slew_s": 2.6503565342077352e-11,
+      "startpoint": "b",
+      "table_slew_s": 2.6503565342077352e-11,
+      "transition": "rise"
+    },
+    {
+      "arcs": [
+        {
+          "cell": null,
+          "conditional": false,
+          "delay_s": 2.291147933789729e-13,
+          "driver_slew_s": 1.0000000000000001e-11,
+          "driver_table_slew_s": null,
+          "extrapolated": [],
+          "from": "b",
+          "input_transition": "rise",
+          "output_slew_s": 1.031762054611042e-11,
+          "output_transition": "rise",
+          "rc_slew_s": 3.1762054611041897e-13,
+          "slew_s": 1.031762054611042e-11,
+          "timing_type": "distributed_elmore_wire",
+          "to": "nand2/4.B"
+        },
+        {
+          "cell": "sky130_fd_sc_hd__nand2_1",
+          "conditional": false,
+          "delay_s": 2.643166287671134e-11,
+          "extrapolated": [],
+          "from": "nand2/4.B",
+          "input_transition": "rise",
+          "output_transition": "fall",
+          "table_slew_s": 1.6159379108155344e-11,
+          "timing_type": "combinational",
+          "to": "nand2/4.Y"
+        }
+      ],
+      "arrival_s": 2.6660777670090314e-11,
+      "cartoon": false,
+      "contains_cartoon": false,
+      "endpoint": "y",
+      "launch_delay_s": 0,
+      "slew_s": 1.6159379108155344e-11,
+      "startpoint": "b",
+      "table_slew_s": 1.6159379108155344e-11,
+      "transition": "fall"
+    }
+  ],
+  "max_clock_frequency_hz": null,
+  "max_clock_hz": null,
+  "max_clock_period_s": null,
+  "net_loads_f": {
+    "__port/nand2/1/0": 2.592413364468635e-15,
+    "__port/nand2/2/0": 2.577723084715771e-15,
+    "__port/nand2/3/0": 7.629647703528648e-16
+  },
+  "path_coverage": {
+    "note": "Every declared primary output has at least one path; this is not a proof of arc-condition or side-input completeness.",
+    "output_nodes_reachable": 1,
+    "output_nodes_total": 1,
+    "outputs_partially_reachable": [],
+    "outputs_reachable": [
+      "y"
+    ],
+    "outputs_total": 1,
+    "outputs_unreachable": [],
+    "scope": "primary_outputs_with_at_least_one_rise_or_fall_path",
+    "sequential_endpoints_timed": 0,
+    "status": "complete"
+  },
+  "paths": [],
+  "pins": {
+    "a": {
+      "fall": {
+        "arrival_s": 0.0,
+        "slew_s": 1.0000000000000001e-11
+      },
+      "rise": {
+        "arrival_s": 0.0,
+        "slew_s": 1.0000000000000001e-11
+      }
+    },
+    "b": {
+      "fall": {
+        "arrival_s": 0.0,
+        "slew_s": 1.0000000000000001e-11
+      },
+      "rise": {
+        "arrival_s": 0.0,
+        "slew_s": 1.0000000000000001e-11
+      }
+    },
+    "nand2/4.A": {
+      "fall": {
+        "arrival_s": 5.721127999237185e-14,
+        "slew_s": 1.0079311674845878e-11
+      },
+      "rise": {
+        "arrival_s": 5.721127999237185e-14,
+        "slew_s": 1.0079311674845878e-11
+      }
+    },
+    "nand2/4.B": {
+      "fall": {
+        "arrival_s": 2.291147933789729e-13,
+        "slew_s": 1.031762054611042e-11
+      },
+      "rise": {
+        "arrival_s": 2.291147933789729e-13,
+        "slew_s": 1.031762054611042e-11
+      }
+    },
+    "nand2/4.Y": {
+      "fall": {
+        "arrival_s": 2.6660777670090314e-11,
+        "slew_s": 1.6159379108155344e-11
+      },
+      "rise": {
+        "arrival_s": 3.350175042338542e-11,
+        "slew_s": 2.6503565342077352e-11
+      }
+    },
+    "y": {
+      "fall": {
+        "arrival_s": 2.6660777670090314e-11,
+        "slew_s": 1.6159379108155344e-11
+      },
+      "rise": {
+        "arrival_s": 3.350175042338542e-11,
+        "slew_s": 2.6503565342077352e-11
+      }
+    }
+  },
+  "rc_assumption": "Distributed rooted RC trees; driver sees total C and each receiver adds shared-path-R times downstream-C Elmore delay. No dynamic RC solver or inductance is implied.",
+  "sequential_paths": [],
+  "setup_endpoint_coverage": {
+    "covered_endpoints": [],
+    "expected_endpoints": [],
+    "missing_checks": [],
+    "missing_endpoints": [],
+    "status": "complete"
+  },
+  "thresholds": {
+    "delay_threshold_pct": 50.0,
+    "input_threshold_pct_fall": 50.0,
+    "input_threshold_pct_rise": 50.0,
+    "output_threshold_pct_fall": 50.0,
+    "output_threshold_pct_rise": 50.0,
+    "slew_derate_from_library": "1.0000000000",
+    "slew_lower_threshold_pct_fall": 20.0,
+    "slew_lower_threshold_pct_rise": 20.0,
+    "slew_upper_threshold_pct_fall": 80.0,
+    "slew_upper_threshold_pct_rise": 80.0,
+    "source": "liberty_library_header"
+  },
+  "timing_assumptions": {
+    "conditional_arcs": "included_without_boolean_evaluation",
+    "corner_analysis": "nominal_single_corner_no_min_max_derating",
+    "coupling": "2*abs(C) at each endpoint for conservative opposite switching; aggressor windows, direction correlation and crosstalk waveforms are not resolved",
+    "hold_clock_model": "zero_cycle_same_edge_zero_skew_zero_uncertainty",
+    "unimplemented_constraint_checks": [
+      "recovery_removal",
+      "minimum_pulse_width",
+      "minimum_period"
+    ],
+    "wire_slew": {
+      "accuracy": "conservative approximation; not a simulated waveform",
+      "equation": "driver_slew + elmore_delay*ln((100-slew_lower_pct)/(100-slew_upper_pct))",
+      "model": "additive_first_order_elmore",
+      "scope": "Liberty table slew domain"
+    }
+  },
+  "timing_corner": "tt_025C_1v80",
+  "units": {
+    "capacitance": "F",
+    "resistance": "ohm",
+    "time": "s"
+  },
+  "version": 1
+}

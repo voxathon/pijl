@@ -1,0 +1,548 @@
+{
+  "command": [
+    "/home/agent/.venvs/gek/bin/python3",
+    "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/oracle/physical_lvs_ladder.py",
+    "--gds",
+    "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/.oracle3347-half23/half_adder.gds",
+    "--design",
+    "designs/half_adder/v2/gf180mcu.json",
+    "--routed-def",
+    "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/.oracle3347-half23/routed.def",
+    "--evidence-dir",
+    "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/.oracle3347-half23/evidence",
+    "--json",
+    "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/.oracle3347-half23/physical-lvs.json"
+  ],
+  "pdk_root": "/opt/pdks",
+  "report": {
+    "cell": "half_adder",
+    "controls": {
+      "positive": {
+        "circuits_match_uniquely": false,
+        "command": [
+          "netgen-lvs",
+          "-batch",
+          "lvs",
+          "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/.oracle3347-half23/evidence/work/mapped_flattened.cdl half_adder",
+          "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/.oracle3347-half23/evidence/work/top_magic_extract.spice half_adder",
+          "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/netgen/gf180mcuA_setup.tcl",
+          "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/.oracle3347-half23/evidence/positive/comp.out"
+        ],
+        "comparison_log_present": true,
+        "comparison_log_tail": "   |Net: /gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/a_ \n  pfet_05v0/(1|3) = 5                      |  pfet_05v0/2 = 1                          \n                                           |  nfet_05v0/(1|3) = 2                      \n                                           |  nfet_05v0/2 = 1                          \n                                           |  pfet_05v0/(1|3) = 1                      \n                                           |                                           \nNet: n0_8_I                                |Net: VNW                                   \n  nfet_05v0/(1|3) = 2                      |  pfet_05v0/4 = 5                          \n  nfet_05v0/2 = 1                          |                                           \n  pfet_05v0/(1|3) = 1                      |                                           \n  pfet_05v0/2 = 1                          |                                           \n---------------------------------------------------------------------------------------\nDEVICE mismatches: Class fragments follow (with node fanout counts):\nCircuit 1: half_adder                      |Circuit 2: half_adder                      \n\n---------------------------------------------------------------------------------------\n(no matching instance)                     |Instance: gf180mcu_fd_sc_mcu7t5v0__and2_1_ \n                                           |  (1,3) = (7,2)                            \n                                           |  2 = 5                                    \n                                           |  4 = 3                                    \n                                           |                                           \n                                           |                                           \n(no matching instance)                     |Instance: gf180mcu_fd_sc_mcu7t5v0__xor2_1_ \n                                           |  (1,3) = (2,2)                            \n                                           |  2 = 6                                    \n                                           |  4 = 5                                    \n                                           |                                           \n                                           |                                           \n(no matching instance)                     |Instance: gf180mcu_fd_sc_mcu7t5v0__xor2_1_ \n                                           |  (1,3) = (5,2)                            \n                                           |  2 = 6                                    \n                                           |  4 = 5                                    \n                                           |                                           \n                                           |                                           \n(no matching instance)                     |Instance: gf180mcu_fd_sc_mcu7t5v0__xor2_1_ \n                                           |  (1,3) = (3,2)                            \n                                           |  2 = 5                                    \n                                           |  4 = 5                                    \n                                           |                                           \n---------------------------------------------------------------------------------------\n\n---------------------------------------------------------------------------------------\nInstance: pfet_05v0_i_3_c0                 |(no matching instance)                     \n  (1,3) = (4,3)                            |                                           \n  2 = 6                                    |                                           \n  4 = 8                                    |                                           \n                                           |                                           \n                                           |                                           \nInstance: pfet_05v0_i_4_c0                 |(no matching instance)                     \n  (1,3) = (4,3)                            |                                           \n  2 = 6                                    |                                           \n  4 = 8                                    |                                           \n                                           |                                           \n---------------------------------------------------------------------------------------\n\n---------------------------------------------------------------------------------------\nInstance: pfet_05v0_i_4_c1                 |(no matching instance)                     \n  (1,3) = (5,5)                            |                                           \n  2 = 6                                    |                                           \n  4 = 8                                    |                                           \n                                           |                                           \n                                           |                                           \nInstance: pfet_05v0_i_5_c1                 |(no matching instance)                     \n  (1,3) = (5,5)                            |                                           \n  2 = 6                                    |                                           \n  4 = 8                                    |                                           \n                                           |                                           \n---------------------------------------------------------------------------------------\n\n---------------------------------------------------------------------------------------\nInstance: pfet_05v0_i_5_c0                 |(no matching instance)                     \n  (1,3) = (5,3)                            |                                           \n  2 = 5                                    |                                           \n  4 = 8                                    |                                           \n                                           |                                           \n                                           |                                           \nInstance: pfet_05v0_i_1_c1                 |(no matching instance)                     \n  (1,3) = (5,2)                            |                                           \n  2 = 5                                    |                                           \n  4 = 8                                    |                                           \n                                           |                                           \n---------------------------------------------------------------------------------------\n\n---------------------------------------------------------------------------------------\n(no matching instance)                     |Instance: gf180mcu_fd_sc_mcu7t5v0__xor2_1_ \n                                           |  (1,3) = (4,3)                            \n                                           |  2 = 6                                    \n                                           |  4 = 5                                    \n                                           |                                           \n                                           |                                           \n(no matching instance)                     |Instance: gf180mcu_fd_sc_mcu7t5v0__xor2_1_ \n                                           |  (1,3) = (4,3)                            \n                                           |  2 = 6                                    \n                                           |  4 = 5                                    \n                                           |                                           \n---------------------------------------------------------------------------------------\nNetlists do not match.\nNetlists do not match.\n",
+        "explicit_mismatch": true,
+        "invocation_inputs": null,
+        "log": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/.oracle3347-half23/evidence/positive/comp.out",
+        "log_explicit_mismatch": true,
+        "log_sha256": "53c8c0cd1989627443bebca710d4ffa33f224ee5f32c0209d024e52f86fda4f6",
+        "log_tail": "Netgen 1.5.133 compiled on Thu Dec  1 22:32:11 UTC 2022\nWarning: netgen command 'global' use fully-qualified name '::netgen::global'\nReading netlist file /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/.oracle3347-half23/evidence/work/mapped_flattened.cdl\nCall to undefined subcircuit nfet_05v0\nCreating placeholder cell definition.\nCall to undefined subcircuit pfet_05v0\nCreating placeholder cell definition.\nReading netlist file /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/.oracle3347-half23/evidence/work/top_magic_extract.spice\nCall to undefined subcircuit pfet_05v0\nCreating placeholder cell definition.\nCall to undefined subcircuit nfet_05v0\nCreating placeholder cell definition.\nReading setup file /opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/netgen/gf180mcuA_setup.tcl\nModel nfet_05v0 pin 1 == 3\nNo property par found for device nfet_05v0\nNo property NRD found for device nfet_05v0\nNo property NRS found for device nfet_05v0\nNo property par found for device nfet_05v0\nNo property sa found for device nfet_05v0\nNo property sb found for device nfet_05v0\nNo property sd found for device nfet_05v0\nNo property par found for device nfet_05v0\nNo property dtemp found for device nfet_05v0\nNo property nf found for device nfet_05v0\nNo property as found for device nfet_05v0\nNo property ad found for device nfet_05v0\nNo property ps found for device nfet_05v0\nNo property pd found for device nfet_05v0\nNo property $D found for device nfet_05v0\nNo property $X found for device nfet_05v0\nNo property $Y found for device nfet_05v0\nModel nfet_05v0 pin 1 == 3\nNo property par found for device nfet_05v0\nNo property NRD found for device nfet_05v0\nNo property NRS found for device nfet_05v0\nNo property par found for device nfet_05v0\nNo property sa found for device nfet_05v0\nNo property sb found for device nfet_05v0\nNo property sd found for device nfet_05v0\nNo property par found for device nfet_05v0\nNo property dtemp found for device nfet_05v0\nNo property nf found for device nfet_05v0\nNo property $D found for device nfet_05v0\nNo property $X found for device nfet_05v0\nNo property $Y found for device nfet_05v0\nModel pfet_05v0 pin 1 == 3\nNo property par found for device pfet_05v0\nNo property NRD found for device pfet_05v0\nNo property NRS found for device pfet_05v0\nNo property par found for device pfet_05v0\nNo property sa found for device pfet_05v0\nNo property sb found for device pfet_05v0\nNo property sd found for device pfet_05v0\nNo property par found for device pfet_05v0\nNo property dtemp found for device pfet_05v0\nNo property nf found for device pfet_05v0\nNo property as found for device pfet_05v0\nNo property ad found for device pfet_05v0\nNo property ps found for device pfet_05v0\nNo property pd found for device pfet_05v0\nNo property $D found for device pfet_05v0\nNo property $X found for device pfet_05v0\nNo property $Y found for device pfet_05v0\nModel pfet_05v0 pin 1 == 3\nNo property par found for device pfet_05v0\nNo property NRD found for device pfet_05v0\nNo property NRS found for device pfet_05v0\nNo property par found for device pfet_05v0\nNo property sa found for device pfet_05v0\nNo property sb found for device pfet_05v0\nNo property sd found for device pfet_05v0\nNo property par found for device pfet_05v0\nNo property dtemp found for device pfet_05v0\nNo property nf found for device pfet_05v0\nNo property $D found for device pfet_05v0\nNo property $X found for device pfet_05v0\nNo property $Y found for device pfet_05v0\nComparison output logged to file /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/.oracle3347-half23/evidence/positive/comp.out\nLogging to file \"/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/.oracle3347-half23/evidence/positive/comp.out\" enabled\nContents of circuit 1:  Circuit: 'half_adder'\nCircuit half_adder contains 16 device instances.\n  Class: pfet_05v0             instances:   8\n  Class: nfet_05v0             instances:   8\nCircuit contains 14 nets.\nContents of circuit 2:  Circuit: 'half_adder'\nCircuit half_adder contains 16 device instances.\n  Class: pfet_05v0             instances:   8\n  Class: nfet_05v0             instances:   8\nCircuit contains 16 nets.\n\nCircuit 1 contains 16 devices, Circuit 2 contains 16 devices.\nCircuit 1 contains 14 nets,    Circuit 2 contains 16 nets. *** MISMATCH ***\n\nResult: Netlists do not match.\nLogging to file \"/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/.oracle3347-half23/evidence/positive/comp.out\" disabled\nLVS Done.\n",
+        "lvs_done": true,
+        "mismatch_valid": true,
+        "missing_pin_reported": false,
+        "netgen_stdout": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/.oracle3347-half23/evidence/positive/netgen.log",
+        "netlists_match_uniquely": false,
+        "not_checked_reported": false,
+        "pin_lists_equivalent_reported": false,
+        "pin_mismatch_reported": true,
+        "returncode": 0,
+        "setup": "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/netgen/gf180mcuA_setup.tcl",
+        "valid": false
+      },
+      "removed_device": {
+        "circuits_match_uniquely": false,
+        "command": [
+          "netgen-lvs",
+          "-batch",
+          "lvs",
+          "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/.oracle3347-half23/evidence/negative_control/mapped_one_device_removed.cdl half_adder",
+          "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/.oracle3347-half23/evidence/work/top_magic_extract.spice half_adder",
+          "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/netgen/gf180mcuA_setup.tcl",
+          "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/.oracle3347-half23/evidence/negative_control/comp.out"
+        ],
+        "comparison_log_present": true,
+        "comparison_log_tail": "                             \nInstance: nfet_05v0_i_3_c1                 |(no matching instance)                     \n  (1,3) = (5,2)                            |                                           \n  2 = 5                                    |                                           \n  4 = 7                                    |                                           \n                                           |                                           \n---------------------------------------------------------------------------------------\n\n---------------------------------------------------------------------------------------\n(no matching instance)                     |Instance: gf180mcu_fd_sc_mcu7t5v0__and2_1_ \n                                           |  (1,3) = (5,2)                            \n                                           |  2 = 6                                    \n                                           |  4 = 8                                    \n                                           |                                           \n                                           |                                           \n(no matching instance)                     |Instance: gf180mcu_fd_sc_mcu7t5v0__and2_1_ \n                                           |  (1,3) = (2,2)                            \n                                           |  2 = 5                                    \n                                           |  4 = 8                                    \n                                           |                                           \n---------------------------------------------------------------------------------------\n\n---------------------------------------------------------------------------------------\nInstance: pfet_05v0_i_1_c1                 |Instance: gf180mcu_fd_sc_mcu7t5v0__and2_1_ \n  (1,3) = (5,2)                            |  (1,3) = (7,5)                            \n  2 = 5                                    |  2 = 6                                    \n  4 = 8                                    |  4 = 3                                    \n                                           |                                           \nInstance: pfet_05v0_i_5_c1                 |Instance: gf180mcu_fd_sc_mcu7t5v0__and2_1_ \n  (1,3) = (5,5)                            |  (1,3) = (7,2)                            \n  2 = 5                                    |  2 = 5                                    \n  4 = 8                                    |  4 = 3                                    \n                                           |                                           \nInstance: pfet_05v0_i_4_c1                 |Instance: gf180mcu_fd_sc_mcu7t5v0__and2_1_ \n  (1,3) = (5,5)                            |  (1,3) = (7,5)                            \n  2 = 6                                    |  2 = 6                                    \n  4 = 8                                    |  4 = 3                                    \n                                           |                                           \nInstance: pfet_05v0_i_4_c0                 |Instance: gf180mcu_fd_sc_mcu7t5v0__xor2_1_ \n  (1,3) = (4,3)                            |  (1,3) = (2,2)                            \n  2 = 5                                    |  2 = 6                                    \n  4 = 8                                    |  4 = 5                                    \n                                           |                                           \nInstance: pfet_05v0_i_3_c0                 |(no matching instance)                     \n  (1,3) = (4,3)                            |                                           \n  2 = 6                                    |                                           \n  4 = 8                                    |                                           \n                                           |                                           \n                                           |                                           \nInstance: pfet_05v0_i_5_c0                 |(no matching instance)                     \n  (1,3) = (5,3)                            |                                           \n  2 = 4                                    |                                           \n  4 = 8                                    |                                           \n                                           |                                           \n                                           |                                           \nInstance: pfet_05v0_i_9_c0                 |(no matching instance)                     \n  (1,3) = (5,2)                            |                                           \n  2 = 6                                    |                                           \n  4 = 8                                    |                                           \n                                           |                                           \n                                           |                                           \nInstance: pfet_05v0_i_8_c0                 |(no matching instance)                     \n  (1,3) = (4,2)                            |                                           \n  2 = 5                                    |                                           \n  4 = 8                                    |                                           \n                                           |                                           \n---------------------------------------------------------------------------------------\n\n---------------------------------------------------------------------------------------\n(no matching instance)                     |Instance: gf180mcu_fd_sc_mcu7t5v0__xor2_1_ \n                                           |  (1,3) = (4,3)                            \n                                           |  2 = 6                                    \n                                           |  4 = 5                                    \n                                           |                                           \n                                           |                                           \n(no matching instance)                     |Instance: gf180mcu_fd_sc_mcu7t5v0__xor2_1_ \n                                           |  (1,3) = (4,3)                            \n                                           |  2 = 6                                    \n                                           |  4 = 5                                    \n                                           |                                           \n---------------------------------------------------------------------------------------\n\n---------------------------------------------------------------------------------------\n(no matching instance)                     |Instance: gf180mcu_fd_sc_mcu7t5v0__xor2_1_ \n                                           |  (1,3) = (3,2)                            \n                                           |  2 = 5                                    \n                                           |  4 = 5                                    \n                                           |                                           \n                                           |                                           \n(no matching instance)                     |Instance: gf180mcu_fd_sc_mcu7t5v0__xor2_1_ \n                                           |  (1,3) = (5,2)                            \n                                           |  2 = 6                                    \n                                           |  4 = 5                                    \n                                           |                                           \n---------------------------------------------------------------------------------------\nNetlists do not match.\nNetlists do not match.\n",
+        "explicit_mismatch": true,
+        "invocation_inputs": null,
+        "log": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/.oracle3347-half23/evidence/negative_control/comp.out",
+        "log_explicit_mismatch": true,
+        "log_sha256": "804d4fc5f34fb8cfdd7dd75dc7da33eb115e23e115499129b7383f0bbd5a11ab",
+        "log_tail": "Netgen 1.5.133 compiled on Thu Dec  1 22:32:11 UTC 2022\nWarning: netgen command 'global' use fully-qualified name '::netgen::global'\nReading netlist file /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/.oracle3347-half23/evidence/negative_control/mapped_one_device_removed.cdl\nCall to undefined subcircuit nfet_05v0\nCreating placeholder cell definition.\nCall to undefined subcircuit pfet_05v0\nCreating placeholder cell definition.\nReading netlist file /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/.oracle3347-half23/evidence/work/top_magic_extract.spice\nCall to undefined subcircuit pfet_05v0\nCreating placeholder cell definition.\nCall to undefined subcircuit nfet_05v0\nCreating placeholder cell definition.\nReading setup file /opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/netgen/gf180mcuA_setup.tcl\nModel nfet_05v0 pin 1 == 3\nNo property par found for device nfet_05v0\nNo property NRD found for device nfet_05v0\nNo property NRS found for device nfet_05v0\nNo property par found for device nfet_05v0\nNo property sa found for device nfet_05v0\nNo property sb found for device nfet_05v0\nNo property sd found for device nfet_05v0\nNo property par found for device nfet_05v0\nNo property dtemp found for device nfet_05v0\nNo property nf found for device nfet_05v0\nNo property as found for device nfet_05v0\nNo property ad found for device nfet_05v0\nNo property ps found for device nfet_05v0\nNo property pd found for device nfet_05v0\nNo property $D found for device nfet_05v0\nNo property $X found for device nfet_05v0\nNo property $Y found for device nfet_05v0\nModel nfet_05v0 pin 1 == 3\nNo property par found for device nfet_05v0\nNo property NRD found for device nfet_05v0\nNo property NRS found for device nfet_05v0\nNo property par found for device nfet_05v0\nNo property sa found for device nfet_05v0\nNo property sb found for device nfet_05v0\nNo property sd found for device nfet_05v0\nNo property par found for device nfet_05v0\nNo property dtemp found for device nfet_05v0\nNo property nf found for device nfet_05v0\nNo property $D found for device nfet_05v0\nNo property $X found for device nfet_05v0\nNo property $Y found for device nfet_05v0\nModel pfet_05v0 pin 1 == 3\nNo property par found for device pfet_05v0\nNo property NRD found for device pfet_05v0\nNo property NRS found for device pfet_05v0\nNo property par found for device pfet_05v0\nNo property sa found for device pfet_05v0\nNo property sb found for device pfet_05v0\nNo property sd found for device pfet_05v0\nNo property par found for device pfet_05v0\nNo property dtemp found for device pfet_05v0\nNo property nf found for device pfet_05v0\nNo property as found for device pfet_05v0\nNo property ad found for device pfet_05v0\nNo property ps found for device pfet_05v0\nNo property pd found for device pfet_05v0\nNo property $D found for device pfet_05v0\nNo property $X found for device pfet_05v0\nNo property $Y found for device pfet_05v0\nModel pfet_05v0 pin 1 == 3\nNo property par found for device pfet_05v0\nNo property NRD found for device pfet_05v0\nNo property NRS found for device pfet_05v0\nNo property par found for device pfet_05v0\nNo property sa found for device pfet_05v0\nNo property sb found for device pfet_05v0\nNo property sd found for device pfet_05v0\nNo property par found for device pfet_05v0\nNo property dtemp found for device pfet_05v0\nNo property nf found for device pfet_05v0\nNo property $D found for device pfet_05v0\nNo property $X found for device pfet_05v0\nNo property $Y found for device pfet_05v0\nComparison output logged to file /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/.oracle3347-half23/evidence/negative_control/comp.out\nLogging to file \"/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/.oracle3347-half23/evidence/negative_control/comp.out\" enabled\nContents of circuit 1:  Circuit: 'half_adder'\nCircuit half_adder contains 15 device instances.\n  Class: pfet_05v0             instances:   8\n  Class: nfet_05v0             instances:   7\nCircuit contains 14 nets.\nContents of circuit 2:  Circuit: 'half_adder'\nCircuit half_adder contains 16 device instances.\n  Class: pfet_05v0             instances:   8\n  Class: nfet_05v0             instances:   8\nCircuit contains 16 nets.\n\nCircuit 1 contains 15 devices, Circuit 2 contains 16 devices. *** MISMATCH ***\nCircuit 1 contains 14 nets,    Circuit 2 contains 16 nets. *** MISMATCH ***\n\nResult: Netlists do not match.\nLogging to file \"/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/.oracle3347-half23/evidence/negative_control/comp.out\" disabled\nLVS Done.\n",
+        "lvs_done": true,
+        "mismatch_valid": true,
+        "missing_pin_reported": false,
+        "netgen_stdout": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/.oracle3347-half23/evidence/negative_control/netgen.log",
+        "netlists_match_uniquely": false,
+        "not_checked_reported": false,
+        "pin_lists_equivalent_reported": false,
+        "pin_mismatch_reported": true,
+        "returncode": 0,
+        "setup": "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/netgen/gf180mcuA_setup.tcl",
+        "valid": false
+      },
+      "removed_device_edit": {
+        "control_sha256": "b00123e66c6ddb9d041fce6cd57c3fee48d8c3d51fac58e3a9824c477bac6ce2",
+        "preflight": {
+          "added_instances": [],
+          "edited_instance_count": 15,
+          "failure": null,
+          "nonzero_device_comparison_possible": true,
+          "one_instance_removed": true,
+          "original_instance_count": 16,
+          "removed_instances": [
+            "X_i_6_c0 n0_8_I b VSS VPW nfet_05v0 W=3.6e-07 L=6e-07"
+          ],
+          "valid": true
+        },
+        "reference_sha256": "47e296e5cca45df4fe8ecb6a28bae8780bfbe5ef73b578274f31fe27a20e5052",
+        "removed_instance_line": "X_i_6_c0 n0_8_I b VSS VPW nfet_05v0 W=3.6e-07 L=6e-07",
+        "removed_line_number": 4
+      }
+    },
+    "design": {
+      "bytes": 2568,
+      "path": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/designs/half_adder/v2/gf180mcu.json",
+      "sha256": "cf81182b7fa9175b4f66ecdbec6f6c5ae6afa3d8931f56057185bcf7abc32992"
+    },
+    "drc": {
+      "cif_scale_um_per_internal_unit": "0.004999999888241291",
+      "clean": false,
+      "command": [
+        "/usr/local/bin/magic",
+        "-dnull",
+        "-noconsole",
+        "-rcfile",
+        "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/magic/gf180mcuA.magicrc"
+      ],
+      "control": "real_cell",
+      "drc_count": 20,
+      "drc_style": "drc(fast)",
+      "expected_clean": true,
+      "extent_internal": [
+        0,
+        698,
+        2352,
+        2438
+      ],
+      "family": "gf180mcu",
+      "gds": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/.oracle3347-half23/half_adder.gds",
+      "loaded_marker": "half_adder",
+      "magicrc": "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/magic/gf180mcuA.magicrc",
+      "passed": false,
+      "returncode": 0,
+      "technology": "gf180mcuA",
+      "top": "half_adder",
+      "violations": [
+        {
+          "box_nm": [
+            "129.999997094273566000",
+            "7409.999834373593262000",
+            "5469.999877735972354000",
+            "8269.999815151095314000"
+          ],
+          "internal_box": [
+            26,
+            1482,
+            1094,
+            1654
+          ],
+          "message": "Can't overlap those layers"
+        },
+        {
+          "box_nm": [
+            "4619.999896734952884000",
+            "9684.999783523380667000",
+            "4909.999890252947762000",
+            "9879.999779164791016000"
+          ],
+          "internal_box": [
+            924,
+            1937,
+            982,
+            1976
+          ],
+          "message": "Metal1 spacing < 0.23um (M1.2a)"
+        },
+        {
+          "box_nm": [
+            "4619.999896734952884000",
+            "9659.999784082174212000",
+            "4909.999890252947762000",
+            "9684.999783523380667000"
+          ],
+          "internal_box": [
+            924,
+            1932,
+            982,
+            1937
+          ],
+          "message": "Metal1 spacing < 0.23um (M1.2a)"
+        },
+        {
+          "box_nm": [
+            "4909.999890252947762000",
+            "9684.999783523380667000",
+            "5119.999885559081984000",
+            "9879.999779164791016000"
+          ],
+          "internal_box": [
+            982,
+            1937,
+            1024,
+            1976
+          ],
+          "message": "Metal1 spacing < 0.23um (M1.2a)"
+        },
+        {
+          "box_nm": [
+            "5119.999885559081984000",
+            "9684.999783523380667000",
+            "5169.999884441494894000",
+            "9879.999779164791016000"
+          ],
+          "internal_box": [
+            1024,
+            1937,
+            1034,
+            1976
+          ],
+          "message": "Metal1 spacing < 0.23um (M1.2a)"
+        },
+        {
+          "box_nm": [
+            "4909.999890252947762000",
+            "9659.999784082174212000",
+            "5169.999884441494894000",
+            "9684.999783523380667000"
+          ],
+          "internal_box": [
+            982,
+            1932,
+            1034,
+            1937
+          ],
+          "message": "Metal1 spacing < 0.23um (M1.2a)"
+        },
+        {
+          "box_nm": [
+            "5169.999884441494894000",
+            "9684.999783523380667000",
+            "5229.999883100390386000",
+            "9879.999779164791016000"
+          ],
+          "internal_box": [
+            1034,
+            1937,
+            1046,
+            1976
+          ],
+          "message": "Metal1 spacing < 0.23um (M1.2a)"
+        },
+        {
+          "box_nm": [
+            "5169.999884441494894000",
+            "9659.999784082174212000",
+            "5229.999883100390386000",
+            "9684.999783523380667000"
+          ],
+          "internal_box": [
+            1034,
+            1932,
+            1046,
+            1937
+          ],
+          "message": "Metal1 spacing < 0.23um (M1.2a)"
+        },
+        {
+          "box_nm": [
+            "4594.999897293746429000",
+            "9684.999783523380667000",
+            "4849.999891594052270000",
+            "9864.999779500067143000"
+          ],
+          "internal_box": [
+            919,
+            1937,
+            970,
+            1973
+          ],
+          "message": "Metal1 spacing < 0.23um (M1.2a)"
+        },
+        {
+          "box_nm": [
+            "4594.999897293746429000",
+            "9659.999784082174212000",
+            "4849.999891594052270000",
+            "9684.999783523380667000"
+          ],
+          "internal_box": [
+            919,
+            1932,
+            970,
+            1937
+          ],
+          "message": "Metal1 spacing < 0.23um (M1.2a)"
+        },
+        {
+          "box_nm": [
+            "5229.999883100390386000",
+            "9684.999783523380667000",
+            "5349.999880418181370000",
+            "9879.999779164791016000"
+          ],
+          "internal_box": [
+            1046,
+            1937,
+            1070,
+            1976
+          ],
+          "message": "Metal1 spacing < 0.23um (M1.2a)"
+        },
+        {
+          "box_nm": [
+            "5349.999880418181370000",
+            "9684.999783523380667000",
+            "5404.999879188835571000",
+            "9879.999779164791016000"
+          ],
+          "internal_box": [
+            1070,
+            1937,
+            1081,
+            1976
+          ],
+          "message": "Metal1 spacing < 0.23um (M1.2a)"
+        },
+        {
+          "box_nm": [
+            "5229.999883100390386000",
+            "9659.999784082174212000",
+            "5404.999879188835571000",
+            "9684.999783523380667000"
+          ],
+          "internal_box": [
+            1046,
+            1932,
+            1081,
+            1937
+          ],
+          "message": "Metal1 spacing < 0.23um (M1.2a)"
+        },
+        {
+          "box_nm": [
+            "114.999997429549693000",
+            "8714.999805204570213000",
+            "229.999994859099386000",
+            "9634.999784640967757000"
+          ],
+          "internal_box": [
+            23,
+            1743,
+            46,
+            1927
+          ],
+          "message": "Metal1 width < 0.23um (M1.1)"
+        },
+        {
+          "box_nm": [
+            "114.999997429549693000",
+            "8474.999810568988245000",
+            "229.999994859099386000",
+            "8714.999805204570213000"
+          ],
+          "internal_box": [
+            23,
+            1695,
+            46,
+            1743
+          ],
+          "message": "Metal1 width < 0.23um (M1.1)"
+        },
+        {
+          "box_nm": [
+            "114.999997429549693000",
+            "8139.999818056821748000",
+            "229.999994859099386000",
+            "8474.999810568988245000"
+          ],
+          "internal_box": [
+            23,
+            1628,
+            46,
+            1695
+          ],
+          "message": "Metal1 width < 0.23um (M1.1)"
+        },
+        {
+          "box_nm": [
+            "114.999997429549693000",
+            "7539.999831467866828000",
+            "229.999994859099386000",
+            "8139.999818056821748000"
+          ],
+          "internal_box": [
+            23,
+            1508,
+            46,
+            1628
+          ],
+          "message": "Metal1 width < 0.23um (M1.1)"
+        },
+        {
+          "box_nm": [
+            "114.999997429549693000",
+            "7144.999840296804839000",
+            "229.999994859099386000",
+            "7539.999831467866828000"
+          ],
+          "internal_box": [
+            23,
+            1429,
+            46,
+            1508
+          ],
+          "message": "Metal1 width < 0.23um (M1.1)"
+        },
+        {
+          "box_nm": [
+            "114.999997429549693000",
+            "6849.999846890568670000",
+            "229.999994859099386000",
+            "7144.999840296804839000"
+          ],
+          "internal_box": [
+            23,
+            1370,
+            46,
+            1429
+          ],
+          "message": "Metal1 width < 0.23um (M1.1)"
+        },
+        {
+          "box_nm": [
+            "114.999997429549693000",
+            "6834.999847225844797000",
+            "229.999994859099386000",
+            "6849.999846890568670000"
+          ],
+          "internal_box": [
+            23,
+            1367,
+            46,
+            1370
+          ],
+          "message": "Metal1 width < 0.23um (M1.1)"
+        }
+      ]
+    },
+    "drc_clean": false,
+    "extraction": {
+      "command": [
+        "/usr/local/bin/magic",
+        "-dnull",
+        "-noconsole",
+        "-rcfile",
+        "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/magic/gf180mcuA.magicrc"
+      ],
+      "explicit_finish": true,
+      "explicit_write": true,
+      "extracted_subcircuit": true,
+      "log": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/.oracle3347-half23/evidence/work/extract.log",
+      "log_sha256": "4d6a222753ea097987d489058246258b20291d8ef2eb1374cb54c6ad10d42978",
+      "log_tail": "\nMagic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.\nStarting magic under Tcl interpreter\nUsing the terminal as the console.\nUsing NULL graphics device.\nProcessing system .magicrc file\nSwitching to WIRING tool.\nSwitching to NETLIST tool.\nSwitching to PICK tool.\nSwitching to BOX tool.\nSourcing design .magicrc for technology gf180mcuA ...\n10 Magic internal units = 1 Lambda\nInput style import: scaleFactor=10, multiplier=2\nThe following types are not handled by extraction and will be treated as non-electrical types:\n    obsactive mvobsactive filldiff fillpoly m1hole obsm1 fillm1 obsv1 m2hole obsm2 fillm2 obsv2 m3hole obsm3 fillm3 glass fillblock lvstext obscomment \nScaled tech values by 10 / 1 to match internal grid scaling\nLoading gf180mcuA Device Generator Menu ...\nUsing technology \"gf180mcuA\", version 1.0.588-177-g354ca96\nWarning: Calma reading is not undoable!  I hope that's OK.\nLibrary written using GDS-II Release 3.0\nLibrary name: gf180mcu_fd_sc_mcu7t5v0\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor4_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai21_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai21_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai21_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai22_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai22_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai22_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai31_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai31_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai31_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai32_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai32_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai32_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai33_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai33_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai33_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai211_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai211_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai211_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai221_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai221_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai221_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai222_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai222_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__oai222_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or2_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or2_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or2_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or3_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or3_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or3_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or4_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or4_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__or4_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffrnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffrnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffrnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffrsnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffrsnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffrsnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffsnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffsnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__sdffsnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__tieh\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__tiel\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xnor2_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xnor2_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xnor2_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xnor3_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xnor3_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xnor3_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xor2_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xor2_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xor2_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xor3_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xor3_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__xor3_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fillcap_32\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fillcap_64\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__filltie\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__hold\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__icgtn_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__icgtn_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__icgtn_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__icgtp_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__icgtp_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__icgtp_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__inv_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__inv_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__inv_3\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__inv_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__inv_8\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__inv_12\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__inv_16\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__inv_20\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__invz_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__invz_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__invz_3\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__invz_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__invz_8\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__invz_12\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__invz_16\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latrnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latrnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latrnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latrsnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latrsnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latrsnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latsnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latsnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__latsnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__mux2_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__mux2_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__mux2_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__mux4_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__mux4_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__mux4_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand2_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand2_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand2_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand3_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand3_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand3_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand4_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand4_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nand4_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor2_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor2_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor2_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor3_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor3_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor3_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor4_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__nor4_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_8\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_12\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_16\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_20\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkinv_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkinv_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkinv_3\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkinv_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkinv_8\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkinv_12\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkinv_16\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkinv_20\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnrnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnrnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnrnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnrsnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnrsnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnrsnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnsnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnsnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffnsnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffrnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffrnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffrnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffrsnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffrsnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffrsnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffsnq_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffsnq_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dffsnq_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlya_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlya_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlya_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyb_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyb_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyb_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyc_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyc_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyc_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyd_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyd_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__dlyd_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__endcap\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fill_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fill_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fill_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fill_8\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fill_16\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fill_32\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fill_64\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fillcap_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fillcap_8\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__fillcap_16\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__addf_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__addf_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__addf_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__addh_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__addh_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__addh_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and2_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and2_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and2_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and3_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and3_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and3_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and4_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and4_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__and4_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__antenna\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi21_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi21_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi21_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi22_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi22_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi22_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi211_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi211_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi211_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi221_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi221_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi221_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi222_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi222_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__aoi222_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__buf_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__buf_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__buf_3\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__buf_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__buf_8\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__buf_12\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__buf_16\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__buf_20\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__bufz_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__bufz_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__bufz_3\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__bufz_4\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__bufz_8\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__bufz_12\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__bufz_16\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_1\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_2\".\nReading \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_3\".\nError while reading cell \"gf180mcu_fd_sc_mcu7t5v0__clkbuf_3\" (byte position 1450902): Unknown timestamp format;  setting timestamp to zero.\nReading \"half_adder\".\nCIF file read warning: CIF style import: units rescaled by factor of 5 / 1\nCIF file read warning: Input off lambda grid by 3/5; snapped to grid.\nExtracting gf180mcu_fd_sc_mcu7t5v0__and2_1 into gf180mcu_fd_sc_mcu7t5v0__and2_1.ext:\nProcessing gf180mcu_fd_sc_mcu7t5v0__and2_1\nExtracting gf180mcu_fd_sc_mcu7t5v0__xor2_1 into gf180mcu_fd_sc_mcu7t5v0__xor2_1.ext:\nProcessing gf180mcu_fd_sc_mcu7t5v0__xor2_1\nExtracting half_adder into half_adder.ext:\nProcessing half_adder\nexttospice finished.\nORACLE_EXTRACT_END\n",
+      "netlist": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/.oracle3347-half23/evidence/work/top_magic_extract.spice",
+      "netlist_sha256": "39bed2906743c7aa0839bd029f7170358b4a7a66d38fb6829e70306236475114",
+      "returncode": 0,
+      "valid": true
+    },
+    "failure": "Magic DRC is not clean (20 violations); native netgen physical comparison did not establish a unique match",
+    "family": "gf180mcu",
+    "gds": {
+      "bytes": 1455212,
+      "path": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/.oracle3347-half23/half_adder.gds",
+      "sha256": "4ee04aeabaa2d52613b0da55b356fff52db43bf3ba8d4328c83404ddf1a39033"
+    },
+    "installed_source": {
+      "bytes": 412516,
+      "path": "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice",
+      "sha256": "0e126c5e10e45e705a83acfa47f6fd2c4ef0357e99c339dec43cdc16bfb13664"
+    },
+    "lvs_match": false,
+    "magic_extraction_netlist": {
+      "bytes": 1972,
+      "path": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/.oracle3347-half23/evidence/work/top_magic_extract.spice",
+      "sha256": "39bed2906743c7aa0839bd029f7170358b4a7a66d38fb6829e70306236475114"
+    },
+    "mapped_reference": {
+      "bytes": 1137,
+      "path": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/.oracle3347-half23/evidence/work/mapped_flattened.cdl",
+      "sha256": "47e296e5cca45df4fe8ecb6a28bae8780bfbe5ef73b578274f31fe27a20e5052"
+    },
+    "mapped_reference_adapter": {
+      "cell_count": 2,
+      "design": "half_adder",
+      "device_count": 16,
+      "logical_ports": [
+        "a",
+        "b",
+        "sum",
+        "carry"
+      ],
+      "pdk": "gf180mcu",
+      "source_cells": [
+        {
+          "cell": "gf180mcu_fd_sc_mcu7t5v0__xor2_1",
+          "device_count": 10,
+          "id": "half_adder/5",
+          "pins": [
+            "A1",
+            "A2",
+            "Z",
+            "VDD",
+            "VNW",
+            "VPW",
+            "VSS"
+          ]
+        },
+        {
+          "cell": "gf180mcu_fd_sc_mcu7t5v0__and2_1",
+          "device_count": 6,
+          "id": "half_adder/8",
+          "pins": [
+            "A1",
+            "A2",
+            "Z",
+            "VDD",
+            "VNW",
+            "VPW",
+            "VSS"
+          ]
+        }
+      ],
+      "spice_sha256": "47e296e5cca45df4fe8ecb6a28bae8780bfbe5ef73b578274f31fe27a20e5052",
+      "supply_ports": [
+        "VDD",
+        "VSS",
+        "VNW",
+        "VPW"
+      ]
+    },
+    "negative_control_detected": true,
+    "routed_def": {
+      "bytes": 2077,
+      "path": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-oracle-3347/packages/pijl-silicon/.oracle3347-half23/routed.def",
+      "sha256": "75682dda9553ba91f29a9fc830e7f262caa95d9006262a58d129f817a04f614a"
+    },
+    "runtime_seconds": {
+      "magic_drc_and_extract_seconds": 2.637922042005812,
+      "netgen_negative_seconds": 0.01435835201118607,
+      "netgen_positive_seconds": 0.013910962996305898
+    },
+    "schema": "pijl-silicon-physical-lvs-ladder/1",
+    "status": "real-routed-observation-not-fixture-not-acceptance",
+    "tools": {
+      "magic": "/usr/local/bin/magic",
+      "netgen": "netgen-lvs"
+    },
+    "valid": false
+  }
+}

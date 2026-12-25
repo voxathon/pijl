@@ -1,0 +1,12 @@
+# Baseline and candidate route commands were run from packages/pijl-silicon.
+export PDK_ROOT=/opt/pdks
+export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src
+uv run --no-project --with numpy python -m pijl_silicon.cli route designs/inverter/v2/sky130.json --pdk sky130 --seed 0 --def evidence/route/SKY130_INVERTER_A83C/repro/routed.def --json evidence/route/SKY130_INVERTER_A83C/repro/routed.json --gds evidence/route/SKY130_INVERTER_A83C/repro/routed.gds
+# exit 0; GDS 76c3da1d0698f8f73c10b43423b108894ee03b89c4118df27b413fe63e18a00b
+uv run --no-project --with numpy --with pytest python -m pytest -q -p no:cacheprovider tests/test_route.py -k 'not slow' --tb=short
+# baseline 58 passed,25 deselected,21.20s; candidate1 57P/1F/25D/21.15s;
+# candidate2 58P/25D/19.96s but GDS unchanged; candidate3 52P/6F/25D/22.04s.
+# Local DRC used pijl_silicon.cli.drc_path(path,pdk=load('sky130'),structure='inverter').
+# repro 8 = 3 met1.6+2 LU.2+2 LU.3+1 nwell.4
+# candidate1 5 = 2 LU.2+2 LU.3+1 nwell.4
+# No Magic or netgen command was run.

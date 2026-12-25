@@ -1,0 +1,39 @@
+{
+  "base_main": "5b090660d84f76a1fb7dedd373dbfb9b0bcdef92",
+  "steps": [
+    {
+      "step": "route",
+      "command": "PDK_ROOT=/opt/pdks PYTHONPATH=src uv run --no-project --with numpy python -m pijl_silicon.cli route designs/inverter/v2/sky130.json --pdk sky130 --seed 0 --def evidence/route/SKY130_INVERTER_0CC5/fresh/routed.def --json evidence/route/SKY130_INVERTER_0CC5/fresh/routed.json --gds evidence/route/SKY130_INVERTER_0CC5/fresh/routed.gds",
+      "gds_sha256": "76c3da1d0698f8f73c10b43423b108894ee03b89c4118df27b413fe63e18a00b"
+    },
+    {
+      "step": "execute_magic",
+      "command": "PYTHONDONTWRITEBYTECODE=1 PDK_ROOT=/opt/pdks PYTHONPATH=src:oracle uv run --no-project --with numpy python <inline: execute_magic(\"sky130\", \"inverter\", absolute_gds, absolute_reference, absolute_magic_workspace, magic=\"/usr/local/bin/magic\", pdk_root=Path(\"/opt/pdks\"))>",
+      "fast_drc_count": 10,
+      "extraction_valid": true
+    },
+    {
+      "step": "full_drc",
+      "command": "PYTHONDONTWRITEBYTECODE=1 PDK_ROOT=/opt/pdks PYTHONPATH=src:oracle uv run --no-project --with numpy python <inline: compare_cell_drc.magic(Path(\"/opt/pdks\"), \"sky130\", \"inverter\", absolute_full_drc_workspace, gds=absolute_gds)>",
+      "valid": true,
+      "drc_count": 15,
+      "reasons": [
+        "Metal1 spacing < 28 (met1.2)",
+        "All nwells must contain metal-connected N+ taps (nwell.4)",
+        "P-diff distance to N-tap must be < 15.0um (LU.3)",
+        "N-diff distance to P-tap must be < 15.0um (LU.2)",
+        "Metal1 minimum area < 3320 (met1.6)"
+      ]
+    },
+    {
+      "step": "netgen",
+      "command": "PYTHONDONTWRITEBYTECODE=1 PDK_ROOT=/opt/pdks PYTHONPATH=src:oracle uv run --no-project --with numpy python <inline: layout_verification.compare_netlists(absolute_reference, absolute_magic_spice, \"inverter\", \"sky130\", absolute_netgen_workspace, netgen=\"/usr/bin/netgen-lvs\", pdk_root=Path(\"/opt/pdks\"))>",
+      "valid": false,
+      "pin_mismatch_reported": true,
+      "circuits_match_uniquely": true,
+      "netlists_match_uniquely": true,
+      "lvs_done": true,
+      "log_sha256": "5563b8ee059701a610cad10a95309da5c809ada5814695888d5f6ce4ba86c6da"
+    }
+  ]
+}

@@ -1,0 +1,237 @@
+{
+  "schema": "pijl-silicon-independent-transient-observations/1",
+  "valid": true,
+  "family": "gf180mcu",
+  "cell": "gf180mcu_fd_sc_mcu7t5v0__icgtp_1",
+  "inputs": [
+    "CLK",
+    "E",
+    "TE"
+  ],
+  "observations": [
+    {
+      "label": "Q",
+      "node": "Q"
+    },
+    {
+      "label": "net53",
+      "node": "net53"
+    },
+    {
+      "label": "QD",
+      "node": "QD"
+    },
+    {
+      "label": "d3",
+      "node": "d3"
+    },
+    {
+      "label": "net50",
+      "node": "net50"
+    },
+    {
+      "label": "net61",
+      "node": "net61"
+    },
+    {
+      "label": "net58",
+      "node": "net58"
+    },
+    {
+      "label": "net033",
+      "node": "net033"
+    },
+    {
+      "label": "net062",
+      "node": "net062"
+    }
+  ],
+  "event_period_s": 1e-07,
+  "sample_offsets_s": [
+    8e-08
+  ],
+  "measured": [
+    {
+      "index": 0,
+      "inputs": {
+        "CLK": "1",
+        "E": "0",
+        "TE": "0"
+      },
+      "samples": [
+        {
+          "time_s": 8e-08,
+          "observed_volts": {
+            "Q": 1.393122e-08,
+            "net53": 1.8,
+            "QD": 2.07963e-08,
+            "d3": 1.8,
+            "net50": 0.01321948,
+            "net61": 1.8,
+            "net58": 1.8,
+            "net033": 1.266388,
+            "net062": 1.8
+          }
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "inputs": {
+        "CLK": "1",
+        "E": "1",
+        "TE": "0"
+      },
+      "samples": [
+        {
+          "time_s": 1.8e-07,
+          "observed_volts": {
+            "Q": -1.643482e-06,
+            "net53": 1.800011,
+            "QD": -1.130333e-06,
+            "d3": 1.799999,
+            "net50": 0.0005578965,
+            "net61": 2.175354,
+            "net58": 1.799995,
+            "net033": 1.266397,
+            "net062": 1.800019
+          }
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "inputs": {
+        "CLK": "0",
+        "E": "0",
+        "TE": "0"
+      },
+      "samples": [
+        {
+          "time_s": 2.7999999999999997e-07,
+          "observed_volts": {
+            "Q": 3.270416e-05,
+            "net53": 1.798333,
+            "QD": -0.0003606852,
+            "d3": 1.79997,
+            "net50": 1.145114,
+            "net61": 1.798454,
+            "net58": 1.800045,
+            "net033": 0.7703642,
+            "net062": 1.79976
+          }
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "inputs": {
+        "CLK": "1",
+        "E": "0",
+        "TE": "0"
+      },
+      "samples": [
+        {
+          "time_s": 3.7999999999999996e-07,
+          "observed_volts": {
+            "Q": 2.790896e-05,
+            "net53": 1.799817,
+            "QD": -8.984126e-05,
+            "d3": 1.799992,
+            "net50": 0.8171491,
+            "net61": 1.800044,
+            "net58": 1.799887,
+            "net033": 1.265487,
+            "net062": 1.799729
+          }
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "inputs": {
+        "CLK": "0",
+        "E": "0",
+        "TE": "0"
+      },
+      "samples": [
+        {
+          "time_s": 4.8e-07,
+          "observed_volts": {
+            "Q": 2.65777e-05,
+            "net53": 1.798832,
+            "QD": -0.0002615525,
+            "d3": 1.799977,
+            "net50": 1.168331,
+            "net61": 1.798607,
+            "net58": 1.799991,
+            "net033": 0.7699527,
+            "net062": 1.799769
+          }
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "ports": [
+    "CLK",
+    "E",
+    "TE",
+    "Q",
+    "VDD",
+    "VNW",
+    "VPW",
+    "VSS"
+  ],
+  "events": [
+    {
+      "CLK": 1,
+      "E": 0,
+      "TE": 0
+    },
+    {
+      "CLK": 1,
+      "E": 1,
+      "TE": 0
+    },
+    {
+      "CLK": 0,
+      "E": 0,
+      "TE": 0
+    },
+    {
+      "CLK": 1,
+      "E": 0,
+      "TE": 0
+    },
+    {
+      "CLK": 0,
+      "E": 0,
+      "TE": 0
+    }
+  ],
+  "supply_volts": 1.8,
+  "edge_s": 1e-12,
+  "max_step_s": 5e-09,
+  "cell_spice": "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice",
+  "cell_spice_sha256": "0e126c5e10e45e705a83acfa47f6fd2c4ef0357e99c339dec43cdc16bfb13664",
+  "model_paths": [
+    "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/ngspice/design.ngspice",
+    "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/ngspice/sm141064.ngspice"
+  ],
+  "command": [
+    "ngspice",
+    "-b",
+    "/tmp/pijl-transient-r9y3vx5j/reference.cir"
+  ],
+  "cwd": "/opt/pdks/ciel/gf180mcu/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/gf180mcuA/libs.tech/ngspice",
+  "returncode": 0,
+  "timed_out": false,
+  "timeout_s": 240,
+  "elapsed_s": 2.5480027710436843,
+  "analysis": "independent-persistent-transient-settled-levels-not-delay-or-waveform",
+  "initialization": "ordinary-ngspice-operating-point-no-uic-no-user-ic",
+  "deck_sha256": "a709da4ebb3fc8d899e57afd687c58d9c705157055f2ee5fcf82b1bc9d9d0a4c",
+  "output_sha256": "8dd2445767d61614258a9ee6e5e5b562de9157f302a71c2cc7ecf22f38b181a3",
+  "output_tail": "\nNote: No compatibility mode selected!\n\n\nCircuit: * independent ngspice gf180mcu gf180mcu_fd_sc_mcu7t5v0__icgtp_1 persistent transient observations\n\nDoing analysis at TEMP = 27.000000 and TNOM = 27.000000\n\nUsing SPARSE 1.3 as Direct Linear Solver\n\nInitial Transient Solution\n--------------------------\n\nNode                                   Voltage\n----                                   -------\nxdut.net50                           0.0132195\nte                                           0\nvss                                          0\nvpw                                          0\ne                                            0\nxdut.nck                           2.10724e-08\nclk                                        1.8\nq                                  1.39312e-08\nxdut.d3                                    1.8\nvdd                                        1.8\nxdut.net58                                 1.8\nvnw                                        1.8\nxdut.net61                                 1.8\nxdut.ck                                    1.8\nxdut.net53                                 1.8\nxdut.net033                            1.26639\nxdut.qd                            2.07963e-08\nxdut.xi85-net6                         1.26893\nxdut.net062                                1.8\nvte#branch                                   0\nve#branch                                    0\nvclk#branch                                  0\nvvss#branch                        6.01979e-12\nvvpw#branch                        1.24018e-11\nvvnw#branch                       -5.66561e-12\nvvdd#branch                        -1.2756e-11\n\n Reference value :  3.00329e-07\nNo. of Data Rows : 193\nSEQ_0_0_BEGIN\nm_0_0_0             =  1.393122e-08\nm_0_0_1             =  1.800000e+00\nm_0_0_2             =  2.079630e-08\nm_0_0_3             =  1.800000e+00\nm_0_0_4             =  1.321948e-02\nm_0_0_5             =  1.800000e+00\nm_0_0_6             =  1.800000e+00\nm_0_0_7             =  1.266388e+00\nm_0_0_8             =  1.800000e+00\nSEQ_0_0_END\nSEQ_1_0_BEGIN\nm_1_0_0             =  -1.643482e-06\nm_1_0_1             =  1.800011e+00\nm_1_0_2             =  -1.130333e-06\nm_1_0_3             =  1.799999e+00\nm_1_0_4             =  5.578965e-04\nm_1_0_5             =  2.175354e+00\nm_1_0_6             =  1.799995e+00\nm_1_0_7             =  1.266397e+00\nm_1_0_8             =  1.800019e+00\nSEQ_1_0_END\nSEQ_2_0_BEGIN\nm_2_0_0             =  3.270416e-05\nm_2_0_1             =  1.798333e+00\nm_2_0_2             =  -3.606852e-04\nm_2_0_3             =  1.799970e+00\nm_2_0_4             =  1.145114e+00\nm_2_0_5             =  1.798454e+00\nm_2_0_6             =  1.800045e+00\nm_2_0_7             =  7.703642e-01\nm_2_0_8             =  1.799760e+00\nSEQ_2_0_END\nSEQ_3_0_BEGIN\nm_3_0_0             =  2.790896e-05\nm_3_0_1             =  1.799817e+00\nm_3_0_2             =  -8.984126e-05\nm_3_0_3             =  1.799992e+00\nm_3_0_4             =  8.171491e-01\nm_3_0_5             =  1.800044e+00\nm_3_0_6             =  1.799887e+00\nm_3_0_7             =  1.265487e+00\nm_3_0_8             =  1.799729e+00\nSEQ_3_0_END\nSEQ_4_0_BEGIN\nm_4_0_0             =  2.657770e-05\nm_4_0_1             =  1.798832e+00\nm_4_0_2             =  -2.615525e-04\nm_4_0_3             =  1.799977e+00\nm_4_0_4             =  1.168331e+00\nm_4_0_5             =  1.798607e+00\nm_4_0_6             =  1.799991e+00\nm_4_0_7             =  7.699527e-01\nm_4_0_8             =  1.799769e+00\nSEQ_4_0_END\nngspice-44.2 done\n"
+}

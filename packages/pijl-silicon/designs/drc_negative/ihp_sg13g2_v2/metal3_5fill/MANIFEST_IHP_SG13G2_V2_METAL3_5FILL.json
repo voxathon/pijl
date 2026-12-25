@@ -1,0 +1,316 @@
+{
+  "append_only_of": "ihp-sg13g2-v2-fill-spacing",
+  "batch": "ihp-sg13g2-v2-metal3-5-fill",
+  "family_counts": {
+    "ihp-sg13g2": 8
+  },
+  "fixture_count": 8,
+  "fixtures": [
+    {
+      "description": "Metal3 fill is 800 nm wide; minimum width is 1000 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_M3FIL_A1_WIDTH_V2_METAL3_5FILL",
+      "gds": "ihp_m3fil_a1_width_v2_metal3_5fill.gds",
+      "gds_identities": [
+        [
+          30,
+          22
+        ]
+      ],
+      "gds_sha256": "22febe504297ebe550b1bfc3b8407c8d03a8e615e79a1c4896ff800eb3c9d7a1",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            800,
+            2000
+          ],
+          "layer": "m3fill"
+        }
+      ],
+      "rule": "MFil.a1#3",
+      "source_rule": "MFil.a1",
+      "top": "ihp_m3fil_a1_width_v2_metal3_5fill",
+      "version": 2
+    },
+    {
+      "description": "Two legal Metal3 fill rectangles are 300 nm apart; minimum spacing is 420 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_M3FIL_B_SPACING_V2_METAL3_5FILL",
+      "gds": "ihp_m3fil_b_spacing_v2_metal3_5fill.gds",
+      "gds_identities": [
+        [
+          30,
+          22
+        ],
+        [
+          30,
+          22
+        ]
+      ],
+      "gds_sha256": "6a238446425d17848a44708722e274721563a075fd53180dfa71538a420f5dac",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            1000,
+            1000
+          ],
+          "layer": "m3fill"
+        },
+        {
+          "box_nm": [
+            1300,
+            0,
+            2300,
+            1000
+          ],
+          "layer": "m3fill"
+        }
+      ],
+      "rule": "MFil.b#3",
+      "source_rule": "MFil.b",
+      "top": "ihp_m3fil_b_spacing_v2_metal3_5fill",
+      "version": 2
+    },
+    {
+      "description": "Legal Metal3 fill is 300 nm from legal Metal3; minimum spacing is 420 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_M3FIL_C_SPACING_V2_METAL3_5FILL",
+      "gds": "ihp_m3fil_c_spacing_v2_metal3_5fill.gds",
+      "gds_identities": [
+        [
+          30,
+          22
+        ],
+        [
+          30,
+          0
+        ]
+      ],
+      "gds_sha256": "9f49c69b20cc472d8060c0218b5bd791b588a500b698e7f7b2442f8b77b8b6b8",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            1000,
+            1000
+          ],
+          "layer": "m3fill"
+        },
+        {
+          "box_nm": [
+            1300,
+            0,
+            3000,
+            1000
+          ],
+          "layer": "m3"
+        }
+      ],
+      "rule": "MFil.c#3",
+      "source_rule": "MFil.c",
+      "top": "ihp_m3fil_c_spacing_v2_metal3_5fill",
+      "version": 2
+    },
+    {
+      "description": "Metal4 fill is 800 nm wide; minimum width is 1000 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_M4FIL_A1_WIDTH_V2_METAL3_5FILL",
+      "gds": "ihp_m4fil_a1_width_v2_metal3_5fill.gds",
+      "gds_identities": [
+        [
+          50,
+          22
+        ]
+      ],
+      "gds_sha256": "33fbf6e6cd5267f61f6e2abb2f134e1917edde0fa2ff208fe6b0319ef99c4ad2",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            800,
+            2000
+          ],
+          "layer": "m4fill"
+        }
+      ],
+      "rule": "MFil.a1#4",
+      "source_rule": "MFil.a1",
+      "top": "ihp_m4fil_a1_width_v2_metal3_5fill",
+      "version": 2
+    },
+    {
+      "description": "Two legal Metal4 fill rectangles are 300 nm apart; minimum spacing is 420 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_M4FIL_B_SPACING_V2_METAL3_5FILL",
+      "gds": "ihp_m4fil_b_spacing_v2_metal3_5fill.gds",
+      "gds_identities": [
+        [
+          50,
+          22
+        ],
+        [
+          50,
+          22
+        ]
+      ],
+      "gds_sha256": "9fdd55c823ca50b24712fa8c3174b239c45b8a475b425eb2006b93bb15c26757",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            1000,
+            1000
+          ],
+          "layer": "m4fill"
+        },
+        {
+          "box_nm": [
+            1300,
+            0,
+            2300,
+            1000
+          ],
+          "layer": "m4fill"
+        }
+      ],
+      "rule": "MFil.b#4",
+      "source_rule": "MFil.b",
+      "top": "ihp_m4fil_b_spacing_v2_metal3_5fill",
+      "version": 2
+    },
+    {
+      "description": "Legal Metal4 fill is 300 nm from legal Metal4; minimum spacing is 420 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_M4FIL_C_SPACING_V2_METAL3_5FILL",
+      "gds": "ihp_m4fil_c_spacing_v2_metal3_5fill.gds",
+      "gds_identities": [
+        [
+          50,
+          22
+        ],
+        [
+          50,
+          0
+        ]
+      ],
+      "gds_sha256": "622480954ca89af3bbffec844bd72cedee4a81a5600c83846992d0370b0b70e7",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            1000,
+            1000
+          ],
+          "layer": "m4fill"
+        },
+        {
+          "box_nm": [
+            1300,
+            0,
+            3000,
+            1000
+          ],
+          "layer": "m4"
+        }
+      ],
+      "rule": "MFil.c#4",
+      "source_rule": "MFil.c",
+      "top": "ihp_m4fil_c_spacing_v2_metal3_5fill",
+      "version": 2
+    },
+    {
+      "description": "Metal5 fill is 800 nm wide; minimum width is 1000 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_M5FIL_A1_WIDTH_V2_METAL3_5FILL",
+      "gds": "ihp_m5fil_a1_width_v2_metal3_5fill.gds",
+      "gds_identities": [
+        [
+          67,
+          22
+        ]
+      ],
+      "gds_sha256": "9298471c98c7f17159a4e819511a9945d1c8e5210bb81d338d0e74a17510aad7",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            800,
+            2000
+          ],
+          "layer": "m5fill"
+        }
+      ],
+      "rule": "MFil.a1#5",
+      "source_rule": "MFil.a1",
+      "top": "ihp_m5fil_a1_width_v2_metal3_5fill",
+      "version": 2
+    },
+    {
+      "description": "Two legal Metal5 fill rectangles are 300 nm apart; minimum spacing is 420 nm",
+      "family": "ihp-sg13g2",
+      "fixture_id": "IHP_M5FIL_B_SPACING_V2_METAL3_5FILL",
+      "gds": "ihp_m5fil_b_spacing_v2_metal3_5fill.gds",
+      "gds_identities": [
+        [
+          67,
+          22
+        ],
+        [
+          67,
+          22
+        ]
+      ],
+      "gds_sha256": "b5ba2fccfd7bf9816aa5b63ae7d6684c29bb30247ee6990d65977aa051141391",
+      "rectangles": [
+        {
+          "box_nm": [
+            0,
+            0,
+            1000,
+            1000
+          ],
+          "layer": "m5fill"
+        },
+        {
+          "box_nm": [
+            1300,
+            0,
+            2300,
+            1000
+          ],
+          "layer": "m5fill"
+        }
+      ],
+      "rule": "MFil.b#5",
+      "source_rule": "MFil.b",
+      "top": "ihp_m5fil_b_spacing_v2_metal3_5fill",
+      "version": 2
+    }
+  ],
+  "generator": "designs/drc_negative/ihp_sg13g2_v2/metal3_5fill/generate_ihp_sg13g2_v2_metal3_5fill.py",
+  "grid": {
+    "coordinate_unit": "nm",
+    "dbu_per_um": 1000,
+    "integer_coordinates": true
+  },
+  "policy": {
+    "acceptance": "fresh pijl and fresh Magic have exactly the same nonzero source-rule records and integer-nm boxes, and no other rule class",
+    "evidence_only": true,
+    "geometry_changes_require_new_version": true,
+    "magic_observation": "fresh sequential bounded Magic slot 2",
+    "magic_style": "drc(full)",
+    "magic_variant": "ihp-sg13g2",
+    "one_intended_rule_per_fixture": true,
+    "proctor_signoff": false
+  },
+  "schema": "pijl-silicon-drc-negative-manifest/1"
+}

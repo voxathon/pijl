@@ -1,0 +1,83 @@
+* Extracted ihp-sg13g2 selected single-input path; no candidate fitting.
+.temp 25
+.include /opt/pdks/ihp-sg13g2/libs.tech/ngspice/models/sg13g2_moslv_mod.lib
+.lib /opt/pdks/ihp-sg13g2/libs.tech/ngspice/models/cornerMOSlv.lib mos_tt
+.include /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/sta33f8/old/run/ihp-sg13g2/extracted.spice
+V_vdd vdd 0 1.2
+V_vnb vnb 0 0
+V_vnw vnw 0 1.2
+V_vpb vpb 0 1.2
+V_vpw vpw 0 0
+V_vss vss 0 0
+C_n0 n0 0 7.3939588999999992e-17
+C_n1 n1 0 8.9598152999999989e-17
+C_n2 n2 0 2.8985887000000001e-17
+C_n3 n3 0 1.3327323000000003e-17
+C_n4 n4 0 1.0655512000000003e-16
+C_n5 n5 0 1.0655512000000003e-16
+C_n6 n6 0 1.3327323000000003e-17
+C_n7 n7 0 1.3327323000000003e-17
+R_ALL___port_nand2_1_0_0 n0 n1 1.0965624999999999
+R_ALL___port_nand2_1_0_1 n1 n2 0.15125
+R_ALL___port_nand2_1_0_2 n2 n3 0.1134375
+R_ALL___port_nand2_1_0_3 n4 n5 1.1967999999999999
+R_ALL___port_nand2_1_0_4 n6 n7 0.1134375
+R_ALL___port_nand2_1_0_5 n3 n4 9
+R_ALL___port_nand2_1_0_6 n5 n6 9
+C_n8 n8 0 2.3288080000000005e-17
+C_n9 n9 0 2.3288080000000005e-17
+C_n10 n10 0 1.2193384000000001e-16
+C_n11 n11 0 1.2193384000000001e-16
+C_n12 n12 0 3.3248837000000006e-17
+C_n13 n13 0 3.3248837000000006e-17
+R_ALL___port_nand2_2_0_0 n8 n9 0.27500000000000002
+R_ALL___port_nand2_2_0_1 n10 n11 1.3815999999999999
+R_ALL___port_nand2_2_0_2 n12 n13 0.43656249999999996
+R_ALL___port_nand2_2_0_3 n9 n10 9
+R_ALL___port_nand2_2_0_4 n11 n12 9
+C_n14 n14 0 5.3806144000000008e-17
+C_n15 n15 0 8.9810084000000013e-17
+C_n16 n16 0 3.6003940000000005e-17
+C_n17 n17 0 6.7009840000000007e-17
+C_n18 n18 0 6.7009840000000007e-17
+R_ALL___port_nand2_3_0_0 n14 n15 0.77000000000000013
+R_ALL___port_nand2_3_0_1 n15 n16 0.48125000000000001
+R_ALL___port_nand2_3_0_2 n17 n18 0.7215999999999998
+R_ALL___port_nand2_3_0_3 n16 n17 9
+R_ALL___port_nand2_3_0_4 n18 n19 9
+C_n20 n20 0 4.9143662000000005e-17
+C_n21 n21 0 4.9143662000000005e-17
+R_ALL_VDD_0 n20 n21 0.69437499999999996
+C_n22 n22 0 4.9143662000000005e-17
+C_n23 n23 0 4.9143662000000005e-17
+R_ALL_VSS_0 n22 n23 0.69437499999999996
+VIN n0 0 PWL(0 0 1e-10 0 1.4650000000000001e-10 1.2 1.0000000000000001e-09 1.2 1.0465000000000001e-09 0 2n 0)
+VSTATIC_b n8 0 1.2
+XDUT vss vdd n14 n8 n0 nand2
+CLOAD_y n14 0 1.0000000000000001e-15
+C_COUPLE_0 n0 n8 9.0807821449733367e-19
+C_COUPLE_1 n0 n12 7.7218472280998736e-18
+C_COUPLE_2 n0 n20 3.9274815146762278e-18
+C_COUPLE_3 n0 n22 2.5663762811127383e-17
+C_COUPLE_4 n4 n10 6.7905550952775481e-18
+C_COUPLE_5 n4 n17 1.3502800658978587e-17
+C_COUPLE_6 n6 n12 6.1878869448183047e-18
+C_COUPLE_7 n8 n20 1.2004177545691907e-17
+C_COUPLE_8 n8 n22 1.1043958683641606e-18
+C_COUPLE_9 n10 n17 1.1274002751031639e-17
+C_COUPLE_10 n12 n20 9.3087360594795543e-18
+C_COUPLE_11 n12 n22 1.1981100478468899e-17
+C_COUPLE_12 n20 n22 8.1454813359528489e-18
+.control
+set wr_singlescale
+set wr_vecnames
+pre_osdi /opt/ihp-osdi/psp103.osdi
+pre_osdi /opt/ihp-osdi/psp103_nqs.osdi
+pre_osdi /opt/ihp-osdi/r3_cmc.osdi
+pre_osdi /opt/ihp-osdi/mosvar.osdi
+pre_osdi /opt/ihp-osdi/cap_cmomi.osdi
+pre_osdi /opt/ihp-osdi/cap_cmomf.osdi
+tran 0.05p 2n 0 0.05p
+wrdata /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/sta33f8/old/run/ihp-sg13g2/wave.dat v(n0) v(n7) v(n19) v(n14)
+.endc
+.end

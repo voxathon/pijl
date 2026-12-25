@@ -1,0 +1,314 @@
+{
+  "batch": "ihp-sg13g2-v2-fill-spacing",
+  "deck": {
+    "ihp-sg13g2.py_sha256": "29767410ff286e9f0782144d5b01469e8cc1ec4fdac1b891c57dc3fead31e3f2",
+    "name": "ihp-sg13g2.magic.core"
+  },
+  "evidence_only": true,
+  "family": "ihp-sg13g2",
+  "fixture_count": 4,
+  "fixtures": [
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_AFIL_C_POLY_SPACING_V2_FILLSPACING",
+      "gds": "ihp_afil_c_poly_spacing_v2_fillspacing.gds",
+      "gds_sha256": "88b3bea7cf4418077a02582a7826b45907897ca4107d99888fc6f4f72bc5688e",
+      "intended_magic_source_rule": "AFil.c",
+      "intended_pijl_rule": "AFil.c",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 600 200",
+        "gds_sha256": "88b3bea7cf4418077a02582a7826b45907897ca4107d99888fc6f4f72bc5688e",
+        "loaded_cell": "ihp_afil_c_poly_spacing_v2_fillspacing",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/fillspacing/logs/ihp_afil_c_poly_spacing_v2_fillspacing.magic.log",
+        "log_sha256": "85e99acfdd928fb46a738a694e3ef28504a5282a302a2a0f0a10be534f2a1098",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20600 20200",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "2000",
+              "0",
+              "2100",
+              "1000"
+            ],
+            "internal_box": [
+              400,
+              0,
+              420,
+              200
+            ],
+            "message": "Diff fill spacing to Poly < 220 (AFil.c)",
+            "reason_id": "AFil.c"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "AFil.c": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "AFil.c": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              2000,
+              0,
+              2100,
+              1000
+            ],
+            "kind": "spacing",
+            "layers": [
+              "difffill",
+              "*poly"
+            ],
+            "limit": 1100,
+            "message": "Diff fill spacing to Poly < %d (AFil.c)",
+            "rule": "AFil.c",
+            "value": 1000
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_GFIL_D_POLY_SPACING_V2_FILLSPACING",
+      "gds": "ihp_gfil_d_poly_spacing_v2_fillspacing.gds",
+      "gds_sha256": "67e3847b72bc3f5ff791803452fb97a1825147e37beb30695b02c969e3e8ae79",
+      "intended_magic_source_rule": "GFil.d",
+      "intended_pijl_rule": "GFil.d",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 600 200",
+        "gds_sha256": "67e3847b72bc3f5ff791803452fb97a1825147e37beb30695b02c969e3e8ae79",
+        "loaded_cell": "ihp_gfil_d_poly_spacing_v2_fillspacing",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/fillspacing/logs/ihp_gfil_d_poly_spacing_v2_fillspacing.magic.log",
+        "log_sha256": "bba37c1c084b4dc81c60b3d82e52df0d565903cfbefbf989a48f45363aab6859",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20600 20200",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "2000",
+              "0",
+              "2100",
+              "1000"
+            ],
+            "internal_box": [
+              400,
+              0,
+              420,
+              200
+            ],
+            "message": "Poly fill spacing to Poly and Diffusion < 220 (GFil.d)",
+            "reason_id": "GFil.d"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "GFil.d": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "GFil.d": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              2000,
+              0,
+              2100,
+              1000
+            ],
+            "kind": "spacing",
+            "layers": [
+              "polyfill",
+              "alldiff,*poly"
+            ],
+            "limit": 1100,
+            "message": "Poly fill spacing to Poly and Diffusion < %d (GFil.d)",
+            "rule": "GFil.d",
+            "value": 1000
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_M2FIL_A1_WIDTH_V2_FILLSPACING",
+      "gds": "ihp_m2fil_a1_width_v2_fillspacing.gds",
+      "gds_sha256": "acbadb2731b6089bf6cb638b5c6fab14c1407c8a392d3f628c9bca0d1ea8cb71",
+      "intended_magic_source_rule": "MFil.a1",
+      "intended_pijl_rule": "MFil.a1#2",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 160 400",
+        "gds_sha256": "acbadb2731b6089bf6cb638b5c6fab14c1407c8a392d3f628c9bca0d1ea8cb71",
+        "loaded_cell": "ihp_m2fil_a1_width_v2_fillspacing",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/fillspacing/logs/ihp_m2fil_a1_width_v2_fillspacing.magic.log",
+        "log_sha256": "bb7f42c0bac0533d1bd988cce9c5df5f90b5c4c7c435523e119aa1ce7fb1710b",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20160 20400",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "800",
+              "0",
+              "1000",
+              "2000"
+            ],
+            "internal_box": [
+              160,
+              0,
+              200,
+              400
+            ],
+            "message": "Metal2 fill width < 200 (MFil.a1)",
+            "reason_id": "MFil.a1"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "MFil.a1": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "MFil.a1#2": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              800,
+              0,
+              1000,
+              2000
+            ],
+            "kind": "width",
+            "layers": [
+              "m2fill"
+            ],
+            "limit": 1000,
+            "message": "Metal2 fill width < %d (MFil.a1)",
+            "rule": "MFil.a1#2",
+            "value": 800
+          }
+        ]
+      }
+    },
+    {
+      "exact_box_match": true,
+      "fixture_id": "IHP_M2FIL_B_SPACING_V2_FILLSPACING",
+      "gds": "ihp_m2fil_b_spacing_v2_fillspacing.gds",
+      "gds_sha256": "8a67b620d7bc38ebd243660509f9257fde1dab47552183cd2b8a72619242be24",
+      "intended_magic_source_rule": "MFil.b",
+      "intended_pijl_rule": "MFil.b#2",
+      "magic": {
+        "cache": "reused immutable-geometry Magic observation",
+        "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+        "drc_count": 1,
+        "drc_style": "drc(full)",
+        "errors": [],
+        "extent_internal": "0 0 460 200",
+        "gds_sha256": "8a67b620d7bc38ebd243660509f9257fde1dab47552183cd2b8a72619242be24",
+        "loaded_cell": "ihp_m2fil_b_spacing_v2_fillspacing",
+        "log": "evidence/drc_negative/ihp_sg13g2_v2/fillspacing/logs/ihp_m2fil_b_spacing_v2_fillspacing.magic.log",
+        "log_sha256": "402a1afc532ede44df6d36ce08f8bf85ca1baae6badc6db55b7a88c0167e1518",
+        "magic_reason_total": 1,
+        "magic_version": "Magic 8.3 revision 715 - Compiled on Wed Dec 16 02:32:04 AM PST 2026.",
+        "query_box_internal": "-20000 -20000 20460 20200",
+        "returncode": 0,
+        "technology": "ihp-sg13g2",
+        "valid": true,
+        "violations": [
+          {
+            "box_nm": [
+              "1300",
+              "0",
+              "1420",
+              "1000"
+            ],
+            "internal_box": [
+              260,
+              0,
+              284,
+              200
+            ],
+            "message": "Metal2 fill spacing < 84 (MFil.b)",
+            "reason_id": "MFil.b"
+          }
+        ]
+      },
+      "magic_by_rule": {
+        "MFil.b": 1
+      },
+      "passed": true,
+      "pijl": {
+        "by_rule": {
+          "MFil.b#2": 1
+        },
+        "valid": true,
+        "violations": [
+          {
+            "box": [
+              1300,
+              0,
+              1420,
+              1000
+            ],
+            "kind": "spacing",
+            "layers": [
+              "m2fill",
+              "m2fill"
+            ],
+            "limit": 420,
+            "message": "Metal2 fill spacing < %d (MFil.b)",
+            "rule": "MFil.b#2",
+            "value": 300
+          }
+        ]
+      }
+    }
+  ],
+  "installed_pdk": {
+    "family": "ihp-sg13g2",
+    "lock_hash": "e73adb4045731ddec21634146d536380057f6a26",
+    "magic_drc_sha256": "d22e996199253a8061e9fddeca0c61317a485cc0c8e7b7ea7ed690093bcfb316",
+    "magic_tech_sha256": "0a0e1666da3fa38d7faefe340576102ddc558727a3f6f7f666e92f50a1dc568d",
+    "variant": "ihp-sg13g2"
+  },
+  "passed": true,
+  "pdk_root": "/opt/pdks",
+  "proctor_signoff": false,
+  "schema": "pijl-silicon-drc-negative-evidence/1"
+}

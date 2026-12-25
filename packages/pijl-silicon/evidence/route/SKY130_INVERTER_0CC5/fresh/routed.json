@@ -1,0 +1,354 @@
+{
+  "design": "inverter",
+  "layers": [
+    {
+      "direction": "VERTICAL",
+      "index": 0,
+      "name": "li1",
+      "offset_um": 0.23,
+      "pitch_um": 0.46,
+      "spacing_um": 0.17,
+      "width_um": 0.17
+    },
+    {
+      "direction": "HORIZONTAL",
+      "index": 1,
+      "name": "met1",
+      "offset_um": 0.17,
+      "pitch_um": 0.34,
+      "spacing_um": 0.14,
+      "width_um": 0.14
+    },
+    {
+      "direction": "VERTICAL",
+      "index": 2,
+      "name": "met2",
+      "offset_um": 0.23,
+      "pitch_um": 0.46,
+      "spacing_um": 0.14,
+      "width_um": 0.14
+    },
+    {
+      "direction": "HORIZONTAL",
+      "index": 3,
+      "name": "met3",
+      "offset_um": 0.34,
+      "pitch_um": 0.68,
+      "spacing_um": 0.3,
+      "width_um": 0.3
+    },
+    {
+      "direction": "VERTICAL",
+      "index": 4,
+      "name": "met4",
+      "offset_um": 0.46,
+      "pitch_um": 0.92,
+      "spacing_um": 0.3,
+      "width_um": 0.3
+    },
+    {
+      "direction": "HORIZONTAL",
+      "index": 5,
+      "name": "met5",
+      "offset_um": 1.7,
+      "pitch_um": 3.4,
+      "spacing_um": 1.6,
+      "width_um": 1.6
+    }
+  ],
+  "metrics": {
+    "drc": {
+      "agree": null,
+      "oracle": null,
+      "ours": null
+    },
+    "gds_output": "routed.gds",
+    "lvs": {
+      "pass": null
+    },
+    "routed_nets": 4,
+    "routing_algorithm": "obstruction-aware-gridded-astar-v2",
+    "unrouted_nets": 0,
+    "via_count": 2,
+    "wirelength_dbu": 9980,
+    "wirelength_um": 4.99
+  },
+  "nets": [
+    {
+      "connections": [
+        [
+          "PIN",
+          "a"
+        ],
+        [
+          "inverter/3",
+          "A"
+        ]
+      ],
+      "name": "__port/inverter/1/0",
+      "points": [
+        {
+          "layer": "met1",
+          "x": 0,
+          "y": 7820
+        },
+        {
+          "layer": "met1",
+          "x": 460,
+          "y": 7820
+        },
+        {
+          "layer": "li1",
+          "x": 460,
+          "y": 7820
+        },
+        {
+          "layer": "li1",
+          "x": 1890,
+          "y": 7820
+        },
+        {
+          "layer": "li1",
+          "x": 1890,
+          "y": 7830
+        }
+      ],
+      "vias": [
+        {
+          "cut": "mcon",
+          "lower": "li1",
+          "name": "L1M1_PR",
+          "upper": "met1",
+          "x": 460,
+          "y": 7820
+        }
+      ]
+    },
+    {
+      "connections": [
+        [
+          "PIN",
+          "y"
+        ],
+        [
+          "inverter/3",
+          "Y"
+        ]
+      ],
+      "name": "__port/inverter/2/0",
+      "points": [
+        {
+          "layer": "met1",
+          "x": 7360,
+          "y": 8740
+        },
+        {
+          "layer": "met1",
+          "x": 3220,
+          "y": 8740
+        },
+        {
+          "layer": "met1",
+          "x": 3220,
+          "y": 9180
+        },
+        {
+          "layer": "li1",
+          "x": 3220,
+          "y": 9180
+        },
+        {
+          "layer": "li1",
+          "x": 2690,
+          "y": 9180
+        },
+        {
+          "layer": "li1",
+          "x": 2690,
+          "y": 9390
+        }
+      ],
+      "vias": [
+        {
+          "cut": "mcon",
+          "lower": "li1",
+          "name": "L1M1_PR",
+          "upper": "met1",
+          "x": 3220,
+          "y": 9180
+        }
+      ]
+    },
+    {
+      "connections": [
+        [
+          "PIN",
+          "VGND"
+        ],
+        [
+          "inverter/3",
+          "VGND"
+        ]
+      ],
+      "name": "VGND",
+      "points": [
+        {
+          "layer": "met1",
+          "x": 0,
+          "y": 5440
+        },
+        {
+          "layer": "met1",
+          "x": 1380,
+          "y": 5440
+        }
+      ],
+      "vias": []
+    },
+    {
+      "connections": [
+        [
+          "PIN",
+          "VPWR"
+        ],
+        [
+          "inverter/3",
+          "VPWR"
+        ]
+      ],
+      "name": "VPWR",
+      "points": [
+        {
+          "layer": "met1",
+          "x": 0,
+          "y": 10880
+        },
+        {
+          "layer": "met1",
+          "x": 1380,
+          "y": 10880
+        }
+      ],
+      "vias": []
+    }
+  ],
+  "pdk": "sky130",
+  "physical_pins": [
+    {
+      "box": [
+        920,
+        4960,
+        3680,
+        5920
+      ],
+      "instance": "inverter/3",
+      "layer": "met1",
+      "net": "VGND",
+      "pin": "VGND",
+      "point": {
+        "x": 1380,
+        "y": 5440
+      },
+      "scope": "instance",
+      "source": "placed_lef_port_rect",
+      "vertex": "inverter/3/VGND:met1:0"
+    },
+    {
+      "box": [
+        1340,
+        5650,
+        3200,
+        7470
+      ],
+      "instance": "inverter/3",
+      "layer": "Pwell",
+      "net": "VNB",
+      "pin": "VNB",
+      "point": {
+        "x": 2270,
+        "y": 6560
+      },
+      "scope": "instance",
+      "source": "placed_lef_port_rect",
+      "vertex": "inverter/3/VNB:Pwell:0"
+    },
+    {
+      "box": [
+        1340,
+        5610,
+        1550,
+        5650
+      ],
+      "instance": "inverter/3",
+      "layer": "Pwell",
+      "net": "VNB",
+      "pin": "VNB",
+      "point": {
+        "x": 1445,
+        "y": 5630
+      },
+      "scope": "instance",
+      "source": "placed_lef_port_rect",
+      "vertex": "inverter/3/VNB:Pwell:1"
+    },
+    {
+      "box": [
+        1210,
+        5270,
+        1550,
+        5610
+      ],
+      "instance": "inverter/3",
+      "layer": "Pwell",
+      "net": "VNB",
+      "pin": "VNB",
+      "point": {
+        "x": 1380,
+        "y": 5440
+      },
+      "scope": "instance",
+      "source": "placed_lef_port_rect",
+      "vertex": "inverter/3/VNB:Pwell:2"
+    },
+    {
+      "box": [
+        540,
+        8050,
+        4060,
+        11260
+      ],
+      "instance": "inverter/3",
+      "layer": "Nwell",
+      "net": "VPB",
+      "pin": "VPB",
+      "point": {
+        "x": 2300,
+        "y": 9655
+      },
+      "scope": "instance",
+      "source": "placed_lef_port_rect",
+      "vertex": "inverter/3/VPB:Nwell:0"
+    },
+    {
+      "box": [
+        920,
+        10400,
+        3680,
+        11360
+      ],
+      "instance": "inverter/3",
+      "layer": "met1",
+      "net": "VPWR",
+      "pin": "VPWR",
+      "point": {
+        "x": 1380,
+        "y": 10880
+      },
+      "scope": "instance",
+      "source": "placed_lef_port_rect",
+      "vertex": "inverter/3/VPWR:met1:0"
+    }
+  ],
+  "seed": 0,
+  "units_per_micron": 2000
+}

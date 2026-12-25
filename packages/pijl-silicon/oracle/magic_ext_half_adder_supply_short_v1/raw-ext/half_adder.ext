@@ -1,0 +1,130 @@
+timestamp 0
+version 8.3
+tech gf180mcuA
+style ngspice()
+scale 1000 1 0.5
+resistclasses 1000000 3250000 6300 7000 6300 7000 7300 1000000 60000 185000 60000 185000 6300 7000 6300 7000 6800 7300 350000 310000 1000000 90 90 10
+use gf180mcu_fd_sc_mcu7t5v0__and2_1 gf180mcu_fd_sc_mcu7t5v0__and2_1_0 1 0 112 0 1 784
+use gf180mcu_fd_sc_mcu7t5v0__xor2_1 gf180mcu_fd_sc_mcu7t5v0__xor2_1_0 -1 0 1456 0 1 1568
+port "VNW" 7 784 2179 784 2179 nw
+port "VSS" 6 1384 1674 1384 1674 m1
+port "VDD" 5 784 2352 784 2352 m1
+port "sum" 3 2352 1792 2352 1792 m1
+port "a" 1 0 1904 0 1904 m1
+port "b" 2 0 2016 0 2016 m1
+port "carry" 4 2352 2128 2352 2128 m1
+port "VPW" 8 784 1701 784 1701 pw
+node "VNW" 0 0 784 2179 nw 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "VSS" 0 0 1384 1674 m1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "VDD" 0 0 784 2352 m1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+node "sum" 7 805.991 2352 1792 m1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 26036 1846 136528 4988 0 0
+node "a" 9 1240.57 0 1904 m1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 55414 3214 171584 6352 0 0
+node "b" 4 541.878 0 2016 m1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 20964 1164 93184 3440 0 0
+node "carry" 5 872.955 2352 2128 m1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 106490 4722 0 0 0 0
+substrate "VPW" 0 0 784 1701 pw 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+cap "a" "b" 299.024
+cap "a" "sum" 891.101
+cap "a" "carry" 83.4248
+cap "b" "sum" 166.066
+cap "b" "carry" 0.725534
+cap "sum" "carry" 340.857
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/VNW" "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/a_36_159#" -11.3713
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/VNW" "VSS" -18.5352
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/VNW" "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A1" 168.257
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/VNW" "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A2" 76.9556
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/VNW" "sum" 2.24587
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/VNW" "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/VSS" -2.8606
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/VNW" "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/a_56_604#" 44.3455
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/VNW" "carry" 26.462
+cap "VNW" "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/a_36_159#" 0.5944
+cap "VNW" "VSS" -1.36042
+cap "VNW" "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A1" 8.69689
+cap "VNW" "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A2" 43.8176
+cap "VNW" "sum" 1.23363
+cap "VNW" "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/a_56_604#" -0.595093
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/a_36_159#" "VSS" -12.7156
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/a_36_159#" "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/a_728_472#" 0.0301649
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/a_36_159#" "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A1" 142.106
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/a_36_159#" "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A2" 68.029
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/a_36_159#" "sum" 5.62074
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/a_36_159#" "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/a_56_604#" 28.243
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/a_36_159#" "carry" 0.011018
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/a_36_159#" "VDD" 0.0575308
+cap "VSS" "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A1" 295.496
+cap "VSS" "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A2" 153.673
+cap "VSS" "sum" 20.2011
+cap "VSS" "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/VSS" -8.77251
+cap "VSS" "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/a_56_604#" -0.769031
+cap "VSS" "carry" 117.88
+cap "VSS" "VDD" -0.960083
+cap "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/a_728_472#" "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A1" 0.0881623
+cap "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/a_728_472#" "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A2" 7.09026
+cap "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/a_728_472#" "sum" 3.95727
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A1" "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A2" 107.205
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A1" "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/a_244_159#" 0.870187
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A1" "sum" 53.2049
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A1" "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/a_952_68#" 0.500165
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A1" "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/VSS" 43.6149
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A1" "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/a_56_604#" 138.643
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A1" "carry" 36.853
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A1" "VDD" 7.56065
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A1" "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/a_244_604#" 1.78236
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A2" "sum" 121.073
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A2" "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/a_952_68#" 2.55204
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A2" "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/VSS" 0.283341
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A2" "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/a_56_604#" 3.95514
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A2" "carry" 6.77499
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A2" "VDD" 12.4283
+cap "sum" "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/a_952_68#" 0.559085
+cap "sum" "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/a_56_604#" 85.4047
+cap "sum" "carry" 0.381089
+cap "sum" "VDD" 8.54747
+cap "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/a_952_68#" "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/a_56_604#" -0.108133
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/VSS" "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/a_56_604#" 0.0776106
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/VSS" "carry" 8.38259
+cap "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/a_56_604#" "carry" 5.06016
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/VNW" "sum" 2.55503
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/VNW" "carry" 0.779783
+cap "VNW" "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A1" 11.8355
+cap "VNW" "carry" 3.87084
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/a_36_159#" "carry" 0.0640825
+cap "VSS" "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A1" 31.3075
+cap "VSS" "sum" 3.56797
+cap "VSS" "carry" 19.7775
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A1" "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A2" 1.09922
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A1" "sum" -4.87454
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A1" "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/a_56_604#" 20.9153
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A1" "carry" -1.45733
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A1" "VDD" 0.878603
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A2" "sum" 0.498779
+cap "sum" "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/a_56_604#" 0.304434
+cap "sum" "carry" 1.15291
+cap "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/a_56_604#" "carry" 3.44789
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/VNW" "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/a_728_472#" 0.00158747
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/VNW" "VDD" 0.171506
+cap "VNW" "sum" -0.97318
+cap "VNW" "VDD" -0.949351
+cap "VSS" "VDD" -0.960083
+cap "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/a_728_472#" "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A2" 0.852503
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A1" "VDD" 0.289373
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A2" "sum" 8.91552
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A2" "carry" 0.0744601
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A2" "VDD" 4.24532
+cap "sum" "VDD" 0.00715078
+cap "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/a_56_604#" "carry" 1.08773
+cap "VNW" "carry" 0.49459
+cap "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A1" "VDD" 0.405473
+cap "sum" "VDD" 0.200222
+cap "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/a_56_604#" "carry" 1.08773
+merge "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/VDD" "VDD" -1.46618 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+merge "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/VSS" "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/VDD" -615.859 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -107520 -2032 0 0 0 0
+merge "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/VDD" "VSS"
+merge "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/Z" "sum" -174.655 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -3672 -266 0 0 0 0
+merge "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/A1" "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A1" -676.77 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -5209 -426 0 0 0 0
+merge "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A1" "a"
+merge "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/A2" "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A2" -413.949 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -7324 -558 0 0 0 0
+merge "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/A2" "b"
+merge "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/Z" "carry" -184.405 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2990 -222 0 0 0 0
+merge "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/VPW" "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/VPW" 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+merge "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/VPW" "VPW"
+merge "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/VNW" "VNW" 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0

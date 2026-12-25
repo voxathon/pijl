@@ -1,0 +1,177 @@
+{
+  "agree": false,
+  "candidate_valid": true,
+  "cell": "gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+  "design": "nand2",
+  "details": {
+    "fall": {
+      "arc_extrapolated": [],
+      "candidate_raw": {
+        "cell": "gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+        "conditional": false,
+        "delay_s": 2.417420034348096e-10,
+        "extrapolated": [],
+        "from": "nand2/4.A1",
+        "input_transition": "fall",
+        "output_slew_s": 1.5958282754958267e-10,
+        "output_transition": "rise",
+        "slew_s": 3.1916565509916533e-10,
+        "timing_type": "combinational",
+        "to": "nand2/4.ZN"
+      },
+      "metrics": {
+        "cell_delay_s": {
+          "candidate": 2.417420034348096e-10,
+          "candidate_minus_reference": 2.867360976459119e-11,
+          "pass": false,
+          "reference": 2.130683936702184e-10,
+          "tolerance_s": 2.130683936702184e-11
+        },
+        "output_slew_s": {
+          "candidate": 1.9119148589241002e-10,
+          "candidate_minus_reference": 6.810472795851562e-11,
+          "pass": false,
+          "reference": 1.230867579338944e-10,
+          "tolerance_s": 1.2308675793389441e-11
+        },
+        "path_delay_s": {
+          "candidate": 3.067174192536309e-10,
+          "candidate_minus_reference": 9.361479864548097e-11,
+          "pass": false,
+          "reference": 2.1310262060814991e-10,
+          "tolerance_s": 2.1310262060814992e-11
+        }
+      },
+      "output_transition": "rise"
+    },
+    "rise": {
+      "arc_extrapolated": [],
+      "candidate_raw": {
+        "cell": "gf180mcu_fd_sc_mcu7t5v0__nand2_1",
+        "conditional": false,
+        "delay_s": 1.7719479981811758e-10,
+        "extrapolated": [],
+        "from": "nand2/4.A1",
+        "input_transition": "rise",
+        "output_slew_s": 1.1195775354848611e-10,
+        "output_transition": "fall",
+        "slew_s": 2.2391550709697223e-10,
+        "timing_type": "combinational",
+        "to": "nand2/4.ZN"
+      },
+      "metrics": {
+        "cell_delay_s": {
+          "candidate": 1.7719479981811758e-10,
+          "candidate_minus_reference": 1.7048114876866423e-11,
+          "pass": false,
+          "reference": 1.6014668494125115e-10,
+          "tolerance_s": 1.6014668494125116e-11
+        },
+        "output_slew_s": {
+          "candidate": 1.1185939522212065e-10,
+          "candidate_minus_reference": 2.4839443929297206e-11,
+          "pass": false,
+          "reference": 8.701995129282344e-11,
+          "tolerance_s": 8.701995129282345e-12
+        },
+        "path_delay_s": {
+          "candidate": 2.0117021563693883e-10,
+          "candidate_minus_reference": 4.099220360847092e-11,
+          "pass": false,
+          "reference": 1.601780120284679e-10,
+          "tolerance_s": 1.601780120284679e-11
+        }
+      },
+      "output_transition": "fall"
+    }
+  },
+  "diagnostics": [
+    {
+      "capacitor_count": 8,
+      "code": "coupling_worst_case_miller",
+      "message": "Extracted coupling capacitors use conservative opposite-switching 2*abs(C) at both endpoints"
+    }
+  ],
+  "errors": [
+    "fall.path_delay_s: |2.0117021563693883e-10-1.6017801202846791e-10|>1.6017801202846791e-11",
+    "fall.output_slew_s: |1.1185939522212065e-10-8.7019951292823441e-11|>8.701995129282345e-12",
+    "fall.cell_delay_s: |1.7719479981811758e-10-1.6014668494125115e-10|>1.6014668494125116e-11",
+    "rise.path_delay_s: |3.0671741925363089e-10-2.1310262060814991e-10|>2.1310262060814992e-11",
+    "rise.output_slew_s: |1.9119148589241002e-10-1.230867579338944e-10|>1.2308675793389441e-11",
+    "rise.cell_delay_s: |2.4174200343480959e-10-2.130683936702184e-10|>2.130683936702184e-11"
+  ],
+  "family": "gf180mcu",
+  "metrics": [
+    {
+      "candidate": 2.0117021563693883e-10,
+      "metric": "path_delay_s",
+      "reference": 1.601780120284679e-10,
+      "transition": "rise"
+    },
+    {
+      "candidate": 1.1185939522212065e-10,
+      "metric": "output_slew_s",
+      "reference": 8.701995129282344e-11,
+      "transition": "rise"
+    },
+    {
+      "candidate": 1.7719479981811758e-10,
+      "metric": "cell_delay_s",
+      "reference": 1.6014668494125115e-10,
+      "transition": "rise"
+    },
+    {
+      "candidate": 3.067174192536309e-10,
+      "metric": "path_delay_s",
+      "reference": 2.1310262060814991e-10,
+      "transition": "fall"
+    },
+    {
+      "candidate": 1.9119148589241002e-10,
+      "metric": "output_slew_s",
+      "reference": 1.230867579338944e-10,
+      "transition": "fall"
+    },
+    {
+      "candidate": 2.417420034348096e-10,
+      "metric": "cell_delay_s",
+      "reference": 2.130683936702184e-10,
+      "transition": "fall"
+    }
+  ],
+  "oracle_valid": true,
+  "reference_inputs": {
+    "extracted.spice": "4f1ea80d2002d8fc471eb99390fb8f7ea6d5c607b3f8516473e6a499c1101851",
+    "rc.json": "d150afb53d150d987268ec4c9bf5c6ee03dbb43c5c2448734399852df097813d",
+    "reference.cir": "9e32a7d67392669e1cb77944103f39423ebbacce9a22ddca1a6734db39fa2af7",
+    "routed.gds": "148b6a649b57acf8893bfffd094155f5eab3892984b75385137a34ce5863b2df",
+    "wave.dat": "b79e5da062590d776c98d969ec1cf3c0b86706e24c013716438196288eea54f8"
+  },
+  "reference_protocol": {
+    "command": [
+      "/usr/bin/ngspice",
+      "-b",
+      "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/sandbox-cache/sta036f/evidence/gf180mcu/reference.cir"
+    ],
+    "derate": 0.5,
+    "fall_s": [
+      1e-09,
+      1.1000000000000001e-09
+    ],
+    "input_slew_s": 2.0000000000000002e-11,
+    "output_load_f": 1e-15,
+    "returncode": 0,
+    "rise_s": [
+      1e-10,
+      2e-10
+    ],
+    "vdd": 1.8
+  },
+  "schema": "pijl-silicon-nonforbidden-extracted-sta-ngspice-comparison/1",
+  "source_revision": "0aba6bbcc2393e869843b77ceae393646fd7c002",
+  "tolerance": {
+    "absolute_s": 5e-12,
+    "relative": 0.1
+  },
+  "version": "v2"
+}

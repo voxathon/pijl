@@ -1,0 +1,27 @@
+{
+  "calls": {
+    "candidate": 0,
+    "strict": 1
+  },
+  "elapsed_s": 0.2382014619652182,
+  "mode": "resume",
+  "net_count": 3,
+  "outcome": {
+    "history": [
+      {
+        "conflict_pairs": 0,
+        "history_factor": 3.0,
+        "history_resources": 0,
+        "iteration": 1,
+        "overuse": 0,
+        "physical_history_resources": 0,
+        "present_factor": 1.0,
+        "resource_overuse": 0
+      }
+    ],
+    "nets": 3,
+    "returned": true,
+    "total_length": 87254,
+    "total_vias": 0
+  }
+}

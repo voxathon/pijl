@@ -1,0 +1,95 @@
+* independent ngspice sky130 sky130_fd_sc_hd__o21ba_1 real-cell DC reference
+* independent operating points only; not sequential/dynamic truth
+.lib /opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.tech/ngspice/sky130.lib.spice tt
+.include /opt/pdks/ciel/sky130/versions/354ca965b3ea7bc881dc849e27f00d1e1d7a2376/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice
+XDUT A1 A2 B1_N VSS VSS VDD VDD X sky130_fd_sc_hd__o21ba_1
+VVDD VDD 0 1.8
+VVSS VSS 0 0
+VA1 A1 0 0
+VA2 A2 0 0
+VB1_N B1_N 0 0
+.control
+set noaskquit
+alter @VA1[dc]=0
+alter @VA2[dc]=0
+alter @VB1_N[dc]=0
+op
+echo CELLDC_0_BEGIN
+print v(A1)
+print v(A2)
+print v(B1_N)
+print v(X)
+echo CELLDC_0_END
+alter @VA1[dc]=0
+alter @VA2[dc]=0
+alter @VB1_N[dc]=1.8
+op
+echo CELLDC_1_BEGIN
+print v(A1)
+print v(A2)
+print v(B1_N)
+print v(X)
+echo CELLDC_1_END
+alter @VA1[dc]=0
+alter @VA2[dc]=1.8
+alter @VB1_N[dc]=0
+op
+echo CELLDC_2_BEGIN
+print v(A1)
+print v(A2)
+print v(B1_N)
+print v(X)
+echo CELLDC_2_END
+alter @VA1[dc]=0
+alter @VA2[dc]=1.8
+alter @VB1_N[dc]=1.8
+op
+echo CELLDC_3_BEGIN
+print v(A1)
+print v(A2)
+print v(B1_N)
+print v(X)
+echo CELLDC_3_END
+alter @VA1[dc]=1.8
+alter @VA2[dc]=0
+alter @VB1_N[dc]=0
+op
+echo CELLDC_4_BEGIN
+print v(A1)
+print v(A2)
+print v(B1_N)
+print v(X)
+echo CELLDC_4_END
+alter @VA1[dc]=1.8
+alter @VA2[dc]=0
+alter @VB1_N[dc]=1.8
+op
+echo CELLDC_5_BEGIN
+print v(A1)
+print v(A2)
+print v(B1_N)
+print v(X)
+echo CELLDC_5_END
+alter @VA1[dc]=1.8
+alter @VA2[dc]=1.8
+alter @VB1_N[dc]=0
+op
+echo CELLDC_6_BEGIN
+print v(A1)
+print v(A2)
+print v(B1_N)
+print v(X)
+echo CELLDC_6_END
+alter @VA1[dc]=1.8
+alter @VA2[dc]=1.8
+alter @VB1_N[dc]=1.8
+op
+echo CELLDC_7_BEGIN
+print v(A1)
+print v(A2)
+print v(B1_N)
+print v(X)
+echo CELLDC_7_END
+quit
+.endc
+.end

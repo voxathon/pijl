@@ -1,0 +1,6 @@
+{"baseline": true, "event": "control", "score": [4, 8, 0]}
+{"best": false, "event": "complete", "order": ["VPWR", "__port/half_adder/1/0"], "score": [4, 8, 0], "seconds": 1.9535513339797035, "variant": 0}
+{"best": false, "event": "complete", "order": ["VPWR", "__port/half_adder/1/0"], "score": [4, 8, 0], "seconds": 1.964782016002573, "variant": 1}
+{"best": false, "event": "complete", "order": ["__port/half_adder/1/0", "VPWR"], "score": [20, 40, 0], "seconds": 1.880667042976711, "variant": 0}
+{"best": false, "event": "complete", "order": ["__port/half_adder/1/0", "VPWR"], "score": [20, 40, 0], "seconds": 1.9796635690145195, "variant": 1}
+{"attempts": 4, "best": [4, 8, 0], "clean": 0, "complete": 4, "event": "summary", "seconds": 8.410163927997928}

@@ -1,0 +1,14 @@
+{
+  "calls": {
+    "candidate": 0,
+    "strict": 1
+  },
+  "elapsed_s": 6.2325296979397535,
+  "mode": "resume",
+  "net_count": 6,
+  "outcome": {
+    "error": "negotiated final emitted-geometry check failed on __port/half_adder/1/0: (6780, 11530, 7240, 18150) conflicts with __port/half_adder/2/0 (2880, 12500, 10110, 12960); layers=0/0 spacing=460 unit=2000 model=RoutingLayer(name='Metal1', index=0, direction='HORIZONTAL', pitch=0.56, offset=0.0, width=0.23, spacing=0.23)",
+    "error_type": "RouteError",
+    "returned": false
+  }
+}

@@ -1,0 +1,769 @@
+"""Deterministic resource accounting for negotiated detailed routing.
+
+Only emitted route geometry is negotiable.  LEF pins and obstructions remain
+hard obstacles in every A* iteration.  The helpers here deliberately contain
+no placement, PDK-name, or acceptance-policy special cases.
+"""
+from __future__ import annotations
+
+from collections import defaultdict
+from dataclasses import dataclass
+import numpy as np
+
+
+@dataclass(frozen=True, slots=True)
+class _HistoryEntry:
+    key: tuple
+
+    @property
+    def box(self):
+        return self.key[2]
+
+
+class PhysicalHistory:
+    """Immutable, spatially indexed physical history for one iteration."""
+
+    def __init__(self, counts):
+        self.counts = dict(counts)
+        self._indices = None
+
+    def __len__(self):
+        return len(self.counts)
+
+    def cost(self, layer, raw, spacing, pitch):
+        if not self.counts:
+            return 0
+        if self._indices is None:
+            # A long supply wire makes a rectangle-bucket index visit almost
+            # every bucket, while a short query visits almost every long
+            # rectangle.  Both cases are the same four comparisons over a
+            # few thousand immutable boxes.  Numpy evaluates those exact
+            # comparisons as contiguous integer arrays instead of executing
+            # millions of Python index/candidate calls per negotiated net.
+            # Keep integer arithmetic so the accumulated PathFinder cost is
+            # identical to the reference loop, including its determinism.
+            grouped = {}
+            for index in {key[0] for key in self.counts}:
+                entries = sorted(key for key in self.counts if key[0] == index)
+                boxes = np.asarray([key[2] for key in entries], dtype=np.int64)
+                grouped[index] = (
+                    boxes[:, 0].copy(), boxes[:, 1].copy(),
+                    boxes[:, 2].copy(), boxes[:, 3].copy(),
+                    np.asarray([self.counts[key] for key in entries],
+                               dtype=np.int64),
+                )
+            self._indices = grouped
+        arrays = self._indices.get(layer)
+        if arrays is None:
+            return 0
+        x0, y0, x1, y1, counts = arrays
+        relevant = ((x1 > raw[0] - spacing) & (x0 < raw[2] + spacing)
+                    & (y1 > raw[1] - spacing) & (y0 < raw[3] + spacing))
+        # int(....) keeps the public scalar type independent of numpy.
+        return int(pitch * counts[relevant].sum(dtype=np.int64))
+
+
+class PhysicalPresent:
+    """Mutable current-route physical congestion with exact net exclusion.
+
+    Canonical track resources cannot represent via enclosures or off-grid
+    terminal-anchor geometry.  This spatial ledger prices the same foreign
+    emitted rectangles which ``overuse`` checks, and follows each sequential
+    reroute.  A version invalidates per-net A* caches after every update.
+    """
+    def __init__(self, layers, unit):
+        self.layers = layers
+        self.unit = unit
+        self.present_factor = 1.0
+        self.version = 0
+        self._indices = {}
+
+    def update(self, shapes_by_net):
+        grouped = {}
+        for name, shapes in shapes_by_net.items():
+            for shape in shapes:
+                if shape.layer is not None:
+                    grouped.setdefault(shape.layer, []).append((name, shape.box))
+        indices = {}
+        for layer, entries in grouped.items():
+            boxes = np.asarray([box for _, box in entries], dtype=np.int64)
+            indices[layer] = (
+                boxes[:, 0].copy(), boxes[:, 1].copy(),
+                boxes[:, 2].copy(), boxes[:, 3].copy(),
+                np.asarray([name for name, _ in entries], dtype=object),
+            )
+        self._indices = indices
+        self.version += 1
+
+    def cost(self, layer, raw, spacing, pitch, net):
+        arrays = self._indices.get(layer)
+        if arrays is None:
+            return 0
+        x0, y0, x1, y1, names = arrays
+        relevant = ((x1 > raw[0] - spacing) & (x0 < raw[2] + spacing)
+                    & (y1 > raw[1] - spacing) & (y0 < raw[3] + spacing)
+                    & (names != net))
+        present = int(relevant.sum())
+        return int(pitch * self.present_factor * present)
+
+
+def resource_key(layer, layer_name, box):
+    """Identify the actual physical layer shared by wires and via pads.
+
+    Routed wires have only a routing index while ``_path_geometry`` also
+    records the LEF name on each via rectangle.  Retaining that optional name
+    for routed metal split one physical layer into disjoint conflict groups,
+    allowing an overlapping wire and via pad to report zero overuse.  Only
+    true cut rectangles (which have no routing index) need a name key.
+    """
+    return (layer if layer is not None else -1,
+            "" if layer is not None else layer_name or "", tuple(box))
+
+
+@dataclass(frozen=True, slots=True)
+class Shape:
+    key: tuple
+    net: str
+    spacing: int
+
+
+def shapes_for(box, layers, unit):
+    spacing = 0
+    if box.layer is not None:
+        layer = next(x for x in layers if x.index == box.layer)
+        spacing = round(layer.spacing * unit)
+    return Shape(resource_key(box.layer, box.layer_name, box.box), box.net, spacing)
+
+
+def conflict_pairs(shapes):
+    groups = defaultdict(list)
+    for shape in shapes:
+        groups[shape.key[:2]].append(shape)
+    for physical_layer in sorted(groups):
+        group = sorted(groups[physical_layer], key=lambda s: (s.key, s.net))
+        for i, left in enumerate(group):
+            a = left.key[2]
+            for right in group[i + 1:]:
+                if left.net == right.net:
+                    continue
+                b = right.key[2]
+                spacing = max(left.spacing, right.spacing)
+                if (a[0] < b[2] + spacing and b[0] < a[2] + spacing
+                        and a[1] < b[3] + spacing and b[1] < a[3] + spacing):
+                    yield left, right
+
+
+def overuse(shapes):
+    pairs = list(conflict_pairs(shapes))
+    counts = defaultdict(int)
+    for left, right in pairs:
+        counts[left.key] += 1
+        counts[right.key] += 1
+    return dict(counts), pairs
+
+
+def history_update(history, counts):
+    """Monotone integer history, independent of dictionary/set ordering."""
+    out = dict(history)
+    for key, count in sorted(counts.items()):
+        out[key] = out.get(key, 0) + count
+    return out
+
+
+def inherited_history(box, layers, unit, history):
+    """Transfer history to rerouted geometry which overlaps old resources.
+
+    Detailed A* may split a long wire at different bends on every iteration.
+    Keying history only by the complete rectangle would therefore erase the
+    pressure at precisely the congested part which needs to persist.  The
+    resource remains the exact physical rectangle and spacing rule; only its
+    representation may be re-fragmented by a subsequent route.
+    """
+    shape = shapes_for(box, layers, unit)
+    total = 0
+    for key, count in history.items():
+        if key[:2] != shape.key[:2]:
+            continue
+        a, b = shape.key[2], key[2]
+        spacing = shape.spacing
+        if (a[0] < b[2] + spacing and b[0] < a[2] + spacing
+                and a[1] < b[3] + spacing and b[1] < a[3] + spacing):
+            total += count
+    return total
+
+
+def present_cost(box, layers, unit, history, present):
+    shape = shapes_for(box, layers, unit)
+    return (1 + history.get(shape.key, 0)) * (1 + present.get(shape.key, 0))
+
+
+def _refresh_present(occupancy, layers, unit):
+    """Price every already-routed net against every *other* routed net.
+
+    A* must see the current iteration's present cost, not the zero-initialized
+    field from the preceding iteration.  Recomputing from the same conflict
+    predicate as the overuse ledger also avoids stale incremental counters when
+    a whole net is ripped up and replaced.
+    """
+    values = [shape for shapes in occupancy.values() for shape in shapes]
+    present, _ = overuse(shapes_for(shape, layers, unit) for shape in values)
+    for shape in values:
+        key = resource_key(shape.layer, shape.layer_name, shape.box)
+        object.__setattr__(shape, "present", present.get(key, 0))
+
+
+@dataclass(slots=True)
+class Result:
+    document: object
+    nets: list
+    layers: tuple
+    total_length: int
+    total_vias: int
+    history: list
+
+
+
+def _track_axes(layers, unit, die):
+    """Canonical cross-layer track coordinates shared by every two-pin A*."""
+    from .grid import values
+    xs, ys = set(), set()
+    for layer in layers:
+        step = round(layer.pitch * unit)
+        base = round(layer.offset * unit)
+        target = xs if layer.direction == "VERTICAL" else ys
+        target.update(values(die[0], die[2], step, base) if target is xs
+                      else values(die[1], die[3], step, base))
+    return tuple(sorted(xs)), tuple(sorted(ys))
+
+
+def _split_axis(lo, hi, coordinates):
+    """Split an edge at canonical tracks without re-sorting the whole axis.
+
+    A* edges are overwhelmingly one-track moves.  The former set/generator/
+    sort decomposition rebuilt and allocated the same pair millions of times
+    on the PhysicalPresent hot path.  Preserve the exact half-open coordinate
+    semantics and ascending intervals, but use a binary search for long
+    terminal edges and an immediate pair when no interior track exists.
+    """
+    from bisect import bisect_left, bisect_right
+    if hi == lo:
+        return ()
+    first = bisect_right(coordinates, lo)
+    last = bisect_left(coordinates, hi)
+    if first == last:
+        return ((lo, hi),)
+    cuts = (lo, *coordinates[first:last], hi)
+    return tuple(zip(cuts, cuts[1:]))
+
+
+def path_resources(points, axes):
+    """One canonical edge/via resource set, independent of A* segmentation."""
+    xs, ys = axes
+    out = set()
+    for a, b in zip(points, points[1:]):
+        al, ax, ay = a.layer, a.x, a.y
+        bl, bx, by = b.layer, b.x, b.y
+        if al != bl:
+            out.add(("via", min(al, bl), ax, ay))
+        elif ax != bx:
+            for x0, x1 in _split_axis(min(ax, bx), max(ax, bx), xs):
+                out.add(("wire", al, x0, ay, x1, ay))
+        elif ay != by:
+            for y0, y1 in _split_axis(min(ay, by), max(ay, by), ys):
+                out.add(("wire", al, ax, y0, ax, y1))
+    return out
+
+
+class TrackCosts:
+    """PathFinder present/history cost on canonical track resources.
+
+    ``occupancy`` maps resource -> set of net names.  A set is essential: a
+    branching net or a segment split into many rectangles is still one user.
+    The unchanged exact rectangle ledger decides convergence separately.
+    """
+    def __init__(self, occupancy, history, axes, layers, unit, physical_history=None,
+                 present_factor=1.0, physical_present=None):
+        self.occupancy = occupancy
+        self.history = history
+        self.axes = axes
+        self.layers = layers
+        self.unit = unit
+        self.physical_history = (physical_history if physical_history is not None
+                                 else PhysicalHistory({}))
+        self.present_factor = present_factor
+        self.physical_present = physical_present
+        self.cache = {}
+        self.net = None
+        self.models = {model.index: model for model in layers}
+        self.pitches = {index: max(1, round(model.pitch * unit))
+                        for index, model in self.models.items()}
+        self.reaches = {index: max(1, (round(model.spacing * unit) + self.pitches[index] - 1)
+                                      // self.pitches[index])
+                        for index, model in self.models.items()}
+
+    def _edge_resources(self, a, b):
+        """One A* graph step, independent of DEF path segmentation."""
+        if a[0] != b[0]:
+            return (("via", min(a[0], b[0]), a[1], a[2]),)
+        if a[1] != b[1]:
+            # Terminal-anchor edges may span many canonical track intervals.
+            # Price precisely the resources which path_resources() will later
+            # account for; one monolithic interval cannot match occupancy on
+            # an occupied subinterval and therefore makes that portion free.
+            x0, x1 = min(a[1], b[1]), max(a[1], b[1])
+            intervals = (_split_axis(x0, x1, self.axes[0]) if len(self.axes) > 1
+                         else ((x0, x1),))
+            return tuple(("wire", a[0], lo, a[2], hi, a[2])
+                         for lo, hi in intervals)
+        if a[2] != b[2]:
+            y0, y1 = min(a[2], b[2]), max(a[2], b[2])
+            intervals = (_split_axis(y0, y1, self.axes[1]) if len(self.axes) > 1
+                         else ((y0, y1),))
+            return tuple(("wire", a[0], a[1], lo, a[1], hi)
+                         for lo, hi in intervals)
+        return ()
+
+    def _edge_cost(self, a, b):
+        key = (self.net, a, b)
+        cached = self.cache.get(key)
+        if cached is not None:
+            return cached
+        value = 0
+        for resource in self._edge_resources(a, b):
+            if resource[0] == "via":
+                expanded = (resource, ("via", resource[1] + 1, resource[2], resource[3]))
+            else:
+                _, layer, x0, y0, x1, y1 = resource
+                step = self.pitches[layer]
+                reach = self.reaches[layer]
+                if x0 == x1:
+                    expanded = tuple((resource[0], layer, x0 + dx, y0, x1 + dx, y1)
+                        for dx in range(-reach * step, reach * step + 1, step))
+                else:
+                    expanded = tuple((resource[0], layer, x0, y0 + dy, x1, y1 + dy)
+                        for dy in range(-reach * step, reach * step + 1, step))
+            for expanded_resource in expanded:
+                users = self.occupancy.get(expanded_resource, ())
+                present = 0
+                for name in users:
+                    if name != self.net:
+                        present += 1
+                if present:
+                    base = self.pitches[expanded_resource[1]]
+                    value += base * (1 + self.history.get(expanded_resource, 0)) * self.present_factor * present
+        self.cache[key] = value
+        return value
+
+    def _cost(self, resources):
+        value = 0
+        expanded = set(resources)
+        for resource in resources:
+            if resource[0] == "via":
+                _, layer, x, y = resource
+                expanded.add(("via", layer + 1, x, y))
+            else:
+                # Parallel same-layer tracks within minimum spacing are one
+                # negotiation neighborhood.  Exact emitted spacing remains
+                # the independent hard convergence predicate.
+                expanded.add(resource)
+                kind, layer, x0, y0, x1, y1 = resource
+                model = next(x for x in self.layers if x.index == layer)
+                step = max(1, round(model.pitch * self.unit))
+                reach = max(1, (round(model.spacing * self.unit) + step - 1) // step)
+                if x0 == x1:
+                    for dx in range(-reach * step, reach * step + 1, step):
+                        expanded.add((kind, layer, x0 + dx, y0, x1 + dx, y1))
+                else:
+                    for dy in range(-reach * step, reach * step + 1, step):
+                        expanded.add((kind, layer, x0, y0 + dy, x1, y1 + dy))
+        for resource in expanded:
+            users = self.occupancy.get(resource, ())
+            present = sum(name != self.net for name in users)
+            if present:
+                layer = next(x for x in self.layers if x.index == resource[1])
+                base = max(1, round(layer.pitch * self.unit))
+                value += base * (1 + self.history.get(resource, 0)) * self.present_factor * present
+        return value
+
+    def get(self, key, default=0):
+        version = self.physical_present.version if self.physical_present else 0
+        cached = self.cache.get(key)
+        if cached is not None and cached[0] == version:
+            return cached[1]
+        layer, raw = key
+        model = next(x for x in self.layers if x.index == layer)
+        pitch = max(1, round(model.pitch * self.unit))
+        value = 0
+        spacing = round(model.spacing * self.unit)
+        value = self.physical_history.cost(layer, raw, spacing, pitch)
+        if self.physical_present is not None:
+            value += self.physical_present.cost(
+                layer, raw, spacing, pitch, self.net)
+        self.cache[key] = (version, value)
+        return value
+
+    def box_cost(self, layer, raw):
+        key = (layer, raw)
+        version = self.physical_present.version if self.physical_present else 0
+        cached = self.cache.get(key)
+        if cached is None or cached[0] != version:
+            model = self.models[layer]
+            value = self.physical_history.cost(
+                layer, raw, round(model.spacing * self.unit), self.pitches[layer])
+            if self.physical_present is not None:
+                value += self.physical_present.cost(
+                    layer, raw, round(model.spacing * self.unit),
+                    self.pitches[layer], self.net)
+            cached = (version, value)
+            self.cache[key] = cached
+        return cached[1]
+
+    def path_cost(self, a, b):
+        return self._edge_cost(a, b)
+
+    def via_cost(self, a, b):
+        return self._edge_cost(a, b)
+
+
+def _candidate(net, points, via_defs, layers):
+    from . import RoutedNet, Via, layer_by_index
+    return RoutedNet(net.name, tuple(net.connections), tuple(points),
+        tuple(Via(via_defs[tuple(sorted((a.layer, b.layer)))].name,
+                  layer_by_index(layers, min(a.layer, b.layer)).name,
+                  layer_by_index(layers, max(a.layer, b.layer)).name,
+                  via_defs[tuple(sorted((a.layer, b.layer)))].cut, a.x, a.y)
+              for a, b in zip(points, points[1:]) if a.layer != b.layer))
+
+
+def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
+              reporter=None, history_factor=3.0, present_growth=1.4,
+              physical_history_limit=None, resume_state=None,
+              state_reporter=None, source_track_access=False,
+              checkpoint_dir=None):
+    """All-net rip-up/reroute using the complete production terminal model."""
+    from . import _route_once, _path_geometry, RouteError
+    if max_iterations < 1 or max_iterations > 1000:
+        raise RouteError("negotiated iterations must be between 1 and 1000")
+    import copy
+    from . import checkpoint as _checkpoint
+    axes = _track_axes(layers, unit, die)
+    history = {}
+    report = []
+    physical_history = PhysicalHistory({})
+    physical_present = PhysicalPresent(layers, unit)
+    physical_counts = {}
+    present_factor = 1.0
+    previous = {}
+    previous_resources = {}
+    retained_resources = {}
+    previous_routes = {}
+    congested = set()
+    start_iteration = 0
+    start_iteration = 0
+    resume_next_index = None
+    checkpoint_identity = None
+    if resume_state is not None:
+        state = copy.deepcopy(resume_state)
+        if not isinstance(state, dict) or state.get("format") != _checkpoint.CHECKPOINT_FORMAT:
+            raise RouteError("negotiated resume state does not match this route")
+        try:
+            checkpoint_identity = _checkpoint.identity_for(
+                doc, pdk, seed, layers, via_defs, unit, die, history_factor,
+                present_growth, physical_history_limit, source_track_access)
+        except Exception as exc:
+            raise RouteError("negotiated resume state does not match this route") from exc
+        if state.get("identity") != checkpoint_identity:
+            raise RouteError("negotiated resume state does not match this route")
+        payload = state.get("payload")
+        if not isinstance(payload, dict):
+            raise RouteError("negotiated resume state does not match this route")
+        try:
+            decoded = _checkpoint.decode_payload(payload)
+        except Exception as exc:
+            raise RouteError("negotiated resume state does not match this route") from exc
+        start_iteration = decoded["iteration"]
+        resume_next_index = decoded["next_net_index"]
+        if not 0 <= start_iteration <= max_iterations:
+            raise RouteError("negotiated resume iteration is outside the requested bound")
+        if not 0 <= resume_next_index <= len(doc.nets):
+            raise RouteError("negotiated resume net index is outside the requested bound")
+        # Per-net checkpoints save the *in-progress* iteration: its report
+        # entry is not yet appended, so report has start_iteration entries
+        # only when the checkpoint is at an iteration boundary; mid-iteration
+        # checkpoints also have exactly start_iteration entries (the entry
+        # for the in-progress iteration is appended at its end).  Both are
+        # accepted; a longer report means the state came from a later run.
+        if len(decoded["report"]) > start_iteration:
+            raise RouteError("negotiated resume state does not match this route")
+        history = decoded["history"]
+        report = decoded["report"]
+        physical_counts = decoded["physical_counts"]
+        physical_history = PhysicalHistory(physical_counts)
+        present_factor = decoded["present_factor"]
+        previous = decoded["previous"]
+        previous_resources = decoded["previous_resources"]
+        retained_resources = decoded["retained_resources"]
+        previous_routes = decoded["previous_routes"]
+        congested = decoded["congested"]
+    if checkpoint_dir is not None and checkpoint_identity is None:
+        checkpoint_identity = _checkpoint.identity_for(
+            doc, pdk, seed, layers, via_defs, unit, die, history_factor,
+            present_growth, physical_history_limit, source_track_access)
+    # A separate immutable static blocker cache is built by the production
+    # path.  The supplied cache is local to this negotiation and deterministic.
+    cache = {"blockers": (), "indices": None, "clear": {}}
+    for iteration in range(start_iteration, max_iterations):
+        pending_next_index = resume_next_index if iteration == start_iteration else None
+        resume_next_index = None
+        physical_present.present_factor = present_factor
+        physical_present.update(previous)
+        costs = {}
+        # Start from the previous complete route.  After each deterministic
+        # rip-up/reroute below, update this shared map to the current route:
+        # later nets must negotiate against the new geometry, not against a
+        # stale iteration-start snapshot.  Cost methods exclude the current
+        # net, so this is also exact before the first reroute.
+        occupancy = defaultdict(set)
+        for name, values in previous_resources.items():
+            for resource in values:
+                occupancy[resource].add(name)
+        for net in doc.nets:
+            item = TrackCosts(occupancy, history, axes, layers, unit, physical_history,
+                              present_factor, physical_present)
+            item.net = net.name
+            costs[net.name] = item
+        # PathFinder rip-up: every net participating in a resource or physical
+        # conflict is rebuilt, while clean nets retain their exact geometry.
+        # The first iteration necessarily builds every net.  No net ordering
+        # or selective conflict suppression is involved.
+        candidates = []
+        resources = {}
+        shapes_by_net = {}
+        if pending_next_index:
+            # previous* maps already hold every net processed before the
+            # checkpoint; rebuild iteration locals from them and skip ahead.
+            for _name in [n.name for n in doc.nets[:pending_next_index]]:
+                if _name in previous_routes:
+                    candidates.append(previous_routes[_name])
+                    # Routed nets carry fresh resources; retained nets kept
+                    # the previous iteration's retained snapshot.
+                    resources[_name] = (previous_resources[_name]
+                                        if _name in previous_resources
+                                        else retained_resources[_name])
+                    shapes_by_net[_name] = previous[_name]
+            occupancy = defaultdict(set)
+            for _name, _vals in previous_resources.items():
+                for _r in _vals:
+                    occupancy[_r].add(_name)
+            physical_present.update(previous)
+        net_start = __import__("time").monotonic()
+        for net_index, net in enumerate(doc.nets, 1):
+            if pending_next_index is not None and net_index <= pending_next_index:
+                continue
+            if iteration and net.name not in congested:
+                chosen = previous_routes[net.name]
+                candidates = [x for x in candidates if x.name != net.name] + [chosen]
+                resources[net.name] = retained_resources[net.name]
+                shapes_by_net[net.name] = previous[net.name]
+                continue
+            # All target-access searches for this net see the same soft shapes
+            # and access exemptions.  Never carry combined predicates across
+            # a net/iteration boundary.
+            # Dynamic predicates are valid only for this net against this
+            # exact occupancy snapshot.  Shared static indices/clears survive;
+            # the bounded dynamic cache does not cross a net boundary.
+            cache["work"] = {}
+            cache["dynamic_complete"] = {}
+            cache["dynamic_complete_limit"] = 200000
+            other_shapes = {name: shapes for name, shapes in previous.items()
+                            if name != net.name}
+            result = _route_once(doc, pdk, seed=seed,
+                negotiation_costs={net.name: costs[net.name]},
+                routing_cache=cache, soft_routes=other_shapes, only_net=net.name,
+                source_track_access=source_track_access)
+            if len(result.nets) != 1:
+                raise RouteError("negotiated production route returned partial nets")
+            if __import__("os").environ.get("PIJL_NEGOTIATION_NET_LEDGER"):
+                import json
+                import time
+                print(json.dumps({"iteration": iteration + 1,
+                                  "net_index": net_index,
+                                  "net_count": len(doc.nets),
+                                  "net": net.name,
+                                  "net_seconds": time.monotonic() - net_start}), flush=True)
+                net_start = time.monotonic()
+            # _route_once currently routes the complete document.  Select this
+            # net, but its all-other soft geometry remains exactly the prior
+            # complete iteration.  Subsequent nets see the updated candidate.
+            chosen = next(x for x in result.nets if x.name == net.name)
+            candidates = [x for x in candidates if x.name != net.name] + [chosen]
+            old_resources = resources.get(net.name, ())
+            resources[net.name] = path_resources(chosen.points, axes)
+            if iteration:
+                for resource in old_resources:
+                    occupancy[resource].discard(net.name)
+            for aa,bb in zip(chosen.points,chosen.points[1:]):
+                if aa.layer == bb.layer and aa.x != bb.x and aa.y != bb.y:
+                    print('BADPOINTS', net.name, aa, bb, 'N',len(chosen.points), flush=True)
+                    print('ALLPOINTS', chosen.points, flush=True)
+                    raise RuntimeError('bad points')
+            shapes_by_net[net.name] = list(_path_geometry(
+                chosen, layers, via_defs, unit, die))
+            previous = {name: shapes for name, shapes in previous.items()
+                        if name != net.name}
+            previous[net.name] = shapes_by_net[net.name]
+            physical_present.update(previous)
+            previous_resources = dict(resources)
+            previous_routes[net.name] = chosen
+            # Present occupancy follows each accepted reroute immediately.
+            # Rebuild only this net's two resource sets; all other users stay
+            # shared and every TrackCosts instance observes the same update.
+            if iteration:
+                for resource in resources[net.name]:
+                    occupancy[resource].add(net.name)
+            if checkpoint_dir is not None and checkpoint_identity is not None:
+                try:
+                    _checkpoint.save_per_net_checkpoint(
+                        checkpoint_dir, checkpoint_identity, doc, iteration,
+                        net_index, candidates, resources, shapes_by_net,
+                        previous, previous_resources, previous_routes, history,
+                        physical_counts, present_factor, report, congested,
+                        retained_resources)
+                except Exception as exc:
+                    raise RouteError(f"negotiated checkpoint write failed: {exc}") from exc
+        candidates.sort(key=lambda n: next(i for i,x in enumerate(doc.nets)
+                                           if x.name == n.name))
+        # Retained nets do not rebuild previous_resources above; snapshot the
+        # complete candidate resource set for the next rip-up decision.
+        retained_resources = dict(resources)
+        all_shapes = [s for net in candidates
+                      for s in _path_geometry(net, layers, via_defs, unit, die)]
+        physical = [shapes_for(s, layers, unit) for s in all_shapes]
+        counts, pairs = overuse(physical)
+        physical_by_net = {name: [shapes_for(s, layers, unit)
+                                  for s in shapes]
+                           for name, shapes in previous.items()}
+        congested = {shape.net for shape in physical if shape.net in physical_by_net
+                     and counts.get(shape.key, 0) > 1}
+        graph_occupancy = defaultdict(set)
+        for name, values in previous_resources.items():
+            for resource in values:
+                graph_occupancy[resource].add(name)
+        resource_overuse = sum(max(0, len(users) - 1)
+                               for users in graph_occupancy.values())
+        # ``resources`` is the complete current-candidate snapshot, including
+        # nets retained without an A* call.  ``previous_resources`` contains
+        # only nets rebuilt in this iteration and therefore cannot be used to
+        # classify retained supply (or signal) nets.
+        congested.update(name for name in previous_routes
+                         if any(len(graph_occupancy[resource]) > 1
+                                for resource in resources[name]))
+        entry = {"iteration": iteration + 1,
+                 "overuse": sum(counts.values()),
+                 "conflict_pairs": len(pairs),
+                 "resource_overuse": resource_overuse,
+                 "history_resources": len(history),
+                 "physical_history_resources": len(physical_history),
+                 "history_factor": history_factor,
+                 "present_factor": present_factor}
+        report.append(entry)
+        if reporter is not None:
+            reporter(dict(entry))
+        if not pairs:
+            # Re-run the production hard route as an independent final gate;
+            # no soft candidate is emitted merely because graph demand is 1.
+            hard = _route_once(doc, pdk, seed=seed,
+                               final_candidates=candidates,
+                               source_track_access=source_track_access)
+            return Result(doc, list(hard.nets), layers,
+                          hard.metrics["wirelength_dbu"],
+                          hard.metrics["via_count"], report)
+        # Physical spacing conflicts are first-class monotone history.  This
+        # prevents a canonical-resource two-cycle from freezing history while
+        # the emitted DEF remains overused.
+        retained = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+        if physical_history_limit is not None:
+            retained = retained[:physical_history_limit]
+        for key, count in retained:
+            physical_counts[key] = physical_counts.get(key, 0) + history_factor * count
+        physical_history = PhysicalHistory(physical_counts)
+        for resource, users in sorted(graph_occupancy.items(), key=repr):
+            excess = max(0, len(users) - 1)
+            if excess:
+                history[resource] = history.get(resource, 0) + history_factor * excess
+        present_factor *= present_growth
+        if state_reporter is not None:
+            state_reporter(copy.deepcopy({
+                "format": _checkpoint.CHECKPOINT_FORMAT,
+                "identity": _checkpoint.identity_for(
+                    doc, pdk, seed, layers, via_defs, unit, die, history_factor,
+                    present_growth, physical_history_limit, source_track_access),
+                "payload": _checkpoint.encode_payload({
+                    "iteration": iteration + 1, "next_net_index": 0,
+                    "history": history, "report": report,
+                    "physical_counts": physical_counts,
+                    "present_factor": present_factor, "previous": previous,
+                    "previous_resources": previous_resources,
+                    "retained_resources": retained_resources,
+                    "iteration_start_resources": retained_resources,
+                    "previous_routes": previous_routes,
+                    "congested": congested}),
+            }))
+    raise RouteError("negotiated congestion did not converge; iterations="
+                     + repr(report))
+
+def validate_candidates(candidates, layers, via_defs, unit, die, blockers,
+                        access_by_net, pin_points):
+    """Validate the exact complete candidate set with every foreign net hard.
+
+    Calling ``route_two(a, b)`` alone is not a gate: it could find a detour
+    while the stored straight segment is illegal.  Here every candidate shape
+    is itself checked against all static and other-net rectangles using the
+    same spacing predicate as detailed routing.  Only terminal access is
+    net-specific: ``access_by_net`` supplies each candidate's own rectangles,
+    never an exemption for an unrelated net's terminals.  Passing a subset of
+    candidates would remove foreign routed geometry and is not a valid gate.
+    """
+    from . import _path_geometry, RouteError, _connectivity
+    all_geometry = {net.name: _path_geometry(net, layers, via_defs, unit, die)
+                    for net in candidates}
+    for net in candidates:
+        foreign = list(blockers) + [shape for name, shapes in all_geometry.items()
+                                    if name != net.name for shape in shapes]
+        for shape in all_geometry[net.name]:
+            if shape.layer is None:
+                continue
+            model = next(layer for layer in layers if layer.index == shape.layer)
+            spacing = max(0, round(model.spacing * unit))
+            raw = shape.box
+            for other in foreign:
+                # Both routed and static LEF pin shapes carry ownership.
+                # Same-net static access is legal; the subsequent hard replay
+                # retains the exact terminal-contained access exemption.
+                if other.layer != shape.layer or other.net == net.name:
+                    continue
+                box = other.box
+                # Exact wire/via geometry, not a substitute A* path.
+                if (raw[0] < box[2] + spacing and box[0] < raw[2] + spacing
+                        and raw[1] < box[3] + spacing and box[1] < raw[3] + spacing):
+                    raise RouteError(
+                        f"negotiated final emitted-geometry check failed on {net.name}: "
+                        f"{raw} conflicts with {other.net or 'static'} {box}; "
+                        f"layers={shape.layer}/{other.layer} spacing={spacing} unit={unit} "
+                        f"model={model}")
+        # Retain the original hard endpoint/access/via replay as an additional
+        # check.  A successful path never substitutes for the shape checks.
+        from .grid import route_two
+        other = [shape for name, shapes in all_geometry.items()
+                 if name != net.name for shape in shapes]
+        for a, b in zip(net.points, net.points[1:]):
+            if a == b:
+                continue
+            try:
+                route_two(a, b, layers, via_defs, unit, die,
+                          blockers + other, access_by_net[net.name], net=net.name)
+            except ValueError as exc:
+                raise RouteError(
+                    f"negotiated final hard replay failed on {net.name}: {a} -> {b}: {exc}"
+                ) from exc
+    _connectivity(candidates, pin_points)

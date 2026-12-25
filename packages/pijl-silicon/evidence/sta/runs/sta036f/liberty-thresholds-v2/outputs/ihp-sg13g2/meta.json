@@ -1,0 +1,97 @@
+{
+  "binding": {
+    "VDD": "vdd",
+    "VSS": "vss",
+    "a": "n10",
+    "b": "n6",
+    "y": "n0"
+  },
+  "cell": "sg13g2_nand2_1",
+  "cell_id": "nand2/4",
+  "derate": 1.0,
+  "design": "nand2",
+  "fall_s": [
+    1e-09,
+    1.0465e-09
+  ],
+  "family": "ihp-sg13g2",
+  "input_slew_s": 1.86e-11,
+  "inputs": {
+    "aligned-rc.json": "80705933fbd0af416036a367dd073a282db5aecf15af78c97eed7849e1a7da17",
+    "extracted.spice": "f2996d0ea70cf93db2cac825a1e9acc76c065a29af0fdad5a2417c2ea4b70ae1",
+    "rc.json": "d9b3f37b338e01f9930e5b61a335a8e5765e8a32f34b48fa66c6b5168d32d699",
+    "routed.gds": "2b39223831d2103b37114855e51e48e38b1f43db5b2eea39d038d0b05b78a3a0",
+    "sta.json": "4fae066f2669d0a791ff03c9e42f4edc0fb8759b6b7b89d87ffe3950af744cc2"
+  },
+  "liberty_measurement": {
+    "path": "/opt/pdks/ihp-sg13g2/libs.ref/sg13g2_stdcell/lib/sg13g2_stdcell_typ_1p20V_25C.lib",
+    "pdk_ciel_hash": "e73adb4045731ddec21634146d536380057f6a26",
+    "selection": "installed_liberty_header_no_defaults",
+    "sha256": "7677a8918689f452e80405ad16a83e744709342574f2aedcc507c2758986b396",
+    "slew_pair_pct": {
+      "lower": 20.0,
+      "upper": 80.0
+    },
+    "thresholds": {
+      "input_threshold_pct_fall": 50.0,
+      "input_threshold_pct_rise": 50.0,
+      "output_threshold_pct_fall": 50.0,
+      "output_threshold_pct_rise": 50.0,
+      "slew_lower_threshold_pct_fall": 20.0,
+      "slew_lower_threshold_pct_rise": 20.0,
+      "slew_upper_threshold_pct_fall": 80.0,
+      "slew_upper_threshold_pct_rise": 80.0
+    }
+  },
+  "observed_nodes": {
+    "a": "n10",
+    "i": "n16",
+    "y": "n0",
+    "zn": "n5"
+  },
+  "output_load_f": 1e-15,
+  "output_loads_f": {
+    "y": 1e-15
+  },
+  "output_pin": "Y",
+  "pin_map": {
+    "a": "A",
+    "b": "B",
+    "out": "Y"
+  },
+  "ports": [
+    "VSS",
+    "VDD",
+    "y",
+    "b",
+    "a"
+  ],
+  "rise_s": [
+    1e-10,
+    1.465e-10
+  ],
+  "route_metrics": {
+    "drc": {
+      "agree": null,
+      "oracle": null,
+      "ours": null
+    },
+    "gds_output": "routed.gds",
+    "lvs": {
+      "pass": null
+    },
+    "routed_nets": 3,
+    "routing_algorithm": "obstruction-aware-gridded-astar-v2",
+    "unrouted_nets": 0,
+    "via_count": 4,
+    "wirelength_dbu": 21960,
+    "wirelength_um": 10.98
+  },
+  "selected_input": "a",
+  "selected_output": "y",
+  "source": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-sta-evidence-2f5d/packages/pijl-silicon/designs/nand2/v2/ihp-sg13g2.json",
+  "source_sha256": "1b9331ace5eddb1ae62bea031c094c7c353ac28e14bedb1a467f7bbb2a4e3aea",
+  "top": "nand2",
+  "vdd": 1.2,
+  "version": "v2"
+}

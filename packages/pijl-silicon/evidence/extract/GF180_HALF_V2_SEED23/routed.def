@@ -1,0 +1,30 @@
+VERSION 5.8 ;
+DIVIDERCHAR "/" ;
+BUSBITCHARS "[]" ;
+DESIGN half_adder ;
+UNITS DISTANCE MICRONS 2000 ;
+DIEAREA ( 0 0 ) ( 23520 39200 ) ;
+ROW ROW_0 GF018hv5v_mcu_sc7 1120 7840 N DO 19 BY 1 STEP 1120 0 ;
+ROW ROW_1 GF018hv5v_mcu_sc7 1120 15680 FS DO 19 BY 1 STEP 1120 0 ;
+ROW ROW_2 GF018hv5v_mcu_sc7 1120 23520 N DO 19 BY 1 STEP 1120 0 ;
+COMPONENTS 2
+- half_adder/5 gf180mcu_fd_sc_mcu7t5v0__xor2_1 + PLACED ( 1120 23520 ) FS ;
+- half_adder/8 gf180mcu_fd_sc_mcu7t5v0__and2_1 + PLACED ( 1120 7840 ) N ;
+END COMPONENTS
+PINS 6
+- a + NET __port/half_adder/1/0 + DIRECTION INPUT + USE SIGNAL + LAYER Metal1 ( 0 0 ) ( 1 1 ) + PLACED ( 0 19040 ) N ;
+- b + NET __port/half_adder/2/0 + DIRECTION INPUT + USE SIGNAL + LAYER Metal1 ( 0 0 ) ( 1 1 ) + PLACED ( 0 20160 ) N ;
+- sum + NET __port/half_adder/3/0 + DIRECTION OUTPUT + USE SIGNAL + LAYER Metal1 ( 0 0 ) ( 1 1 ) + PLACED ( 23520 17920 ) N ;
+- carry + NET __port/half_adder/4/0 + DIRECTION OUTPUT + USE SIGNAL + LAYER Metal1 ( 0 0 ) ( 1 1 ) + PLACED ( 23520 21280 ) N ;
+- VDD + NET VDD + DIRECTION INOUT + USE POWER + LAYER Metal1 WIDTH 0.23 + PLACED ( 0 15680 ) N ;
+- VSS + NET VSS + DIRECTION INOUT + USE GROUND + LAYER Metal1 WIDTH 0.23 + PLACED ( 0 23520 ) N ;
+END PINS
+NETS 6
+- __port/half_adder/1/0 ( PIN a ) ( half_adder/5 A1 ) ( half_adder/8 A1 ) + ROUTED Metal1 ( * * ) ( 2240 * ) Via1_HH + NEW Metal2 ( * * ) ( * 16800 ) Via1_HH + NEW Metal1 ( * * ) ( * 17920 ) ( 0 * ) ( * 19040 ) ( * 17920 ) ( 2240 * ) ( * 16800 ) Via1_HH + NEW Metal2 ( * * ) ( 6720 * ) ( * 21280 ) ( 5600 * ) Via1_HH + NEW Metal1 ( * * ) ( 7010 * ) ( * 22400 ) ( 9430 * ) ( * 20610 ) ( * 22400 ) ( 7010 * ) ( * 21280 ) ( 5600 * ) Via1_HH + NEW Metal2 ( * * ) ( 6720 * ) ( * 16800 ) ( 2240 * ) ( * 12320 ) Via1_HH + NEW Metal1 ( * * ) ( 2800 * ) ;
+- __port/half_adder/2/0 ( PIN b ) ( half_adder/5 A2 ) ( half_adder/8 A2 ) + ROUTED Metal1 ( * * ) ( 5600 * ) Via1_HH + NEW Metal2 ( * * ) ( 9870 * ) ( * 19040 ) ( 10080 * ) Via1_HH + NEW Metal1 ( * * ) ( 9870 * ) ( 10080 * ) ( 11200 * ) ( * 23520 ) ( 8960 * ) ( * 24000 ) ( 3360 * ) ( * 21280 ) ( 1120 * ) ( * 20160 ) ( 0 * ) ( 1120 * ) ( * 21280 ) ( 3360 * ) ( * 24000 ) ( 8960 * ) ( * 23520 ) ( 11200 * ) ( * 19040 ) ( 10080 * ) Via1_HH + NEW Metal2 ( * * ) ( 9870 * ) ( * 13440 ) ( 5600 * ) Via1_HH + NEW Metal1 ( * * ) ( 5040 * ) ;
+- __port/half_adder/3/0 ( PIN sum ) ( half_adder/5 Z ) + ROUTED Metal1 ( * * ) ( 23520 * ) ( 11910 * ) ;
+- __port/half_adder/4/0 ( PIN carry ) ( half_adder/8 Z ) + ROUTED Metal1 ( * * ) ( 10080 * ) ( * 15680 ) ( 22400 * ) ( * 16800 ) Via1_HH + NEW Metal2 ( * * ) ( * 21280 ) Via1_HH + NEW Metal1 ( * * ) ( 23520 * ) ( 22400 * ) Via1_HH + NEW Metal2 ( * * ) ( * 16800 ) Via1_HH + NEW Metal1 ( * * ) ( * 15680 ) ( 10080 * ) ( * 14560 ) ( 8440 * ) ;
+- VDD ( PIN VDD ) + USE POWER ( half_adder/5 VDD ) ( half_adder/8 VDD ) + ROUTED Metal1 ( * * ) ( 0 * ) ( 5600 * ) ( 6880 * ) ( * 16800 ) ( * 15680 ) ( 5600 * ) ;
+- VSS ( PIN VSS ) + USE GROUND ( half_adder/5 VSS ) ( half_adder/8 VSS ) + ROUTED Metal1 ( * * ) Via1_HH + NEW Metal2 ( * * ) ( 6680 * ) ( * 11200 ) ( 8960 * ) ( * 12320 ) ( 12320 * ) ( * 22400 ) Via1_HH + NEW Metal1 ( * * ) ( 13000 * ) ( * 23520 ) ( 12320 * ) ( * 24640 ) ( 11200 * ) ( * 25760 ) ( 1120 * ) ( * 26880 ) ( 0 * ) ( * 23520 ) ( * 26880 ) ( 1120 * ) ( * 25760 ) ( 11200 * ) ( * 24640 ) ( 12320 * ) ( * 23520 ) ( 13000 * ) ( * 22400 ) ( 12320 * ) Via1_HH + NEW Metal2 ( * * ) ( * 12320 ) ( 8960 * ) ( * 11200 ) ( 6680 * ) ( * 7840 ) ( 5600 * ) Via1_HH + NEW Metal1 ( * * ) ;
+END NETS
+END DESIGN

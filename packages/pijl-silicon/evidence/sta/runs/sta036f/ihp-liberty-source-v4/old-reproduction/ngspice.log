@@ -1,0 +1,112 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: * extracted ihp-sg13g2 selected single-input path; no candidate fitting.
+
+Doing analysis at TEMP = 25.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        1.2
+vnb                                          0
+vnw                                        1.2
+vpb                                        1.2
+vpw                                          0
+vss                                          0
+n0                                           0
+n1                                 4.18722e-10
+n2                                 4.76474e-10
+n3                                 5.19787e-10
+n4                                 3.95616e-09
+n5                                  3.9568e-09
+n6                                  3.9596e-09
+n7                                 3.95961e-09
+n8                                         1.2
+n9                                         1.2
+n10                                        1.2
+n11                                        1.2
+n12                                        1.2
+n13                                        1.2
+n14                                    1.19982
+n15                                    1.19982
+n16                                    1.19982
+n17                                    1.19982
+n18                                    1.19982
+n19                                    1.19982
+n20                                    0.17224
+n21                                    0.17224
+n22                                   0.102557
+n23                                   0.102557
+xdut.__net_2                       7.22941e-06
+vstatic_b#branch                    1.0101e-08
+vin#branch                         3.54346e-08
+v_vss#branch                        1.3619e-08
+v_vpw#branch                                 0
+v_vpb#branch                                 0
+v_vnw#branch                                 0
+v_vnb#branch                                 0
+v_vdd#branch                       -9.6217e-08
+
+ Reference value :  3.26400e-12
+ Reference value :  6.58140e-11
+ Reference value :  1.49225e-10
+ Reference value :  1.68575e-10
+ Reference value :  2.37775e-10
+ Reference value :  3.25275e-10
+ Reference value :  3.80075e-10
+ Reference value :  4.00925e-10
+ Reference value :  4.65475e-10
+ Reference value :  5.42075e-10
+ Reference value :  5.76575e-10
+ Reference value :  5.96925e-10
+ Reference value :  6.52775e-10
+ Reference value :  6.73425e-10
+ Reference value :  6.90475e-10
+ Reference value :  7.46625e-10
+ Reference value :  8.30925e-10
+ Reference value :  9.08675e-10
+ Reference value :  9.70975e-10
+ Reference value :  9.94425e-10
+ Reference value :  1.02898e-09
+ Reference value :  1.10468e-09
+ Reference value :  1.18478e-09
+ Reference value :  1.27838e-09
+ Reference value :  1.35848e-09
+ Reference value :  1.44358e-09
+ Reference value :  1.53768e-09
+ Reference value :  1.63163e-09
+ Reference value :  1.72798e-09
+ Reference value :  1.81773e-09
+ Reference value :  1.91288e-09
+No. of Data Rows : 40020
+Note: Simulation executed from .control section 
+Warning: redefinition of .subckt sg13_lv_nmos, ignored
+Warning: redefinition of .subckt sg13_lv_pmos, ignored
+Warning: redefinition of .subckt nmoscl_2, ignored
+Warning: redefinition of .subckt nmoscl_4, ignored
+Warning: singular matrix:  check node n22
+
+Note: Starting dynamic gmin stepping
+Warning: singular matrix:  check node n22
+
+Warning: Dynamic gmin stepping failed
+Note: Starting true gmin stepping
+Warning: singular matrix:  check node n22
+
+Warning: singular matrix:  check node n22
+
+Warning: singular matrix:  check node n22
+
+Warning: singular matrix:  check node n22
+
+Warning: True gmin stepping failed
+Note: Starting source stepping
+Warning: source stepping failed
+Note: Transient op started
+Note: Transient op finished successfully

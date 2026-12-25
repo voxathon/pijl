@@ -1,0 +1,49 @@
+VERSION 5.8 ;
+DIVIDERCHAR "/" ;
+BUSBITCHARS "[]" ;
+DESIGN half_adder ;
+UNITS DISTANCE MICRONS 2000 ;
+DIEAREA ( 0 0 ) ( 23520 39200 ) ;
+
+ROW ROW_0 GF018hv5v_mcu_sc7 1120 7840 N DO 19 BY 1 STEP 1120 0 ;
+ROW ROW_1 GF018hv5v_mcu_sc7 1120 15680 FS DO 19 BY 1 STEP 1120 0 ;
+ROW ROW_2 GF018hv5v_mcu_sc7 1120 23520 N DO 19 BY 1 STEP 1120 0 ;
+
+COMPONENTS 2 ;
+- half_adder/5 gf180mcu_fd_sc_mcu7t5v0__xor2_1 + PLACED ( 1120 23520 ) FS ;
+- half_adder/8 gf180mcu_fd_sc_mcu7t5v0__and2_1 + PLACED ( 1120 7840 ) N ;
+END COMPONENTS
+
+PINS 4 ;
+- a + NET __port/half_adder/1/0 + DIRECTION INPUT + USE SIGNAL ;
+  + LAYER Metal1 ( 0 0 ) ( 1 1 ) ;
+  + PLACED ( 0 19040 ) N ;
+- b + NET __port/half_adder/2/0 + DIRECTION INPUT + USE SIGNAL ;
+  + LAYER Metal1 ( 0 0 ) ( 1 1 ) ;
+  + PLACED ( 0 20160 ) N ;
+- sum + NET __port/half_adder/3/0 + DIRECTION OUTPUT + USE SIGNAL ;
+  + LAYER Metal1 ( 0 0 ) ( 1 1 ) ;
+  + PLACED ( 23520 17920 ) N ;
+- carry + NET __port/half_adder/4/0 + DIRECTION OUTPUT + USE SIGNAL ;
+  + LAYER Metal1 ( 0 0 ) ( 1 1 ) ;
+  + PLACED ( 23520 21280 ) N ;
+END PINS
+
+NETS 4 ;
+- __port/half_adder/1/0
+  ( PIN a )
+  ( half_adder/5 A1 )
+  ( half_adder/8 A1 ) ;
+- __port/half_adder/2/0
+  ( PIN b )
+  ( half_adder/5 A2 )
+  ( half_adder/8 A2 ) ;
+- __port/half_adder/3/0
+  ( PIN sum )
+  ( half_adder/5 Z ) ;
+- __port/half_adder/4/0
+  ( PIN carry )
+  ( half_adder/8 Z ) ;
+END NETS
+
+END DESIGN

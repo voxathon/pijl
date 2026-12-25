@@ -1,0 +1,268 @@
+{
+  "cif_scale_um_per_internal_unit_printed": "0.004999999888241291",
+  "drc_count": 15,
+  "internal_nm_per_unit": 5,
+  "loaded_cell": "inverter",
+  "magic_reason_total": 8,
+  "output_tail": null,
+  "reason_ids": [
+    "LU.2",
+    "LU.3",
+    "met1.2",
+    "met1.6",
+    "nwell.4"
+  ],
+  "reasons": [
+    "Metal1 spacing < 28 (met1.2)",
+    "All nwells must contain metal-connected N+ taps (nwell.4)",
+    "P-diff distance to N-tap must be < 15.0um (LU.3)",
+    "N-diff distance to P-tap must be < 15.0um (LU.2)",
+    "Metal1 minimum area < 3320 (met1.6)"
+  ],
+  "record_error": null,
+  "returncode": 0,
+  "tech": "sky130A",
+  "valid": true,
+  "violations": [
+    {
+      "box_nm": [
+        "1680",
+        "4335",
+        "1895",
+        "4440"
+      ],
+      "internal_box": [
+        336,
+        867,
+        379,
+        888
+      ],
+      "message": "Metal1 spacing < 28 (met1.2)",
+      "reason_id": "met1.2"
+    },
+    {
+      "box_nm": [
+        "1755",
+        "4335",
+        "1895",
+        "4440"
+      ],
+      "internal_box": [
+        351,
+        867,
+        379,
+        888
+      ],
+      "message": "Metal1 spacing < 28 (met1.2)",
+      "reason_id": "met1.2"
+    },
+    {
+      "box_nm": [
+        "1680",
+        "4505",
+        "1695",
+        "4580"
+      ],
+      "internal_box": [
+        336,
+        901,
+        339,
+        916
+      ],
+      "message": "Metal1 spacing < 28 (met1.2)",
+      "reason_id": "met1.2"
+    },
+    {
+      "box_nm": [
+        "1695",
+        "4505",
+        "1755",
+        "4580"
+      ],
+      "internal_box": [
+        339,
+        901,
+        351,
+        916
+      ],
+      "message": "Metal1 spacing < 28 (met1.2)",
+      "reason_id": "met1.2"
+    },
+    {
+      "box_nm": [
+        "1680",
+        "4475",
+        "1755",
+        "4505"
+      ],
+      "internal_box": [
+        336,
+        895,
+        351,
+        901
+      ],
+      "message": "Metal1 spacing < 28 (met1.2)",
+      "reason_id": "met1.2"
+    },
+    {
+      "box_nm": [
+        "270",
+        "4025",
+        "2030",
+        "5630"
+      ],
+      "internal_box": [
+        54,
+        805,
+        406,
+        1126
+      ],
+      "message": "All nwells must contain metal-connected N+ taps (nwell.4)",
+      "reason_id": "nwell.4"
+    },
+    {
+      "box_nm": [
+        "800",
+        "4205",
+        "1060",
+        "5205"
+      ],
+      "internal_box": [
+        160,
+        841,
+        212,
+        1041
+      ],
+      "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+      "reason_id": "LU.3"
+    },
+    {
+      "box_nm": [
+        "1210",
+        "4205",
+        "1470",
+        "5205"
+      ],
+      "internal_box": [
+        242,
+        841,
+        294,
+        1041
+      ],
+      "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+      "reason_id": "LU.3"
+    },
+    {
+      "box_nm": [
+        "800",
+        "2955",
+        "1060",
+        "3605"
+      ],
+      "internal_box": [
+        160,
+        591,
+        212,
+        721
+      ],
+      "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+      "reason_id": "LU.2"
+    },
+    {
+      "box_nm": [
+        "1210",
+        "2955",
+        "1470",
+        "3605"
+      ],
+      "internal_box": [
+        242,
+        591,
+        294,
+        721
+      ],
+      "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+      "reason_id": "LU.2"
+    },
+    {
+      "box_nm": [
+        "85",
+        "3995",
+        "375",
+        "4025"
+      ],
+      "internal_box": [
+        17,
+        799,
+        75,
+        805
+      ],
+      "message": "Metal1 minimum area < 3320 (met1.6)",
+      "reason_id": "met1.6"
+    },
+    {
+      "box_nm": [
+        "85",
+        "3980",
+        "145",
+        "3995"
+      ],
+      "internal_box": [
+        17,
+        796,
+        29,
+        799
+      ],
+      "message": "Metal1 minimum area < 3320 (met1.6)",
+      "reason_id": "met1.6"
+    },
+    {
+      "box_nm": [
+        "0",
+        "3840",
+        "145",
+        "3980"
+      ],
+      "internal_box": [
+        0,
+        768,
+        29,
+        796
+      ],
+      "message": "Metal1 minimum area < 3320 (met1.6)",
+      "reason_id": "met1.6"
+    },
+    {
+      "box_nm": [
+        "85",
+        "3825",
+        "145",
+        "3840"
+      ],
+      "internal_box": [
+        17,
+        765,
+        29,
+        768
+      ],
+      "message": "Metal1 minimum area < 3320 (met1.6)",
+      "reason_id": "met1.6"
+    },
+    {
+      "box_nm": [
+        "85",
+        "3795",
+        "375",
+        "3825"
+      ],
+      "internal_box": [
+        17,
+        759,
+        75,
+        765
+      ],
+      "message": "Metal1 minimum area < 3320 (met1.6)",
+      "reason_id": "met1.6"
+    }
+  ]
+}

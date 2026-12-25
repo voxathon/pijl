@@ -1,0 +1,72 @@
+{
+  "schema": "pijl-silicon-magic-ext-observation/1",
+  "status": "historical-real-routed-RED-observation-not-acceptance-not-frozen-fixture",
+  "source": {
+    "agent": "silicon-oracle/fd24",
+    "main": "efa9194a631d6a6efe858fec35a16ad9f4d889ed",
+    "diagnostic_commit": "066afaed8336497720721ce38646d97c442a1d49",
+    "transient_path": "$XDG_CACHE_HOME/oracle-fd24/replay-historical/evidence/work/raw-ext",
+    "identical_replays": [
+      "$XDG_CACHE_HOME/oracle-fd24/replay-enhanced/evidence/work/raw-ext",
+      "$XDG_CACHE_HOME/oracle-fd24/replay-final/evidence/work/raw-ext"
+    ],
+    "pdk_root": "/opt/pdks",
+    "pdk_ciel_hash": "354ca965b3ea7bc881dc849e27f00d1e1d7a2376",
+    "magic_version": "8.3.715"
+  },
+  "inputs": {
+    "gds": {
+      "path": "oracle/wake635_physical_ladder/inputs/half_adder.v2.seed23.gds",
+      "sha256": "4ee04aeabaa2d52613b0da55b356fff52db43bf3ba8d4328c83404ddf1a39033"
+    },
+    "routed_def": {
+      "path": "oracle/wake635_physical_ladder/inputs/half_adder.v2.seed23.routed.def",
+      "sha256": "75682dda9553ba91f29a9fc830e7f262caa95d9006262a58d129f817a04f614a"
+    },
+    "mapped_design": {
+      "path": "designs/half_adder/v2/gf180mcu.json",
+      "sha256": "cf81182b7fa9175b4f66ecdbec6f6c5ae6afa3d8931f56057185bcf7abc32992"
+    }
+  },
+  "verdicts": {
+    "magic_drc_count": 20,
+    "magic_drc_clean": false,
+    "netgen_lvs_match": false,
+    "negative_control_detected": true,
+    "physical_valid": false,
+    "power_ground_short_count": 1,
+    "opposite_top_rails_short": false
+  },
+  "supply_short_merge_records": [
+    {
+      "file": "half_adder.ext",
+      "line": 120,
+      "merge": [
+        "gf180mcu_fd_sc_mcu7t5v0__xor2_1_0/VSS",
+        "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/VDD"
+      ]
+    },
+    {
+      "file": "half_adder.ext",
+      "line": 121,
+      "merge": [
+        "gf180mcu_fd_sc_mcu7t5v0__and2_1_0/VDD",
+        "VSS"
+      ]
+    }
+  ],
+  "raw_ext": {
+    "raw-ext/gf180mcu_fd_sc_mcu7t5v0__and2_1.ext": {
+      "bytes": 3555,
+      "sha256": "13342b29d62932548345e2c42388868e1caf8084166b27786c8cdd7c67abf2b3"
+    },
+    "raw-ext/gf180mcu_fd_sc_mcu7t5v0__xor2_1.ext": {
+      "bytes": 4657,
+      "sha256": "6ee04e824242ec8c9e5cd09d0723f9553d6538c4de943997cc68397e818af45f"
+    },
+    "raw-ext/half_adder.ext": {
+      "bytes": 9167,
+      "sha256": "e6b1ecf4121c348ed7a214436cb0cbed6e6c59819a29276a164e036f8aee38d9"
+    }
+  }
+}

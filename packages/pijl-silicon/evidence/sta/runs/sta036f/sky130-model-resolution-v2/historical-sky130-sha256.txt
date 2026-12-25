@@ -1,0 +1,4 @@
+62a57a4a2d70759586cc3679eacd236b6b562233986f3612d16a3446815af9ea  evidence/sta/runs/sta036f/probe.py
+7794fde83001a857ca7736e11af90af78fdd2d460ec7c7b208c17339f6aba7b6  evidence/sta/runs/sta036f/README.md
+c90f63a90986cc039585a814d566863e45576d9b5a7ac6cf8f47a3b54c45793b  evidence/sta/runs/sta036f/sky130/error.json
+1384b59c34e4d78693757f52142cae46952de64e4188c5d2cc1c0904792ffa39  evidence/sta/runs/sta036f/sky130/ngspice.log

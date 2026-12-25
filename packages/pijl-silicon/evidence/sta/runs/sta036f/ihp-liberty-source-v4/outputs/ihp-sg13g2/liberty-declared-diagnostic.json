@@ -1,0 +1,112 @@
+{
+  "agree": true,
+  "all_metrics_within_unchanged_tolerance": true,
+  "candidate_valid": true,
+  "cell": "sg13g2_nand2_1",
+  "classification": "diagnostic_only_not_acceptance",
+  "design": "nand2",
+  "details": {
+    "fall": {
+      "arc_extrapolated": [],
+      "candidate_raw": {
+        "cell": "sg13g2_nand2_1",
+        "conditional": false,
+        "delay_s": 2.3782035935022756e-11,
+        "extrapolated": [],
+        "from": "nand2/4.A",
+        "input_transition": "fall",
+        "output_slew_s": 1.580486254503822e-11,
+        "output_transition": "rise",
+        "slew_s": 1.580486254503822e-11,
+        "timing_type": "combinational",
+        "to": "nand2/4.Y"
+      },
+      "metrics": {
+        "cell_delay_s": {
+          "candidate": 2.3782035935022756e-11,
+          "candidate_minus_reference": -2.3623987054511337e-12,
+          "pass": true,
+          "reference": 2.614443464047389e-11,
+          "tolerance_s": 5e-12
+        },
+        "output_slew_s": {
+          "candidate": 1.9032400996612687e-11,
+          "candidate_minus_reference": 3.8818721666592725e-12,
+          "pass": true,
+          "reference": 1.5150528829953414e-11,
+          "tolerance_s": 5e-12
+        },
+        "path_delay_s": {
+          "candidate": 2.7608417703978496e-11,
+          "candidate_minus_reference": 1.4624006016163661e-12,
+          "pass": true,
+          "reference": 2.614601710236213e-11,
+          "tolerance_s": 5e-12
+        }
+      },
+      "output_transition": "rise",
+      "reference_measurement_thresholds_pct": {
+        "input_delay": 50.0,
+        "output_delay": 50.0,
+        "output_slew_lower": 20.0,
+        "output_slew_upper": 80.0
+      }
+    },
+    "rise": {
+      "arc_extrapolated": [],
+      "candidate_raw": {
+        "cell": "sg13g2_nand2_1",
+        "conditional": false,
+        "delay_s": 3.169929637244402e-11,
+        "extrapolated": [],
+        "from": "nand2/4.A",
+        "input_transition": "rise",
+        "output_slew_s": 2.0989182342947065e-11,
+        "output_transition": "fall",
+        "slew_s": 2.0989182342947065e-11,
+        "timing_type": "combinational",
+        "to": "nand2/4.Y"
+      },
+      "metrics": {
+        "cell_delay_s": {
+          "candidate": 3.169929637244402e-11,
+          "candidate_minus_reference": -7.933262560246832e-13,
+          "pass": true,
+          "reference": 3.2492622628468704e-11,
+          "tolerance_s": 5e-12
+        },
+        "output_slew_s": {
+          "candidate": 2.031996403198155e-11,
+          "candidate_minus_reference": 8.429420953589732e-13,
+          "pass": true,
+          "reference": 1.9477021936622578e-11,
+          "tolerance_s": 5e-12
+        },
+        "path_delay_s": {
+          "candidate": 3.666479572421427e-11,
+          "candidate_minus_reference": 4.1705994358228405e-12,
+          "pass": true,
+          "reference": 3.249419628839143e-11,
+          "tolerance_s": 5e-12
+        }
+      },
+      "output_transition": "fall",
+      "reference_measurement_thresholds_pct": {
+        "input_delay": 50.0,
+        "output_delay": 50.0,
+        "output_slew_lower": 20.0,
+        "output_slew_upper": 80.0
+      }
+    }
+  },
+  "errors": [],
+  "family": "ihp-sg13g2",
+  "measurement_domain": "liberty_declared",
+  "reference_valid": true,
+  "schema": "pijl-silicon-sta036f-current-main-dual-source-comparison/4",
+  "source_revision": "5c7da44c585d3a982812d4c289dc7d974af8e8d3",
+  "tolerance": {
+    "absolute_s": 5e-12,
+    "relative": 0.1
+  }
+}

@@ -1,0 +1,43 @@
+* Extracted sky130 selected single-input path; no candidate fitting.
+.temp 25
+.lib /opt/pdks/sky130A/libs.tech/ngspice/sky130.lib.spice tt
+.subckt inverter VGND VPWR Y A VNB VPB
+XM0 Y A VGND VNB sky130_fd_pr__nfet_01v8 ad=0.169p pd=1.82u as=0.169p ps=1.82u w=0.65u l=0.15u
+XM1 Y A VPWR VPB sky130_fd_pr__pfet_01v8_hvt ad=0.26p pd=2.52u as=0.26p ps=2.52u w=1u l=0.15u
+.ends
+V_vdd vdd 0 1.8
+V_vnb vnb 0 0
+V_vnw vnw 0 1.8
+V_vpb vpb 0 1.8
+V_vpw vpw 0 0
+V_vss vss 0 0
+C_n0 n0 0 3.4011378800000002e-17
+C_n1 n1 0 3.4011378800000002e-17
+C_n2 n2 0 2.2246234e-17
+C_n3 n3 0 3.4921348000000004e-17
+C_n4 n4 0 1.2675114000000002e-17
+R_ALL___port_inverter_1_0_0 n0 n1 0.67857142857142849
+R_ALL___port_inverter_1_0_1 n2 n3 32
+R_ALL___port_inverter_1_0_2 n3 n4 13.176470588235292
+R_ALL___port_inverter_1_0_3 n1 n2 9.3000000000000007
+C_n5 n5 0 1.5916503400000002e-17
+C_n6 n6 0 1.024694916e-16
+C_n7 n7 0 8.6552988200000002e-17
+C_n8 n8 0 2.2629078800000004e-17
+C_n9 n9 0 3.9132640800000003e-17
+C_n10 n10 0 1.6503562000000002e-17
+R_ALL___port_inverter_2_0_0 n5 n6 0.64285714285714279
+R_ALL___port_inverter_2_0_1 n6 n7 1.9107142857142856
+R_ALL___port_inverter_2_0_2 n8 n9 32.752941176470586
+R_ALL___port_inverter_2_0_3 n9 n10 20.705882352941178
+R_ALL___port_inverter_2_0_4 n7 n8 9.3000000000000007
+VIN n0 0 PWL(0 0 1e-10 0 1.2500000000000001e-10 1.8 1.0000000000000001e-09 1.8 1.0250000000000001e-09 0 2n 0)
+XDUT vss vdd n5 n0 vnb vpb inverter
+CLOAD_y n5 0 5.0000000000000004e-16
+.control
+set wr_singlescale
+set wr_vecnames
+tran 0.05p 2n 0 0.05p
+wrdata /home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-sta-evidence-a795/packages/pijl-silicon/evidence/sta/runs/sta036f/sky130-model-resolution-v2/reproduction-absolute/sky130/wave.dat v(n0) v(n4) v(n10) v(n5)
+.endc
+.end

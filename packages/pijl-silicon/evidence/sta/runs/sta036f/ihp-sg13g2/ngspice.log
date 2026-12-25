@@ -1,0 +1,82 @@
+
+Note: No compatibility mode selected!
+
+
+Circuit: * extracted ihp-sg13g2 nand2 selected single-input path; no candidate fitting.
+
+Doing analysis at TEMP = 25.000000 and TNOM = 27.000000
+
+Using SPARSE 1.3 as Direct Linear Solver
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+vdd                                        1.2
+vnb                                          0
+vnw                                        1.2
+vpb                                        1.2
+vpw                                          0
+vss                                          0
+n0                                         1.2
+n1                                         1.2
+n2                                         1.2
+n3                                         1.2
+n4                                         1.2
+n5                                         1.2
+n6                                         1.2
+n7                                         1.2
+n8                                         1.2
+n9                                         1.2
+n10                                          0
+n11                                6.34438e-11
+n12                                8.88214e-11
+n13                                2.54929e-10
+n14                                2.77017e-10
+n15                                4.43125e-10
+n16                                4.45219e-10
+xdut.__net_2                       2.46936e-08
+vb#branch                         -2.02296e-11
+vin#branch                         1.84564e-11
+v_vss#branch                       3.68553e-11
+v_vpw#branch                                 0
+v_vpb#branch                                 0
+v_vnw#branch                                 0
+v_vnb#branch                                 0
+v_vdd#branch                      -3.50811e-11
+
+ Reference value :  9.01400e-12
+ Reference value :  2.28640e-11
+ Reference value :  3.66640e-11
+ Reference value :  5.14140e-11
+ Reference value :  7.80140e-11
+ Reference value :  1.38675e-10
+ Reference value :  1.99125e-10
+ Reference value :  2.94525e-10
+ Reference value :  3.79775e-10
+ Reference value :  4.67825e-10
+ Reference value :  5.66475e-10
+ Reference value :  6.66675e-10
+ Reference value :  7.69475e-10
+ Reference value :  8.67175e-10
+ Reference value :  9.63725e-10
+ Reference value :  1.05403e-09
+ Reference value :  1.14068e-09
+ Reference value :  1.23743e-09
+ Reference value :  1.32883e-09
+ Reference value :  1.43073e-09
+ Reference value :  1.53278e-09
+ Reference value :  1.63353e-09
+ Reference value :  1.72848e-09
+ Reference value :  1.74318e-09
+ Reference value :  1.75663e-09
+ Reference value :  1.77373e-09
+ Reference value :  1.82583e-09
+ Reference value :  1.92038e-09
+No. of Data Rows : 40020
+Note: Simulation executed from .control section 
+Warning: redefinition of .subckt sg13_lv_nmos, ignored
+Warning: redefinition of .subckt sg13_lv_pmos, ignored
+Warning: redefinition of .subckt nmoscl_2, ignored
+Warning: redefinition of .subckt nmoscl_4, ignored

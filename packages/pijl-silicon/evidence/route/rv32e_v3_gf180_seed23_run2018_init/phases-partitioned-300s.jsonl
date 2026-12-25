@@ -1,0 +1,8 @@
+{"elapsed_s": 0.24432281899498776, "generic_sha256": "49735e8d45a121e56fa00539d45bbecd1ef06a09fee1303c24f6ffed399d7784", "macro_sha256": "7f98a4fbc23719456ecbfdc7924f7cd713f09dc12f72bd091cb624149a868fec", "manifest_sha256": "3191348a20578f6fa9749e7c3635060735ac658a106bf7729f5e57a0721a6c55", "phase": "identity-verified", "placed": "/home/agent/.gek-api/orgs/org_275d89d131a65c4b/swarms/pijl-silicon/wt/silicon-route-2018/packages/pijl-silicon/evidence/route/rv32e_v3_gf180_seed23_run197e/placed.def", "placed_bytes": 3079797, "placed_sha256": "320d39e995f646bb7f9e71f4ec6b5567caabd876db7a5509e0bfc7caecec6bad"}
+{"components": 18431, "die_area": [0, 0, 1413440, 1403360], "elapsed_s": 1.5121623759623617, "nets": 27141, "phase": "def-read", "pins": 271, "seconds": 1.1063184409867972, "units": 2000}
+{"elapsed_s": 1.512860135990195, "layers": [{"index": 0, "name": "Metal1"}, {"index": 1, "name": "Metal2"}, {"index": 2, "name": "Metal3"}], "phase": "layer-model", "seconds": 0.0005347179831005633}
+{"elapsed_s": 1.8604720939765684, "macros": 229, "phase": "macro-model", "seconds": 0.347513030981645}
+{"elapsed_s": 5.152422441984527, "nets": 27143, "phase": "explicit-supplies", "pins": 273, "seconds": 3.149560195975937, "supply_connections": {"VDD": 18432, "VSS": 18432}}
+{"elapsed_s": 5.15281955699902, "phase": "supply-short-rejection-start"}
+{"elapsed_s": 151.55486750300042, "phase": "supply-short-rejection-return", "seconds": 146.40201551903738}
+{"elapsed_s": 151.5550289809471, "outcome": "initialization-phases-returned; no route attempted", "phase": "finished"}

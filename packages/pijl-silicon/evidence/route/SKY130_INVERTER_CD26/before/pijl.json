@@ -1,0 +1,1056 @@
+{
+  "deck": "",
+  "format": "pijl-silicon-drc",
+  "metrics": [
+    {
+      "kind": "width",
+      "rule": "dnwell.2",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "dnwell.3",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "photo.2",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "photo.3",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "photo.4",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "nwell.1",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "nwell.2a",
+      "violations": 0
+    },
+    {
+      "kind": "presence",
+      "rule": "nwell.4",
+      "violations": 1
+    },
+    {
+      "kind": "width",
+      "rule": "diff/tap.1",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "diff/tap.14",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "diff/tap.1#2",
+      "violations": 0
+    },
+    {
+      "kind": "extend",
+      "rule": "diff/tap.16",
+      "violations": 0
+    },
+    {
+      "kind": "extend",
+      "rule": "diff/tap.16#2",
+      "violations": 0
+    },
+    {
+      "kind": "extend",
+      "rule": "diff/tap.4",
+      "violations": 0
+    },
+    {
+      "kind": "extend",
+      "rule": "diff/tap.4#2",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "diff/tap.14a",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "diff/tap.3",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "diff/tap.3#2",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "diff/tap.15a",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "diff/tap.3#3",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "diff/tap.15b",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.85",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "diff/tap.9",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "diff/tap.24",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "diff/tap.11",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "diff/tap.11#2",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "diff/tap.10",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "diff/tap.19",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "diff/tap.8",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "diff/tap.17",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "magic.104",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.106",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "diff/tap.3#4",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "diff/tap.3#5",
+      "violations": 0
+    },
+    {
+      "kind": "area",
+      "rule": "nsd.10b",
+      "violations": 0
+    },
+    {
+      "kind": "area",
+      "rule": "psd.10b",
+      "violations": 0
+    },
+    {
+      "kind": "presence",
+      "rule": "LU.2",
+      "violations": 2
+    },
+    {
+      "kind": "presence",
+      "rule": "LU.2.1",
+      "violations": 0
+    },
+    {
+      "kind": "presence",
+      "rule": "LU.3",
+      "violations": 2
+    },
+    {
+      "kind": "width",
+      "rule": "poly.1a",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "poly.2",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "poly.9",
+      "violations": 0
+    },
+    {
+      "kind": "overhang",
+      "rule": "poly.7",
+      "violations": 0
+    },
+    {
+      "kind": "overhang",
+      "rule": "poly.7#2",
+      "violations": 0
+    },
+    {
+      "kind": "overhang",
+      "rule": "poly.7#3",
+      "violations": 0
+    },
+    {
+      "kind": "overhang",
+      "rule": "poly.7#4",
+      "violations": 0
+    },
+    {
+      "kind": "overhang",
+      "rule": "poly.8",
+      "violations": 0
+    },
+    {
+      "kind": "overhang",
+      "rule": "poly.8#2",
+      "violations": 0
+    },
+    {
+      "kind": "extend",
+      "rule": "magic.196",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "poly.2#2",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.200",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.205",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.207",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.209",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "hvtp.4",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.236",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "lvtn.3a",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "lvtn.9",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "licon.1",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "licon.1#2",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "licon.1#3",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "licon.1#4",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "licon.1#5",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "licon.1#6",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "licon.1#7",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "magic.296",
+      "violations": 0
+    },
+    {
+      "kind": "area",
+      "rule": "licon.1c",
+      "violations": 0
+    },
+    {
+      "kind": "area",
+      "rule": "li.6",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "licon.1#8",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "licon.1#9",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "licon.1#10",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "licon.1#11",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "licon.1#12",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "licon.1#13",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "licon.2",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "licon.2#2",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "licon.2#3",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "licon.2#4",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "licon.14",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.317",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "licon.11",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "licon.11#2",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "licon.11#3",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "licon.11#4",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "licon.11#5",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "licon.10",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "licon.10#2",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.5a",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.5a#2",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.5a#3",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.5a#4",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "licon.5b",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "licon.5b#2",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.5c",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.5c#2",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.5c#3",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.5c#4",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.7",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.7#2",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.5a#5",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.5a#6",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.5a#7",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.5a#8",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "licon.5b#3",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "licon.5b#4",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.5c#5",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.5c#6",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.5c#7",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.5c#8",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.7#3",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.7#4",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.8",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "licon.8a",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "li.1",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "li.7",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "li.3",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "li.c1",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "li.c2",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "li.5",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "li.5#2",
+      "violations": 0
+    },
+    {
+      "kind": "area",
+      "rule": "li.6#2",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "mcon.1",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "mcon.2",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "met1.1",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "met1.2",
+      "violations": 0
+    },
+    {
+      "kind": "area",
+      "rule": "met1.6",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "met1.4",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "met1.5",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "magic.476",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.477",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "magic.478",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "magic.480",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "met2.1",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "met2.2",
+      "violations": 0
+    },
+    {
+      "kind": "area",
+      "rule": "met2.6",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "magic.514",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.516",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "magic.518",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "met3.4",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "met3.1",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "met3.2",
+      "violations": 0
+    },
+    {
+      "kind": "area",
+      "rule": "met3.6",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "magic.549",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.550",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "magic.551",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "magic.553",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "met4.1",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "met4.2",
+      "violations": 0
+    },
+    {
+      "kind": "area",
+      "rule": "met4.4a",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "magic.584",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.585",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "magic.586",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "met5.1",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "met5.2",
+      "violations": 0
+    },
+    {
+      "kind": "area",
+      "rule": "met5.4",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "rdl.1",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "rdl.2",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "poly.1b",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "poly.5",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.648",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.651",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.655",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.658",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "poly.3",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "magic.685",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "magic.686",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "poly.9#2",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "poly.9#3",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "poly.9#4",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "poly.9#5",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "poly.9#6",
+      "violations": 0
+    },
+    {
+      "kind": "overhang",
+      "rule": "var.4",
+      "violations": 0
+    },
+    {
+      "kind": "overhang",
+      "rule": "var.4#2",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "var.1",
+      "violations": 0
+    },
+    {
+      "kind": "extend",
+      "rule": "var.2",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "capm.1",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "capm.2a",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.739",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "magic.741",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "capm.3",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.747",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "magic.754",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.755",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "magic.756",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "cap2m.1",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "cap2m.2a",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.762",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "magic.764",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "cap2m.3",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.770",
+      "violations": 0
+    },
+    {
+      "kind": "width",
+      "rule": "magic.782",
+      "violations": 0
+    },
+    {
+      "kind": "spacing",
+      "rule": "magic.783",
+      "violations": 0
+    },
+    {
+      "kind": "surround",
+      "rule": "magic.785",
+      "violations": 0
+    }
+  ],
+  "ok": false,
+  "version": 1,
+  "violation_count": 5,
+  "violations": [
+    {
+      "box": [
+        800,
+        2955,
+        1060,
+        3605
+      ],
+      "kind": "presence",
+      "layers": [
+        "ptap_missing"
+      ],
+      "limit": 0,
+      "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+      "rule": "LU.2",
+      "value": 0
+    },
+    {
+      "box": [
+        1210,
+        2955,
+        1470,
+        3605
+      ],
+      "kind": "presence",
+      "layers": [
+        "ptap_missing"
+      ],
+      "limit": 0,
+      "message": "N-diff distance to P-tap must be < 15.0um (LU.2)",
+      "rule": "LU.2",
+      "value": 0
+    },
+    {
+      "box": [
+        800,
+        4205,
+        1060,
+        5205
+      ],
+      "kind": "presence",
+      "layers": [
+        "ntap_missing"
+      ],
+      "limit": 0,
+      "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+      "rule": "LU.3",
+      "value": 0
+    },
+    {
+      "box": [
+        1210,
+        4205,
+        1470,
+        5205
+      ],
+      "kind": "presence",
+      "layers": [
+        "ntap_missing"
+      ],
+      "limit": 0,
+      "message": "P-diff distance to N-tap must be < 15.0um (LU.3)",
+      "rule": "LU.3",
+      "value": 0
+    },
+    {
+      "box": [
+        270,
+        4025,
+        2030,
+        5630
+      ],
+      "kind": "presence",
+      "layers": [
+        "nwell_missing_tap"
+      ],
+      "limit": 0,
+      "message": "All nwells must contain metal-connected N+ taps (nwell.4)",
+      "rule": "nwell.4",
+      "value": 0
+    }
+  ]
+}
