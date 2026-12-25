@@ -437,7 +437,19 @@ def analytic_cells(placement: Placement, *, seed: int = 0, density: float = 1.0,
     x, y = global_place(problem, seed=seed, iterations=iterations,
                         density=density, reporter=reporter)
     global_seconds = time.monotonic() - started
-    row_of, lefts = legalize(problem, x, y)
+    # The empty halo at each row end is a preference.  When whole cells no
+    # longer pack into the narrowed rows (mux_tree: 8-site cells in 18-site
+    # rows), give the halo back a site at a time, down to none.
+    while True:
+        try:
+            row_of, lefts = legalize(problem, x, y)
+            break
+        except ValueError as error:
+            halo = int(round((problem.rows_x0[0] - problem.rows[0].x) / problem.site)) \
+                if problem.rows else 0
+            if "no row has room" not in str(error) or halo <= 0:
+                raise
+            problem = _problem(placement, max_degree, halo - 1)
     legal_seconds = time.monotonic() - started - global_seconds
     centre_x = lefts + problem.widths / 2
     centre_y = problem.rows_y[row_of] + problem.height / 2
