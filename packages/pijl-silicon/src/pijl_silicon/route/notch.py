@@ -13,6 +13,13 @@ keeps the full spacing from every other net's metal, pins and LEF OBS.  The
 fills are carried on each :class:`RoutedNet` as ``patches`` and emitted with
 the route geometry (GDS, route blockers, RC extraction); they never move a
 centreline, a via or a pin.
+
+The same pass grows every piece of a net's metal that is smaller than the
+layer's minimum area (LEF ``AREA``; GF180 ``Mn.3``).  That is usually a via
+pad where two vias stack through a layer with no wire on it.  The piece's
+bounding box is stretched along the layer's routing direction, centred or
+shifted to either side, or across it, until it reaches the minimum area,
+again only where the stretch keeps the full spacing from foreign metal.
 """
 from __future__ import annotations
 
@@ -23,6 +30,81 @@ from dataclasses import replace
 import numpy as np
 
 ENABLED = os.environ.get("PIJL_NOTCH_FILL", "1") != "0"
+MIN_AREA = os.environ.get("PIJL_MIN_AREA", "1") != "0"
+GRID = 10  # manufacturing grid in DBU at 2000/um (5 nm)
+
+
+def min_areas(tech_lef_path) -> dict[str, float]:
+    """Layer name -> minimum metal area in um^2, from the technology LEF."""
+    from pathlib import Path
+    areas = {}
+    layer = None
+    for raw in Path(tech_lef_path).read_text(encoding="utf-8").splitlines():
+        fields = raw.split()
+        if len(fields) == 2 and fields[0] == "LAYER":
+            layer = fields[1]
+        elif layer and fields[:2] == ["END", layer]:
+            layer = None
+        elif layer and len(fields) >= 2 and fields[0] == "AREA":
+            areas[layer] = float(fields[1].rstrip(";"))
+    return areas
+
+
+def _pieces(own: np.ndarray) -> list[list[int]]:
+    """Indices of ``own`` grouped into touching pieces of metal."""
+    parent = list(range(len(own)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+    for i, a in enumerate(own):
+        hit = np.nonzero((own[:, 0] <= a[2]) & (own[:, 2] >= a[0])
+                         & (own[:, 1] <= a[3]) & (own[:, 3] >= a[1]))[0]
+        for j in hit:
+            ri, rj = find(i), find(int(j))
+            if ri != rj:
+                parent[max(ri, rj)] = min(ri, rj)
+    groups: dict[int, list[int]] = defaultdict(list)
+    for i in range(len(own)):
+        groups[find(i)].append(i)
+    return [groups[k] for k in sorted(groups)]
+
+
+def _union_area(rects: np.ndarray) -> int:
+    """Exact area of a few rectangles' union (coordinate compression)."""
+    xs = np.unique(rects[:, [0, 2]])
+    ys = np.unique(rects[:, [1, 3]])
+    area = 0
+    for i in range(len(xs) - 1):
+        for j in range(len(ys) - 1):
+            cx, cy = xs[i], ys[j]
+            if np.any((rects[:, 0] <= cx) & (rects[:, 2] > cx)
+                      & (rects[:, 1] <= cy) & (rects[:, 3] > cy)):
+                area += int(xs[i + 1] - cx) * int(ys[j + 1] - cy)
+    return area
+
+
+def _area_growths(box, need: int, horizontal: bool):
+    """Rectangles containing ``box`` with at least ``need`` area: stretched
+    along the routing direction (centred, then to each side), then across."""
+    x0, y0, x1, y1 = (int(v) for v in box)
+    out = []
+    for along in (horizontal, not horizontal):
+        width = (y1 - y0) if along else (x1 - x0)
+        if width <= 0:
+            continue
+        length = -(-need // width)
+        length = -(-length // (2 * GRID)) * (2 * GRID)
+        lo, hi = (x0, x1) if along else (y0, y1)
+        extra = max(0, length - (hi - lo))
+        if not extra:
+            continue
+        half = extra // 2
+        for a, b in ((lo - half, hi + extra - half), (lo, hi + extra), (lo - extra, hi)):
+            out.append((a, y0, b, y1) if along else (x0, a, x1, b))
+    return out
 
 
 def _gap_fills(own: np.ndarray, spacing: int) -> list[tuple[int, int, int, int]]:
@@ -115,6 +197,15 @@ def fill_notches(result, pdk, *, passes: int = 3):
 
     patches: dict[str, list[tuple[int, tuple[int, int, int, int]]]] = defaultdict(list)
     routed = {net.name for net in result.nets}
+    # Layer index -> minimum area in DBU^2 (0: no rule or switched off).
+    min_area = {}
+    if MIN_AREA:
+        by_name = min_areas(pdk.tech_lef_path)
+        min_area = {layer.index: round(by_name[layer.name] * unit * unit)
+                    for layer in layers if layer.name in by_name}
+    area_fills = [0]
+    die = tuple(doc.die_area)
+    unfixed: dict[str, int] = {}
     for layer, items in shapes.items():
         spacing = round(layers[layer].spacing * unit)
         if spacing <= 0:
@@ -132,6 +223,27 @@ def fill_notches(result, pdk, *, passes: int = 3):
             mine = mine | (unowned & _touching(boxes, boxes[mine]))
             own = boxes[mine]
             foreign = boxes[~mine]
+            need = min_area.get(layer, 0)
+            if need:
+                grown = []
+                for piece in _pieces(own):
+                    rects = own[piece]
+                    if _union_area(rects) >= need:
+                        continue
+                    box = (rects[:, 0].min(), rects[:, 1].min(),
+                           rects[:, 2].max(), rects[:, 3].max())
+                    for fill in _area_growths(box, need, layers[layer].direction == "HORIZONTAL"):
+                        inside = (die[0] <= fill[0] and die[1] <= fill[1]
+                                  and fill[2] <= die[2] and fill[3] <= die[3])
+                        if inside and _clear(fill, foreign, spacing):
+                            grown.append(fill)
+                            break
+                    else:
+                        unfixed[name] = unfixed.get(name, 0) + 1
+                if grown:
+                    patches[name].extend((layer, fill) for fill in grown)
+                    area_fills[0] += len(grown)
+                    own = np.vstack([own, np.array(grown, dtype=np.int64)])
             for _ in range(passes):
                 added = [fill for fill in _gap_fills(own, spacing)
                          if not _covered(fill, own) and _clear(fill, foreign, spacing)]
@@ -139,9 +251,13 @@ def fill_notches(result, pdk, *, passes: int = 3):
                     break
                 patches[name].extend((layer, fill) for fill in added)
                 own = np.vstack([own, np.array(added, dtype=np.int64)])
-    if not patches:
+    if not patches and not unfixed:
         return result
     nets = tuple(replace(net, patches=tuple(patches.get(net.name, ()))) for net in result.nets)
     metrics = dict(result.metrics)
-    metrics["notch_fills"] = sum(len(v) for v in patches.values())
+    metrics["notch_fills"] = sum(len(v) for v in patches.values()) - area_fills[0]
+    if min_area:
+        metrics["min_area_fills"] = area_fills[0]
+        if unfixed:
+            metrics["min_area_unfixed"] = sum(unfixed.values())
     return replace(result, nets=nets, metrics=metrics)
