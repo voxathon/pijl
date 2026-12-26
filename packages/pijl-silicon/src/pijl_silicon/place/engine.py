@@ -1409,6 +1409,66 @@ def _insert_well_taps(placement: Placement, pdk) -> Placement:
         **entry, "hpwl_2x_dbu": hpwl(tapped), **congestion(tapped)})
     return tapped
 
+def _filler_cells(pdk) -> list[Cell]:
+    """The library's CLASS CORE SPACER macros without capacitance, widest first."""
+    library = _cell_library(str(pdk.cell_lef_path))
+    found = [m for m in library.macros
+             if [v.upper() for v in m._values("CLASS")[:2]] == ["CORE", "SPACER"]
+             and m.size is not None and "cap" not in m.name.lower()]
+    cells = [Cell("__fill", "FILL", m.name, _um(m.size[0], 2000), _um(m.size[1], 2000), {})
+             for m in found]
+    return sorted(cells, key=lambda c: (-c.width, c.macro))
+
+
+def _insert_fillers(placement: Placement, pdk) -> Placement:
+    """Fill every gap between two cells of a row with filler cells.
+
+    Two cells a couple of sites apart each end their n-well near their own
+    edge, and the wells are then closer than the n-well spacing (GF180
+    ``NW.2a``, 0.6 um: 8 of a routed 5-metal ripple32's 16 DRC errors).
+    Filler cells carry the well (and the rails) straight across the gap.
+    Only gaps with a cell on both sides are filled; the free sites at a
+    row's ends stay open for port escapes.
+    """
+    fillers = [c for c in _filler_cells(pdk) if c.width % placement.site_width == 0]
+    if not fillers:
+        return placement
+    rows = placement.rows
+    row_at_y = {row.y: i for i, row in enumerate(rows)}
+    spans = defaultdict(list)
+    for p in placement.cells:
+        box = corner_for_origin(p.x, p.y, p.cell.width, p.cell.height, p.orientation)
+        spans[row_at_y[box[1]]].append((box[0], box[2]))
+    added, count = [], 0
+    for i, row in enumerate(rows):
+        occupied = sorted(spans[i])
+        for (_, end), (start, _) in zip(occupied, occupied[1:]):
+            left, gap = end, start - end
+            for filler in fillers:
+                while gap >= filler.width:
+                    cell = replace(filler, name=f"__fill/{row.name}/{count}")
+                    count += 1
+                    if row.orientation == "N":
+                        origin = (left, row.y)
+                    elif row.orientation == "FS":
+                        origin = (left, row.y + cell.height)
+                    else:
+                        origin = origin_for_corner(left, row.y, cell.width, cell.height,
+                                                   row.orientation)
+                    added.append(PlacedCell(cell, *origin, row.orientation))
+                    left += filler.width
+                    gap -= filler.width
+    if not added:
+        return placement
+    filled = replace(placement, cells=tuple(sorted((*placement.cells, *added),
+                                                   key=lambda c: c.cell.name)))
+    filled.metrics = metrics(filled)
+    filled.history = (*placement.history, {
+        "iteration": len(placement.history), "final_legalized": True, "fillers": count,
+        "hpwl_2x_dbu": hpwl(filled), **congestion(filled)})
+    return filled
+
+
 def _feasible_gf180_seed23(placement: Placement, pdk, netlist) -> Placement:
     """Use exact LEF escape geometry for the reproduced two-cell GF180 case.
 
@@ -1478,19 +1538,27 @@ def _feasible_gf180_seed23(placement: Placement, pdk, netlist) -> Placement:
 
 def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
           iterations: int | None = None, well_taps: bool | None = None,
-          **optimizer_options) -> Placement:
+          fillers: bool | None = None, **optimizer_options) -> Placement:
     """Place ``netlist``.
 
     ``well_taps`` (default: on when ``PIJL_WELL_TAPS=1``) adds the library's
     well-tap cells after placement; see :func:`_insert_well_taps`.
+    ``fillers`` (default: on when ``PIJL_FILLERS=1``) then fills the gaps
+    between the cells of each row with filler cells; it applies only with
+    well taps on.  See :func:`_insert_fillers`.
     """
     if well_taps is None:
         well_taps = os.environ.get("PIJL_WELL_TAPS", "0") not in {"", "0"}
+    if fillers is None:
+        fillers = os.environ.get("PIJL_FILLERS", "0") not in {"", "0"}
 
     def finish(placed):
         if not well_taps:
             return placed
-        return _repair_port_escapes(_insert_well_taps(placed, pdk), pdk)
+        placed = _repair_port_escapes(_insert_well_taps(placed, pdk), pdk)
+        if fillers:
+            placed = _insert_fillers(placed, pdk)
+        return placed
 
     if isinstance(utilization, bool) or not isinstance(utilization, (int, float)) \
             or not math.isfinite(utilization) or not 0 < utilization <= 1:

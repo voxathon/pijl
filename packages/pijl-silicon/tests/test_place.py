@@ -1791,6 +1791,33 @@ def test_gf180_ripple4_seed23_well_taps_make_room_in_a_full_row():
     assert len(logic) == 20
 
 
+def test_gf180_fillers_close_every_gap_between_cells_of_a_row():
+    """Two cells a couple of sites apart end their n-wells closer than
+    NW.2a's 0.6 um.  With fillers on, every gap with a cell on each side is
+    filled from the library's spacer cells; row ends stay open and no other
+    cell moves."""
+    from pijl_silicon.place.engine import corner_for_origin
+    pdk = load("gf180mcu")
+    netlist = json.loads((ROOT / "designs/ripple_adder_8/v2/gf180mcu.json").read_text())
+    tapped = place(pdk, netlist, seed=23, well_taps=True)
+    filled = place(pdk, netlist, seed=23, well_taps=True, fillers=True)
+    fills = [p for p in filled.cells if p.cell.kind == "FILL"]
+    assert fills and all(p.cell.name.startswith("__fill/") and p.cell.pin_map == {} for p in fills)
+    assert all(p.cell.macro.startswith("gf180mcu_fd_sc_mcu7t5v0__fill_") for p in fills)
+    assert {(p.cell.name, p.x, p.y) for p in filled.cells if p.cell.kind != "FILL"} == \
+        {(p.cell.name, p.x, p.y) for p in tapped.cells}
+    assert validity(filled, pdk=pdk)["valid"]
+    rows = {}
+    for p in filled.cells:
+        box = corner_for_origin(p.x, p.y, p.cell.width, p.cell.height, p.orientation)
+        rows.setdefault(box[1], []).append((box[0], box[2]))
+    for spans in rows.values():
+        spans.sort()
+        assert all(end == start for (_, end), (start, _) in zip(spans, spans[1:]))
+    assert filled.history[-1]["fillers"] == len(fills)
+    assert not any(p.cell.kind == "FILL" for p in tapped.cells)
+
+
 def test_well_taps_follow_the_environment(monkeypatch):
     pdk = load("gf180mcu")
     netlist = json.loads((ROOT / "designs/half_adder/v2/gf180mcu.json").read_text())
