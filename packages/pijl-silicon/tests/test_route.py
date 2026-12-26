@@ -2275,6 +2275,29 @@ def test_negotiated_search_honors_fixed_geometry_passed_as_blockers():
     assert negotiated == route_two(*args, [wall], negotiated=True)
 
 
+def test_negotiated_memo_from_a_pin_owner_does_not_open_its_pin_to_others():
+    """Each negotiated net searches its own copy of the blockers, sharing one
+    clearance memo.  The copy used to drop the net's own shapes, so the
+    owner of a pin stored "clear" for wire next to that pin with no owner
+    noted, and the next net reused it (ripple32 on 5-metal: a wire 0.005 um
+    from an xor2's Z pin, caught only by the final gate)."""
+    from pijl_silicon.route import _net_view
+    layer = RoutingLayer("Metal1", 0, "HORIZONTAL", 0.28, 0, 0.14, 0.24)
+    pin = RouteBox(4000, -200, 5000, 200, "a", 0)
+    blockers = {0: [pin]}
+    args = ((0, 0, 0), (0, 10000, 0), (layer,), {}, 1000, (0, -1000, 12000, 5000))
+    cache = {"blockers": (), "indices": None, "clear": {}}
+    def search(net):
+        cache["work"] = {}
+        cache["dynamic_complete"] = {}
+        return route_two(*args, _net_view(blockers, net, True), net=net,
+                         negotiated=True, _cache=cache)
+    assert all(p.y == 0 for p in search("a"))       # its own pin is passable
+    assert not all(p.y == 0 for p in search("b"))   # someone else's is a wall
+    assert search("b") == route_two(*args, _net_view(blockers, "b", True), net="b",
+                                    negotiated=True)
+
+
 def test_negotiated_static_memo_is_not_shared_with_a_shape_owner():
     """The shared static-clearance memo serves every net.  A shape owned by
     net "a" is passable for "a" only, so an answer computed near it must not

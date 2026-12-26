@@ -947,10 +947,14 @@ _GLOBAL_WIDEN = 3
 
 
 def _net_view(blockers, net_name, negotiated):
-    """Per-net copy of the blockers (negotiation drops the net's own shapes)."""
-    if negotiated:
-        return {layer: [b for b in values if getattr(b, "net", None) != net_name]
-                for layer, values in blockers.items()}
+    """Per-net copy of the blockers.
+
+    The net's own shapes stay in the copy, in negotiation too: every
+    clearance check skips them by owner, and recording that owner is what
+    keeps the clearance memo shared between nets honest.  Dropping them here
+    let the owner of a pin store "clear" for geometry next to that pin, which
+    a later net then reused to run a wire 0.005 um from it.
+    """
     return {layer: list(values) for layer, values in blockers.items()}
 
 
