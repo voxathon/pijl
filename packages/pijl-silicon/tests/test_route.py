@@ -2141,6 +2141,41 @@ def test_notch_fill_closes_a_same_net_gap_under_spacing():
                      np.array([(4, 4, 20, 20)])).tolist() == [True, False]
 
 
+def test_min_area_grows_a_lone_stacked_via_pad():
+    """A via pad where two vias stack through a layer (no wire on it) is
+    under GF180's 0.1444 um^2 minimum area; the pass stretches it along the
+    layer's routing direction, centred or to the side that stays clear."""
+    import numpy as np
+    from pijl_silicon.route.notch import _area_growths, _pieces, _union_area
+
+    pad = (0, 0, 380, 380)                      # 0.036 um^2 at 2000 dbu/um
+    need = round(0.1444 * 2000 * 2000)          # 577600 dbu^2
+    assert _union_area(np.array([pad])) < need
+    # Two overlapping pads count once.
+    assert _union_area(np.array([(0, 0, 10, 10), (5, 0, 15, 10)])) == 150
+    growths = _area_growths(pad, need, horizontal=False)
+    centred, north, south = growths[:3]
+    for fill in growths:
+        x0, y0, x1, y1 = fill
+        assert x0 <= 0 and y0 <= 0 and x1 >= 380 and y1 >= 380
+        assert (x1 - x0) * (y1 - y0) >= need
+        assert all(v % 10 == 0 for v in fill)
+    # Vertical layer: stretched north-south first, keeping the pad's width.
+    assert centred[0] == 0 and centred[2] == 380 and centred[1] < 0 < 380 < centred[3]
+    assert north[1] == 0 and south[3] == 380
+    # Touching rectangles form one piece; separate ones don't.
+    assert _pieces(np.array([(0, 0, 10, 10), (10, 0, 20, 10), (50, 50, 60, 60)])) == [[0, 1], [2]]
+
+
+def test_min_area_reads_the_technology_lef(tmp_path):
+    from pijl_silicon.route.notch import min_areas
+    lef = tmp_path / "t.lef"
+    lef.write_text("LAYER Metal1\n  TYPE ROUTING ;\n  AREA 0.1444 ;   # Mn.3\nEND Metal1\n"
+                   "LAYER Via1\n  TYPE CUT ;\nEND Via1\n"
+                   "LAYER Metal5\n  TYPE ROUTING ;\n  AREA    0.5625 ;\nEND Metal5\n")
+    assert min_areas(lef) == {"Metal1": 0.1444, "Metal5": 0.5625}
+
+
 def test_notch_fill_patches_reach_route_geometry():
     from pijl_silicon.route import RoutedNet, _path_geometry
 
