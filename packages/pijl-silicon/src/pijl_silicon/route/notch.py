@@ -20,6 +20,11 @@ pad where two vias stack through a layer with no wire on it.  The piece's
 bounding box is stretched along the layer's routing direction, centred or
 shifted to either side, or across it, until it reaches the minimum area,
 again only where the stretch keeps the full spacing from foreign metal.
+
+A wire run along DIEAREA's edge (only routed when nothing else fits, into a
+pin on that edge) is cut to half its width at the edge, below the layer's
+minimum width (GF180 ``M1.1``/``M2.1``).  The pass widens such a piece
+inward to the full width, under the same spacing condition.
 """
 from __future__ import annotations
 
@@ -84,6 +89,23 @@ def _union_area(rects: np.ndarray) -> int:
                       & (rects[:, 1] <= cy) & (rects[:, 3] > cy)):
                 area += int(xs[i + 1] - cx) * int(ys[j + 1] - cy)
     return area
+
+
+def _edge_widenings(own: np.ndarray, die, width: int):
+    """Full-width versions of the pieces cut to under ``width`` by DIEAREA:
+    each runs along an edge, so it is widened inward from that edge."""
+    out = []
+    for r in own:
+        x0, y0, x1, y1 = (int(v) for v in r)
+        if y0 == die[1] and y1 - y0 < width <= x1 - x0:
+            out.append((x0, y0, x1, y0 + width))
+        elif y1 == die[3] and y1 - y0 < width <= x1 - x0:
+            out.append((x0, y1 - width, x1, y1))
+        elif x0 == die[0] and x1 - x0 < width <= y1 - y0:
+            out.append((x0, y0, x0 + width, y1))
+        elif x1 == die[2] and x1 - x0 < width <= y1 - y0:
+            out.append((x1 - width, y0, x1, y1))
+    return out
 
 
 def _area_growths(box, need: int, horizontal: bool):
@@ -204,6 +226,8 @@ def fill_notches(result, pdk, *, passes: int = 3):
         min_area = {layer.index: round(by_name[layer.name] * unit * unit)
                     for layer in layers if layer.name in by_name}
     area_fills = [0]
+    edge_fills = [0]
+    narrow: dict[str, int] = {}
     die = tuple(doc.die_area)
     unfixed: dict[str, int] = {}
     for layer, items in shapes.items():
@@ -244,6 +268,19 @@ def fill_notches(result, pdk, *, passes: int = 3):
                     patches[name].extend((layer, fill) for fill in grown)
                     area_fills[0] += len(grown)
                     own = np.vstack([own, np.array(grown, dtype=np.int64)])
+            width = max(1, round(layers[layer].width * unit))
+            widened = []
+            for fill in _edge_widenings(own, die, width):
+                if _covered(fill, own):
+                    continue
+                if _clear(fill, foreign, spacing):
+                    widened.append(fill)
+                else:
+                    narrow[name] = narrow.get(name, 0) + 1
+            if widened:
+                patches[name].extend((layer, fill) for fill in widened)
+                edge_fills[0] += len(widened)
+                own = np.vstack([own, np.array(widened, dtype=np.int64)])
             for _ in range(passes):
                 added = [fill for fill in _gap_fills(own, spacing)
                          if not _covered(fill, own) and _clear(fill, foreign, spacing)]
@@ -251,11 +288,16 @@ def fill_notches(result, pdk, *, passes: int = 3):
                     break
                 patches[name].extend((layer, fill) for fill in added)
                 own = np.vstack([own, np.array(added, dtype=np.int64)])
-    if not patches and not unfixed:
+    if not patches and not unfixed and not narrow:
         return result
     nets = tuple(replace(net, patches=tuple(patches.get(net.name, ()))) for net in result.nets)
     metrics = dict(result.metrics)
-    metrics["notch_fills"] = sum(len(v) for v in patches.values()) - area_fills[0]
+    metrics["notch_fills"] = (sum(len(v) for v in patches.values())
+                              - area_fills[0] - edge_fills[0])
+    if edge_fills[0] or narrow:
+        metrics["edge_width_fills"] = edge_fills[0]
+        if narrow:
+            metrics["edge_width_unfixed"] = sum(narrow.values())
     if min_area:
         metrics["min_area_fills"] = area_fills[0]
         if unfixed:

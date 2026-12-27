@@ -2085,6 +2085,20 @@ def test_min_area_reads_the_technology_lef(tmp_path):
     assert min_areas(lef) == {"Metal1": 0.1444, "Metal5": 0.5625}
 
 
+def test_edge_run_cut_by_the_die_is_widened_inward():
+    """A wire run along the south edge into an edge pin is cut to half its
+    width at DIEAREA (GF180 M2.1 on ripple32); the pass offers the full-width
+    piece on the die's side.  Wires that only touch the edge are left alone."""
+    import numpy as np
+    from pijl_silicon.route.notch import _edge_widenings
+    die = (0, 0, 10000, 10000)
+    run = (4200, 0, 7000, 280)        # 0.28 um M2 centred on y=0, clipped
+    stub = (6440, 0, 7000, 4000)      # a full-width wire down to the pin
+    west = (0, 3000, 115, 5000)       # M1 run on the west edge
+    assert _edge_widenings(np.array([run, stub, west]), die, 560) == \
+        [(4200, 0, 7000, 560), (0, 3000, 560, 5000)]
+
+
 def test_notch_fill_patches_reach_route_geometry():
     from pijl_silicon.route import RoutedNet, _path_geometry
 
