@@ -45,7 +45,7 @@ def _parser() -> argparse.ArgumentParser:
             "design_variants entry, else selected_variant)"))
         if name in {"place", "route"}:
             command.add_argument("--placer", choices=("anneal", "analytic"), default=None,
-                                 help="placement algorithm (default: PIJL_PLACER, else anneal)")
+                                 help="placement algorithm (default: PIJL_PLACER, else analytic)")
         if name == "place":
             command.add_argument("--json", dest="json_output", type=Path,
                                  help="write placement report here (otherwise stdout)")

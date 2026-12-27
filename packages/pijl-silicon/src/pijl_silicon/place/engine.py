@@ -1770,10 +1770,10 @@ def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
           fillers: bool | None = None, **optimizer_options) -> Placement:
     """Place ``netlist``.
 
-    ``placer`` is ``"anneal"`` (the default: random rows + annealing) or
-    ``"analytic"`` (B2B quadratic global placement, Abacus legalization and
-    in-row detailed placement; see :mod:`.analytic`).  ``PIJL_PLACER`` sets
-    the default.  With ``"analytic"``, ``iterations`` (if given) still runs
+    ``placer`` is ``"analytic"`` (the default: B2B quadratic global
+    placement, Abacus legalization and in-row detailed placement; see
+    :mod:`.analytic`) or ``"anneal"`` (random rows + annealing).
+    ``PIJL_PLACER`` sets the default.  With ``"analytic"``, ``iterations`` (if given) still runs
     the annealer afterwards as extra detailed placement.
 
     ``well_taps`` (default: on when ``PIJL_WELL_TAPS=1``) adds the library's
@@ -1796,7 +1796,7 @@ def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
             placed = _insert_fillers(placed, pdk)
         return placed
 
-    placer = placer or os.environ.get("PIJL_PLACER") or "anneal"
+    placer = placer or os.environ.get("PIJL_PLACER") or "analytic"
     if placer not in {"anneal", "analytic"}:
         raise PlacementError("placer must be 'anneal' or 'analytic'")
     if isinstance(utilization, bool) or not isinstance(utilization, (int, float)) \

@@ -58,8 +58,9 @@ def analyze_case(design: str, pdk_name: str, version: str, root: Path | None = N
     source = root / "designs" / design / version / f"{pdk_name}.json"
     netlist = json.loads(source.read_text(encoding="utf-8"))
     pdk = load(pdk_name)
-    initial = place(pdk, netlist, seed=SEED, iterations=0)
-    final = place(pdk, netlist, seed=SEED, iterations=ITERATIONS)
+    # The recorded bounds are for the annealing placer.
+    initial = place(pdk, netlist, seed=SEED, iterations=0, placer="anneal")
+    final = place(pdk, netlist, seed=SEED, iterations=ITERATIONS, placer="anneal")
     if not 1 <= len(initial.cells) <= 2:
         raise ValueError("this exhaustive proof is intentionally bounded to one/two cells")
     initial_values = _values(initial)

@@ -268,7 +268,7 @@ def test_real_routed_wrapper_multipdk_public_ports_and_rc(tmp_path, family, expe
     defio = importlib.import_module("pijl_silicon.io.def")
     source = Path(__file__).parents[1] / "designs/inverter/v1/generic.json"
     process = pdk.load(family)
-    placed = defio.parse(text(place(process, json.loads(source.read_text()))))
+    placed = defio.parse(text(place(process, json.loads(source.read_text()), placer="anneal")))
     routed = route_file(placed, process, gds_output=tmp_path / "routed.gds")
     # Historical two-signal expectation becomes four with the two real,
     # explicitly routed hierarchical supply nets introduced by 8c98089488.
@@ -584,7 +584,7 @@ def test_real_gf180_routed_inverter_devices_connectivity_and_rc(tmp_path):
     design_path = Path(__file__).resolve().parents[1] / "designs/inverter/v1/generic.json"
     design = json.loads(design_path.read_text(encoding="utf-8"))
     def_io = importlib.import_module("pijl_silicon.io.def")
-    document = def_io.parse(def_text(place(process, design)))
+    document = def_io.parse(def_text(place(process, design, placer="anneal")))
     routed = route_file(document, process, def_output=tmp_path / "inverter.def",
                         json_output=tmp_path / "route.json",
                         gds_output=tmp_path / "inverter.gds")
@@ -687,7 +687,7 @@ def test_real_sky130_routed_inverter_devices_vias_and_rc(tmp_path):
     design_path = Path(__file__).resolve().parents[1] / "designs/inverter/v1/generic.json"
     design = json.loads(design_path.read_text(encoding="utf-8"))
     def_io = importlib.import_module("pijl_silicon.io.def")
-    document = def_io.parse(def_text(place(process, design, seed=0)))
+    document = def_io.parse(def_text(place(process, design, seed=0, placer="anneal")))
     routed = route_file(document, process, seed=0,
                         def_output=tmp_path / "inverter.def",
                         json_output=tmp_path / "route.json",
@@ -994,7 +994,7 @@ def test_real_sky130_routed_nand2_keeps_both_gate_nets_separate(tmp_path):
     design_path = Path(__file__).resolve().parents[1] / "designs/nand2/v3/sky130.json"
     design = json.loads(design_path.read_text(encoding="utf-8"))
     def_io = importlib.import_module("pijl_silicon.io.def")
-    document = def_io.parse(def_text(place(process, design, seed=0)))
+    document = def_io.parse(def_text(place(process, design, seed=0, placer="anneal")))
     routed = route_file(document, process, seed=0,
                         def_output=tmp_path / "nand2.def",
                         json_output=tmp_path / "route.json",
@@ -1354,7 +1354,7 @@ def test_real_gf180_routed_seed0_inverter_exact_artifact_regression(tmp_path):
     source = Path(__file__).parents[1] / "designs/inverter/v1/generic.json"
     process = pdk.load("gf180mcu")
     placed = defio.parse(def_text(place(process, json.loads(source.read_text()),
-                                       seed=0, iterations=0)))
+                                       seed=0, iterations=0, placer="anneal")))
     routed = route_file(placed, process, gds_output=tmp_path / "inverter.gds", seed=0)
     # Old exact hash f996b402d002ed9dfb5bc38d55a3c4fe2c82319ca576f9851c098727a9c14387
     # predates explicit hierarchical VDD/VSS routing in 8c98089488; preserve
@@ -1857,7 +1857,7 @@ def test_real_sky130_routed_supply_met1_composite_source_planes(tmp_path):
     process = pdk.load("sky130")
     design = json.loads(Path("designs/inverter/v1/generic.json").read_text())
     defio = importlib.import_module("pijl_silicon.io.def")
-    document = defio.parse(def_text(place(process, design, seed=0, iterations=0)))
+    document = defio.parse(def_text(place(process, design, seed=0, iterations=0, placer="anneal")))
     source = tmp_path / "inverter.gds"
     routed = route_file(document, process, seed=0, gds_output=source)
     assert [(pin.net, pin.layer, pin.box) for pin in routed.physical_pins
@@ -1899,7 +1899,7 @@ def test_real_sky130_routed_supply_met1_composite_source_planes(tmp_path):
     # Its exact LEF centre still has one LI region, one MCON cut and the PIN.
     nand2_design = json.loads(Path("designs/nand2/v3/sky130.json").read_text())
     nand2_document = defio.parse(def_text(place(process, nand2_design,
-                                                seed=0, iterations=0)))
+                                                seed=0, iterations=0, placer="anneal")))
     nand2_source = tmp_path / "nand2.gds"
     nand2_routed = route_file(nand2_document, process, seed=0,
                               gds_output=nand2_source)
