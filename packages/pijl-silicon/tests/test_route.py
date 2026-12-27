@@ -2028,3 +2028,31 @@ def test_negotiated_source_access_reaches_iteration_and_final_gate_pin_access(mo
     assert route_calls[-1]["only_net"] is None
     assert route_calls[-1]["final_candidates"] is not None
     assert pin_calls and all(flag is True for flag in pin_calls)
+
+
+def test_wrong_way_cost_moves_a_long_north_south_run_to_the_vertical_layer(monkeypatch):
+    """A north-south run on horizontal Metal1 costs extra with the charge on.
+
+    Free, the 10 um run stays on Metal1 between two Metal1 terminals.  At
+    PIJL_WRONG_WAY=2 it costs three times its length there, so the route
+    takes two vias and runs on vertical Metal2 instead.
+    """
+    from pijl_silicon.route import ViaGeometry
+    from pijl_silicon.route import grid
+
+    layers = (RoutingLayer("Metal1", 0, "HORIZONTAL", 0.56, 0, 0.23, 0.23),
+              RoutingLayer("Metal2", 1, "VERTICAL", 0.56, 0, 0.28, 0.28))
+    vias = {(0, 1): ViaGeometry("via1", "Metal1", "Metal2", "Via1", (
+        ("Metal1", (-0.18, -0.13, 0.18, 0.13)),
+        ("Metal2", (-0.13, -0.18, 0.13, 0.18)),
+        ("Via1", (-0.13, -0.13, 0.13, 0.13))))}
+    start, end = Point(0, 2800, 1120), Point(0, 2800, 11200)
+    die = (0, 0, 5600, 12320)
+
+    monkeypatch.setattr(grid, "WRONG_WAY_COST", 0.0)
+    assert route_two(start, end, layers, vias, 1000, die, {}, net="n") == [start, end]
+
+    monkeypatch.setattr(grid, "WRONG_WAY_COST", 2.0)
+    path = route_two(start, end, layers, vias, 1000, die, {}, net="n")
+    assert path[0] == start and path[-1] == end
+    assert [p.layer for p in path] == [0, 1, 1, 0]

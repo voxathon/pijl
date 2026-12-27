@@ -6,6 +6,7 @@ exception for every shape on a pin's layer.
 """
 from __future__ import annotations
 import heapq
+import os
 import bisect
 from math import ceil, floor
 import numpy as np
@@ -119,6 +120,15 @@ def overlap(a, b):
 
 def _point(value):
     return (value.layer, value.x, value.y) if hasattr(value, "layer") else value
+
+
+# Extra cost per unit length of wire run against its layer's preferred
+# direction (an east-west run on a north-south layer, or the reverse), as a
+# multiple of the run's length.  Without it a jog on the wrong layer costs the
+# same as a run on the right one, so a dense design crowds the lower layers
+# with wrong-way wires and leaves the upper ones unused.  Opt-in:
+# PIJL_WRONG_WAY=2 is what ripple32 on gf180mcuD needed.
+WRONG_WAY_COST = float(os.environ.get("PIJL_WRONG_WAY", "0"))
 
 
 def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=None,
@@ -584,6 +594,8 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
                 if edge_penalty is None:
                     continue
                 extra = abs(q[1] - x) + abs(q[2] - y) + edge_penalty
+                if WRONG_WAY_COST and (q[2] == y) != (layers[layer].direction == "HORIZONTAL"):
+                    extra += round(WRONG_WAY_COST * (abs(q[1] - x) + abs(q[2] - y)))
                 if negotiated and hasattr(soft_costs, "path_cost"):
                     extra += soft_costs.path_cost(p, q)
             else:
