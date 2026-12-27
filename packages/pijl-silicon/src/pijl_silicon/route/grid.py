@@ -247,6 +247,15 @@ EDGE_RUN_COST_PITCHES = 100
 NEGOTIATED_EDGE_RUN_COST_PITCHES = 1
 
 
+# Extra cost per unit length of wire run against its layer's preferred
+# direction (an east-west run on a north-south layer, or the reverse), as a
+# multiple of the run's length.  Without it a jog on the wrong layer costs the
+# same as a run on the right one, so a dense design crowds the lower layers
+# with wrong-way wires and leaves the upper ones unused.  Opt-in:
+# PIJL_WRONG_WAY=2 is what ripple32 on gf180mcuD needed.
+WRONG_WAY_COST = float(os.environ.get("PIJL_WRONG_WAY", "0"))
+
+
 def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=None,
               soft_costs=None, negotiated=False, _cache=None, region=None,
               edge_runs=True):
@@ -1142,6 +1151,8 @@ def _route_access_search(starts, targets, layers, vias, unit, die, blockers, acc
                 if edge_penalty is None:
                     continue
                 extra = abs(q[1] - x) + abs(q[2] - y) + edge_penalty
+                if WRONG_WAY_COST and (q[2] == y) != (layers[layer].direction == "HORIZONTAL"):
+                    extra += round(WRONG_WAY_COST * (abs(q[1] - x) + abs(q[2] - y)))
                 if guide is not None:
                     extra += guide.edge_cost(layer, layers[layer].direction == "HORIZONTAL", p, q)
                 if negotiated and hasattr(soft_costs, "path_cost"):
