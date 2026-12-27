@@ -391,7 +391,11 @@ def _pins(pdk, netlist, die, rows, site_width, site_height, cells=(), spread=Fal
     y_values = []
     y = _first_track(y0, pitch, offset)
     while y <= y1:
-        y_values.append(y)
+        # A track on the die's south or north edge puts the pin on a die
+        # corner: every wire into it then runs along an edge (cut to half
+        # width), so a router that bans edge runs cannot reach it at all.
+        if y0 < y < y1:
+            y_values.append(y)
         y += pitch
     capacity = len(y_values)
     ins_count = sum(width for _, width in ins)

@@ -1864,3 +1864,22 @@ def test_gf180_tapped_gds_labels_no_body_ports(tmp_path):
             assert not top & {"VNW", "VPW"}
         else:
             assert {"VNW", "VPW"} <= top
+
+
+def test_spread_ports_stay_off_the_die_corners():
+    """A port on a die corner can only be reached by a wire along the die edge.
+
+    The south and north boundary tracks put a west or east port on a corner.
+    Spread over the whole side, ripple32's buses used to land there.
+    """
+    from pijl_silicon.place.engine import _pins, initial_placement
+
+    pdk = load("gf180mcu")
+    netlist = json.loads((ROOT / "designs/ripple_adder_32/v2/gf180mcu.json").read_text())
+    base = initial_placement(netlist, pdk, seed=23)
+    x0, y0, x1, y1 = base.die_area
+    for spread in (False, True):
+        pins = _pins(pdk, netlist, base.die_area, base.rows, base.site_width,
+                     base.site_height, base.cells, spread=spread)
+        assert pins
+        assert all(y0 < pin["y"] < y1 for pin in pins), spread
