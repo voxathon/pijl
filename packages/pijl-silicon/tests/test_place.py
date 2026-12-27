@@ -403,7 +403,18 @@ def test_optimizer_history_is_best_so_far_and_final_is_legal():
               if not entry.get("final_legalized")]
     assert scores == sorted(scores, reverse=True)
     assert scores[-1] < scores[0]
-    assert result.metrics["hpwl_2x_dbu"] == scores[-1]
+    final = result.history[-1]
+    if "port_escape_repair" in final:
+        # The port-escape repair runs after annealing: it moves pins whose
+        # escape the final cells block, which can lengthen the wiring.  Its
+        # history entry records the moved pins and the repaired wire length.
+        # On this placement it moves 9 boxed-in pins (5,465,600 -> 5,750,080).
+        assert final["port_escape_repair"]
+        moved = {name: new for name, _old, new in final["port_escape_repair"]}
+        assert {p["name"]: p["y"] for p in result.pins if p["name"] in moved} == moved
+        assert result.metrics["hpwl_2x_dbu"] == final["hpwl_2x_dbu"]
+    else:
+        assert result.metrics["hpwl_2x_dbu"] == scores[-1]
     assert result.metrics["validity"]["valid"]
 
 

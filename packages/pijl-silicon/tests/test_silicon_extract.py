@@ -1316,9 +1316,12 @@ def test_real_gf180_routed_seed23_nand2_via1_connects_child_pin_labels(tmp_path)
     # source connectivity, so the deterministic artifact hash necessarily moved.
     # fc58de10bccba749f53c1b4956e64c18059e05fb3c318f584828da2115fa9178 predates
     # same-net notch fill (route/notch.py), which adds fill rectangles.
+    # ceb55ce3e2118965cba8479847e87006417abb4a87477bd8e3aa36ab76b0233d predates
+    # the router changes merged in PR #64 (edge-run ban, via variants, reverse
+    # search, min-area growth); the new route has no same-net notch to fill.
     assert hashlib.sha256((tmp_path / "routed.gds").read_bytes()).hexdigest() == (
-        "ceb55ce3e2118965cba8479847e87006417abb4a87477bd8e3aa36ab76b0233d")
-    assert routed.metrics.get("notch_fills", 0) > 0
+        "8d78ba0c7ad666a51ecd68a9bcc69f304d863abeaafee65fab88206261e97346")
+    assert routed.metrics.get("notch_fills", 0) == 0
 
     result = extract(tmp_path / "routed.gds", process, top=routed.document.design)
     assert [(d.model, d.terminals) for d in result.devices] == [
