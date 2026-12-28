@@ -445,6 +445,37 @@ def _candidate(net, points, via_defs, layers):
 STATIC_CLEAR_CACHE_LIMIT = 200_000
 
 
+def warm_state(doc, pdk, hard, seed, layers, via_defs, unit, die, *, power_grid=False):
+    """A ``negotiate`` resume state that starts from a hard route.
+
+    Round 1 keeps every net the hard route placed and rebuilds only the ones
+    it left unrouted (``hard.metrics["unrouted"]``), with the placed nets
+    priced as soft geometry.  Later rounds rebuild the nets in conflict, as
+    after any other round.
+    """
+    from . import _path_geometry, _supply_net_names
+    axes = _track_axes(layers, unit, die)
+    fixed = _supply_net_names(doc, pdk) if power_grid else frozenset()
+    routes = {net.name: net for net in hard.nets if net.name not in fixed}
+    previous = {name: list(_path_geometry(net, layers, via_defs, unit, die))
+                for name, net in routes.items()}
+    resources = {name: path_resources(net.points, axes) for name, net in routes.items()}
+    return {
+        "format": 1,
+        "identity": (doc.design, seed, unit, tuple(die), tuple(axes)),
+        "next_iteration": 1,
+        "history": {},
+        "report": [],
+        "physical_counts": {},
+        "present_factor": 1.0,
+        "previous": previous,
+        "previous_resources": dict(resources),
+        "retained_resources": dict(resources),
+        "previous_routes": routes,
+        "congested": set(hard.metrics.get("unrouted", ())),
+    }
+
+
 def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
               reporter=None, history_factor=3.0, present_growth=1.4,
               physical_history_limit=None, resume_state=None,

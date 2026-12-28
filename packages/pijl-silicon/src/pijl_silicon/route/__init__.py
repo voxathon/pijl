@@ -1410,7 +1410,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 only_net: str | None = None, source_track_access: bool = False,
                 final_candidates: Sequence[RoutedNet] | None = None,
                 global_route: bool = False, global_only: bool = False,
-                power_grid: bool | None = None,
+                power_grid: bool | None = None, allow_unrouted: bool | None = None,
                 ) -> RouteResult:
     """Route placed DEF on real LEF tracks, pins, OBS and fixed vias.
 
@@ -1708,7 +1708,9 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     # Without a global route the queue is exactly the historical net order.
     queue = [net for net in ordered_nets if net.name not in pdn_names]
     progress_every = int(os.environ.get("PIJL_ROUTE_PROGRESS", "0") or 0)
-    allow_unrouted = corridors is not None and os.environ.get("PIJL_ALLOW_UNROUTED") == "1"
+    if allow_unrouted is None:
+        allow_unrouted = os.environ.get("PIJL_ALLOW_UNROUTED") == "1"
+    allow_unrouted = corridors is not None and allow_unrouted
     unrouted: list[str] = []
     # Corridor-mode A* budgets (settled vertices): a branch that cannot reach
     # its target otherwise floods its whole region, the die last of all,
@@ -1739,7 +1741,10 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     committed: dict[str, tuple[RoutedNet, list, int, int]] = {}
     rip_counts: dict[str, int] = {}
     rip_events = 0
-    rip_budget = max(20, 2 * len(ordered_nets))
+    # PIJL_RIP_BUDGET caps the local rip-ups of one hard pass.  The end-game
+    # (PIJL_ENDGAME) sets it low: its negotiation, not more rip-ups, settles
+    # the last nets.
+    rip_budget = int(os.environ.get("PIJL_RIP_BUDGET") or max(20, 2 * len(ordered_nets)))
     full_root_nets: set[str] = set()
     by_net = None
     rip_requests: dict[str, int] = {}
@@ -2096,7 +2101,8 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
             if soft_costs is not None:
                 soft_nets.discard(net.name)
             elif (corridors is not None and _NEGOTIATE and negotiation_costs is None
-                    and soft_tries.get(net.name, 0) < _NEG_TRIES and shape_net):
+                    and soft_tries.get(net.name, 0) < _NEG_TRIES and shape_net
+                    and rip_events < rip_budget):
                 # Search again with the routed nets priced, not blocked.
                 soft_tries[net.name] = soft_tries.get(net.name, 0) + 1
                 soft_nets.add(net.name)
@@ -2124,7 +2130,11 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                     print(f"ROUTE_RIP {net.name} {' '.join(victims)}", file=sys.stderr, flush=True)
                 _slow(net.name, f"ripped {len(victims)}")
                 continue
-            if fast_failed:
+            if fast_failed and not (allow_unrouted and rip_events >= rip_budget):
+                # Once the rip-up budget is spent in a pass that may leave
+                # nets unrouted, a failed net is left for the end-game
+                # negotiation at once: trying every other root of a 65-pin
+                # net cost RV32E up to 6 minutes per net.
                 full_root_nets.add(net.name)
                 queue.insert(0, net)
                 _slow(net.name, "retry with every root")
@@ -2362,6 +2372,39 @@ def _edge_mode():
     return EDGE_RUNS.get()
 
 
+def _route_endgame(placed, pdk, *, seed, iterations, reporter, power_grid):
+    """Hard corridor route, then negotiate only what it left unrouted.
+
+    The local rip-up of the hard pass goes in circles when several big nets
+    fight over one crowded strip (RV32E's west edge).  Here the hard pass
+    keeps going past a net it can't place, and the negotiation starts from
+    its result: every routed net keeps its geometry, the unrouted ones are
+    routed with the others priced, and each later round rebuilds only the
+    nets in a conflict.  ``PIJL_ENDGAME_HARD`` saves the hard result (pickle)
+    so that a stopped run can restart from it.
+    """
+    import pickle
+    from pathlib import Path
+    doc = placed if isinstance(placed, def_io.DEFDocument) else def_io.read(placed)
+    layers = _layer_models(pdk)
+    from .supplies import explicit_supply_nets
+    doc = explicit_supply_nets(doc, _macro_geometry(pdk), layers)
+    saved = os.environ.get("PIJL_ENDGAME_HARD")
+    if saved and Path(saved).exists():
+        with Path(saved).open("rb") as stream:
+            hard = pickle.load(stream)
+    else:
+        hard = _route_once(doc, pdk, seed=seed, global_route=True, power_grid=power_grid,
+                           allow_unrouted=True)
+        if saved:
+            with Path(saved).open("wb") as stream:
+                pickle.dump(hard, stream)
+    if not hard.metrics.get("unrouted"):
+        return hard
+    return _route_negotiated(doc, pdk, seed, iterations, reporter, global_route=True,
+                             power_grid=power_grid, warm=hard)
+
+
 def _route_flow(placed, pdk, *, seed: int = 0, negotiated: bool = False,
                 negotiated_force: bool = False, negotiated_iterations: int = 30,
                 negotiation_reporter=None, global_route: bool | None = None,
@@ -2371,6 +2414,11 @@ def _route_flow(placed, pdk, *, seed: int = 0, negotiated: bool = False,
     if power_grid is None:
         power_grid = os.environ.get("PIJL_POWER_GRID") == "1"
     from .notch import fill_notches
+    if global_route and os.environ.get("PIJL_ENDGAME") == "1":
+        return fill_notches(_route_endgame(placed, pdk, seed=seed,
+                                           iterations=negotiated_iterations,
+                                           reporter=negotiation_reporter,
+                                           power_grid=power_grid), pdk)
     if power_grid:
         # Supplies are pre-routed as a power grid (see .pdn).  If the signal
         # nets then conflict, they negotiate against that fixed grid.
@@ -2420,8 +2468,8 @@ def _negotiation_eligible(message: str) -> bool:
 
 
 def _route_negotiated(placed, pdk, seed, iterations, reporter, *, global_route=False,
-                      power_grid=False):
-    from .negotiate import negotiate
+                      power_grid=False, warm=None):
+    from .negotiate import negotiate, warm_state
     doc = placed if isinstance(placed, def_io.DEFDocument) else def_io.read(placed)
     layers = _layer_models(pdk)
     from .supplies import explicit_supply_nets, reject_supply_shorts
@@ -2435,6 +2483,12 @@ def _route_negotiated(placed, pdk, seed, iterations, reporter, *, global_route=F
         from pathlib import Path
         with Path(resume_path).open("rb") as stream:
             resume_state = pickle.load(stream)
+    elif warm is not None:
+        # Start from a hard route: its routed nets stay as they are and only
+        # its unrouted nets are rebuilt in the first round.
+        resume_state = warm_state(doc, pdk, warm, seed, layers, _via_models(pdk, layers),
+                                  doc.units_per_micron, tuple(doc.die_area),
+                                  power_grid=power_grid)
     result = negotiate(doc, pdk, seed, layers, _via_models(pdk, layers),
                        doc.units_per_micron, tuple(doc.die_area),
                        max_iterations=iterations, reporter=reporter,
