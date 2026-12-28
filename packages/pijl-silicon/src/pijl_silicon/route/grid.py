@@ -279,21 +279,28 @@ REVERSE_SEARCH = __import__("os").environ.get("PIJL_REVERSE_SEARCH", "1") != "0"
 def route_access(starts, targets, *args, max_expansions=None, anchors=None, **kwargs):
     """One shared deterministic A* from every source to every target access.
 
-    See :func:`_route_access_search`.  If no route exists from the sources
-    and the search had no expansion budget, the same search is run from the
-    targets back to the sources; its path is returned reversed, with the
-    chosen source and target in the caller's order.  A search that succeeds
-    the first time is returned unchanged.
+    See :func:`_route_access_search`.  If the search runs out of states
+    without reaching a target (not out of budget), the same search is run
+    from the targets back to the sources, with the same budget; its path is
+    returned reversed, with the chosen source and target in the caller's
+    order.  A search that succeeds the first time is returned unchanged.
+
+    The budgeted case matters on RV32E: a flip-flop's D pin has one access
+    point that the forward search can't enter with any via master it picks
+    on the way, while the search out of it succeeds at once.  Every register
+    hold loop (Q back to D) used to exhaust its corridor first, 2 to 4 s per
+    branch.
     """
     try:
         return _route_access_search(starts, targets, *args, max_expansions=max_expansions,
                                     anchors=anchors, **kwargs)
     except ValueError as error:
-        if (not REVERSE_SEARCH or max_expansions is not None
+        if (not REVERSE_SEARCH
                 or not str(error).startswith("no obstruction-free route")):
             raise
         try:
-            path, start, goal = _route_access_search(targets, starts, *args, **kwargs)
+            path, start, goal = _route_access_search(targets, starts, *args,
+                                                     max_expansions=max_expansions, **kwargs)
         except ValueError:
             raise error from None
         points = list(reversed(path))
