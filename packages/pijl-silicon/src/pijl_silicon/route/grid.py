@@ -158,6 +158,22 @@ class _ObstacleIndex:
         return [self._items[int(i)][1] for i in np.flatnonzero(relevant)]
 
 
+
+class _LazyIndices(dict):
+    """``{layer: _ObstacleIndex}`` for ``layers``, each built on first lookup."""
+
+    def __init__(self, make, layers):
+        super().__init__()
+        self._make = make
+        self._layers = set(layers)
+
+    def __missing__(self, layer):
+        if layer not in self._layers:
+            raise KeyError(layer)
+        index = self[layer] = self._make(layer)
+        return index
+
+
 def _mark(along, across, a0, a1, c0, c1):
     """Blocked flags for one-track edges: ``out[t, i]`` is True when some
     rectangle (open intervals ``(a0, a1)`` along, ``(c0, c1)`` across) meets
@@ -274,6 +290,10 @@ def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=N
 # with the wire already known, so a route that exists one way is not
 # reported missing.
 REVERSE_SEARCH = __import__("os").environ.get("PIJL_REVERSE_SEARCH", "1") != "0"
+
+# Tests set this to a list: every search then appends (settled vertices,
+# popped target's cost or None), from the Python loop or the native one.
+SEARCH_STATS = None
 
 
 def route_access(starts, targets, *args, max_expansions=None, anchors=None, **kwargs):
@@ -413,10 +433,10 @@ def _route_access_search(starts, targets, layers, vias, unit, die, blockers, acc
     # never leak through the static cache.  ``net`` is part of the key even
     # though negotiation's static geometry currently has no owner.
     if _cache is None:
-        obstacle_indices = {
-            layer: _ObstacleIndex(list(blockers.get(layer, ())))
-            for layer in coords
-        }
+        # Built on first use: the native search (see _native.py) never needs
+        # them, and the Python loop builds exactly the same indices as before.
+        obstacle_indices = _LazyIndices(
+            lambda layer: _ObstacleIndex(list(blockers.get(layer, ()))), coords)
         dynamic_indices = None
     else:
         obstacle_indices = _cache.get("indices")
@@ -1008,6 +1028,138 @@ def _route_access_search(starts, targets, layers, vias, unit, die, blockers, acc
     def lower_bound(p):
         return min(abs(p[1] - q[1]) + abs(p[2] - q[2]) for q in targets) * min(
             model.width for model in layers)
+    def _finish(p):
+        end = p
+        goal = p
+        out = []
+        while p is not None:
+            out.append(p)
+            p = parent[p]
+        result = out[::-1]
+        # A terminal on a higher layer may have been reached through a
+        # lower-layer access, which is not an A* parent vertex.  If the
+        # first higher-layer segment is followed immediately by a via,
+        # its via pad and the terminal's implicit access can form a
+        # concave same-metal notch.  Exchange only these two Manhattan
+        # legs; the other bend is terminal-aligned and has identical
+        # length/vias.  Keep A*'s actual foreign-obstacle and via checks:
+        # this is geometry repair, not a permission to cross blockers.
+        # A* may retain a redundant one-track vertex before a via.  It
+        # hides the terminal/bend/via pattern from the repair below, so
+        # first remove only strictly collinear same-layer points.  This
+        # changes no centreline, via, terminal, or obstacle decision.
+        compact = []
+        for point in result:
+            compact.append(point)
+            while len(compact) >= 3:
+                a, b, c = compact[-3:]
+                if (a[0] == b[0] == c[0]
+                        and ((a[1] == b[1] == c[1])
+                             or (a[2] == b[2] == c[2]))):
+                    compact.pop(-2)
+                else:
+                    break
+        result = compact
+        for i, q in enumerate(result):
+            if i + 3 >= len(result):
+                continue
+            bend, via = result[i + 1], result[i + 2]
+            if ((i != 0 and q != start)
+                    or bend[0] != q[0]
+                    or result[i + 3][0] == q[0]):
+                continue
+            if q[2] != bend[2] and q[1] == bend[1]:
+                alternative = (q[0], via[1], q[2])
+            elif q[1] != bend[1] and q[2] == bend[2]:
+                alternative = (q[0], q[1], via[2])
+            else:
+                continue
+            first = (q, alternative)
+            second = (alternative, via)
+            if (alternative != q and alternative != via
+                    and edge_clear(*first) is not None and edge_clear(*second) is not None
+                    and via_clear(via, result[i + 3], path_vias[bend]) is not None
+                    # At a source terminal, check both vias introduced
+                    # by this bend exchange.  Pure wire bends retain
+                    # the original construction and its legal controls.
+                    and (not any(getattr(ob, "net", None) == net
+                                 for shapes in blockers.values() for ob in shapes)
+                         or via_clear(alternative, via, path_vias[bend]) is not None)
+                    and all(edge_clear(a, b) is not None for a, b in zip(result[i + 3:], result[i + 4:]) if a[0] == b[0])):
+                result[i + 1] = alternative
+            break
+        if negotiated and __import__("os").environ.get("PIJL_ASTAR_LEDGER"):
+            print("ASTAR_SUCCESS", {"net": net, "starts": len(starts),
+                  "targets": len(targets), "expansions": expansions,
+                  "elapsed": __import__("time").monotonic()}, flush=True)
+        # The bend repair above can move a via's neighbours, so choose
+        # each master again along the final path, in path order, with
+        # that path's own earlier via pads.
+        picks = {}
+        prior = ()
+        own_wires = path_wires(result)
+        for k, (a, b) in enumerate(zip(result, result[1:])):
+            if a[0] == b[0]:
+                continue
+            chosen_via = via_choice(a, b, prior)
+            model = chosen_via[1] if chosen_via is not None else vias.get(
+                tuple(sorted((a[0], b[0]))))
+            default = vias.get(tuple(sorted((a[0], b[0]))))
+            if model is not default and model is not None:
+                model = settled_variant(a, b, prior, model, own_wires)
+            picks[(min(a[0], b[0]), a[1], a[2])] = model
+            prior = prior + via_geometry((min(a[0], b[0]), a[1], a[2]), model)
+        return (PickedPath([Point(*v) for v in result], picks),
+                Point(*start), Point(*goal))
+
+
+    if _cache is None and not negotiated and guide is None:
+        from . import _native
+        found = _native.search(
+            starts=starts, targets=targets, anchor_points=anchor_points,
+            terminal_points=terminal_points, xs=coords[layers[0].index][0],
+            ys=coords[layers[0].index][1], layers=layers, vias=vias, unit=unit, die=die,
+            blockers=blockers, access=access, net=net, soft_costs=soft_costs,
+            region=region, max_expansions=max_expansions, edge_runs=edge_runs,
+            wrong_way=WRONG_WAY_COST, edge_price_pitches=EDGE_RUN_COST_PITCHES,
+            variant_cost=_VARIANT_COST, by_name=by_name)
+        if found is not None:
+            status, chain, snapshot, native = found
+            if SEARCH_STATS is not None:
+                SEARCH_STATS.append((native.expansions,
+                                     native.cost if status == _native.FOUND else None))
+            if status == _native.FOUND:
+                parent = dict(zip(chain, chain[1:]))
+                parent[chain[-1]] = None
+                path_vias = snapshot
+                expansions = None
+                # The repair and via choice in _finish ask the finished
+                # native search, which answers exactly as these closures.
+                python_edge_clear, python_via_choice = edge_clear, via_choice
+                python_via_model_clear = via_model_clear
+
+                def edge_clear(a, b):
+                    answer = native.edge(a, b)
+                    return python_edge_clear(a, b) if answer is NotImplemented else answer
+
+                def via_choice(a, b, prior_vias=(), wires=None):
+                    answer = NotImplemented if wires else native.via_choice(a, b, prior_vias)
+                    if answer is NotImplemented:
+                        return python_via_choice(a, b, prior_vias, wires)
+                    return answer
+
+                def via_model_clear(model, a, b, prior_vias):
+                    answer = native.via_model(model, a, b, prior_vias)
+                    if answer is NotImplemented:
+                        return python_via_model_clear(model, a, b, prior_vias)
+                    return answer
+                try:
+                    return _finish(chain[0])
+                finally:
+                    native.close()
+            if status == _native.BUDGET:
+                raise ValueError(f"search budget of {max_expansions} expansions exhausted")
+            raise ValueError(f"no obstruction-free route from {start} to {end}")
     serial = 0
     cost = {source: 0 for source in starts}
     parent = {source: None for source in starts}
@@ -1026,94 +1178,17 @@ def _route_access_search(starts, targets, layers, vias, unit, die, blockers, acc
         seen.add(p)
         expansions += 1
         if max_expansions is not None and expansions > max_expansions:
+            if SEARCH_STATS is not None:
+                SEARCH_STATS.append((expansions, None))
             raise ValueError(f"search budget of {max_expansions} expansions exhausted")
         if negotiated and expansions % 25000 == 0 and __import__("os").environ.get("PIJL_ASTAR_LEDGER"):
             print("ASTAR_PROGRESS", {"net": net, "starts": len(starts),
                   "targets": len(targets), "expansions": expansions,
                   "queue": len(queue), "elapsed": __import__("time").monotonic()}, flush=True)
         if p in targets_set:
-            end = p
-            goal = p
-            out = []
-            while p is not None:
-                out.append(p)
-                p = parent[p]
-            result = out[::-1]
-            # A terminal on a higher layer may have been reached through a
-            # lower-layer access, which is not an A* parent vertex.  If the
-            # first higher-layer segment is followed immediately by a via,
-            # its via pad and the terminal's implicit access can form a
-            # concave same-metal notch.  Exchange only these two Manhattan
-            # legs; the other bend is terminal-aligned and has identical
-            # length/vias.  Keep A*'s actual foreign-obstacle and via checks:
-            # this is geometry repair, not a permission to cross blockers.
-            # A* may retain a redundant one-track vertex before a via.  It
-            # hides the terminal/bend/via pattern from the repair below, so
-            # first remove only strictly collinear same-layer points.  This
-            # changes no centreline, via, terminal, or obstacle decision.
-            compact = []
-            for point in result:
-                compact.append(point)
-                while len(compact) >= 3:
-                    a, b, c = compact[-3:]
-                    if (a[0] == b[0] == c[0]
-                            and ((a[1] == b[1] == c[1])
-                                 or (a[2] == b[2] == c[2]))):
-                        compact.pop(-2)
-                    else:
-                        break
-            result = compact
-            for i, q in enumerate(result):
-                if i + 3 >= len(result):
-                    continue
-                bend, via = result[i + 1], result[i + 2]
-                if ((i != 0 and q != start)
-                        or bend[0] != q[0]
-                        or result[i + 3][0] == q[0]):
-                    continue
-                if q[2] != bend[2] and q[1] == bend[1]:
-                    alternative = (q[0], via[1], q[2])
-                elif q[1] != bend[1] and q[2] == bend[2]:
-                    alternative = (q[0], q[1], via[2])
-                else:
-                    continue
-                first = (q, alternative)
-                second = (alternative, via)
-                if (alternative != q and alternative != via
-                        and edge_clear(*first) is not None and edge_clear(*second) is not None
-                        and via_clear(via, result[i + 3], path_vias[bend]) is not None
-                        # At a source terminal, check both vias introduced
-                        # by this bend exchange.  Pure wire bends retain
-                        # the original construction and its legal controls.
-                        and (not any(getattr(ob, "net", None) == net
-                                     for shapes in blockers.values() for ob in shapes)
-                             or via_clear(alternative, via, path_vias[bend]) is not None)
-                        and all(edge_clear(a, b) is not None for a, b in zip(result[i + 3:], result[i + 4:]) if a[0] == b[0])):
-                    result[i + 1] = alternative
-                break
-            if negotiated and __import__("os").environ.get("PIJL_ASTAR_LEDGER"):
-                print("ASTAR_SUCCESS", {"net": net, "starts": len(starts),
-                      "targets": len(targets), "expansions": expansions,
-                      "elapsed": __import__("time").monotonic()}, flush=True)
-            # The bend repair above can move a via's neighbours, so choose
-            # each master again along the final path, in path order, with
-            # that path's own earlier via pads.
-            picks = {}
-            prior = ()
-            own_wires = path_wires(result)
-            for k, (a, b) in enumerate(zip(result, result[1:])):
-                if a[0] == b[0]:
-                    continue
-                chosen_via = via_choice(a, b, prior)
-                model = chosen_via[1] if chosen_via is not None else vias.get(
-                    tuple(sorted((a[0], b[0]))))
-                default = vias.get(tuple(sorted((a[0], b[0]))))
-                if model is not default and model is not None:
-                    model = settled_variant(a, b, prior, model, own_wires)
-                picks[(min(a[0], b[0]), a[1], a[2])] = model
-                prior = prior + via_geometry((min(a[0], b[0]), a[1], a[2]), model)
-            return (PickedPath([Point(*v) for v in result], picks),
-                    Point(*start), Point(*goal))
+            if SEARCH_STATS is not None:
+                SEARCH_STATS.append((expansions, cost[p]))
+            return _finish(p)
         layer, x, y = p
         xs, ys, xi, yi = coords[layer]
         moves = []
@@ -1194,6 +1269,8 @@ def _route_access_search(starts, targets, layers, vias, unit, die, blockers, acc
                     + abs(q[0] - t[0]) * round(2 * layers[layer].pitch * unit)
                     for t in targets)
                 heapq.heappush(queue, (new + heuristic, heuristic, serial, q))
+    if SEARCH_STATS is not None:
+        SEARCH_STATS.append((expansions, None))
     if negotiated and __import__("os").environ.get("PIJL_ASTAR_LEDGER"):
         print("ASTAR_FAIL", {"net": net, "starts": len(starts),
               "targets": len(targets), "expansions": expansions,
