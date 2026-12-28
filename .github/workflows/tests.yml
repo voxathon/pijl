@@ -30,4 +30,6 @@ jobs:
         run: uv sync --all-extras --all-groups
 
       - name: Run test suite
-        run: PYGLET_HEADLESS=1 PYTHONPATH=src uv run --no-sync python -m pytest -q
+        # PIJL_NATIVE=1: a failed build of the router's native search fails the
+        # run instead of quietly testing only the Python search.
+        run: PIJL_NATIVE=1 PYGLET_HEADLESS=1 PYTHONPATH=src uv run --no-sync python -m pytest -q

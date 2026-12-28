@@ -292,6 +292,54 @@ def _ptr(array):
     return ctypes.c_void_p(array.ctypes.data) if array.size else ctypes.c_void_p(0)
 
 
+def _arrays(starts, targets, anchor_points, terminal_points, xs, ys, layers, vias, unit,
+            die_values, blockers, access, net, soft_costs, budget, edge_mode, region_boxes,
+            corridor, wrong_way, edge_price_pitches, variant_cost, by_name):
+    """The argument arrays of pijl_maze_search, in its order."""
+    nl = len(layers)
+    point_lists = (starts, targets, anchor_points, terminal_points)
+    access_list = list(access)
+    access_layer = np.asarray([l if type(l) is int else -1 for l, _ in access_list],
+                              dtype=np.int64)
+    access_rect = np.asarray([tuple(b)[:4] for _, b in access_list],
+                             dtype=np.float64).reshape(-1, 4)
+    (model_hdr, pad_layer, pad_off, pad_tall, pair_default, masters_off, masters,
+     variant_extra, models, model_index) = _models(vias, layers, unit, by_name, variant_cost)
+    n_models = len(models)
+    item_off, item_raw, item_tr, item_skip, item_priced, item_cost = _items(
+        blockers, nl, net, soft_costs)
+    layer_i = np.asarray([(layer.direction == "HORIZONTAL",
+                           max(0, round(layer.spacing * unit)),
+                           round(2 * layer.pitch * unit),
+                           round(layer.pitch * unit),
+                           round(layer.pitch * unit),
+                           round(layer.offset * unit)) for layer in layers],
+                         dtype=np.int64).reshape(-1)
+    layer_d = np.asarray([max(1, round(layer.width * unit)) / 2 for layer in layers],
+                         dtype=np.float64)
+    points = np.asarray([v for pts in point_lists for p in pts for v in p],
+                        dtype=np.int64)
+    xs_a = np.asarray(xs, dtype=np.int64)
+    ys_a = np.asarray(ys, dtype=np.int64)
+    rboxes = np.asarray(region_boxes, dtype=np.int64).reshape(-1)
+    if corridor is not None:
+        (cx0, cy0, cgx, cgy, cnx, cny), cells = corridor
+    else:
+        cx0 = cy0 = cnx = cny = 0
+        cgx = cgy = 1
+        cells = np.zeros(0, dtype=np.uint8)
+    hdr = np.asarray([nl, len(xs), len(ys), *die_values, edge_mode, budget,
+                      len(starts), len(targets), len(anchor_points), len(terminal_points),
+                      len(access_list), n_models, len(region_boxes), corridor is not None,
+                      cx0, cy0, cgx, cgy, cnx, cny], dtype=np.int64)
+    dhdr = np.asarray([float(wrong_way), float(edge_price_pitches)], dtype=np.float64)
+    arrays = (hdr, dhdr, xs_a, ys_a, layer_i, layer_d, points, item_off, item_raw, item_tr,
+              item_skip, item_priced, item_cost, access_layer, access_rect, model_hdr,
+              pad_layer, pad_off, pad_tall, pair_default, masters_off, masters,
+              variant_extra, rboxes, cells)
+    return arrays, models, model_index
+
+
 def search(*, starts, targets, anchor_points, terminal_points, xs, ys, layers, vias, unit,
            die, blockers, access, net, soft_costs, region, max_expansions, edge_runs,
            wrong_way, edge_price_pitches, variant_cost, by_name):
@@ -346,45 +394,15 @@ def search(*, starts, targets, anchor_points, terminal_points, xs, ys, layers, v
         return None
     edge_mode = 0 if edge_runs is True else (1 if edge_runs == "ban" else 2)
 
-    access_list = list(access)
-    access_layer = np.asarray([l if type(l) is int else -1 for l, _ in access_list],
-                              dtype=np.int64)
-    access_rect = np.asarray([tuple(b)[:4] for _, b in access_list],
-                             dtype=np.float64).reshape(-1, 4)
-    (model_hdr, pad_layer, pad_off, pad_tall, pair_default, masters_off, masters,
-     variant_extra, models, model_index) = _models(vias, layers, unit, by_name, variant_cost)
-    n_models = len(models)
-    item_off, item_raw, item_tr, item_skip, item_priced, item_cost = _items(
-        blockers, nl, net, soft_costs)
-    layer_i = np.asarray([(layer.direction == "HORIZONTAL",
-                           max(0, round(layer.spacing * unit)),
-                           round(2 * layer.pitch * unit),
-                           round(layer.pitch * unit),
-                           round(layer.pitch * unit),
-                           round(layer.offset * unit)) for layer in layers],
-                         dtype=np.int64).reshape(-1)
-    layer_d = np.asarray([max(1, round(layer.width * unit)) / 2 for layer in layers],
-                         dtype=np.float64)
-    points = np.asarray([v for pts in point_lists for p in pts for v in p],
-                        dtype=np.int64)
-    xs_a = np.asarray(xs, dtype=np.int64)
-    ys_a = np.asarray(ys, dtype=np.int64)
-    rboxes = np.asarray(region_boxes, dtype=np.int64).reshape(-1)
-    if corridor is not None:
-        (cx0, cy0, cgx, cgy, cnx, cny), cells = corridor
-    else:
-        cx0 = cy0 = cnx = cny = 0
-        cgx = cgy = 1
-        cells = np.zeros(0, dtype=np.uint8)
-    hdr = np.asarray([nl, len(xs), len(ys), *die_values, edge_mode, budget,
-                      len(starts), len(targets), len(anchor_points), len(terminal_points),
-                      len(access_list), n_models, len(region_boxes), corridor is not None,
-                      cx0, cy0, cgx, cgy, cnx, cny], dtype=np.int64)
-    dhdr = np.asarray([float(wrong_way), float(edge_price_pitches)], dtype=np.float64)
-    arrays = (hdr, dhdr, xs_a, ys_a, layer_i, layer_d, points, item_off, item_raw, item_tr,
-              item_skip, item_priced, item_cost, access_layer, access_rect, model_hdr,
-              pad_layer, pad_off, pad_tall, pair_default, masters_off, masters,
-              variant_extra, rboxes, cells)
+    try:
+        arrays, models, model_index = _arrays(
+            starts, targets, anchor_points, terminal_points, xs, ys, layers, vias, unit,
+            die_values, blockers, access, net, soft_costs, budget, edge_mode, region_boxes,
+            corridor, wrong_way, edge_price_pitches, variant_cost, by_name)
+    except Exception:
+        # Anything these arrays can't hold (odd blocker or via shapes) is left
+        # to the Python loop, which reports it exactly as before.
+        return None
     handle = lib.pijl_maze_search(*(_ptr(a) for a in arrays))
     result = Result(lib, handle, arrays, models, model_index)
     status = lib.pijl_maze_status(handle)
