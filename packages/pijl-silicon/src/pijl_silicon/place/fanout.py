@@ -208,6 +208,21 @@ def _take(free, index, left, width):
     raise ValueError("internal fanout buffer placement error")
 
 
+def strip_buffers(placement, pdk, netlist: dict):
+    """``placement`` without the cells that ``netlist`` itself doesn't have.
+
+    Removes the buffers (and reset inverters) of an earlier buffering, so a
+    placement of a buffered netlist can be buffered again from scratch.
+    """
+    from dataclasses import replace
+    from .engine import _expand_registers, _nets, cells_for
+    expanded = _expand_registers(pdk, netlist)
+    cells = cells_for(pdk, expanded)
+    names = {cell.name for cell in cells}
+    return replace(placement, cells=tuple(p for p in placement.cells if p.cell.name in names),
+                   nets=_nets(expanded, cells, placement.pins))
+
+
 def insert_buffers(placement, pdk, netlist: dict, limit: int):
     """Buffer ``netlist`` by ``placement`` and add the buffers to it in place.
 

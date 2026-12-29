@@ -1811,22 +1811,28 @@ def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
                       fillers=False, fanout=0, **optimizer_options)
         if first is None:
             return None
-        # Every placed cell stays put; only the buffers are added, so each
-        # buffer's group is exactly as local as the placement it came from.
-        # A core with too little free room for them (a tiny design given a
-        # tiny limit) places the buffered netlist afresh instead.
+        from .fanout import buffer_fanout, strip_buffers
+        # The first placement ignored the big nets (the analytic placer
+        # skips nets above max_degree), so their loads sit anywhere.  Place
+        # once more with a first buffering, which pulls each group together,
+        # then regroup by that placement and put the final buffers in free
+        # sites beside their groups, every other cell staying put.  A core
+        # with too little free room for them (a tiny design given a tiny
+        # limit) keeps the second placement and its buffers instead.
+        draft, _ = buffer_fanout(netlist, first, fanout, pdk)
+        second = place(pdk, draft, seed=seed, utilization=utilization,
+                       iterations=iterations, placer=placer,
+                       analytic_options=analytic_options, well_taps=False,
+                       fillers=False, fanout=0, **optimizer_options)
         try:
-            result, buffered, stats = insert_buffers(first, pdk, netlist, fanout)
+            result, buffered, stats = insert_buffers(
+                strip_buffers(second, pdk, netlist), pdk, netlist, fanout)
         except ValueError as error:
             if "no row has room" not in str(error):
                 raise
-            from .fanout import buffer_fanout
             buffered, stats = buffer_fanout(netlist, first, fanout, pdk)
             stats = {**stats, "placed_afresh": True}
-            result = place(pdk, buffered, seed=seed, utilization=utilization,
-                           iterations=iterations, placer=placer,
-                           analytic_options=analytic_options, well_taps=False,
-                           fillers=False, fanout=0, **optimizer_options)
+            result = second
         result = _repair_port_escapes(result, pdk)
         if well_taps:
             result = _repair_port_escapes(_insert_well_taps(result, pdk), pdk)
