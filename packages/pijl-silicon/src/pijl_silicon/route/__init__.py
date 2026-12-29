@@ -1122,6 +1122,13 @@ _NEG_TRIES = 2      # negotiated attempts per net
 # A priced search pays for every crossing it considers, so it settles more
 # vertices than a hard one before reaching its target.
 _NEG_BUDGET = int(os.environ.get("PIJL_NEG_BUDGET", "4"))
+# Settled-vertex budget of one search inside the whole-design negotiation
+# (PIJL_NEGOTIATED_SEARCH_BUDGET; unset means none).  An unbounded priced
+# search across a whole chip settles millions of vertices: RV32E's reset
+# net needed over 10 GB for one.  A search that runs out fails like any
+# other, and the net waits for the next round (PIJL_NEGOTIATION_SKIP_FAILED).
+_NEGOTIATED_SEARCH_BUDGET = (int(os.environ["PIJL_NEGOTIATED_SEARCH_BUDGET"])
+                             if os.environ.get("PIJL_NEGOTIATED_SEARCH_BUDGET") else None)
 
 
 def _scaled(budget, factor):
@@ -2051,6 +2058,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                                 negotiated=True, edge_runs=_edge_mode(),
                                 soft_costs=negotiation_costs.get(net.name),
                                 _cache=routing_cache, region=region,
+                                max_expansions=_NEGOTIATED_SEARCH_BUDGET,
                                 guide=guides.get(net.name) if region is not None else None)
                             picks = getattr(trial, "via_picks", {})
                             trial = list(trial)

@@ -268,11 +268,13 @@ def _items(blockers, nl, net, soft_costs):
             soft = np.zeros(n, dtype=np.uint8)
             cost = np.zeros(n, dtype=np.float64)
             if soft_costs is not None:
+                price = getattr(soft_costs, "native_obstacle_cost", None)
                 for rank, i in enumerate(order.tolist()):
                     row = rows[i]
                     if row[4]:
                         soft[rank] = 1
-                        cost[rank] = soft_costs.get((layer, row[2]), 0)
+                        cost[rank] = (price(layer, tuple(row[2]), row[0]) if price is not None
+                                      else soft_costs.get((layer, row[2]), 0))
             raws.append(raw)
             truncs.append(trunc[order])
             skips.append(skip)
@@ -360,7 +362,8 @@ def search(*, starts, targets, anchor_points, terminal_points, xs, ys, layers, v
     if any(layer.index != i or layer.direction not in ("HORIZONTAL", "VERTICAL")
            for i, layer in enumerate(layers)):
         return None
-    if soft_costs is not None and type(soft_costs) is not dict:
+    if (soft_costs is not None and type(soft_costs) is not dict
+            and not hasattr(soft_costs, "native_obstacle_cost")):
         return None
     if max_expansions is None:
         budget = -1
