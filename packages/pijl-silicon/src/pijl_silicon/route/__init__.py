@@ -1789,7 +1789,98 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         if progress_every and spent > 5.0:
             print(f"ROUTE_SLOW {name} {spent:.1f}s {outcome}", file=sys.stderr, flush=True)
 
+    def block_route(name, path, via_models):
+        """Add a routed net's wire and via rectangles to ``blockers``."""
+        added = []
+        # Index each wire and via rectangle on its actual routing layer.
+        for a, b in zip(path, path[1:]):
+            if a.layer == b.layer and a != b:
+                half = max(1, round(layers[a.layer].width * unit)) / 2
+                shape = RouteBox(
+                    int(round(min(a.x, b.x) - half)), int(round(min(a.y, b.y) - half)),
+                    int(round(max(a.x, b.x) + half)), int(round(max(a.y, b.y) + half)), name)
+                blockers.setdefault(a.layer, []).append(shape)
+                added.append((a.layer, shape))
+        by_name = {layer.name.lower(): layer.index for layer in layers}
+        for via in via_models:
+            model = _via_named(via_defs, via.name)
+            for layer_name, rect in model.rectangles:
+                if layer_name.lower() not in by_name:
+                    continue
+                x0, y0, x1, y1 = rect
+                shape = RouteBox(
+                    via.x + round(x0 * unit), via.y + round(y0 * unit),
+                    via.x + round(x1 * unit), via.y + round(y1 * unit), name)
+                blockers[by_name[layer_name.lower()]].append(shape)
+                added.append((by_name[layer_name.lower()], shape))
+        return added
+
+    # PIJL_ROUTE_CHECKPOINT=<file> (corridor mode): every
+    # PIJL_ROUTE_CHECKPOINT_SECONDS (default 300) the pass saves its routed
+    # nets, queue and repair counters, and a later call with the same file
+    # and the same nets carries on from there, so a stopped machine loses
+    # minutes rather than hours of a long route.
+    checkpoint = os.environ.get("PIJL_ROUTE_CHECKPOINT") if corridors is not None else None
+    checkpoint_every = float(os.environ.get("PIJL_ROUTE_CHECKPOINT_SECONDS") or 300)
+    checkpoint_identity = (doc.design, seed, tuple(sorted(net.name for net in queue)))
+    last_checkpoint = _time.monotonic()
+
+    def save_checkpoint():
+        import pickle
+        state = {"format": 1, "identity": checkpoint_identity,
+                 "routed": [committed[item.name][0] for item in nets if item.name in committed],
+                 "queue": [item.name for item in queue], "unrouted": list(unrouted),
+                 "rip_counts": dict(rip_counts), "rip_events": rip_events,
+                 "full_root_nets": set(full_root_nets), "rip_requests": dict(rip_requests),
+                 "soft_nets": set(soft_nets), "soft_tries": dict(soft_tries),
+                 "pushed": dict(pushed), "neg_stats": dict(neg_stats),
+                 "corridor_counts": dict(corridor_counts)}
+        temporary = checkpoint + ".tmp"
+        with open(temporary, "wb") as stream:
+            pickle.dump(state, stream)
+        os.replace(temporary, checkpoint)
+
+    if checkpoint and os.path.exists(checkpoint):
+        import pickle
+        with open(checkpoint, "rb") as stream:
+            state = pickle.load(stream)
+        if state.get("format") != 1 or state.get("identity") != checkpoint_identity:
+            raise RouteError(f"route checkpoint {checkpoint} is for another design or net set")
+        by_queue_name = {item.name: item for item in queue}
+        for routed in state["routed"]:
+            source = by_queue_name[routed.name]
+            added = block_route(routed.name, routed.points, routed.vias)
+            length = sum(abs(b.x - a.x) + abs(b.y - a.y)
+                         for a, b in zip(routed.points, routed.points[1:]) if a.layer == b.layer)
+            committed[routed.name] = (routed, added, length, len(routed.vias))
+            for _layer, shape in added:
+                shape_net[id(shape)] = routed.name
+            spent = guard_shapes.pop(routed.name, ())
+            buckets.retired.update(id(g) for g in spent)
+            guard_stats["spent"] += len(spent)
+            nets.append(routed)
+            total_length += length
+            total_vias += len(routed.vias)
+            _replace_net(doc, source, list(routed.points), layers, list(routed.vias))
+        queue[:] = [by_queue_name[name] for name in state["queue"]]
+        unrouted[:] = state["unrouted"]
+        rip_counts.update(state["rip_counts"])
+        rip_events = state["rip_events"]
+        full_root_nets.update(state["full_root_nets"])
+        rip_requests.update(state["rip_requests"])
+        soft_nets.update(state["soft_nets"])
+        soft_tries.update(state["soft_tries"])
+        pushed.update(state["pushed"])
+        neg_stats.update(state["neg_stats"])
+        corridor_counts.update(state["corridor_counts"])
+        if progress_every:
+            print(f"ROUTE_RESUMED {len(nets)} nets routed, {len(queue)} queued, "
+                  f"{len(unrouted)} unrouted, rip={rip_events}", file=sys.stderr, flush=True)
+
     while queue:
+        if checkpoint and _time.monotonic() - last_checkpoint >= checkpoint_every:
+            save_checkpoint()
+            last_checkpoint = _time.monotonic()
         net = queue.pop(0)
         net_start = _time.monotonic()
         if net.routed_layers and net.name not in rip_counts:
@@ -2171,28 +2262,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                          for a, b in zip(path, path[1:]) if a.layer == b.layer)
         total_vias += len(via_models)
         total_length += net_length
-        added = []
-        # Index each wire and via rectangle on its actual routing layer.
-        for a, b in zip(path, path[1:]):
-            if a.layer == b.layer and a != b:
-                half = max(1, round(layers[a.layer].width * unit)) / 2
-                shape = RouteBox(
-                    int(round(min(a.x, b.x) - half)), int(round(min(a.y, b.y) - half)),
-                    int(round(max(a.x, b.x) + half)), int(round(max(a.y, b.y) + half)), net.name)
-                blockers.setdefault(a.layer, []).append(shape)
-                added.append((a.layer, shape))
-        by_name = {layer.name.lower(): layer.index for layer in layers}
-        for via in via_models:
-            model = _via_named(via_defs, via.name)
-            for name, rect in model.rectangles:
-                if name.lower() not in by_name:
-                    continue
-                x0, y0, x1, y1 = rect
-                shape = RouteBox(
-                    via.x + round(x0 * unit), via.y + round(y0 * unit),
-                    via.x + round(x1 * unit), via.y + round(y1 * unit), net.name)
-                blockers[by_name[name.lower()]].append(shape)
-                added.append((by_name[name.lower()], shape))
+        added = block_route(net.name, path, via_models)
         if corridors is not None:
             if soft_costs is not None:
                 # The priced search may cross routed nets: rip exactly those.
