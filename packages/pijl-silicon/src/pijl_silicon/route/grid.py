@@ -262,7 +262,6 @@ EDGE_RUNS = __import__("contextvars").ContextVar("pijl_edge_runs", default="ban"
 EDGE_RUN_COST_PITCHES = 100
 NEGOTIATED_EDGE_RUN_COST_PITCHES = 1
 NATIVE_NEGOTIATE = __import__("os").environ.get("PIJL_NATIVE_NEGOTIATE") == "1"
-NEG_CHECK = []
 
 
 # Extra cost per unit length of wire run against its layer's preferred
@@ -1170,12 +1169,9 @@ def _route_access_search(starts, targets, layers, vias, unit, die, blockers, acc
                     return _finish(chain[0])
                 finally:
                     native.close()
-            if native_negotiated and os.environ.get("PIJL_NATIVE_NEG_CHECK") == "1":
-                NEG_CHECK.append([net, status, None])
-            elif status == _native.BUDGET:
+            if status == _native.BUDGET:
                 raise ValueError(f"search budget of {max_expansions} expansions exhausted")
-            else:
-                raise ValueError(f"no obstruction-free route from {start} to {end}")
+            raise ValueError(f"no obstruction-free route from {start} to {end}")
     serial = 0
     cost = {source: 0 for source in starts}
     parent = {source: None for source in starts}
