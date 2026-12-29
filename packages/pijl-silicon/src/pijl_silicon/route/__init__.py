@@ -1820,6 +1820,10 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     # nets, queue and repair counters, and a later call with the same file
     # and the same nets carries on from there, so a stopped machine loses
     # minutes rather than hours of a long route.
+    # PIJL_RETRY_UNROUTED=<rounds> (with allow_unrouted): once the queue is
+    # empty, route the nets given up on again, up to that many rounds.
+    retry_rounds = int(os.environ.get("PIJL_RETRY_UNROUTED") or 0) if allow_unrouted else 0
+    retry_round = 0
     checkpoint = os.environ.get("PIJL_ROUTE_CHECKPOINT") if corridors is not None else None
     checkpoint_every = float(os.environ.get("PIJL_ROUTE_CHECKPOINT_SECONDS") or 300)
     checkpoint_identity = (doc.design, seed, tuple(sorted(net.name for net in queue)))
@@ -1834,7 +1838,8 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                  "full_root_nets": set(full_root_nets), "rip_requests": dict(rip_requests),
                  "soft_nets": set(soft_nets), "soft_tries": dict(soft_tries),
                  "pushed": dict(pushed), "neg_stats": dict(neg_stats),
-                 "corridor_counts": dict(corridor_counts)}
+                 "corridor_counts": dict(corridor_counts), "retry_round": retry_round,
+                 "rip_budget": rip_budget}
         temporary = checkpoint + ".tmp"
         with open(temporary, "wb") as stream:
             pickle.dump(state, stream)
@@ -1873,11 +1878,30 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         pushed.update(state["pushed"])
         neg_stats.update(state["neg_stats"])
         corridor_counts.update(state["corridor_counts"])
+        retry_round = state.get("retry_round", 0)
+        rip_budget = state.get("rip_budget", rip_budget)
         if progress_every:
             print(f"ROUTE_RESUMED {len(nets)} nets routed, {len(queue)} queued, "
                   f"{len(unrouted)} unrouted, rip={rip_events}", file=sys.stderr, flush=True)
 
-    while queue:
+    while queue or (unrouted and retry_round < retry_rounds):
+        if not queue:
+            # Another round for the nets given up on: their history of
+            # pushing others aside (``pushed``) stays, so the next round
+            # prices the crowded nets higher instead of repeating itself.
+            retry_round += 1
+            again = sorted(unrouted)
+            if by_net is None:
+                by_net = {n.name: n for n in ordered_nets}
+            queue[:] = [by_net[name] for name in again]
+            unrouted.clear()
+            for name in again:
+                soft_tries.pop(name, None)
+                full_root_nets.discard(name)
+            rip_budget = rip_events + max(20, 2 * len(again))
+            if progress_every:
+                print(f"ROUTE_RETRY round {retry_round}: {len(again)} nets",
+                      file=sys.stderr, flush=True)
         if checkpoint and _time.monotonic() - last_checkpoint >= checkpoint_every:
             save_checkpoint()
             last_checkpoint = _time.monotonic()
