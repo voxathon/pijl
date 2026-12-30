@@ -318,3 +318,66 @@ def test_soft_index_and_lazy_present_give_the_same_negotiated_routes(synthetic_p
         results[indexed] = sorted((net.name, repr(net)) for net in result.nets)
     assert added
     assert results[True] == results[False]
+
+
+def test_a_negotiation_stopped_mid_round_resumes_from_its_save_to_the_same_routes(
+        synthetic_pdk, monkeypatch, tmp_path):
+    """PIJL_NEGOTIATION_STATE saves partway through a round too; a run stopped
+    there and resumed from the file gives the routes of an unbroken run."""
+    import pickle
+    from pijl_silicon import route as route_pkg
+    doc = defio.parse(placed_def(6, 6, seed=2, max_fanout=3, reach=2))
+    monkeypatch.setenv("PIJL_NATIVE", "1")
+    monkeypatch.setattr(grid, "NATIVE_NEGOTIATE", True)
+
+    def run():
+        result = route(doc, synthetic_pdk, negotiated=True, negotiated_force=True,
+                       negotiated_iterations=8, global_route=True)
+        assert result.metrics["negotiation_history"][-1]["conflict_pairs"] == 0
+        return (sorted((net.name, repr(net)) for net in result.nets),
+                [entry["conflict_pairs"] for entry in result.metrics["negotiation_history"]])
+
+    real = route_pkg._route_once
+    calls = []
+    stop_at = [None]
+
+    class Stop(Exception):
+        pass
+
+    def stopping(*args, **kwargs):
+        if kwargs.get("only_net") is not None:
+            calls.append(kwargs["only_net"])
+            if len(calls) == stop_at[0]:
+                raise Stop
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(route_pkg, "_route_once", stopping)
+    unbroken = run()
+    assert len(unbroken[1]) >= 2 and len(calls) > 4
+    # Stop halfway through the second round, where the occupancy, history
+    # and kept routes all carry over from the first.
+    second = next(i for i, name in enumerate(calls) if name in calls[:i])
+    stop_at[0] = second + (len(calls) - second) // 2 + 1
+    total = len(calls)
+    calls.clear()
+
+    state = tmp_path / "negotiation.pkl"
+    monkeypatch.setenv("PIJL_NEGOTIATION_STATE", str(state))
+    monkeypatch.setenv("PIJL_NEGOTIATION_STATE_SECONDS", "1e-9")
+
+    monkeypatch.setattr(route_pkg, "_route_once", stopping)
+    with pytest.raises(Stop):
+        route(doc, synthetic_pdk, negotiated=True, negotiated_force=True,
+              negotiated_iterations=8, global_route=True)
+    with state.open("rb") as stream:
+        saved = pickle.load(stream)
+    assert saved["next_iteration"] >= 1 and saved["mid_round"]["done"] > 0
+    monkeypatch.setenv("PIJL_NEGOTIATION_RESUME", str(state))
+    finished = stop_at[0] - 1
+    stop_at[0] = None
+    calls.clear()
+    resumed = run()
+    assert resumed[0] == unbroken[0]
+    assert resumed[1] == unbroken[1]
+    # It picked up after the last finished net, without redoing the round.
+    assert len(calls) == total - finished
