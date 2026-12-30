@@ -964,9 +964,16 @@ def _net_view(blockers, net_name, negotiated):
     return {layer: list(values) for layer, values in blockers.items()}
 
 
+class _TreeView(dict):
+    """Per-layer blockers: ``prefix``'s lists, each followed by tree wires.
+    The C++ search's array builder reuses its rows of ``prefix``."""
+    __slots__ = ("prefix",)
+
+
 def _with_tree_wires(net_blockers, tree_sources, layers, unit, net_name):
     """Add the current partial tree's own wires as same-net blockers."""
-    expanded = {layer: list(values) for layer, values in net_blockers.items()}
+    expanded = _TreeView((layer, list(values)) for layer, values in net_blockers.items())
+    expanded.prefix = net_blockers
     for source, prefix in tree_sources.items():
         for a, b in zip(prefix, prefix[1:]):
             if a.layer == b.layer and a != b:

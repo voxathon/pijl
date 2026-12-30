@@ -234,6 +234,44 @@ def _row(obstacle):
     return (obstacle, tuple(raw)[:4], raw, owner(obstacle), bool(getattr(obstacle, "soft", False)))
 
 
+def _layer_rows(obstacles, layer, net, soft_costs, rows_cache, cacheable):
+    """One layer's blocker arrays in list order: (trunc, raw, skip, soft, cost)."""
+    rows = []
+    for obstacle in obstacles:
+        row = rows_cache.get(id(obstacle))
+        if row is None or row[0] is not obstacle:
+            row = _row(obstacle)
+            if type(obstacle) in cacheable:
+                rows_cache[id(obstacle)] = row
+        rows.append(row)
+    n = len(rows)
+    fours = [row[1] for row in rows]
+    trunc = np.asarray(fours, dtype=np.int64).reshape(-1, 4)
+    raw = np.asarray(fours, dtype=np.float64).reshape(-1, 4)
+    if net is None:
+        skip = np.zeros(n, dtype=np.uint8)
+    else:
+        owners = np.empty(n, dtype=object)
+        owners[:] = [row[3] for row in rows]
+        skip = (owners == net).astype(np.uint8)
+    soft = np.zeros(n, dtype=np.uint8)
+    cost = np.zeros(n, dtype=np.float64)
+    if soft_costs is not None:
+        price = getattr(soft_costs, "native_obstacle_cost", None)
+        for i, row in enumerate(rows):
+            if row[4]:
+                soft[i] = 1
+                cost[i] = (price(layer, tuple(row[2]), row[0]) if price is not None
+                           else soft_costs.get((layer, row[2]), 0))
+    return trunc, raw, skip, soft, cost
+
+
+# A negotiated net's searches all see one fixed obstacle view plus its own
+# growing tree (route._with_tree_wires marks that view as ``prefix``): its
+# rows are built once per net, not once per pin.
+_PREFIX: dict = {}
+
+
 def _items(blockers, nl, net, soft_costs):
     """Per-layer blocker arrays in _ObstacleIndex order."""
     from . import RouteBox
@@ -241,45 +279,37 @@ def _items(blockers, nl, net, soft_costs):
     rows_cache = _ROWS
     if len(rows_cache) > _ROWS_LIMIT:
         rows_cache.clear()
+    prefix = getattr(blockers, "prefix", None)
     offsets = [0]
     raws, truncs, skips, priced, costs = [], [], [], [], []
     for layer in range(nl):
         obstacles = blockers.get(layer, ())
-        rows = []
-        for obstacle in obstacles:
-            row = rows_cache.get(id(obstacle))
-            if row is None or row[0] is not obstacle:
-                row = _row(obstacle)
-                if type(obstacle) in cacheable:
-                    rows_cache[id(obstacle)] = row
-            rows.append(row)
-        n = len(rows)
+        n = len(obstacles)
         if n:
-            fours = [row[1] for row in rows]
-            trunc = np.asarray(fours, dtype=np.int64).reshape(-1, 4)
+            parts = None
+            if prefix is not None:
+                head = prefix.get(layer, ())
+                key = (id(prefix), layer, len(head), net, id(soft_costs))
+                cached = _PREFIX.get(key)
+                if cached is None or cached[0] is not prefix or cached[1] is not soft_costs:
+                    if len(_PREFIX) > 24:
+                        _PREFIX.clear()
+                    cached = (prefix, soft_costs, _layer_rows(
+                        head, layer, net, soft_costs, rows_cache, cacheable))
+                    _PREFIX[key] = cached
+                if len(head) <= n:
+                    tail = _layer_rows(obstacles[len(head):], layer, net, soft_costs,
+                                       rows_cache, cacheable)
+                    parts = tuple(np.concatenate((a, b)) for a, b in zip(cached[2], tail))
+            if parts is None:
+                parts = _layer_rows(obstacles, layer, net, soft_costs, rows_cache, cacheable)
+            trunc, raw, skip, soft, cost = parts
             order = np.lexsort((np.arange(n), trunc[:, 0]))
-            raw = np.asarray(fours, dtype=np.float64).reshape(-1, 4)[order]
-            if net is None:
-                skip = np.zeros(n, dtype=np.uint8)
-            else:
-                owners = np.empty(n, dtype=object)
-                owners[:] = [row[3] for row in rows]
-                skip = (owners == net).astype(np.uint8)[order]
-            soft = np.zeros(n, dtype=np.uint8)
-            cost = np.zeros(n, dtype=np.float64)
-            if soft_costs is not None:
-                price = getattr(soft_costs, "native_obstacle_cost", None)
-                for rank, i in enumerate(order.tolist()):
-                    row = rows[i]
-                    if row[4]:
-                        soft[rank] = 1
-                        cost[rank] = (price(layer, tuple(row[2]), row[0]) if price is not None
-                                      else soft_costs.get((layer, row[2]), 0))
-            raws.append(raw)
+            raws.append(raw[order])
             truncs.append(trunc[order])
-            skips.append(skip)
-            priced.append(soft)
-            costs.append(cost)
+            skips.append(skip[order])
+            priced.append(soft[order])
+            costs.append(cost[order])
         offsets.append(offsets[-1] + n)
 
     def cat(parts, shape, dtype):
