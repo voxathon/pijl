@@ -292,3 +292,29 @@ def test_narrow_obstacle_view_gives_the_same_negotiated_routes(synthetic_pdk, mo
         results[narrow] = sorted((net.name, repr(net)) for net in result.nets)
     assert narrow_sizes
     assert results[True] == results[False]
+
+
+def test_soft_index_and_lazy_present_give_the_same_negotiated_routes(synthetic_pdk, monkeypatch):
+    """The negotiation's per-net bookkeeping keeps other nets' shapes indexed
+    across a round (PIJL_NEGOTIATION_SOFT_INDEX, on by default) instead of
+    re-indexing them for every net; the routes must not change."""
+    from pijl_silicon import route as route_pkg
+    doc = defio.parse(placed_def(6, 6, seed=2, max_fanout=3, reach=2))
+    monkeypatch.setenv("PIJL_NATIVE", "1")
+    monkeypatch.setattr(grid, "NATIVE_NEGOTIATE", True)
+    added = []
+    real_add = route_pkg._SoftIndex._add
+
+    def counting(self, name, shapes, soft_copies):
+        added.append(name)
+        return real_add(self, name, shapes, soft_copies)
+
+    monkeypatch.setattr(route_pkg._SoftIndex, "_add", counting)
+    results = {}
+    for indexed in (True, False):
+        monkeypatch.setattr(route_pkg, "_SOFT_INDEX", indexed)
+        result = route(doc, synthetic_pdk, negotiated=True, negotiated_force=True,
+                       negotiated_iterations=8, global_route=True)
+        results[indexed] = sorted((net.name, repr(net)) for net in result.nets)
+    assert added
+    assert results[True] == results[False]
