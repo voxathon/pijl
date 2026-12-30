@@ -1115,6 +1115,36 @@ class _BlockerBuckets:
                         found.setdefault(layer, {})[k] = obstacle
         return {layer: [items[k] for k in sorted(items)] for layer, items in found.items()}
 
+    def query_cells(self, cells):
+        """Like ``query``, for every blocker indexed in any of ``cells``."""
+        found: dict[int, dict[int, object]] = {}
+        base = None if self.base is None else self.base.cells
+        hidden = self.dropped
+        retired = self.retired
+        for key in cells:
+            if base is not None:
+                for layer, k, _b, obstacle in base.get(key, ()):
+                    if id(obstacle) not in retired and id(obstacle) not in hidden:
+                        found.setdefault(layer, {})[k] = obstacle
+            for layer, k, _b, obstacle in self.cells.get(key, ()):
+                if id(obstacle) not in retired:
+                    found.setdefault(layer, {})[k] = obstacle
+        return {layer: [items[k] for k in sorted(items)] for layer, items in found.items()}
+
+
+def _corridor_cells(corridor, points, margin):
+    """GCells holding every obstacle that can reach a search kept inside
+    ``corridor``: its cells and the terminal points' cells, grown by enough
+    GCells to cover ``margin`` DBU."""
+    from .globalroute import _dilate
+    grid = corridor.grid
+    cells = set(corridor.cells)
+    cells.update(grid.cell(p.x, p.y) for p in points)
+    return _dilate(cells, margin // max(1, min(grid.gx, grid.gy)) + 1, grid)
+
+
+_NARROW_NEGOTIATED = os.environ.get("PIJL_NEGOTIATION_NARROW", "1") != "0"
+
 
 _SEAL_PROBE = 4000  # expansions for the sealed-pocket probe
 _BUDGET_PER_STEP = 400  # minimum search expansions per track step of a branch
@@ -1971,6 +2001,16 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
             base_blockers = buckets.query(_grow_box(
                 regions[1].bbox, [p for c in ordered for p in pin_points[c]],
                 clearance_margin))
+        # Negotiated searches try the corridor itself first and nearly always
+        # finish there, so they get only the obstacles near the corridor:
+        # the widened corridor's box held 200,000 to 300,000 on RV32E, all
+        # rebuilt into search arrays for every pin.  Same routes.
+        narrow_base = None
+        if (_NARROW_NEGOTIATED and negotiation_costs is not None
+                and regions[0] is not None):
+            narrow_base = buckets.query_cells(_corridor_cells(
+                regions[0], [p for c in ordered for p in pin_points[c]],
+                clearance_margin))
         soft_costs = None
         if net.name in soft_nets:
             neg_stats["attempts"] += 1
@@ -2006,6 +2046,8 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 tree_sources = {source: [source] for source in pin_points[root]}
             negotiated_edges: list[tuple[Point, Point]] = []
             net_blockers = _net_view(base_blockers, net.name, negotiation_costs is not None)
+            narrow_net_blockers = (None if narrow_base is None else
+                                   _net_view(narrow_base, net.name, True))
             # Once a branch needed the whole die its path may leave the
             # corridor, so later branches of this tree search the whole die.
             die_only = False
@@ -2032,8 +2074,12 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 if (not trial_path and not negotiated_edges
                         and negotiation_costs is None):
                     tree_sources = {source: [source] for source in pin_points[root]}
-                expanded_blockers = _with_tree_wires(net_blockers, tree_sources, layers,
-                                                     unit, net.name)
+                # With the narrow view the wide copy is built only if a
+                # search leaves the corridor (copying it cost as much as the
+                # search on RV32E).
+                expanded_blockers = (None if narrow_net_blockers is not None else
+                                     _with_tree_wires(net_blockers, tree_sources, layers,
+                                                      unit, net.name))
                 sources_to_try = sorted(tree_sources)
                 targets_to_try = list(pin_points[connection])
                 if negotiation_costs is not None:
@@ -2070,10 +2116,18 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                             _net_view(blockers, net.name, negotiation_costs is not None),
                             tree_sources, layers, unit, net.name)
                     if negotiation_costs is not None and sources_to_try and targets_to_try:
+                        if narrow_net_blockers is not None and region is regions[0]:
+                            search_blockers = _with_tree_wires(
+                                narrow_net_blockers, tree_sources, layers, unit, net.name)
+                        else:
+                            if expanded_blockers is None:
+                                expanded_blockers = _with_tree_wires(
+                                    net_blockers, tree_sources, layers, unit, net.name)
+                            search_blockers = expanded_blockers
                         try:
                             trial, chosen_source, chosen_target = route_access(
                                 sources_to_try, targets_to_try, layers, via_defs, unit,
-                                doc.die_area, expanded_blockers, access, net=net.name,
+                                doc.die_area, search_blockers, access, net=net.name,
                                 negotiated=True, edge_runs=_edge_mode(),
                                 soft_costs=negotiation_costs.get(net.name),
                                 _cache=routing_cache, region=region,

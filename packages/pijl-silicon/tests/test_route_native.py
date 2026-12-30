@@ -266,3 +266,29 @@ def test_conflict_sweep_finds_exactly_the_pairs_of_the_all_pairs_check():
     expected = list(every_pair(shapes))
     assert expected
     assert list(conflict_pairs(shapes)) == expected
+
+
+def test_narrow_obstacle_view_gives_the_same_negotiated_routes(synthetic_pdk, monkeypatch):
+    """Negotiated searches inside a corridor see only the obstacles near it
+    (PIJL_NEGOTIATION_NARROW, on by default); the routes must not change."""
+    from pijl_silicon import route as route_pkg
+    doc = defio.parse(placed_def(6, 6, seed=2, max_fanout=3, reach=2))
+    monkeypatch.setenv("PIJL_NATIVE", "1")
+    monkeypatch.setattr(grid, "NATIVE_NEGOTIATE", True)
+    narrow_sizes = []
+    real_query = route_pkg._BlockerBuckets.query_cells
+
+    def counting(self, cells):
+        found = real_query(self, cells)
+        narrow_sizes.append(sum(len(v) for v in found.values()))
+        return found
+
+    monkeypatch.setattr(route_pkg._BlockerBuckets, "query_cells", counting)
+    results = {}
+    for narrow in (True, False):
+        monkeypatch.setattr(route_pkg, "_NARROW_NEGOTIATED", narrow)
+        result = route(doc, synthetic_pdk, negotiated=True, negotiated_force=True,
+                       negotiated_iterations=8, global_route=True)
+        results[narrow] = sorted((net.name, repr(net)) for net in result.nets)
+    assert narrow_sizes
+    assert results[True] == results[False]
