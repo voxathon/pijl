@@ -2272,7 +2272,14 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                     print(f"ROUTE_RIP {net.name} {' '.join(victims)}", file=sys.stderr, flush=True)
                 _slow(net.name, f"ripped {len(victims)}")
                 continue
-            if fast_failed and not (allow_unrouted and rip_events >= rip_budget):
+            # Nor in a negotiation that lets a net wait for the next round
+            # (PIJL_NEGOTIATION_SKIP_FAILED): trying every root multiplies a
+            # failed net's searches by its pin count, and the next round's
+            # prices are the better retry.
+            skip_roots = (negotiation_costs is not None
+                          and os.environ.get("PIJL_NEGOTIATION_SKIP_FAILED") == "1")
+            if (fast_failed and not (allow_unrouted and rip_events >= rip_budget)
+                    and not skip_roots):
                 # Once the rip-up budget is spent in a pass that may leave
                 # nets unrouted, a failed net is left for the end-game
                 # negotiation at once: trying every other root of a 65-pin
