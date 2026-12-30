@@ -230,3 +230,39 @@ def test_native_obstacle_cost_adds_weights_present_and_history():
     costs.cache.clear()
     assert costs.native_obstacle_cost(0, (1000, 1000, 1100, 1100), weighted) == 280 * 2 * 3 + present
     assert costs.native_obstacle_cost(0, (50, 50, 150, 150), near_history) == 280 + present + 280 * 2
+
+
+def test_conflict_sweep_finds_exactly_the_pairs_of_the_all_pairs_check():
+    """The sorted sweep in conflict_pairs must give the same pairs in the same
+    order as comparing every two shapes on a layer."""
+    import random
+    from pijl_silicon.route.negotiate import Shape, conflict_pairs
+
+    rng = random.Random(7)
+    shapes = []
+    for _ in range(600):
+        layer = rng.choice((0, 1, None))
+        x, y = rng.randrange(0, 4000, 5), rng.randrange(0, 4000, 5)
+        box = (x, y, x + rng.randrange(1, 400), y + rng.randrange(1, 400))
+        name = "" if layer is not None else rng.choice(("V1", "V2"))
+        shapes.append(Shape((layer if layer is not None else -1, name, box),
+                            "n%d" % rng.randrange(40), rng.choice((0, 30, 56))))
+
+    def every_pair(items):
+        groups = {}
+        for shape in items:
+            groups.setdefault(shape.key[:2], []).append(shape)
+        for layer in sorted(groups):
+            group = sorted(groups[layer], key=lambda s: (s.key, s.net))
+            for i, left in enumerate(group):
+                for right in group[i + 1:]:
+                    a, b = left.key[2], right.key[2]
+                    spacing = max(left.spacing, right.spacing)
+                    if (left.net != right.net
+                            and a[0] < b[2] + spacing and b[0] < a[2] + spacing
+                            and a[1] < b[3] + spacing and b[1] < a[3] + spacing):
+                        yield left, right
+
+    expected = list(every_pair(shapes))
+    assert expected
+    assert list(conflict_pairs(shapes)) == expected

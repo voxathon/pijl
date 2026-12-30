@@ -217,12 +217,21 @@ def conflict_pairs(shapes):
         groups[shape.key[:2]].append(shape)
     for physical_layer in sorted(groups):
         group = sorted(groups[physical_layer], key=lambda s: (s.key, s.net))
+        # The group is sorted by box, so west edges only grow: once a right
+        # shape starts at or beyond this one's east edge plus the widest
+        # spacing, no later shape can conflict.  Same pairs, same order, but
+        # a sweep instead of every pair (RV32E: 600,000 shapes).
+        reach = max((s.spacing for s in group), default=0)
         for i, left in enumerate(group):
             a = left.key[2]
-            for right in group[i + 1:]:
+            limit = a[2] + reach
+            for j in range(i + 1, len(group)):
+                right = group[j]
+                b = right.key[2]
+                if b[0] >= limit:
+                    break
                 if left.net == right.net:
                     continue
-                b = right.key[2]
                 spacing = max(left.spacing, right.spacing)
                 if (a[0] < b[2] + spacing and b[0] < a[2] + spacing
                         and a[1] < b[3] + spacing and b[1] < a[3] + spacing):
@@ -765,8 +774,8 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
             if iteration:
                 for resource in resources[net.name]:
                     occupancy[resource].add(net.name)
-        candidates.sort(key=lambda n: next(i for i,x in enumerate(doc.nets)
-                                           if x.name == n.name))
+        order = {x.name: i for i, x in enumerate(doc.nets)}
+        candidates.sort(key=lambda n: order[n.name])
         # Retained nets do not rebuild previous_resources above; snapshot the
         # complete candidate resource set for the next rip-up decision.
         retained_resources = dict(resources)
