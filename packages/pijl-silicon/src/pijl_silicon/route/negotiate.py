@@ -633,6 +633,8 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
     for iteration in range(start_iteration, max_iterations):
         neutral_retries = 0
         unplaced_now = set()
+        # Soft copies of the last round's shapes (see _route_once).
+        cache.pop("soft_copies", None)
         physical_present.present_factor = present_factor
         physical_present.update(previous)
         costs = {}
