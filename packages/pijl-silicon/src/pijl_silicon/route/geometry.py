@@ -121,6 +121,12 @@ def macro_geometry(doc, macros: Mapping[str, object], layer_names: Mapping[str, 
     return Geometry(pins, {i: tuple(sorted(set(v))) for i, v in blockers.items()})
 
 
+# PIJL_OFFGRID_PIN_VIAS=1: a pin with no track of its own layer also gets
+# via sites (see pin_access), and the search may put a via there.  Opt-in:
+# the default keeps such pins wire-only, as sky130's li1 tests expect.
+OFFGRID_PIN_VIAS = __import__("os").environ.get("PIJL_OFFGRID_PIN_VIAS") == "1"
+
+
 def pin_access(rects: Sequence[tuple[int, tuple[int, int, int, int]]],
                layers, unit: int, point_type, *, source_tracks=False) -> tuple[PinAccess, ...]:
     """Return every usable track/rectangle pair, never a collapsed pin centre.
@@ -187,6 +193,32 @@ def pin_access(rects: Sequence[tuple[int, tuple[int, int, int, int]]],
                 point = point_type(layer_index, (box[0] + box[2]) // 2,
                                    (box[1] + box[3]) // 2)
             out.append(PinAccess(point, box))
+            if not OFFGRID_PIN_VIAS:
+                continue
+            # A pin between two tracks of its own layer (GF180's flip-flop
+            # CLK, a 0.39 um metal 1 strip between 0.56 um tracks) can still
+            # take a via whose pad lands wholly on the pin, at the pin's
+            # centre line and on a track of a neighbouring layer that runs
+            # the other way.  Those via sites are entry points too; the
+            # search allows the off-grid via only there (see grid.py).
+            other_axis = 1 - axis
+            for other in layers:
+                if abs(other.index - layer.index) != 1:
+                    continue
+                if (0 if other.direction == "VERTICAL" else 1) != other_axis:
+                    continue
+                other_step = other.pitch * unit
+                other_base = other.offset * unit
+                lo, hi = box[other_axis], box[other_axis + 2]
+                for track in range(ceil((lo - other_base) / other_step),
+                                   floor((hi - other_base) / other_step) + 1):
+                    value = int(round(other_base + track * other_step))
+                    if axis == 1:
+                        site = point_type(layer_index, value, (box[1] + box[3]) // 2)
+                    else:
+                        site = point_type(layer_index, (box[0] + box[2]) // 2, value)
+                    if site != point:
+                        out.append(PinAccess(site, box))
     return tuple(sorted(out, key=lambda a: a.point))
 
 

@@ -363,7 +363,9 @@ def _arrays(starts, targets, anchor_points, terminal_points, xs, ys, layers, via
     hdr = np.asarray([nl, len(xs), len(ys), *die_values, edge_mode, budget,
                       len(starts), len(targets), len(anchor_points), len(terminal_points),
                       len(access_list), n_models, len(region_boxes), corridor is not None,
-                      cx0, cy0, cgx, cgy, cnx, cny], dtype=np.int64)
+                      cx0, cy0, cgx, cgy, cnx, cny,
+                      int(__import__("pijl_silicon.route.geometry",
+                                     fromlist=["x"]).OFFGRID_PIN_VIAS)], dtype=np.int64)
     dhdr = np.asarray([float(wrong_way), float(edge_price_pitches)], dtype=np.float64)
     arrays = (hdr, dhdr, xs_a, ys_a, layer_i, layer_d, points, item_off, item_raw, item_tr,
               item_skip, item_priced, item_cost, access_layer, access_rect, model_hdr,

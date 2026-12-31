@@ -381,3 +381,46 @@ def test_a_negotiation_stopped_mid_round_resumes_from_its_save_to_the_same_route
     assert resumed[1] == unbroken[1]
     # It picked up after the last finished net, without redoing the round.
     assert len(calls) == total - finished
+
+
+def test_a_pin_between_tracks_takes_a_via_landing_wholly_on_it(monkeypatch):
+    """GF180's flip-flop CLK is a metal 1 strip between two metal 1 tracks.
+    With PIJL_OFFGRID_PIN_VIAS a via may sit on its centre line, on a metal 2
+    track, when its metal 1 pad lies wholly on the pin; Python and C++ agree.
+    Without it the pin has no way out."""
+    from pijl_silicon.route import geometry
+    from pijl_silicon.route.geometry import pin_access
+    from pijl_silicon.route.grid import route_access
+    m1 = RoutingLayer("Metal1", 0, "HORIZONTAL", .56, 0, .23, .23)
+    m2 = RoutingLayer("Metal2", 1, "VERTICAL", .56, 0, .28, .28)
+    via = ViaGeometry("Via1", "Metal1", "Metal2", "Via1", (
+        ("Metal1", (-.19, -.19, .19, .19)),
+        ("Metal2", (-.14, -.19, .14, .19)),
+        ("Via1", (-.13, -.13, .13, .13)),
+    ))
+    pin = (10260, 3530, 13260, 4310)       # 5.13..6.63 x 1.765..2.155 um
+    others = [RouteBox(9690, 4840, 12630, 5310, "obs", 0),   # metal 1 OBS above
+              RouteBox(10180, 2520, 13210, 2980, "obs", 0),  # and below
+              RouteBox(8900, 2520, 9800, 5310, "obs", 0),    # west
+              RouteBox(13720, 2520, 14600, 5310, "obs", 0)]  # east
+    target = Point(1, 12320, 20000)
+
+    def run(native):
+        monkeypatch.setenv("PIJL_NATIVE", "1" if native else "0")
+        access = pin_access(((0, pin),), (m1, m2), 2000, Point)
+        path, _, _ = route_access([a.point for a in access], [target], (m1, m2),
+                                  {(0, 1): via}, 2000, (0, 0, 40000, 40000),
+                                  {0: others}, [(0, pin)])
+        return list(path)
+
+    monkeypatch.setattr(geometry, "OFFGRID_PIN_VIAS", False)
+    assert len(pin_access(((0, pin),), (m1, m2), 2000, Point)) == 1
+    with pytest.raises(Exception):
+        run(False)
+    monkeypatch.setattr(geometry, "OFFGRID_PIN_VIAS", True)
+    sites = [a.point for a in pin_access(((0, pin),), (m1, m2), 2000, Point)]
+    assert Point(0, 11200, 3920) in sites and Point(0, 12320, 3920) in sites
+    python, native = run(False), run(True)
+    assert python == native
+    assert python[0].layer == 0 and python[0].y == 3920 and python[0].x in (11200, 12320)
+    assert python[1] == Point(1, python[0].x, 3920) and python[-1] == target

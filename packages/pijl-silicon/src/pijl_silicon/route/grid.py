@@ -996,13 +996,33 @@ def _route_access_search(starts, targets, layers, vias, unit, die, blockers, acc
                 return candidate
         return model
 
+    endpoints = {tuple(p) for p in (*starts, *targets)}
+
+    def pin_landing(model, layer, a):
+        """A via off ``layer``'s tracks is legal at one of this search's own
+        pin access points when every pad it puts on ``layer`` lies wholly on
+        one of the net's access rectangles there (see geometry.pin_access)."""
+        from . import geometry
+        if not geometry.OFFGRID_PIN_VIAS or (layer, a[1], a[2]) not in endpoints:
+            return False
+        pads = [rect for name, rect in model.rectangles if by_name.get(name.lower()) == layer]
+        if not pads:
+            return False
+        for x0, y0, x1, y1 in pads:
+            g = (a[1] + round(x0 * unit), a[2] + round(y0 * unit),
+                 a[1] + round(x1 * unit), a[2] + round(y1 * unit))
+            if not any(l == layer and box[0] <= g[0] and box[1] <= g[1]
+                       and g[2] <= box[2] and g[3] <= box[3] for l, box in access):
+                return False
+        return True
+
     def via_model_clear(model, a, b, prior_vias):
         penalty = 0
         for layer in (layers[a[0]], layers[b[0]]):
             step = round(layer.pitch * unit)
             base = round(layer.offset * unit)
             coordinate = a[1] if layer.direction == "VERTICAL" else a[2]
-            if (coordinate - base) % step:
+            if (coordinate - base) % step and not pin_landing(model, layer.index, a):
                 return None
         for name, rect in model.rectangles:
             if name.lower() not in by_name:
