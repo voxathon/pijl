@@ -20,8 +20,13 @@ A load on every lane of a bused REG (its ``en``, ``clk`` or ``rst``) is one
 endpoint here but one pin per lane after register expansion, so it weighs
 its width and always stays whole: on a split net it gets a buffer of its
 own, which makes its lanes one local net (a reset also gets one inverter
-per such buffer when the registers are expanded).  Nets that clock a REG are left alone:
-a clock tree wants balanced delays, which this grouping doesn't attempt.
+per such buffer when the registers are expanded).  Nets that clock a REG are left alone
+unless ``clocks`` is set: a clock tree wants balanced delays, which this
+grouping doesn't attempt.
+
+Nets that share an endpoint are one physical net after placement (a cell
+netlist may hold one wire as many nets, each with the same driver), so
+they are counted, and if need be buffered, as one.
 """
 from __future__ import annotations
 
@@ -60,7 +65,46 @@ def _groups(items, limit):
     return _groups(ordered[:cut], limit) + _groups(ordered[cut:], limit)
 
 
-def buffer_fanout(netlist: dict, placement, limit: int, pdk):
+def _endpoint(end):
+    if "cell" in end:
+        return ("cell", end["cell"], int(end.get("lane", 0)), end["pin"])
+    return ("PIN", end["pin"])
+
+
+def _physical_groups(nets):
+    """Nets that share an endpoint, in groups (each sorted by name).
+
+    A cell netlist can hold one wire as several nets: RV32E's editor export
+    gives a gate output that feeds 209 gates 209 one-load nets with that
+    output as their driver.  Placement joins them into one physical net
+    (``connectivity.normalize_components``), so a net is only as big as its
+    group.
+    """
+    parent = list(range(len(nets)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    seen = {}
+    for index, net in enumerate(nets):
+        for end in list(net.get("drivers", ())) + list(net.get("loads", ())):
+            key = _endpoint(end)
+            other = seen.setdefault(key, index)
+            if other != index:
+                a, b = find(index), find(other)
+                if a != b:
+                    parent[max(a, b)] = min(a, b)
+    groups = {}
+    for index in range(len(nets)):
+        groups.setdefault(find(index), []).append(nets[index])
+    return sorted((sorted(group, key=lambda n: n["name"]) for group in groups.values()),
+                  key=lambda group: group[0]["name"])
+
+
+def buffer_fanout(netlist: dict, placement, limit: int, pdk, *, clocks: bool = False):
     """Return ``(buffered netlist, stats)``; see the module docstring.
 
     ``placement`` is a placement of ``netlist`` (its cell names), used only
@@ -123,17 +167,42 @@ def buffer_fanout(netlist: dict, placement, limit: int, pdk):
     new_cells, new_nets = [], []
     stats = {"limit": limit, "buffered_nets": 0, "buffers": 0, "largest_net": 0,
              "skipped_clock_nets": 0, "largest_after": 0}
-    for net in sorted(netlist.get("nets", ()), key=lambda n: n["name"]):
+    stats["merged_nets"] = 0
+    if clocks:
+        stats["buffered_clock_nets"] = 0
+    for group in _physical_groups(list(netlist.get("nets", ()))):
+        if len(group) == 1:
+            net = group[0]
+        else:
+            # One physical net held as several: count and buffer it whole,
+            # under its first name.  An endpoint is listed once, and a
+            # driver isn't also a load.
+            drivers, loads, taken = [], [], set()
+            for member in group:
+                for end in member.get("drivers", ()):
+                    if _endpoint(end) not in taken:
+                        taken.add(_endpoint(end))
+                        drivers.append(end)
+            for member in group:
+                for end in member.get("loads", ()):
+                    if _endpoint(end) not in taken:
+                        taken.add(_endpoint(end))
+                        loads.append(end)
+            net = {**group[0], "drivers": drivers, "loads": loads}
         loads = list(net.get("loads", ()))
         weights = [endpoint_weight_and_place(end) for end in loads]
         weight = sum(w for w, _ in weights)
         stats["largest_net"] = max(stats["largest_net"], weight)
         clock = any(str(end.get("pin", "")).lower() == "clk" and "cell" in end for end in loads)
-        if weight <= limit or len(net.get("drivers", ())) != 1 or clock:
-            if clock and weight > limit:
+        if weight <= limit or len(net.get("drivers", ())) != 1 or (clock and not clocks):
+            if clock and not clocks and weight > limit:
                 stats["skipped_clock_nets"] += 1
-            new_nets.append(net)
+            new_nets.extend(group)
             continue
+        if len(group) > 1:
+            stats["merged_nets"] += len(group) - 1
+        if clock:
+            stats["buffered_clock_nets"] += 1
         known = [p for _, p in weights if p is not None]
         centre = ((sum(p[0] for p in known) / len(known), sum(p[1] for p in known) / len(known))
                   if known else (0.0, 0.0))
@@ -223,7 +292,7 @@ def strip_buffers(placement, pdk, netlist: dict):
                    nets=_nets(expanded, cells, placement.pins))
 
 
-def insert_buffers(placement, pdk, netlist: dict, limit: int):
+def insert_buffers(placement, pdk, netlist: dict, limit: int, *, clocks: bool = False):
     """Buffer ``netlist`` by ``placement`` and add the buffers to it in place.
 
     Every cell of ``placement`` keeps its position; the buffers (and any
@@ -234,7 +303,7 @@ def insert_buffers(placement, pdk, netlist: dict, limit: int):
     from dataclasses import replace
     from .engine import _expand_registers, _nets, cells_for, metrics
     from .geometry import origin_for_corner
-    buffered, stats = buffer_fanout(netlist, placement, limit, pdk)
+    buffered, stats = buffer_fanout(netlist, placement, limit, pdk, clocks=clocks)
     if not stats["buffers"]:
         return placement, buffered, stats
     expanded = _expand_registers(pdk, buffered)

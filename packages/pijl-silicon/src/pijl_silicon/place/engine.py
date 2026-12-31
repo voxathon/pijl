@@ -1819,18 +1819,21 @@ def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
         # sites beside their groups, every other cell staying put.  A core
         # with too little free room for them (a tiny design given a tiny
         # limit) keeps the second placement and its buffers instead.
-        draft, _ = buffer_fanout(netlist, first, fanout, pdk)
+        # PIJL_FANOUT_CLOCKS=1 buffers clock nets too, grouped like any other
+        # net (no balanced clock tree), so a big clock net becomes routable.
+        clocks = os.environ.get("PIJL_FANOUT_CLOCKS") == "1"
+        draft, _ = buffer_fanout(netlist, first, fanout, pdk, clocks=clocks)
         second = place(pdk, draft, seed=seed, utilization=utilization,
                        iterations=iterations, placer=placer,
                        analytic_options=analytic_options, well_taps=False,
                        fillers=False, fanout=0, **optimizer_options)
         try:
             result, buffered, stats = insert_buffers(
-                strip_buffers(second, pdk, netlist), pdk, netlist, fanout)
+                strip_buffers(second, pdk, netlist), pdk, netlist, fanout, clocks=clocks)
         except ValueError as error:
             if "no row has room" not in str(error):
                 raise
-            buffered, stats = buffer_fanout(netlist, first, fanout, pdk)
+            buffered, stats = buffer_fanout(netlist, first, fanout, pdk, clocks=clocks)
             stats = {**stats, "placed_afresh": True}
             result = second
         result = _repair_port_escapes(result, pdk)

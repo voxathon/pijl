@@ -139,3 +139,32 @@ def test_place_with_fanout_returns_the_buffered_mapped_netlist():
     assert len(buffers) == result.metrics["fanout"]["buffers"] > 0
     assert all(c["cell"].endswith("__buf_1") for c in buffers)
     assert {c.cell.name for c in result.cells} >= {c["id"] for c in buffered["cells"]}
+
+
+def test_nets_sharing_a_driver_are_counted_and_buffered_as_one():
+    """One wire held as many one-load nets (RV32E's editor export) is one
+    physical net; it gets buffered like a single net with all the loads."""
+    netlist, placement = _design(40)
+    fan = netlist["nets"][0]
+    netlist["nets"][0:1] = [{"name": f"fan{i:03d}", "drivers": list(fan["drivers"]),
+                             "loads": [load]} for i, load in enumerate(fan["loads"])]
+    buffered, stats = buffer_fanout(netlist, placement, 8, GENERIC)
+    assert stats["buffers"] > 0 and stats["merged_nets"] == 39
+    assert stats["largest_after"] <= 8
+    assert _reached(buffered, "fan000") == sorted(
+        (load["cell"], load["pin"], load.get("lane", 0)) for load in fan["loads"])
+    names = {net["name"] for net in buffered["nets"]}
+    assert not names & {f"fan{i:03d}" for i in range(1, 40)}
+
+
+def test_clock_nets_are_buffered_when_asked():
+    netlist, placement = _design(20)
+    for load in netlist["nets"][0]["loads"]:
+        load["pin"] = "clk"
+    plain, plain_stats = buffer_fanout(netlist, placement, 4, GENERIC)
+    assert plain_stats["buffers"] == 0 and plain_stats["skipped_clock_nets"] == 1
+    buffered, stats = buffer_fanout(netlist, placement, 4, GENERIC, clocks=True)
+    assert stats["buffers"] > 0 and stats["buffered_clock_nets"] == 1
+    assert stats["largest_after"] <= 4
+    assert _reached(buffered, "fan") == sorted(
+        (load["cell"], load["pin"], 0) for load in netlist["nets"][0]["loads"])
