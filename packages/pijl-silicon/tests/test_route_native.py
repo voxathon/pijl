@@ -385,9 +385,9 @@ def test_a_negotiation_stopped_mid_round_resumes_from_its_save_to_the_same_route
 
 def test_a_pin_between_tracks_takes_a_via_landing_wholly_on_it(monkeypatch):
     """GF180's flip-flop CLK is a metal 1 strip between two metal 1 tracks.
-    With PIJL_OFFGRID_PIN_VIAS a via may sit on its centre line, on a metal 2
+    A via may sit on its centre line, on a metal 2
     track, when its metal 1 pad lies wholly on the pin; Python and C++ agree.
-    Without it the pin has no way out."""
+    With PIJL_OFFGRID_PIN_VIAS=0 the pin has no way out."""
     from pijl_silicon.route import geometry
     from pijl_silicon.route.geometry import pin_access
     from pijl_silicon.route.grid import route_access

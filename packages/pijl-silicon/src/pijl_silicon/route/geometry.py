@@ -121,10 +121,10 @@ def macro_geometry(doc, macros: Mapping[str, object], layer_names: Mapping[str, 
     return Geometry(pins, {i: tuple(sorted(set(v))) for i, v in blockers.items()})
 
 
-# PIJL_OFFGRID_PIN_VIAS=1: a pin with no track of its own layer also gets
-# via sites (see pin_access), and the search may put a via there.  Opt-in:
-# the default keeps such pins wire-only, as sky130's li1 tests expect.
-OFFGRID_PIN_VIAS = __import__("os").environ.get("PIJL_OFFGRID_PIN_VIAS") == "1"
+# A pin with no track of its own layer also gets via sites (see pin_access),
+# and the search may put a via there when its pad lands wholly on the pin.
+# PIJL_OFFGRID_PIN_VIAS=0 goes back to keeping such pins wire-only.
+OFFGRID_PIN_VIAS = __import__("os").environ.get("PIJL_OFFGRID_PIN_VIAS") != "0"
 
 
 def pin_access(rects: Sequence[tuple[int, tuple[int, int, int, int]]],
