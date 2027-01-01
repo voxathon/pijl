@@ -1228,13 +1228,23 @@ class _SoftIndex:
 
 def _corridor_cells(corridor, points, margin):
     """GCells holding every obstacle that can reach a search kept inside
-    ``corridor``: its cells and the terminal points' cells, grown by enough
-    GCells to cover ``margin`` DBU."""
-    from .globalroute import _dilate
+    ``corridor``: every cell of the box around its cells and the terminal
+    points' cells, grown by enough GCells to cover ``margin`` DBU.
+
+    The box, not the corridor's own cells: a long straight edge between two
+    vertices in the corridor can cross cells outside it (their vertices are
+    dropped, the edge is not), and an obstacle there must still block it.
+    Both ends of an edge lie in the corridor, so the edge lies in its box.
+    """
     grid = corridor.grid
     cells = set(corridor.cells)
     cells.update(grid.cell(p.x, p.y) for p in points)
-    return _dilate(cells, margin // max(1, min(grid.gx, grid.gy)) + 1, grid)
+    grow = margin // max(1, min(grid.gx, grid.gy)) + 1
+    ix0 = max(0, min(ix for ix, _ in cells) - grow)
+    iy0 = max(0, min(iy for _, iy in cells) - grow)
+    ix1 = min(grid.nx - 1, max(ix for ix, _ in cells) + grow)
+    iy1 = min(grid.ny - 1, max(iy for _, iy in cells) + grow)
+    return [(ix, iy) for ix in range(ix0, ix1 + 1) for iy in range(iy0, iy1 + 1)]
 
 
 _NARROW_NEGOTIATED = os.environ.get("PIJL_NEGOTIATION_NARROW", "1") != "0"
@@ -2125,6 +2135,12 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         # finish there, so they get only the obstacles near the corridor:
         # the widened corridor's box held 200,000 to 300,000 on RV32E, all
         # rebuilt into search arrays for every pin.  Same routes.
+        # The corridor's cells alone are not enough: a long straight edge
+        # between two vertices in the corridor can cross cells outside it
+        # (their vertices are dropped, the edge is not), and an obstacle in
+        # such a cell must still block it.  Both ends of any edge lie in the
+        # corridor, so the edge lies in the corridor's bounding box: read
+        # the obstacles of that box, grown by the clearance margin.
         narrow_base = None
         if (_NARROW_NEGOTIATED and negotiation_costs is not None
                 and regions[0] is not None):
