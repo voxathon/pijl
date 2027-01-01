@@ -164,7 +164,58 @@ def _touching(boxes: np.ndarray, own: np.ndarray) -> np.ndarray:
     return hit
 
 
-def _clear(fill, foreign: np.ndarray, spacing: int) -> bool:
+class _Bins:
+    """Indices of a layer's boxes by coarse bin, for nearby-box queries."""
+
+    SIZE = 20000
+
+    def __init__(self, boxes: np.ndarray):
+        self.bins: dict[tuple[int, int], list[int]] = defaultdict(list)
+        n = self.SIZE
+        for i, (x0, y0, x1, y1) in enumerate(boxes.tolist()):
+            for bx in range(x0 // n, x1 // n + 1):
+                for by in range(y0 // n, y1 // n + 1):
+                    self.bins[bx, by].append(i)
+
+    def near(self, box) -> np.ndarray:
+        """Sorted indices of every box that may touch ``box`` (a superset)."""
+        n = self.SIZE
+        found: set[int] = set()
+        for bx in range(int(box[0]) // n, int(box[2]) // n + 1):
+            for by in range(int(box[1]) // n, int(box[3]) // n + 1):
+                found.update(self.bins.get((bx, by), ()))
+        return np.array(sorted(found), dtype=np.int64)
+
+    def near_all(self, boxes: np.ndarray) -> np.ndarray:
+        n = self.SIZE
+        keys = set()
+        for x0, y0, x1, y1 in boxes.tolist():
+            for bx in range(x0 // n, x1 // n + 1):
+                for by in range(y0 // n, y1 // n + 1):
+                    keys.add((bx, by))
+        found: set[int] = set()
+        for key in keys:
+            found.update(self.bins.get(key, ()))
+        return np.array(sorted(found), dtype=np.int64)
+
+
+class _Foreign:
+    """Every box of a layer that is not the net's own, read near a fill."""
+
+    def __init__(self, bins: _Bins, boxes: np.ndarray, mine: np.ndarray):
+        self.bins, self.boxes, self.mine = bins, boxes, mine
+
+    def near(self, fill, spacing: int) -> np.ndarray:
+        idx = self.bins.near((fill[0] - spacing, fill[1] - spacing,
+                              fill[2] + spacing, fill[3] + spacing))
+        if len(idx):
+            idx = idx[~self.mine[idx]]
+        return self.boxes[idx]
+
+
+def _clear(fill, foreign, spacing: int) -> bool:
+    if isinstance(foreign, _Foreign):
+        foreign = foreign.near(fill, spacing)
     if not len(foreign):
         return True
     near = ((foreign[:, 0] < fill[2] + spacing) & (foreign[:, 2] > fill[0] - spacing)
@@ -234,19 +285,31 @@ def fill_notches(result, pdk, *, passes: int = 3):
         spacing = round(layers[layer].spacing * unit)
         if spacing <= 0:
             continue
-        nets = np.array([n if n is not None else "" for n, _ in items], dtype=object)
         boxes = np.array([b for _, b in items], dtype=np.int64).reshape(-1, 4)
-        unowned = nets == ""
+        by_name: dict[str, list[int]] = defaultdict(list)
+        unowned = np.zeros(len(items), dtype=bool)
+        for i, (n, _) in enumerate(items):
+            if n is None:
+                unowned[i] = True
+            else:
+                by_name[n].append(i)
+        bins = _Bins(boxes)
         for name in sorted(routed):
-            mine = nets == name
-            if not np.any(mine):
+            if name not in by_name:
                 continue
+            mine = np.zeros(len(items), dtype=bool)
+            mine[by_name[name]] = True
             # Unowned metal that touches this net's metal is the same
             # polygon (GF180 cells draw VPW/VNW body pins over the VSS/VDD
             # rails), not a neighbour to keep spacing from.
-            mine = mine | (unowned & _touching(boxes, boxes[mine]))
+            near = bins.near_all(boxes[mine])
+            near = near[unowned[near]]
+            if len(near):
+                mine[near[_touching(boxes[near], boxes[mine])]] = True
             own = boxes[mine]
-            foreign = boxes[~mine]
+            # Only metal near a fill can refuse it (see _clear), so each
+            # check reads the bins around that fill, not the whole layer.
+            foreign = _Foreign(bins, boxes, mine)
             need = min_area.get(layer, 0)
             if need:
                 grown = []
