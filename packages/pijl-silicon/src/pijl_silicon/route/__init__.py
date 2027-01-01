@@ -2797,9 +2797,12 @@ def _route_negotiated(placed, pdk, seed, iterations, reporter, *, global_route=F
                        global_route=global_route, power_grid=power_grid)
     doc = copy.deepcopy(result.document)
     via_defs = _via_models(pdk, layers)
+    # One name lookup, not a fresh DEFNet list per net (quadratic: hours on
+    # RV32E's 19,000 nets).  Each DEFNet wraps its own statement, so
+    # replacing one net's routing leaves the others' wrappers valid.
+    originals = {n.name: n for n in doc.nets}
     for net in result.nets:
-        original = next(n for n in doc.nets if n.name == net.name)
-        _replace_net(doc, original, net.points, layers, net.vias)
+        _replace_net(doc, originals[net.name], net.points, layers, net.vias)
     output = RouteResult(doc, pdk.name, seed, tuple(result.nets), layers,
                          {"wirelength_um": result.total_length / doc.units_per_micron,
                           "wirelength_dbu": result.total_length,

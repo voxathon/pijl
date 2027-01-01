@@ -6,6 +6,8 @@ no placement, PDK-name, or acceptance-policy special cases.
 """
 from __future__ import annotations
 
+import os
+import time
 from collections import defaultdict
 from dataclasses import dataclass
 import numpy as np
@@ -1032,7 +1034,12 @@ def validate_candidates(candidates, layers, via_defs, unit, die, blockers,
     reach = _clearance_margin(layers, via_defs, unit)
     window = max(reach, round(max(l.pitch for l in layers) * unit) * 10)
     spacing_of = {layer.index: max(0, round(layer.spacing * unit)) for layer in layers}
-    for net in candidates:
+    progress_every = int(os.environ.get("PIJL_ROUTE_PROGRESS", "0") or 0)
+    started = time.monotonic()
+    for done, net in enumerate(candidates):
+        if progress_every and done and done % progress_every == 0:
+            print(f"FINAL_GATE {done}/{len(candidates)} nets "
+                  f"{time.monotonic() - started:.0f}s", flush=True)
         for shape in all_geometry[net.name]:
             if shape.layer is None:
                 continue
