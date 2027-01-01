@@ -463,3 +463,17 @@ def test_a_via_takes_the_master_whose_pad_misses_a_priced_neighbour(monkeypatch)
         assert pick(native, {(1, neighbour.box): 1000}, {1: [neighbour]}) == "Via1_HH"
         assert pick(native, {(1, neighbour.box): 100000}, {1: [neighbour]}) == "Via1_HV"
         assert pick(native, {}, {}) == "Via1_HH"
+
+
+def test_a_shape_in_one_conflict_makes_its_net_congested():
+    """The commonest RV32E conflict is one via pad too close to one wire on
+    the next track: each shape is in exactly one conflict pair, and both
+    nets must be rerouted."""
+    from pijl_silicon.route.negotiate import Shape, conflicted_nets, overuse
+    pad = Shape((1, "", (5220, 324520, 5980, 325080)), "a", 560)
+    wire = Shape((1, "", (6440, 307720, 7000, 340760)), "b", 560)
+    far = Shape((1, "", (20000, 307720, 20560, 340760)), "c", 560)
+    counts, pairs = overuse([pad, wire, far])
+    assert len(pairs) == 1 and counts[pad.key] == counts[wire.key] == 1
+    assert conflicted_nets([pad, wire, far], counts, {"a", "b", "c"}) == {"a", "b"}
+    assert conflicted_nets([pad, wire, far], counts, {"a"}) == {"a"}
