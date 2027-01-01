@@ -1519,7 +1519,10 @@ def _commit_power_grid(doc, macros, layers, unit, pin_rects, pin_points,
                     blockers.setdefault(by_name[layer_name.lower()], []).append(RouteBox(
                         via.x + round(x0 * unit), via.y + round(y0 * unit),
                         via.x + round(x1 * unit), via.y + round(y1 * unit), name))
-        routed = RoutedNet(name, grid.ordered, tuple(path), tuple(via_models))
+        for layer, box in grid.rails:
+            blockers.setdefault(layer, []).append(RouteBox(*box, name))
+        routed = RoutedNet(name, grid.ordered, tuple(path), tuple(via_models),
+                           patches=tuple(grid.rails))
         nets.append(routed)
         _replace_net(doc, net, path, layers, via_models)
         length += sum(abs(b.x - a.x) + abs(b.y - a.y)
