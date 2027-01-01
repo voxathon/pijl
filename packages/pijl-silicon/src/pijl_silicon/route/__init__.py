@@ -426,40 +426,6 @@ class ViaGeometry:
     rectangles: tuple[tuple[str, tuple[float, float, float, float]], ...]
 
 
-def _aligned_vias(vias, layers):
-    """``vias`` with each pair's default and master order changed to put
-    first the master whose pads reach least across their own layer's tracks
-    (y on a horizontal layer, x on a vertical one), then as before.
-
-    GF180's Via1_HH, the smallest master, has a metal 2 pad 0.05 um wider
-    on each side than metal 2's wire, into each neighbouring vertical track:
-    beside a wire there it breaks spacing.  Via1_HV's pad runs along the
-    track instead.  Negotiated searches use this order (PIJL_VIA_ALIGNED=1,
-    see grid.route_access) because a net that places such a pad before the
-    wire beside it exists cannot see the conflict coming.
-    """
-    direction = {x.name: x.direction for x in layers}
-
-    def reach(model):
-        total = 0
-        for name, r in model.rectangles:
-            if name in direction:
-                across = (r[1], r[3]) if direction[name] == "HORIZONTAL" else (r[0], r[2])
-                total += round(max(-across[0], across[1]) * 1e3)
-        return total
-
-    out = ViaModels()
-    out.by_name = vias.by_name
-    out.classic = dict(getattr(vias, "classic", {}))
-    for pair, default in vias.items():
-        out.classic.setdefault(pair, default)
-        masters = vias.variants.get(pair, (default,))
-        order = sorted(range(len(masters)), key=lambda i: (reach(masters[i]), i))
-        out.variants[pair] = tuple(masters[i] for i in order)
-        out[pair] = out.variants[pair][0]
-    return out
-
-
 def _via_models(pdk, layers: Sequence[RoutingLayer]) -> dict[tuple[int, int], ViaGeometry]:
     """Parse actual fixed ``VIA ... DEFAULT`` definitions from technology LEF.
 
@@ -505,7 +471,6 @@ def _via_models(pdk, layers: Sequence[RoutingLayer]) -> dict[tuple[int, int], Vi
     result = ViaModels()
     for key, candidates in found.items():
         ranked = sorted(candidates, key=lambda item: (item[0], item[1].name))
-        result.classic[key] = ranked[0][1]
         result[key] = ranked[0][1]
         # Other single-cut DEFAULT masters for the same pair (GF180's
         # Via1_HV/VH/VV beside Via1_HH): the router tries them, in this
@@ -530,8 +495,6 @@ class ViaModels(dict):
         super().__init__(*args, **kwargs)
         self.variants: dict[tuple[int, int], tuple[ViaGeometry, ...]] = {}
         self.by_name: dict[str, ViaGeometry] = {}
-        # The pair's smallest master, the default unless PIJL_VIA_ALIGNED.
-        self.classic: dict[tuple[int, int], ViaGeometry] = {}
 
 
 def _via_named(via_defs, name: str) -> ViaGeometry | None:

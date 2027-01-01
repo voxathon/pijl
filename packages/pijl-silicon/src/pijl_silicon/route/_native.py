@@ -173,12 +173,9 @@ def _region(region):
 def _models(vias, layers, unit, by_name, variant_cost):
     """Flattened via masters and the per-lower-layer pair tables."""
     variants = getattr(vias, "variants", {})
-    # grid.route_access tall_masters: not each pair's classic master.
-    classic = getattr(vias, "classic", {})
-    tall_masters = {model.name for pair, masters in variants.items() for model in masters
-                    if model is not classic.get(pair, vias.get(pair))
-                    and any(name.lower() in by_name and r[3] - r[1] > r[2] - r[0]
-                            for name, r in model.rectangles)}
+    tall_masters = {model.name for masters in variants.values() for model in masters
+                    if any(name.lower() in by_name and r[3] - r[1] > r[2] - r[0]
+                           for name, r in model.rectangles)}
     index: dict[int, int] = {}
     models = []
 
