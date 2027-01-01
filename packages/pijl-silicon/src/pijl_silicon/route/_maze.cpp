@@ -664,7 +664,7 @@ struct Search {
         int best = -1;
         double best_pen = 0;
         for (int m : masters) {
-            if (has_wire && models[m].tall_master && splits(m, x, y, (int)pl, wire)) continue;
+            if (m != def && has_wire && models[m].tall_master && splits(m, x, y, (int)pl, wire)) continue;
             double pen;
             if (!via_model_clear(m, pk, pl, x, y, qk, ql, prior, pen)) continue;
             if (m != def) pen += pair_variant_extra[lower];
@@ -850,7 +850,7 @@ struct Search {
                     states[qs].parent = pk;
                     if (q.l != layer) {
                         pv = push_via_geometry(pv, via_model, x, y);
-                        if (models[via_model].tall_master)
+                        if (via_model != pair_default[std::min(layer, q.l)])
                             fr = push_tall_pads(fr, via_model, x, y);
                     }
                     states[qs].pv = pv;

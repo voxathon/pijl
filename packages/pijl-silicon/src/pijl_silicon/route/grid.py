@@ -241,20 +241,6 @@ def _point(value):
 
 # Extra search cost of an alternative via master, in pitches.
 _VARIANT_COST = float(os.environ.get("PIJL_VIA_VARIANT_COST", "2"))
-# PIJL_VIA_ALIGNED=1: negotiated searches put first, as the default, the via
-# master whose pads reach least across their layers' tracks (see
-# route._aligned_vias); the hard pass keeps the PDK's smallest master.
-VIA_ALIGNED = os.environ.get("PIJL_VIA_ALIGNED") == "1"
-_ALIGNED = {}
-
-
-def _aligned_for(vias, layers):
-    key = (id(vias), tuple(layers))
-    found = _ALIGNED.get(key)
-    if found is None or found[0] is not vias:
-        from . import _aligned_vias
-        found = _ALIGNED[key] = (vias, _aligned_vias(vias, layers))
-    return found[1]
 
 
 class PickedPath(list):
@@ -379,8 +365,6 @@ def _route_access_search(starts, targets, layers, vias, unit, die, blockers, acc
     off the net's assigned tracks.  It only ever adds cost.
     """
     from . import Point
-    if negotiated and VIA_ALIGNED and hasattr(vias, "variants"):
-        vias = _aligned_for(vias, layers)
     starts = tuple(sorted(set(map(_point, starts))))
     targets = tuple(sorted(set(map(_point, targets))))
     targets_set = set(targets)
@@ -885,13 +869,9 @@ def _route_access_search(starts, targets, layers, vias, unit, die, blockers, acc
 
     variants = getattr(vias, "variants", {})
     static_via = {}  # (master, site, other layer) -> penalty against blockers alone
-    # Tall-pad masters other than each pair's smallest (classic) master:
-    # the ones whose overhang a same-net wire can split (see splits).
-    classic = getattr(vias, "classic", {})
-    tall_masters = {model.name for pair, masters in variants.items() for model in masters
-                    if model is not classic.get(pair, vias.get(pair))
-                    and any(name.lower() in by_name and r[3] - r[1] > r[2] - r[0]
-                            for name, r in model.rectangles)}
+    tall_masters = {model.name for masters in variants.values() for model in masters
+                    if any(name.lower() in by_name and r[3] - r[1] > r[2] - r[0]
+                           for name, r in model.rectangles)}
 
     def via_clear(a, b, prior_vias=()):
         """Penalty of the via master chosen here (see via_choice), else None."""
@@ -918,7 +898,7 @@ def _route_access_search(starts, targets, layers, vias, unit, die, blockers, acc
         # can never move a via off a spacing conflict its own pad makes.
         best = None
         for model in masters:
-            if wires and model.name in tall_masters \
+            if model is not default and wires and model.name in tall_masters \
                     and splits(model, a, wires):
                 continue
             # Prior pads only add constraints, so a master that fails
@@ -1159,7 +1139,7 @@ def _route_access_search(starts, targets, layers, vias, unit, die, blockers, acc
             model = chosen_via[1] if chosen_via is not None else vias.get(
                 tuple(sorted((a[0], b[0]))))
             default = vias.get(tuple(sorted((a[0], b[0]))))
-            if model is not None and model.name in tall_masters:
+            if model is not default and model is not None:
                 model = settled_variant(a, b, prior, model, own_wires)
             picks[(min(a[0], b[0]), a[1], a[2])] = model
             prior = prior + via_geometry((min(a[0], b[0]), a[1], a[2]), model)
@@ -1319,7 +1299,7 @@ def _route_access_search(starts, targets, layers, vias, unit, die, blockers, acc
                 path_vias[q] = path_vias[p] + (via_geometry(p, via_model) if q[0] != layer else ())
                 fragile[q] = fragile.get(p, ()) + (
                     tall_pads(via_model, p) if q[0] != layer
-                    and via_model.name in tall_masters else ())
+                    and via_model is not vias.get(tuple(sorted((layer, q[0])))) else ())
                 serial += 1
                 # Preserve the layer-transition lower bound when access
                 # searches have more than one target.  Omitting it makes
