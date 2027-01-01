@@ -265,8 +265,9 @@ def write_routed_gds(result, path, pdk):
     # VDD loses its port).
     tapped = any([v.upper() for v in macros[comp.macro]._values("CLASS")[:2]]
                  == ["CORE", "WELLTAP"] for comp in result.document.components)
+    top_pin_names = {pin.name for pin in result.document.pins}
     for name,layer_name,box in supply:
-        if name not in {pin.name for pin in result.document.pins} and not tapped:
+        if name not in top_pin_names and not tapped:
             if layer_name.lower() in {"nwell","pwell"} and name not in body_labels:
                 # Multiple LEF well rectangles implement one logical body
                 # terminal.  Repeating its text creates duplicate Magic ports
