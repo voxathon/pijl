@@ -1768,6 +1768,7 @@ def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
           iterations: int | None = None, placer: str | None = None,
           analytic_options: dict | None = None, well_taps: bool | None = None,
           fillers: bool | None = None, fanout: int | None = None,
+          drop_unused_constants: bool | None = None,
           **optimizer_options) -> Placement:
     """Place ``netlist``.
 
@@ -1784,6 +1785,10 @@ def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
     placement, and adds the buffers to free sites beside their groups
     (:mod:`.fanout`); the result's ``source_netlist`` is the buffered
     netlist.
+    ``drop_unused_constants`` (default: on when
+    ``PIJL_DROP_UNUSED_CONSTANTS=1``) leaves out constant cells that drive
+    nothing (see :mod:`.prune`); the result's ``source_netlist`` is then the
+    netlist that was placed.
     ``fillers`` (default: on when ``PIJL_FILLERS=1``) then fills the gaps
     between the cells of each row with filler cells; it applies only with
     well taps on.  See :func:`_insert_fillers`.
@@ -1802,13 +1807,32 @@ def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
             placed = _insert_fillers(placed, pdk)
         return placed
 
+    # Constant cells that drive nothing are left out (see .prune), once, on
+    # the outermost call.
+    if drop_unused_constants is None:
+        drop_unused_constants = os.environ.get("PIJL_DROP_UNUSED_CONSTANTS", "0") not in {"", "0"}
+    pruned = []
+    if not optimizer_options.pop("_pruned", False) and drop_unused_constants:
+        from .prune import drop_unused_constants as prune
+        netlist, pruned = prune(netlist)
+    if pruned:
+        result = place(pdk, netlist, seed=seed, utilization=utilization,
+                       iterations=iterations, placer=placer,
+                       analytic_options=analytic_options, well_taps=well_taps,
+                       fillers=fillers, fanout=fanout, _pruned=True, **optimizer_options)
+        if result is not None:
+            if result.source_netlist is None:
+                result.source_netlist = netlist
+            result.metrics["unused_constants_dropped"] = len(pruned)
+        return result
+
     if fanout is None:
         fanout = int(os.environ.get("PIJL_FANOUT") or 0)
     if fanout:
         from .fanout import insert_buffers
         first = place(pdk, netlist, seed=seed, utilization=utilization, iterations=iterations,
                       placer=placer, analytic_options=analytic_options, well_taps=False,
-                      fillers=False, fanout=0, **optimizer_options)
+                      fillers=False, fanout=0, _pruned=True, **optimizer_options)
         if first is None:
             return None
         from .fanout import buffer_fanout, strip_buffers
@@ -1826,7 +1850,7 @@ def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
         second = place(pdk, draft, seed=seed, utilization=utilization,
                        iterations=iterations, placer=placer,
                        analytic_options=analytic_options, well_taps=False,
-                       fillers=False, fanout=0, **optimizer_options)
+                       fillers=False, fanout=0, _pruned=True, **optimizer_options)
         try:
             result, buffered, stats = insert_buffers(
                 strip_buffers(second, pdk, netlist), pdk, netlist, fanout, clocks=clocks)
