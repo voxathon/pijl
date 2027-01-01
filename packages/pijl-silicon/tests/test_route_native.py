@@ -326,7 +326,9 @@ def test_a_negotiation_stopped_mid_round_resumes_from_its_save_to_the_same_route
     there and resumed from the file gives the routes of an unbroken run."""
     import pickle
     from pijl_silicon import route as route_pkg
-    doc = defio.parse(placed_def(6, 6, seed=2, max_fanout=3, reach=2))
+    # Seed 4: a design that takes two negotiation rounds (seed 2's routes in
+    # one once stacked vias share their pads).
+    doc = defio.parse(placed_def(6, 6, seed=4, max_fanout=3, reach=2))
     monkeypatch.setenv("PIJL_NATIVE", "1")
     monkeypatch.setattr(grid, "NATIVE_NEGOTIATE", True)
 
@@ -477,3 +479,34 @@ def test_a_shape_in_one_conflict_makes_its_net_congested():
     assert len(pairs) == 1 and counts[pad.key] == counts[wire.key] == 1
     assert conflicted_nets([pad, wire, far], counts, {"a", "b", "c"}) == {"a", "b"}
     assert conflicted_nets([pad, wire, far], counts, {"a"}) == {"a"}
+
+
+def test_a_stacked_via_shares_its_pad_with_the_via_below(monkeypatch):
+    """Metal walls close in a point on every layer, so a route from metal 3
+    down to metal 1 there must stack two vias.  Their metal 2 pads are the
+    same box: one shape, not two pads too close to each other.  Python and
+    C++ agree."""
+    from pijl_silicon.route.grid import route_access
+    layers = (RoutingLayer("m1", 0, "HORIZONTAL", 1.0, 0.0, 0.2, 0.2),
+              RoutingLayer("m2", 1, "VERTICAL", 1.0, 0.0, 0.2, 0.2),
+              RoutingLayer("m3", 2, "HORIZONTAL", 1.0, 0.0, 0.2, 0.2))
+    pad = (-0.15, -0.15, 0.15, 0.15)
+    vias = ViaModels()
+    vias[(0, 1)] = ViaGeometry("V1", "m1", "m2", "v1", (
+        ("m1", pad), ("v1", (-0.05, -0.05, 0.05, 0.05)), ("m2", pad)))
+    vias[(1, 2)] = ViaGeometry("V2", "m2", "m3", "v2", (
+        ("m2", pad), ("v2", (-0.05, -0.05, 0.05, 0.05)), ("m3", pad)))
+    vias.variants[(0, 1)] = (vias[(0, 1)],)
+    vias.variants[(1, 2)] = (vias[(1, 2)],)
+    ring = [RouteBox(4000, 5450, 6000, 6000, None, 0), RouteBox(4000, 4000, 6000, 4550, None, 0),
+            RouteBox(4000, 4550, 4550, 5450, None, 0), RouteBox(5450, 4550, 6000, 5450, None, 0)]
+    blockers = {layer: [RouteBox(b.x0, b.y0, b.x1, b.y1, None, layer) for b in ring]
+                for layer in range(3)}
+    start, target = Point(2, 5000, 5000), Point(0, 5000, 5000)
+    for native in ("0", "1"):
+        monkeypatch.setenv("PIJL_NATIVE", native)
+        path, _, _ = route_access([start], [target], layers, vias, 1000,
+                                  (0, 0, 10000, 10000), blockers,
+                                  [(2, (4900, 4900, 5100, 5100)), (0, (4900, 4900, 5100, 5100))])
+        assert [(p.layer, p.x, p.y) for p in path] == [
+            (2, 5000, 5000), (1, 5000, 5000), (0, 5000, 5000)]
