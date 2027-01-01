@@ -1740,7 +1740,12 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         if {net.name for net in candidates} != {net.name for net in doc.nets
                                                 if net.name not in pdn_names}:
             raise RouteError("final negotiated candidates do not match DEF nets")
-        static = [shape for values in blockers.values() for shape in values]
+        # The blockers are kept by layer, and many of their boxes (the power
+        # grid's, for one) carry no layer of their own: give each its key's,
+        # or the gate below skips them as on no layer at all.
+        static = [shape if shape.layer is not None or not isinstance(layer, int)
+                  else dataclasses.replace(shape, layer=layer)
+                  for layer, values in blockers.items() for shape in values]
         # Only terminal-access exemptions are net-specific.  Keep the exact
         # complete candidate set in the validator so both emitted-geometry
         # checks and hard replay retain every other routed net as a blocker.

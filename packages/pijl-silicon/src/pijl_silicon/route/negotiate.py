@@ -691,6 +691,67 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
             __import__("os").fsync(stream.fileno())
         __import__("os").replace(temporary, destination)
 
+    supply_index = {}
+
+    def supply_geometry():
+        """The power grid's shapes, as laid down for this document (and so
+        for every net routed in this call), bucketed once."""
+        if "index" in supply_index:
+            return supply_index["index"]
+        if cache.get("setup") is None and candidates_for_setup:
+            # No net has been routed in this call yet (a resume whose last
+            # round ended clean): route one with neutral prices to build the
+            # shared setup, and discard the route.
+            name = candidates_for_setup[0]
+            neutral = TrackCosts(defaultdict(set), {}, axes, layers, unit, None, 1.0,
+                                 PhysicalPresent(layers, unit))
+            neutral.net = name
+            try:
+                _route_once(doc, pdk, seed=seed, negotiation_costs={name: neutral},
+                            routing_cache=cache, soft_routes={}, only_net=name,
+                            source_track_access=source_track_access,
+                            global_route=global_route, power_grid=power_grid)
+            except RouteError:
+                pass
+        stored = cache.get("setup")
+        ordered = []
+        if stored is not None:
+            setup_nets, pdn = stored[1][11], stored[1][14]
+            for supply in setup_nets:
+                if supply.name in pdn:
+                    ordered.extend((supply.name, shape) for shape in
+                                   _path_geometry(supply, layers, via_defs, unit, die)
+                                   if shape.layer is not None)
+        supply_index["index"] = (ordered, _ShapeBuckets(ordered))
+        return supply_index["index"]
+
+    def supply_conflicts(nets):
+        """Signal nets with a shape closer than spacing to the power grid.
+
+        The search treats the grid as hard, so a route it builds never does
+        this; a route kept from an earlier pass (a resume, a warm start) can,
+        when the grid has changed since.  Such a net is rerouted."""
+        ordered, index = supply_geometry()
+        if not ordered:
+            return set()
+        spacing_of = {layer.index: max(0, round(layer.spacing * unit)) for layer in layers}
+        bad = set()
+        for net in nets:
+            for shape in _path_geometry(net, layers, via_defs, unit, die):
+                if shape.layer is None:
+                    continue
+                gap = spacing_of[shape.layer]
+                a = shape.box
+                if any(a[0] < o[2] + gap and o[0] < a[2] + gap
+                       and a[1] < o[3] + gap and o[1] < a[3] + gap
+                       for o in (ordered[i][1].box for i in index.near(
+                           shape.layer, (a[0] - gap, a[1] - gap, a[2] + gap, a[3] + gap)))):
+                    bad.add(net.name)
+                    break
+        return bad
+
+    candidates_for_setup = [net.name for net in routed_nets]
+
     for iteration in range(start_iteration, max_iterations):
         resumed = mid_round if iteration == start_iteration else None
         mid_round = None
@@ -900,10 +961,14 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
             entry["unplaced"] = len(unplaced)
             entry["failed_this_round"] = len(unplaced_now)
             congested.update(unplaced | unplaced_now)
+        supply_bad = supply_conflicts(candidates) if power_grid else set()
+        if supply_bad:
+            entry["supply_conflicts"] = len(supply_bad)
+            congested.update(supply_bad)
         report.append(entry)
         if reporter is not None:
             reporter(dict(entry))
-        if not pairs and not unplaced:
+        if not pairs and not unplaced and not supply_bad:
             # Re-run the production hard route as an independent final gate;
             # no soft candidate is emitted merely because graph demand is 1.
             hard = _route_once(doc, pdk, seed=seed,
