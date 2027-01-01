@@ -2168,6 +2168,28 @@ def test_gf180_via_masters_offer_the_four_single_cut_shapes():
     assert sorted(names) == ["Via1_HH", "Via1_HV", "Via1_VH", "Via1_VV"]
 
 
+@pytest.mark.slow
+def test_gf180_aligned_vias_put_pads_along_the_tracks_first():
+    """_aligned_vias (negotiated searches, PIJL_VIA_ALIGNED=1) puts first the
+    master whose metal pads reach least across their own layer's tracks;
+    the PDK's smallest master stays recorded as the classic one, which the
+    tall-pad checks skip, and the plain models are unchanged."""
+    from pijl_silicon.route import _aligned_vias, _layer_models, _via_models
+
+    silicon_pdk = pdk.load("gf180mcu", variant="gf180mcuD")
+    layers = _layer_models(silicon_pdk)
+    models = _via_models(silicon_pdk, layers)
+    aligned = _aligned_vias(models, layers)
+    assert [aligned[(i, i + 1)].name for i in range(4)] == [
+        "Via1_HV", "Via2_VH", "Via3_HV", "Via4_VH"]
+    assert [aligned.variants[(0, 1)][i].name for i in range(4)] == [
+        "Via1_HV", "Via1_HH", "Via1_VV", "Via1_VH"]
+    assert [aligned.classic[(i, i + 1)].name for i in range(4)] == [
+        "Via1_HH", "Via2_HH", "Via3_HH", "Via4_HH"]
+    assert models[(0, 1)].name == models.classic[(0, 1)].name == "Via1_HH"
+    assert models.variants[(0, 1)][0].name == "Via1_HH"
+
+
 def test_off_tree_root_access_joins_only_through_the_pins_own_metal():
     """A branch from another access point of the root pin is joined by an
     unchecked straight wire, so that wire must stay inside the pin."""
