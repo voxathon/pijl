@@ -1755,10 +1755,11 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         # emitted wire and fixed-via enclosure rectangle.
         validate_candidates(candidates, layers, via_defs, unit, doc.die_area,
                             static, access_by_net, pin_points)
+        by_name = {item.name: item for item in candidates}
         for net in doc.nets:
             if net.name in pdn_names:
                 continue
-            chosen = next(item for item in candidates if item.name == net.name)
+            chosen = by_name[net.name]
             nets.append(chosen)
             total_vias += len(chosen.vias)
             total_length += sum(abs(b.x-a.x) + abs(b.y-a.y)
