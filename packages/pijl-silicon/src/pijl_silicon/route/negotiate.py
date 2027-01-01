@@ -6,6 +6,7 @@ no placement, PDK-name, or acceptance-policy special cases.
 """
 from __future__ import annotations
 
+import dataclasses
 import os
 import time
 from collections import defaultdict
@@ -694,8 +695,8 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
     supply_index = {}
 
     def supply_geometry():
-        """The power grid's shapes, as laid down for this document (and so
-        for every net routed in this call), bucketed once."""
+        """The fixed shapes every net in this call is routed against,
+        bucketed once."""
         if "index" in supply_index:
             return supply_index["index"]
         if cache.get("setup") is None and candidates_for_setup:
@@ -716,24 +717,36 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
         stored = cache.get("setup")
         ordered = []
         if stored is not None:
-            setup_nets, pdn = stored[1][11], stored[1][14]
-            for supply in setup_nets:
-                if supply.name in pdn:
-                    ordered.extend((supply.name, shape) for shape in
-                                   _path_geometry(supply, layers, via_defs, unit, die)
-                                   if shape.layer is not None)
+            # Every fixed shape of the setup (the power grid, cell pins and
+            # obstructions), each with its layer from its key, except the
+            # pin guards: those reserve room for a pin's own via and are not
+            # metal.  The final gate compares candidates with the same set.
+            setup_blockers, guard_shapes = stored[1][6], stored[1][21]
+            guards = {id(shape) for shapes in guard_shapes.values() for shape in shapes}
+            for layer, values in setup_blockers.items():
+                if not isinstance(layer, int):
+                    continue
+                for shape in values:
+                    if id(shape) in guards:
+                        continue
+                    if shape.layer is None:
+                        shape = dataclasses.replace(shape, layer=layer)
+                    ordered.append((shape.net, shape))
         supply_index["index"] = (ordered, _ShapeBuckets(ordered))
         return supply_index["index"]
 
     def supply_conflicts(nets):
-        """Signal nets with a shape closer than spacing to the power grid.
+        """Signal nets with a shape closer than spacing to fixed metal of
+        another net or of no net (the power grid, cell pins, obstructions).
 
-        The search treats the grid as hard, so a route it builds never does
-        this; a route kept from an earlier pass (a resume, a warm start) can,
-        when the grid has changed since.  Such a net is rerouted."""
+        The search treats fixed metal as hard, so a route it builds never
+        does this; a route kept from an earlier pass (a resume, a warm
+        start) can, when the grid or the via shapes have changed since.
+        Such a net is rerouted."""
         ordered, index = supply_geometry()
         if not ordered:
             return set()
+        owner_of = [owner for owner, _ in ordered]
         spacing_of = {layer.index: max(0, round(layer.spacing * unit)) for layer in layers}
         bad = set()
         for net in nets:
@@ -742,9 +755,10 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
                     continue
                 gap = spacing_of[shape.layer]
                 a = shape.box
-                if any(a[0] < o[2] + gap and o[0] < a[2] + gap
+                if any(owner_of[i] != net.name
+                       and a[0] < o[2] + gap and o[0] < a[2] + gap
                        and a[1] < o[3] + gap and o[1] < a[3] + gap
-                       for o in (ordered[i][1].box for i in index.near(
+                       for i, o in ((i, ordered[i][1].box) for i in index.near(
                            shape.layer, (a[0] - gap, a[1] - gap, a[2] + gap, a[3] + gap)))):
                     bad.add(net.name)
                     break
@@ -963,7 +977,7 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
             congested.update(unplaced | unplaced_now)
         supply_bad = supply_conflicts(candidates) if power_grid else set()
         if supply_bad:
-            entry["supply_conflicts"] = len(supply_bad)
+            entry["fixed_metal_conflicts"] = len(supply_bad)
             congested.update(supply_bad)
         report.append(entry)
         if reporter is not None:
