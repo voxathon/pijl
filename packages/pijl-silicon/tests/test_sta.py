@@ -1392,7 +1392,7 @@ def test_real_nonzero_route_gds_coupling_changes_elmore_as_derived(tmp_path, fam
     design_path = DESIGN_ROOT / "nand2" / version / f"{family}.json"
     design = json.loads(design_path.read_text())
     pdk = load(family)
-    placement = place(pdk, design, seed=0, iterations=0)
+    placement = place(pdk, design, seed=0, iterations=0, placer="anneal")
     def_path = tmp_path / "coupled-placement.def"
     def_path.write_text(placement.dumps_def(), encoding="utf-8")
     routed = route(def_path, pdk, seed=0)
@@ -1795,8 +1795,10 @@ def test_gf180_output_slew_comparison_uses_a_different_cell_model(tmp_path):
 
     # Generate the unchanged real extraction/oracle inputs, not a modified
     # comparison.  Its failure is expected and preserved separately above.
+    # The oracle replays the annealing placer's evidence: name that placer
+    # now that the analytic one is the default.
     env = dict(os.environ, PYTHONPATH=str(DESIGN_ROOT.parent / "src"),
-               PDK_ROOT="/opt/pdks")
+               PDK_ROOT="/opt/pdks", PIJL_PLACER="anneal")
     result = subprocess.run([sys.executable, str(oracle_path), "evidence",
                              str(tmp_path), "--json", str(tmp_path / "comparison.json")],
                             cwd=DESIGN_ROOT.parent, env=env, text=True,
@@ -1945,8 +1947,10 @@ def test_gf180_output_slew_full_rc_junction_control(tmp_path, gf_library):
     assert spec is not None and spec.loader is not None
     probe = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(probe)
+    # The oracle replays the annealing placer's evidence: name that placer
+    # now that the analytic one is the default.
     env = dict(os.environ, PYTHONPATH=str(DESIGN_ROOT.parent / "src"),
-               PDK_ROOT="/opt/pdks")
+               PDK_ROOT="/opt/pdks", PIJL_PLACER="anneal")
     result = subprocess.run([sys.executable, str(oracle_path), "evidence",
                              str(tmp_path), "--json", str(tmp_path / "comparison.json")],
                             cwd=DESIGN_ROOT.parent, env=env, text=True,

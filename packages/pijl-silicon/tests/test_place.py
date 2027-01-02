@@ -23,8 +23,8 @@ def ladder(name="inverter"):
 @pytest.mark.slow
 def test_gf180mcu_inverter_is_legal_and_seeded():
     pdk = load("gf180mcu")
-    first = place(pdk, ladder(), seed=17, iterations=100)
-    again = place(pdk, ladder(), seed=17, iterations=100)
+    first = place(pdk, ladder(), seed=17, iterations=100, placer="anneal")
+    again = place(pdk, ladder(), seed=17, iterations=100, placer="anneal")
     assert first.dumps_def() == again.dumps_def()
     assert first.dumps_json() == again.dumps_json()
     placed = first.cells[0]
@@ -69,10 +69,10 @@ def test_all_three_real_pdks_have_real_rows_and_macros():
 @pytest.mark.slow
 def test_different_seed_is_deterministic_not_hardcoded():
     pdk = load("gf180mcu")
-    a = place(pdk, ladder("full_adder"), seed=1, iterations=0)
-    b = place(pdk, ladder("full_adder"), seed=2, iterations=0)
+    a = place(pdk, ladder("full_adder"), seed=1, iterations=0, placer="anneal")
+    b = place(pdk, ladder("full_adder"), seed=2, iterations=0, placer="anneal")
     assert a.dumps_def() != b.dumps_def()
-    assert a.dumps_def() == place(pdk, ladder("full_adder"), seed=1, iterations=0).dumps_def()
+    assert a.dumps_def() == place(pdk, ladder("full_adder"), seed=1, iterations=0, placer="anneal").dumps_def()
 
 
 @pytest.mark.slow
@@ -565,7 +565,7 @@ def test_sky130_real_input_pin_is_between_vertical_tracks():
 @pytest.mark.parametrize("target", [0.4, 0.7, 1.0])
 def test_utilization_controls_real_core_capacity_without_overlaps(pdk_name, target):
     result = place(load(pdk_name), ladder("ripple_adder_4"), seed=23,
-                   utilization=target, iterations=20)
+                   utilization=target, iterations=20, placer="anneal")
     report = validity(result)
     assert report["valid"], report["errors"]
     # Whole-site rounding is explicit; never squeeze or overlap to hit a
@@ -583,7 +583,7 @@ def test_utilization_controls_real_core_capacity_without_overlaps(pdk_name, targ
 def test_real_ladder_optimizer_reduces_hpwl_and_both_congestion_metrics(pdk_name, design_name):
     version = "v3" if design_name in {"mux_tree", "decoder"} else "v2"
     design = json.loads((ROOT / "designs" / design_name / version / f"{pdk_name}.json").read_text())
-    result = place(load(pdk_name), design, seed=23, iterations=200)
+    result = place(load(pdk_name), design, seed=23, iterations=200, placer="anneal")
     initial, final = result.history[0], result.history[-1]
     assert final["hpwl_2x_dbu"] < initial["hpwl_2x_dbu"]
     assert final["estimated_max"] < initial["estimated_max"]
@@ -611,8 +611,8 @@ def test_congestion_is_exact_fixed_point_and_rejects_invalid_bins():
 @pytest.mark.slow
 def test_seeded_joint_optimizer_output_is_byte_reproducible():
     design = json.loads((ROOT / "designs/ripple_adder_4/v2/gf180mcu.json").read_text())
-    first = place(load("gf180mcu"), design, seed=31, iterations=50)
-    again = place(load("gf180mcu"), design, seed=31, iterations=50)
+    first = place(load("gf180mcu"), design, seed=31, iterations=50, placer="anneal")
+    again = place(load("gf180mcu"), design, seed=31, iterations=50, placer="anneal")
     assert first.history[-1]["hpwl_2x_dbu"] != first.history[0]["hpwl_2x_dbu"]
     assert first.dumps_json() == again.dumps_json()
     assert first.dumps_def() == again.dumps_def()
@@ -637,7 +637,7 @@ def test_real_active_design_boundary_pins_are_unique_and_on_tracks(
                           key=lambda p: int(p.parent.name[1:]))
     silicon_pdk = load(pdk_name)
     placed = place(silicon_pdk, json.loads(versions[-1].read_text()),
-                   seed=23, iterations=0)
+                   seed=23, iterations=0, placer="anneal")
     assert placed.pins
     assert len({(pin["x"], pin["y"]) for pin in placed.pins}) == len(placed.pins)
     pitch, offset = _boundary_track(silicon_pdk)
@@ -896,7 +896,7 @@ def test_real_lef_pin_bounds_and_orientation_origins(pdk_name):
 def test_single_cell_core_is_not_inflated_by_boundary_track_count():
     """Regression for 89efff960e: port capacity is not a row multiplier."""
     source = ROOT / "designs/inverter/v1/generic.json"
-    result = place(load("gf180mcu"), json.loads(source.read_text()), seed=0, iterations=0)
+    result = place(load("gf180mcu"), json.loads(source.read_text()), seed=0, iterations=0, placer="anneal")
     assert len(result.rows) == 1
     assert result.die_area == (0, 0, 10080, 23520)
     assert [(cell.x, cell.y, cell.orientation) for cell in result.cells] == [(1120, 7840, "N")]
@@ -905,7 +905,7 @@ def test_single_cell_core_is_not_inflated_by_boundary_track_count():
     assert validity(result)["valid"]
     assert result.dumps_def() == place(
         load("gf180mcu"), json.loads(source.read_text()), seed=0,
-        iterations=0).dumps_def()
+        iterations=0, placer="anneal").dumps_def()
 
 
 @pytest.mark.slow
@@ -918,8 +918,8 @@ def test_ihp_large_generic_ladder_is_legal_and_byte_deterministic(design_name, s
     reducing iterations: both complete JSON and DEF outputs must repeat byte
     for byte and each independent placement must satisfy geometric validity.
     """
-    result = place(load("ihp-sg13g2"), ladder(design_name), seed=seed)
-    again = place(load("ihp-sg13g2"), ladder(design_name), seed=seed)
+    result = place(load("ihp-sg13g2"), ladder(design_name), seed=seed, placer="anneal")
+    again = place(load("ihp-sg13g2"), ladder(design_name), seed=seed, placer="anneal")
     assert result.dumps_json() == again.dumps_json()
     assert result.dumps_def() == again.dumps_def()
     assert validity(result)["valid"], validity(result)["errors"]
@@ -1105,7 +1105,7 @@ def test_ihp_nand2_seed23_has_in_die_via_access_and_routes():
 
     pdk = load("ihp-sg13g2")
     source = ROOT / "designs/nand2/v3/ihp-sg13g2.json"
-    placed = place(pdk, json.loads(source.read_text()), seed=23, iterations=0)
+    placed = place(pdk, json.loads(source.read_text()), seed=23, iterations=0, placer="anneal")
     pins = {pin["name"]: pin for pin in placed.pins}
     assert pins["a"]["x"] == placed.die_area[0] + placed.site_width
     assert pins["b"]["x"] == placed.die_area[0] + placed.site_width
@@ -1462,7 +1462,7 @@ def test_gf180_half_adder_seed23_has_no_cross_instance_rail_overlap():
     from pijl_silicon.place.geometry import macro_pin_rectangles, placed_pin_overlaps
     pdk = load("gf180mcu")
     netlist = json.loads((ROOT / "designs/half_adder/v2/gf180mcu.json").read_text())
-    result = place(pdk, netlist, seed=23)
+    result = place(pdk, netlist, seed=23, placer="anneal")
     assert [(p.cell.name, p.x, p.y, p.orientation) for p in result.cells] == [
         ("half_adder/5", 1120, 7840, "N"),
         # The router can route the annealed placement (alternative via
@@ -1546,7 +1546,7 @@ def test_history_best_rudy_matches_pre_correction_full_sweep_golden():
     """Exact reported RUDY matches the old full-sweep trajectory at every point."""
     pdk = load("gf180mcu")
     netlist = json.loads((ROOT / "designs/register_file/v2/gf180mcu.json").read_text())
-    result = place(pdk, netlist, seed=23, iterations=40)
+    result = place(pdk, netlist, seed=23, iterations=40, placer="anneal")
     expected = [
         (0, 480276160, 4230, 1465),
         (1, 480276160, 4230, 1465),
@@ -1607,8 +1607,8 @@ def test_gf180_half_adder_seed23_annealed_placement_routes_without_fallback():
 
     pdk = load("gf180mcu")
     netlist = json.loads((ROOT / "designs/half_adder/v2/gf180mcu.json").read_text())
-    first = place(pdk, netlist, seed=23)
-    again = place(pdk, netlist, seed=23)
+    first = place(pdk, netlist, seed=23, placer="anneal")
+    again = place(pdk, netlist, seed=23, placer="anneal")
     assert first.dumps_json() == again.dumps_json()
     assert first.dumps_def() == again.dumps_def()
     assert validity(first, pdk=pdk)["valid"]
@@ -1725,7 +1725,7 @@ def test_gf180_ripple4_seed23_ports_escape_past_final_cells():
 
     pdk = load("gf180mcu")
     netlist = json.loads((ROOT / "designs/ripple_adder_4/v2/gf180mcu.json").read_text())
-    result = place(pdk, netlist, seed=23)
+    result = place(pdk, netlist, seed=23, placer="anneal")
     layers, obstructions = engine._pin_obstructions(
         pdk, result.rows, result.cells, 2000, obs=True)
     index = engine._obstruction_index(layers, obstructions)
@@ -1799,7 +1799,7 @@ def test_gf180_ripple4_seed23_well_taps_make_room_in_a_full_row():
     the nearest row with room, and every well still ends up tapped."""
     pdk = load("gf180mcu")
     netlist = json.loads((ROOT / "designs/ripple_adder_4/v2/gf180mcu.json").read_text())
-    tapped = place(pdk, netlist, seed=23, well_taps=True)
+    tapped = place(pdk, netlist, seed=23, well_taps=True, placer="anneal")
     assert validity(tapped, pdk=pdk)["valid"]
     _assert_every_well_is_tapped(tapped)
     entry = next(h for h in reversed(tapped.history) if "well_taps" in h)

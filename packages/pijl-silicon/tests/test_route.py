@@ -1025,7 +1025,7 @@ def test_gf180_nand2_seeded_path_root_strict_gds_rc():
     from pijl_silicon.extract.rc import extract_routed_rc
     silicon_pdk = pdk.load("gf180mcu")
     design = json.loads((Path(__file__).parents[1] / "designs/nand2/v2/gf180mcu.json").read_text())
-    placed = place(silicon_pdk, design, seed=23, iterations=0).def_document()
+    placed = place(silicon_pdk, design, seed=23, iterations=0, placer="anneal").def_document()
     result = route(placed, silicon_pdk, seed=23)
     net = next(net for net in result.nets if net.name == "__port/nand2/1/0")
     assert net.connections[0] == ("nand2/4", "A1")
@@ -1054,7 +1054,7 @@ def test_gf180_nand2_routed_m1_reaches_real_a1_a2_pin_rectangles():
 
     silicon_pdk = pdk.load("gf180mcu")
     design = json.loads(Path("designs/nand2/v2/gf180mcu.json").read_text())
-    placed = place(silicon_pdk, design, seed=23, iterations=0).def_document()
+    placed = place(silicon_pdk, design, seed=23, iterations=0, placer="anneal").def_document()
     result = route(placed, silicon_pdk, seed=23)
     geometry = macro_geometry(result.document, _macro_geometry(silicon_pdk),
                               {layer.name: layer.index for layer in result.layers})
@@ -1490,7 +1490,7 @@ def test_sky130_composite_supply_uses_exact_source_access_witness():
 
     process = pdk.load("sky130")
     design = json.loads((Path(__file__).parents[1] / "designs/inverter/v2/sky130.json").read_text())
-    document = place(process, design, seed=0, iterations=0).def_document()
+    document = place(process, design, seed=0, iterations=0, placer="anneal").def_document()
     layers = _layer_models(process)
     macros = _macro_geometry(process)
     witnesses = source_access_geometry(process, document, macros, layers)
