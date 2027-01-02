@@ -261,6 +261,19 @@ def overuse(shapes):
     return dict(counts), pairs
 
 
+def conflicted_nets(physical, counts, names):
+    """Nets in ``names`` with a shape in at least one conflict pair.
+
+    ``counts`` is overuse()'s: how many conflict pairs each shape key is in.
+    A shape in a single pair counts.  (This read ``> 1`` as if ``counts``
+    still counted a shape's users, itself included, so a via pad 0.23 um
+    from one wire on the next track, the commonest RV32E conflict, was never
+    rerouted, nor was that wire: each was in one pair only.)
+    """
+    return {shape.net for shape in physical
+            if shape.net in names and counts.get(shape.key, 0) > 0}
+
+
 def history_update(history, counts):
     """Monotone integer history, independent of dictionary/set ordering."""
     out = dict(history)
@@ -855,8 +868,7 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
         physical_by_net = {name: [shapes_for(s, layers, unit)
                                   for s in shapes]
                            for name, shapes in previous.items()}
-        congested = {shape.net for shape in physical if shape.net in physical_by_net
-                     and counts.get(shape.key, 0) > 1}
+        congested = conflicted_nets(physical, counts, physical_by_net)
         graph_occupancy = defaultdict(set)
         for name, values in previous_resources.items():
             for resource in values:
