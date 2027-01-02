@@ -49,6 +49,9 @@ class Placement:
     nets: tuple[dict[str, Any], ...]
     metrics: dict[str, Any]
     history: tuple[dict[str, Any], ...]
+    # The cell netlist this placement realises, when placement rewrote it
+    # (fanout buffering); None means the netlist it was given.
+    source_netlist: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
