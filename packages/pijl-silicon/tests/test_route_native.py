@@ -424,3 +424,42 @@ def test_a_pin_between_tracks_takes_a_via_landing_wholly_on_it(monkeypatch):
     assert python == native
     assert python[0].layer == 0 and python[0].y == 3920 and python[0].x in (11200, 12320)
     assert python[1] == Point(1, python[0].x, 3920) and python[-1] == target
+
+
+def test_a_via_takes_the_master_whose_pad_misses_a_priced_neighbour(monkeypatch):
+    """GF180's default Via1_HH has a metal 2 pad 0.38 um wide across metal 2's
+    vertical tracks: 0.23 um from a wire on the next track, inside the 0.28 um
+    spacing.  Via1_HV's pad runs along the track and clears it.  When that
+    wire is another net's routed (priced) shape, the search takes Via1_HV
+    rather than paying more for the conflict than the variant surcharge;
+    with no neighbour it keeps the default.  Python and C++ agree."""
+    from pijl_silicon.route.grid import route_access
+    m1 = RoutingLayer("Metal1", 0, "HORIZONTAL", .56, 0, .23, .23)
+    m2 = RoutingLayer("Metal2", 1, "VERTICAL", .56, 0, .28, .28)
+    cut = ("Via1", (-.13, -.13, .13, .13))
+    hh = ViaGeometry("Via1_HH", "Metal1", "Metal2", "Via1", (
+        cut, ("Metal1", (-.19, -.13, .19, .13)), ("Metal2", (-.19, -.14, .19, .14))))
+    hv = ViaGeometry("Via1_HV", "Metal1", "Metal2", "Via1", (
+        cut, ("Metal1", (-.19, -.13, .19, .13)), ("Metal2", (-.14, -.19, .14, .19))))
+    vias = ViaModels()
+    vias[(0, 1)] = hh
+    vias.variants[(0, 1)] = (hh, hv)
+    start, target = Point(0, 2240, 2240), Point(1, 2240, 8960)
+    neighbour = RouteBox(3080, 0, 3640, 12000, "other", 1, soft=True)  # next track
+
+    def pick(native, soft_costs, blockers):
+        monkeypatch.setenv("PIJL_NATIVE", "1" if native else "0")
+        path, _, _ = route_access([start], [target], (m1, m2), vias, 2000,
+                                  (0, 0, 12000, 12000), blockers,
+                                  [(0, (2000, 2000, 2480, 2480))],
+                                  net="net", soft_costs=soft_costs)
+        picks = {key: model.name for key, model in path.via_picks.items()
+                 if key in {(0, p.x, p.y) for p in path}}
+        assert len(picks) == 1 and next(iter(picks))[1] == 2240
+        return next(iter(picks.values()))
+
+    # A price under the variant surcharge (2 pitches) keeps the default.
+    for native in (False, True):
+        assert pick(native, {(1, neighbour.box): 1000}, {1: [neighbour]}) == "Via1_HH"
+        assert pick(native, {(1, neighbour.box): 100000}, {1: [neighbour]}) == "Via1_HV"
+        assert pick(native, {}, {}) == "Via1_HH"

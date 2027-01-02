@@ -659,15 +659,20 @@ struct Search {
             penalty = pen;
             return def;
         }
+        // grid.py via_choice: the cheapest master that fits, the default
+        // (first) winning ties; a zero price cannot be beaten.
+        int best = -1;
+        double best_pen = 0;
         for (int m : masters) {
             if (m != def && has_wire && models[m].tall_master && splits(m, x, y, (int)pl, wire)) continue;
             double pen;
             if (!via_model_clear(m, pk, pl, x, y, qk, ql, prior, pen)) continue;
             if (m != def) pen += pair_variant_extra[lower];
-            penalty = pen;
-            return m;
+            if (best < 0 || pen < best_pen) { best = m; best_pen = pen; }
+            if (pen == 0) break;
         }
-        return -1;
+        if (best >= 0) penalty = best_pen;
+        return best;
     }
 
     bool fragile_split(int head, i64 layer, const Box& w) const {

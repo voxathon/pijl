@@ -874,11 +874,7 @@ def _route_access_search(starts, targets, layers, vias, unit, die, blockers, acc
                            for name, r in model.rectangles)}
 
     def via_clear(a, b, prior_vias=()):
-        """Penalty of the first via master that fits here, else None.
-
-        The pair's default master is tried first; another single-cut
-        master (e.g. GF180's Via1_VV) only where the default does not fit.
-        """
+        """Penalty of the via master chosen here (see via_choice), else None."""
         chosen = via_choice(a, b, prior_vias)
         return None if chosen is None else chosen[0]
 
@@ -891,6 +887,16 @@ def _route_access_search(starts, targets, layers, vias, unit, die, blockers, acc
         if len(masters) == 1:
             penalty = via_model_clear(default, a, b, prior_vias)
             return None if penalty is None else (penalty, default)
+        # The cheapest master that fits, the pair's default winning ties.
+        # Without routed (soft) shapes to pay for, every master's price is
+        # zero, the default's stays zero and each other one costs the
+        # variant surcharge: that is the default wherever it fits, else the
+        # first other master that fits.  With them, a master whose pads miss
+        # a neighbour's wire (GF180's Via1_HV, whose metal 2 pad runs along
+        # the track, beside a wire on the next track) can beat a default
+        # that fits only by paying for the conflict: otherwise negotiation
+        # can never move a via off a spacing conflict its own pad makes.
+        best = None
         for model in masters:
             if model is not default and wires and model.name in tall_masters \
                     and splits(model, a, wires):
@@ -912,8 +918,11 @@ def _route_access_search(starts, targets, layers, vias, unit, die, blockers, acc
                     # default site a little further on when there is one.
                     penalty += _VARIANT_COST * round(max(
                         layers[a[0]].pitch, layers[b[0]].pitch) * unit)
-                return penalty, model
-        return None
+                if best is None or penalty < best[0]:
+                    best = (penalty, model)
+                if penalty == 0:
+                    break
+        return best
 
     def splits(candidate, at, wires):
         """Would these same-net wire boxes split ``candidate``'s pad at via
