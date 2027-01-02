@@ -101,3 +101,21 @@ def test_ripple4_routes_with_planned_pin_access(gf180, monkeypatch):
     assert not result.metrics.get("unrouted_nets")
     access = result.metrics["global_route"]["pin_access"]
     assert access["guarded"] >= 0.9 * access["pins"]
+
+
+def test_flop_scan_pins_one_track_apart_both_get_a_spot(gf180):
+    """sdffrnq_1's SE and SI are 0.33 um strips 1.12 um apart: the default
+    Via1 pads on neighbouring tracks come 0.18 um apart.  The narrower
+    Via1 masters let both pins keep a spot on the same Metal1 track."""
+    from pijl_silicon.route.pinaccess import _spots_clear
+    unit = 2000
+    layers = R._layer_models(gf180)
+    vias = R._via_models(gf180, layers)
+    spacing = {layer.index: round(layer.spacing * unit) for layer in layers}
+    se = candidates([(0, (1410, 1190, 2060, 4300))], layers, unit, vias)
+    si = candidates([(0, (3650, 1190, 4300, 4300))], layers, unit, vias)
+    default = vias[(0, 1)].name
+    pairs = [(a, b) for a in se for b in si
+             if a.y == b.y and (a.x, b.x) == (2240, 3360) and _spots_clear(a, b, 0, 0, 0, 0, spacing)]
+    assert pairs
+    assert all(a.via != default or b.via != default for a, b in pairs)

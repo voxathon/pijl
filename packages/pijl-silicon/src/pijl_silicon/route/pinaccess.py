@@ -37,6 +37,7 @@ class Spot:
     # (layer index, (x0, y0, x1, y1)) shapes the net needs there: the
     # lower-layer jog and pad, and the upper-layer pad.
     shapes: tuple[tuple[int, tuple[int, int, int, int]], ...]
+    via: str | None = None  # the via master whose pads these are
 
 
 def _tracks(layer, unit: int, lo: int, hi: int) -> list[int]:
@@ -76,20 +77,36 @@ def candidates(rects: Sequence[tuple[int, tuple[int, int, int, int]]], layers, u
     only there; see ``geometry.pin_access``).
     """
     by_index = {layer.index: layer for layer in layers}
-    out: dict[tuple[int, int, int], Spot] = {}
+    out: dict[tuple, Spot] = {}
     for layer_index, box in rects:
         lower, upper = by_index.get(layer_index), by_index.get(layer_index + 1)
-        model = via_defs.get((layer_index, layer_index + 1))
-        if lower is None or upper is None or model is None:
+        default = via_defs.get((layer_index, layer_index + 1))
+        if lower is None or upper is None or default is None:
             continue
+        # The pair's default via, then its other single-cut masters (GF180's
+        # Via1_HV/VH/VV), whose narrower pads let two pins' spots sit one
+        # track apart; the router tries those where the default won't fit.
+        masters = getattr(via_defs, "variants", {}).get((layer_index, layer_index + 1)) or (default,)
+        if default not in masters:
+            masters = (default,) + tuple(masters)
+        else:
+            masters = (default,) + tuple(m for m in masters if m is not default)
+        for rank, model in enumerate(masters):
+            _master_spots(out, rank, model, layer_index, box, lower, upper, unit, reach)
+    return sorted(out.values(), key=lambda s: (s.cost, s.y, s.x, s.via or ""))
+
+
+def _master_spots(out, rank, model, layer_index, box, lower, upper, unit, reach):
+    """Spots of one via master on one pin rectangle (see candidates)."""
+    if True:
         pads = {name.lower(): tuple(round(v * unit) for v in rect) for name, rect in model.rectangles}
         low, high = pads.get(lower.name.lower()), pads.get(upper.name.lower())
         if low is None or high is None:
-            continue
+            return
         verticals = [l for l in (lower, upper) if l.direction == "VERTICAL"]
         horizontals = [l for l in (lower, upper) if l.direction == "HORIZONTAL"]
         if not verticals or not horizontals:
-            continue
+            return
         vertical, horizontal = verticals[0], horizontals[0]
         half = round(lower.width * unit) // 2
         step_x = round(vertical.pitch * unit)
@@ -151,11 +168,11 @@ def candidates(rects: Sequence[tuple[int, tuple[int, int, int, int]]], layers, u
                     if jog is not None:
                         shapes.insert(0, (layer_index, jog))
                     cost += step_y // 4
-                key = (upper.index, x, y)
-                spot = Spot(cost, x, y, tuple(shapes))
+                cost += rank  # the default master wins a tie
+                key = (upper.index, x, y, model.name)
+                spot = Spot(cost, x, y, tuple(shapes), model.name)
                 if key not in out or spot.cost < out[key].cost:
                     out[key] = spot
-    return sorted(out.values(), key=lambda s: (s.cost, s.y, s.x))
 
 
 class _Index:
