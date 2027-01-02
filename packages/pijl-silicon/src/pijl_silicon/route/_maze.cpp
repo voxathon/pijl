@@ -575,10 +575,40 @@ struct Search {
     }
 
     // via_model_clear(model, a=(al, x, y), b=(bl, x, y), prior)
+    // grid.py pin_landing: an off-track via only at one of this search's
+    // own access points, with every pad on that layer on an access rectangle.
+    bool offgrid_pins = false;  // PIJL_OFFGRID_PIN_VIAS
+    bool pin_landing(int m, i64 l, i64 x, i64 y) const {
+        if (!offgrid_pins) return false;
+        bool found = false;
+        for (size_t i = 0; i + 2 < starts.size() && !found; i += 3)
+            found = starts[i] == l && starts[i + 1] == x && starts[i + 2] == y;
+        for (size_t i = 0; i + 2 < targets.size() && !found; i += 3)
+            found = targets[i] == l && targets[i + 1] == x && targets[i + 2] == y;
+        if (!found) return false;
+        const Model& mo = models[m];
+        bool any_pad = false;
+        for (size_t k = 0; k < mo.pad_layer.size(); ++k) {
+            if (mo.pad_layer[k] != l) continue;
+            any_pad = true;
+            const i64* o = &mo.pad_off[4 * k];
+            double gx0 = (double)(x + o[0]), gy0 = (double)(y + o[1]);
+            double gx1 = (double)(x + o[2]), gy1 = (double)(y + o[3]);
+            bool inside = false;
+            for (int i = 0; i < n_access && !inside; ++i) {
+                if (access_layer[i] != l) continue;
+                const double* r = access_rect + 4 * i;
+                inside = r[0] <= gx0 && r[1] <= gy0 && gx1 <= r[2] && gy1 <= r[3];
+            }
+            if (!inside) return false;
+        }
+        return any_pad;
+    }
+
     bool via_model_clear(int m, i64 ak, i64 al, i64 x, i64 y, i64 bk, i64 bl, int prior, double& penalty) {
         for (i64 l : {al, bl}) {
             i64 coordinate = horizontal[l] ? y : x;
-            if ((coordinate - base[l]) % step[l] != 0) return false;
+            if ((coordinate - base[l]) % step[l] != 0 && !pin_landing(m, l, x, y)) return false;
         }
         const Model& mo = models[m];
         double total = 0;
@@ -836,7 +866,8 @@ extern "C" {
 
 // hdr (int64): nl, nx, ny, lo_x, lo_y, hi_x, hi_y, edge_mode, max_exp,
 //   n_starts, n_targets, n_anchors, n_terms, n_access, n_models,
-//   n_region_boxes, has_corridor, cg_x0, cg_y0, cg_gx, cg_gy, cg_nx, cg_ny
+//   n_region_boxes, has_corridor, cg_x0, cg_y0, cg_gx, cg_gy, cg_nx, cg_ny,
+//   offgrid_pins (PIJL_OFFGRID_PIN_VIAS)
 // dhdr (double): wrong_way, edge_price_pitches
 // layer_i (int64, 6 per layer): horizontal, clear, via_cost, pitch_dbu, step, base
 // layer_d (double, 1 per layer): half
@@ -871,6 +902,7 @@ void* pijl_maze_search(const int64_t* hdr, const double* dhdr, const int64_t* xs
     s->has_corridor = hdr[k++] != 0;
     s->cg_x0 = hdr[k++]; s->cg_y0 = hdr[k++]; s->cg_gx = hdr[k++]; s->cg_gy = hdr[k++];
     s->cg_nx = hdr[k++]; s->cg_ny = hdr[k++];
+    s->offgrid_pins = hdr[k++] != 0;
     s->wrong_way = dhdr[0];
     s->edge_price_pitches = dhdr[1];
     s->xs = xs;

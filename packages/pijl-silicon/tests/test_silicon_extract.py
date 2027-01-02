@@ -674,9 +674,18 @@ def test_real_gf180_routed_inverter_devices_connectivity_and_rc(tmp_path):
 
 
 @pytest.mark.slow
-def test_real_sky130_routed_inverter_devices_vias_and_rc(tmp_path):
-    """Smallest real sky130 place -> route -> GDS -> extraction RC boundary."""
+def test_real_sky130_routed_inverter_devices_vias_and_rc(tmp_path, monkeypatch):
+    """Smallest real sky130 place -> route -> GDS -> extraction RC boundary.
+
+    The expected values below are measured on the route made with pins
+    between tracks kept wire-only (PIJL_OFFGRID_PIN_VIAS=0).  With vias onto
+    such pins, the default since GF180's flip-flop CLK needed them, Y takes
+    its via on the li1 pin itself and the route is a different, shorter one.
+    """
     import importlib
+
+    from pijl_silicon.route import geometry
+    monkeypatch.setattr(geometry, "OFFGRID_PIN_VIAS", False)
 
     from pijl_silicon.place import place
     from pijl_silicon.place.defout import text as def_text
