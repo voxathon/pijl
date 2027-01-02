@@ -151,6 +151,20 @@ class PhysicalPresent:
         self._indices = {}
 
     def update(self, shapes_by_net):
+        # The index is built on first use: the C++ negotiated search prices
+        # soft shapes itself and never asks, and rebuilding a whole chip's
+        # index after every net was a seventh of an RV32E round.
+        self._pending = dict(shapes_by_net)
+        self.version += 1
+
+    def _ensure(self):
+        pending = getattr(self, "_pending", None)
+        if pending is None:
+            return
+        self._pending = None
+        self._build(pending)
+
+    def _build(self, shapes_by_net):
         grouped = {}
         for name, shapes in shapes_by_net.items():
             for shape in shapes:
@@ -166,9 +180,9 @@ class PhysicalPresent:
                 _BoxIndex(*columns),
             )
         self._indices = indices
-        self.version += 1
 
     def cost(self, layer, raw, spacing, pitch, net):
+        self._ensure()
         arrays = self._indices.get(layer)
         if arrays is None:
             return 0
@@ -644,6 +658,7 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
         unplaced_now = set()
         # Soft copies of the last round's shapes (see _route_once).
         cache.pop("soft_copies", None)
+        cache.pop("soft_index", None)
         physical_present.present_factor = present_factor
         physical_present.update(previous)
         costs = {}

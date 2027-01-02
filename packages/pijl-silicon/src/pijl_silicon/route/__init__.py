@@ -964,9 +964,16 @@ def _net_view(blockers, net_name, negotiated):
     return {layer: list(values) for layer, values in blockers.items()}
 
 
+class _TreeView(dict):
+    """Per-layer blockers: ``prefix``'s lists, each followed by tree wires.
+    The C++ search's array builder reuses its rows of ``prefix``."""
+    __slots__ = ("prefix",)
+
+
 def _with_tree_wires(net_blockers, tree_sources, layers, unit, net_name):
     """Add the current partial tree's own wires as same-net blockers."""
-    expanded = {layer: list(values) for layer, values in net_blockers.items()}
+    expanded = _TreeView((layer, list(values)) for layer, values in net_blockers.items())
+    expanded.prefix = net_blockers
     for source, prefix in tree_sources.items():
         for a, b in zip(prefix, prefix[1:]):
             if a.layer == b.layer and a != b:
@@ -1033,6 +1040,8 @@ class _BlockerBuckets:
     """
 
     def __init__(self, grid, retired=None, base=None):
+        self.soft = None          # a _SoftIndex read through (negotiation)
+        self.soft_hidden = frozenset()
         self.grid = grid
         self.cells: dict[tuple[int, int], list] = {}
         self.seen: dict[int, int] = {}
@@ -1113,7 +1122,123 @@ class _BlockerBuckets:
                     if (b[0] < x1 and b[2] > x0 and b[1] < y1 and b[3] > y0
                             and id(obstacle) not in self.retired):
                         found.setdefault(layer, {})[k] = obstacle
+                if self.soft is not None:
+                    for layer, k, b, obstacle in self.soft.entries((ix, iy), self.soft_hidden):
+                        if (b[0] < x1 and b[2] > x0 and b[1] < y1 and b[3] > y0
+                                and id(obstacle) not in self.retired
+                                and id(obstacle) not in hidden):
+                            found.setdefault(layer, {})[k] = obstacle
         return {layer: [items[k] for k in sorted(items)] for layer, items in found.items()}
+
+    def query_cells(self, cells):
+        """Like ``query``, for every blocker indexed in any of ``cells``."""
+        found: dict[int, dict[int, object]] = {}
+        base = None if self.base is None else self.base.cells
+        hidden = self.dropped
+        retired = self.retired
+        for key in cells:
+            if base is not None:
+                for layer, k, _b, obstacle in base.get(key, ()):
+                    if id(obstacle) not in retired and id(obstacle) not in hidden:
+                        found.setdefault(layer, {})[k] = obstacle
+            for layer, k, _b, obstacle in self.cells.get(key, ()):
+                if id(obstacle) not in retired:
+                    found.setdefault(layer, {})[k] = obstacle
+            if self.soft is not None:
+                for layer, k, _b, obstacle in self.soft.entries(key, self.soft_hidden):
+                    if id(obstacle) not in retired and id(obstacle) not in hidden:
+                        found.setdefault(layer, {})[k] = obstacle
+        return {layer: [items[k] for k in sorted(items)] for layer, items in found.items()}
+
+
+# Bucket keys order each layer's blockers as they stand in its list: the
+# setup's (and any tail synced before the soft shapes) below _SOFT_KEY, the
+# soft shapes in the negotiation's net order from _SOFT_KEY, and whatever the
+# call appends after them from _LATE_KEY.
+_SOFT_KEY = 1 << 40
+_SOFT_STRIDE = 1 << 22
+_LATE_KEY = 1 << 80
+
+
+class _SoftIndex:
+    """GCell index of the other nets' soft shapes, kept across a round's
+    one-net calls.
+
+    Each call used to append every other net's shapes to the blocker lists
+    and bucket all of them again (600,000 on RV32E, a quarter of a round).
+    Between two calls only the net just rerouted changes, and the
+    negotiation moves it to the end of its net order, so each net keeps a
+    rank that orders it as the blocker lists do; a net seen again with new
+    shapes, or out of rank order, gets the next rank.  Stale entries stay
+    in the cells and are skipped by rank.
+    """
+
+    def __init__(self, grid):
+        self.grid = grid
+        self.cells: dict[tuple[int, int], list] = {}
+        self.nets: dict[str, tuple] = {}   # name -> (shapes, rank, {layer: [soft]})
+        self.next_rank = 0
+
+    def _add(self, name, shapes, soft_copies):
+        from .grid import box as box_of
+        rank = self.next_rank
+        self.next_rank += 1
+        per_layer: dict[int, list] = {}
+        cell = self.grid.cell
+        for shape in shapes:
+            if shape.layer is None:
+                continue
+            if not getattr(shape, "soft", False):
+                entry = soft_copies.get(id(shape))
+                if entry is None or entry[0] is not shape:
+                    entry = (shape, dataclasses.replace(shape, soft=True))
+                    soft_copies[id(shape)] = entry
+                shape = entry[1]
+            values = per_layer.setdefault(shape.layer, [])
+            key = _SOFT_KEY + rank * _SOFT_STRIDE + len(values)
+            values.append(shape)
+            b = box_of(shape)
+            ix0, iy0 = cell(b[0], b[1])
+            ix1, iy1 = cell(b[2], b[3])
+            for ix in range(ix0, ix1 + 1):
+                for iy in range(iy0, iy1 + 1):
+                    self.cells.setdefault((ix, iy), []).append(
+                        (shape.layer, key, b, shape, name, rank))
+        self.nets[name] = (shapes, rank, per_layer)
+        return rank
+
+    def refresh(self, soft_routes, soft_copies):
+        """Bring the index to ``soft_routes``; returns the names it holds
+        that this call leaves out."""
+        last = -1
+        for name, shapes in soft_routes.items():
+            entry = self.nets.get(name)
+            if entry is None or entry[0] is not shapes or entry[1] <= last:
+                last = self._add(name, shapes, soft_copies)
+            else:
+                last = entry[1]
+        return frozenset(self.nets.keys() - soft_routes.keys())
+
+    def entries(self, key, hidden):
+        nets = self.nets
+        for layer, k, b, obstacle, name, rank in self.cells.get(key, ()):
+            if nets[name][1] == rank and name not in hidden:
+                yield layer, k, b, obstacle
+
+
+def _corridor_cells(corridor, points, margin):
+    """GCells holding every obstacle that can reach a search kept inside
+    ``corridor``: its cells and the terminal points' cells, grown by enough
+    GCells to cover ``margin`` DBU."""
+    from .globalroute import _dilate
+    grid = corridor.grid
+    cells = set(corridor.cells)
+    cells.update(grid.cell(p.x, p.y) for p in points)
+    return _dilate(cells, margin // max(1, min(grid.gx, grid.gy)) + 1, grid)
+
+
+_NARROW_NEGOTIATED = os.environ.get("PIJL_NEGOTIATION_NARROW", "1") != "0"
+_SOFT_INDEX = os.environ.get("PIJL_NEGOTIATION_SOFT_INDEX", "1") != "0"
 
 
 _SEAL_PROBE = 4000  # expansions for the sealed-pocket probe
@@ -1316,7 +1441,10 @@ def _restore_setup(state):
      guard_shapes, setup_seconds, cached, source_witnesses) = state
     return (_copy_doc_nets(doc), unit, layers, macros, physical_pins, pin_rects,
             {layer: list(values) for layer, values in blockers.items()}, accesses,
-            {key: list(points) for key, points in pin_points.items()}, top_rects,
+            # Entries are only ever replaced, never changed in place, so a
+            # shallow copy is enough (copying every list was an eighth of an
+            # RV32E negotiation round).
+            dict(pin_points), top_rects,
             via_defs, list(nets), total_length, total_vias, set(pdn_names),
             pdn_stats, power_grid, corridors, guides, dict(corridor_counts),
             dict(global_stats) if global_stats is not None else None,
@@ -1690,7 +1818,23 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         # copying a whole chip's shapes for every net.
         soft_copies = (routing_cache.setdefault("soft_copies", {})
                        if routing_cache is not None else {})
-        for name, shapes in soft_routes.items():
+        soft_index = None
+        if (_SOFT_INDEX and routing_cache is not None and corridors is not None
+                and getattr(buckets, "base", None) is not None):
+            soft_index = routing_cache.get("soft_index")
+            if soft_index is None or soft_index.grid is not buckets.grid:
+                soft_index = routing_cache["soft_index"] = _SoftIndex(buckets.grid)
+        if soft_index is not None:
+            buckets.sync(blockers)
+            buckets.soft = soft_index
+            buckets.soft_hidden = soft_index.refresh(soft_routes, soft_copies)
+            for name in soft_routes:
+                for layer, values in soft_index.nets[name][2].items():
+                    blockers.setdefault(layer, []).extend(values)
+            for layer, values in blockers.items():
+                buckets.seen[layer] = len(values)
+                buckets.serial[layer] = _LATE_KEY + len(values)
+        for name, shapes in (() if soft_index is not None else soft_routes.items()):
             for shape in shapes:
                 if shape.layer is not None:
                     if not getattr(shape, "soft", False):
@@ -1971,6 +2115,16 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
             base_blockers = buckets.query(_grow_box(
                 regions[1].bbox, [p for c in ordered for p in pin_points[c]],
                 clearance_margin))
+        # Negotiated searches try the corridor itself first and nearly always
+        # finish there, so they get only the obstacles near the corridor:
+        # the widened corridor's box held 200,000 to 300,000 on RV32E, all
+        # rebuilt into search arrays for every pin.  Same routes.
+        narrow_base = None
+        if (_NARROW_NEGOTIATED and negotiation_costs is not None
+                and regions[0] is not None):
+            narrow_base = buckets.query_cells(_corridor_cells(
+                regions[0], [p for c in ordered for p in pin_points[c]],
+                clearance_margin))
         soft_costs = None
         if net.name in soft_nets:
             neg_stats["attempts"] += 1
@@ -2006,6 +2160,8 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 tree_sources = {source: [source] for source in pin_points[root]}
             negotiated_edges: list[tuple[Point, Point]] = []
             net_blockers = _net_view(base_blockers, net.name, negotiation_costs is not None)
+            narrow_net_blockers = (None if narrow_base is None else
+                                   _net_view(narrow_base, net.name, True))
             # Once a branch needed the whole die its path may leave the
             # corridor, so later branches of this tree search the whole die.
             die_only = False
@@ -2032,8 +2188,12 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 if (not trial_path and not negotiated_edges
                         and negotiation_costs is None):
                     tree_sources = {source: [source] for source in pin_points[root]}
-                expanded_blockers = _with_tree_wires(net_blockers, tree_sources, layers,
-                                                     unit, net.name)
+                # With the narrow view the wide copy is built only if a
+                # search leaves the corridor (copying it cost as much as the
+                # search on RV32E).
+                expanded_blockers = (None if narrow_net_blockers is not None else
+                                     _with_tree_wires(net_blockers, tree_sources, layers,
+                                                      unit, net.name))
                 sources_to_try = sorted(tree_sources)
                 targets_to_try = list(pin_points[connection])
                 if negotiation_costs is not None:
@@ -2070,10 +2230,18 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                             _net_view(blockers, net.name, negotiation_costs is not None),
                             tree_sources, layers, unit, net.name)
                     if negotiation_costs is not None and sources_to_try and targets_to_try:
+                        if narrow_net_blockers is not None and region is regions[0]:
+                            search_blockers = _with_tree_wires(
+                                narrow_net_blockers, tree_sources, layers, unit, net.name)
+                        else:
+                            if expanded_blockers is None:
+                                expanded_blockers = _with_tree_wires(
+                                    net_blockers, tree_sources, layers, unit, net.name)
+                            search_blockers = expanded_blockers
                         try:
                             trial, chosen_source, chosen_target = route_access(
                                 sources_to_try, targets_to_try, layers, via_defs, unit,
-                                doc.die_area, expanded_blockers, access, net=net.name,
+                                doc.die_area, search_blockers, access, net=net.name,
                                 negotiated=True, edge_runs=_edge_mode(),
                                 soft_costs=negotiation_costs.get(net.name),
                                 _cache=routing_cache, region=region,
@@ -2397,7 +2565,11 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
             "setup": setup_seconds,
             "global": global_stats["seconds"]["total"],
             "detailed": _time.monotonic() - detailed_start}
-    _connectivity(result.nets, pin_points)
+    # A one-net call (negotiation) returns every other net unchanged from the
+    # setup, power grid included; checking only the routed net saves a
+    # seventh of an RV32E round.  The negotiation's final gate is a full call.
+    _connectivity(result.nets if only_net is None else
+                  [net for net in result.nets if net.name == only_net], pin_points)
     return result
 
 def _route_hard(placed, pdk, *, seed: int = 0, global_route: bool = False,
