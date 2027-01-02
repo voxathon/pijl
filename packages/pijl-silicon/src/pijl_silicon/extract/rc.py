@@ -365,7 +365,9 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
         unused = list(boxes)
         via_at = {}
         for via in routed.vias:
-            matches = [model for (lo, hi), model in via_geometry.items()
+            masters = getattr(via_geometry, "by_name", None) or {
+                model.name: model for model in via_geometry.values()}
+            matches = [model for model in masters.values()
                        if model.name == via.name and model.cut == via.cut]
             if len(matches) != 1:
                 raise RcExtractionError(f"net {routed.name}: unknown via master {via.name}")
@@ -475,6 +477,12 @@ def extract_routed_rc(result, source, pdk, top: str | None = None) -> dict:
                 segment_seen.add(key)
                 segments.append((key, resistance, capacitance))
                 wire_rectangles.append((routed.name, key, segment_key, box_nm))
+        # Same-net notch fills (route/notch.py) close sub-spacing gaps
+        # between this net's own shapes and add no new conductor path.  The
+        # route geometry emits them last, after every wire and via box.
+        for item in boxes[len(boxes) - len(getattr(routed, "patches", ())):]:
+            if item in unused:
+                unused.remove(item)
         if unused:
             raise RcExtractionError(f"net {routed.name}: canonical rectangles are not attributed to segments/vias")
         for identity_key, box_gds in boxes:

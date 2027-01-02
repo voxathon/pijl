@@ -17,8 +17,10 @@ from dataclasses import dataclass, field
 import copy
 import json
 import os
+import sys
 from pathlib import Path
 from typing import Iterable, Mapping, Sequence
+import dataclasses
 from functools import lru_cache
 
 from importlib import import_module
@@ -66,6 +68,8 @@ class RoutedNet:
     connections: tuple[tuple[str, str], ...]
     points: tuple[Point, ...] = ()
     vias: tuple[Via, ...] = ()
+    # Same-net notch fills (routing layer index, box); see route/notch.py.
+    patches: tuple[tuple[int, tuple[int, int, int, int]], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -131,7 +135,10 @@ class RouteResult:
                                   "x": p.x, "y": p.y} for p in n.points],
                       "vias": [{"name": v.name, "x": v.x, "y": v.y,
                                 "lower": v.lower, "upper": v.upper,
-                                "cut": v.cut} for v in n.vias]}
+                                "cut": v.cut} for v in n.vias],
+                      **({"patches": [{"layer": layer_by_index(self.layers, layer).name,
+                                       "box": list(box)} for layer, box in n.patches]}
+                         if n.patches else {})}
                      for n in self.nets],
             # Source-backed instance physical terminals are deliberately
             # separate from routed DEF NETS: no one-terminal nets or global
@@ -461,10 +468,47 @@ def _via_models(pdk, layers: Sequence[RoutingLayer]) -> dict[tuple[int, int], Vi
             model = ViaGeometry(name, low, high, next(iter(cuts)), tuple(rects))
             found.setdefault(key, []).append((area, model))  # type: ignore[arg-type]
         i = j + 1
-    result = {}
+    result = ViaModels()
     for key, candidates in found.items():
-        result[key] = min(candidates, key=lambda item: (item[0], item[1].name))[1]
+        ranked = sorted(candidates, key=lambda item: (item[0], item[1].name))
+        result[key] = ranked[0][1]
+        # Other single-cut DEFAULT masters for the same pair (GF180's
+        # Via1_HV/VH/VV beside Via1_HH): the router tries them, in this
+        # order, only at a site where the default's enclosure does not fit.
+        cut_count = lambda model: sum(1 for name, _ in model.rectangles if name == model.cut)
+        result.variants[key] = tuple(
+            model for _, model in ranked
+            if cut_count(model) == cut_count(ranked[0][1]))
+        for _, model in ranked:
+            result.by_name.setdefault(model.name, model)
     return result
+
+
+class ViaModels(dict):
+    """Default via per layer pair, plus that pair's alternative masters.
+
+    Indexing works as before (``models[pair]`` is the default master), so
+    every caller that ignores alternatives keeps its exact behaviour.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.variants: dict[tuple[int, int], tuple[ViaGeometry, ...]] = {}
+        self.by_name: dict[str, ViaGeometry] = {}
+
+
+def _via_named(via_defs, name: str) -> ViaGeometry | None:
+    """The via master called ``name``: a default or one of its alternatives."""
+    named = getattr(via_defs, "by_name", None)
+    if named and name in named:
+        return named[name]
+    return next((m for m in via_defs.values() if m.name == name), None)
+
+
+def _via_pick(via_defs, picks, lower: int, x: int, y: int) -> ViaGeometry:
+    """The master a search chose at this site, else the pair's default."""
+    model = picks.get((lower, x, y)) if picks else None
+    return model if model is not None else via_defs[(lower, lower + 1)]
 
 
 def _orthogonal_path(start: Point, end: Point, layers: Sequence[RoutingLayer],
@@ -536,6 +580,63 @@ def _serialize_tree(edges: Sequence[tuple[Point, Point]], root: Point) -> list[P
             visit(other)
             out.append(node)
     visit(root)
+    return out
+
+
+def _axis_jump(a: Point, b: Point) -> bool:
+    """True when ``a -> b`` is a same-layer axis-aligned step."""
+    return a.layer == b.layer and (a.x == b.x or a.y == b.y)
+
+
+def _jump_inside_pin(a: Point, b: Point, access) -> bool:
+    """True when the unchecked straight join ``a -> b`` lies inside one of
+    the net's own pin rectangles on that layer.
+
+    A branch that starts at an alternate access point of the root pin, off
+    the tree, is concatenated onto the path without a search.  That is only
+    safe while the join runs through the pin's own metal: an axis-aligned
+    join alone ran a VSS wire 11 um along a row, straight over another
+    net's output pin (GF180 ripple4), a short that no check saw.
+    """
+    if not _axis_jump(a, b):
+        return False
+    x0, x1 = sorted((a.x, b.x))
+    y0, y1 = sorted((a.y, b.y))
+    return any(layer == a.layer and box[0] <= x0 and x1 <= box[2]
+               and box[1] <= y0 and y1 <= box[3] for layer, box in access)
+
+
+def _walk_edges(edges: Sequence[tuple[Point, Point]], root: Point) -> list[Point]:
+    """Walk every distinct edge once (returning through joints) from ``root``.
+
+    Unlike :func:`_serialize_tree` this keeps every edge even when branches
+    overlap and close a cycle, so no via transition can be dropped.
+    """
+    adjacent: dict[Point, list[Point]] = {}
+    for a, b in edges:
+        if a == b:
+            continue
+        adjacent.setdefault(a, []).append(b)
+        adjacent.setdefault(b, []).append(a)
+    for values in adjacent.values():
+        values.sort()
+    used: set[frozenset] = set()
+    out = [root]
+    stack = [(root, iter(adjacent.get(root, ())))]
+    while stack:
+        node, others = stack[-1]
+        for other in others:
+            key = frozenset((node, other))
+            if key in used:
+                continue
+            used.add(key)
+            out.append(other)
+            stack.append((other, iter(adjacent.get(other, ()))))
+            break
+        else:
+            stack.pop()
+            if stack:
+                out.append(stack[-1][0])
     return out
 
 
@@ -716,7 +817,7 @@ def _path_geometry(net: RoutedNet, layers: Sequence[RoutingLayer],
         out.append(RouteBox(int(round(x0)), int(round(y0)),
                             int(round(x1)), int(round(y1)), net.name, a.layer))
     for via in net.vias:
-        model = next((m for m in via_defs.values() if m.name == via.name), None)
+        model = _via_named(via_defs, via.name)
         if model is None:
             raise RouteError(f"no unique geometry for via {via.name}")
         for name, rect in model.rectangles:
@@ -727,6 +828,8 @@ def _path_geometry(net: RoutedNet, layers: Sequence[RoutingLayer],
             out.append(RouteBox(via.x + round(x0 * unit), via.y + round(y0 * unit),
                                 via.x + round(x1 * unit), via.y + round(y1 * unit), net.name,
                                 layer_index, name))
+    for layer_index, (x0, y0, x1, y1) in getattr(net, "patches", ()):
+        out.append(RouteBox(x0, y0, x1, y1, net.name, layer_index))
     return out
 
 
@@ -758,7 +861,8 @@ def _seed23_joint_route(doc, pdk, seed: int, layers, via_defs, unit: int,
             for candidate in targets:
                 try:
                     trial = route_two(source, candidate, layers, via_defs, unit,
-                                      doc.die_area, blockers, access(net), net=net.name)
+                                      doc.die_area, blockers, access(net), net=net.name,
+                                      edge_runs=_edge_mode())
                 except ValueError:
                     continue
                 tv = [Point(max(a.layer, b.layer), a.x, a.y)
@@ -778,8 +882,9 @@ def _seed23_joint_route(doc, pdk, seed: int, layers, via_defs, unit: int,
                          for a, b in zip(path, path[1:]) if a.layer != b.layer},
                         key=lambda p: (p.layer, p.x, p.y))
         out = []
+        picks = getattr(path, "via_picks", {})
         for point in points:
-            model = via_defs[(point.layer - 1, point.layer)]
+            model = _via_pick(via_defs, picks, point.layer - 1, point.x, point.y)
             out.append(Via(model.name, layers[point.layer - 1].name,
                            layers[point.layer].name, model.cut, point.x, point.y))
         return out
@@ -837,64 +942,311 @@ def _seed23_joint_route(doc, pdk, seed: int, layers, via_defs, unit: int,
     return result
 
 
-def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, seed: int = 0,
-                constrained: bool = False, seed23_joint: bool = False,
-                net_order: tuple[str, ...] | None = None,
-                negotiation_costs: dict[str, object] | None = None,
-                routing_cache: dict | None = None,
-                soft_routes: dict[str, list] | None = None,
-                only_net: str | None = None, source_track_access: bool = False,
-                final_candidates: Sequence[RoutedNet] | None = None) -> RouteResult:
-    """Route placed DEF on real LEF tracks, pins, OBS and fixed vias.
+_GLOBAL_MARGIN = 1
+_GLOBAL_WIDEN = 3
 
-    Nets are routed in source order.  Every prior net and every non-terminal
-    cell rectangle is a spacing-expanded blocker; only the current net's own
-    terminal rectangles are whitelisted at its endpoints.  Failure is explicit
-    and no partial or electrically shorted route is returned.
+
+def _net_view(blockers, net_name, negotiated):
+    """Per-net copy of the blockers.
+
+    The net's own shapes stay in the copy, in negotiation too: every
+    clearance check skips them by owner, and recording that owner is what
+    keeps the clearance memo shared between nets honest.  Dropping them here
+    let the owner of a pin store "clear" for geometry next to that pin, which
+    a later net then reused to run a wire 0.005 um from it.
     """
-    if not isinstance(placed, def_io.DEFDocument):
-        placed = def_io.read(placed)
-    doc = copy.deepcopy(placed)
-    if doc.design is None:
-        raise RouteError("placed DEF has no DESIGN statement")
-    if not doc.components:
-        raise RouteError("placed DEF has no COMPONENTS")
-    unit = doc.units_per_micron
-    if not unit or doc.die_area is None:
-        raise RouteError("placed DEF requires distance units and DIEAREA")
-    layers = _layer_models(pdk)
-    macros = _macro_geometry(pdk)
-    from .supplies import explicit_supply_nets, reject_supply_shorts
-    try:
-        from .geometry import (macro_geometry, pin_access, physical_pin_geometry,
-                               source_access_geometry)
-        geometry = macro_geometry(doc, macros, {x.name: x.index for x in layers})
-        source_witnesses = source_access_geometry(pdk, doc, macros, layers)
-        physical_pins = physical_pin_geometry(doc, macros, layers, source_witnesses)
-    except ValueError as exc:
-        raise RouteError(str(exc)) from exc
-    doc = explicit_supply_nets(doc, macros, layers)
-    geometry = macro_geometry(doc, macros, {x.name: x.index for x in layers})
-    reject_supply_shorts(doc, macros, layers)
-    pin_rects = geometry.pins
-    blockers: dict[int, list] = {i: [RouteBox(*box) for box in v]
-                                  for i, v in geometry.blockers.items()}
-    terminal_nets: dict[tuple[str, str], str] = {}
-    for routed_net in doc.nets:
-        for terminal in routed_net.connections:
-            previous = terminal_nets.get(terminal)
-            if previous is not None and previous != routed_net.name:
-                raise RouteError(f"terminal {terminal} belongs to nets {previous} and {routed_net.name}")
-            terminal_nets[terminal] = routed_net.name
-    for net in doc.nets:
-        for terminal in net.connections:
-            terminal_nets[terminal] = net.name
-    # Pins of every cell block foreign nets, including pins absent from NETS.
-    for key, rects in pin_rects.items():
-        for layer, box in rects:
-            blockers.setdefault(layer, []).append(RouteBox(*box, terminal_nets.get(key), layer))
+    return {layer: list(values) for layer, values in blockers.items()}
+
+
+def _with_tree_wires(net_blockers, tree_sources, layers, unit, net_name):
+    """Add the current partial tree's own wires as same-net blockers."""
+    expanded = {layer: list(values) for layer, values in net_blockers.items()}
+    for source, prefix in tree_sources.items():
+        for a, b in zip(prefix, prefix[1:]):
+            if a.layer == b.layer and a != b:
+                half = max(1, round(layers[a.layer].width * unit)) / 2
+                expanded.setdefault(a.layer, []).append(RouteBox(
+                    int(round(min(a.x, b.x) - half)), int(round(min(a.y, b.y) - half)),
+                    int(round(max(a.x, b.x) + half)), int(round(max(a.y, b.y) + half)), net_name))
+    return expanded
+
+
+def _clearance_margin(layers, via_defs, unit) -> int:
+    """DBU distance beyond which an obstacle cannot affect a wire or via.
+
+    Any emitted rectangle extends at most half a wire width or one via
+    enclosure from its vertex, and is compared against obstacles grown by
+    the layer spacing.  Twice the sum is a safe bound.
+    """
+    wire = max(max(1, round(l.width * unit)) for l in layers)
+    spacing = max(max(0, round(l.spacing * unit)) for l in layers)
+    via = max((abs(round(v * unit)) for model in via_defs.values()
+               for _name, rect in model.rectangles for v in rect), default=0)
+    return 2 * (wire + spacing + via) + 2
+
+
+_RIP_LIMIT = 3      # times one net may be ripped up
+_RIP_VICTIMS = 6    # nets ripped per failure
+
+
+def _rip_candidates(area, committed, rip_counts, failing, hot=()):
+    """Routed nets whose shapes crowd ``area`` most, for local rip-up.
+
+    Nets with shapes inside a ``hot`` box (the failing net's pin
+    neighbourhoods) come first: one wire over a pin can seal it while far
+    busier nets elsewhere in the corridor do no harm.
+    """
+    x0, y0, x1, y1 = area
+    scores = []
+    for name, (_routed, added, _length, _vias) in committed.items():
+        if name == failing or rip_counts.get(name, 0) >= _RIP_LIMIT:
+            continue
+        hits = sum(1 for _layer, shape in added
+                   if shape.x0 < x1 and shape.x1 > x0 and shape.y0 < y1 and shape.y1 > y0)
+        if hits:
+            near = sum(1 for _layer, shape in added for hx0, hy0, hx1, hy1 in hot
+                       if shape.x0 < hx1 and shape.x1 > hx0
+                       and shape.y0 < hy1 and shape.y1 > hy0)
+            scores.append((-near, -hits, name))
+    return [item[-1] for item in sorted(scores)[:_RIP_VICTIMS]]
+
+
+def _grow_box(box, points, margin):
+    x0, y0, x1, y1 = box
+    for p in points:
+        x0, y0, x1, y1 = min(x0, p.x), min(y0, p.y), max(x1, p.x), max(y1, p.y)
+    return (x0 - margin, y0 - margin, x1 + margin, y1 + margin)
+
+
+class _BlockerBuckets:
+    """Append-only GCell bucket index over the per-layer blocker lists.
+
+    Routed nets only ever append to ``blockers``; ``sync`` indexes the new
+    tail.  ``query`` returns, per layer and in original list order, every
+    blocker whose rectangle overlaps a DBU box.
+    """
+
+    def __init__(self, grid, retired=None, base=None):
+        self.grid = grid
+        self.cells: dict[tuple[int, int], list] = {}
+        self.seen: dict[int, int] = {}
+        # ids of blockers that no longer count (spent pin guards)
+        self.retired: set[int] = set() if retired is None else retired
+        # Per-layer insertion serial: query order follows each blocker
+        # list's order even after ``drop`` removed entries from the lists.
+        self.serial: dict[int, int] = {}
+        # ``base``: a read-only index already synced to the head of the same
+        # blocker lists (negotiation's shared per-net setup).  Its entries are
+        # read through, never copied; ``dropped`` hides the ones removed since.
+        self.base = base
+        self.dropped: set[int] = set()
+        if base is not None:
+            self.seen = dict(base.seen)
+            self.serial = dict(base.serial)
+
+    def sync(self, blockers):
+        from .grid import box as box_of
+        cell = self.grid.cell
+        for layer, values in blockers.items():
+            start = self.seen.get(layer, 0)
+            base = self.serial.get(layer, 0) - start
+            for k in range(start, len(values)):
+                obstacle = values[k]
+                key = base + k
+                b = box_of(obstacle)
+                ix0, iy0 = cell(b[0], b[1])
+                ix1, iy1 = cell(b[2], b[3])
+                for ix in range(ix0, ix1 + 1):
+                    for iy in range(iy0, iy1 + 1):
+                        self.cells.setdefault((ix, iy), []).append((layer, key, b, obstacle))
+            self.serial[layer] = base + len(values)
+            self.seen[layer] = len(values)
+
+    def drop(self, removed, blockers):
+        """Forget ``removed`` (layer -> objects) after the caller took them
+        out of ``blockers``; the same index as rebuilding, without the
+        rebuild (a rebuild per rip-up was a quarter of RV32E route time)."""
+        from .grid import box as box_of
+        cell = self.grid.cell
+        for layer, objects in removed.items():
+            ids = {id(o) for o in objects}
+            touched = set()
+            for obstacle in objects:
+                b = box_of(obstacle)
+                ix0, iy0 = cell(b[0], b[1])
+                ix1, iy1 = cell(b[2], b[3])
+                touched.update((ix, iy) for ix in range(ix0, ix1 + 1)
+                               for iy in range(iy0, iy1 + 1))
+            for key in touched:
+                entries = self.cells.get(key)
+                if entries:
+                    self.cells[key] = [e for e in entries
+                                       if not (e[0] == layer and id(e[3]) in ids)]
+            if self.base is not None:
+                self.dropped.update(ids)
+            # The caller synced before removing, so every survivor is
+            # indexed; the serial keeps counting from where it was.
+            self.seen[layer] = len(blockers.get(layer, ()))
+
+    def query(self, box):
+        x0, y0, x1, y1 = box
+        ix0, iy0 = self.grid.cell(x0, y0)
+        ix1, iy1 = self.grid.cell(x1, y1)
+        found: dict[int, dict[int, object]] = {}
+        base = None if self.base is None else self.base.cells
+        hidden = self.dropped
+        for ix in range(ix0, ix1 + 1):
+            for iy in range(iy0, iy1 + 1):
+                if base is not None:
+                    for layer, k, b, obstacle in base.get((ix, iy), ()):
+                        if (b[0] < x1 and b[2] > x0 and b[1] < y1 and b[3] > y0
+                                and id(obstacle) not in self.retired
+                                and id(obstacle) not in hidden):
+                            found.setdefault(layer, {})[k] = obstacle
+                for layer, k, b, obstacle in self.cells.get((ix, iy), ()):
+                    if (b[0] < x1 and b[2] > x0 and b[1] < y1 and b[3] > y0
+                            and id(obstacle) not in self.retired):
+                        found.setdefault(layer, {})[k] = obstacle
+        return {layer: [items[k] for k in sorted(items)] for layer, items in found.items()}
+
+
+_SEAL_PROBE = 4000  # expansions for the sealed-pocket probe
+_BUDGET_PER_STEP = 400  # minimum search expansions per track step of a branch
+# Negotiated repair (corridor mode): a net that cannot route around the
+# routed nets searches again with their shapes priced instead of blocked,
+# then rips up exactly the nets its new route crosses.  A crossing costs
+# _NEG_COST tracks of detour, more for nets already pushed aside before.
+_NEGOTIATE = os.environ.get("PIJL_NEGOTIATE", "1") != "0"
+_NEG_COST = int(os.environ.get("PIJL_NEG_COST", "20"))
+_NEG_TRIES = 2      # negotiated attempts per net
+# A priced search pays for every crossing it considers, so it settles more
+# vertices than a hard one before reaching its target.
+_NEG_BUDGET = int(os.environ.get("PIJL_NEG_BUDGET", "4"))
+
+
+def _scaled(budget, factor):
+    return None if budget is None else budget * factor
+# Corridor searches walk adjacent tracks to their targets instead of also
+# trying a long direct edge to every target coordinate from every vertex.
+_TARGET_JUMPS = os.environ.get("PIJL_TARGET_JUMPS") == "1"
+
+
+def _sealed(targets, sources, layers, via_defs, unit, die_area, blockers, access,
+            net_name, cache):
+    """True when the targets or the sources sit in a closed pocket.
+
+    Two small searches, one from each side, without a region.  A search that
+    runs out of space (not out of budget) before reaching the other side
+    proves that no region, however wide, connects them under these blockers.
+    Obstacles missing from a local ``blockers`` view can only make the
+    pocket look open, never closed.
+    """
+    from .grid import route_access
+    if not targets or not sources:
+        return False
+    for a, b in ((list(targets), list(sources)), (list(sources), list(targets))):
+        try:
+            route_access(a, b, layers, via_defs, unit, die_area, blockers, access,
+                         net=net_name, negotiated=False, _cache=cache, region=None,
+                         max_expansions=_SEAL_PROBE, anchors=(), target_jumps=_TARGET_JUMPS)
+        except ValueError as exc:
+            if "budget" not in str(exc):
+                return True
+            continue
+        return False
+    return False
+
+
+def _soften(base_blockers, shape_net, may_rip, cost_of):
+    """Copy of ``base_blockers`` whose rippable routed shapes are soft.
+
+    ``shape_net`` maps ``id(shape)`` of every committed routed shape to its
+    net; a shape whose net passes ``may_rip`` becomes a soft RouteBox priced
+    by ``cost_of(net)`` through the returned cost map.  All other shapes
+    (pins, obstructions, the power grid, guards) stay hard.
+    """
+    from .grid import box as box_of
+    soft_costs: dict = {}
+    view = {}
+    for layer, values in base_blockers.items():
+        out = []
+        for obstacle in values:
+            owner = shape_net.get(id(obstacle))
+            if owner is None or not may_rip(owner):
+                out.append(obstacle)
+                continue
+            raw = tuple(box_of(obstacle))
+            out.append(RouteBox(*raw, owner, getattr(obstacle, "layer", None), soft=True))
+            key = (layer, raw)
+            soft_costs[key] = soft_costs.get(key, 0) + cost_of(owner)
+        view[layer] = out
+    return view, soft_costs
+
+
+def _add_pin_guards(doc, layers, unit, via_defs, pin_rects, terminal_nets, blockers,
+                    skip_nets, record=None):
+    """Reserve one via landing per cell pin for its own net.
+
+    For each signal pin, the first on-grid via site whose lower pad fits
+    inside a pin rectangle gets its upper-layer pad as a blocker owned by
+    the pin's net: other nets keep spacing from it, so an early net cannot
+    take a later net's last way in.  The owning net ignores its own guard.
+    Returns the number of guards; ``record`` (if given) collects each
+    net's guard shapes.
+    """
+    from math import ceil, floor
+    by_index = {layer.index: layer for layer in layers}
+
+    def track_values(layer, lo, hi):
+        step = round(layer.pitch * unit)
+        base = round(layer.offset * unit)
+        return [base + k * step for k in range(ceil((lo - base) / step),
+                                               floor((hi - base) / step) + 1)]
+
+    count = 0
+    for terminal, rects in pin_rects.items():
+        net = terminal_nets.get(terminal)
+        if net is None or net in skip_nets:
+            continue
+        placed = False
+        for layer_index, (rx0, ry0, rx1, ry1) in rects:
+            lower, upper = by_index.get(layer_index), by_index.get(layer_index + 1)
+            model = via_defs.get((layer_index, layer_index + 1))
+            if lower is None or upper is None or model is None:
+                continue
+            pads = {name.lower(): tuple(round(v * unit) for v in rect)
+                    for name, rect in model.rectangles}
+            low = pads.get(lower.name.lower())
+            high = pads.get(upper.name.lower())
+            if low is None or high is None:
+                continue
+            vertical = [l for l in (lower, upper) if l.direction == "VERTICAL"]
+            horizontal = [l for l in (lower, upper) if l.direction == "HORIZONTAL"]
+            if not vertical or not horizontal:
+                continue
+            xs = track_values(vertical[0], rx0 - low[0], rx1 - low[2])
+            ys = track_values(horizontal[0], ry0 - low[1], ry1 - low[3])
+            if not xs or not ys:
+                continue
+            x, y = xs[0], ys[0]
+            guard = RouteBox(x + high[0], y + high[1], x + high[2], y + high[3], net, upper.index)
+            blockers.setdefault(upper.index, []).append(guard)
+            if record is not None:
+                record.setdefault(net, []).append(guard)
+            count += 1
+            placed = True
+            break
+        del placed
+    return count
+
+
+
+
+def _pin_accesses(pin_rects, layers, unit, source_track_access, source_witnesses):
+    """Every pin's access candidates, with same-source met1 witnesses."""
+    from .geometry import pin_access
     accesses = {key: pin_access(rects, layers, unit, Point,
-                                  source_tracks=source_track_access)
+                                source_tracks=source_track_access)
                 for key, rects in pin_rects.items()}
     # Replace only the abstract off-path met1 access candidates with the
     # exact same-source path/text witness.  Other layers and ordinary signal
@@ -911,19 +1263,327 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
             other = [access for access in value
                      if layers[access.point.layer].name not in witnesses]
             accesses[key] = tuple(sorted(other + corrected, key=lambda item: item.point))
-    pin_points = {key: [a.point for a in value] for key, value in accesses.items() if value}
-    top_rects: dict[tuple[str, str], list[tuple[int, tuple[int, int, int, int]]]] = {}
-    for pin in doc.pins:
-        point, rect = _top_pin_geometry(pin, layers, unit)
-        key = ("PIN", pin.name)
-        pin_points[key] = [point]
-        top_rects[key] = [(point.layer, rect)]
-        blockers.setdefault(point.layer, []).append(RouteBox(*rect, terminal_nets.get(key), point.layer))
-    via_defs = _via_models(pdk, layers)
-    nets: list[RoutedNet] = []
-    total_length = 0
-    total_vias = 0
-    from .grid import route_two, route_access
+    return accesses
+
+
+# Reuse _route_once's per-document setup across negotiated per-net calls.
+_REUSE_SETUP = True
+
+
+def _copy_doc_nets(doc):
+    """A copy of ``doc`` whose NETS can be rewritten without touching ``doc``.
+
+    Routing only reassigns the NETS statement list and each routed net's
+    ``statement.items``; every other section is shared read-only.
+    """
+    out = copy.copy(doc)
+    out.sections = []
+    for section in doc.sections:
+        if section.name == "NETS":
+            section = copy.copy(section)
+            section.statements = [copy.copy(st) for st in section.statements]
+        out.sections.append(section)
+    return out
+
+
+def _snapshot_setup(state):
+    """Freeze _route_once's per-document setup for reuse across nets.
+
+    The caller keeps mutating its own lists after this, so the snapshot takes
+    the same private copies that _restore_setup hands out.
+    """
+    return _restore_setup(state)
+
+
+def _restore_setup(state):
+    """Fresh mutable views of a setup snapshot (see _snapshot_setup)."""
+    (doc, unit, layers, macros, physical_pins, pin_rects, blockers, accesses,
+     pin_points, top_rects, via_defs, nets, total_length, total_vias, pdn_names,
+     pdn_stats, power_grid, corridors, guides, corridor_counts, global_stats,
+     guard_shapes, setup_seconds, cached, source_witnesses) = state
+    return (_copy_doc_nets(doc), unit, layers, macros, physical_pins, pin_rects,
+            {layer: list(values) for layer, values in blockers.items()}, accesses,
+            {key: list(points) for key, points in pin_points.items()}, top_rects,
+            via_defs, list(nets), total_length, total_vias, set(pdn_names),
+            pdn_stats, power_grid, corridors, guides, dict(corridor_counts),
+            dict(global_stats) if global_stats is not None else None,
+            {name: list(shapes) for name, shapes in guard_shapes.items()},
+            setup_seconds, cached, source_witnesses)
+
+def _supply_net_names(doc, pdk) -> frozenset:
+    """Nets that connect a POWER or GROUND macro pin (the power grid's)."""
+    macros = _macro_geometry(pdk)
+    supply_terms = set()
+    for component in doc.components:
+        macro = macros.get(component.macro)
+        for pin in (macro.pins if macro is not None else ()):
+            if pin.use in {"POWER", "GROUND"}:
+                supply_terms.add((component.name, pin.name))
+    return frozenset(net.name for net in doc.nets
+                     if any(c in supply_terms for c in net.connections))
+
+
+def _commit_power_grid(doc, macros, layers, unit, pin_rects, pin_points,
+                       blockers, via_defs, nets, terminal_nets):
+    """Pre-route supply nets as row rails + straps (see :mod:`.pdn`)."""
+    from .pdn import PowerGridError, build_power_grid
+    supply_terms = set()
+    for component in doc.components:
+        macro = macros.get(component.macro)
+        for pin in (macro.pins if macro is not None else ()):
+            if pin.use in {"POWER", "GROUND"}:
+                supply_terms.add((component.name, pin.name))
+    views = [(net, net.name, tuple(net.connections)) for net in doc.nets]
+    supplies = [(net, name, conns) for net, name, conns in views
+                if any(c in supply_terms for c in conns)]
+    names, stats, length, via_count = set(), {}, 0, 0
+    for phase, (net, name, conns) in enumerate(sorted(supplies, key=lambda v: v[1])):
+        try:
+            grid = build_power_grid(name, conns, layers, unit, pin_rects, pin_points,
+                                    blockers, via_defs, strap_phase=0.5 * (phase % 2),
+                                    strap_pitch_um=float(os.environ.get("PIJL_STRAP_PITCH_UM", "40")),
+                                    supply_nets=frozenset(v[1] for v in supplies),
+                                    terminal_nets=terminal_nets,
+                                    Point=Point)
+        except PowerGridError as exc:
+            raise RouteError(f"power grid: {exc}") from exc
+        path = grid.path
+        via_models = []
+        for v in sorted(set(grid.vias), key=lambda p: (p.layer, p.x, p.y)):
+            lower, upper = layers[v.layer - 1], layers[v.layer]
+            model = via_defs[(v.layer - 1, v.layer)]
+            via_models.append(Via(model.name, lower.name, upper.name, model.cut, v.x, v.y))
+        for a, b in zip(path, path[1:]):
+            if a.layer == b.layer and a != b:
+                half = max(1, round(layers[a.layer].width * unit)) / 2
+                blockers.setdefault(a.layer, []).append(RouteBox(
+                    int(round(min(a.x, b.x) - half)), int(round(min(a.y, b.y) - half)),
+                    int(round(max(a.x, b.x) + half)), int(round(max(a.y, b.y) + half)), name))
+        by_name = {layer.name.lower(): layer.index for layer in layers}
+        for via in via_models:
+            model = _via_named(via_defs, via.name)
+            for layer_name, rect in model.rectangles:
+                if layer_name.lower() in by_name:
+                    x0, y0, x1, y1 = rect
+                    blockers.setdefault(by_name[layer_name.lower()], []).append(RouteBox(
+                        via.x + round(x0 * unit), via.y + round(y0 * unit),
+                        via.x + round(x1 * unit), via.y + round(y1 * unit), name))
+        routed = RoutedNet(name, grid.ordered, tuple(path), tuple(via_models))
+        nets.append(routed)
+        _replace_net(doc, net, path, layers, via_models)
+        length += sum(abs(b.x - a.x) + abs(b.y - a.y)
+                      for a, b in zip(path, path[1:]) if a.layer == b.layer)
+        via_count += len(via_models)
+        names.add(name)
+        stats[name] = grid.stats
+    return names, stats, length, via_count
+
+
+def _global_pass(doc, layers, unit, blockers, pin_points, skip=frozenset()):
+    """Build the GCell grid from the static blockers and global-route nets."""
+    from .globalroute import build_grid, global_route as run_global
+    tracks = int(os.environ.get("PIJL_GCELL_TRACKS", "12"))
+    grid = build_grid(tuple(doc.die_area), layers, unit, blockers,
+                      tracks_per_gcell=tracks)
+    terminals = {}
+    for net in doc.nets:
+        if net.name in skip:
+            continue
+        points = [(pin_points[c][0].x, pin_points[c][0].y)
+                  for c in net.connections if pin_points.get(c)]
+        if points:
+            terminals[net.name] = points
+    seconds = os.environ.get("PIJL_GLOBAL_SECONDS")
+    reporter = None
+    if os.environ.get("PIJL_GLOBAL_LEDGER"):
+        reporter = lambda entry: print("GLOBAL_ROUND", json.dumps(entry), flush=True)
+    return run_global(grid, terminals, max_seconds=float(seconds) if seconds else None,
+                      reporter=reporter)
+
+
+def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, seed: int = 0,
+                constrained: bool = False, seed23_joint: bool = False,
+                net_order: tuple[str, ...] | None = None,
+                negotiation_costs: dict[str, object] | None = None,
+                routing_cache: dict | None = None,
+                soft_routes: dict[str, list] | None = None,
+                only_net: str | None = None, source_track_access: bool = False,
+                final_candidates: Sequence[RoutedNet] | None = None,
+                global_route: bool = False, global_only: bool = False,
+                power_grid: bool | None = None,
+                ) -> RouteResult:
+    """Route placed DEF on real LEF tracks, pins, OBS and fixed vias.
+
+    Nets are routed in source order.  Every prior net and every non-terminal
+    cell rectangle is a spacing-expanded blocker; only the current net's own
+    terminal rectangles are whitelisted at its endpoints.  Failure is explicit
+    and no partial or electrically shorted route is returned.
+
+    With ``global_route`` a coarse GCell global route (see
+    :mod:`.globalroute`) is computed first and every net's detailed A* is
+    limited to its corridor, widening the corridor and finally dropping it if
+    the restricted search finds nothing.  ``global_only`` stops after the
+    global pass and returns the :class:`~.globalroute.GlobalRoute`.
+    """
+    import time as _time
+    phase_start = _time.monotonic()
+    guard_shapes: dict[str, list] = {}
+    guard_stats = {"spent": 0}
+    sealed_count = [0]
+    if not isinstance(placed, def_io.DEFDocument):
+        placed = def_io.read(placed)
+    # Negotiation reroutes one net per call on the same placed document.
+    # Everything up to here (document copy, LEF geometry, pin access, the
+    # power grid, global corridors, pin guards) is identical for every such
+    # call, so it is built once per negotiation and restored from a snapshot.
+    setup_key = None
+    setup = None
+    if (_REUSE_SETUP and routing_cache is not None and negotiation_costs is not None
+            and only_net is not None and final_candidates is None
+            and not global_only and not seed23_joint and net_order is None):
+        setup_key = (placed, bool(power_grid) if power_grid is not None
+                     else os.environ.get("PIJL_POWER_GRID") == "1",
+                     source_track_access, bool(global_route))
+        stored = routing_cache.get("setup")
+        if stored is not None and stored[0][0] is placed and stored[0][1:] == setup_key[1:]:
+            setup = stored[1]
+    if setup is not None:
+        (doc, unit, layers, macros, physical_pins, pin_rects, blockers, accesses,
+         pin_points, top_rects, via_defs, nets, total_length, total_vias, pdn_names,
+         pdn_stats, power_grid, corridors, guides, corridor_counts, global_stats,
+         guard_shapes, setup_seconds, cached, source_witnesses) = _restore_setup(setup)
+        # The snapshot already holds every pin's access, computed with this
+        # pass's source-track setting (part of the setup key).  Recompute only
+        # the routed net's own pins: recomputing all of them per net was a
+        # fifth of negotiation time, and the results were discarded.
+        own_pins = next((tuple(routed.connections) for routed in doc.nets
+                         if routed.name == only_net), ())
+        accesses = _pin_accesses({key: pin_rects[key] for key in own_pins if key in pin_rects},
+                                 layers, unit, source_track_access, source_witnesses)
+        for key, value in accesses.items():
+            if value:
+                pin_points[key] = [a.point for a in value]
+            else:
+                pin_points.pop(key, None)
+        if corridors is not None:
+            # Index the setup's fixed geometry once and read it through on
+            # every net, instead of re-bucketing all of it per net.
+            shared = routing_cache.get("setup_buckets")
+            if shared is None or shared[0] is not setup:
+                base = _BlockerBuckets(cached.grid)
+                base.sync(blockers)
+                shared = routing_cache["setup_buckets"] = (setup, base)
+            buckets = _BlockerBuckets(cached.grid, base=shared[1])
+            clearance_margin = _clearance_margin(layers, via_defs, unit)
+        from .grid import route_two, route_access
+    else:
+        doc = copy.deepcopy(placed)
+        if doc.design is None:
+            raise RouteError("placed DEF has no DESIGN statement")
+        if not doc.components:
+            raise RouteError("placed DEF has no COMPONENTS")
+        unit = doc.units_per_micron
+        if not unit or doc.die_area is None:
+            raise RouteError("placed DEF requires distance units and DIEAREA")
+        layers = _layer_models(pdk)
+        macros = _macro_geometry(pdk)
+        from .supplies import explicit_supply_nets, reject_supply_shorts
+        try:
+            from .geometry import (macro_geometry, pin_access, physical_pin_geometry,
+                                   source_access_geometry)
+            geometry = macro_geometry(doc, macros, {x.name: x.index for x in layers})
+            source_witnesses = source_access_geometry(pdk, doc, macros, layers)
+            physical_pins = physical_pin_geometry(doc, macros, layers, source_witnesses)
+        except ValueError as exc:
+            raise RouteError(str(exc)) from exc
+        doc = explicit_supply_nets(doc, macros, layers)
+        geometry = macro_geometry(doc, macros, {x.name: x.index for x in layers})
+        reject_supply_shorts(doc, macros, layers)
+        pin_rects = geometry.pins
+        blockers: dict[int, list] = {i: [RouteBox(*box) for box in v]
+                                      for i, v in geometry.blockers.items()}
+        terminal_nets: dict[tuple[str, str], str] = {}
+        # DEF net views re-derive ``name`` and ``connections`` from tokens on
+        # every access, so read each once: a supply net with thousands of
+        # terminals otherwise made this loop quadratic.
+        net_views = [(routed_net.name, tuple(routed_net.connections)) for routed_net in doc.nets]
+        for net_name, connections in net_views:
+            for terminal in connections:
+                previous = terminal_nets.get(terminal)
+                if previous is not None and previous != net_name:
+                    raise RouteError(f"terminal {terminal} belongs to nets {previous} and {net_name}")
+                terminal_nets[terminal] = net_name
+        # Pins of every cell block foreign nets, including pins absent from NETS.
+        for key, rects in pin_rects.items():
+            for layer, box in rects:
+                blockers.setdefault(layer, []).append(RouteBox(*box, terminal_nets.get(key), layer))
+        accesses = _pin_accesses(pin_rects, layers, unit, source_track_access,
+                                 source_witnesses)
+        pin_points = {key: [a.point for a in value] for key, value in accesses.items() if value}
+        top_rects: dict[tuple[str, str], list[tuple[int, tuple[int, int, int, int]]]] = {}
+        for pin in doc.pins:
+            point, rect = _top_pin_geometry(pin, layers, unit)
+            key = ("PIN", pin.name)
+            pin_points[key] = [point]
+            top_rects[key] = [(point.layer, rect)]
+            blockers.setdefault(point.layer, []).append(RouteBox(*rect, terminal_nets.get(key), point.layer))
+        via_defs = _via_models(pdk, layers)
+        nets: list[RoutedNet] = []
+        total_length = 0
+        total_vias = 0
+        from .grid import route_two, route_access
+
+        pdn_names: set[str] = set()
+        pdn_stats = None
+        if power_grid is None:
+            power_grid = os.environ.get("PIJL_POWER_GRID") == "1"
+        if power_grid and len(doc.components) > 1:
+            pdn_names, pdn_stats, pdn_length, pdn_vias = _commit_power_grid(
+                doc, macros, layers, unit, pin_rects, pin_points, blockers, via_defs, nets,
+                terminal_nets)
+            total_length += pdn_length
+            total_vias += pdn_vias
+
+        corridors = None
+        guides = {}
+        corridor_counts = {"corridor": 0, "widened": 0, "die": 0}
+        global_stats = None
+        setup_seconds = _time.monotonic() - phase_start
+        if (global_route or global_only) and final_candidates is None:
+            cached = routing_cache.get("global") if routing_cache is not None else None
+            if cached is None:
+                cached = _global_pass(doc, layers, unit, blockers, pin_points, pdn_names)
+                if routing_cache is not None:
+                    routing_cache["global"] = cached
+            if global_only:
+                cached.stats["setup_seconds"] = setup_seconds
+                return cached
+            corridors = cached.corridors(_GLOBAL_MARGIN)
+            global_stats = dict(cached.stats)
+            if os.environ.get("PIJL_TRACK_ASSIGN") == "1":
+                if routing_cache is not None and "guides" in routing_cache:
+                    guides, track_stats = routing_cache["guides"]
+                else:
+                    from .tracks import assign_tracks
+                    guides, track_stats = assign_tracks(cached, layers)
+                    if routing_cache is not None:
+                        routing_cache["guides"] = (guides, track_stats)
+                global_stats["track_assignment"] = dict(track_stats)
+            if os.environ.get("PIJL_PIN_GUARDS", "1") != "0":
+                global_stats["pin_guards"] = _add_pin_guards(
+                    doc, layers, unit, via_defs, pin_rects, terminal_nets, blockers, pdn_names,
+                    record=guard_shapes)
+            buckets = _BlockerBuckets(cached.grid)
+            clearance_margin = _clearance_margin(layers, via_defs, unit)
+        if setup_key is not None:
+            routing_cache["setup"] = (setup_key, _snapshot_setup((
+                doc, unit, layers, macros, physical_pins, pin_rects, blockers, accesses,
+                pin_points, top_rects, via_defs, nets, total_length, total_vias, pdn_names,
+                pdn_stats, power_grid, corridors, guides, corridor_counts, global_stats,
+                guard_shapes, setup_seconds,
+                cached if (global_route or global_only) and final_candidates is None else None,
+                source_witnesses)))
+    detailed_start = _time.monotonic()
 
     if final_candidates is not None:
         # Negotiated convergence is a property of the exact complete
@@ -934,7 +1594,10 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         # hard blockers, using this same pin/access model.
         from .negotiate import validate_candidates
         candidates = list(final_candidates)
-        if {net.name for net in candidates} != {net.name for net in doc.nets}:
+        # With a power grid the supplies were laid down above, exactly as
+        # in every negotiated call; the candidates are the signal nets.
+        if {net.name for net in candidates} != {net.name for net in doc.nets
+                                                if net.name not in pdn_names}:
             raise RouteError("final negotiated candidates do not match DEF nets")
         static = [shape for values in blockers.values() for shape in values]
         # Only terminal-access exemptions are net-specific.  Keep the exact
@@ -952,6 +1615,8 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         validate_candidates(candidates, layers, via_defs, unit, doc.die_area,
                             static, access_by_net, pin_points)
         for net in doc.nets:
+            if net.name in pdn_names:
+                continue
             chosen = next(item for item in candidates if item.name == net.name)
             nets.append(chosen)
             total_vias += len(chosen.vias)
@@ -1005,19 +1670,124 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     # neighbouring instance.  Single-cell vertical slices retain DEF order.
     # This is deterministic constrained-net ordering, not altered connectivity.
     if soft_routes:
+        # Other nets' current geometry is negotiable: priced, never a wall.
+        # (Fixed geometry stays hard in the negotiated search; see grid.)
         for name, shapes in soft_routes.items():
             for shape in shapes:
                 if shape.layer is not None:
+                    if not getattr(shape, "soft", False):
+                        shape = dataclasses.replace(shape, soft=True)
                     blockers.setdefault(shape.layer, []).append(shape)
+    # DEFDocument.components/pins re-parse their section on every access;
+    # read them once, not once per net (10% of a large route's time).
+    multi_cell = len(doc.components) > 1
+    output_pin_names = {pin.name for pin in doc.pins if pin.direction == "OUTPUT"}
     ordered_nets = (sorted(doc.nets, key=lambda net: (
         -max((point.y for connection in net.connections
               for point in pin_points[connection]), default=-1),
         min((point.y for connection in net.connections
              for point in pin_points[connection]), default=-1),
         net.name,
-    )) if constrained or len(doc.components) > 1 else list(doc.nets))
-    for net in ordered_nets:
-        if net.routed_layers:
+    )) if constrained or multi_cell else list(doc.nets))
+    if corridors is not None and os.environ.get("PIJL_CORRIDOR_ORDER") != "legacy":
+        # Corridor mode routes small nets first: a big early net (RV32E's
+        # 137-pin first net) otherwise wraps around later nets' pins.  The
+        # corridor's GCell count orders by global-route extent; ties keep the
+        # legacy order.
+        rank = {net.name: i for i, net in enumerate(ordered_nets)}
+        ports_first = os.environ.get("PIJL_PORTS_FIRST") == "1"
+        ordered_nets = sorted(ordered_nets, key=lambda net: (
+            # Optionally top-level port nets first: a column of die-edge
+            # pins has few ways out once the cells beside it are wired.
+            not (ports_first and any(c[0] == "PIN" for c in net.connections)),
+            len(corridors[net.name].cells) if net.name in corridors else 1 << 30,
+            len(net.connections), rank[net.name]))
+    # Global-route mode repairs a net that cannot reach its terminals by
+    # local rip-up: the routed nets crowding its corridor are removed, the
+    # failing net goes first, and the removed nets are rerouted after it.
+    # Without a global route the queue is exactly the historical net order.
+    queue = [net for net in ordered_nets if net.name not in pdn_names]
+    progress_every = int(os.environ.get("PIJL_ROUTE_PROGRESS", "0") or 0)
+    allow_unrouted = corridors is not None and os.environ.get("PIJL_ALLOW_UNROUTED") == "1"
+    unrouted: list[str] = []
+    # Corridor-mode A* budgets (settled vertices): a branch that cannot reach
+    # its target otherwise floods its whole region, the die last of all,
+    # before rip-up gets a chance.  0 disables a budget.
+    budgets = {"window": 30_000, "corridor": 150_000, "widened": 60_000, "die": 60_000}
+    for key in budgets:
+        value = os.environ.get(f"PIJL_SEARCH_BUDGET_{key.upper()}")
+        if value is not None:
+            budgets[key] = int(value)
+
+    step = max(1, min(round(layer.pitch * unit) for layer in layers))
+
+    def search_budget(region, sources=(), targets=()):
+        # Uses the current net's ``regions`` (bound when called).  A long
+        # branch gets at least _BUDGET_PER_STEP expansions per track step of
+        # its Manhattan span: a flat budget made every long port net on
+        # RV32E give up (one needed over 60,000 expansions on an empty die).
+        kind = ("die" if region is None else
+                "window" if not hasattr(region, "cells") else
+                "corridor" if region is regions[0] else "widened")
+        base = budgets[kind]
+        if not base:
+            return None
+        if kind != "window" and sources and targets:
+            span = min(abs(a.x - b.x) + abs(a.y - b.y) for a in sources[:16] for b in targets[:16])
+            base = max(base, _BUDGET_PER_STEP * (span // step))
+        return base
+    committed: dict[str, tuple[RoutedNet, list, int, int]] = {}
+    rip_counts: dict[str, int] = {}
+    rip_events = 0
+    rip_budget = max(20, 2 * len(ordered_nets))
+    full_root_nets: set[str] = set()
+    by_net = None
+    rip_requests: dict[str, int] = {}
+    # Negotiated repair state: nets whose next attempt prices routed shapes,
+    # attempts per net, times each net was pushed aside, and ids of every
+    # committed (rippable) routed shape with its net.
+    soft_nets: set[str] = set()
+    soft_tries: dict[str, int] = {}
+    pushed: dict[str, int] = {}
+    shape_net: dict[int, str] = {}
+    neg_stats = {"attempts": 0, "repaired": 0, "victims": 0}
+    neg_unit = _NEG_COST * max(round(layer.pitch * unit) for layer in layers)
+
+    def rip_nets(victims, front=()):
+        """Remove ``victims``' committed shapes and queue them again after
+        ``front``."""
+        nonlocal nets, total_length, total_vias, by_net
+        if by_net is None:
+            by_net = {n.name: n for n in ordered_nets}
+        buckets.sync(blockers)
+        drop = {id(obj) for name in victims for _layer, obj in committed[name][1]}
+        removed: dict[int, list] = {}
+        for name in victims:
+            for layer, obj in committed[name][1]:
+                removed.setdefault(layer, []).append(obj)
+        for layer in removed:
+            blockers[layer] = [obj for obj in blockers[layer] if id(obj) not in drop]
+        for name in victims:
+            _routed, _added, length, via_count = committed.pop(name)
+            total_length -= length
+            total_vias -= via_count
+            rip_counts[name] = rip_counts.get(name, 0) + 1
+        for key in drop:
+            shape_net.pop(key, None)
+        gone = set(victims)
+        nets = [item for item in nets if item.name not in gone]
+        buckets.drop(removed, blockers)
+        queue[:0] = list(front) + [by_net[name] for name in victims]
+    def _slow(name, outcome):
+        # Progress mode names every net that took long, and how it ended.
+        spent = _time.monotonic() - net_start
+        if progress_every and spent > 5.0:
+            print(f"ROUTE_SLOW {name} {spent:.1f}s {outcome}", file=sys.stderr, flush=True)
+
+    while queue:
+        net = queue.pop(0)
+        net_start = _time.monotonic()
+        if net.routed_layers and net.name not in rip_counts:
             raise RouteError(f"net {net.name} already contains routing; route expects placed DEF")
         connections = tuple(net.connections)
         if len(connections) < 2:
@@ -1028,10 +1798,10 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         ordered = list(connections)
         shift = seed % len(ordered)
         ordered = ordered[shift:] + ordered[:shift]
-        if len(doc.components) > 1:
+        if multi_cell:
             # Join every real cell sink before a shared boundary source.  A
             # boundary pin is a single narrow port, not a branching trunk.
-            output_pins = {pin.name for pin in doc.pins if pin.direction == "OUTPUT"}
+            output_pins = output_pin_names
             ordered.sort(key=lambda connection: (
                 connection[0] == "PIN" and connection[1] not in output_pins,
                 connection[0] == "PIN",
@@ -1042,7 +1812,30 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
             for layer, box in pin_rects.get(connection, top_rects.get(connection, ())):
                 access.append((layer, box))
         start = pin_points[ordered[0]][0]
+        corridor = corridors.get(net.name) if corridors is not None else None
+        regions = ([corridor, corridor.widened(_GLOBAL_WIDEN), None]
+                   if corridor is not None and not corridor.covers_die() else [None])
+        # In corridor mode the A* only ever sees obstacles near the widest
+        # corridor (and this net's terminals): a far obstacle cannot reach any
+        # wire or via whose vertices stay inside it.  The whole-die fallback
+        # below still uses every blocker.
+        base_blockers = blockers
+        if regions[0] is not None:
+            buckets.sync(blockers)
+            base_blockers = buckets.query(_grow_box(
+                regions[1].bbox, [p for c in ordered for p in pin_points[c]],
+                clearance_margin))
+        soft_costs = None
+        if net.name in soft_nets:
+            neg_stats["attempts"] += 1
+            this_net = net.name
+            base_blockers, soft_costs = _soften(
+                base_blockers, shape_net,
+                lambda owner: (owner != this_net
+                               and rip_counts.get(owner, 0) < _RIP_LIMIT),
+                lambda owner: neg_unit * (1 + 2 * pushed.get(owner, 0)))
         best_net = None
+        fast_failed = False
         # Negotiated trees already revisit every attachment in every global
         # iteration.  Re-routing the *entire* tree once for every possible root
         # adds a factor of terminal count without adding a new centreline
@@ -1054,22 +1847,23 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         roots = ([(0, ordered[1:])] if negotiation_costs is not None else
                  ([(root_index, ordered[:root_index] + ordered[root_index + 1:])
                    for root_index in range(len(ordered))]
-                  if constrained or len(doc.components) > 1 else [(0, ordered[1:])]))
+                  if constrained or multi_cell else [(0, ordered[1:])]))
         for root_index, remaining in roots:
             root = ordered[root_index]
             if root[0] == "PIN" and len(ordered) > 2:
                 continue
             trial_path: list[Point] = []
             trial_vias: list[Point] = []
+            trial_picks: dict = {}
             tree_sources: dict[Point, list[Point]] = {}
             if negotiation_costs is not None:
                 tree_sources = {source: [source] for source in pin_points[root]}
             negotiated_edges: list[tuple[Point, Point]] = []
-            net_blockers = ({layer: [b for b in values
-                                  if getattr(b, "net", None) != net.name]
-                         for layer, values in blockers.items()}
-                        if negotiation_costs is not None else
-                        {layer: list(values) for layer, values in blockers.items()})
+            net_blockers = _net_view(base_blockers, net.name, negotiation_costs is not None)
+            # Once a branch needed the whole die its path may leave the
+            # corridor, so later branches of this tree search the whole die.
+            die_only = False
+            root_failed = False
             pending = list(remaining)
             while pending:
                 if negotiation_costs is None:
@@ -1092,14 +1886,8 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 if (not trial_path and not negotiated_edges
                         and negotiation_costs is None):
                     tree_sources = {source: [source] for source in pin_points[root]}
-                expanded_blockers = {layer: list(values) for layer, values in net_blockers.items()}
-                for source, prefix in tree_sources.items():
-                    for a, b in zip(prefix, prefix[1:]):
-                        if a.layer == b.layer and a != b:
-                            half = max(1, round(layers[a.layer].width * unit)) / 2
-                            expanded_blockers.setdefault(a.layer, []).append(RouteBox(
-                                int(round(min(a.x, b.x) - half)), int(round(min(a.y, b.y) - half)),
-                                int(round(max(a.x, b.x) + half)), int(round(max(a.y, b.y) + half)), net.name))
+                expanded_blockers = _with_tree_wires(net_blockers, tree_sources, layers,
+                                                     unit, net.name)
                 sources_to_try = sorted(tree_sources)
                 targets_to_try = list(pin_points[connection])
                 if negotiation_costs is not None:
@@ -1109,48 +1897,143 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                     # made later global iterations fail unpredictably.  Pass
                     # every physical target to the one shared frontier.
                     targets_to_try = sorted(targets_to_try)
-                if negotiation_costs is not None and sources_to_try and targets_to_try:
-                    try:
-                        trial, chosen_source, chosen_target = route_access(
-                            sources_to_try, targets_to_try, layers, via_defs, unit,
-                            doc.die_area, expanded_blockers, access, net=net.name,
-                            negotiated=True,
-                            soft_costs=negotiation_costs.get(net.name),
-                            _cache=routing_cache)
-                        trial = list(trial)
-                        tv = [Point(max(a.layer, b.layer), a.x, a.y)
-                              for a, b in zip(trial, trial[1:]) if a.layer != b.layer]
-                        best = ((sum(abs(b.x - a.x) + abs(b.y - a.y)
-                                     for a, b in zip(trial, trial[1:])), len(tv),
-                                 chosen_target.layer, chosen_target.x, chosen_target.y,
-                                 chosen_source.layer, chosen_source.x, chosen_source.y),
-                                trial, tv)
-                    except ValueError:
-                        pass
-                else:
-                    for source in sources_to_try:
-                        for candidate in targets_to_try:
-                            try:
-                                trial = route_two(source, candidate, layers, via_defs, unit,
-                                                  doc.die_area, expanded_blockers, access, net=net.name,
-                                                  negotiated=False, _cache=routing_cache)
-                            except ValueError:
-                                continue
-                            tv = [Point(max(a.layer, b.layer), a.x, a.y)
-                                  for a, b in zip(trial, trial[1:]) if a.layer != b.layer]
-                            prefix = tree_sources[source]
-                            if trial[0] != source:
-                                continue
+                # Corridor first, then a wider corridor, then the whole die:
+                # the global route only ever narrows the same exact search.
+                search_regions = [None] if die_only else list(regions)
+                if (corridors is not None and negotiation_costs is None and not die_only
+                        and regions[0] is not None and len(tree_sources) > 8):
+                    # Large trees: first try a local window around the target
+                    # and the nearest tree points (two GCells of slack).
+                    from .globalroute import Window
+                    tx = sorted(p.x for p in targets_to_try)
+                    ty = sorted(p.y for p in targets_to_try)
+                    cx, cy = tx[len(tx) // 2], ty[len(ty) // 2]
+                    near = sorted(tree_sources, key=lambda p: (abs(p.x - cx) + abs(p.y - cy), p))[:6]
+                    grid = regions[0].grid
+                    slack = 2 * max(grid.gx, grid.gy)
+                    xs = [p.x for p in near] + tx
+                    ys = [p.y for p in near] + ty
+                    search_regions.insert(0, Window(regions[0], (
+                        min(xs) - slack, min(ys) - slack, max(xs) + slack, max(ys) + slack)))
+                for level, region in enumerate(search_regions):
+                    if soft_costs is not None and region is None and regions[0] is not None:
+                        # The priced view only covers the widened corridor.
+                        continue
+                    if region is None and base_blockers is not blockers:
+                        expanded_blockers = _with_tree_wires(
+                            _net_view(blockers, net.name, negotiation_costs is not None),
+                            tree_sources, layers, unit, net.name)
+                    if negotiation_costs is not None and sources_to_try and targets_to_try:
+                        try:
+                            trial, chosen_source, chosen_target = route_access(
+                                sources_to_try, targets_to_try, layers, via_defs, unit,
+                                doc.die_area, expanded_blockers, access, net=net.name,
+                                negotiated=True, edge_runs=_edge_mode(),
+                                soft_costs=negotiation_costs.get(net.name),
+                                _cache=routing_cache, region=region,
+                                guide=guides.get(net.name) if region is not None else None)
+                            picks = getattr(trial, "via_picks", {})
                             trial = list(trial)
                             tv = [Point(max(a.layer, b.layer), a.x, a.y)
                                   for a, b in zip(trial, trial[1:]) if a.layer != b.layer]
-                            score = (sum(abs(b.x - a.x) + abs(b.y - a.y)
+                            best = ((sum(abs(b.x - a.x) + abs(b.y - a.y)
                                          for a, b in zip(trial, trial[1:])), len(tv),
-                                     candidate.layer, candidate.x, candidate.y,
-                                     source.layer, source.x, source.y)
-                            if best is None or score < best[0]:
-                                best = (score, trial, tv)
+                                     chosen_target.layer, chosen_target.x, chosen_target.y,
+                                     chosen_source.layer, chosen_source.x, chosen_source.y),
+                                    trial, tv, picks)
+                        except ValueError:
+                            pass
+                    elif corridors is not None:
+                        # Global-route mode: one shared multi-source,
+                        # multi-target A* per branch instead of one search per
+                        # source/target pair.  Unreachable pairs no longer
+                        # each flood the search space before failing.
+                        tree_points = set(trial_path)
+                        usable = [source for source in sources_to_try
+                                  if not trial_path or source in tree_points
+                                  or _jump_inside_pin(trial_path[-1], source, access)]
+                        if region is not None and not hasattr(region, "cells"):
+                            usable = [source for source in usable
+                                      if region.contains(source.x, source.y)]
+                        if usable and targets_to_try:
+                            try:
+                                trial, chosen_source, candidate = route_access(
+                                    usable, targets_to_try, layers, via_defs, unit,
+                                    doc.die_area, expanded_blockers, access, net=net.name,
+                                    negotiated=False, _cache=routing_cache, region=region,
+                                    edge_runs=_edge_mode(),
+                                    guide=guides.get(net.name) if region is not None else None,
+                                    max_expansions=_scaled(search_budget(
+                                        region, usable, targets_to_try),
+                                        _NEG_BUDGET if soft_costs is not None else 1),
+                                    anchors=(), target_jumps=_TARGET_JUMPS,
+                                    soft_costs=soft_costs)
+                                picks = getattr(trial, "via_picks", {})
+                                trial = list(trial)
+                                tv = [Point(max(a.layer, b.layer), a.x, a.y)
+                                      for a, b in zip(trial, trial[1:]) if a.layer != b.layer]
+                                best = ((sum(abs(b.x - a.x) + abs(b.y - a.y)
+                                             for a, b in zip(trial, trial[1:])), len(tv),
+                                         candidate.layer, candidate.x, candidate.y,
+                                         chosen_source.layer, chosen_source.x,
+                                         chosen_source.y), trial, tv, picks)
+                            except ValueError:
+                                pass
+                    else:
+                        tree_points = set(trial_path)
+                        for source in sources_to_try:
+                            # An unused alternate access of the root pin is
+                            # not on the tree; starting there would leave a
+                            # jump the connectivity check always rejected.
+                            if (trial_path and source not in tree_points
+                                    and not _jump_inside_pin(trial_path[-1], source, access)):
+                                continue
+                            for candidate in targets_to_try:
+                                try:
+                                    trial = route_two(source, candidate, layers, via_defs, unit,
+                                                      doc.die_area, expanded_blockers, access, net=net.name,
+                                                      negotiated=False, _cache=routing_cache,
+                                                      region=region, edge_runs=_edge_mode())
+                                except ValueError:
+                                    continue
+                                tv = [Point(max(a.layer, b.layer), a.x, a.y)
+                                      for a, b in zip(trial, trial[1:]) if a.layer != b.layer]
+                                prefix = tree_sources[source]
+                                if trial[0] != source:
+                                    continue
+                                picks = getattr(trial, "via_picks", {})
+                                trial = list(trial)
+                                tv = [Point(max(a.layer, b.layer), a.x, a.y)
+                                      for a, b in zip(trial, trial[1:]) if a.layer != b.layer]
+                                score = (sum(abs(b.x - a.x) + abs(b.y - a.y)
+                                             for a, b in zip(trial, trial[1:])), len(tv),
+                                         candidate.layer, candidate.x, candidate.y,
+                                         source.layer, source.x, source.y)
+                                if best is None or score < best[0]:
+                                    best = (score, trial, tv, picks)
+                    if (best is None and level == 0 and corridors is not None
+                            and negotiation_costs is None and len(search_regions) > 1
+                            and soft_costs is None
+                            and os.environ.get("PIJL_SEAL_PROBE", "1") != "0"
+                            and _sealed(targets_to_try, sources_to_try, layers, via_defs,
+                                        unit, doc.die_area, expanded_blockers, access,
+                                        net.name, routing_cache)):
+                        # A pocket that a small search fills completely
+                        # stays closed in every wider region too: skip the
+                        # wider searches and go straight to rip-up.
+                        sealed_count[0] += 1
+                        break
+                    if best is not None:
+                        if corridors is not None:
+                            kind = ("die" if region is None else
+                                    "window" if not hasattr(region, "cells") else
+                                    "corridor" if region is regions[0] else "widened")
+                            corridor_counts[kind] = corridor_counts.get(kind, 0) + 1
+                        if region is None and base_blockers is not blockers:
+                            die_only = True
+                        break
                 if best is None:
+                    root_failed = True
                     break
                 if negotiation_costs is not None:
                     if not negotiated_edges:
@@ -1161,9 +2044,28 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                         negotiated_edges.extend(zip(best[1], best[1][1:]))
                     tree_sources = {p: [p] for edge in negotiated_edges for p in edge}
                     tree_sources[best[1][-1]] = best[1]
+                elif (trial_path and best[1][0] != trial_path[-1]
+                      and (not _axis_jump(trial_path[-1], best[1][0])
+                           or (corridors is not None and best[1][0] in set(trial_path)))):
+                    # Corridor mode also walks an axis-aligned join: the
+                    # straight concatenation became a wire on the joint's
+                    # layer that no search had checked, and on RV32E-sized
+                    # trees it crossed earlier nets (a real short in the
+                    # DEF).  A join at an alternate access of the root pin,
+                    # off the tree, still concatenates inside the pin.
+                    # A branch that leaves the tree away from its last point,
+                    # where plain concatenation would emit a diagonal or
+                    # cross-layer jump (which always failed the connectivity
+                    # check), is walked through the tree joints instead.
+                    # Every case that concatenation already handled keeps
+                    # its historical geometry exactly.
+                    edges = list(zip(trial_path, trial_path[1:]))
+                    edges.extend(zip(best[1], best[1][1:]))
+                    trial_path = _walk_edges(edges, trial_path[0])
                 else:
                     trial_path = _merge_path(trial_path, best[1])
                 trial_vias.extend(best[2])
+                trial_picks.update(best[3] if len(best) > 3 else {})
                 if negotiation_costs is None:
                     tree_sources[best[1][-1]] = best[1]
             else:
@@ -1176,10 +2078,68 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                                len(trial_vias), root_index,
                                tuple(trial_path))
                 if best_net is None or trial_score < best_net[0]:
-                    best_net = (trial_score, trial_path, trial_vias, [root, *remaining])
+                    best_net = (trial_score, trial_path, trial_vias, [root, *remaining], dict(trial_picks))
+                if corridors is not None and not os.environ.get("PIJL_ALL_ROOTS"):
+                    # Corridor mode keeps the first root whose tree completes.
+                    # Re-routing the whole tree from every terminal made a
+                    # K-pin net cost K complete trees (137 on RV32E).
+                    break
+            if (root_failed and corridors is not None and net.name not in full_root_nets
+                    and not os.environ.get("PIJL_ALL_ROOTS")):
+                # A failed first root goes straight to rip-up: every further
+                # root repeats the same exhausted searches (about 30 s per
+                # rip-up on RV32E).  The other roots are tried only once no
+                # rip-up is left for this net.
+                fast_failed = True
+                break
         if best_net is None:
+            if soft_costs is not None:
+                soft_nets.discard(net.name)
+            elif (corridors is not None and _NEGOTIATE and negotiation_costs is None
+                    and soft_tries.get(net.name, 0) < _NEG_TRIES and shape_net):
+                # Search again with the routed nets priced, not blocked.
+                soft_tries[net.name] = soft_tries.get(net.name, 0) + 1
+                soft_nets.add(net.name)
+                queue.insert(0, net)
+                _slow(net.name, "negotiate")
+                continue
+            victims = []
+            if (corridors is not None and rip_events < rip_budget
+                    and rip_requests.get(net.name, 0) < _RIP_LIMIT):
+                area = regions[1].bbox if regions[0] is not None else tuple(doc.die_area)
+                reach = 2 * max(round(layer.pitch * unit) for layer in layers)
+                hot = [(bx0 - reach, by0 - reach, bx1 + reach, by1 + reach)
+                       for c in ordered
+                       for _layer, (bx0, by0, bx1, by1)
+                       in pin_rects.get(c, top_rects.get(c, ()))]
+                victims = _rip_candidates(area, committed, rip_counts, net.name, hot)
+            if victims:
+                rip_events += 1
+                # A net that still fails after clearing its corridor this
+                # many times is blocked by something rip-up cannot move.
+                rip_requests[net.name] = rip_requests.get(net.name, 0) + 1
+                rip_counts.setdefault(net.name, 0)
+                rip_nets(victims, front=[net])
+                if progress_every:
+                    print(f"ROUTE_RIP {net.name} {' '.join(victims)}", file=sys.stderr, flush=True)
+                _slow(net.name, f"ripped {len(victims)}")
+                continue
+            if fast_failed:
+                full_root_nets.add(net.name)
+                queue.insert(0, net)
+                _slow(net.name, "retry with every root")
+                continue
+            if allow_unrouted:
+                # Diagnostic mode: record the net and keep going, so a large
+                # design reports how far routing gets instead of stopping.
+                unrouted.append(net.name)
+                if progress_every:
+                    print(f"ROUTE_UNROUTED {net.name}", file=sys.stderr, flush=True)
+                _slow(net.name, "unrouted")
+                continue
             raise RouteError(f"net {net.name} cannot reach its terminals without crossing LEF OBS, another pin, or a prior net")
         path, vias, ordered = best_net[1], best_net[2], best_net[3]
+        net_picks = best_net[4] if len(best_net) > 4 else {}
         if negotiation_costs is not None:
             path = _serialize_tree(list(zip(path, path[1:])), path[0])
         via_models: list[Via] = []
@@ -1189,7 +2149,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         for v in sorted(set(vias), key=lambda p: (p.layer, p.x, p.y)):
             lower, upper = layers[v.layer - 1], layers[v.layer]
             try:
-                via_def = via_defs[(v.layer - 1, v.layer)]
+                via_def = _via_pick(via_defs, net_picks, v.layer - 1, v.x, v.y)
             except KeyError as exc:
                 raise RouteError(f"no fixed DEFAULT via for {lower.name}/{upper.name}") from exc
             via_models.append(Via(via_def.name, lower.name, upper.name, via_def.cut, v.x, v.y))
@@ -1197,27 +2157,72 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         # the same cyclic terminal set in that source-first order so downstream
         # RC extraction can verify the root without guessing by DEF order.
         routed = RoutedNet(net.name, tuple(ordered), tuple(path), tuple(via_models))
+        net_length = sum(abs(b.x - a.x) + abs(b.y - a.y)
+                         for a, b in zip(path, path[1:]) if a.layer == b.layer)
         total_vias += len(via_models)
-        total_length += sum(abs(b.x - a.x) + abs(b.y - a.y)
-                            for a, b in zip(path, path[1:]) if a.layer == b.layer)
+        total_length += net_length
+        added = []
         # Index each wire and via rectangle on its actual routing layer.
         for a, b in zip(path, path[1:]):
             if a.layer == b.layer and a != b:
                 half = max(1, round(layers[a.layer].width * unit)) / 2
-                blockers.setdefault(a.layer, []).append(RouteBox(
+                shape = RouteBox(
                     int(round(min(a.x, b.x) - half)), int(round(min(a.y, b.y) - half)),
-                    int(round(max(a.x, b.x) + half)), int(round(max(a.y, b.y) + half)), net.name))
+                    int(round(max(a.x, b.x) + half)), int(round(max(a.y, b.y) + half)), net.name)
+                blockers.setdefault(a.layer, []).append(shape)
+                added.append((a.layer, shape))
         by_name = {layer.name.lower(): layer.index for layer in layers}
         for via in via_models:
-            model = next(m for m in via_defs.values() if m.name == via.name)
+            model = _via_named(via_defs, via.name)
             for name, rect in model.rectangles:
                 if name.lower() not in by_name:
                     continue
                 x0, y0, x1, y1 = rect
-                blockers[by_name[name.lower()]].append(RouteBox(
+                shape = RouteBox(
                     via.x + round(x0 * unit), via.y + round(y0 * unit),
-                    via.x + round(x1 * unit), via.y + round(y1 * unit), net.name))
+                    via.x + round(x1 * unit), via.y + round(y1 * unit), net.name)
+                blockers[by_name[name.lower()]].append(shape)
+                added.append((by_name[name.lower()], shape))
+        if corridors is not None:
+            if soft_costs is not None:
+                # The priced search may cross routed nets: rip exactly those.
+                soft_nets.discard(net.name)
+                buckets.sync(blockers)   # this net's own shapes have no owner yet
+                crossed = set()
+                for layer, shape in added:
+                    c = max(0, round(layer_by_index(layers, layer).spacing * unit))
+                    grown = (shape.x0 - c, shape.y0 - c, shape.x1 + c, shape.y1 + c)
+                    for obstacle in buckets.query(grown).get(layer, ()):
+                        owner = shape_net.get(id(obstacle))
+                        if owner is None or owner == net.name:
+                            continue
+                        if (obstacle.x0 < grown[2] and obstacle.x1 > grown[0]
+                                and obstacle.y0 < grown[3] and obstacle.y1 > grown[1]):
+                            crossed.add(owner)
+                if crossed:
+                    victims = sorted(crossed)
+                    for name in victims:
+                        pushed[name] = pushed.get(name, 0) + 1
+                    neg_stats["repaired"] += 1
+                    neg_stats["victims"] += len(victims)
+                    rip_events += 1
+                    if progress_every:
+                        print(f"ROUTE_NEGOTIATE {net.name} {' '.join(victims)}",
+                              file=sys.stderr, flush=True)
+                    rip_nets(victims)
+            committed[net.name] = (routed, added, net_length, len(via_models))
+            for _layer, shape in added:
+                shape_net[id(shape)] = net.name
+            # A routed net's own pin guards have done their job.
+            spent = guard_shapes.pop(net.name, ())
+            buckets.retired.update(id(g) for g in spent)
+            guard_stats["spent"] += len(spent)
         nets.append(routed)
+        _slow(net.name, f"routed {len(ordered)} pins")
+        if progress_every and len(nets) % progress_every == 0:
+            print(f"ROUTE_PROGRESS {len(nets)} nets {_time.monotonic() - phase_start:.1f}s "
+                  f"queue={len(queue)} rip={rip_events} {dict(corridor_counts)}",
+                  file=sys.stderr, flush=True)
         _replace_net(doc, net, path, layers, via_models)
     result = RouteResult(doc, pdk.name, seed, tuple(nets), layers,
                          {"wirelength_um": total_length / unit,
@@ -1231,10 +2236,34 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                                                 if seed23_joint else
                                                 "obstruction-aware-gridded-astar-v2")},
                          physical_pins)
+    if unrouted:
+        result.metrics["unrouted_nets"] = len(unrouted)
+        result.metrics["unrouted"] = sorted(unrouted)
+    if pdn_stats is not None:
+        result.metrics["routing_algorithm"] += "+power-grid-v1"
+        result.metrics["power_grid"] = pdn_stats
+    if global_stats is not None:
+        result.metrics["routing_algorithm"] += "+gcell-global-v1"
+        result.metrics["global_route"] = {
+            key: value for key, value in global_stats.items() if key != "history"}
+        result.metrics["corridor_searches"] = dict(corridor_counts)
+        result.metrics["rip_up"] = {"events": rip_events,
+                                    "ripped_nets": sum(rip_counts.values())}
+        if neg_stats["attempts"]:
+            result.metrics["negotiated_repair"] = dict(neg_stats)
+        if sealed_count[0]:
+            result.metrics["sealed_pockets"] = sealed_count[0]
+        if guard_stats["spent"]:
+            result.metrics["pin_guard_use"] = dict(guard_stats)
+        result.metrics["phase_seconds"] = {
+            "setup": setup_seconds,
+            "global": global_stats["seconds"]["total"],
+            "detailed": _time.monotonic() - detailed_start}
     _connectivity(result.nets, pin_points)
     return result
 
-def _route_hard(placed, pdk, *, seed: int = 0) -> RouteResult:
+def _route_hard(placed, pdk, *, seed: int = 0, global_route: bool = False,
+                power_grid: bool = False) -> RouteResult:
     """Route in DEF order, retrying only a failed single-cell multi-row case.
 
     A successful single-cell route retains its historical geometry and DEF net
@@ -1244,8 +2273,11 @@ def _route_hard(placed, pdk, *, seed: int = 0) -> RouteResult:
     connectivity checks are relaxed, and a partial route is never returned.
     """
     try:
-        return _route_once(placed, pdk, seed=seed)
+        return _route_once(placed, pdk, seed=seed, global_route=global_route,
+                           power_grid=power_grid)
     except RouteError as first_error:
+        if power_grid:
+            raise
         doc = placed if isinstance(placed, def_io.DEFDocument) else def_io.read(placed)
         exact_seed23 = (
             pdk.name == "gf180mcu" and doc.design == "full_adder" and seed == 23
@@ -1261,12 +2293,14 @@ def _route_hard(placed, pdk, *, seed: int = 0) -> RouteResult:
         if exact_seed23 and (len(doc.nets) > 2 or str(first_error).startswith(
                 ("net __port/full_adder/1/0 cannot reach ('PIN', 'a')",
                  "net __port/full_adder/2/0 cannot reach ('full_adder/6/5', 'A2')"))):
-            return _route_once(doc, pdk, seed=seed, seed23_joint=True)
+            return _route_once(doc, pdk, seed=seed, seed23_joint=True,
+                               global_route=global_route)
         if (not exact_seed23 and
                 (len(doc.components) != 1 or "cannot reach" not in str(first_error))):
             raise
         try:
-            return _route_once(doc, pdk, seed=seed, constrained=True)
+            return _route_once(doc, pdk, seed=seed, constrained=True,
+                               global_route=global_route)
         except RouteError as retry_error:
             raise RouteError(
                 f"{first_error}; constrained-order retry also failed: {retry_error}"
@@ -1275,7 +2309,8 @@ def _route_hard(placed, pdk, *, seed: int = 0) -> RouteResult:
 
 def route(placed, pdk, *, seed: int = 0, negotiated: bool = False,
           negotiated_force: bool = False, negotiated_iterations: int = 30,
-          negotiation_reporter=None) -> RouteResult:
+          negotiation_reporter=None, global_route: bool | None = None,
+          power_grid: bool | None = None) -> RouteResult:
     """Route hard-first, then negotiate route geometry if necessary.
 
     Existing hard routes are returned unchanged.  If hard routing fails with
@@ -1287,22 +2322,89 @@ def route(placed, pdk, *, seed: int = 0, negotiated: bool = False,
     Input-validation errors (unplaced/invalid DEF) are raised immediately and
     never sent through negotiation.  ``negotiated=True, negotiated_force=True``
     remains an explicit diagnostic that skips only the initial hard attempt.
+
+    ``global_route=True`` (or ``PIJL_GLOBAL_ROUTE=1`` when the argument is
+    left as ``None``) runs the coarse GCell global pass first and limits every
+    detailed search to its net's corridor.  It is opt-in until it has been
+    checked against the slow PDK suite.
+
+    ``power_grid=True`` (or ``PIJL_POWER_GRID=1``) pre-routes VDD/VSS as row
+    rails plus vertical straps instead of sending them through the signal
+    router; see :mod:`.pdn`.
     """
+    # Wires along DIEAREA's edge are clipped to half width (illegal metal).
+    # Route with them banned; only if that fails, retry pricing them as a
+    # last resort.  The forced negotiation diagnostic is one priced pass.
+    from .grid import EDGE_RUNS
+    kwargs = dict(seed=seed, negotiated=negotiated, negotiated_force=negotiated_force,
+                  negotiated_iterations=negotiated_iterations,
+                  negotiation_reporter=negotiation_reporter,
+                  global_route=global_route, power_grid=power_grid)
     if negotiated and negotiated_force:
-        return _route_negotiated(placed, pdk, seed, negotiated_iterations,
-                                 negotiation_reporter)
+        token = EDGE_RUNS.set("price")
+        try:
+            return _route_flow(placed, pdk, **kwargs)
+        finally:
+            EDGE_RUNS.reset(token)
+    token = EDGE_RUNS.set("ban")
     try:
-        return _route_hard(placed, pdk, seed=seed)
+        return _route_flow(placed, pdk, **kwargs)
+    except RouteError:
+        EDGE_RUNS.set("price")
+        return _route_flow(placed, pdk, **kwargs)
+    finally:
+        EDGE_RUNS.reset(token)
+
+
+def _edge_mode():
+    """How this route() pass treats wires along DIEAREA's edge."""
+    from .grid import EDGE_RUNS
+    return EDGE_RUNS.get()
+
+
+def _route_flow(placed, pdk, *, seed: int = 0, negotiated: bool = False,
+                negotiated_force: bool = False, negotiated_iterations: int = 30,
+                negotiation_reporter=None, global_route: bool | None = None,
+                power_grid: bool | None = None) -> RouteResult:
+    if global_route is None:
+        global_route = os.environ.get("PIJL_GLOBAL_ROUTE") == "1"
+    if power_grid is None:
+        power_grid = os.environ.get("PIJL_POWER_GRID") == "1"
+    from .notch import fill_notches
+    if power_grid:
+        # Supplies are pre-routed as a power grid (see .pdn).  If the signal
+        # nets then conflict, they negotiate against that fixed grid.
+        try:
+            return fill_notches(_route_hard(placed, pdk, seed=seed, global_route=global_route,
+                                            power_grid=True), pdk)
+        except RouteError as original:
+            if not _negotiation_eligible(str(original)):
+                raise
+            try:
+                result = _route_negotiated(placed, pdk, seed, negotiated_iterations,
+                                           negotiation_reporter, global_route=global_route,
+                                           power_grid=True)
+            except (RouteError, ValueError) as failure:
+                raise RouteError(
+                    f"{original}; negotiated route also failed: {failure}"
+                ) from failure
+            return fill_notches(result, pdk)
+    if negotiated and negotiated_force:
+        return fill_notches(_route_negotiated(placed, pdk, seed, negotiated_iterations,
+                                              negotiation_reporter, global_route=global_route), pdk)
+    try:
+        return fill_notches(_route_hard(placed, pdk, seed=seed, global_route=global_route), pdk)
     except RouteError as original:
         if not _negotiation_eligible(str(original)):
             raise
         try:
-            return _route_negotiated(placed, pdk, seed, negotiated_iterations,
-                                     negotiation_reporter)
+            result = _route_negotiated(placed, pdk, seed, negotiated_iterations,
+                                       negotiation_reporter, global_route=global_route)
         except (RouteError, ValueError) as failure:
             raise RouteError(
                 f"{original}; negotiated route also failed: {failure}"
             ) from failure
+        return fill_notches(result, pdk)
 
 
 def _negotiation_eligible(message: str) -> bool:
@@ -1317,7 +2419,8 @@ def _negotiation_eligible(message: str) -> bool:
     ))
 
 
-def _route_negotiated(placed, pdk, seed, iterations, reporter):
+def _route_negotiated(placed, pdk, seed, iterations, reporter, *, global_route=False,
+                      power_grid=False):
     from .negotiate import negotiate
     doc = placed if isinstance(placed, def_io.DEFDocument) else def_io.read(placed)
     layers = _layer_models(pdk)
@@ -1335,7 +2438,8 @@ def _route_negotiated(placed, pdk, seed, iterations, reporter):
     result = negotiate(doc, pdk, seed, layers, _via_models(pdk, layers),
                        doc.units_per_micron, tuple(doc.die_area),
                        max_iterations=iterations, reporter=reporter,
-                       resume_state=resume_state, source_track_access=True)
+                       resume_state=resume_state, source_track_access=True,
+                       global_route=global_route, power_grid=power_grid)
     doc = copy.deepcopy(result.document)
     via_defs = _via_models(pdk, layers)
     for net in result.nets:
@@ -1359,11 +2463,13 @@ def route_file(placed: os.PathLike[str] | str, pdk, *, seed: int = 0,
                json_output: os.PathLike[str] | str | None = None,
                gds_output: os.PathLike[str] | str | None = None,
                negotiated: bool = False, negotiated_iterations: int = 30,
-               negotiation_reporter=None) -> RouteResult:
+               negotiation_reporter=None, global_route: bool | None = None,
+               power_grid: bool | None = None) -> RouteResult:
     """Convenience file adapter used by the CLI owner and integration tests."""
     result = route(placed, pdk, seed=seed, negotiated=negotiated,
                    negotiated_iterations=negotiated_iterations,
-                   negotiation_reporter=negotiation_reporter)
+                   negotiation_reporter=negotiation_reporter,
+                   global_route=global_route, power_grid=power_grid)
     if def_output is not None:
         def_io.write(result.document, def_output)
     if gds_output is not None:
@@ -1375,5 +2481,21 @@ def route_file(placed: os.PathLike[str] | str, pdk, *, seed: int = 0,
     return result
 
 
+def global_route_report(placed, pdk, *, json_output=None) -> dict[str, object]:
+    """Run setup plus the GCell global pass only (design note step 6).
+
+    Returns a JSON-ready report with timings, overflow totals and the
+    overflow map; nothing is detailed-routed.
+    """
+    doc = placed if isinstance(placed, def_io.DEFDocument) else def_io.read(placed)
+    result = _route_once(doc, pdk, global_only=True)
+    report = {"design": doc.design, "pdk": pdk.name,
+              "stats": result.stats, "overflow_map": result.overflow_map()}
+    if json_output is not None:
+        Path(json_output).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n",
+                                     encoding="utf-8", newline="\n")
+    return report
+
+
 __all__ = ["RouteError", "RoutingLayer", "Point", "Via", "RoutedNet",
-           "RouteResult", "route", "route_file"]
+           "RouteResult", "route", "route_file", "global_route_report"]

@@ -2028,3 +2028,449 @@ def test_negotiated_source_access_reaches_iteration_and_final_gate_pin_access(mo
     assert route_calls[-1]["only_net"] is None
     assert route_calls[-1]["final_candidates"] is not None
     assert pin_calls and all(flag is True for flag in pin_calls)
+    assert pin_calls and all(flag is True for flag in pin_calls)
+
+
+def test_synthetic_supply_pin_avoids_an_existing_port():
+    from pijl_silicon.route.supplies import _supply_pin_spot
+    rails = [(1120, 38970, 5830, 39430), (1120, 22920, 14560, 24120)]
+    die = (0, 0, 54880, 70560)
+    # widest rail row on the left edge when it is free
+    assert _supply_pin_spot(rails, die, [(0, 26880)], 2240) == (0, 23520)
+    # a signal port on that row: the next rail row
+    assert _supply_pin_spot(rails, die, [(0, 23520)], 2240) == (0, 39200)
+    # every left-edge row taken: the right edge
+    assert _supply_pin_spot(rails, die, [(0, 23520), (0, 39200)], 2240) == (54880, 23520)
+
+
+def _via_variant_case():
+    from pijl_silicon.route import ViaGeometry, ViaModels
+
+    layers = (
+        RoutingLayer("li1", 0, "VERTICAL", 1.0, 0.0, 0.1, 0.1),
+        RoutingLayer("met1", 1, "HORIZONTAL", 1.0, 0.0, 0.1, 0.1),
+    )
+    wide = ViaGeometry("V_HH", "li1", "met1", "cut", (
+        ("cut", (-0.05, -0.05, 0.05, 0.05)),
+        ("li1", (-0.3, -0.1, 0.3, 0.1)), ("met1", (-0.3, -0.1, 0.3, 0.1))))
+    narrow = ViaGeometry("V_VV", "li1", "met1", "cut", (
+        ("cut", (-0.05, -0.05, 0.05, 0.05)),
+        ("li1", (-0.1, -0.3, 0.1, 0.3)), ("met1", (-0.1, -0.3, 0.1, 0.3))))
+    models = ViaModels({(0, 1): wide})
+    models.variants[(0, 1)] = (wide, narrow)
+    models.by_name.update({"V_HH": wide, "V_VV": narrow})
+    return layers, models, wide, narrow
+
+
+def test_router_uses_a_narrower_via_only_where_the_default_does_not_fit():
+    from pijl_silicon.route.grid import route_two
+
+    layers, models, wide, narrow = _via_variant_case()
+    start, end = Point(1, 0, 0), Point(0, 0, 2000)
+    die = (-1000, -1000, 3000, 3000)
+    # A foreign li1 strap 0.35 um from the only li1 track: the default
+    # pad (0.3 wide each side, plus 0.1 spacing) cannot sit on that track.
+    wall = {0: [RouteBox(350, -1000, 450, 3000, "other")]}
+    with pytest.raises(ValueError):
+        route_two(start, end, layers, {(0, 1): wide}, 1000, die, wall, net="n")
+    path = route_two(start, end, layers, models, 1000, die, wall, net="n")
+    assert path[0] == start and path[-1] == end
+    assert set(path.via_picks.values()) == {narrow}
+    # With nothing in the way the default master is kept.
+    clear = route_two(start, end, layers, models, 1000, die, {}, net="n")
+    assert set(clear.via_picks.values()) == {wide}
+
+
+def test_chosen_via_master_reaches_route_geometry():
+    from pijl_silicon.route import RoutedNet, Via, _path_geometry
+
+    layers, models, wide, narrow = _via_variant_case()
+    net = RoutedNet("n", (), (Point(1, 0, 0), Point(0, 0, 0)),
+                    (Via("V_VV", "li1", "met1", "cut", 0, 0),))
+    boxes = {(box.layer, (box.x0, box.y0, box.x1, box.y1))
+             for box in _path_geometry(net, layers, models, 1000)}
+    assert (0, (-100, -300, 100, 300)) in boxes
+    assert (0, (-300, -100, 300, 100)) not in boxes
+
+
+@pytest.mark.slow
+def test_gf180_via_masters_offer_the_four_single_cut_shapes():
+    from pijl_silicon.route import _layer_models, _via_models
+
+    silicon_pdk = pdk.load("gf180mcu")
+    layers = _layer_models(silicon_pdk)
+    models = _via_models(silicon_pdk, layers)
+    names = [model.name for model in models.variants[(0, 1)]]
+    assert names[0] == models[(0, 1)].name == "Via1_HH"
+    assert sorted(names) == ["Via1_HH", "Via1_HV", "Via1_VH", "Via1_VV"]
+
+
+def test_off_tree_root_access_joins_only_through_the_pins_own_metal():
+    """A branch from another access point of the root pin is joined by an
+    unchecked straight wire, so that wire must stay inside the pin."""
+    from pijl_silicon.route import _jump_inside_pin
+
+    rail = [(0, (0, 0, 40000, 900))]
+    assert _jump_inside_pin(Point(0, 1000, 450), Point(0, 30000, 450), rail)
+    # Same axis, but above the rail: the join would cross other metal.
+    assert not _jump_inside_pin(Point(0, 1000, 1400), Point(0, 30000, 1400), rail)
+    # Another layer, or not axis-aligned, is never a join.
+    assert not _jump_inside_pin(Point(1, 1000, 450), Point(1, 30000, 450), rail)
+    assert not _jump_inside_pin(Point(0, 1000, 450), Point(0, 30000, 600), rail)
+
+
+
+
+def test_notch_fill_closes_a_same_net_gap_under_spacing():
+    import numpy as np
+    from pijl_silicon.route.notch import _clear, _gap_fills, _touching
+
+    # A via pad (380 x 260) 20 dbu under its own pin bar, joined by a strip.
+    pad = (0, 0, 380, 260)
+    bar = (-200, 280, 600, 560)
+    strip = (75, 260, 305, 280)
+    own = np.array([pad, bar, strip])
+    assert _gap_fills(own, 460) == [(0, 260, 380, 280)]
+    # Gaps at or beyond the spacing are left alone.
+    assert _gap_fills(np.array([(0, 0, 10, 10), (0, 470, 10, 480)]), 460) == []
+    # A fill must keep the full spacing from other nets' metal.
+    assert _clear((0, 260, 380, 280), np.array([(900, 0, 1000, 600)]), 460)
+    assert not _clear((0, 260, 380, 280), np.array([(700, 0, 800, 600)]), 460)
+    # Unowned metal drawn over a net's own shape is part of that shape.
+    assert _touching(np.array([(0, 0, 5, 5), (50, 50, 60, 60)]),
+                     np.array([(4, 4, 20, 20)])).tolist() == [True, False]
+
+
+def test_min_area_grows_a_lone_stacked_via_pad():
+    """A via pad where two vias stack through a layer (no wire on it) is
+    under GF180's 0.1444 um^2 minimum area; the pass stretches it along the
+    layer's routing direction, centred or to the side that stays clear."""
+    import numpy as np
+    from pijl_silicon.route.notch import _area_growths, _pieces, _union_area
+
+    pad = (0, 0, 380, 380)                      # 0.036 um^2 at 2000 dbu/um
+    need = round(0.1444 * 2000 * 2000)          # 577600 dbu^2
+    assert _union_area(np.array([pad])) < need
+    # Two overlapping pads count once.
+    assert _union_area(np.array([(0, 0, 10, 10), (5, 0, 15, 10)])) == 150
+    growths = _area_growths(pad, need, horizontal=False)
+    centred, north, south = growths[:3]
+    for fill in growths:
+        x0, y0, x1, y1 = fill
+        assert x0 <= 0 and y0 <= 0 and x1 >= 380 and y1 >= 380
+        assert (x1 - x0) * (y1 - y0) >= need
+        assert all(v % 10 == 0 for v in fill)
+    # Vertical layer: stretched north-south first, keeping the pad's width.
+    assert centred[0] == 0 and centred[2] == 380 and centred[1] < 0 < 380 < centred[3]
+    assert north[1] == 0 and south[3] == 380
+    # Touching rectangles form one piece; separate ones don't.
+    assert _pieces(np.array([(0, 0, 10, 10), (10, 0, 20, 10), (50, 50, 60, 60)])) == [[0, 1], [2]]
+
+
+def test_min_area_reads_the_technology_lef(tmp_path):
+    from pijl_silicon.route.notch import min_areas
+    lef = tmp_path / "t.lef"
+    lef.write_text("LAYER Metal1\n  TYPE ROUTING ;\n  AREA 0.1444 ;   # Mn.3\nEND Metal1\n"
+                   "LAYER Via1\n  TYPE CUT ;\nEND Via1\n"
+                   "LAYER Metal5\n  TYPE ROUTING ;\n  AREA    0.5625 ;\nEND Metal5\n")
+    assert min_areas(lef) == {"Metal1": 0.1444, "Metal5": 0.5625}
+
+
+def test_edge_run_cut_by_the_die_is_widened_inward():
+    """A wire run along the south edge into an edge pin is cut to half its
+    width at DIEAREA (GF180 M2.1 on ripple32); the pass offers the full-width
+    piece on the die's side.  Wires that only touch the edge are left alone."""
+    import numpy as np
+    from pijl_silicon.route.notch import _edge_widenings
+    die = (0, 0, 10000, 10000)
+    run = (4200, 0, 7000, 280)        # 0.28 um M2 centred on y=0, clipped
+    stub = (6440, 0, 7000, 4000)      # a full-width wire down to the pin
+    west = (0, 3000, 115, 5000)       # M1 run on the west edge
+    assert _edge_widenings(np.array([run, stub, west]), die, 560) == \
+        [(4200, 0, 7000, 560), (0, 3000, 560, 5000)]
+
+
+def test_notch_fill_patches_reach_route_geometry():
+    from pijl_silicon.route import RoutedNet, _path_geometry
+
+    layers = (RoutingLayer("met1", 0, "HORIZONTAL", 1.0, 0.0, 0.2, 0.2),)
+    net = RoutedNet("n", (), (Point(0, 0, 0), Point(0, 1000, 0)), (),
+                    patches=((0, (10, 100, 20, 110)),))
+    boxes = _path_geometry(net, layers, {}, 1000)
+    assert boxes[-1].box == (10, 100, 20, 110) and boxes[-1].layer == 0
+
+
+
+def test_router_keeps_wires_off_the_die_edge_where_a_detour_exists():
+    """A wire along DIEAREA's edge is clipped to half its width (illegal
+    metal).  "ban" refuses it, "price" keeps it as a last resort, and the
+    bare grid's default keeps its historical costs."""
+    from pijl_silicon.route.grid import route_access
+    layer = RoutingLayer("m1", 0, "HORIZONTAL", 1, 0, 0.2, 0)
+    start, end = Point(0, 1000, 0), Point(0, 2000, 0)
+    die = (0, 0, 3000, 3000)
+    along = route_two(start, end, (layer,), {}, 1000, die, {})
+    assert {p.y for p in along} == {0}
+    for mode in ("ban", "price"):
+        inside = route_two(start, end, (layer,), {}, 1000, die, {}, edge_runs=mode)
+        assert inside[0] == start and inside[-1] == end
+        # The only wires left on y=0 leave the edge: none runs along it.
+        for a, b in zip(inside, inside[1:]):
+            assert not (a.y == b.y == 0 and a.x != b.x)
+    # Where no detour exists (one track), only "price" still routes.
+    narrow = (0, 0, 3000, 0)
+    assert route_two(start, end, (layer,), {}, 1000, narrow, {}, edge_runs="price")
+    with pytest.raises(ValueError, match="no obstruction-free route"):
+        route_two(start, end, (layer,), {}, 1000, narrow, {}, edge_runs="ban")
+    # A wire lying on the net's own edge-centred pin metal is never refused.
+    rail = (0, (800, -200, 2200, 200))
+    on_rail, _, _ = route_access((start,), (end,), (layer,), {}, 1000, die, {},
+                                 {rail}, edge_runs="ban")
+    assert {p.y for p in on_rail} == {0}
+
+
+def test_route_bans_die_edge_runs_first_and_prices_them_only_on_retry(monkeypatch):
+    grid = import_module("pijl_silicon.route.grid")
+    real = grid.route_access
+    seen = []
+
+    def recording(*args, **kwargs):
+        seen.append(kwargs.get("edge_runs", True))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(grid, "route_access", recording)
+    result = route(defio.parse(GF180_PLACED), pdk.load("gf180mcu"))
+    assert result.metrics["unrouted_nets"] == 0
+    # This slice's cells sit on the die's bottom edge, so the banned pass
+    # fails and the retry prices edge runs; nothing is ever unrestricted.
+    assert seen[0] == "ban" and set(seen) == {"ban", "price"}
+    assert seen == sorted(seen)  # every banned search precedes the retry
+
+
+
+
+@slow
+def test_negotiated_static_clearance_memo_is_bounded_and_changes_nothing(monkeypatch):
+    """ripple32's negotiation grew the shared static-clearance memo to
+    millions of entries and was killed for memory.  The memo is now dropped
+    at a net boundary past STATIC_CLEAR_CACHE_LIMIT; being pure, dropping it
+    every time gives the same route."""
+    from pijl_silicon import route as route_module
+    from pijl_silicon.route import negotiate as negotiate_module
+    process = pdk.load("gf180mcu")
+    placed = defio.parse(GF180_PLACED)
+    options = dict(negotiated=True, negotiated_force=True, negotiated_iterations=2)
+    reference = route(placed, process, **options)
+    assert reference.metrics["routing_algorithm"] == "pathfinder-negotiated-v1"
+
+    seen = []
+    original = route_module._route_once
+    def spy(*args, **kwargs):
+        cache = kwargs.get("routing_cache")
+        if cache is not None:
+            seen.append(len(cache["clear"]))
+        return original(*args, **kwargs)
+    monkeypatch.setattr(route_module, "_route_once", spy)
+    monkeypatch.setattr(negotiate_module, "STATIC_CLEAR_CACHE_LIMIT", 0)
+    bounded = route(placed, process, **options)
+    assert seen and max(seen) == 0
+    assert bounded.json() == reference.json()
+
+
+@slow
+def test_negotiated_net_cost_memo_is_dropped_once_its_net_is_routed(monkeypatch):
+    """Each net's TrackCosts memo only serves that net's search; kept until
+    the iteration ended, ripple32 held every rerouted net's memo at once.
+    By the time the next net is routed, the previous net's memo is empty."""
+    from pijl_silicon import route as route_module
+    process = pdk.load("gf180mcu")
+    placed = defio.parse(GF180_PLACED)
+    options = dict(negotiated=True, negotiated_force=True, negotiated_iterations=2)
+    reference = route(placed, process, **options)
+
+    used, leftover = [], []
+    original = route_module._route_once
+    def spy(*args, **kwargs):
+        if used:
+            leftover.append(len(used[-1].cache))
+        costs = kwargs.get("negotiation_costs")
+        result = original(*args, **kwargs)
+        if costs:
+            item, = costs.values()
+            if item.cache:
+                used.append(item)
+        return result
+    monkeypatch.setattr(route_module, "_route_once", spy)
+    again = route(placed, process, **options)
+    assert used and leftover and max(leftover) == 0
+    assert again.json() == reference.json()
+
+
+def test_negotiated_search_honors_fixed_geometry_passed_as_blockers():
+    """Production negotiation passes LEF pins, OBS and other fixed geometry
+    as ordinary (non-soft) blockers while ``_cache["blockers"]`` stays empty.
+    The negotiated search used to index only ``_cache["blockers"]`` and soft
+    shapes, so it walked straight through fixed geometry (ripple32: a wire
+    across a well tap's VDD pin, caught only by the final gate)."""
+    layer = RoutingLayer("Metal1", 0, "HORIZONTAL", 0.28, 0, 0.14, 0.24)
+    wall = RouteBox(4000, -200, 5000, 200, "VDD", 0)
+    args = ((0, 0, 0), (0, 10000, 0), (layer,), {}, 1000,
+            (0, -1000, 12000, 5000))
+    plain = route_two(*args, [wall])
+    cache = {"blockers": (), "indices": None, "clear": {}}
+    negotiated = route_two(*args, [wall], negotiated=True, _cache=cache)
+    assert all(p.y == 0 for p in plain) is False
+    assert all(p.y == 0 for p in negotiated) is False
+    assert negotiated == route_two(*args, [wall], negotiated=True)
+
+
+def test_negotiated_memo_from_a_pin_owner_does_not_open_its_pin_to_others():
+    """Each negotiated net searches its own copy of the blockers, sharing one
+    clearance memo.  The copy used to drop the net's own shapes, so the
+    owner of a pin stored "clear" for wire next to that pin with no owner
+    noted, and the next net reused it (ripple32 on 5-metal: a wire 0.005 um
+    from an xor2's Z pin, caught only by the final gate)."""
+    from pijl_silicon.route import _net_view
+    layer = RoutingLayer("Metal1", 0, "HORIZONTAL", 0.28, 0, 0.14, 0.24)
+    pin = RouteBox(4000, -200, 5000, 200, "a", 0)
+    blockers = {0: [pin]}
+    args = ((0, 0, 0), (0, 10000, 0), (layer,), {}, 1000, (0, -1000, 12000, 5000))
+    cache = {"blockers": (), "indices": None, "clear": {}}
+    def search(net):
+        cache["work"] = {}
+        cache["dynamic_complete"] = {}
+        return route_two(*args, _net_view(blockers, net, True), net=net,
+                         negotiated=True, _cache=cache)
+    assert all(p.y == 0 for p in search("a"))       # its own pin is passable
+    assert not all(p.y == 0 for p in search("b"))   # someone else's is a wall
+    assert search("b") == route_two(*args, _net_view(blockers, "b", True), net="b",
+                                    negotiated=True)
+
+
+def test_negotiated_static_memo_is_not_shared_with_a_shape_owner():
+    """The shared static-clearance memo serves every net.  A shape owned by
+    net "a" is passable for "a" only, so an answer computed near it must not
+    reach "a" from another net, nor reach another net from "a"."""
+    from pijl_silicon.route.grid import _ObstacleIndex, _clear_with_shared_static
+    pin = RouteBox(1000, 400, 1100, 600, "a", 0)
+    static = _ObstacleIndex((pin,))
+    def clear_static(layer, geometry, terminals, *, indices=None, own=None):
+        owners = clear_static.owners = set()
+        for _, obstacle in (indices[layer] if indices is not None else static)._items:
+            if obstacle.net is not None:
+                owners.add(obstacle.net)
+                if obstacle.net == clear_static.net:
+                    continue
+            return None
+        return ((), 0)
+    empty = _ObstacleIndex(())
+    def query(net):
+        clear_static.net = net
+        return _clear_with_shared_static(0, (500, 450, 1500, 550), (),
+                                         (0, (500, 450, 1500, 550), (), net), cache,
+                                         0.2, clear_static, {}, {0: empty}, True, None)
+    cache = {"clear": {}}
+    assert query("b") is None          # someone else's pin is a wall
+    assert query("a") == ((), 0)       # ... but not for its owner
+    assert query("c") is None
+    assert query("a") == ((), 0)
+
+
+@slow
+def test_power_grid_route_falls_back_to_negotiating_only_signal_nets(monkeypatch):
+    """With a power grid a failed hard route used to stop there.  It now
+    negotiates, with the grid laid down by every call as fixed geometry and
+    only the signal nets rerouted."""
+    from pijl_silicon import route as route_module
+    from pijl_silicon.route import RouteError
+    placed = defio.parse(GF180_PLACED)
+    process = pdk.load("gf180mcu")
+
+    def hard_fails(*args, **kwargs):
+        raise RouteError("net n1 cannot reach its terminals without crossing LEF OBS")
+    monkeypatch.setattr(route_module, "_route_hard", hard_fails)
+    rerouted = []
+    original = route_module._route_once
+    def spy(*args, **kwargs):
+        if kwargs.get("only_net"):
+            rerouted.append(kwargs["only_net"])
+            assert kwargs.get("power_grid") is True
+        return original(*args, **kwargs)
+    monkeypatch.setattr(route_module, "_route_once", spy)
+    result = route(placed, process, power_grid=True, negotiated_iterations=4)
+    assert result.metrics["routing_algorithm"] == "pathfinder-negotiated-v1"
+    assert set(rerouted) == {"n1"}
+    assert {net.name for net in result.nets} == {"n1", "VDD", "VSS"}
+    assert result.metrics["unrouted_nets"] == 0
+
+
+@slow
+def test_negotiation_reuses_setup_across_nets_with_identical_routes(monkeypatch):
+    """Each negotiated per-net call used to redo the whole document setup
+    (copy, LEF geometry, pin access, supplies, power grid).  It is now built
+    once per negotiation and restored; routes must come out identical."""
+    from pijl_silicon import route as route_module
+    from pijl_silicon.route import supplies
+    process = pdk.load("gf180mcu")
+    placed = defio.parse(GF180_PLACED)
+    options = dict(negotiated=True, negotiated_force=True, negotiated_iterations=2)
+    monkeypatch.setattr(route_module, "_REUSE_SETUP", False)
+    reference = route(placed, process, **options)
+    assert reference.metrics["routing_algorithm"] == "pathfinder-negotiated-v1"
+
+    monkeypatch.setattr(route_module, "_REUSE_SETUP", True)
+    current = []
+    setups = []
+    original = supplies.explicit_supply_nets
+    def counted(*args, **kwargs):
+        if current:
+            setups.append(current[-1])
+        return original(*args, **kwargs)
+    monkeypatch.setattr(supplies, "explicit_supply_nets", counted)
+    negotiated_calls = []
+    original_once = route_module._route_once
+    def spy(*args, **kwargs):
+        if kwargs.get("only_net"):
+            negotiated_calls.append(kwargs["only_net"])
+            current.append(kwargs["only_net"])
+        try:
+            return original_once(*args, **kwargs)
+        finally:
+            if kwargs.get("only_net"):
+                current.pop()
+    monkeypatch.setattr(route_module, "_route_once", spy)
+    reused = route(placed, process, **options)
+    assert reused.json() == reference.json()
+    assert len(negotiated_calls) > 1
+    # The setup ran for the first negotiated net only.
+    assert setups == negotiated_calls[:1]
+
+
+
+
+def test_wrong_way_cost_moves_a_long_north_south_run_to_the_vertical_layer(monkeypatch):
+    """A north-south run on horizontal Metal1 costs extra with the charge on.
+
+    Free, the 10 um run stays on Metal1 between two Metal1 terminals.  At
+    PIJL_WRONG_WAY=2 it costs three times its length there, so the route
+    takes two vias and runs on vertical Metal2 instead.
+    """
+    from pijl_silicon.route import ViaGeometry
+    from pijl_silicon.route import grid
+
+    layers = (RoutingLayer("Metal1", 0, "HORIZONTAL", 0.56, 0, 0.23, 0.23),
+              RoutingLayer("Metal2", 1, "VERTICAL", 0.56, 0, 0.28, 0.28))
+    vias = {(0, 1): ViaGeometry("via1", "Metal1", "Metal2", "Via1", (
+        ("Metal1", (-0.18, -0.13, 0.18, 0.13)),
+        ("Metal2", (-0.13, -0.18, 0.13, 0.18)),
+        ("Via1", (-0.13, -0.13, 0.13, 0.13))))}
+    start, end = Point(0, 2800, 1120), Point(0, 2800, 11200)
+    die = (0, 0, 5600, 12320)
+
+    monkeypatch.setattr(grid, "WRONG_WAY_COST", 0.0)
+    assert route_two(start, end, layers, vias, 1000, die, {}, net="n") == [start, end]
+
+    monkeypatch.setattr(grid, "WRONG_WAY_COST", 2.0)
+    path = route_two(start, end, layers, vias, 1000, die, {}, net="n")
+    assert path[0] == start and path[-1] == end
+    assert [p.layer for p in path] == [0, 1, 1, 0]

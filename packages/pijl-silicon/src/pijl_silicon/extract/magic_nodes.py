@@ -417,6 +417,8 @@ def map_magic_nodes_to_routed_rc(result, source, pdk, ext_text: str) -> dict[str
     expected_technology = {
         "gf180mcu": "gf180mcuA", "sky130": "sky130A", "ihp-sg13g2": "ihp-sg13g2",
     }.get(pdk.name)
+    if pdk.name == "gf180mcu" and getattr(pdk, "variant", None):
+        expected_technology = pdk.variant
     if expected_technology is not None and technology != expected_technology:
         raise MagicNodeMapError(
             f"Magic technology {technology!r} does not match PDK {expected_technology!r}")

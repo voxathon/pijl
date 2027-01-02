@@ -6,6 +6,7 @@ exception for every shape on a pin's layer.
 """
 from __future__ import annotations
 import heapq
+import os
 import bisect
 from math import ceil, floor
 import numpy as np
@@ -24,46 +25,104 @@ class _ObstacleIndex:
     """
 
     def __init__(self, obstacles):
-        self._items = sorted(enumerate(obstacles),
-                             key=lambda item: (box(item[1])[0], item[0]))
-        # Bucket positions address this list directly and sorting them gives
-        # precisely the same stable (x0, original position) output order.
-        self._starts = [box(item[1])[0] for item in self._items]
-        self._size = 1
-        while self._size < len(self._items):
-            self._size *= 2
-        self._max_end = [-(10 ** 30)] * (2 * self._size)
-        for i, (_, obstacle) in enumerate(self._items):
-            self._max_end[self._size + i] = box(obstacle)[2]
-        for i in range(self._size - 1, 0, -1):
-            self._max_end[i] = max(self._max_end[2 * i],
-                                   self._max_end[2 * i + 1])
-        self._buckets = {}
-        # Immutable exact boxes for vectorized 2D relevance queries.  The
-        # object list remains authoritative: numpy only selects positions, so
-        # arbitrary box-like objects and stable X ordering are preserved.
-        self._arrays = None
-        if self._items:
-            widths = sorted(box(o)[2] - box(o)[0] for _, o in self._items)
-            heights = sorted(box(o)[3] - box(o)[1] for _, o in self._items)
-            self._cell = max(1, max(widths[len(widths) // 2],
-                                    heights[len(heights) // 2]))
-            for pos, (_, obstacle) in enumerate(self._items):
-                r = box(obstacle)
-                cx0 = int(r[0] // self._cell)
-                cx1 = int(r[2] // self._cell)
-                cy0 = int(r[1] // self._cell)
-                cy1 = int(r[3] // self._cell)
-                for cx in range(cx0, cx1 + 1):
-                    for cy in range(cy0, cy1 + 1):
-                        self._buckets.setdefault((cx, cy), []).append(pos)
+        obstacles = list(obstacles)
+        n = len(obstacles)
+        raw = (np.asarray([tuple(box(o))[:4] for o in obstacles], dtype=np.int64).reshape(-1, 4)
+               if n else np.zeros((0, 4), dtype=np.int64))
+        # Stable (x0, original position) order, as the sorted() it replaces.
+        order = np.lexsort((np.arange(n), raw[:, 0])) if n else np.zeros(0, dtype=np.int64)
+        self._items = [(int(i), obstacles[i]) for i in order]
+        boxes = raw[order]
+        self._arrays = tuple(boxes[:, i].copy() for i in range(4))
+        self._tree = None
+        self._owner_names = None
+        if n:
+            widths = np.sort(boxes[:, 2] - boxes[:, 0])
+            heights = np.sort(boxes[:, 3] - boxes[:, 1])
+            self._cell = max(1, int(max(widths[n // 2], heights[n // 2])))
         else:
             self._cell = 1
+        self._loose = None
+
+    def _positions(self, lo, hi, ylo, yhi):
+        """Positions of boxes strictly overlapping the window (sorted)."""
+        x0, y0, x1, y1 = self._arrays
+        if len(x0) > 4096:
+            return self._loose_query(lo, hi, ylo, yhi)
+        return np.flatnonzero((x0 < hi) & (x1 > lo) & (y0 < yhi) & (y1 > ylo))
+
+    def _owners_not(self, net):
+        """Boolean mask of boxes whose owner is not ``net`` (None counts)."""
+        if self._owner_names is None:
+            self._owner_names = np.array([str(owner(o)) if owner(o) is not None else ""
+                                          for _, o in self._items], dtype=object)
+        if net is None:
+            return np.ones(len(self._owner_names), dtype=bool)
+        return self._owner_names != str(net)
+
+    def _build_loose(self):
+        """Loose grid: each box stored once, in the cell of its lower-left
+        corner on the finest level (1x..1024x the median size, in 4x steps)
+        whose cell is at least the box's size."""
+        x0, y0, x1, y1 = self._arrays
+        size = np.maximum(x1 - x0, y1 - y0)
+        levels = []
+        assigned = np.zeros(len(x0), dtype=bool)
+        for factor in (1, 4, 16, 64, 256, 1024):
+            cell = self._cell * factor
+            members = np.flatnonzero(~assigned & (size <= cell))
+            assigned[members] = True
+            keys = (x0[members] // cell) * (1 << 31) + (y0[members] // cell)
+            order = np.argsort(keys, kind="stable")
+            levels.append((cell, keys[order], members[order]))
+        self._loose = (levels, np.flatnonzero(~assigned))
+
+    def _loose_query(self, lo, hi, ylo, yhi):
+        if self._loose is None:
+            self._build_loose()
+        levels, huge = self._loose
+        x0, y0, x1, y1 = self._arrays
+        parts = [huge]
+        for cell, keys, members in levels:
+            if not len(members):
+                continue
+            # A box starts at most one cell left of / below the window.
+            gx0, gx1 = (lo - cell) // cell, hi // cell
+            gy0, gy1 = (ylo - cell) // cell, yhi // cell
+            ncells = (gx1 - gx0 + 1) * (gy1 - gy0 + 1)
+            if ncells > 4096:
+                parts.append(members)
+                continue
+            gx = np.arange(gx0, gx1 + 1, dtype=np.int64)
+            gy = np.arange(gy0, gy1 + 1, dtype=np.int64)
+            wanted = (gx[:, None] * (1 << 31) + gy[None, :]).ravel()
+            left = np.searchsorted(keys, wanted, side="left")
+            right = np.searchsorted(keys, wanted, side="right")
+            hit = right > left
+            if hit.any():
+                parts.extend(members[a:b] for a, b in zip(left[hit], right[hit]))
+        pos = np.concatenate(parts) if len(parts) > 1 else parts[0]
+        if not len(pos):
+            return pos
+        keep = pos[(x0[pos] < hi) & (x1[pos] > lo) & (y0[pos] < yhi) & (y1[pos] > ylo)]
+        keep.sort()
+        return keep
 
     def candidates(self, lo, hi):
         """Return every obstacle with ``x0 < hi`` and ``x1 > lo``."""
         if not self._items:
             return ()
+        if self._tree is None:
+            self._starts = [int(v) for v in self._arrays[0]]
+            self._size = 1
+            while self._size < len(self._items):
+                self._size *= 2
+            self._max_end = [-(10 ** 30)] * (2 * self._size)
+            for i, end in enumerate(self._arrays[2]):
+                self._max_end[self._size + i] = int(end)
+            for i in range(self._size - 1, 0, -1):
+                self._max_end[i] = max(self._max_end[2 * i], self._max_end[2 * i + 1])
+            self._tree = True
         limit = bisect.bisect_left(self._starts, hi)
         if limit == 0:
             return ()
@@ -91,13 +150,56 @@ class _ObstacleIndex:
         """
         if not self._items:
             return ()
-        if self._arrays is None:
-            boxes = np.asarray([box(obstacle) for _, obstacle in self._items],
-                               dtype=np.int64)
-            self._arrays = tuple(boxes[:, i].copy() for i in range(4))
         x0, y0, x1, y1 = self._arrays
+        if len(x0) > 4096:
+            items = self._items
+            return [items[int(i)][1] for i in self._loose_query(lo, hi, ylo, yhi)]
         relevant = ((x0 < hi) & (x1 > lo) & (y0 < yhi) & (y1 > ylo))
         return [self._items[int(i)][1] for i in np.flatnonzero(relevant)]
+
+
+def _mark(along, across, a0, a1, c0, c1):
+    """Blocked flags for one-track edges: ``out[t, i]`` is True when some
+    rectangle (open intervals ``(a0, a1)`` along, ``(c0, c1)`` across) meets
+    the edge from ``along[i]`` to ``along[i + 1]`` on track ``across[t]``."""
+    n_along, n_across = len(along), len(across)
+    if n_along < 2 or not n_across or not len(a0):
+        return np.zeros((n_across, max(0, n_along - 1)), dtype=bool)
+    # edge i blocked iff along[i] < a1 and along[i + 1] > a0
+    i_hi = np.searchsorted(along, a1, side="left") - 1          # along[i] < a1
+    i_lo = np.searchsorted(along, a0, side="right") - 1         # along[i+1] > a0
+    i_lo = np.maximum(i_lo, 0)
+    i_hi = np.minimum(i_hi, n_along - 2)
+    t_lo = np.searchsorted(across, c0, side="right")            # across[t] > c0
+    t_hi = np.searchsorted(across, c1, side="left") - 1         # across[t] < c1
+    keep = (i_hi >= i_lo) & (t_hi >= t_lo)
+    i_lo, i_hi, t_lo, t_hi = i_lo[keep], i_hi[keep], t_lo[keep], t_hi[keep]
+    diff = np.zeros((n_across + 1, n_along), dtype=np.int32)
+    np.add.at(diff, (t_lo, i_lo), 1)
+    np.add.at(diff, (t_lo, i_hi + 1), -1)
+    np.add.at(diff, (t_hi + 1, i_lo), -1)
+    np.add.at(diff, (t_hi + 1, i_hi + 1), 1)
+    return (np.cumsum(np.cumsum(diff, axis=0), axis=1) > 0)[:n_across, :n_along - 1]
+
+
+def _mark_points(xs, ys, x0, x1, y0, y1):
+    """``out[j, i]`` is True when some rectangle (open intervals ``(x0, x1)``
+    and ``(y0, y1)``) contains the point ``(xs[i], ys[j])``."""
+    nx, ny = len(xs), len(ys)
+    if not nx or not ny or not len(x0):
+        return np.zeros((ny, nx), dtype=bool)
+    i_lo = np.searchsorted(xs, x0, side="right")          # xs[i] > x0
+    i_hi = np.searchsorted(xs, x1, side="left") - 1       # xs[i] < x1
+    j_lo = np.searchsorted(ys, y0, side="right")
+    j_hi = np.searchsorted(ys, y1, side="left") - 1
+    keep = (i_hi >= i_lo) & (j_hi >= j_lo)
+    i_lo, i_hi, j_lo, j_hi = i_lo[keep], i_hi[keep], j_lo[keep], j_hi[keep]
+    diff = np.zeros((ny + 1, nx + 1), dtype=np.int32)
+    np.add.at(diff, (j_lo, i_lo), 1)
+    np.add.at(diff, (j_lo, i_hi + 1), -1)
+    np.add.at(diff, (j_hi + 1, i_lo), -1)
+    np.add.at(diff, (j_hi + 1, i_hi + 1), 1)
+    return (np.cumsum(np.cumsum(diff, axis=0), axis=1) > 0)[:ny, :nx]
 
 
 def values(lo, hi, step, base):
@@ -121,23 +223,118 @@ def _point(value):
     return (value.layer, value.x, value.y) if hasattr(value, "layer") else value
 
 
+# Extra search cost of an alternative via master, in pitches.
+_VARIANT_COST = float(os.environ.get("PIJL_VIA_VARIANT_COST", "2"))
+
+
+class PickedPath(list):
+    """A routed path plus the via master chosen at each of its vias.
+
+    ``via_picks`` maps ``(lower layer, x, y)`` to the master.  It is a plain
+    list otherwise, so callers that only read the points are unchanged.
+    """
+
+    def __init__(self, points=(), via_picks=None):
+        super().__init__(points)
+        self.via_picks = dict(via_picks or {})
+
+
+# Wires along a DIEAREA edge: "ban" refuses them, "price" adds these pitches
+# (NEGOTIATED_... in negotiated searches, where a conflict starts at about one
+# pitch).  route() sets the mode per pass; see route_access.
+EDGE_RUNS = __import__("contextvars").ContextVar("pijl_edge_runs", default="ban")
+EDGE_RUN_COST_PITCHES = 100
+NEGOTIATED_EDGE_RUN_COST_PITCHES = 1
+
+
+# Extra cost per unit length of wire run against its layer's preferred
+# direction (an east-west run on a north-south layer, or the reverse), as a
+# multiple of the run's length.  Without it a jog on the wrong layer costs the
+# same as a run on the right one, so a dense design crowds the lower layers
+# with wrong-way wires and leaves the upper ones unused.  Opt-in:
+# PIJL_WRONG_WAY=2 is what ripple32 on gf180mcuD needed.
+WRONG_WAY_COST = float(os.environ.get("PIJL_WRONG_WAY", "0"))
+
+
 def route_two(start, end, layers, vias, unit, die, blockers, access=(), *, net=None,
-              soft_costs=None, negotiated=False, _cache=None):
+              soft_costs=None, negotiated=False, _cache=None, region=None,
+              edge_runs=True):
     """Find one shortest deterministic path, raising when none exists."""
     path, _, _ = route_access((start,), (end,), layers, vias, unit, die,
                                    blockers, access, net=net,
                                    soft_costs=soft_costs, negotiated=negotiated,
-                                   _cache=_cache)
+                                   _cache=_cache, region=region, edge_runs=edge_runs)
     return path
 
 
-def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), *,
-                 net=None, soft_costs=None, negotiated=False, _cache=None):
+# A search that fails one way is retried from the targets back to the sources
+# (PIJL_REVERSE_SEARCH=0 turns this off).  The A* keeps one state per vertex,
+# and a via master picked before the next wire is known can refuse the only
+# legal continuation onto a pin.  Searching from the other end picks that via
+# with the wire already known, so a route that exists one way is not
+# reported missing.
+REVERSE_SEARCH = __import__("os").environ.get("PIJL_REVERSE_SEARCH", "1") != "0"
+
+
+def route_access(starts, targets, *args, max_expansions=None, anchors=None, **kwargs):
     """One shared deterministic A* from every source to every target access.
+
+    See :func:`_route_access_search`.  If no route exists from the sources
+    and the search had no expansion budget, the same search is run from the
+    targets back to the sources; its path is returned reversed, with the
+    chosen source and target in the caller's order.  A search that succeeds
+    the first time is returned unchanged.
+    """
+    try:
+        return _route_access_search(starts, targets, *args, max_expansions=max_expansions,
+                                    anchors=anchors, **kwargs)
+    except ValueError as error:
+        if (not REVERSE_SEARCH or max_expansions is not None
+                or not str(error).startswith("no obstruction-free route")):
+            raise
+        try:
+            path, start, goal = _route_access_search(targets, starts, *args, **kwargs)
+        except ValueError:
+            raise error from None
+        points = list(reversed(path))
+        if hasattr(path, "via_picks"):
+            points = type(path)(points, path.via_picks)
+        return points, goal, start
+
+
+def _route_access_search(starts, targets, layers, vias, unit, die, blockers, access=(), *,
+                         net=None, soft_costs=None, negotiated=False, _cache=None,
+                         region=None, guide=None, max_expansions=None, anchors=None,
+                         target_jumps=True, edge_runs=True):
+    """One shared deterministic A* from every source to every target access.
+
+    A wire running along a DIEAREA edge is clipped to half its width by
+    wire_box, which fails minimum width.  ``edge_runs="ban"`` refuses it;
+    ``edge_runs="price"`` keeps it as a last resort.  A wire leaving the edge
+    or lying on the net's own pin metal is never affected.  The default
+    ``True`` keeps the bare grid's historical costs.
+
+    ``max_expansions`` (optional) gives up after that many settled vertices,
+    raising ``ValueError`` like an unreachable target.  ``anchors`` (optional)
+    limits the long direct source edges to those sources.  ``target_jumps``
+    False drops the long direct edges toward the targets as well: adjacent
+    track edges reach every target coordinate at the same Manhattan cost,
+    and on a dense die each long edge is a long clearance check made from
+    every visited vertex.
 
     All sources begin with exact zero cost, and the first popped target gives
     the global deterministic optimum over source/target combinations.  The
     two-pin helper above is the one-to-one compatibility wrapper.
+
+    ``region`` (a :class:`~.globalroute.Corridor` or anything with ``bbox``
+    and ``contains(x, y)``) restricts the search to a global-route corridor.
+    It only removes vertices from the graph: every edge and via that remains
+    is checked by exactly the same predicates, so a corridor can make a
+    route longer or impossible but never illegal.  Sources and targets are
+    always kept.  ``None`` searches the whole die as before.
+
+    ``guide`` (a :class:`~.tracks.TrackGuide`) adds cost to same-layer edges
+    off the net's assigned tracks.  It only ever adds cost.
     """
     from . import Point
     starts = tuple(sorted(set(map(_point, starts))))
@@ -151,7 +348,12 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
     # actual pin rectangles; adjacent preferred-track edges already connect
     # every internal vertex with identical Manhattan cost.
     anchor_points = starts if not negotiated else ()
-    terminal_points = targets
+    if anchors is not None and not negotiated:
+        # Caller names the sources that are real pin access points; interior
+        # tree vertices sit on tracks and need no long direct edges (each one
+        # adds a long clearance check to every expansion).
+        anchor_points = tuple(sorted(set(map(_point, anchors)) & set(starts)))
+    terminal_points = targets if target_jumps else ()
     lo_x, lo_y, hi_x, hi_y = die
     if not all(lo_x <= p[1] <= hi_x and lo_y <= p[2] <= hi_y
                for p in (*starts, *targets)):
@@ -164,15 +366,23 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
     # alignments; via_clear below still rejects off-grid via coordinates.
     grid_x = {p[1] for p in (*starts, *targets)}
     grid_y = {p[2] for p in (*starts, *targets)}
+    # A corridor bounds the track coordinates themselves, so the per-call
+    # coordinate lists (and every bisect on them) scale with the corridor
+    # rather than with the die.
+    tx0, ty0, tx1, ty1 = lo_x, lo_y, hi_x, hi_y
+    if region is not None:
+        rx0, ry0, rx1, ry1 = region.bbox
+        tx0, ty0 = max(lo_x, rx0), max(lo_y, ry0)
+        tx1, ty1 = min(hi_x, rx1), min(hi_y, ry1)
     for layer in layers:
         step = round(layer.pitch * unit)
         base = round(layer.offset * unit)
         if step <= 0:
             raise ValueError("nonpositive routing pitch")
         if layer.direction == "VERTICAL":
-            grid_x.update(values(lo_x, hi_x, step, base))
+            grid_x.update(values(tx0, tx1, step, base))
         elif layer.direction == "HORIZONTAL":
-            grid_y.update(values(lo_y, hi_y, step, base))
+            grid_y.update(values(ty0, ty1, step, base))
         else:
             raise ValueError(f"unsupported routing direction {layer.direction}")
     coords = {}
@@ -214,6 +424,24 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
                 for layer in coords
             }
             _cache["indices"] = obstacle_indices
+        # The production negotiation passes the fixed geometry (LEF pins and
+        # OBS, the power grid, pin guards, this net's own tree) as ordinary
+        # non-soft blockers, not through ``_cache["blockers"]``.  Index those
+        # too: without them every negotiated search ignored fixed geometry and
+        # only the final emitted-geometry gate caught the shorts.
+        hard = {layer: [obstacle for obstacle in blockers.get(layer, ())
+                        if not getattr(obstacle, "soft", False)]
+                for layer in coords}
+        if any(hard.values()):
+            work_indices = _cache.setdefault("work", {}).setdefault("hard_indices", {})
+            entry = work_indices.get(id(blockers))
+            if entry is None or entry[0] is not blockers:
+                entry = (blockers, {
+                    layer: _ObstacleIndex([o for _, o in obstacle_indices[layer]._items]
+                                          + hard[layer])
+                    for layer in coords})
+                work_indices[id(blockers)] = entry
+            obstacle_indices = entry[1]
         dynamic_indices = {
             layer: _ObstacleIndex([
                 obstacle for obstacle in blockers.get(layer, ())
@@ -239,8 +467,9 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
     complete_limit = _cache.get("dynamic_complete_limit", 0) if _cache is not None else 0
     terminal_access_cache = work.setdefault("terminals", {})
 
-    def via_geometry(a):
-        model = vias.get(tuple(sorted((a[0], a[0] + 1))))
+    def via_geometry(a, model=None):
+        if model is None:
+            model = vias.get(tuple(sorted((a[0], a[0] + 1))))
         if model is None:
             return ()
         shapes = []
@@ -384,6 +613,7 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
 
     def _clear_static(layer, geometry, terminal_rects, *, indices=None, own=None):
         # Only the part of a wire/via actually inside its terminal is exempt.
+        owners = _clear_static.owners = set()
         if own is None:
             own = [raw for raw in terminal_rects if overlap(geometry, raw)]
         parts = _unexempt_parts(geometry, own)
@@ -396,8 +626,6 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
                 part[0] - clearance, part[2] + clearance,
                 part[1] - clearance, part[3] + clearance)
             for obstacle in candidates:
-                if owner(obstacle) is not None and owner(obstacle) == net:
-                    continue
                 raw = box(obstacle)
                 # The X-index already established the X comparisons.  Apply
                 # the exact same strict Y-spacing predicate before allocating
@@ -406,6 +634,11 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
                 if (part[1] >= raw[3] + clearance
                         or raw[1] - clearance >= part[3]):
                     continue
+                if owner(obstacle) is not None:
+                    # The answer differs for the net owning this shape.
+                    owners.add(owner(obstacle))
+                    if owner(obstacle) == net:
+                        continue
                 if any(raw == own_box for own_box in own):
                     if overlap(raw, geometry):
                         continue
@@ -430,15 +663,309 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
                                          local_dynamic_cache, dynamic_indices,
                                          negotiated, soft_costs)
 
-    def edge_clear(a, b):
+    # Raster pre-check (hard mode only): for every one-track edge, a numpy
+    # grid says whether *any* foreign blocker comes within spacing of the
+    # full wire box.  Exact checks skip only part of a wire (terminal
+    # exemptions) and only some blockers, so "raster clear" implies "exact
+    # clear" with zero penalty; every raster-blocked edge still takes the
+    # exact path.  Built lazily per layer on first use.
+    # Priced (soft) blockers are in the raster too, so "raster clear" still
+    # means no blocker of any kind and zero penalty; a raster-blocked edge
+    # may only be priced, so with soft costs it always takes the exact path.
+    raster_ok = (not negotiated and _cache is None
+                 and (soft_costs is None or isinstance(soft_costs, dict))
+                 and os.environ.get("PIJL_NO_RASTER") != "1")
+    priced = soft_costs is not None
+    rasters = {}
+    tile = 128
+    raster_vias = raster_ok and os.environ.get("PIJL_NO_VIA_RASTER") != "1"
+
+    def raster_layer(layer):
+        found = rasters.get(layer)
+        if found is None:
+            xs, ys, _, _ = coords[layer]
+            index = obstacle_indices[layer]
+            found = rasters[layer] = {
+                "ax": np.asarray(xs, dtype=np.float64),
+                "ay": np.asarray(ys, dtype=np.float64),
+                "index": index,
+                "owners": index._owners_not(net) if len(index._items) else None,
+                "half": max(1, round(layers[layer].width * unit)) / 2,
+                "c": max(0, round(layers[layer].spacing * unit)),
+                "tiles": {},
+            }
+        return found
+
+    def raster_blocked(layer, horizontal, across_i, along_i):
+        """Raster flag of the one-track edge along[along_i]..along[along_i+1]
+        on track across[across_i]; tiles are built on first use."""
+        info = raster_layer(layer)
+        along = info["ax"] if horizontal else info["ay"]
+        across = info["ay"] if horizontal else info["ax"]
+        key = (horizontal, across_i // tile, along_i // tile)
+        grid = info["tiles"].get(key)
+        if grid is None:
+            t0 = key[1] * tile
+            t1 = min(t0 + tile, len(across))
+            i0 = key[2] * tile
+            i1 = min(i0 + tile, len(along) - 1)          # edge indices [i0, i1)
+            sub_along = along[i0:i1 + 1]
+            sub_across = across[t0:t1]
+            pad = info["c"] + info["half"]
+            lo_a, hi_a = sub_along[0] - pad, sub_along[-1] + pad
+            lo_c, hi_c = sub_across[0] - pad, sub_across[-1] + pad
+            index = info["index"]
+            if len(index._items) == 0:
+                grid = np.zeros((t1 - t0, i1 - i0), dtype=bool)
+            else:
+                if horizontal:
+                    pos = index._positions(lo_a, hi_a, lo_c, hi_c)
+                else:
+                    pos = index._positions(lo_c, hi_c, lo_a, hi_a)
+                pos = pos[info["owners"][pos]]
+                x0, y0, x1, y1 = index._arrays
+                ox0 = x0[pos] - pad; ox1 = x1[pos] + pad
+                oy0 = y0[pos] - pad; oy1 = y1[pos] + pad
+                if horizontal:
+                    grid = _mark(sub_along, sub_across, ox0, ox1, oy0, oy1)
+                else:
+                    grid = _mark(sub_along, sub_across, oy0, oy1, ox0, ox1)
+            info["tiles"][key] = grid
+        return grid[across_i - key[1] * tile, along_i - key[2] * tile]
+
+    def via_pad_blocked(layer, pad, ix, iy):
+        """Raster flag: does any foreign blocker come within spacing of the
+        via pad ``pad`` (offsets) centred on vertex ``(xs[ix], ys[iy])``?"""
+        info = raster_layer(layer)
+        key = ("via", pad, iy // tile, ix // tile)
+        grid = info["tiles"].get(key)
+        if grid is None:
+            ax, ay = info["ax"], info["ay"]
+            j0 = key[2] * tile; j1 = min(j0 + tile, len(ay))
+            i0 = key[3] * tile; i1 = min(i0 + tile, len(ax))
+            sub_x, sub_y = ax[i0:i1], ay[j0:j1]
+            c = info["c"]
+            px0, py0, px1, py1 = pad
+            index = info["index"]
+            if len(index._items) == 0:
+                grid = np.zeros((j1 - j0, i1 - i0), dtype=bool)
+            else:
+                pos = index._positions(sub_x[0] + px0 - c, sub_x[-1] + px1 + c,
+                                       sub_y[0] + py0 - c, sub_y[-1] + py1 + c)
+                pos = pos[info["owners"][pos]]
+                x0, y0, x1, y1 = index._arrays
+                # pad at x overlaps a blocker grown by c: x0-c < x+px1 and x1+c > x+px0
+                grid = _mark_points(sub_x, sub_y,
+                                    x0[pos] - c - px1, x1[pos] + c - px0,
+                                    y0[pos] - c - py1, y1[pos] + c - py0)
+            info["tiles"][key] = grid
+        return grid[iy - key[2] * tile, ix - key[3] * tile]
+
+    def prior_via_clear(layer, geometry, a, b, prior_vias):
+        """The path-dependent part of clear_on_layer alone, for a pad whose
+        static check the raster already passed."""
+        if not any(prior_layer == layer for prior_layer, _raw in prior_vias):
+            return 0
+        own = [raw for terminal in (a, b) if terminal[0] == layer
+               for raw in terminal_rects_at(terminal) if overlap(geometry, raw)]
+        parts = _unexempt_parts(geometry, own)
+        clearance = max(0, round(layers[layer].spacing * unit))
+        for prior_layer, raw in prior_vias:
+            if prior_layer != layer:
+                continue
+            other = (raw[0] - clearance, raw[1] - clearance,
+                     raw[2] + clearance, raw[3] + clearance)
+            if any(raw == own_box and overlap(raw, geometry) for own_box in own):
+                continue
+            if any(overlap(part, other) for part in parts):
+                return None
+        return 0
+
+    def terminal_rects_at(terminal):
+        cached_terminals = terminal_access_cache.get(terminal)
+        if cached_terminals is None:
+            layer = terminal[0]
+            cached_terminals = tuple(raw for l, raw in access
+                if (l == layer and raw[0] <= terminal[1] <= raw[2]
+                    and raw[1] <= terminal[2] <= raw[3]))
+            terminal_access_cache[terminal] = cached_terminals
+        return cached_terminals
+
+    def base_edge_clear(a, b):
+        if raster_ok and a[0] == b[0]:
+            if True:
+                _, _, xi, yi = coords[a[0]]
+                blocked = None
+                if a[2] == b[2]:
+                    i, k = sorted((xi[a[1]], xi[b[1]]))
+                    if k == i + 1:
+                        blocked = raster_blocked(a[0], True, yi[a[2]], i)
+                elif a[1] == b[1]:
+                    i, k = sorted((yi[a[2]], yi[b[2]]))
+                    if k == i + 1:
+                        blocked = raster_blocked(a[0], False, xi[a[1]], i)
+                if blocked is not None:
+                    if not blocked:
+                        return 0
+                    # With no terminal rectangle at either end there is no
+                    # exemption, so the exact check sees the same full wire
+                    # against the same foreign blockers: also blocked.
+                    # A wire touching DIEAREA is clipped there, so it too
+                    # takes the exact path.
+                    if not (priced or terminal_rects_at(a) or terminal_rects_at(b)
+                            or a[1] in (lo_x, hi_x) or b[1] in (lo_x, hi_x)
+                            or a[2] in (lo_y, hi_y) or b[2] in (lo_y, hi_y)):
+                        return None
         geometry = wire_box(a, b)
         return clear_on_layer(a[0], geometry, a, b)
 
+    def edge_clear(a, b):
+        penalty = base_edge_clear(a, b)
+        if (penalty is not None and edge_runs is not True and a[0] == b[0]
+                and ((a[1] == b[1] and a[1] in (lo_x, hi_x) and a[2] != b[2])
+                     or (a[2] == b[2] and a[2] in (lo_y, hi_y) and a[1] != b[1]))):
+            half = max(1, round(layers[a[0]].width * unit)) / 2
+            full = (min(a[1], b[1]) - half, min(a[2], b[2]) - half,
+                    max(a[1], b[1]) + half, max(a[2], b[2]) + half)
+            if not any(l == a[0] and raw[0] <= full[0] and raw[1] <= full[1]
+                       and full[2] <= raw[2] and full[3] <= raw[3] for l, raw in access):
+                if edge_runs == "ban":
+                    return None
+                pitches = NEGOTIATED_EDGE_RUN_COST_PITCHES if negotiated else EDGE_RUN_COST_PITCHES
+                penalty += pitches * round(layers[a[0]].pitch * unit)
+        return penalty
+
+    variants = getattr(vias, "variants", {})
+    static_via = {}  # (master, site, other layer) -> penalty against blockers alone
+    tall_masters = {model.name for masters in variants.values() for model in masters
+                    if any(name.lower() in by_name and r[3] - r[1] > r[2] - r[0]
+                           for name, r in model.rectangles)}
+
     def via_clear(a, b, prior_vias=()):
-        penalty = 0
-        model = vias.get(tuple(sorted((a[0], b[0]))))
-        if model is None:
+        """Penalty of the first via master that fits here, else None.
+
+        The pair's default master is tried first; another single-cut
+        master (e.g. GF180's Via1_VV) only where the default does not fit.
+        """
+        chosen = via_choice(a, b, prior_vias)
+        return None if chosen is None else chosen[0]
+
+    def via_choice(a, b, prior_vias=(), wires=None):
+        pair = tuple(sorted((a[0], b[0])))
+        default = vias.get(pair)
+        if default is None:
             return None
+        masters = variants.get(pair, (default,))
+        if len(masters) == 1:
+            penalty = via_model_clear(default, a, b, prior_vias)
+            return None if penalty is None else (penalty, default)
+        for model in masters:
+            if model is not default and wires and model.name in tall_masters \
+                    and splits(model, a, wires):
+                continue
+            # Prior pads only add constraints, so a master that fails
+            # against the fixed blockers alone fails on every path.
+            key = (model.name, a, b[0])
+            static = static_via.get(key, False)
+            if static is False:
+                static = static_via[key] = via_model_clear(model, a, b, ())
+            if static is None:
+                continue
+            penalty = (static if not prior_vias
+                       else via_model_clear(model, a, b, prior_vias))
+            if penalty is not None:
+                if model is not default:
+                    # An alternative pad reaches further across a track
+                    # than the default does; make the search prefer a
+                    # default site a little further on when there is one.
+                    penalty += _VARIANT_COST * round(max(
+                        layers[a[0]].pitch, layers[b[0]].pitch) * unit)
+                return penalty, model
+        return None
+
+    def splits(candidate, at, wires):
+        """Would these same-net wire boxes split ``candidate``'s pad at via
+        site ``at`` so that no single metal strip spans its overhang?
+
+        DRC reads metal as maximal horizontal strips (Magic's tiles).  A pad
+        taller than it is wide keeps its overhang above and below the cut
+        only while no touching shape of another width starts or ends inside
+        those bands.  Vertical wires of the pad's own width never split it,
+        and a wide pad's left/right overhang is never split, which is why the
+        default (wide) masters are never affected.  ``wires`` maps a routing
+        layer to boxes on it.
+        """
+        cut = next((r for name, r in candidate.rectangles if name == candidate.cut), None)
+        if cut is None:
+            return False
+        cy0, cy1 = at[2] + round(cut[1] * unit), at[2] + round(cut[3] * unit)
+        for name, rect in candidate.rectangles:
+            layer = by_name.get(name.lower())
+            if layer is None or not wires.get(layer):
+                continue
+            if rect[3] - rect[1] <= rect[2] - rect[0]:
+                continue  # wide pad: its left/right overhang survives strips
+            px0, py0 = at[1] + round(rect[0] * unit), at[2] + round(rect[1] * unit)
+            px1, py1 = at[1] + round(rect[2] * unit), at[2] + round(rect[3] * unit)
+            for wx0, wy0, wx1, wy1 in wires[layer]:
+                if wx0 > px1 or wx1 < px0 or wy0 >= py1 or wy1 <= py0:
+                    continue
+                if wx0 >= px0 and wx1 <= px1:
+                    continue  # no wider than the pad: the strip keeps its width
+                if any(py0 < edge < cy0 or cy1 < edge < py1 for edge in (wy0, wy1)):
+                    return True
+        return False
+
+    def tall_pads(model, at):
+        cut = next((r for name, r in model.rectangles if name == model.cut), None)
+        if cut is None:
+            return ()
+        cy0, cy1 = at[2] + round(cut[1] * unit), at[2] + round(cut[3] * unit)
+        out = []
+        for name, rect in model.rectangles:
+            layer = by_name.get(name.lower())
+            if layer is None or rect[3] - rect[1] <= rect[2] - rect[0]:
+                continue
+            out.append((layer, (at[1] + round(rect[0] * unit), at[2] + round(rect[1] * unit),
+                                at[1] + round(rect[2] * unit), at[2] + round(rect[3] * unit)),
+                        cy0, cy1))
+        return tuple(out)
+
+    def fragile_split(pads, layer, wire):
+        wx0, wy0, wx1, wy1 = wire
+        for pad_layer, (px0, py0, px1, py1), cy0, cy1 in pads:
+            if pad_layer != layer:
+                continue
+            if wx0 > px1 or wx1 < px0 or wy0 >= py1 or wy1 <= py0:
+                continue
+            if wx0 >= px0 and wx1 <= px1:
+                continue
+            if any(py0 < edge < cy0 or cy1 < edge < py1 for edge in (wy0, wy1)):
+                return True
+        return False
+
+    def path_wires(path):
+        out = {}
+        for u, v in zip(path, path[1:]):
+            if u[0] == v[0] and u != v:
+                out.setdefault(u[0], []).append(wire_box(u, v))
+        return out
+
+    def settled_variant(a, b, prior, model, wires):
+        """Among the alternative masters that fit at via ``a``-``b``, keep
+        one whose pads the path's own wires do not split (see ``splits``)."""
+        if not splits(model, a, wires):
+            return model
+        pair = tuple(sorted((a[0], b[0])))
+        for candidate in variants.get(pair, ()):
+            if candidate is model or candidate is vias.get(pair) or splits(candidate, a, wires):
+                continue
+            if via_model_clear(candidate, a, b, prior) is not None:
+                return candidate
+        return model
+
+    def via_model_clear(model, a, b, prior_vias):
+        penalty = 0
         for layer in (layers[a[0]], layers[b[0]]):
             step = round(layer.pitch * unit)
             base = round(layer.offset * unit)
@@ -455,6 +982,16 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
             if not (lo_x <= geometry[0] < geometry[2] <= hi_x
                     and lo_y <= geometry[1] < geometry[3] <= hi_y):
                 return None
+            if raster_vias:
+                _, _, pxi, pyi = coords[layer]
+                ix, iy = pxi.get(a[1]), pyi.get(a[2])
+                if ix is not None and iy is not None:
+                    pad = (round(x0 * unit), round(y0 * unit),
+                           round(x1 * unit), round(y1 * unit))
+                    if not via_pad_blocked(layer, pad, ix, iy):
+                        if prior_via_clear(layer, geometry, a, b, prior_vias) is None:
+                            return None
+                        continue
             shape_penalty = clear_on_layer(layer, geometry, a, b, via=True, prior_vias=prior_vias)
             if shape_penalty is None:
                 return None
@@ -468,6 +1005,9 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
     cost = {source: 0 for source in starts}
     parent = {source: None for source in starts}
     path_vias = {source: () for source in starts}
+    # vertex -> tall pads of alternative via masters on its path so far,
+    # which a later wire of the same path must not split (see ``splits``)
+    fragile = {}
     queue = [(0, 0, 0, source) for source in starts]
     heapq.heapify(queue)
     seen = set()
@@ -478,6 +1018,8 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
             continue
         seen.add(p)
         expansions += 1
+        if max_expansions is not None and expansions > max_expansions:
+            raise ValueError(f"search budget of {max_expansions} expansions exhausted")
         if negotiated and expansions % 25000 == 0 and __import__("os").environ.get("PIJL_ASTAR_LEDGER"):
             print("ASTAR_PROGRESS", {"net": net, "starts": len(starts),
                   "targets": len(targets), "expansions": expansions,
@@ -546,7 +1088,25 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
                 print("ASTAR_SUCCESS", {"net": net, "starts": len(starts),
                       "targets": len(targets), "expansions": expansions,
                       "elapsed": __import__("time").monotonic()}, flush=True)
-            return [Point(*v) for v in result], Point(*start), Point(*goal)
+            # The bend repair above can move a via's neighbours, so choose
+            # each master again along the final path, in path order, with
+            # that path's own earlier via pads.
+            picks = {}
+            prior = ()
+            own_wires = path_wires(result)
+            for k, (a, b) in enumerate(zip(result, result[1:])):
+                if a[0] == b[0]:
+                    continue
+                chosen_via = via_choice(a, b, prior)
+                model = chosen_via[1] if chosen_via is not None else vias.get(
+                    tuple(sorted((a[0], b[0]))))
+                default = vias.get(tuple(sorted((a[0], b[0]))))
+                if model is not default and model is not None:
+                    model = settled_variant(a, b, prior, model, own_wires)
+                picks[(min(a[0], b[0]), a[1], a[2])] = model
+                prior = prior + via_geometry((min(a[0], b[0]), a[1], a[2]), model)
+            return (PickedPath([Point(*v) for v in result], picks),
+                    Point(*start), Point(*goal))
         layer, x, y = p
         xs, ys, xi, yi = coords[layer]
         moves = []
@@ -576,20 +1136,36 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
         for q in moves:
             if not 0 <= q[0] < len(layers):
                 continue
-            qxs, qys, _, _ = coords[q[0]]
-            if q[1] not in qxs or q[2] not in qys:
+            # Membership through the coordinate index dicts: identical sets to
+            # the sorted lists, but O(1) instead of a scan of every die track.
+            _, _, qxi, qyi = coords[q[0]]
+            if q[1] not in qxi or q[2] not in qyi:
+                continue
+            if (region is not None and q not in targets_set
+                    and not region.contains(q[1], q[2])):
                 continue
             if q[0] == layer:
+                if fragile.get(p) and fragile_split(fragile[p], layer, wire_box(p, q)):
+                    continue
                 edge_penalty = edge_clear(p, q)
                 if edge_penalty is None:
                     continue
                 extra = abs(q[1] - x) + abs(q[2] - y) + edge_penalty
+                if WRONG_WAY_COST and (q[2] == y) != (layers[layer].direction == "HORIZONTAL"):
+                    extra += round(WRONG_WAY_COST * (abs(q[1] - x) + abs(q[2] - y)))
+                if guide is not None:
+                    extra += guide.edge_cost(layer, layers[layer].direction == "HORIZONTAL", p, q)
                 if negotiated and hasattr(soft_costs, "path_cost"):
                     extra += soft_costs.path_cost(p, q)
             else:
-                via_penalty = via_clear(p, q, path_vias[p])
-                if via_penalty is None:
+                before = parent.get(p)
+                arriving = ({layer: [wire_box(before, p)]}
+                            if before is not None and before[0] == layer and before != p
+                            else None)
+                chosen_via = via_choice(p, q, path_vias[p], arriving)
+                if chosen_via is None:
                     continue
+                via_penalty, via_model = chosen_via
                 extra = round(2 * layers[layer].pitch * unit) + via_penalty
                 if negotiated and hasattr(soft_costs, "via_cost"):
                     extra += soft_costs.via_cost(p, q)
@@ -597,7 +1173,10 @@ def route_access(starts, targets, layers, vias, unit, die, blockers, access=(), 
             if new < cost.get(q, 10**30):
                 cost[q] = new
                 parent[q] = p
-                path_vias[q] = path_vias[p] + (via_geometry(p) if q[0] != layer else ())
+                path_vias[q] = path_vias[p] + (via_geometry(p, via_model) if q[0] != layer else ())
+                fragile[q] = fragile.get(p, ()) + (
+                    tall_pads(via_model, p) if q[0] != layer
+                    and via_model is not vias.get(tuple(sorted((layer, q[0])))) else ())
                 serial += 1
                 # Preserve the layer-transition lower bound when access
                 # searches have more than one target.  Omitting it makes
@@ -619,10 +1198,19 @@ def _clear_with_shared_static(layer, geometry, terminal_rects, key, cache, layer
                               clear_static, local_dynamic_cache, dynamic_indices,
                               negotiated, soft_costs):
     static_key = key[:-1]  # shared LEF geometry is ownerless; net is irrelevant
-    cached = cache.setdefault("clear", {}).get(static_key, False)
-    if cached is False:
+    # The memo is shared by every net.  An answer holds for any net that owns
+    # none of the shapes near the query (owned shapes are passable only for
+    # their owner), so each entry keeps those owners and serves only others.
+    net = key[-1]
+    memo = cache.setdefault("clear", {})
+    entry = memo.get(static_key)
+    if entry is not None and net not in entry[1]:
+        cached = entry[0]
+    else:
         cached = clear_static(layer, geometry, terminal_rects)
-        cache.setdefault("clear", {})[static_key] = cached
+        owners = frozenset(getattr(clear_static, "owners", ()))
+        if net not in owners:
+            memo[static_key] = (cached, owners)
     if cached is None:
         return None
     own, penalty = cached

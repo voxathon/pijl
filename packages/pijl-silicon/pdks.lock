@@ -10,6 +10,17 @@
       "installed_hashes": ["354ca965b3ea7bc881dc849e27f00d1e1d7a2376"],
       "installed_variants": ["gf180mcuA", "gf180mcuB", "gf180mcuC", "gf180mcuD"],
       "selected_variant": "gf180mcuA",
+      "variant_files": {
+        "gf180mcuD": {
+          "magic_tech": "libs.tech/magic/gf180mcuD.tech",
+          "magic_drc": "libs.tech/magic/gf180mcuD-drc.tech",
+          "magic_extract": "libs.tech/magic/gf180mcuD-extract.tech",
+          "magic_rc": "libs.tech/magic/gf180mcuD.magicrc",
+          "magic_gds": "libs.tech/magic/gf180mcuD-GDS.tech",
+          "netgen_setup": "libs.tech/netgen/gf180mcuD_setup.tcl"
+        }
+      },
+      "design_variants": {"rv32e": "gf180mcuD"},
       "stdcell": "gf180mcu_fd_sc_mcu7t5v0",
       "primitive_library": "gf180mcu_fd_pr",
       "typical_corner": "tt_025C_1v80",

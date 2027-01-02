@@ -130,17 +130,56 @@ def available(lock_path: str | os.PathLike[str] | None = None) -> tuple[str, ...
     return tuple(sorted(_lock(lock_path)["pdks"]))
 
 
+def _design_key(design: str | None) -> str | None:
+    if not design:
+        return None
+    return design.strip().lower().replace("-", "").replace("_", "")
+
+
+def variant_for(name: str, design: str | None = None,
+                lock_path: str | os.PathLike[str] | None = None) -> str:
+    """The variant a design uses on ``name``: its lock override, else the default.
+
+    ``design_variants`` in the lock names designs that need another installed
+    variant than ``selected_variant`` (RV32E needs gf180mcuD's five metals).
+    """
+    record = _lock(lock_path)["pdks"].get(name)
+    if record is None:
+        raise ValueError(f"unknown PDK {name!r}; choose from {', '.join(available(lock_path))}")
+    overrides = {_design_key(k): v for k, v in record.get("design_variants", {}).items()}
+    return overrides.get(_design_key(design), record["selected_variant"])
+
+
 def load(name: str, root: str | os.PathLike[str] | None = None,
-         lock_path: str | os.PathLike[str] | None = None) -> Pdk:
+         lock_path: str | os.PathLike[str] | None = None, *,
+         variant: str | None = None, design: str | None = None) -> Pdk:
+    """Load a pinned PDK.
+
+    ``variant`` picks another installed variant of the same family (its
+    variant-named files come from ``variant_files``); ``design`` picks the
+    lock's ``design_variants`` override for that design.  Neither given means
+    ``selected_variant``, exactly as before.
+    """
     data = _lock(lock_path)
     try:
         record = data["pdks"][name]
     except KeyError as exc:
         raise ValueError(f"unknown PDK {name!r}; choose from {', '.join(available(lock_path))}") from exc
+    if variant is None:
+        variant = variant_for(name, design, lock_path)
+    if variant != record["selected_variant"]:
+        if variant not in record.get("installed_variants", ()):
+            raise ValueError(f"{name}: variant {variant!r} is not installed; "
+                             f"choose from {', '.join(record.get('installed_variants', ()))}")
+        overrides = record.get("variant_files", {}).get(variant)
+        if overrides is None:
+            raise ValueError(f"{name}: variant {variant!r} has no pinned variant_files")
+        record = {**record, "selected_variant": variant,
+                  "files": {**record["files"], **overrides}}
     base = root or os.environ.get("PIJL_SILICON_PDK_ROOT") or os.environ.get("PDK_ROOT") or data["pdk_root"]
     return Pdk(name=name, variant=record["selected_variant"],
                ciel_hash=record["ciel_hash"], pdk_root=Path(base) / record["selected_variant"],
                record=record)
 
 
-__all__ = ["DEFAULT_LOCK", "Layer", "Pdk", "available", "load"]
+__all__ = ["DEFAULT_LOCK", "Layer", "Pdk", "available", "load", "variant_for"]

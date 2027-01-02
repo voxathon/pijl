@@ -403,7 +403,18 @@ def test_optimizer_history_is_best_so_far_and_final_is_legal():
               if not entry.get("final_legalized")]
     assert scores == sorted(scores, reverse=True)
     assert scores[-1] < scores[0]
-    assert result.metrics["hpwl_2x_dbu"] == scores[-1]
+    final = result.history[-1]
+    if "port_escape_repair" in final:
+        # The port-escape repair runs after annealing: it moves pins whose
+        # escape the final cells block, which can lengthen the wiring.  Its
+        # history entry records the moved pins and the repaired wire length.
+        # On this placement it moves 9 boxed-in pins (5,465,600 -> 5,750,080).
+        assert final["port_escape_repair"]
+        moved = {name: new for name, _old, new in final["port_escape_repair"]}
+        assert {p["name"]: p["y"] for p in result.pins if p["name"] in moved} == moved
+        assert result.metrics["hpwl_2x_dbu"] == final["hpwl_2x_dbu"]
+    else:
+        assert result.metrics["hpwl_2x_dbu"] == scores[-1]
     assert result.metrics["validity"]["valid"]
 
 
@@ -1454,7 +1465,9 @@ def test_gf180_half_adder_seed23_has_no_cross_instance_rail_overlap():
     result = place(pdk, netlist, seed=23)
     assert [(p.cell.name, p.x, p.y, p.orientation) for p in result.cells] == [
         ("half_adder/5", 1120, 7840, "N"),
-        ("half_adder/8", 13440, 23520, "N"),
+        # The router can route the annealed placement (alternative via
+        # masters), so the row-edge fallback no longer moves this cell.
+        ("half_adder/8", 1120, 23520, "N"),
     ]
     assert placed_pin_overlaps(result, macro_pin_rectangles(pdk)) == []
     assert validity(result, pdk=pdk)["valid"]
@@ -1548,10 +1561,18 @@ def test_history_best_rudy_matches_pre_correction_full_sweep_golden():
         (36, 472581760, 4055, 1441),
         (40, 472028480, 4070, 1439),
         (40, 472028480, 4070, 1439),
+        # The final cells block nine ports' escapes (cell LEF OBS within
+        # spacing of the access wire), so the escape repair moves them to
+        # free tracks.  Every one stays inside its nets' cell bounding
+        # boxes, so HPWL and RUDY are unchanged.
+        (13, 472028480, 4070, 1439),
     ]
     actual = [(h["iteration"], h["hpwl_2x_dbu"], h["estimated_max"],
                h["estimated_mean"]) for h in result.history]
     assert actual == expected
+    assert [name for name, _, _ in result.history[-1]["port_escape_repair"]] == [
+        "wa[1]", "wa[2]", "wd[2]", "wd[5]", "ra0[0]", "ra0[1]", "ra0[2]", "ra0[3]",
+        "ra1[0]"]
     assert result.history[-1]["final_legalized"] is True
     assert result.metrics["hpwl_2x_dbu"] == 472028480
     assert result.metrics["validity"]["valid"] is True
@@ -1579,8 +1600,8 @@ def test_gf180_two_cell_rail_legalization_uses_geometry_not_instance_names():
     assert validity(result, pdk=pdk)["valid"] is True
 
 
-def test_gf180_half_adder_seed23_exact_lef_fallback_routes():
-    """The replaced rail repair must also leave a physically routable escape."""
+def test_gf180_half_adder_seed23_annealed_placement_routes_without_fallback():
+    """The annealed placement routes as is, so no rail-repair fallback runs."""
     from pijl_silicon.place.geometry import macro_pin_rectangles, placed_pin_overlaps
     from pijl_silicon.route import route
 
@@ -1592,17 +1613,22 @@ def test_gf180_half_adder_seed23_exact_lef_fallback_routes():
     assert first.dumps_def() == again.dumps_def()
     assert validity(first, pdk=pdk)["valid"]
     assert placed_pin_overlaps(first, macro_pin_rectangles(pdk)) == []
-    # The fallback is exact-row right packing, not a macro/coordinate patch.
-    second = first.cells[1]
-    last_row = first.rows[-1]
-    assert second.y == last_row.y
-    assert second.orientation == "N"
-    assert second.x + second.cell.width == last_row.x + last_row.count * first.site_width
+    # Both cells keep their annealed left-edge sites on distinct rows.
+    assert [(c.cell.name, c.x, c.y, c.orientation) for c in first.cells] == [
+        ("half_adder/5", 1120, 7840, "N"),
+        ("half_adder/8", 1120, 23520, "N"),
+    ]
+    assert all(entry.get("feasibility") != "exact-lef-routed" for entry in first.history)
     result = route(first.def_document(), pdk, seed=23)
     assert result.metrics["routed_nets"] == 6
     assert result.metrics["unrouted_nets"] == 0
-    assert result.metrics["via_count"] == 9
-    assert first.history[-1]["feasibility"] == "exact-lef-routed"
+    assert result.metrics["via_count"] == 11
+    # The default Via1 does not fit at least one site; an alternative does.
+    assert {via.name for net in result.nets for via in net.vias} == {"Via1_HH", "Via1_HV"}
+    x0, y0, x1, y1 = first.die_area
+    assert not [(a, b) for net in result.nets for a, b in zip(net.points, net.points[1:])
+                if a.layer == b.layer and ((a.x == b.x and a.x in (x0, x1) and a.y != b.y)
+                                           or (a.y == b.y and a.y in (y0, y1) and a.x != b.x))]
 
 
 def test_gf180_seed23_fallback_preserves_already_routable_placement(monkeypatch):
@@ -1690,3 +1716,181 @@ def test_bused_scan_register_external_data_uses_scan_pin_not_feedback_d():
                 if net["name"].startswith("__place_q_feedback/")]
     assert [(net["loads"][0]["cell"], net["loads"][0]["pin"]) for net in feedback] == [
         ("state[0]", "d"), ("state[1]", "d")]
+
+
+def test_gf180_ripple4_seed23_ports_escape_past_final_cells():
+    """Every port of the annealed ripple4 escapes past the final cells' pins
+    and LEF OBS; seed 23 used to leave a[0..2] and b[0..1] boxed in."""
+    from pijl_silicon.place import engine
+
+    pdk = load("gf180mcu")
+    netlist = json.loads((ROOT / "designs/ripple_adder_4/v2/gf180mcu.json").read_text())
+    result = place(pdk, netlist, seed=23)
+    layers, obstructions = engine._pin_obstructions(
+        pdk, result.rows, result.cells, 2000, obs=True)
+    index = engine._obstruction_index(layers, obstructions)
+    assert all(engine._escape_is_clear(pdk, result.die_area, result.rows, result.cells,
+                                       pin, layers, index, 2000)
+               for pin in result.pins)
+    assert len({(pin["x"], pin["y"]) for pin in result.pins}) == len(result.pins)
+    assert validity(result, pdk=pdk)["valid"]
+    repair = result.history[-1].get("port_escape_repair")
+    assert repair and {name for name, _, _ in repair} >= {"a[1]"}
+
+
+def _tap_runs(result):
+    """Per row: runs of abutting cells as lists of PlacedCell, left to right."""
+    from pijl_silicon.place.geometry import corner_for_origin
+    rows = {}
+    for p in result.cells:
+        box = corner_for_origin(p.x, p.y, p.cell.width, p.cell.height, p.orientation)
+        rows.setdefault(box[1], []).append((box[0], box[2], p))
+    runs = []
+    for cells in rows.values():
+        cells.sort(key=lambda item: item[0])
+        for left, right, p in cells:
+            if runs and runs[-1][-1][1] == left and runs[-1][-1][3] == p.y:
+                runs[-1].append((left, right, p, p.y))
+            else:
+                runs.append([(left, right, p, p.y)])
+    return [[p for _, _, p, _ in run] for run in runs]
+
+
+def _assert_every_well_is_tapped(result, span=20 * 2000):
+    for run in _tap_runs(result):
+        kinds = [p.cell.kind for p in run]
+        assert "WELLTAP" in kinds, [p.cell.name for p in run]
+        stretch = 0
+        for p in run:
+            if p.cell.kind == "WELLTAP":
+                stretch = 0
+            else:
+                stretch += p.cell.width
+                assert stretch <= span, p.cell.name
+
+
+def test_gf180_half_adder_well_taps_tie_every_cell_run():
+    """GF180 7-track cells have no well contacts: with well_taps each run of
+    abutting cells gets the library's filltie, and nothing else moves rows."""
+    pdk = load("gf180mcu")
+    netlist = json.loads((ROOT / "designs/half_adder/v2/gf180mcu.json").read_text())
+    plain = place(pdk, netlist, seed=23)
+    tapped = place(pdk, netlist, seed=23, well_taps=True)
+    taps = [p for p in tapped.cells if p.cell.kind == "WELLTAP"]
+    assert len(taps) == 2
+    assert {p.cell.macro for p in taps} == {"gf180mcu_fd_sc_mcu7t5v0__filltie"}
+    assert all(p.cell.name.startswith("__tap/") and p.cell.pin_map == {} for p in taps)
+    assert validity(tapped, pdk=pdk)["valid"]
+    _assert_every_well_is_tapped(tapped)
+    logic = {p.cell.name: p.y for p in tapped.cells if p.cell.kind != "WELLTAP"}
+    assert logic == {p.cell.name: p.y for p in plain.cells}
+    assert tapped.history[-1]["well_taps"] == 2
+    assert "well_tap_row_moves" not in tapped.history[-1]
+    assert not any(p.cell.kind == "WELLTAP" for p in plain.cells)
+    # Taps are components only: no net names them, and the DEF carries them.
+    assert all(cell != p.cell.name for net in tapped.nets
+               for cell, _ in net["connections"] for p in taps)
+    placed_def = tapped.dumps_def()
+    assert all(f"- {p.cell.name} gf180mcu_fd_sc_mcu7t5v0__filltie" in placed_def for p in taps)
+
+
+def test_gf180_ripple4_seed23_well_taps_make_room_in_a_full_row():
+    """ROW_4 of the seed-23 ripple4 is too full for its taps; one cell moves to
+    the nearest row with room, and every well still ends up tapped."""
+    pdk = load("gf180mcu")
+    netlist = json.loads((ROOT / "designs/ripple_adder_4/v2/gf180mcu.json").read_text())
+    tapped = place(pdk, netlist, seed=23, well_taps=True)
+    assert validity(tapped, pdk=pdk)["valid"]
+    _assert_every_well_is_tapped(tapped)
+    entry = next(h for h in reversed(tapped.history) if "well_taps" in h)
+    assert entry["well_taps"] == 8
+    assert entry["well_tap_row_moves"] == [["ripple_adder_4/12/7/5", "ROW_4", "ROW_3"]]
+    logic = [p for p in tapped.cells if p.cell.kind != "WELLTAP"]
+    assert len(logic) == 20
+
+
+def test_gf180_fillers_close_every_gap_between_cells_of_a_row():
+    """Two cells a couple of sites apart end their n-wells closer than
+    NW.2a's 0.6 um.  With fillers on, every gap with a cell on each side is
+    filled from the library's spacer cells; row ends stay open and no other
+    cell moves."""
+    from pijl_silicon.place.engine import corner_for_origin
+    pdk = load("gf180mcu")
+    netlist = json.loads((ROOT / "designs/ripple_adder_8/v2/gf180mcu.json").read_text())
+    tapped = place(pdk, netlist, seed=23, well_taps=True)
+    filled = place(pdk, netlist, seed=23, well_taps=True, fillers=True)
+    fills = [p for p in filled.cells if p.cell.kind == "FILL"]
+    assert fills and all(p.cell.name.startswith("__fill/") and p.cell.pin_map == {} for p in fills)
+    assert all(p.cell.macro.startswith("gf180mcu_fd_sc_mcu7t5v0__fill_") for p in fills)
+    assert {(p.cell.name, p.x, p.y) for p in filled.cells if p.cell.kind != "FILL"} == \
+        {(p.cell.name, p.x, p.y) for p in tapped.cells}
+    assert validity(filled, pdk=pdk)["valid"]
+    rows = {}
+    for p in filled.cells:
+        box = corner_for_origin(p.x, p.y, p.cell.width, p.cell.height, p.orientation)
+        rows.setdefault(box[1], []).append((box[0], box[2]))
+    for spans in rows.values():
+        spans.sort()
+        assert all(end == start for (_, end), (start, _) in zip(spans, spans[1:]))
+    assert filled.history[-1]["fillers"] == len(fills)
+    assert not any(p.cell.kind == "FILL" for p in tapped.cells)
+
+
+def test_well_taps_follow_the_environment(monkeypatch):
+    pdk = load("gf180mcu")
+    netlist = json.loads((ROOT / "designs/half_adder/v2/gf180mcu.json").read_text())
+    monkeypatch.setenv("PIJL_WELL_TAPS", "1")
+    assert sum(p.cell.kind == "WELLTAP" for p in place(pdk, netlist, seed=23).cells) == 2
+    monkeypatch.setenv("PIJL_WELL_TAPS", "0")
+    assert not any(p.cell.kind == "WELLTAP" for p in place(pdk, netlist, seed=23).cells)
+
+
+def _top_labels(path):
+    from pijl_silicon.io import gds
+    library = gds.read(path)
+    names = set()
+    for structure in library.structures:
+        for element in structure.elements:
+            if element.kind == gds.TEXT:
+                names.add((structure.name, element.first(gds.STRING).values()[0]))
+    return names
+
+
+def test_gf180_tapped_gds_labels_no_body_ports(tmp_path):
+    """Taps tie the wells to the rails, so VNW/VPW are not ports of their
+    own: a label on a tied well would rename VDD in Magic's extraction."""
+    from pijl_silicon.route import route
+    from pijl_silicon.route.gds import write_routed_gds
+
+    pdk = load("gf180mcu")
+    netlist = ladder("nand2")
+    for taps in (False, True):
+        placed = place(pdk, netlist, seed=23, well_taps=taps)
+        assert any(p.cell.kind == "WELLTAP" for p in placed.cells) == taps
+        path = tmp_path / f"nand2_{taps}.gds"
+        write_routed_gds(route(placed.def_document(), pdk, seed=23), path, pdk)
+        top = {name for structure, name in _top_labels(path) if structure == placed.design}
+        assert {"VDD", "VSS"} <= top
+        if taps:
+            assert not top & {"VNW", "VPW"}
+        else:
+            assert {"VNW", "VPW"} <= top
+
+
+def test_spread_ports_stay_off_the_die_corners():
+    """A port on a die corner can only be reached by a wire along the die edge.
+
+    The south and north boundary tracks put a west or east port on a corner.
+    Spread over the whole side, ripple32's buses used to land there.
+    """
+    from pijl_silicon.place.engine import _pins, initial_placement
+
+    pdk = load("gf180mcu")
+    netlist = json.loads((ROOT / "designs/ripple_adder_32/v2/gf180mcu.json").read_text())
+    base = initial_placement(netlist, pdk, seed=23)
+    x0, y0, x1, y1 = base.die_area
+    for spread in (False, True):
+        pins = _pins(pdk, netlist, base.die_area, base.rows, base.site_width,
+                     base.site_height, base.cells, spread=spread)
+        assert pins
+        assert all(y0 < pin["y"] < y1 for pin in pins), spread

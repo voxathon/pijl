@@ -259,8 +259,14 @@ def write_routed_gds(result, path, pdk):
     # One label per physical supply net, at a connected top-cell rail centre.
     # Well/body supplies have no rail, so their own well PORT is sufficient.
     body_labels = set()
+    # A well-tap cell ties every well to the power rails, so the body
+    # supplies are the rails themselves.  Labelling a tied well as its own
+    # port would give one net two port names (Magic keeps one, VNW, and
+    # VDD loses its port).
+    tapped = any([v.upper() for v in macros[comp.macro]._values("CLASS")[:2]]
+                 == ["CORE", "WELLTAP"] for comp in result.document.components)
     for name,layer_name,box in supply:
-        if name not in {pin.name for pin in result.document.pins}:
+        if name not in {pin.name for pin in result.document.pins} and not tapped:
             if layer_name.lower() in {"nwell","pwell"} and name not in body_labels:
                 # Multiple LEF well rectangles implement one logical body
                 # terminal.  Repeating its text creates duplicate Magic ports
@@ -284,7 +290,7 @@ def write_routed_gds(result, path, pdk):
         # Well text does not require a routing-layer mapping.  Metal names
         # are canonicalized through the exact source-backed alias table.
         pdk_layer=layer_name.lower()
-        if pdk_layer in {"metal1","met1"}:
+        if pdk_layer in {"metal1","met1"} or pdk_layer not in text_layers:
             canonical=resolve(layer_name)
             pdk_layer={v.key:v.name for v in pdk.gds_layers()}[canonical]
         if pdk_layer not in text_layers:
@@ -303,7 +309,7 @@ def write_routed_gds(result, path, pdk):
     layer_ids={v.key:v.name for v in pdk.gds_layers()}
     for name,layer_name,x,y in labels:
         pdk_layer=layer_name.lower()
-        if pdk_layer in {"metal1","met1"}:
+        if pdk_layer in {"metal1","met1"} or pdk_layer not in text_layers:
             pdk_layer=layer_ids[resolve(layer_name)]
         lid,dt=text_layers[pdk_layer]
         elements.append(label(lid,dt,coord(x),coord(y),name))

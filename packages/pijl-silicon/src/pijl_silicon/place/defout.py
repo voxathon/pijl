@@ -43,7 +43,7 @@ def text(placement) -> str:
         x, y = pin["x"], pin["y"]
         lines.extend((f"- {_quoted(pin['name'])} + NET {_quoted(pin['net'])} "
                       f"+ DIRECTION {pin['direction']} + USE SIGNAL ;",
-                      f"  + LAYER {layer} ( 0 0 ) ( 1 1 ) ;",
+                      f"  + LAYER {pin.get('layer', layer)} ( 0 0 ) ( 1 1 ) ;",
                       f"  + PLACED ( {x} {y} ) N ;"))
     lines.extend(("END PINS", "", f"NETS {len(placement.nets)} ;"))
     for net in placement.nets:
