@@ -26,6 +26,10 @@ from typing import Mapping, Sequence
 import numpy as np
 
 
+# PIJL_RAIL_BANDS=0 draws the rails one wire wide, as before.
+RAIL_BANDS = __import__("os").environ.get("PIJL_RAIL_BANDS", "1") != "0"
+
+
 class PowerGridError(ValueError):
     pass
 
@@ -36,6 +40,8 @@ class PowerGrid:
     vias: list            # Points at the upper layer of each transition
     ordered: tuple        # terminal order, boundary pin first if present
     stats: dict = field(default_factory=dict)
+    # Band-tall rail rectangles (layer, box) across the gaps; see RAIL_BANDS.
+    rails: list = field(default_factory=list)
 
 
 class _Boxes:
@@ -415,10 +421,18 @@ def build_power_grid(net_name: str, terminals: Sequence[tuple[str, str]],
                 via_points.append(Point(lower + 1, x, ys[i]))
         for i in segs:
             edges.append((Point(strap_layer, x, ys[i]), Point(strap_layer, x, ys[i + 1])))
+    rails = []
     for i, xs in breaks.items():
         xs = sorted(xs)
         for a, b in zip(xs, xs[1:]):
             edges.append((Point(rail_layer, a, ys[i]), Point(rail_layer, b, ys[i])))
+        if RAIL_BANDS and len(xs) > 1:
+            # The rail wire is one track wide, the cells' own rails are a
+            # whole band tall.  Across a gap between two cells, draw the
+            # band: a filler cell put there later brings a band-tall rail,
+            # and wires routed against a thin one would crowd it.
+            lo, hi = ordered_bands[i]
+            rails.append((rail_layer, (xs[0], lo, xs[-1], hi)))
     root = pin_points[boundary[0]][0] if boundary else access[cells[0]]
     from . import _walk_edges
     path = _walk_edges(edges, root)
@@ -428,4 +442,4 @@ def build_power_grid(net_name: str, terminals: Sequence[tuple[str, str]],
              "strap_layer": strap_model.name, "rail_layer": rail_model.name,
              "patch_straps": patches, "relaxed_patches": relaxed,
              "vias": len(via_points), "path_points": len(path)}
-    return PowerGrid(path, via_points, ordered, stats)
+    return PowerGrid(path, via_points, ordered, stats, rails)

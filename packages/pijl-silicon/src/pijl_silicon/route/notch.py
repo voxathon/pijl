@@ -64,9 +64,15 @@ def _pieces(own: np.ndarray) -> list[list[int]]:
             parent[i] = parent[parent[i]]
             i = parent[i]
         return i
+    # Each rectangle is compared only with those in the bins it covers; a
+    # root is always its piece's lowest index, so the pieces (and their
+    # order) don't depend on the order of the merges.
+    bins = _Bins(own)
     for i, a in enumerate(own):
-        hit = np.nonzero((own[:, 0] <= a[2]) & (own[:, 2] >= a[0])
-                         & (own[:, 1] <= a[3]) & (own[:, 3] >= a[1]))[0]
+        cand = bins.near(a)
+        c = own[cand]
+        hit = cand[(c[:, 0] <= a[2]) & (c[:, 2] >= a[0])
+                   & (c[:, 1] <= a[3]) & (c[:, 3] >= a[1])]
         for j in hit:
             ri, rj = find(i), find(int(j))
             if ri != rj:
@@ -75,6 +81,16 @@ def _pieces(own: np.ndarray) -> list[list[int]]:
     for i in range(len(own)):
         groups[find(i)].append(i)
     return [groups[k] for k in sorted(groups)]
+
+
+def _area_at_least(rects: np.ndarray, need: int) -> bool:
+    """Is the union of ``rects`` at least ``need``?  One rectangle that big
+    settles it without the exact union (a supply net is one piece of
+    thousands of rectangles)."""
+    areas = (rects[:, 2] - rects[:, 0]) * (rects[:, 3] - rects[:, 1])
+    if len(areas) and int(areas.max()) >= need:
+        return True
+    return _union_area(rects) >= need
 
 
 def _union_area(rects: np.ndarray) -> int:
@@ -135,9 +151,13 @@ def _gap_fills(own: np.ndarray, spacing: int) -> list[tuple[int, int, int, int]]
     fills = set()
     if len(own) < 2:
         return []
-    x0, y0, x1, y1 = own[:, 0], own[:, 1], own[:, 2], own[:, 3]
+    bins = _Bins(own)
     for i in range(len(own)):
         a = own[i]
+        # Only rectangles within ``spacing`` north or east of a can face it.
+        cand = bins.near((a[0], a[1], a[2] + spacing, a[3] + spacing))
+        c = own[cand]
+        x0, y0, x1, y1 = c[:, 0], c[:, 1], c[:, 2], c[:, 3]
         # b above a, overlapping in x
         ox0 = np.maximum(a[0], x0)
         ox1 = np.minimum(a[2], x1)
@@ -158,13 +178,70 @@ def _gap_fills(own: np.ndarray, spacing: int) -> list[tuple[int, int, int, int]]
 def _touching(boxes: np.ndarray, own: np.ndarray) -> np.ndarray:
     """Which ``boxes`` touch or overlap any rectangle of ``own``."""
     hit = np.zeros(len(boxes), dtype=bool)
-    for a in own:
-        hit |= ((boxes[:, 0] <= a[2]) & (boxes[:, 2] >= a[0])
-                & (boxes[:, 1] <= a[3]) & (boxes[:, 3] >= a[1]))
+    if not len(boxes) or not len(own):
+        return hit
+    bins = _Bins(own)
+    for k, b in enumerate(boxes):
+        cand = bins.near(b)
+        if not len(cand):
+            continue
+        a = own[cand]
+        hit[k] = bool(np.any((b[0] <= a[:, 2]) & (b[2] >= a[:, 0])
+                             & (b[1] <= a[:, 3]) & (b[3] >= a[:, 1])))
     return hit
 
+class _Bins:
+    """Indices of a layer's boxes by coarse bin, for nearby-box queries."""
 
-def _clear(fill, foreign: np.ndarray, spacing: int) -> bool:
+    SIZE = 20000
+
+    def __init__(self, boxes: np.ndarray):
+        self.bins: dict[tuple[int, int], list[int]] = defaultdict(list)
+        n = self.SIZE
+        for i, (x0, y0, x1, y1) in enumerate(boxes.tolist()):
+            for bx in range(x0 // n, x1 // n + 1):
+                for by in range(y0 // n, y1 // n + 1):
+                    self.bins[bx, by].append(i)
+
+    def near(self, box) -> np.ndarray:
+        """Sorted indices of every box that may touch ``box`` (a superset)."""
+        n = self.SIZE
+        found: set[int] = set()
+        for bx in range(int(box[0]) // n, int(box[2]) // n + 1):
+            for by in range(int(box[1]) // n, int(box[3]) // n + 1):
+                found.update(self.bins.get((bx, by), ()))
+        return np.array(sorted(found), dtype=np.int64)
+
+    def near_all(self, boxes: np.ndarray) -> np.ndarray:
+        n = self.SIZE
+        keys = set()
+        for x0, y0, x1, y1 in boxes.tolist():
+            for bx in range(x0 // n, x1 // n + 1):
+                for by in range(y0 // n, y1 // n + 1):
+                    keys.add((bx, by))
+        found: set[int] = set()
+        for key in keys:
+            found.update(self.bins.get(key, ()))
+        return np.array(sorted(found), dtype=np.int64)
+
+
+class _Foreign:
+    """Every box of a layer that is not the net's own, read near a fill."""
+
+    def __init__(self, bins: _Bins, boxes: np.ndarray, mine: np.ndarray):
+        self.bins, self.boxes, self.mine = bins, boxes, mine
+
+    def near(self, fill, spacing: int) -> np.ndarray:
+        idx = self.bins.near((fill[0] - spacing, fill[1] - spacing,
+                              fill[2] + spacing, fill[3] + spacing))
+        if len(idx):
+            idx = idx[~self.mine[idx]]
+        return self.boxes[idx]
+
+
+def _clear(fill, foreign, spacing: int) -> bool:
+    if isinstance(foreign, _Foreign):
+        foreign = foreign.near(fill, spacing)
     if not len(foreign):
         return True
     near = ((foreign[:, 0] < fill[2] + spacing) & (foreign[:, 2] > fill[0] - spacing)
@@ -172,8 +249,13 @@ def _clear(fill, foreign: np.ndarray, spacing: int) -> bool:
     return not bool(np.any(near))
 
 
-def _covered(fill, own: np.ndarray) -> bool:
+def _covered(fill, own: np.ndarray, bins=None) -> bool:
     """Is the fill already inside one of the net's rectangles?"""
+    if bins is not None:
+        cand = bins.near(fill)
+        if not len(cand):
+            return False
+        own = own[cand]
     return bool(np.any((own[:, 0] <= fill[0]) & (own[:, 1] <= fill[1])
                        & (own[:, 2] >= fill[2]) & (own[:, 3] >= fill[3])))
 
@@ -234,25 +316,37 @@ def fill_notches(result, pdk, *, passes: int = 3):
         spacing = round(layers[layer].spacing * unit)
         if spacing <= 0:
             continue
-        nets = np.array([n if n is not None else "" for n, _ in items], dtype=object)
         boxes = np.array([b for _, b in items], dtype=np.int64).reshape(-1, 4)
-        unowned = nets == ""
+        by_name: dict[str, list[int]] = defaultdict(list)
+        unowned = np.zeros(len(items), dtype=bool)
+        for i, (n, _) in enumerate(items):
+            if n is None:
+                unowned[i] = True
+            else:
+                by_name[n].append(i)
+        bins = _Bins(boxes)
         for name in sorted(routed):
-            mine = nets == name
-            if not np.any(mine):
+            if name not in by_name:
                 continue
+            mine = np.zeros(len(items), dtype=bool)
+            mine[by_name[name]] = True
             # Unowned metal that touches this net's metal is the same
             # polygon (GF180 cells draw VPW/VNW body pins over the VSS/VDD
             # rails), not a neighbour to keep spacing from.
-            mine = mine | (unowned & _touching(boxes, boxes[mine]))
+            near = bins.near_all(boxes[mine])
+            near = near[unowned[near]]
+            if len(near):
+                mine[near[_touching(boxes[near], boxes[mine])]] = True
             own = boxes[mine]
-            foreign = boxes[~mine]
+            # Only metal near a fill can refuse it (see _clear), so each
+            # check reads the bins around that fill, not the whole layer.
+            foreign = _Foreign(bins, boxes, mine)
             need = min_area.get(layer, 0)
             if need:
                 grown = []
                 for piece in _pieces(own):
                     rects = own[piece]
-                    if _union_area(rects) >= need:
+                    if _area_at_least(rects, need):
                         continue
                     box = (rects[:, 0].min(), rects[:, 1].min(),
                            rects[:, 2].max(), rects[:, 3].max())
@@ -270,8 +364,9 @@ def fill_notches(result, pdk, *, passes: int = 3):
                     own = np.vstack([own, np.array(grown, dtype=np.int64)])
             width = max(1, round(layers[layer].width * unit))
             widened = []
+            own_bins = _Bins(own)
             for fill in _edge_widenings(own, die, width):
-                if _covered(fill, own):
+                if _covered(fill, own, own_bins):
                     continue
                 if _clear(fill, foreign, spacing):
                     widened.append(fill)
@@ -282,8 +377,9 @@ def fill_notches(result, pdk, *, passes: int = 3):
                 edge_fills[0] += len(widened)
                 own = np.vstack([own, np.array(widened, dtype=np.int64)])
             for _ in range(passes):
+                own_bins = _Bins(own)
                 added = [fill for fill in _gap_fills(own, spacing)
-                         if not _covered(fill, own) and _clear(fill, foreign, spacing)]
+                         if not _covered(fill, own, own_bins) and _clear(fill, foreign, spacing)]
                 if not added:
                     break
                 patches[name].extend((layer, fill) for fill in added)

@@ -1228,13 +1228,23 @@ class _SoftIndex:
 
 def _corridor_cells(corridor, points, margin):
     """GCells holding every obstacle that can reach a search kept inside
-    ``corridor``: its cells and the terminal points' cells, grown by enough
-    GCells to cover ``margin`` DBU."""
-    from .globalroute import _dilate
+    ``corridor``: every cell of the box around its cells and the terminal
+    points' cells, grown by enough GCells to cover ``margin`` DBU.
+
+    The box, not the corridor's own cells: a long straight edge between two
+    vertices in the corridor can cross cells outside it (their vertices are
+    dropped, the edge is not), and an obstacle there must still block it.
+    Both ends of an edge lie in the corridor, so the edge lies in its box.
+    """
     grid = corridor.grid
     cells = set(corridor.cells)
     cells.update(grid.cell(p.x, p.y) for p in points)
-    return _dilate(cells, margin // max(1, min(grid.gx, grid.gy)) + 1, grid)
+    grow = margin // max(1, min(grid.gx, grid.gy)) + 1
+    ix0 = max(0, min(ix for ix, _ in cells) - grow)
+    iy0 = max(0, min(iy for _, iy in cells) - grow)
+    ix1 = min(grid.nx - 1, max(ix for ix, _ in cells) + grow)
+    iy1 = min(grid.ny - 1, max(iy for _, iy in cells) + grow)
+    return [(ix, iy) for ix in range(ix0, ix1 + 1) for iy in range(iy0, iy1 + 1)]
 
 
 _NARROW_NEGOTIATED = os.environ.get("PIJL_NEGOTIATION_NARROW", "1") != "0"
@@ -1509,7 +1519,10 @@ def _commit_power_grid(doc, macros, layers, unit, pin_rects, pin_points,
                     blockers.setdefault(by_name[layer_name.lower()], []).append(RouteBox(
                         via.x + round(x0 * unit), via.y + round(y0 * unit),
                         via.x + round(x1 * unit), via.y + round(y1 * unit), name))
-        routed = RoutedNet(name, grid.ordered, tuple(path), tuple(via_models))
+        for layer, box in grid.rails:
+            blockers.setdefault(layer, []).append(RouteBox(*box, name))
+        routed = RoutedNet(name, grid.ordered, tuple(path), tuple(via_models),
+                           patches=tuple(grid.rails))
         nets.append(routed)
         _replace_net(doc, net, path, layers, via_models)
         length += sum(abs(b.x - a.x) + abs(b.y - a.y)
@@ -1740,7 +1753,12 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         if {net.name for net in candidates} != {net.name for net in doc.nets
                                                 if net.name not in pdn_names}:
             raise RouteError("final negotiated candidates do not match DEF nets")
-        static = [shape for values in blockers.values() for shape in values]
+        # The blockers are kept by layer, and many of their boxes (the power
+        # grid's, for one) carry no layer of their own: give each its key's,
+        # or the gate below skips them as on no layer at all.
+        static = [shape if shape.layer is not None or not isinstance(layer, int)
+                  else dataclasses.replace(shape, layer=layer)
+                  for layer, values in blockers.items() for shape in values]
         # Only terminal-access exemptions are net-specific.  Keep the exact
         # complete candidate set in the validator so both emitted-geometry
         # checks and hard replay retain every other routed net as a blocker.
@@ -1755,10 +1773,11 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         # emitted wire and fixed-via enclosure rectangle.
         validate_candidates(candidates, layers, via_defs, unit, doc.die_area,
                             static, access_by_net, pin_points)
+        by_name = {item.name: item for item in candidates}
         for net in doc.nets:
             if net.name in pdn_names:
                 continue
-            chosen = next(item for item in candidates if item.name == net.name)
+            chosen = by_name[net.name]
             nets.append(chosen)
             total_vias += len(chosen.vias)
             total_length += sum(abs(b.x-a.x) + abs(b.y-a.y)
@@ -2119,6 +2138,12 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
         # finish there, so they get only the obstacles near the corridor:
         # the widened corridor's box held 200,000 to 300,000 on RV32E, all
         # rebuilt into search arrays for every pin.  Same routes.
+        # The corridor's cells alone are not enough: a long straight edge
+        # between two vertices in the corridor can cross cells outside it
+        # (their vertices are dropped, the edge is not), and an obstacle in
+        # such a cell must still block it.  Both ends of any edge lie in the
+        # corridor, so the edge lies in the corridor's bounding box: read
+        # the obstacles of that box, grown by the clearance margin.
         narrow_base = None
         if (_NARROW_NEGOTIATED and negotiation_costs is not None
                 and regions[0] is not None):
@@ -2796,9 +2821,12 @@ def _route_negotiated(placed, pdk, seed, iterations, reporter, *, global_route=F
                        global_route=global_route, power_grid=power_grid)
     doc = copy.deepcopy(result.document)
     via_defs = _via_models(pdk, layers)
+    # One name lookup, not a fresh DEFNet list per net (quadratic: hours on
+    # RV32E's 19,000 nets).  Each DEFNet wraps its own statement, so
+    # replacing one net's routing leaves the others' wrappers valid.
+    originals = {n.name: n for n in doc.nets}
     for net in result.nets:
-        original = next(n for n in doc.nets if n.name == net.name)
-        _replace_net(doc, original, net.points, layers, net.vias)
+        _replace_net(doc, originals[net.name], net.points, layers, net.vias)
     output = RouteResult(doc, pdk.name, seed, tuple(result.nets), layers,
                          {"wirelength_um": result.total_length / doc.units_per_micron,
                           "wirelength_dbu": result.total_length,

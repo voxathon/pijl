@@ -6,6 +6,9 @@ no placement, PDK-name, or acceptance-policy special cases.
 """
 from __future__ import annotations
 
+import dataclasses
+import os
+import time
 from collections import defaultdict
 from dataclasses import dataclass
 import numpy as np
@@ -689,6 +692,80 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
             __import__("os").fsync(stream.fileno())
         __import__("os").replace(temporary, destination)
 
+    supply_index = {}
+
+    def supply_geometry():
+        """The fixed shapes every net in this call is routed against,
+        bucketed once."""
+        if "index" in supply_index:
+            return supply_index["index"]
+        if cache.get("setup") is None and candidates_for_setup:
+            # No net has been routed in this call yet (a resume whose last
+            # round ended clean): route one with neutral prices to build the
+            # shared setup, and discard the route.
+            name = candidates_for_setup[0]
+            neutral = TrackCosts(defaultdict(set), {}, axes, layers, unit, None, 1.0,
+                                 PhysicalPresent(layers, unit))
+            neutral.net = name
+            try:
+                _route_once(doc, pdk, seed=seed, negotiation_costs={name: neutral},
+                            routing_cache=cache, soft_routes={}, only_net=name,
+                            source_track_access=source_track_access,
+                            global_route=global_route, power_grid=power_grid)
+            except RouteError:
+                pass
+        stored = cache.get("setup")
+        ordered = []
+        if stored is not None:
+            # Every fixed shape of the setup (the power grid, cell pins and
+            # obstructions), each with its layer from its key, except the
+            # pin guards: those reserve room for a pin's own via and are not
+            # metal.  The final gate compares candidates with the same set.
+            setup_blockers, guard_shapes = stored[1][6], stored[1][21]
+            guards = {id(shape) for shapes in guard_shapes.values() for shape in shapes}
+            for layer, values in setup_blockers.items():
+                if not isinstance(layer, int):
+                    continue
+                for shape in values:
+                    if id(shape) in guards:
+                        continue
+                    if shape.layer is None:
+                        shape = dataclasses.replace(shape, layer=layer)
+                    ordered.append((shape.net, shape))
+        supply_index["index"] = (ordered, _ShapeBuckets(ordered))
+        return supply_index["index"]
+
+    def supply_conflicts(nets):
+        """Signal nets with a shape closer than spacing to fixed metal of
+        another net or of no net (the power grid, cell pins, obstructions).
+
+        The search treats fixed metal as hard, so a route it builds never
+        does this; a route kept from an earlier pass (a resume, a warm
+        start) can, when the grid or the via shapes have changed since.
+        Such a net is rerouted."""
+        ordered, index = supply_geometry()
+        if not ordered:
+            return set()
+        owner_of = [owner for owner, _ in ordered]
+        spacing_of = {layer.index: max(0, round(layer.spacing * unit)) for layer in layers}
+        bad = set()
+        for net in nets:
+            for shape in _path_geometry(net, layers, via_defs, unit, die):
+                if shape.layer is None:
+                    continue
+                gap = spacing_of[shape.layer]
+                a = shape.box
+                if any(owner_of[i] != net.name
+                       and a[0] < o[2] + gap and o[0] < a[2] + gap
+                       and a[1] < o[3] + gap and o[1] < a[3] + gap
+                       for i, o in ((i, ordered[i][1].box) for i in index.near(
+                           shape.layer, (a[0] - gap, a[1] - gap, a[2] + gap, a[3] + gap)))):
+                    bad.add(net.name)
+                    break
+        return bad
+
+    candidates_for_setup = [net.name for net in routed_nets]
+
     for iteration in range(start_iteration, max_iterations):
         resumed = mid_round if iteration == start_iteration else None
         mid_round = None
@@ -898,10 +975,14 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
             entry["unplaced"] = len(unplaced)
             entry["failed_this_round"] = len(unplaced_now)
             congested.update(unplaced | unplaced_now)
+        supply_bad = supply_conflicts(candidates) if power_grid else set()
+        if supply_bad:
+            entry["fixed_metal_conflicts"] = len(supply_bad)
+            congested.update(supply_bad)
         report.append(entry)
         if reporter is not None:
             reporter(dict(entry))
-        if not pairs and not unplaced:
+        if not pairs and not unplaced and not supply_bad:
             # Re-run the production hard route as an independent final gate;
             # no soft candidate is emitted merely because graph demand is 1.
             hard = _route_once(doc, pdk, seed=seed,
@@ -952,6 +1033,57 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
     raise RouteError("negotiated congestion did not converge; iterations="
                      + repr(report))
 
+class _Window:
+    """A rectangular search region for :func:`~.grid.route_access`."""
+
+    def __init__(self, bbox):
+        self.bbox = bbox
+
+    def contains(self, x, y):
+        x0, y0, x1, y1 = self.bbox
+        return x0 <= x <= x1 and y0 <= y <= y1
+
+
+class _ShapeBuckets:
+    """Indices of ``(owner, shape)`` entries by layer and coarse bin.
+
+    ``near`` returns, in ascending order, every entry on a layer whose box
+    overlaps the query box (possibly a few more); ``near_any`` does the same
+    over all layers.  Only shapes that cannot overlap are left out.
+    """
+
+    SIZE = 20000
+
+    def __init__(self, ordered):
+        self.bins = {}
+        self.layered = {}
+        for i, (_owner, shape) in enumerate(ordered):
+            if shape.layer is None:
+                continue
+            for key in self._keys(shape.box):
+                self.bins.setdefault((shape.layer,) + key, []).append(i)
+            self.layered.setdefault(shape.layer, None)
+
+    def _keys(self, box):
+        n = self.SIZE
+        for bx in range(box[0] // n, box[2] // n + 1):
+            for by in range(box[1] // n, box[3] // n + 1):
+                yield bx, by
+
+    def near(self, layer, box):
+        found = set()
+        for key in self._keys(box):
+            found.update(self.bins.get((layer,) + key, ()))
+        return sorted(found)
+
+    def near_any(self, box):
+        found = set()
+        for layer in self.layered:
+            for key in self._keys(box):
+                found.update(self.bins.get((layer,) + key, ()))
+        return sorted(found)
+
+
 def validate_candidates(candidates, layers, via_defs, unit, die, blockers,
                         access_by_net, pin_points):
     """Validate the exact complete candidate set with every foreign net hard.
@@ -964,23 +1096,42 @@ def validate_candidates(candidates, layers, via_defs, unit, die, blockers,
     never an exemption for an unrelated net's terminals.  Passing a subset of
     candidates would remove foreign routed geometry and is not a valid gate.
     """
-    from . import _path_geometry, RouteError, _connectivity
+    from . import _path_geometry, RouteError, _connectivity, _clearance_margin
+    from .grid import route_two
     all_geometry = {net.name: _path_geometry(net, layers, via_defs, unit, die)
                     for net in candidates}
-    for net in candidates:
-        foreign = list(blockers) + [shape for name, shapes in all_geometry.items()
-                                    if name != net.name for shape in shapes]
+    # Every shape in the order the checks below read them: static blockers,
+    # then each net's shapes in candidate order.  A net's view of "foreign"
+    # is this list without its own entries, so the first conflict found by
+    # index is the same one a plain scan of that list would find.  The
+    # buckets only skip shapes too far away to conflict (RV32E: 600,000
+    # shapes, 19,000 nets; the plain scan was ~10^10 comparisons).
+    ordered = [(None, shape) for shape in blockers]
+    for name, shapes in all_geometry.items():
+        ordered.extend((name, shape) for shape in shapes)
+    index = _ShapeBuckets(ordered)
+    reach = _clearance_margin(layers, via_defs, unit)
+    window = max(reach, round(max(l.pitch for l in layers) * unit) * 10)
+    spacing_of = {layer.index: max(0, round(layer.spacing * unit)) for layer in layers}
+    progress_every = int(os.environ.get("PIJL_ROUTE_PROGRESS", "0") or 0)
+    started = time.monotonic()
+    for done, net in enumerate(candidates):
+        if progress_every and done and done % progress_every == 0:
+            print(f"FINAL_GATE {done}/{len(candidates)} nets "
+                  f"{time.monotonic() - started:.0f}s", flush=True)
         for shape in all_geometry[net.name]:
             if shape.layer is None:
                 continue
             model = next(layer for layer in layers if layer.index == shape.layer)
-            spacing = max(0, round(model.spacing * unit))
+            spacing = spacing_of[shape.layer]
             raw = shape.box
-            for other in foreign:
+            for i in index.near(shape.layer, (raw[0] - spacing, raw[1] - spacing,
+                                              raw[2] + spacing, raw[3] + spacing)):
+                owner, other = ordered[i]
                 # Both routed and static LEF pin shapes carry ownership.
                 # Same-net static access is legal; the subsequent hard replay
                 # retains the exact terminal-contained access exemption.
-                if other.layer != shape.layer or other.net == net.name:
+                if owner == net.name or other.net == net.name:
                     continue
                 box = other.box
                 # Exact wire/via geometry, not a substitute A* path.
@@ -993,15 +1144,23 @@ def validate_candidates(candidates, layers, via_defs, unit, die, blockers,
                         f"model={model}")
         # Retain the original hard endpoint/access/via replay as an additional
         # check.  A successful path never substitutes for the shape checks.
-        from .grid import route_two
-        other = [shape for name, shapes in all_geometry.items()
-                 if name != net.name for shape in shapes]
+        # Each replay searches a window around its segment (``window`` on
+        # every side), with every shape that can reach into that window as a
+        # blocker.  A region only removes vertices, so a window can make the
+        # replay fail where the whole die would detour, never pass where the
+        # whole die would fail: it is no weaker a gate.
         for a, b in zip(net.points, net.points[1:]):
             if a == b:
                 continue
+            box = (min(a.x, b.x) - window, min(a.y, b.y) - window,
+                   max(a.x, b.x) + window, max(a.y, b.y) + window)
+            grown = (box[0] - reach, box[1] - reach, box[2] + reach, box[3] + reach)
+            local = [ordered[i][1] for i in index.near_any(grown)
+                     if ordered[i][0] != net.name]
             try:
                 route_two(a, b, layers, via_defs, unit, die,
-                          blockers + other, access_by_net[net.name], net=net.name)
+                          local, access_by_net[net.name], net=net.name,
+                          region=_Window(box))
             except ValueError as exc:
                 raise RouteError(
                     f"negotiated final hard replay failed on {net.name}: {a} -> {b}: {exc}"
