@@ -704,11 +704,17 @@ def _connectivity(nets: Iterable[RoutedNet], pin_points: Mapping[tuple[str, str]
                 raise RouteError(
                     f"net {net.name} has a discontinuous layer transition at "
                     f"{a} -> {b}")
+        # Layer transitions by position, built once per net: a power-grid
+        # net has thousands of vias and points, and scanning the whole path
+        # for each via made this check most of a negotiated RV32E net's time.
+        at = {}
+        for a, b in zip(net.points, net.points[1:]):
+            if a.layer != b.layer:
+                at.setdefault((a.x, a.y), []).append((a, b))
         for via in net.vias:
             # Layer numbers are not serialized in Via; derive them from the
             # upper endpoint used by the path, which is unique at each via.
-            transitions = [(a, b) for a, b in zip(net.points, net.points[1:])
-                           if a.layer != b.layer and a.x == via.x and a.y == via.y]
+            transitions = at.get((via.x, via.y), [])
             if not transitions:
                 raise RouteError(f"net {net.name} has no path transition for via {via.name}")
             for a, b in transitions:
@@ -1122,6 +1128,13 @@ _NEG_TRIES = 2      # negotiated attempts per net
 # A priced search pays for every crossing it considers, so it settles more
 # vertices than a hard one before reaching its target.
 _NEG_BUDGET = int(os.environ.get("PIJL_NEG_BUDGET", "4"))
+# Settled-vertex budget of one search inside the whole-design negotiation
+# (PIJL_NEGOTIATED_SEARCH_BUDGET; unset means none).  An unbounded priced
+# search across a whole chip settles millions of vertices: RV32E's reset
+# net needed over 10 GB for one.  A search that runs out fails like any
+# other, and the net waits for the next round (PIJL_NEGOTIATION_SKIP_FAILED).
+_NEGOTIATED_SEARCH_BUDGET = (int(os.environ["PIJL_NEGOTIATED_SEARCH_BUDGET"])
+                             if os.environ.get("PIJL_NEGOTIATED_SEARCH_BUDGET") else None)
 
 
 def _scaled(budget, factor):
@@ -1672,11 +1685,20 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     if soft_routes:
         # Other nets' current geometry is negotiable: priced, never a wall.
         # (Fixed geometry stays hard in the negotiated search; see grid.)
+        # The negotiation passes the same shape objects to every one-net
+        # call of a round; keep their soft copies in its cache instead of
+        # copying a whole chip's shapes for every net.
+        soft_copies = (routing_cache.setdefault("soft_copies", {})
+                       if routing_cache is not None else {})
         for name, shapes in soft_routes.items():
             for shape in shapes:
                 if shape.layer is not None:
                     if not getattr(shape, "soft", False):
-                        shape = dataclasses.replace(shape, soft=True)
+                        entry = soft_copies.get(id(shape))
+                        if entry is None or entry[0] is not shape:
+                            entry = (shape, dataclasses.replace(shape, soft=True))
+                            soft_copies[id(shape)] = entry
+                        shape = entry[1]
                     blockers.setdefault(shape.layer, []).append(shape)
     # DEFDocument.components/pins re-parse their section on every access;
     # read them once, not once per net (10% of a large route's time).
@@ -1824,7 +1846,11 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
     # empty, route the nets given up on again, up to that many rounds.
     retry_rounds = int(os.environ.get("PIJL_RETRY_UNROUTED") or 0) if allow_unrouted else 0
     retry_round = 0
-    checkpoint = os.environ.get("PIJL_ROUTE_CHECKPOINT") if corridors is not None else None
+    # Only a full hard pass checkpoints: the negotiation's one-net calls
+    # (only_net, negotiation_costs) must neither load nor overwrite it.
+    checkpoint = (os.environ.get("PIJL_ROUTE_CHECKPOINT")
+                  if corridors is not None and only_net is None
+                  and negotiation_costs is None else None)
     checkpoint_every = float(os.environ.get("PIJL_ROUTE_CHECKPOINT_SECONDS") or 300)
     checkpoint_identity = (doc.design, seed, tuple(sorted(net.name for net in queue)))
     last_checkpoint = _time.monotonic()
@@ -2051,6 +2077,7 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                                 negotiated=True, edge_runs=_edge_mode(),
                                 soft_costs=negotiation_costs.get(net.name),
                                 _cache=routing_cache, region=region,
+                                max_expansions=_NEGOTIATED_SEARCH_BUDGET,
                                 guide=guides.get(net.name) if region is not None else None)
                             picks = getattr(trial, "via_picks", {})
                             trial = list(trial)
@@ -2245,7 +2272,14 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                     print(f"ROUTE_RIP {net.name} {' '.join(victims)}", file=sys.stderr, flush=True)
                 _slow(net.name, f"ripped {len(victims)}")
                 continue
-            if fast_failed and not (allow_unrouted and rip_events >= rip_budget):
+            # Nor in a negotiation that lets a net wait for the next round
+            # (PIJL_NEGOTIATION_SKIP_FAILED): trying every root multiplies a
+            # failed net's searches by its pin count, and the next round's
+            # prices are the better retry.
+            skip_roots = (negotiation_costs is not None
+                          and os.environ.get("PIJL_NEGOTIATION_SKIP_FAILED") == "1")
+            if (fast_failed and not (allow_unrouted and rip_events >= rip_budget)
+                    and not skip_roots):
                 # Once the rip-up budget is spent in a pass that may leave
                 # nets unrouted, a failed net is left for the end-game
                 # negotiation at once: trying every other root of a 65-pin
