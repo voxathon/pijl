@@ -646,6 +646,12 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
         retained_resources = state["retained_resources"]
         previous_routes = state["previous_routes"]
         congested = state["congested"]
+        # A save made partway through a round (PIJL_NEGOTIATION_STATE_SECONDS)
+        # also holds that round's progress: the round resumes after its last
+        # finished net.
+        mid_round = state.get("mid_round")
+    else:
+        mid_round = None
     # A separate immutable static blocker cache is built by the production
     # path.  The supplied cache is local to this negotiation and deterministic.
     cache = {"blockers": (), "indices": None, "clear": {}}
@@ -653,9 +659,28 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
     neutral_retries = 0
     routed_nets = [net for net in doc.nets if net.name not in fixed]
     skip_failed = __import__("os").environ.get("PIJL_NEGOTIATION_SKIP_FAILED") == "1"
+    checkpoint_path = __import__("os").environ.get("PIJL_NEGOTIATION_STATE")
+    # With a state file, also save partway through a round, every this many
+    # seconds (0 turns it off): an RV32E round runs for hours.
+    mid_seconds = float(__import__("os").environ.get("PIJL_NEGOTIATION_STATE_SECONDS", "300") or 0)
+    identity = (doc.design, seed, unit, tuple(die), tuple(axes))
+    last_save = __import__("time").monotonic()
+
+    def save(payload):
+        from pathlib import Path
+        destination = Path(checkpoint_path)
+        temporary = destination.with_name(destination.name + ".tmp")
+        with temporary.open("wb") as stream:
+            pickle.dump(payload, stream, protocol=5)
+            stream.flush()
+            __import__("os").fsync(stream.fileno())
+        __import__("os").replace(temporary, destination)
+
     for iteration in range(start_iteration, max_iterations):
-        neutral_retries = 0
-        unplaced_now = set()
+        resumed = mid_round if iteration == start_iteration else None
+        mid_round = None
+        neutral_retries = 0 if resumed is None else resumed["neutral_retries"]
+        unplaced_now = set() if resumed is None else set(resumed["unplaced_now"])
         # Soft copies of the last round's shapes (see _route_once).
         cache.pop("soft_copies", None)
         cache.pop("soft_index", None)
@@ -667,10 +692,15 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
         # later nets must negotiate against the new geometry, not against a
         # stale iteration-start snapshot.  Cost methods exclude the current
         # net, so this is also exact before the first reroute.
-        occupancy = defaultdict(set)
-        for name, values in previous_resources.items():
-            for resource in values:
-                occupancy[resource].add(name)
+        if resumed is not None:
+            # Mid-round: the occupancy as the round left it (nets not yet
+            # reached still hold their round-start resources).
+            occupancy = resumed["occupancy"]
+        else:
+            occupancy = defaultdict(set)
+            for name, values in previous_resources.items():
+                for resource in values:
+                    occupancy[resource].add(name)
         for net in doc.nets:
             item = TrackCosts(occupancy, history, axes, layers, unit, physical_history,
                               present_factor, physical_present)
@@ -680,11 +710,35 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
         # conflict is rebuilt, while clean nets retain their exact geometry.
         # The first iteration necessarily builds every net.  No net ordering
         # or selective conflict suppression is involved.
-        candidates = []
-        resources = {}
-        shapes_by_net = {}
+        candidates = [] if resumed is None else resumed["candidates"]
+        resources = {} if resumed is None else resumed["resources"]
+        shapes_by_net = {} if resumed is None else resumed["shapes_by_net"]
+        done = 0 if resumed is None else resumed["done"]
         net_start = __import__("time").monotonic()
         for net_index, net in enumerate(routed_nets, 1):
+            if net_index <= done:
+                continue
+            if (checkpoint_path and mid_seconds > 0
+                    and __import__("time").monotonic() - last_save >= mid_seconds):
+                # Everything below is as it stands after nets 1..net_index-1;
+                # a resume continues with this net.
+                save({"format": 1, "identity": identity,
+                      "next_iteration": iteration, "history": history,
+                      "report": report, "physical_counts": physical_counts,
+                      "present_factor": present_factor, "previous": previous,
+                      "previous_resources": previous_resources,
+                      "retained_resources": retained_resources,
+                      "previous_routes": previous_routes, "congested": congested,
+                      "mid_round": {"done": net_index - 1, "candidates": candidates,
+                                    "resources": resources,
+                                    "shapes_by_net": shapes_by_net,
+                                    "occupancy": occupancy,
+                                    "unplaced_now": sorted(unplaced_now),
+                                    "neutral_retries": neutral_retries}})
+                last_save = __import__("time").monotonic()
+                if __import__("os").environ.get("PIJL_NEGOTIATION_NET_LEDGER"):
+                    print(f"NEGOTIATION_SAVED iteration={iteration + 1} done={net_index - 1}",
+                          flush=True)
             if iteration and net.name not in congested:
                 chosen = previous_routes[net.name]
                 candidates = [x for x in candidates if x.name != net.name] + [chosen]
@@ -881,14 +935,8 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
             # convergence runner.  Atomic replacement prevents a shell timeout
             # from leaving a partially serialized resume point.
             if checkpoint:
-                from pathlib import Path
-                destination = Path(checkpoint)
-                temporary = destination.with_name(destination.name + ".tmp")
-                with temporary.open("wb") as stream:
-                    pickle.dump(resume_payload, stream, protocol=5)
-                    stream.flush()
-                    __import__("os").fsync(stream.fileno())
-                __import__("os").replace(temporary, destination)
+                save(resume_payload)
+                last_save = __import__("time").monotonic()
     raise RouteError("negotiated congestion did not converge; iterations="
                      + repr(report))
 
