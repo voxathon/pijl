@@ -145,13 +145,61 @@ def _area_growths(box, need: int, horizontal: bool):
     return out
 
 
-def _gap_fills(own: np.ndarray, spacing: int) -> list[tuple[int, int, int, int]]:
+def _span(lo: int, hi: int, a0: int, a1: int, b0: int, b1: int, width: int) -> tuple[int, int]:
+    """``lo``..``hi`` grown to ``width`` about its middle, inside the two
+    rectangles' joint extent ``min(a0, b0)``..``max(a1, b1)``.
+
+    Two rectangles that face each other across a gap over only a sliver of
+    their sides (a via pad beside the corner of another) would otherwise be
+    joined by a fill thinner than the layer's minimum width (GF180 M2.1).
+    """
+    if hi - lo >= width:
+        return lo, hi
+    floor_, ceil_ = min(a0, b0), max(a1, b1)
+    if ceil_ - floor_ <= width:
+        return floor_, ceil_
+    start = (lo + hi - width) // 2
+    start -= start % GRID
+    start = max(floor_, min(start, ceil_ - width))
+    return start, start + width
+
+
+def _gap_fills(own: np.ndarray, spacing: int, width: int = 0) -> list[tuple[int, int, int, int]]:
     """Rectangles that close every gap narrower than ``spacing`` between two
-    of ``own``'s rectangles that face each other across it."""
-    fills = set()
+    of ``own``'s rectangles that face each other across it, each at least
+    ``width`` across (see _gap_fill_options); the first option of each."""
+    return sorted({options[0] for _plain, options in _gap_fill_options(own, spacing, width)})
+
+
+def _gap_fill_options(own: np.ndarray, spacing: int, width: int = 0):
+    """``(plain, options)`` for each gap narrower than ``spacing`` between
+    two of ``own``'s rectangles that face each other across it.
+
+    ``plain`` is the gap itself (a gap already covered by the net's metal
+    needs no fill).  ``options`` are the fills to try in order.  Usually
+    that is the gap alone.  Two rectangles that face each other over less
+    than ``width`` of their sides (a via pad beside the corner of another)
+    joined by that gap would leave a fill, and a corner, thinner than the
+    layer's minimum width (GF180 M2.1, which Magic also reports in the
+    corner beside such a join), so for them the options are, first, the
+    two rectangles' joint bounding box, when both are small (pads), then
+    the gap grown to ``width`` inside their joint extent (see _span).
+    """
+    fills = {}
     if len(own) < 2:
         return []
     bins = _Bins(own)
+    small = 4 * width
+
+    def add(plain, a, b, grown):
+        options = [plain]
+        if width and (plain[2] - plain[0] < width or plain[3] - plain[1] < width) and grown != plain:
+            options = []
+            if max(a[2] - a[0], a[3] - a[1], b[2] - b[0], b[3] - b[1]) <= small:
+                options.append((min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])))
+            options.append(grown)
+        fills.setdefault(plain, tuple(options))
+
     for i in range(len(own)):
         a = own[i]
         # Only rectangles within ``spacing`` north or east of a can face it.
@@ -164,15 +212,21 @@ def _gap_fills(own: np.ndarray, spacing: int) -> list[tuple[int, int, int, int]]
         gap = y0 - a[3]
         sel = np.nonzero((ox1 > ox0) & (gap > 0) & (gap < spacing))[0]
         for j in sel:
-            fills.add((int(ox0[j]), int(a[3]), int(ox1[j]), int(y0[j])))
+            b = tuple(int(v) for v in c[j])
+            lo, hi = _span(int(ox0[j]), int(ox1[j]), int(a[0]), int(a[2]), b[0], b[2], width)
+            add((int(ox0[j]), int(a[3]), int(ox1[j]), b[1]), tuple(int(v) for v in a), b,
+                (lo, int(a[3]), hi, b[1]))
         # b to the right of a, overlapping in y
         oy0 = np.maximum(a[1], y0)
         oy1 = np.minimum(a[3], y1)
         gap = x0 - a[2]
         sel = np.nonzero((oy1 > oy0) & (gap > 0) & (gap < spacing))[0]
         for j in sel:
-            fills.add((int(a[2]), int(oy0[j]), int(x0[j]), int(oy1[j])))
-    return sorted(fills)
+            b = tuple(int(v) for v in c[j])
+            lo, hi = _span(int(oy0[j]), int(oy1[j]), int(a[1]), int(a[3]), b[1], b[3], width)
+            add((int(a[2]), int(oy0[j]), b[0], int(oy1[j])), tuple(int(v) for v in a), b,
+                (int(a[2]), lo, b[0], hi))
+    return sorted(fills.items())
 
 
 def _touching(boxes: np.ndarray, own: np.ndarray) -> np.ndarray:
@@ -378,8 +432,17 @@ def fill_notches(result, pdk, *, passes: int = 3):
                 own = np.vstack([own, np.array(widened, dtype=np.int64)])
             for _ in range(passes):
                 own_bins = _Bins(own)
-                added = [fill for fill in _gap_fills(own, spacing)
-                         if not _covered(fill, own, own_bins) and _clear(fill, foreign, spacing)]
+                added = set()
+                for plain, options in _gap_fill_options(own, spacing, width):
+                    if _covered(plain, own, own_bins):
+                        continue
+                    for fill in options:
+                        if _covered(fill, own, own_bins):
+                            break
+                        if _clear(fill, foreign, spacing):
+                            added.add(fill)
+                            break
+                added = sorted(added)
                 if not added:
                     break
                 patches[name].extend((layer, fill) for fill in added)
