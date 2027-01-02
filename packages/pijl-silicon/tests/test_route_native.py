@@ -1,0 +1,190 @@
+"""The native (C++) A* must return exactly what the Python loop returns.
+
+No PDK is needed: these compare the two loops on random searches and on
+synthetic designs.  They skip when the native search can't be built here
+(no C++ compiler); CI sets PIJL_NATIVE=1 so a failed build fails instead.
+"""
+from __future__ import annotations
+
+from importlib import import_module
+from pathlib import Path
+import random
+import sys
+
+import numpy as np
+import pytest
+
+from pijl_silicon.route import Point, RouteBox, RoutingLayer, ViaGeometry, ViaModels, route
+from pijl_silicon.route import _native, grid
+from pijl_silicon.route.globalroute import Corridor, GCellGrid, Window
+
+sys.path.insert(0, str(Path(__file__).parent))
+from _synthetic_route import placed_def, write_pdk  # noqa: E402
+
+defio = import_module("pijl_silicon.io.def")
+
+
+@pytest.fixture(autouse=True)
+def _native_built(monkeypatch):
+    monkeypatch.delenv("PIJL_NATIVE", raising=False)
+    if not _native.available():
+        pytest.skip(f"native search not built: {_native._ERROR}")
+
+
+LAYERS = (RoutingLayer("m1", 0, "HORIZONTAL", 1.0, 0.0, 0.2, 0.2),
+          RoutingLayer("m2", 1, "VERTICAL", 1.0, 0.0, 0.2, 0.2),
+          RoutingLayer("m3", 2, "HORIZONTAL", 1.0, 0.5, 0.25, 0.25))
+
+
+def _vias():
+    wide = ViaGeometry("V1", "m1", "m2", "v1", (
+        ("m1", (-0.15, -0.1, 0.15, 0.1)), ("v1", (-0.05, -0.05, 0.05, 0.05)),
+        ("m2", (-0.1, -0.15, 0.1, 0.15))))
+    tall = ViaGeometry("V1T", "m1", "m2", "v1", (
+        ("m1", (-0.1, -0.2, 0.1, 0.2)), ("v1", (-0.05, -0.05, 0.05, 0.05)),
+        ("m2", (-0.1, -0.2, 0.1, 0.2))))
+    upper = ViaGeometry("V2", "m2", "m3", "v2", (
+        ("m2", (-0.1, -0.15, 0.1, 0.15)), ("v2", (-0.05, -0.05, 0.05, 0.05)),
+        ("m3", (-0.15, -0.15, 0.15, 0.15))))
+    models = ViaModels()
+    models[(0, 1)] = wide
+    models[(1, 2)] = upper
+    models.variants[(0, 1)] = (wide, tall)
+    models.variants[(1, 2)] = (upper,)
+    return models
+
+
+def _outcome(*args, **kwargs):
+    """The search's answer plus, for every A* run inside it, the number of
+    settled vertices and the popped target's cost: a cost that differs
+    anywhere shows even when the path happens to come out the same."""
+    stats = grid.SEARCH_STATS = []
+    try:
+        path, start, goal = grid.route_access(*args, **kwargs)
+    except ValueError as error:
+        return ("error", str(error), stats)
+    finally:
+        grid.SEARCH_STATS = None
+    return ("path", [(p.layer, p.x, p.y) for p in path],
+            sorted((key, model.name) for key, model in path.via_picks.items()),
+            (start.layer, start.x, start.y), (goal.layer, goal.x, goal.y), stats)
+
+
+def _random_case(rng):
+    die = (0, 0, 9000, 9000)
+    nets = ("a", "b", None)
+
+    def point():
+        layer = rng.randrange(3)
+        x = rng.randrange(10) * 1000
+        y = rng.randrange(10) * 1000 if layer != 2 else rng.randrange(9) * 1000 + 500
+        return Point(layer, x, y)
+
+    starts = [point() for _ in range(rng.randint(1, 3))]
+    targets = [point() for _ in range(rng.randint(1, 3))]
+    blockers = {}
+    soft_costs = {} if rng.random() < 0.5 else None
+    for layer in range(3):
+        shapes = []
+        for _ in range(rng.randint(0, 25)):
+            x, y = rng.randrange(-500, 9500), rng.randrange(-500, 9500)
+            w, h = rng.choice((150, 300, 900, 2500)), rng.choice((150, 300, 900, 2500))
+            soft = rng.random() < 0.3
+            box = RouteBox(x, y, x + w, y + h, rng.choice(nets), layer, soft=soft)
+            shapes.append(box)
+            if soft and soft_costs is not None and rng.random() < 0.8:
+                soft_costs[(layer, box.box)] = rng.choice((1, 50, 2.5, 1000))
+        if rng.random() < 0.3:
+            shapes.append((rng.randrange(9000), rng.randrange(9000),
+                           rng.randrange(9000, 9600), rng.randrange(9000, 9600)))
+        blockers[layer] = shapes
+    access = []
+    for p in (*starts, *targets):
+        r = rng.choice((150, 400, 1200))
+        access.append((p.layer, (p.x - r, p.y - r, p.x + r, p.y + r)))
+    region = None
+    choice = rng.random()
+    if choice < 0.5:
+        cells = rng.randint(3, 10)
+        gcell = GCellGrid(0, 0, 9000, 9000, 1000, 1000, 9, 9,
+                          np.zeros((8, 9)), np.zeros((9, 8)))
+        region = Corridor(gcell, frozenset((rng.randrange(9), rng.randrange(9))
+                                           for _ in range(cells * 6)))
+        if rng.random() < 0.4:
+            region = Window(region, (rng.randrange(0, 4000), rng.randrange(0, 4000),
+                                     rng.randrange(5000, 9000), rng.randrange(5000, 9000)))
+    elif choice < 0.7:
+        region = Window(None, (rng.randrange(0, 4000), rng.randrange(0, 4000),
+                               rng.randrange(5000, 9000), rng.randrange(5000, 9000)))
+    kwargs = dict(net=rng.choice(nets), soft_costs=soft_costs, region=region,
+                  edge_runs=rng.choice((True, "ban", "price")),
+                  max_expansions=rng.choice((None, None, 50, 400, 3000)),
+                  anchors=rng.choice((None, (), starts[:1])),
+                  target_jumps=rng.random() < 0.7)
+    return (starts, targets, LAYERS, _vias(), 1000, die, blockers, access), kwargs
+
+
+@pytest.mark.parametrize("wrong_way", (0.0, 2.0))
+def test_random_searches_match_the_python_loop(monkeypatch, wrong_way):
+    monkeypatch.setattr(grid, "WRONG_WAY_COST", wrong_way)
+    used = []
+    real_search = _native.search
+
+    def counting(**kwargs):
+        found = real_search(**kwargs)
+        used.append(found is not None)
+        return found
+    monkeypatch.setattr(_native, "search", counting)
+    rng = random.Random(1234 + int(wrong_way))
+    kinds = {"path": 0, "error": 0}
+    for _ in range(300):
+        args, kwargs = _random_case(rng)
+        monkeypatch.setenv("PIJL_NATIVE", "0")
+        python = _outcome(*args, **kwargs)
+        monkeypatch.setenv("PIJL_NATIVE", "1")
+        native = _outcome(*args, **kwargs)
+        assert native == python, (args, kwargs)
+        kinds[python[0]] += 1
+    assert any(used)
+    assert kinds["path"] > 50 and kinds["error"] > 20
+
+
+def test_unsupported_calls_fall_back_to_python(monkeypatch):
+    """A track guide (or negotiation) keeps the Python loop."""
+    calls = []
+    monkeypatch.setattr(_native, "search", lambda **kwargs: calls.append(1))
+    start, end = Point(0, 0, 0), Point(0, 3000, 0)
+
+    class Guide:
+        def edge_cost(self, *args):
+            return 0
+    path = grid.route_two(start, end, LAYERS[:1], {}, 1000, (0, 0, 3000, 3000), {})
+    assert path[-1] == end and calls
+    calls.clear()
+    path, _, _ = grid.route_access((start,), (end,), LAYERS[:1], {}, 1000,
+                                   (0, 0, 3000, 3000), {}, guide=Guide())
+    assert path[-1] == end and not calls
+
+
+@pytest.fixture(scope="module")
+def synthetic_pdk(tmp_path_factory):
+    return write_pdk(tmp_path_factory.mktemp("synthetic-pdk-native"))
+
+
+def _without_timings(result):
+    data = result.as_dict()
+    metrics = data.pop("metrics")
+    metrics.pop("phase_seconds", None)
+    if "global_route" in metrics:
+        metrics["global_route"].pop("seconds", None)
+    return data, metrics, defio.dumps(result.document)
+
+
+@pytest.mark.parametrize("seed,global_route", ((1, False), (2, True), (3, True)))
+def test_synthetic_designs_route_identically(synthetic_pdk, monkeypatch, seed, global_route):
+    doc = defio.parse(placed_def(4, 4, seed=seed, max_fanout=3, reach=2))
+    monkeypatch.setenv("PIJL_NATIVE", "0")
+    python = _without_timings(route(doc, synthetic_pdk, global_route=global_route))
+    monkeypatch.setenv("PIJL_NATIVE", "1")
+    native = _without_timings(route(doc, synthetic_pdk, global_route=global_route))
+    assert native == python

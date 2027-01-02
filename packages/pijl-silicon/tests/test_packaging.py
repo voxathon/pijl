@@ -16,6 +16,8 @@ PACKAGE_DATA = {
     PurePosixPath("pijl_silicon/drc/ihp_sg13g2_rules.txt"),
     PurePosixPath("pijl_silicon/drc/sky130_rules.txt"),
     PurePosixPath("pijl_silicon/pdk/pdks.lock"),
+    # source of the native A* (route/_native.py compiles it on first use)
+    PurePosixPath("pijl_silicon/route/_maze.cpp"),
 }
 ARTIFACT_SUFFIXES = {
     ".cdl", ".cir", ".def", ".ext", ".gds", ".json", ".log", ".md",

@@ -14,8 +14,8 @@ returning fabricated success. The package never writes to the PDK installation.
 
 Run outputs, handoffs, logs, layouts, and other evidence belong under
 `evidence/<area>/`, never under `src/pijl_silicon/`. The import package contains
-only Python code and declared runtime package data (the DRC rule decks and PDK
-lock). Historical evidence documents are moved byte-identically; paths recorded
+only Python code and declared runtime package data (the DRC rule decks, the PDK
+lock, and the C++ source of the router's native search). Historical evidence documents are moved byte-identically; paths recorded
 inside them describe their original runs.
 
 The JSON CLI adapters now also expose the merged `place`, `route`, `extract`,
@@ -36,3 +36,10 @@ PDK_ROOT=/opt/pdks PYTHONPATH=packages/pijl-silicon/src:src \
 
 Tests that read installed PDK data or invoke external EDA tools carry the
 `slow` marker. Never deselect a test to manufacture an unfiltered-suite result.
+
+The detailed router's A* search has a native C++ core (`route/_maze.cpp`),
+compiled with the system `g++` (or `$CXX`) the first time a route needs it and
+cached under `~/.cache/pijl-silicon` (`$PIJL_NATIVE_CACHE`). It returns exactly
+what the Python search returns; without a compiler the Python search runs
+unchanged. `PIJL_NATIVE=0` turns it off, `PIJL_NATIVE=1` makes a failed build
+an error, and `python -m pijl_silicon.route._native` builds it ahead of time.
