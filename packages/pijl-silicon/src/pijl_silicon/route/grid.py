@@ -261,6 +261,7 @@ class PickedPath(list):
 EDGE_RUNS = __import__("contextvars").ContextVar("pijl_edge_runs", default="ban")
 EDGE_RUN_COST_PITCHES = 100
 NEGOTIATED_EDGE_RUN_COST_PITCHES = 1
+NATIVE_NEGOTIATE = __import__("os").environ.get("PIJL_NATIVE_NEGOTIATE") == "1"
 
 
 # Extra cost per unit length of wire run against its layer's preferred
@@ -456,26 +457,30 @@ def _route_access_search(starts, targets, layers, vias, unit, die, blockers, acc
         # non-soft blockers, not through ``_cache["blockers"]``.  Index those
         # too: without them every negotiated search ignored fixed geometry and
         # only the final emitted-geometry gate caught the shorts.
-        hard = {layer: [obstacle for obstacle in blockers.get(layer, ())
-                        if not getattr(obstacle, "soft", False)]
-                for layer in coords}
-        if any(hard.values()):
-            work_indices = _cache.setdefault("work", {}).setdefault("hard_indices", {})
-            entry = work_indices.get(id(blockers))
-            if entry is None or entry[0] is not blockers:
-                entry = (blockers, {
-                    layer: _ObstacleIndex([o for _, o in obstacle_indices[layer]._items]
-                                          + hard[layer])
-                    for layer in coords})
-                work_indices[id(blockers)] = entry
-            obstacle_indices = entry[1]
-        dynamic_indices = {
-            layer: _ObstacleIndex([
+        # Built per layer on first use (lazily, as in the uncached case): a
+        # search that runs in C++ (PIJL_NATIVE_NEGOTIATE) never needs them,
+        # and on a whole chip each one indexes hundreds of thousands of
+        # shapes.  The Python loop builds exactly the same indices as before.
+        static_indices = obstacle_indices
+
+        def hard_of(layer):
+            return [obstacle for obstacle in blockers.get(layer, ())
+                    if not getattr(obstacle, "soft", False)]
+
+        work_indices = _cache.setdefault("work", {}).setdefault("hard_indices", {})
+        entry = work_indices.get(id(blockers))
+        if entry is None or entry[0] is not blockers:
+            entry = (blockers, _LazyIndices(
+                lambda layer: _ObstacleIndex(
+                    [o for _, o in static_indices[layer]._items] + hard_of(layer)),
+                coords))
+            work_indices[id(blockers)] = entry
+        obstacle_indices = entry[1]
+        dynamic_indices = _LazyIndices(
+            lambda layer: _ObstacleIndex([
                 obstacle for obstacle in blockers.get(layer, ())
-                if getattr(obstacle, "soft", False)
-            ])
-            for layer in coords
-        }
+                if getattr(obstacle, "soft", False)]),
+            coords)
     # Cache only static geometry queries, including terminal exemptions.
     # Path-dependent prior via pads are deliberately checked separately.
     static_clear_cache = {} if _cache is None else _cache.setdefault("clear", {})
@@ -569,6 +574,8 @@ def _route_access_search(starts, targets, layers, vias, unit, die, blockers, acc
                 if any(raw == own_box and overlap(raw, geometry)
                        for own_box in own_static):
                     continue
+                if raw == tuple(geometry):
+                    continue  # a stacked via's shared pad (see below)
                 if any(overlap(part, other) for part in parts):
                     return None
             return penalty
@@ -615,6 +622,11 @@ def _route_access_search(starts, targets, layers, vias, unit, die, blockers, acc
                      raw[2] + clearance, raw[3] + clearance)
             if any(raw == own_box and overlap(raw, geometry)
                    for own_box in own_static):
+                continue
+            if raw == tuple(geometry):
+                # A stacked via: this pad is the very pad the path's via
+                # below (or above) already put here, so the two are one
+                # shape and cannot break spacing with each other.
                 continue
             if any(overlap(part, other) for part in parts):
                 return None
@@ -804,6 +816,8 @@ def _route_access_search(starts, targets, layers, vias, unit, die, blockers, acc
                      raw[2] + clearance, raw[3] + clearance)
             if any(raw == own_box and overlap(raw, geometry) for own_box in own):
                 continue
+            if raw == tuple(geometry):
+                continue  # a stacked via's shared pad (see clear_on_layer)
             if any(overlap(part, other) for part in parts):
                 return None
         return 0
@@ -869,11 +883,7 @@ def _route_access_search(starts, targets, layers, vias, unit, die, blockers, acc
                            for name, r in model.rectangles)}
 
     def via_clear(a, b, prior_vias=()):
-        """Penalty of the first via master that fits here, else None.
-
-        The pair's default master is tried first; another single-cut
-        master (e.g. GF180's Via1_VV) only where the default does not fit.
-        """
+        """Penalty of the via master chosen here (see via_choice), else None."""
         chosen = via_choice(a, b, prior_vias)
         return None if chosen is None else chosen[0]
 
@@ -886,6 +896,16 @@ def _route_access_search(starts, targets, layers, vias, unit, die, blockers, acc
         if len(masters) == 1:
             penalty = via_model_clear(default, a, b, prior_vias)
             return None if penalty is None else (penalty, default)
+        # The cheapest master that fits, the pair's default winning ties.
+        # Without routed (soft) shapes to pay for, every master's price is
+        # zero, the default's stays zero and each other one costs the
+        # variant surcharge: that is the default wherever it fits, else the
+        # first other master that fits.  With them, a master whose pads miss
+        # a neighbour's wire (GF180's Via1_HV, whose metal 2 pad runs along
+        # the track, beside a wire on the next track) can beat a default
+        # that fits only by paying for the conflict: otherwise negotiation
+        # can never move a via off a spacing conflict its own pad makes.
+        best = None
         for model in masters:
             if model is not default and wires and model.name in tall_masters \
                     and splits(model, a, wires):
@@ -907,8 +927,11 @@ def _route_access_search(starts, targets, layers, vias, unit, die, blockers, acc
                     # default site a little further on when there is one.
                     penalty += _VARIANT_COST * round(max(
                         layers[a[0]].pitch, layers[b[0]].pitch) * unit)
-                return penalty, model
-        return None
+                if best is None or penalty < best[0]:
+                    best = (penalty, model)
+                if penalty == 0:
+                    break
+        return best
 
     def splits(candidate, at, wires):
         """Would these same-net wire boxes split ``candidate``'s pad at via
@@ -991,13 +1014,33 @@ def _route_access_search(starts, targets, layers, vias, unit, die, blockers, acc
                 return candidate
         return model
 
+    endpoints = {tuple(p) for p in (*starts, *targets)}
+
+    def pin_landing(model, layer, a):
+        """A via off ``layer``'s tracks is legal at one of this search's own
+        pin access points when every pad it puts on ``layer`` lies wholly on
+        one of the net's access rectangles there (see geometry.pin_access)."""
+        from . import geometry
+        if not geometry.OFFGRID_PIN_VIAS or (layer, a[1], a[2]) not in endpoints:
+            return False
+        pads = [rect for name, rect in model.rectangles if by_name.get(name.lower()) == layer]
+        if not pads:
+            return False
+        for x0, y0, x1, y1 in pads:
+            g = (a[1] + round(x0 * unit), a[2] + round(y0 * unit),
+                 a[1] + round(x1 * unit), a[2] + round(y1 * unit))
+            if not any(l == layer and box[0] <= g[0] and box[1] <= g[1]
+                       and g[2] <= box[2] and g[3] <= box[3] for l, box in access):
+                return False
+        return True
+
     def via_model_clear(model, a, b, prior_vias):
         penalty = 0
         for layer in (layers[a[0]], layers[b[0]]):
             step = round(layer.pitch * unit)
             base = round(layer.offset * unit)
             coordinate = a[1] if layer.direction == "VERTICAL" else a[2]
-            if (coordinate - base) % step:
+            if (coordinate - base) % step and not pin_landing(model, layer.index, a):
                 return None
         for name, rect in model.rectangles:
             if name.lower() not in by_name:
@@ -1113,7 +1156,12 @@ def _route_access_search(starts, targets, layers, vias, unit, die, blockers, acc
                 Point(*start), Point(*goal))
 
 
-    if _cache is None and not negotiated and guide is None:
+    # PIJL_NATIVE_NEGOTIATE=1 runs negotiated searches in C++ too, pricing
+    # each routed shape they come near (TrackCosts.native_obstacle_cost).
+    native_negotiated = (negotiated and NATIVE_NEGOTIATE
+                         and hasattr(soft_costs, "native_obstacle_cost")
+                         and not (_cache or {}).get("blockers"))
+    if (native_negotiated or (_cache is None and not negotiated)) and guide is None:
         from . import _native
         found = _native.search(
             starts=starts, targets=targets, anchor_points=anchor_points,
@@ -1121,7 +1169,9 @@ def _route_access_search(starts, targets, layers, vias, unit, die, blockers, acc
             ys=coords[layers[0].index][1], layers=layers, vias=vias, unit=unit, die=die,
             blockers=blockers, access=access, net=net, soft_costs=soft_costs,
             region=region, max_expansions=max_expansions, edge_runs=edge_runs,
-            wrong_way=WRONG_WAY_COST, edge_price_pitches=EDGE_RUN_COST_PITCHES,
+            wrong_way=WRONG_WAY_COST,
+            edge_price_pitches=(NEGOTIATED_EDGE_RUN_COST_PITCHES if negotiated
+                                else EDGE_RUN_COST_PITCHES),
             variant_cost=_VARIANT_COST, by_name=by_name)
         if found is not None:
             status, chain, snapshot, native = found

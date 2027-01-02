@@ -117,6 +117,13 @@ struct LayerItems {
     i64 gx0 = 0, gy0 = 0;
     i64 gnx = 0, gny = 0;
     std::vector<int> start, items, huge;
+    // Items too big for the fine grid (long wires and straps) go into a
+    // coarse grid 16x the cell, and only what is too big for that too into
+    // ``huge``.  A plain list of every long wire was scanned on every query
+    // (most of a negotiated RV32E search).
+    double ccell = 1;
+    i64 cnx = 0, cny = 0;
+    std::vector<int> cstart, citems;
     mutable std::vector<int> stamp;
     mutable int epoch = 0;
 
@@ -150,6 +157,37 @@ struct LayerItems {
             for (i64 x = cx0; x <= cx1; ++x)
                 for (i64 y = cy0; y <= cy1; ++y) counts[x * gny + y + 1]++;
         }
+        {
+            // coarse grid for the items too big for the fine one
+            i64 cc = c * 16;
+            cnx = (bx1 - bx0) / cc + 1; cny = (by1 - by0) / cc + 1;
+            ccell = (double)cc;
+            std::vector<int> big;
+            big.swap(huge);
+            std::vector<int> ccounts(cnx * cny + 1, 0);
+            std::vector<char> coarse(n, 0);
+            for (int i : big) {
+                const i64* b = tr + 4 * i;
+                i64 x0 = (b[0] - gx0) / cc, x1 = (b[2] - gx0) / cc;
+                i64 y0 = (b[1] - gy0) / cc, y1 = (b[3] - gy0) / cc;
+                if ((x1 - x0 + 1) * (y1 - y0 + 1) > 64) { huge.push_back(i); continue; }
+                coarse[i] = 1;
+                for (i64 x = x0; x <= x1; ++x)
+                    for (i64 y = y0; y <= y1; ++y) ccounts[x * cny + y + 1]++;
+            }
+            for (size_t k = 1; k < ccounts.size(); ++k) ccounts[k] += ccounts[k - 1];
+            cstart = ccounts;
+            citems.assign(ccounts.back(), 0);
+            std::vector<int> cfill(ccounts.begin(), ccounts.end() - 1);
+            for (int i : big) {
+                if (!coarse[i]) continue;
+                const i64* b = tr + 4 * i;
+                i64 x0 = (b[0] - gx0) / cc, x1 = (b[2] - gx0) / cc;
+                i64 y0 = (b[1] - gy0) / cc, y1 = (b[3] - gy0) / cc;
+                for (i64 x = x0; x <= x1; ++x)
+                    for (i64 y = y0; y <= y1; ++y) citems[cfill[x * cny + y]++] = i;
+            }
+        }
         for (size_t k = 1; k < counts.size(); ++k) counts[k] += counts[k - 1];
         start = counts;
         items.assign(counts.back(), 0);
@@ -176,6 +214,22 @@ struct LayerItems {
                 out.push_back(i);
         };
         for (int i : huge) keep(i);
+        if (!citems.empty()) {
+            i64 x0 = (i64)std::floor((lo - (double)gx0) / ccell), x1 = (i64)std::floor((hi - (double)gx0) / ccell);
+            i64 y0 = (i64)std::floor((ylo - (double)gy0) / ccell), y1 = (i64)std::floor((yhi - (double)gy0) / ccell);
+            x0 = std::max<i64>(x0, 0); y0 = std::max<i64>(y0, 0);
+            x1 = std::min<i64>(x1, cnx - 1); y1 = std::min<i64>(y1, cny - 1);
+            for (i64 x = x0; x <= x1; ++x)
+                for (i64 y = y0; y <= y1; ++y) {
+                    i64 id = x * cny + y;
+                    for (int k = cstart[id]; k < cstart[id + 1]; ++k) {
+                        int i = citems[k];
+                        if (stamp[i] == epoch) continue;
+                        stamp[i] = epoch;
+                        keep(i);
+                    }
+                }
+        }
         i64 cx0 = (i64)std::floor((lo - (double)gx0) / cell), cx1 = (i64)std::floor((hi - (double)gx0) / cell);
         i64 cy0 = (i64)std::floor((ylo - (double)gy0) / cell), cy1 = (i64)std::floor((yhi - (double)gy0) / cell);
         cx0 = std::max<i64>(cx0, 0); cy0 = std::max<i64>(cy0, 0);
@@ -469,6 +523,9 @@ struct Search {
             for (const Box& ob : own)
                 if (same_box(pn.box, ob) && overlap(pn.box, g)) { skip = true; break; }
             if (skip) continue;
+            // grid.py: a stacked via's pad on the shared layer is the very
+            // pad the path's via below (or above) already put here.
+            if (same_box(pn.box, g)) continue;
             for (const Box& part : parts)
                 if (overlap(part, other)) return false;
         }
@@ -521,10 +578,40 @@ struct Search {
     }
 
     // via_model_clear(model, a=(al, x, y), b=(bl, x, y), prior)
+    // grid.py pin_landing: an off-track via only at one of this search's
+    // own access points, with every pad on that layer on an access rectangle.
+    bool offgrid_pins = false;  // PIJL_OFFGRID_PIN_VIAS
+    bool pin_landing(int m, i64 l, i64 x, i64 y) const {
+        if (!offgrid_pins) return false;
+        bool found = false;
+        for (size_t i = 0; i + 2 < starts.size() && !found; i += 3)
+            found = starts[i] == l && starts[i + 1] == x && starts[i + 2] == y;
+        for (size_t i = 0; i + 2 < targets.size() && !found; i += 3)
+            found = targets[i] == l && targets[i + 1] == x && targets[i + 2] == y;
+        if (!found) return false;
+        const Model& mo = models[m];
+        bool any_pad = false;
+        for (size_t k = 0; k < mo.pad_layer.size(); ++k) {
+            if (mo.pad_layer[k] != l) continue;
+            any_pad = true;
+            const i64* o = &mo.pad_off[4 * k];
+            double gx0 = (double)(x + o[0]), gy0 = (double)(y + o[1]);
+            double gx1 = (double)(x + o[2]), gy1 = (double)(y + o[3]);
+            bool inside = false;
+            for (int i = 0; i < n_access && !inside; ++i) {
+                if (access_layer[i] != l) continue;
+                const double* r = access_rect + 4 * i;
+                inside = r[0] <= gx0 && r[1] <= gy0 && gx1 <= r[2] && gy1 <= r[3];
+            }
+            if (!inside) return false;
+        }
+        return any_pad;
+    }
+
     bool via_model_clear(int m, i64 ak, i64 al, i64 x, i64 y, i64 bk, i64 bl, int prior, double& penalty) {
         for (i64 l : {al, bl}) {
             i64 coordinate = horizontal[l] ? y : x;
-            if ((coordinate - base[l]) % step[l] != 0) return false;
+            if ((coordinate - base[l]) % step[l] != 0 && !pin_landing(m, l, x, y)) return false;
         }
         const Model& mo = models[m];
         double total = 0;
@@ -575,15 +662,20 @@ struct Search {
             penalty = pen;
             return def;
         }
+        // grid.py via_choice: the cheapest master that fits, the default
+        // (first) winning ties; a zero price cannot be beaten.
+        int best = -1;
+        double best_pen = 0;
         for (int m : masters) {
             if (m != def && has_wire && models[m].tall_master && splits(m, x, y, (int)pl, wire)) continue;
             double pen;
             if (!via_model_clear(m, pk, pl, x, y, qk, ql, prior, pen)) continue;
             if (m != def) pen += pair_variant_extra[lower];
-            penalty = pen;
-            return m;
+            if (best < 0 || pen < best_pen) { best = m; best_pen = pen; }
+            if (pen == 0) break;
         }
-        return -1;
+        if (best >= 0) penalty = best_pen;
+        return best;
     }
 
     bool fragile_split(int head, i64 layer, const Box& w) const {
@@ -782,7 +874,8 @@ extern "C" {
 
 // hdr (int64): nl, nx, ny, lo_x, lo_y, hi_x, hi_y, edge_mode, max_exp,
 //   n_starts, n_targets, n_anchors, n_terms, n_access, n_models,
-//   n_region_boxes, has_corridor, cg_x0, cg_y0, cg_gx, cg_gy, cg_nx, cg_ny
+//   n_region_boxes, has_corridor, cg_x0, cg_y0, cg_gx, cg_gy, cg_nx, cg_ny,
+//   offgrid_pins (PIJL_OFFGRID_PIN_VIAS)
 // dhdr (double): wrong_way, edge_price_pitches
 // layer_i (int64, 6 per layer): horizontal, clear, via_cost, pitch_dbu, step, base
 // layer_d (double, 1 per layer): half
@@ -817,6 +910,7 @@ void* pijl_maze_search(const int64_t* hdr, const double* dhdr, const int64_t* xs
     s->has_corridor = hdr[k++] != 0;
     s->cg_x0 = hdr[k++]; s->cg_y0 = hdr[k++]; s->cg_gx = hdr[k++]; s->cg_gy = hdr[k++];
     s->cg_nx = hdr[k++]; s->cg_ny = hdr[k++];
+    s->offgrid_pins = hdr[k++] != 0;
     s->wrong_way = dhdr[0];
     s->edge_price_pitches = dhdr[1];
     s->xs = xs;

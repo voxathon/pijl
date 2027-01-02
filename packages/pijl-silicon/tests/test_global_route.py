@@ -596,3 +596,44 @@ def test_corridor_tree_joins_never_add_unchecked_wires(synthetic_pdk):
     result = route_pkg.route(doc, synthetic_pdk, global_route=True)
     assert result.metrics["routed_nets"] == len(doc.nets)
     assert _foreign_centreline_touches(result) == 0
+
+
+def test_a_route_stopped_midway_resumes_from_its_checkpoint_to_the_same_result(
+        synthetic_pdk, monkeypatch, tmp_path):
+    from pijl_silicon import route as route_pkg
+    # The rip-up case above, so the checkpoint carries repair state too.
+    monkeypatch.setenv("PIJL_CORRIDOR_ORDER", "legacy")
+    monkeypatch.setenv("PIJL_PIN_GUARDS", "0")
+    doc = defio.parse(placed_def(14, 14, seed=1, max_fanout=2, reach=2))
+    whole = route_pkg._route_hard(doc, synthetic_pdk, global_route=True)
+    assert whole.metrics["rip_up"]["events"] >= 1
+
+    checkpoint = tmp_path / "route.pkl"
+    monkeypatch.setenv("PIJL_ROUTE_CHECKPOINT", str(checkpoint))
+    monkeypatch.setenv("PIJL_ROUTE_CHECKPOINT_SECONDS", "0")
+    real = route_pkg._replace_net
+    calls = []
+
+    class Stop(Exception):
+        pass
+
+    def stop_after_some_nets(*args, **kwargs):
+        calls.append(1)
+        if len(calls) > len(doc.nets) // 2:
+            raise Stop()
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(route_pkg, "_replace_net", stop_after_some_nets)
+    with pytest.raises(Stop):
+        route_pkg._route_hard(doc, synthetic_pdk, global_route=True)
+    assert checkpoint.exists()
+    monkeypatch.setattr(route_pkg, "_replace_net", real)
+    resumed = route_pkg._route_hard(doc, synthetic_pdk, global_route=True)
+    assert [(n.name, n.points, n.vias) for n in resumed.nets] == \
+        [(n.name, n.points, n.vias) for n in whole.nets]
+    assert resumed.metrics["rip_up"] == whole.metrics["rip_up"]
+
+    # A checkpoint of another net set is refused, not silently mixed in.
+    other = defio.parse(placed_def(4, 4, seed=1, max_fanout=2, reach=2))
+    with pytest.raises(route_pkg.RouteError, match="another design"):
+        route_pkg._route_hard(other, synthetic_pdk, global_route=True)

@@ -1098,10 +1098,15 @@ def test_real_gf180_half_adder_fs_supply_rails_follow_lef_def_mx():
     assert all(box != (1120, 15080, 14560, 16280) for box in xor_vss)
 
 
-def test_ihp_nand2_seed23_has_in_die_via_access_and_routes():
-    """An IHP boundary terminal needs more than a legal zero-area DEF point."""
+def test_ihp_nand2_seed23_has_in_die_via_access_and_routes(monkeypatch):
+    """An IHP boundary terminal needs more than a legal zero-area DEF point.
+
+    With pins between tracks kept wire-only (PIJL_OFFGRID_PIN_VIAS=0) the
+    route takes 6 vias.  With vias onto such pins, the default since GF180's
+    flip-flop CLK needed them, two of those detours go and it takes 4.
+    """
     import json
-    from pijl_silicon.route import _layer_models, _via_models, route
+    from pijl_silicon.route import _layer_models, _via_models, geometry, route
 
     pdk = load("ihp-sg13g2")
     source = ROOT / "designs/nand2/v3/ihp-sg13g2.json"
@@ -1124,10 +1129,12 @@ def test_ihp_nand2_seed23_has_in_die_via_access_and_routes():
             assert x0 <= box[0] < box[2] <= x1
             assert y0 <= box[1] < box[3] <= y1
 
-    result = route(placed.def_document(), pdk, seed=23)
-    assert result.metrics["routed_nets"] == 5
-    assert result.metrics["unrouted_nets"] == 0
-    assert result.metrics["via_count"] == 6
+    for offgrid, via_count in ((False, 6), (True, 4)):
+        monkeypatch.setattr(geometry, "OFFGRID_PIN_VIAS", offgrid)
+        result = route(placed.def_document(), pdk, seed=23)
+        assert result.metrics["routed_nets"] == 5
+        assert result.metrics["unrouted_nets"] == 0
+        assert result.metrics["via_count"] == via_count
 
 
 @pytest.mark.parametrize("pdk_name,version,expected_extra_rows", [

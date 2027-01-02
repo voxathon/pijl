@@ -348,29 +348,54 @@ def test_gf180_physical_pin_graph_preserves_real_supply_and_well_geometry():
     assert all("points" not in row and "connections" not in row for row in emitted)
 
 
-def test_pin_without_track_has_offgrid_entry_but_no_offgrid_via():
-    """sky130 li1 pins between tracks get a wire-only electrical entry."""
-    from pijl_silicon.route import ViaGeometry
+def test_pin_without_track_gets_a_via_only_where_its_pad_lands_on_the_pin(monkeypatch):
+    """sky130 li1 pins between tracks keep their wire-only entry at the centre,
+    and also get via sites on the centre line at met1 tracks.  A via there is
+    off li1's tracks, so its li1 pad must lie wholly on the pin; every other
+    via stays on both layers' tracks.  PIJL_OFFGRID_PIN_VIAS=0 restores the
+    wire-only rule (this test pinned that rule before vias onto such pins were
+    allowed by default, for GF180's flip-flop CLK)."""
+    from pijl_silicon.route import ViaGeometry, geometry
     from pijl_silicon.route.geometry import pin_access
-    from pijl_silicon.route.grid import route_two
+    from pijl_silicon.route.grid import route_access
     li1 = RoutingLayer("li1", 0, "VERTICAL", .46, .23, .17, .17)
     met1 = RoutingLayer("met1", 1, "HORIZONTAL", .34, .17, .14, .14)
-    access = pin_access(((0, (640, 2150, 1300, 2630)),), (li1, met1), 2000, Point)
-    assert access[0].point == Point(0, 970, 2390)
+    pin = (640, 2150, 1300, 2630)
     via = ViaGeometry("mcon", "li1", "met1", "mcon_cut", (
         ("li1", (-.085, -.085, .085, .085)),
         ("met1", (-.085, -.085, .085, .085)),
         ("mcon_cut", (-.06, -.06, .06, .06)),
     ))
-    path = route_two(access[0].point, Point(1, 1380, 1190),
-                     (li1, met1), {(0, 1): via}, 2000,
-                     (0, 0, 4600, 5440), {}, [(0, access[0].box)])
-    assert path[0] == access[0].point
-    assert path[-1] == Point(1, 1380, 1190)
+    target = Point(1, 1380, 1190)
+
+    def run():
+        access = pin_access(((0, pin),), (li1, met1), 2000, Point)
+        path, _, _ = route_access([a.point for a in access], [target], (li1, met1),
+                                  {(0, 1): via}, 2000, (0, 0, 4600, 5440), {},
+                                  [(0, access[0].box)])
+        return access, list(path)
+
+    monkeypatch.setattr(geometry, "OFFGRID_PIN_VIAS", False)
+    access, path = run()
+    assert [a.point for a in access] == [Point(0, 970, 2390)]
+    assert path[0] == access[0].point and path[-1] == target
     for a, b in zip(path, path[1:]):
         if a.layer != b.layer:
             assert (a.x - 460) % 920 == 0
             assert (a.y - 340) % 680 == 0
+
+    monkeypatch.setattr(geometry, "OFFGRID_PIN_VIAS", True)
+    access, path = run()
+    assert Point(0, 970, 2390) in [a.point for a in access]
+    assert Point(0, 970, 2380) in [a.point for a in access]
+    assert path[0] in [a.point for a in access] and path[-1] == target
+    for a, b in zip(path, path[1:]):
+        if a.layer != b.layer:
+            assert (a.y - 340) % 680 == 0
+            if (a.x - 460) % 920:
+                lo, hi = a.x - 170, a.x + 170
+                assert pin[0] <= lo and hi <= pin[2]
+                assert pin[1] <= a.y - 170 and a.y + 170 <= pin[3]
 
 
 @slow
