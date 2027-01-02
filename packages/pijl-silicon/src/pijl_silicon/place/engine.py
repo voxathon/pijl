@@ -1767,7 +1767,8 @@ def _analytic(initial: Placement, pdk, expanded, *, seed: int,
 def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
           iterations: int | None = None, placer: str | None = None,
           analytic_options: dict | None = None, well_taps: bool | None = None,
-          fillers: bool | None = None, **optimizer_options) -> Placement:
+          fillers: bool | None = None, fanout: int | None = None,
+          **optimizer_options) -> Placement:
     """Place ``netlist``.
 
     ``placer`` is ``"analytic"`` (the default: B2B quadratic global
@@ -1778,6 +1779,11 @@ def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
 
     ``well_taps`` (default: on when ``PIJL_WELL_TAPS=1``) adds the library's
     well-tap cells after placement; see :func:`_insert_well_taps`.
+    ``fanout`` (default: ``PIJL_FANOUT``, else off) places as usual, splits
+    every net with more loads than that into a buffer tree grouped by that
+    placement, and adds the buffers to free sites beside their groups
+    (:mod:`.fanout`); the result's ``source_netlist`` is the buffered
+    netlist.
     ``fillers`` (default: on when ``PIJL_FILLERS=1``) then fills the gaps
     between the cells of each row with filler cells; it applies only with
     well taps on.  See :func:`_insert_fillers`.
@@ -1795,6 +1801,46 @@ def place(pdk, netlist: dict, *, seed: int = 0, utilization: float = 0.7,
         if fillers:
             placed = _insert_fillers(placed, pdk)
         return placed
+
+    if fanout is None:
+        fanout = int(os.environ.get("PIJL_FANOUT") or 0)
+    if fanout:
+        from .fanout import insert_buffers
+        first = place(pdk, netlist, seed=seed, utilization=utilization, iterations=iterations,
+                      placer=placer, analytic_options=analytic_options, well_taps=False,
+                      fillers=False, fanout=0, **optimizer_options)
+        if first is None:
+            return None
+        from .fanout import buffer_fanout, strip_buffers
+        # The first placement ignored the big nets (the analytic placer
+        # skips nets above max_degree), so their loads sit anywhere.  Place
+        # once more with a first buffering, which pulls each group together,
+        # then regroup by that placement and put the final buffers in free
+        # sites beside their groups, every other cell staying put.  A core
+        # with too little free room for them (a tiny design given a tiny
+        # limit) keeps the second placement and its buffers instead.
+        draft, _ = buffer_fanout(netlist, first, fanout, pdk)
+        second = place(pdk, draft, seed=seed, utilization=utilization,
+                       iterations=iterations, placer=placer,
+                       analytic_options=analytic_options, well_taps=False,
+                       fillers=False, fanout=0, **optimizer_options)
+        try:
+            result, buffered, stats = insert_buffers(
+                strip_buffers(second, pdk, netlist), pdk, netlist, fanout)
+        except ValueError as error:
+            if "no row has room" not in str(error):
+                raise
+            buffered, stats = buffer_fanout(netlist, first, fanout, pdk)
+            stats = {**stats, "placed_afresh": True}
+            result = second
+        result = _repair_port_escapes(result, pdk)
+        if well_taps:
+            result = _repair_port_escapes(_insert_well_taps(result, pdk), pdk)
+            if fillers:
+                result = _insert_fillers(result, pdk)
+        result.metrics["fanout"] = stats
+        result.source_netlist = buffered
+        return result
 
     placer = placer or os.environ.get("PIJL_PLACER") or "analytic"
     if placer not in {"anneal", "analytic"}:
