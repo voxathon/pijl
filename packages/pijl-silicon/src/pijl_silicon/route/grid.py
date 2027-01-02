@@ -574,6 +574,8 @@ def _route_access_search(starts, targets, layers, vias, unit, die, blockers, acc
                 if any(raw == own_box and overlap(raw, geometry)
                        for own_box in own_static):
                     continue
+                if raw == tuple(geometry):
+                    continue  # a stacked via's shared pad (see below)
                 if any(overlap(part, other) for part in parts):
                     return None
             return penalty
@@ -620,6 +622,11 @@ def _route_access_search(starts, targets, layers, vias, unit, die, blockers, acc
                      raw[2] + clearance, raw[3] + clearance)
             if any(raw == own_box and overlap(raw, geometry)
                    for own_box in own_static):
+                continue
+            if raw == tuple(geometry):
+                # A stacked via: this pad is the very pad the path's via
+                # below (or above) already put here, so the two are one
+                # shape and cannot break spacing with each other.
                 continue
             if any(overlap(part, other) for part in parts):
                 return None
@@ -809,6 +816,8 @@ def _route_access_search(starts, targets, layers, vias, unit, die, blockers, acc
                      raw[2] + clearance, raw[3] + clearance)
             if any(raw == own_box and overlap(raw, geometry) for own_box in own):
                 continue
+            if raw == tuple(geometry):
+                continue  # a stacked via's shared pad (see clear_on_layer)
             if any(overlap(part, other) for part in parts):
                 return None
         return 0

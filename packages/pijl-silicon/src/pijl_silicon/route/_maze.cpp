@@ -523,6 +523,9 @@ struct Search {
             for (const Box& ob : own)
                 if (same_box(pn.box, ob) && overlap(pn.box, g)) { skip = true; break; }
             if (skip) continue;
+            // grid.py: a stacked via's pad on the shared layer is the very
+            // pad the path's via below (or above) already put here.
+            if (same_box(pn.box, g)) continue;
             for (const Box& part : parts)
                 if (overlap(part, other)) return false;
         }
