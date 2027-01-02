@@ -502,10 +502,22 @@ def test_route_access_retries_a_failed_search_from_the_targets(monkeypatch):
     assert path.via_picks == {(0, 900, 0): "via"}
     assert (source, target) == (Point(0, 0, 0), Point(0, 900, 0))
     assert [c[:2] for c in calls] == [(((0, 0, 0),), ((0, 900, 0),)), (((0, 900, 0),), ((0, 0, 0),))]
-    # A budgeted probe is a deliberate give-up: no retry.
+    # A budgeted search that ran out of states retries with the same budget.
+    calls.clear()
+    path, source, target = grid.route_access([(0, 0, 0)], [(0, 900, 0)], [], {}, 2000,
+                                             (0, 0, 1000, 1000), {}, max_expansions=10)
+    assert list(path)[0] == Point(0, 0, 0) and list(path)[-1] == Point(0, 900, 0)
+    assert [c[2] for c in calls] == [10, 10]
+
+    # A search that ran out of budget is a deliberate give-up: no retry.
+    def out_of_budget(starts, targets, *args, **kwargs):
+        calls.append((tuple(starts), tuple(targets), kwargs.get("max_expansions")))
+        raise ValueError("search budget of 10 expansions exhausted")
+
+    monkeypatch.setattr(grid, "_route_access_search", out_of_budget)
     calls.clear()
     import pytest
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="budget"):
         grid.route_access([(0, 0, 0)], [(0, 900, 0)], [], {}, 2000, (0, 0, 1000, 1000), {},
                           max_expansions=10)
     assert len(calls) == 1
