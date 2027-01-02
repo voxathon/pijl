@@ -11,6 +11,69 @@ from dataclasses import dataclass
 import numpy as np
 
 
+class _BoxIndex:
+    """Exact rectangle-overlap candidates for a fixed set of boxes.
+
+    A plain scan compares every box on the layer with each query, which on a
+    whole chip is about a hundred thousand boxes per searched edge.  Here the
+    boxes are filed in levels of square buckets, each level four times wider
+    than the one before: a box goes to the first level whose bucket is at
+    least its size, under the bucket of its lower-left corner.  A query reads
+    only the buckets it can reach on each level (or all of a level's boxes
+    when that would be more buckets than ``_MAX_BUCKETS``).  Callers still
+    apply the exact comparisons to the candidates, so results equal the full
+    scan.
+    """
+
+    _MAX_BUCKETS = 64
+
+    def __init__(self, x0, y0, x1, y1):
+        self.count = len(x0)
+        self.levels = []
+        if not self.count:
+            return
+        size = np.maximum(x1 - x0, y1 - y0)
+        step = int(max(1, 2 * np.percentile(size, 50)))
+        left = np.arange(self.count)
+        while len(left):
+            fits = size[left] <= step
+            here = left[fits]
+            left = left[~fits]
+            if len(here):
+                self.levels.append((step, here, self._buckets(here, x0, y0, step)))
+            step *= 4
+
+    @staticmethod
+    def _buckets(members, x0, y0, step):
+        bx = x0[members] // step
+        by = y0[members] // step
+        order = np.lexsort((by, bx))
+        members, bx, by = members[order], bx[order], by[order]
+        change = np.nonzero((bx[1:] != bx[:-1]) | (by[1:] != by[:-1]))[0] + 1
+        starts = [0, *change.tolist()]
+        ends = [*change.tolist(), len(members)]
+        return {(int(bx[a]), int(by[a])): members[a:b] for a, b in zip(starts, ends)}
+
+    def candidates(self, qx0, qy0, qx1, qy1):
+        """Indices of every box with x1 > qx0, x0 < qx1, y1 > qy0, y0 < qy1."""
+        parts = []
+        for step, members, buckets in self.levels:
+            bx0, bx1 = int((qx0 - step) // step), int(qx1 // step)
+            by0, by1 = int((qy0 - step) // step), int(qy1 // step)
+            if (bx1 - bx0 + 1) * (by1 - by0 + 1) > min(self._MAX_BUCKETS, len(buckets)):
+                parts.append(members)
+                continue
+            get = buckets.get
+            for bx in range(bx0, bx1 + 1):
+                for by in range(by0, by1 + 1):
+                    found = get((bx, by))
+                    if found is not None:
+                        parts.append(found)
+        if not parts:
+            return np.zeros(0, dtype=np.int64)
+        return parts[0] if len(parts) == 1 else np.concatenate(parts)
+
+
 @dataclass(frozen=True, slots=True)
 class _HistoryEntry:
     key: tuple
@@ -46,17 +109,21 @@ class PhysicalHistory:
             for index in {key[0] for key in self.counts}:
                 entries = sorted(key for key in self.counts if key[0] == index)
                 boxes = np.asarray([key[2] for key in entries], dtype=np.int64)
-                grouped[index] = (
-                    boxes[:, 0].copy(), boxes[:, 1].copy(),
-                    boxes[:, 2].copy(), boxes[:, 3].copy(),
+                columns = (boxes[:, 0].copy(), boxes[:, 1].copy(),
+                           boxes[:, 2].copy(), boxes[:, 3].copy())
+                grouped[index] = columns + (
                     np.asarray([self.counts[key] for key in entries],
                                dtype=np.int64),
+                    _BoxIndex(*columns),
                 )
             self._indices = grouped
         arrays = self._indices.get(layer)
         if arrays is None:
             return 0
-        x0, y0, x1, y1, counts = arrays
+        x0, y0, x1, y1, counts, index = arrays
+        near = index.candidates(raw[0] - spacing, raw[1] - spacing,
+                                raw[2] + spacing, raw[3] + spacing)
+        x0, y0, x1, y1, counts = x0[near], y0[near], x1[near], y1[near], counts[near]
         relevant = ((x1 > raw[0] - spacing) & (x0 < raw[2] + spacing)
                     & (y1 > raw[1] - spacing) & (y0 < raw[3] + spacing))
         # int(....) keeps the public scalar type independent of numpy.
@@ -92,10 +159,11 @@ class PhysicalPresent:
         indices = {}
         for layer, entries in grouped.items():
             boxes = np.asarray([box for _, box in entries], dtype=np.int64)
-            indices[layer] = (
-                boxes[:, 0].copy(), boxes[:, 1].copy(),
-                boxes[:, 2].copy(), boxes[:, 3].copy(),
+            columns = (boxes[:, 0].copy(), boxes[:, 1].copy(),
+                       boxes[:, 2].copy(), boxes[:, 3].copy())
+            indices[layer] = columns + (
                 np.asarray([name for name, _ in entries], dtype=object),
+                _BoxIndex(*columns),
             )
         self._indices = indices
         self.version += 1
@@ -104,7 +172,10 @@ class PhysicalPresent:
         arrays = self._indices.get(layer)
         if arrays is None:
             return 0
-        x0, y0, x1, y1, names = arrays
+        x0, y0, x1, y1, names, index = arrays
+        near = index.candidates(raw[0] - spacing, raw[1] - spacing,
+                                raw[2] + spacing, raw[3] + spacing)
+        x0, y0, x1, y1, names = x0[near], y0[near], x1[near], y1[near], names[near]
         relevant = ((x1 > raw[0] - spacing) & (x0 < raw[2] + spacing)
                     & (y1 > raw[1] - spacing) & (y0 < raw[3] + spacing)
                     & (names != net))
@@ -443,6 +514,37 @@ def _candidate(net, points, via_defs, layers):
 # Entries kept in negotiate()'s shared static-clearance memo before it is
 # dropped at the next net boundary (about 1.3 KB per entry).
 STATIC_CLEAR_CACHE_LIMIT = 200_000
+
+
+def warm_state(doc, pdk, hard, seed, layers, via_defs, unit, die, *, power_grid=False):
+    """A ``negotiate`` resume state that starts from a hard route.
+
+    Round 1 keeps every net the hard route placed and rebuilds only the ones
+    it left unrouted (``hard.metrics["unrouted"]``), with the placed nets
+    priced as soft geometry.  Later rounds rebuild the nets in conflict, as
+    after any other round.
+    """
+    from . import _path_geometry, _supply_net_names
+    axes = _track_axes(layers, unit, die)
+    fixed = _supply_net_names(doc, pdk) if power_grid else frozenset()
+    routes = {net.name: net for net in hard.nets if net.name not in fixed}
+    previous = {name: list(_path_geometry(net, layers, via_defs, unit, die))
+                for name, net in routes.items()}
+    resources = {name: path_resources(net.points, axes) for name, net in routes.items()}
+    return {
+        "format": 1,
+        "identity": (doc.design, seed, unit, tuple(die), tuple(axes)),
+        "next_iteration": 1,
+        "history": {},
+        "report": [],
+        "physical_counts": {},
+        "present_factor": 1.0,
+        "previous": previous,
+        "previous_resources": dict(resources),
+        "retained_resources": dict(resources),
+        "previous_routes": routes,
+        "congested": set(hard.metrics.get("unrouted", ())),
+    }
 
 
 def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,

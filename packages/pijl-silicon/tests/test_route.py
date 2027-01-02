@@ -1720,6 +1720,44 @@ def test_current_physical_occupancy_prices_spacing_beyond_resources():
     assert present.cost(0, (0, 140, 1000, 420), 230, 280, "current") == 0
 
 
+def test_physical_cost_index_matches_a_full_scan():
+    """Bucketed candidates give exactly the full-scan present and history costs."""
+    import random
+    from pijl_silicon.route.negotiate import PhysicalHistory, PhysicalPresent
+
+    rng = random.Random(7)
+    layer = RoutingLayer("Metal1", 0, "HORIZONTAL", 0.28, 0, 0.14, 0.23)
+    boxes, counts = {}, {}
+    for i in range(600):
+        x, y = rng.randrange(-20000, 20000), rng.randrange(-20000, 20000)
+        w = rng.randrange(1, 400) if i % 10 else rng.randrange(1, 30000)
+        h = rng.randrange(1, 400) if i % 7 else rng.randrange(1, 30000)
+        box = RouteBox(x, y, x + w, y + h, f"n{i % 40}", 0)
+        boxes.setdefault(box.net, []).append(box)
+        counts[(0, "", (x, y, x + w, y + h))] = 1 + i % 3
+    present = PhysicalPresent((layer,), 1000)
+    present.update(boxes)
+    history = PhysicalHistory(counts)
+
+    def scan_present(raw, spacing, net):
+        return sum(b.net != net and b.box[2] > raw[0] - spacing
+                   and b.box[0] < raw[2] + spacing and b.box[3] > raw[1] - spacing
+                   and b.box[1] < raw[3] + spacing
+                   for group in boxes.values() for b in group)
+
+    def scan_history(raw, spacing):
+        return sum(c for (_, _, b), c in counts.items()
+                   if b[2] > raw[0] - spacing and b[0] < raw[2] + spacing
+                   and b[3] > raw[1] - spacing and b[1] < raw[3] + spacing)
+
+    for _ in range(400):
+        x, y = rng.randrange(-22000, 22000), rng.randrange(-22000, 22000)
+        size = rng.choice((10, 300, 3000, 40000))
+        raw = (x, y, x + rng.randrange(1, size), y + rng.randrange(1, size))
+        assert present.cost(0, raw, 230, 1, "n3") == scan_present(raw, 230, "n3")
+        assert history.cost(0, raw, 230, 1) == scan_history(raw, 230)
+
+
 
 def test_split_axis_binary_search_matches_sorted_reference():
     """Long and one-track edges retain exact canonical subintervals."""
