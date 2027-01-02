@@ -46,6 +46,9 @@ def _parser() -> argparse.ArgumentParser:
         if name in {"place", "route"}:
             command.add_argument("--placer", choices=("anneal", "analytic"), default=None,
                                  help="placement algorithm (default: PIJL_PLACER, else analytic)")
+            command.add_argument("--fanout", type=int, default=None, help=(
+                "split nets with more loads than this into buffer trees "
+                "(default: PIJL_FANOUT, else off)"))
         if name == "place":
             command.add_argument("--json", dest="json_output", type=Path,
                                  help="write placement report here (otherwise stdout)")
@@ -53,6 +56,9 @@ def _parser() -> argparse.ArgumentParser:
                                  help="write placed DEF here")
             command.add_argument("--gds", dest="gds_output", type=Path,
                                  help="write placed GDS here")
+            command.add_argument("--netlist-json", dest="netlist_output", type=Path,
+                                 help="write the placed cell netlist here (with "
+                                      "--fanout, the buffered one LVS checks against)")
             command.add_argument("--well-taps", action="store_true", default=None,
                                  help="add well-tap cells (default: PIJL_WELL_TAPS=1)")
         if name == "route":
@@ -202,7 +208,7 @@ def _design_name(source) -> str | None:
     return None
 
 
-def _route_input(source, pdk, seed, placer=None):
+def _route_input(source, pdk, seed, placer=None, fanout=None):
     """Return placed DEF, composing the established placer for netlist JSON."""
     if Path(source).suffix.lower() != ".json":
         return source
@@ -213,7 +219,7 @@ def _route_input(source, pdk, seed, placer=None):
     if declared_pdk is not None and declared_pdk != pdk.name:
         raise ValueError(f"design PDK {declared_pdk!r} does not match requested PDK {pdk.name!r}")
     from .place import place
-    return place(pdk, data, seed=seed, placer=placer).def_document()
+    return place(pdk, data, seed=seed, placer=placer, fanout=fanout).def_document()
 
 
 def render_path(source, destination, structure=None, *, pdk) -> None:
@@ -338,9 +344,14 @@ def main(argv: list[str] | None = None) -> int:
         try:
             result = place_module.place(pdk, json.loads(Path(args.design).read_text(encoding="utf-8")),
                                         seed=args.seed, placer=args.placer,
-                                        well_taps=args.well_taps)
+                                        well_taps=args.well_taps, fanout=args.fanout)
             if args.def_output is not None:
                 result.write_def(args.def_output)
+            if args.netlist_output is not None:
+                netlist = result.source_netlist or json.loads(
+                    Path(args.design).read_text(encoding="utf-8"))
+                args.netlist_output.write_text(
+                    json.dumps(netlist, indent=1, sort_keys=True) + "\n", encoding="utf-8")
             if args.gds_output is not None:
                 # Physical placement view: no routes are invented; DEF is routed
                 # only by the route command, so place GDS is not yet emitted.
@@ -354,7 +365,7 @@ def main(argv: list[str] | None = None) -> int:
         from .route import route_file, global_route_report
         try:
             if args.global_only:
-                report = global_route_report(_route_input(args.design, pdk, args.seed, args.placer), pdk,
+                report = global_route_report(_route_input(args.design, pdk, args.seed, args.placer, args.fanout), pdk,
                                              json_output=args.json_output)
                 if args.json_output is None:
                     _emit(json.dumps(report, indent=2, sort_keys=True))
@@ -364,7 +375,7 @@ def main(argv: list[str] | None = None) -> int:
             options = {key: value for key, value in (
                 ("global_route", args.global_route), ("power_grid", args.power_grid))
                 if value is not None}
-            result = route_file(_route_input(args.design, pdk, args.seed, args.placer), pdk, seed=args.seed,
+            result = route_file(_route_input(args.design, pdk, args.seed, args.placer, args.fanout), pdk, seed=args.seed,
                                 def_output=args.def_output,
                                 json_output=args.json_output,
                                 gds_output=args.gds_output, **options)
