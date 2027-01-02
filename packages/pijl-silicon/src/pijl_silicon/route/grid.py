@@ -261,6 +261,7 @@ class PickedPath(list):
 EDGE_RUNS = __import__("contextvars").ContextVar("pijl_edge_runs", default="ban")
 EDGE_RUN_COST_PITCHES = 100
 NEGOTIATED_EDGE_RUN_COST_PITCHES = 1
+NATIVE_NEGOTIATE = __import__("os").environ.get("PIJL_NATIVE_NEGOTIATE") == "1"
 
 
 # Extra cost per unit length of wire run against its layer's preferred
@@ -456,26 +457,30 @@ def _route_access_search(starts, targets, layers, vias, unit, die, blockers, acc
         # non-soft blockers, not through ``_cache["blockers"]``.  Index those
         # too: without them every negotiated search ignored fixed geometry and
         # only the final emitted-geometry gate caught the shorts.
-        hard = {layer: [obstacle for obstacle in blockers.get(layer, ())
-                        if not getattr(obstacle, "soft", False)]
-                for layer in coords}
-        if any(hard.values()):
-            work_indices = _cache.setdefault("work", {}).setdefault("hard_indices", {})
-            entry = work_indices.get(id(blockers))
-            if entry is None or entry[0] is not blockers:
-                entry = (blockers, {
-                    layer: _ObstacleIndex([o for _, o in obstacle_indices[layer]._items]
-                                          + hard[layer])
-                    for layer in coords})
-                work_indices[id(blockers)] = entry
-            obstacle_indices = entry[1]
-        dynamic_indices = {
-            layer: _ObstacleIndex([
+        # Built per layer on first use (lazily, as in the uncached case): a
+        # search that runs in C++ (PIJL_NATIVE_NEGOTIATE) never needs them,
+        # and on a whole chip each one indexes hundreds of thousands of
+        # shapes.  The Python loop builds exactly the same indices as before.
+        static_indices = obstacle_indices
+
+        def hard_of(layer):
+            return [obstacle for obstacle in blockers.get(layer, ())
+                    if not getattr(obstacle, "soft", False)]
+
+        work_indices = _cache.setdefault("work", {}).setdefault("hard_indices", {})
+        entry = work_indices.get(id(blockers))
+        if entry is None or entry[0] is not blockers:
+            entry = (blockers, _LazyIndices(
+                lambda layer: _ObstacleIndex(
+                    [o for _, o in static_indices[layer]._items] + hard_of(layer)),
+                coords))
+            work_indices[id(blockers)] = entry
+        obstacle_indices = entry[1]
+        dynamic_indices = _LazyIndices(
+            lambda layer: _ObstacleIndex([
                 obstacle for obstacle in blockers.get(layer, ())
-                if getattr(obstacle, "soft", False)
-            ])
-            for layer in coords
-        }
+                if getattr(obstacle, "soft", False)]),
+            coords)
     # Cache only static geometry queries, including terminal exemptions.
     # Path-dependent prior via pads are deliberately checked separately.
     static_clear_cache = {} if _cache is None else _cache.setdefault("clear", {})
@@ -1113,7 +1118,12 @@ def _route_access_search(starts, targets, layers, vias, unit, die, blockers, acc
                 Point(*start), Point(*goal))
 
 
-    if _cache is None and not negotiated and guide is None:
+    # PIJL_NATIVE_NEGOTIATE=1 runs negotiated searches in C++ too, pricing
+    # each routed shape they come near (TrackCosts.native_obstacle_cost).
+    native_negotiated = (negotiated and NATIVE_NEGOTIATE
+                         and hasattr(soft_costs, "native_obstacle_cost")
+                         and not (_cache or {}).get("blockers"))
+    if (native_negotiated or (_cache is None and not negotiated)) and guide is None:
         from . import _native
         found = _native.search(
             starts=starts, targets=targets, anchor_points=anchor_points,
@@ -1121,7 +1131,9 @@ def _route_access_search(starts, targets, layers, vias, unit, die, blockers, acc
             ys=coords[layers[0].index][1], layers=layers, vias=vias, unit=unit, die=die,
             blockers=blockers, access=access, net=net, soft_costs=soft_costs,
             region=region, max_expansions=max_expansions, edge_runs=edge_runs,
-            wrong_way=WRONG_WAY_COST, edge_price_pitches=EDGE_RUN_COST_PITCHES,
+            wrong_way=WRONG_WAY_COST,
+            edge_price_pitches=(NEGOTIATED_EDGE_RUN_COST_PITCHES if negotiated
+                                else EDGE_RUN_COST_PITCHES),
             variant_cost=_VARIANT_COST, by_name=by_name)
         if found is not None:
             status, chain, snapshot, native = found

@@ -151,6 +151,20 @@ class PhysicalPresent:
         self._indices = {}
 
     def update(self, shapes_by_net):
+        # The index is built on first use: the C++ negotiated search prices
+        # soft shapes itself and never asks, and rebuilding a whole chip's
+        # index after every net was a seventh of an RV32E round.
+        self._pending = dict(shapes_by_net)
+        self.version += 1
+
+    def _ensure(self):
+        pending = getattr(self, "_pending", None)
+        if pending is None:
+            return
+        self._pending = None
+        self._build(pending)
+
+    def _build(self, shapes_by_net):
         grouped = {}
         for name, shapes in shapes_by_net.items():
             for shape in shapes:
@@ -166,9 +180,9 @@ class PhysicalPresent:
                 _BoxIndex(*columns),
             )
         self._indices = indices
-        self.version += 1
 
     def cost(self, layer, raw, spacing, pitch, net):
+        self._ensure()
         arrays = self._indices.get(layer)
         if arrays is None:
             return 0
@@ -217,12 +231,21 @@ def conflict_pairs(shapes):
         groups[shape.key[:2]].append(shape)
     for physical_layer in sorted(groups):
         group = sorted(groups[physical_layer], key=lambda s: (s.key, s.net))
+        # The group is sorted by box, so west edges only grow: once a right
+        # shape starts at or beyond this one's east edge plus the widest
+        # spacing, no later shape can conflict.  Same pairs, same order, but
+        # a sweep instead of every pair (RV32E: 600,000 shapes).
+        reach = max((s.spacing for s in group), default=0)
         for i, left in enumerate(group):
             a = left.key[2]
-            for right in group[i + 1:]:
+            limit = a[2] + reach
+            for j in range(i + 1, len(group)):
+                right = group[j]
+                b = right.key[2]
+                if b[0] >= limit:
+                    break
                 if left.net == right.net:
                     continue
-                b = right.key[2]
                 spacing = max(left.spacing, right.spacing)
                 if (a[0] < b[2] + spacing and b[0] < a[2] + spacing
                         and a[1] < b[3] + spacing and b[1] < a[3] + spacing):
@@ -376,6 +399,30 @@ class TrackCosts:
         self.reaches = {index: max(1, (round(model.spacing * unit) + self.pitches[index] - 1)
                                       // self.pitches[index])
                         for index, model in self.models.items()}
+
+    def native_obstacle_cost(self, layer, raw, obstacle):
+        """Price of crossing one soft (routed) shape, for the C++ search.
+
+        The C++ search (``PIJL_NATIVE_NEGOTIATE=1``) prices a candidate wire
+        or via by the soft shapes it comes within spacing of, one price per
+        shape, rather than by track resources and the edge's own box.  A
+        shape costs what the Python search charges for it (one pitch, times
+        its PathFinder weights), plus one shape's physical present cost, plus
+        the physical history over the shape.  Track-resource history is
+        left out; the physical history carries the same rounds of conflict.
+        """
+        key = ("native", layer, raw)
+        cached = self.cache.get(key)
+        if cached is not None:
+            return cached
+        pitch = self.pitches[layer]
+        model = self.models[layer]
+        value = (pitch * (1 + getattr(obstacle, "history", 0))
+                 * (1 + getattr(obstacle, "present", 0)))
+        value += pitch * PRESENT_CONFLICT_PITCHES * self.present_factor
+        value += self.physical_history.cost(layer, raw, round(model.spacing * self.unit), pitch)
+        self.cache[key] = value
+        return value
 
     def _edge_resources(self, a, b):
         """One A* graph step, independent of DEF path segmentation."""
@@ -599,14 +646,44 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
         retained_resources = state["retained_resources"]
         previous_routes = state["previous_routes"]
         congested = state["congested"]
+        # A save made partway through a round (PIJL_NEGOTIATION_STATE_SECONDS)
+        # also holds that round's progress: the round resumes after its last
+        # finished net.
+        mid_round = state.get("mid_round")
+    else:
+        mid_round = None
     # A separate immutable static blocker cache is built by the production
     # path.  The supplied cache is local to this negotiation and deterministic.
     cache = {"blockers": (), "indices": None, "clear": {}}
     fixed = _supply_net_names(doc, pdk) if power_grid else frozenset()
     neutral_retries = 0
     routed_nets = [net for net in doc.nets if net.name not in fixed]
+    skip_failed = __import__("os").environ.get("PIJL_NEGOTIATION_SKIP_FAILED") == "1"
+    checkpoint_path = __import__("os").environ.get("PIJL_NEGOTIATION_STATE")
+    # With a state file, also save partway through a round, every this many
+    # seconds (0 turns it off): an RV32E round runs for hours.
+    mid_seconds = float(__import__("os").environ.get("PIJL_NEGOTIATION_STATE_SECONDS", "300") or 0)
+    identity = (doc.design, seed, unit, tuple(die), tuple(axes))
+    last_save = __import__("time").monotonic()
+
+    def save(payload):
+        from pathlib import Path
+        destination = Path(checkpoint_path)
+        temporary = destination.with_name(destination.name + ".tmp")
+        with temporary.open("wb") as stream:
+            pickle.dump(payload, stream, protocol=5)
+            stream.flush()
+            __import__("os").fsync(stream.fileno())
+        __import__("os").replace(temporary, destination)
+
     for iteration in range(start_iteration, max_iterations):
-        neutral_retries = 0
+        resumed = mid_round if iteration == start_iteration else None
+        mid_round = None
+        neutral_retries = 0 if resumed is None else resumed["neutral_retries"]
+        unplaced_now = set() if resumed is None else set(resumed["unplaced_now"])
+        # Soft copies of the last round's shapes (see _route_once).
+        cache.pop("soft_copies", None)
+        cache.pop("soft_index", None)
         physical_present.present_factor = present_factor
         physical_present.update(previous)
         costs = {}
@@ -615,10 +692,15 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
         # later nets must negotiate against the new geometry, not against a
         # stale iteration-start snapshot.  Cost methods exclude the current
         # net, so this is also exact before the first reroute.
-        occupancy = defaultdict(set)
-        for name, values in previous_resources.items():
-            for resource in values:
-                occupancy[resource].add(name)
+        if resumed is not None:
+            # Mid-round: the occupancy as the round left it (nets not yet
+            # reached still hold their round-start resources).
+            occupancy = resumed["occupancy"]
+        else:
+            occupancy = defaultdict(set)
+            for name, values in previous_resources.items():
+                for resource in values:
+                    occupancy[resource].add(name)
         for net in doc.nets:
             item = TrackCosts(occupancy, history, axes, layers, unit, physical_history,
                               present_factor, physical_present)
@@ -628,11 +710,35 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
         # conflict is rebuilt, while clean nets retain their exact geometry.
         # The first iteration necessarily builds every net.  No net ordering
         # or selective conflict suppression is involved.
-        candidates = []
-        resources = {}
-        shapes_by_net = {}
+        candidates = [] if resumed is None else resumed["candidates"]
+        resources = {} if resumed is None else resumed["resources"]
+        shapes_by_net = {} if resumed is None else resumed["shapes_by_net"]
+        done = 0 if resumed is None else resumed["done"]
         net_start = __import__("time").monotonic()
         for net_index, net in enumerate(routed_nets, 1):
+            if net_index <= done:
+                continue
+            if (checkpoint_path and mid_seconds > 0
+                    and __import__("time").monotonic() - last_save >= mid_seconds):
+                # Everything below is as it stands after nets 1..net_index-1;
+                # a resume continues with this net.
+                save({"format": 1, "identity": identity,
+                      "next_iteration": iteration, "history": history,
+                      "report": report, "physical_counts": physical_counts,
+                      "present_factor": present_factor, "previous": previous,
+                      "previous_resources": previous_resources,
+                      "retained_resources": retained_resources,
+                      "previous_routes": previous_routes, "congested": congested,
+                      "mid_round": {"done": net_index - 1, "candidates": candidates,
+                                    "resources": resources,
+                                    "shapes_by_net": shapes_by_net,
+                                    "occupancy": occupancy,
+                                    "unplaced_now": sorted(unplaced_now),
+                                    "neutral_retries": neutral_retries}})
+                last_save = __import__("time").monotonic()
+                if __import__("os").environ.get("PIJL_NEGOTIATION_NET_LEDGER"):
+                    print(f"NEGOTIATION_SAVED iteration={iteration + 1} done={net_index - 1}",
+                          flush=True)
             if iteration and net.name not in congested:
                 chosen = previous_routes[net.name]
                 candidates = [x for x in candidates if x.name != net.name] + [chosen]
@@ -673,8 +779,25 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
                 neutral.net = net.name
                 cache["work"] = {}
                 cache["dynamic_complete"] = {}
-                result = _route_once(doc, pdk, seed=seed,
-                                     negotiation_costs={net.name: neutral}, **route_kwargs)
+                try:
+                    result = _route_once(doc, pdk, seed=seed,
+                                         negotiation_costs={net.name: neutral}, **route_kwargs)
+                except RouteError:
+                    if not skip_failed:
+                        raise
+                    # PIJL_NEGOTIATION_SKIP_FAILED=1: a net with no route this
+                    # round keeps its last route, or none, and is rebuilt
+                    # next round (it stays congested), instead of ending the
+                    # whole negotiation.
+                    costs.pop(net.name).cache.clear()
+                    unplaced_now.add(net.name)
+                    if net.name in previous_routes:
+                        candidates = ([x for x in candidates if x.name != net.name]
+                                      + [previous_routes[net.name]])
+                        resources[net.name] = retained_resources.get(
+                            net.name, path_resources(previous_routes[net.name].points, axes))
+                        shapes_by_net[net.name] = previous[net.name]
+                    continue
                 neutral_retries += 1
             # Each net's TrackCosts memo serves only its own search above.
             # Kept until the iteration ended, every rerouted net's memo stayed
@@ -720,8 +843,8 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
             if iteration:
                 for resource in resources[net.name]:
                     occupancy[resource].add(net.name)
-        candidates.sort(key=lambda n: next(i for i,x in enumerate(doc.nets)
-                                           if x.name == n.name))
+        order = {x.name: i for i, x in enumerate(doc.nets)}
+        candidates.sort(key=lambda n: order[n.name])
         # Retained nets do not rebuild previous_resources above; snapshot the
         # complete candidate resource set for the next rip-up decision.
         retained_resources = dict(resources)
@@ -757,10 +880,16 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
                  "present_factor": present_factor}
         if neutral_retries:
             entry["neutral_retries"] = neutral_retries
+        placed_names = {x.name for x in candidates}
+        unplaced = {net.name for net in routed_nets if net.name not in placed_names}
+        if unplaced or unplaced_now:
+            entry["unplaced"] = len(unplaced)
+            entry["failed_this_round"] = len(unplaced_now)
+            congested.update(unplaced | unplaced_now)
         report.append(entry)
         if reporter is not None:
             reporter(dict(entry))
-        if not pairs:
+        if not pairs and not unplaced:
             # Re-run the production hard route as an independent final gate;
             # no soft candidate is emitted merely because graph demand is 1.
             hard = _route_once(doc, pdk, seed=seed,
@@ -806,14 +935,8 @@ def negotiate(doc, pdk, seed, layers, via_defs, unit, die, *, max_iterations=30,
             # convergence runner.  Atomic replacement prevents a shell timeout
             # from leaving a partially serialized resume point.
             if checkpoint:
-                from pathlib import Path
-                destination = Path(checkpoint)
-                temporary = destination.with_name(destination.name + ".tmp")
-                with temporary.open("wb") as stream:
-                    pickle.dump(resume_payload, stream, protocol=5)
-                    stream.flush()
-                    __import__("os").fsync(stream.fileno())
-                __import__("os").replace(temporary, destination)
+                save(resume_payload)
+                last_save = __import__("time").monotonic()
     raise RouteError("negotiated congestion did not converge; iterations="
                      + repr(report))
 

@@ -117,6 +117,13 @@ struct LayerItems {
     i64 gx0 = 0, gy0 = 0;
     i64 gnx = 0, gny = 0;
     std::vector<int> start, items, huge;
+    // Items too big for the fine grid (long wires and straps) go into a
+    // coarse grid 16x the cell, and only what is too big for that too into
+    // ``huge``.  A plain list of every long wire was scanned on every query
+    // (most of a negotiated RV32E search).
+    double ccell = 1;
+    i64 cnx = 0, cny = 0;
+    std::vector<int> cstart, citems;
     mutable std::vector<int> stamp;
     mutable int epoch = 0;
 
@@ -150,6 +157,37 @@ struct LayerItems {
             for (i64 x = cx0; x <= cx1; ++x)
                 for (i64 y = cy0; y <= cy1; ++y) counts[x * gny + y + 1]++;
         }
+        {
+            // coarse grid for the items too big for the fine one
+            i64 cc = c * 16;
+            cnx = (bx1 - bx0) / cc + 1; cny = (by1 - by0) / cc + 1;
+            ccell = (double)cc;
+            std::vector<int> big;
+            big.swap(huge);
+            std::vector<int> ccounts(cnx * cny + 1, 0);
+            std::vector<char> coarse(n, 0);
+            for (int i : big) {
+                const i64* b = tr + 4 * i;
+                i64 x0 = (b[0] - gx0) / cc, x1 = (b[2] - gx0) / cc;
+                i64 y0 = (b[1] - gy0) / cc, y1 = (b[3] - gy0) / cc;
+                if ((x1 - x0 + 1) * (y1 - y0 + 1) > 64) { huge.push_back(i); continue; }
+                coarse[i] = 1;
+                for (i64 x = x0; x <= x1; ++x)
+                    for (i64 y = y0; y <= y1; ++y) ccounts[x * cny + y + 1]++;
+            }
+            for (size_t k = 1; k < ccounts.size(); ++k) ccounts[k] += ccounts[k - 1];
+            cstart = ccounts;
+            citems.assign(ccounts.back(), 0);
+            std::vector<int> cfill(ccounts.begin(), ccounts.end() - 1);
+            for (int i : big) {
+                if (!coarse[i]) continue;
+                const i64* b = tr + 4 * i;
+                i64 x0 = (b[0] - gx0) / cc, x1 = (b[2] - gx0) / cc;
+                i64 y0 = (b[1] - gy0) / cc, y1 = (b[3] - gy0) / cc;
+                for (i64 x = x0; x <= x1; ++x)
+                    for (i64 y = y0; y <= y1; ++y) citems[cfill[x * cny + y]++] = i;
+            }
+        }
         for (size_t k = 1; k < counts.size(); ++k) counts[k] += counts[k - 1];
         start = counts;
         items.assign(counts.back(), 0);
@@ -176,6 +214,22 @@ struct LayerItems {
                 out.push_back(i);
         };
         for (int i : huge) keep(i);
+        if (!citems.empty()) {
+            i64 x0 = (i64)std::floor((lo - (double)gx0) / ccell), x1 = (i64)std::floor((hi - (double)gx0) / ccell);
+            i64 y0 = (i64)std::floor((ylo - (double)gy0) / ccell), y1 = (i64)std::floor((yhi - (double)gy0) / ccell);
+            x0 = std::max<i64>(x0, 0); y0 = std::max<i64>(y0, 0);
+            x1 = std::min<i64>(x1, cnx - 1); y1 = std::min<i64>(y1, cny - 1);
+            for (i64 x = x0; x <= x1; ++x)
+                for (i64 y = y0; y <= y1; ++y) {
+                    i64 id = x * cny + y;
+                    for (int k = cstart[id]; k < cstart[id + 1]; ++k) {
+                        int i = citems[k];
+                        if (stamp[i] == epoch) continue;
+                        stamp[i] = epoch;
+                        keep(i);
+                    }
+                }
+        }
         i64 cx0 = (i64)std::floor((lo - (double)gx0) / cell), cx1 = (i64)std::floor((hi - (double)gx0) / cell);
         i64 cy0 = (i64)std::floor((ylo - (double)gy0) / cell), cy1 = (i64)std::floor((yhi - (double)gy0) / cell);
         cx0 = std::max<i64>(cx0, 0); cy0 = std::max<i64>(cy0, 0);
