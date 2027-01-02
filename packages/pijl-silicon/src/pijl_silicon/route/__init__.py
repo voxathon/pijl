@@ -1331,6 +1331,12 @@ def _soften(base_blockers, shape_net, may_rip, cost_of):
     return view, soft_costs
 
 
+# PIJL_PIN_ACCESS=1 reserves a pin's way in from the per-cell-type access
+# plan (see .pinaccess) instead of the first on-grid pad that fits.
+PIN_ACCESS = os.environ.get("PIJL_PIN_ACCESS", "0") not in {"", "0"}
+_PIN_ACCESS_STATS: dict = {}
+
+
 def _add_pin_guards(doc, layers, unit, via_defs, pin_rects, terminal_nets, blockers,
                     skip_nets, record=None):
     """Reserve one via landing per cell pin for its own net.
@@ -1342,6 +1348,25 @@ def _add_pin_guards(doc, layers, unit, via_defs, pin_rects, terminal_nets, block
     Returns the number of guards; ``record`` (if given) collects each
     net's guard shapes.
     """
+    if PIN_ACCESS:
+        # Per-cell-type pin access (see .pinaccess): one clear spot per pin,
+        # a jog to a track where the pin holds no pad, picked so that no two
+        # pins' spots clash.
+        from .pinaccess import plan_pin_access
+        planned, stats = plan_pin_access(doc, layers, unit, via_defs, pin_rects, terminal_nets,
+                                         blockers, skip_nets)
+        _PIN_ACCESS_STATS.clear()
+        _PIN_ACCESS_STATS.update(stats)
+        count = 0
+        for terminal, shapes in planned.items():
+            net = terminal_nets[terminal]
+            for layer, box in shapes:
+                guard = RouteBox(*box, net, layer)
+                blockers.setdefault(layer, []).append(guard)
+                if record is not None:
+                    record.setdefault(net, []).append(guard)
+            count += 1
+        return count
     from math import ceil, floor
     by_index = {layer.index: layer for layer in layers}
 
@@ -1727,6 +1752,8 @@ def _route_once(placed: def_io.DEFDocument | os.PathLike[str] | str, pdk, *, see
                 global_stats["pin_guards"] = _add_pin_guards(
                     doc, layers, unit, via_defs, pin_rects, terminal_nets, blockers, pdn_names,
                     record=guard_shapes)
+                if PIN_ACCESS:
+                    global_stats["pin_access"] = dict(_PIN_ACCESS_STATS)
             buckets = _BlockerBuckets(cached.grid)
             clearance_margin = _clearance_margin(layers, via_defs, unit)
         if setup_key is not None:

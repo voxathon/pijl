@@ -2184,6 +2184,27 @@ def test_off_tree_root_access_joins_only_through_the_pins_own_metal():
 
 
 
+def test_notch_fill_between_offset_pads_is_at_least_the_minimum_width():
+    import numpy as np
+    from pijl_silicon.route.notch import _gap_fills
+
+    # ripple32: a grown Metal2 via pad and the pad of another via of the
+    # same net 0.18 um east, overlapping over only 0.05 um of their sides.
+    # A fill that thin is itself a Metal2 width error (M2.1), so it is
+    # grown to at least the 0.28 um width.
+    grown = (9700, 89220, 10460, 89980)
+    pad = (10820, 89880, 11580, 90440)
+    # Magic also reports the corner beside such a join, so two pads are
+    # joined by their whole bounding box.
+    fills = _gap_fills(np.array([grown, pad]), 560, 560)
+    assert fills == [(9700, 89220, 11580, 90440)]
+    # Without a width the fill is the plain overlap, as before.
+    assert _gap_fills(np.array([grown, pad]), 560) == [(10460, 89880, 10820, 89980)]
+    # A long wire is not boxed in with a pad: the gap grows to the width.
+    wire = (10820, 89880, 11380, 96600)
+    assert _gap_fills(np.array([grown, wire]), 560, 560) == [(10460, 89650, 10820, 90210)]
+
+
 def test_notch_fill_closes_a_same_net_gap_under_spacing():
     import numpy as np
     from pijl_silicon.route.notch import _clear, _gap_fills, _touching
